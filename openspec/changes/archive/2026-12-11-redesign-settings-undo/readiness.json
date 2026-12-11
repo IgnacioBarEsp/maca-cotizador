@@ -1,0 +1,220 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 256,
+  "change": "redesign-settings-undo",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate redesign-settings-undo --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta de product-experience, tareas y revisión de residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-059, la galería, 10 Flujos y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · README del repositorio → residencia → flujos 10 y galería 11 con la fila P-07.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · El diseño separa lo medido, lo simulado y lo pendiente; E-059 separa PASS, SKIP y lo que falta repetir en Edge, con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 769 pruebas en 61 archivos con flowContract en verde tras la ronda 4 y la fusión con main 465f043, Shared 125, scripts 9; TypeScript sin errores; recorrido P-07 en Edge antes de las rondas 2 a 4, lo repite Orquestador antes del PR.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md · Edge: foco en «Deshacer», objetivos de 48 px y texto al 200 % en web; títulos con tope de 130 %. TalkBack y el 200 % en Android quedan en SKIP en #254.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Capturas a 360 × 800 y 320 × 640 revisadas frente a la ronda 2.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Sin desborde ni palabras partidas a 360 y a 320 con texto al 200 %.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "package.json y lockfiles sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido local del diff por firmas de credenciales y claves privadas, sin coincidencias. Capturas fuera del repositorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts: lo guardado por la versión anterior se importa una vez, conserva día y aviso, también con más de 30; lo quitado vuelve apagado; esa clave no se vuelve a escribir.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Revertir el PR antes de publicar deja intacto lo que guardó la versión anterior: dates.test.ts comprueba que maca-special-dates-v1 nunca se escribe. Volver a la versión anterior en un teléfono no está soportado (Android exige desinstalar; la web anterior no tiene avisos), decisión anotada en «Una sola clave para las fechas».",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts: clave dañada, 30 fechas y «Deshacer» con los mismos datos; engine.test.ts: no borra una ficha sin haberlo dicho.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts: escritura cortada en cada paso, al apagar y al encender, sin perder fechas.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #256.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/proposal.md",
+      "justification": "Interfaz, datos locales del teléfono y una función del motor compartido; Worker, esquema y protocolo vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": "10 Flujos, la galería 11 y el delta de product-experience conservan sus funciones; el registro declara 38 acciones con su vuelta atrás.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/design.md",
+      "justification": "Ajustes respecto de la maqueta y dependencia con P-06 documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+      "justification": "La maqueta «C en Ajustes» de la ronda 2 se cotejó con las capturas de implementación a 360 × 800 y 320 × 640.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+      "justification": "Edge verificó foco, nombres hablados y objetivos de 48 px. TalkBack y el teclado sobre la hoja en el teléfono quedan en SKIP, sin medir, en #254.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": "Escritura cortada en cada paso, clave dañada, 30 fechas propias, lista llena con «Deshacer» abierto, dos avisos de una ficha, bloqueo, cambio de cuenta y app cerrada. Las fechas se guardan en el teléfono, sin red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+      "justification": "Tres lecturas en contexto limpio. Primera: 0 Blocker y 2 Major, corregidos. Segunda: 0 Blocker, 0 Major, 5 Minor, corregidos en 4866a62 y 7959e9d. Tercera, de Orquestador sobre 7959e9d: 0 Blocker, 3 Major y 4 Minor, corregidos en fc9b2bc y 344fd31; las fechas pasan a una sola clave nueva y cada caso corta la escritura en cada paso. Todas con pruebas que fallaban antes.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/proposal.md",
+      "justification": "Ignacio delegó la elección de variante; «C en Ajustes» se eligió por delegación (#256) y está en la galería. Este change no carga datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": "Las fechas viven solo en el teléfono y no se sincronizan. Una sola clave y una sola escritura; lo guardado por la versión anterior se importa una vez; una escritura fallida no cambia nada y una clave dañada se rescata sin escribir.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#para-222-cerrar-la-cuenta-no-borra-las-fechas",
+      "justification": "Las fechas son nombres y días, sin datos de clientas; los nombres propios pueden ser personales y quedan solo en el teléfono. #222 debe limpiar las dos claves de fechas al cerrar la cuenta. Evidencia con datos ficticios.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR antes de publicar. Volver a la versión anterior en un teléfono no está soportado: Android exige desinstalar la app, lo que borra sus datos, y la web anterior no tiene avisos de fechas. Esta versión no escribe maca-special-dates-v1, así que lo que la versión anterior guardó sigue intacto.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+    "justification": "Decisión de la ronda 4: la copia para la versión anterior y su conciliación causaban los tres Major de la cuarta revisión. El ajuste de precios ya no se borra al quitar su aviso, así que no hay ficha que reponer."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

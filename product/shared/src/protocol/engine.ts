@@ -1,5 +1,6 @@
 import {
   fromRemote,
+  opRecordKey,
   recordKey,
   tombstoneKeys,
   type Conflict,
@@ -104,6 +105,40 @@ export const META = {
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
+
+/**
+ * Whether dismissing these rejected ops of one record also deletes it: the server does not have it, nothing later is
+ * pending, no other notice of the record stays and nothing else names it: a quote or an order never points at an erased client.
+ * Prices and quote rules are never erased.
+ * The store drops every notice of a deleted record, so a notice the
+ * florist kept or has not answered keeps the only copy of it alive (P-07, M1).
+ */
+export function discardErases(taken: readonly FailedOp[], local: LocalRecord | null, { records, pending, failed, conflicts }: {
+  records: readonly LocalRecord[]; pending: readonly PendingOp[]; failed: readonly FailedOp[]; conflicts: readonly Conflict[];
+}): boolean {
+  if (local === null || local.deleted || taken.length === 0) return false;
+  // Prices and quote rules are one record MACA always has; taking its notice away never erases them (P-07, r2-5).
+  if (local.entity === 'setting') return false;
+  const key = recordKey(local.entity, local.id);
+  const ids = new Set(taken.map(({ op }) => op.opId));
+  // Ids are unique, so any field that carries this one refers to the record, also inside the lines of a recipe.
+  const names = (fields: Fields) => Object.values(fields).some((value) => typeof value === 'string' && value.includes(local.id));
+  return taken.every(({ record, reason }) => !record && (local.seq === 0 || reason === 'unknown_record'))
+    && ![...pending, ...failed, ...conflicts].some(({ op }) => opRecordKey(op) === key && !ids.has(op.opId))
+    && !records.some((other) => !other.deleted && recordKey(other.entity, other.id) !== key && names(other.fields))
+    && ![...pending, ...failed].some(({ op }) => opRecordKey(op) !== key && names(op.fields));
+}
+
+/** The rejected ops whose record goes when all its notices are dismissed together, each with the fields that would be lost. */
+export function erasingNotices({ records, ...traces }: {
+  records: readonly LocalRecord[]; pending: readonly PendingOp[]; failed: readonly FailedOp[]; conflicts: readonly Conflict[];
+}): Map<string, Fields> {
+  return new Map(traces.failed.flatMap(({ op }) => {
+    const local = records.find(({ entity, id }) => entity === op.entity && id === op.entityId);
+    const all = traces.failed.filter((entry) => opRecordKey(entry.op) === opRecordKey(op));
+    return local && discardErases(all, local, { records, ...traces }) ? [[op.opId, local.fields] as const] : [];
+  }));
+}
 
 /**
  * Local-first engine: every mutation is durable in the store before any network call, sync pushes
@@ -286,22 +321,27 @@ export class SyncEngine {
   }
 
   /**
-   * The user dismisses an op the server rejected as invalid. The local view already took the server
+   * The user dismisses one or more ops of a record that the server rejected as invalid. The local view already took the server
    * state when the rejection arrived, and later pulls keep it current, so it is never restored from
    * the rejection (an older copy; review N2). A record the server does not have becomes a local
-   * tombstone. When later ops of the record are still pending, their acknowledgements decide.
+   * tombstone, only when every notice of it goes together (`discardErases`). When later ops of the record are still
+   * pending, their acknowledgements decide.
+   * `erases` is what the user was told: if this would delete the record and she was told it would not, nothing changes.
    */
-  discardFailed(opId: string): Promise<void> {
+  discardFailed(opIds: string | readonly string[], erases = true): Promise<void> {
     return this.serializeMutation(async () => {
-      const failed = (await this.store.listFailed()).find((entry) => entry.op.opId === opId);
-      if (!failed) return;
-      const { entity, entityId } = failed.op;
-      const key = recordKey(entity, entityId);
-      const laterPending = (await this.store.listPending()).some((entry) => recordKey(entry.op.entity, entry.op.entityId) === key);
-      const local = await this.store.getRecord(entity, entityId);
-      const missingOnServer = !failed.record && local !== null && (local.seq === 0 || failed.reason === 'unknown_record');
-      const replacement = !laterPending && missingOnServer ? tombstone(entity, entityId) : null;
-      await this.store.discardFailed(opId, replacement);
+      const ids = typeof opIds === 'string' ? [opIds] : opIds;
+      const failed = await this.store.listFailed();
+      const taken = failed.filter(({ op }) => ids.includes(op.opId));
+      if (!taken[0]) return;
+      const { entity, entityId } = taken[0].op;
+      if (taken.some(({ op }) => opRecordKey(op) !== recordKey(entity, entityId))) throw new Error('Los avisos deben ser de la misma ficha.');
+      const erasing = discardErases(taken, await this.store.getRecord(entity, entityId),
+        { records: await this.store.listRecords(), pending: await this.store.listPending(), failed, conflicts: await this.store.listConflicts() });
+      if (erasing && !erases) return;
+      // Deleting the record drops its notices in the same transaction.
+      if (erasing) await this.store.discardFailed(taken[0].op.opId, tombstone(entity, entityId));
+      else for (const { op } of taken) await this.store.discardFailed(op.opId, null);
     });
   }
 

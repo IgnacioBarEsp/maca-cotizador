@@ -6,7 +6,12 @@ import { Rational } from '../../../shared/src/domain/rational';
 import { keepTogether } from '../catalog/format';
 import { Icon } from './art';
 import { priceGainLabel, pricingMoney } from './pricingPreview';
+import { useTextScale } from './textScale';
 import { color, space, TARGET, type } from './theme';
+
+// From 130 % text the multiplier goes under the name: a price in thousands no longer fits beside it at 320 px, and a cut
+// «$32 / 0» reads as another price (P-07, M2).
+const STACKED_TEXT = 1.3;
 
 export function PriceEditor({ name, multiplier, price, cost, promo, editable, selected, focusRequest, faint, flash, reduced,
   onSelect, onEditName, onName, onRemove }: {
@@ -47,9 +52,10 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
     onPanResponderTerminationRequest: () => true,
   }), []);
   const gain = price === undefined || cost === undefined ? undefined : price - cost;
+  const stacked = useTextScale() >= STACKED_TEXT;
   return (
-    <Animated.View style={[styles.row, selected && styles.selected, stillFlash, flash && !selected && !reduced && flashStyle]} {...swipe.panHandlers}>
-      <View style={styles.copy}>
+    <Animated.View style={[styles.row, stacked && styles.rowStacked, selected && styles.selected, stillFlash, flash && !selected && !reduced && flashStyle]} {...swipe.panHandlers}>
+      <View style={stacked ? undefined : styles.copy}>
         <View style={styles.nameLine}>
           {selected && editable ? (
             <TextInput ref={nameInput} value={name} placeholder="Nombre" placeholderTextColor={color.pricePlaceholder}
@@ -60,13 +66,21 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
           ) : <Text style={[type.heading, !name && styles.faint]}>{name || 'Nombre'}</Text>}
           {promo && <View accessible accessibilityLabel="Promoción de fecha especial"><Icon name="bow" size={16} /></View>}
         </View>
-        {gain !== undefined && price !== undefined && cost !== undefined && (
+        {gain !== undefined && price !== undefined && cost !== undefined && (stacked ? (
+          // Two lines that break between words, so each figure stays whole.
+          <View>
+            <Text style={type.small}>Vendes en {pricingMoney(price)}</Text>
+            <Text style={[type.small, gain < 0 && styles.loss]} accessibilityLiveRegion="polite" accessibilityLabel={priceGainLabel(price, cost)}>
+              {gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain)}
+            </Text>
+          </View>
+        ) : (
           <Text style={type.small} accessibilityLiveRegion="polite">
             {keepTogether('Vendes en ' + pricingMoney(price))} · <Text style={gain < 0 && styles.loss} accessibilityLabel={priceGainLabel(price, cost)}>
               {keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))}
             </Text>
           </Text>
-        )}
+        ))}
       </View>
       <View style={styles.cost}>
         <Text style={type.small}>costo ×</Text>
@@ -83,6 +97,7 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
 const styles = StyleSheet.create({
   row: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl,
     paddingVertical: space.sm, borderBottomColor: color.line, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
   selected: { backgroundColor: color.priceSelected },
   copy: { flex: 1, minWidth: 0 },
   nameLine: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },

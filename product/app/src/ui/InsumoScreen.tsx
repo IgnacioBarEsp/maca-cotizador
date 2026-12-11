@@ -13,8 +13,10 @@ import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type
 import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
-import { BackBar, BackCopy, ConfirmWindow, EditableUnderline, editableInputLine, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack, styles as kit } from './kit';
+import { tabLeave } from './tabLeave';
+import { BackBar, BackCopy, ConfirmWindow, displayTitle, EditableUnderline, editableInputLine, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack, styles as kit } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
+import { TITLE_MAX_SCALE } from './textScale';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { rememberImage, useImageSource } from './useImage';
 
@@ -108,7 +110,7 @@ function SizedInput({ textStyle, invalid, inputRef, bare = false, value, placeho
   return (
     <View style={styles.sized}>
       <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.measureBox}>
-        <Text numberOfLines={1} style={[textStyle, styles.measure]}
+        <Text numberOfLines={1} maxFontSizeMultiplier={props.maxFontSizeMultiplier} style={[textStyle, styles.measure]}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>{value || placeholder}</Text>
       </View>
       <TextInput ref={inputRef} value={value} placeholder={placeholder} placeholderTextColor={color.muted} {...props}
@@ -117,8 +119,9 @@ function SizedInput({ textStyle, invalid, inputRef, bare = false, value, placeho
   );
 }
 
-export function InsumoScreen({ api, material, initialName = '', onDone }: {
+export function InsumoScreen({ api, material, initialName = '', onDone, onGuardChange }: {
   api: SessionApi; material: MaterialRecord | null; initialName?: string; onDone: (notice: string) => void;
+  onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
 }) {
   // «Agregar» on a row a sheet load left out opens a new supply with that row's name already written (#245).
   const [name, setName] = useState(material?.name ?? initialName);
@@ -172,6 +175,24 @@ export function InsumoScreen({ api, material, initialName = '', onDone }: {
   const snapshot = JSON.stringify([name, kind, unit, byPackage, price, units, season, applyFactor, synonyms, notes, active, photoKey]);
   const [initial] = useState(snapshot);
   const dirty = snapshot !== initial;
+
+  // #264: touching another tab with unsaved changes asks first, as the bouquet sheet does (#168).
+  const guardRef = useRef({ saving, dirty });
+  guardRef.current = { saving, dirty };
+  const leaveTo = useRef<(() => void) | null>(null);
+  const requestTabLeave = useCallback((onLeave?: () => void) => {
+    const next = tabLeave(guardRef.current.saving, guardRef.current.dirty);
+    if (next !== 'preguntar') return next === 'salir';
+    leaveTo.current = onLeave ?? null;
+    setConfirmDelete(false);
+    setPanel(null);
+    setLeaving(true);
+    return false;
+  }, []);
+  useEffect(() => {
+    onGuardChange?.(requestTabLeave);
+    return () => onGuardChange?.(null);
+  }, [onGuardChange, requestTabLeave]);
 
   const { uri: storedPhotoUri, pending: storedPhotoPending } = useImageSource(api, photoKey);
   const photoUri = pendingPhoto && pendingPhoto.key === photoKey ? pendingPhoto.uri : storedPhotoUri;
@@ -329,6 +350,7 @@ export function InsumoScreen({ api, material, initialName = '', onDone }: {
       return;
     }
     if (dirty) {
+      leaveTo.current = null;
       setPanel(null);
       setLeaving(true);
       return;
@@ -355,8 +377,13 @@ export function InsumoScreen({ api, material, initialName = '', onDone }: {
       <ConfirmWindow open={leaving} anchor={() => controls.get('back') as View | undefined} label="¿Salir sin guardar los cambios?"
         raised={<BackCopy label="Catálogo" />}
         choices={[
-          { label: 'Descartar cambios', danger: true, onPress: () => onDone('') },
-          { label: 'Seguir editando', onPress: () => undefined },
+          { label: 'Descartar cambios', danger: true, onPress: () => {
+            const target = leaveTo.current;
+            leaveTo.current = null;
+            onDone('');
+            target?.();
+          } },
+          { label: 'Seguir editando', onPress: () => { leaveTo.current = null; } },
         ]}
         onClose={() => { setLeaving(false); focus('back'); }} />
       <Screen
@@ -399,7 +426,8 @@ export function InsumoScreen({ api, material, initialName = '', onDone }: {
             <View style={styles.nameRow}>
               <SizedInput
                 inputRef={control('nameInput')}
-                textStyle={type.display}
+                textStyle={displayTitle}
+                maxFontSizeMultiplier={TITLE_MAX_SCALE}
                 invalid={nameError !== null}
                 autoFocus={panel === 'name'}
                 accessibilityLabel="Nombre"
@@ -417,7 +445,7 @@ export function InsumoScreen({ api, material, initialName = '', onDone }: {
           ) : (
             <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre, ${name}`}
               onPress={() => setPanel('name')} style={styles.nameRow}>
-              <EditableUnderline style={styles.nameText}>{name}</EditableUnderline>
+              <EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>
             </Tap>
           )}
           {nameError && <Text style={styles.error}>{nameError}</Text>}
@@ -596,7 +624,8 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  nameText: { ...type.display },
+  // The name is the title of the screen, with its cap (r2-1).
+  nameText: { ...displayTitle },
   sized: { flexShrink: 1, minWidth: 0, overflow: 'hidden' },
   measureBox: { position: 'absolute', left: 0, top: 0, width: 2000, flexDirection: 'row', opacity: 0 },
   measure: { flexShrink: 0 },
