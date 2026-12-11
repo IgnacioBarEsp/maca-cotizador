@@ -179,6 +179,70 @@ C = page('C', 'Una pantalla por regla',
   ('<b>C5 · Agregar una fecha con pedidos.</b> El aviso cuenta los pedidos de ese día.', phone(c_dias(True))),
   ('<b>C6 · Texto al 200 %.</b>', phone(c_reglas(), x2=True))])
 
-for name, html in (('prototipo-a.html', A), ('prototipo-b.html', B), ('prototipo-c.html', C)):
+
+# ---------- Variante B, ronda 2: los días de un turno solo en la hoja del día ----------
+def lines(*xs): return list(xs)
+WEEK2 = [('Lunes', lines('Mañana de lunes · 12:00 a 2:00 p. m.', 'Tarde · 4:00 a 7:00 p. m.'))] + \
+        [(d, lines('Mañana · 11:00 a. m. a 2:00 p. m.', 'Tarde · 4:00 a 7:00 p. m.')) for d in ('Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado')] + \
+        [('Domingo', lines('Sin envío'))]
+TURNOS2 = [('Mañana', '11:00 a. m. a 2:00 p. m.', 'Sale de martes a sábado'),
+           ('Mañana de lunes', '12:00 a 2:00 p. m.', 'Sale el lunes'),
+           ('Tarde', '4:00 a 7:00 p. m.', 'Sale de lunes a sábado')]
+
+def b2_envios(after=False):
+    tur = []
+    for n, h, d in TURNOS2:
+        if after and n == 'Tarde':
+            tur.append('<div id="ed">' + row(n, [ '4:00 a 8:00 p. m.', d])
+                       + aviso('4 pedidos ya apartados en Tarde conservan 4:00 a 7:00 p. m.')
+                       + acts(link('Ver pedidos', 'ink'), link('Deshacer')) + '</div>')
+        else:
+            tur.append(row(n, [h, d]))
+    return bar('Reglas') + scr(title('Días y horas de envío'),
+        rows([row(d, subs, '', 'off' if subs == ['Sin envío'] else '') for d, subs in WEEK2], div=True),
+        h3('Fechas sin envío'), rows([row(d, '', link('Quitar')) for d in DATES]), add('Agregar fecha'),
+        h3('Turnos', 'tur'), rows(tur))
+
+def day_head(day, right): return f'<div class="head"><span class="t2">{day}</span>{right}</div>'
+
+def b2_day_lunes():
+    return sheet(day_head('Lunes', link('Listo', 'ink'))
+        + rows([tg('Mañana', '11:00 a. m. a 2:00 p. m.', True), tg('Mañana de lunes', '12:00 a 2:00 p. m.', True),
+                tg('Tarde', '4:00 a 7:00 p. m.', True)])
+        + aviso('Mañana y Mañana de lunes se cruzan de 12:00 a 2:00 p. m.', warn=True)
+        + add('Agregar turno') + acts(link('Copiar a otros días', 'ink')))
+
+def b2_day_new():
+    return sheet(day_head('Turno nuevo', link('Cancelar'))
+        + '<p class="sub">Sale el martes</p>'
+        + field('Nombre', 'Noche') + pair(field('Empieza', '7:00 p. m.'), field('Termina', '9:00 p. m.'))
+        + btn('Agregar turno'))
+
+def b2_day_copy():
+    return sheet(day_head('Martes', link('Cancelar'))
+        + '<p class="sub">Mañana, Tarde y Noche</p>'
+        + '<div class="field"><label>Copiar a</label></div>' + chips(['Mié', 'Jue', 'Vie', 'Sáb'])
+        + btn('Copiar a 4 días'))
+
+def b2_shift_conflict():
+    return sheet(day_head('Tarde', link('Cancelar'))
+        + '<p class="sub">Sale de lunes a sábado</p>'
+        + field('Nombre', 'Tarde') + pair(field('Empieza', '4:00 p. m.'), field('Termina', '7:30 p. m.'))
+        + aviso('En el otro teléfono dejaron Tarde en 4:00 a 8:00 p. m. hace un momento.')
+        + acts(link('Conservar la otra'), link('Usar la mía', 'ink'))
+        + acts(link('Apagar turno', 'ink')))
+
+B2 = page('B · ronda 2', 'La semana primero',
+ '<p>Elegida por el orquestador con un ajuste: los días de un turno se cambian solo en la hoja del día. Cada fila de la semana nombra sus turnos. La hoja del turno guarda solo nombre y horas; un turno nuevo nace en un día y se copia a otros desde esa misma hoja.</p>',
+ [('<b>R1 · Días y horas de envío.</b> Cada día nombra sus turnos; el domingo dice «Sin envío».', phone(b2_envios())),
+  ('<b>R2 · Hoja del lunes.</b> Un interruptor por turno; el cruce se avisa aquí, donde ocurre.', phone(b2_envios() + b2_day_lunes())),
+  ('<b>R3 · Turno nuevo desde el martes.</b> La misma hoja cambia de contenido; no se abre otra encima.', phone(b2_envios() + b2_day_new())),
+  ('<b>R4 · Copiar el martes a otros días.</b> En la misma hoja del día.', phone(b2_envios() + b2_day_copy())),
+  ('<b>R5 · Dos teléfonos, el mismo turno.</b> Solo pregunta si los dos cambiaron la misma fila.', phone(b2_envios() + b2_shift_conflict())),
+  ('<b>R6 · Después de guardar.</b> Los pedidos apartados conservan su horario.', phone(b2_envios(after=True), scroll_to='tur')),
+  ('<b>R7 · Texto al 200 %.</b> La semana.', phone(b2_envios(), x2=True)),
+  ('<b>R8 · Texto al 200 %.</b> La hoja del lunes.', phone(b2_envios() + b2_day_lunes(), x2=True))])
+
+for name, html in (('prototipo-a.html', A), ('prototipo-b.html', B), ('prototipo-c.html', C), ('prototipo-b-ronda2.html', B2)):
     (OUT / name).write_text(html, encoding='utf-8')
 print('ok')

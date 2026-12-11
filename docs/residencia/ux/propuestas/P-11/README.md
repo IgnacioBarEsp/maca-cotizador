@@ -1,7 +1,7 @@
 # P-11 · Turnos, días sin envío y zonas (#95)
 
-Ronda 1 de estructura, 11 de diciembre de 2026. Estado: **prototipo**. Lo elige el orquestador por delegación, o
-Ignacio. Aquí no hay código de la app; los prototipos usan solo los tokens de `product/app/src/ui/theme.ts` y datos
+Ronda 1 de estructura y ronda 2 de la variante elegida, 11 de diciembre de 2026. Estado: **prototipo**. El orquestador
+eligió B por delegación, con un ajuste (sección 8); Ignacio puede cambiarla. Aquí no hay código de la app; los prototipos usan solo los tokens de `product/app/src/ui/theme.ts` y datos
 ficticios.
 
 | Archivo | Qué es |
@@ -9,6 +9,7 @@ ficticios.
 | [prototipo-a.html](prototipo-a.html) | A · De la casa: todo en Reglas, edición en el lugar |
 | [prototipo-b.html](prototipo-b.html) | B · La semana primero (**recomendada**) |
 | [prototipo-c.html](prototipo-c.html) | C · Una pantalla por regla |
+| [prototipo-b-ronda2.html](prototipo-b-ronda2.html) | B · ronda 2, con el ajuste del orquestador (**elegida**) |
 | `p11.css`, `generar.py` | Estilo compartido y el script que escribe los tres HTML (`python3 generar.py <carpeta>`) |
 
 Cada HTML pone los marcos a 360 × 800, y el último repite la pantalla principal con el texto al 200 %.
@@ -191,14 +192,14 @@ Tres límites mientras haya teléfonos con la versión anterior:
 - **Festivos:** la app vieja no conoce las fechas sin envío y puede ofrecer turnos en un festivo. Como D-018 solo
   avisa, se acepta mientras se actualiza.
 
-## 5. Tira de F-18 (variante B)
+## 5. Tira de F-18 (variante B, ya con la ronda 2)
 
 | Paso | Pantalla | Acción | Dónde | Queda |
 |---|---|---|---|---|
 | 1 | Ajustes | «Reglas de tus cotizaciones» | Pantalla | Reglas |
 | 2 | Reglas | «Días y horas de envío» o «Zonas de envío» | Pantalla | La semana o las zonas |
-| 3 | Días y horas | Tocar un día; un interruptor por turno; «Listo» | Hoja corta | El día con sus turnos |
-| 4 | Días y horas | Tocar un turno o «Agregar turno»; nombre, horas y días; «Guardar turno» | Hoja corta | El turno y su aviso de pedidos |
+| 3 | Días y horas | Tocar un día; un interruptor por turno, «Agregar turno» o «Copiar a otros días»; «Listo» | Hoja corta | El día con sus turnos |
+| 4 | Días y horas | Tocar un turno; nombre y horas; «Guardar turno» | Hoja corta | El turno y su aviso de pedidos |
 | 5 | Días y horas | «Agregar fecha»; la fecha; «Agregar fecha» | Hoja corta | La fecha y su aviso de pedidos |
 | 6 | Zonas | «Agregar zona»; nombre y costo; «Guardar zona» | Hoja corta | La zona |
 
@@ -221,4 +222,78 @@ Tres límites mientras haya teléfonos con la versión anterior:
 
 | P | Pantalla y flujo | Variantes | Elegida | Quién y por qué | Críticas externas | Regla que rompe | Estado |
 |---|---|---|---|---|---|---|---|
-| P-11 | Turnos, días sin envío y zonas (F-18) | A casa: todo en Reglas · B la semana primero · C una pantalla por regla | B (recomendada) | Pendiente. Responde «¿qué sale el sábado?», hace visible el día sin envío y los cruces, y cierra un día en 6 toques (estimados). | Pendiente. | [Local] Fichas de días para elegir varios días. | prototipo |
+| P-11 | Turnos, días sin envío y zonas (F-18) | A casa: todo en Reglas · B la semana primero · C una pantalla por regla | B′ | Delegación (orquestador). Responde «¿qué sale el sábado?», hace visible el día sin envío y los cruces, y cierra un día en 6 toques (estimados). Ronda 2: los días de un turno se cambian solo en la hoja del día, y cada día nombra sus turnos. | Pendiente. | [Local] Fichas de días para copiar un día a otros. | prototipo |
+
+## 8. Ronda 2 de B (elegida)
+
+El orquestador eligió B con un ajuste: **los días de un turno se cambian en un solo lugar, la hoja del día.** También
+pidió el nombre del turno en cada fila de la semana y el caso de dos teléfonos. Prototipo:
+[prototipo-b-ronda2.html](prototipo-b-ronda2.html), con los marcos R1 a R8.
+
+### Qué cambió
+
+- **La semana nombra sus turnos.** Cada día lleva una línea por turno, «Tarde · 4:00 a 7:00 p. m.». El domingo dice
+  «Sin envío» (R1).
+- **La hoja del turno ya no tiene días.** Guarda nombre, hora de inicio y hora de fin, y apagar o quitar. Debajo del
+  nombre dice cuándo sale («Sale de lunes a sábado») como dato, sin control (R5).
+- **Un turno nuevo nace en un día.** «Agregar turno» queda al final de los interruptores de la hoja del día. La misma
+  hoja cambia de contenido a nombre y horas; no se abre otra hoja encima (R3, regla 10). Al guardar, el turno sale ese
+  día y vuelve encendido a la lista de la hoja. En la lista de Turnos de la pantalla ya no hay «Agregar turno», para
+  que no nazca un turno sin días.
+- **Copiar un día.** «Copiar a otros días», en la misma hoja, pone los turnos de ese día en los días que se elijan
+  (R4). Reemplaza los turnos de esos días y se deshace en el aviso que deja. Es lo que evita abrir seis hojas para un
+  turno de lunes a sábado. Si el orquestador prefiere quitarlo, el turno nuevo de martes a sábado sube de 17 a 23
+  toques.
+- **El cruce se avisa en la hoja del día,** que es donde ocurre: «Mañana y Mañana de lunes se cruzan de 12:00 a
+  2:00 p. m.» (R2). Se puede guardar igual.
+
+### Toques (estimados sobre el prototipo, desde Ajustes)
+
+| Caso | Ronda 1 | Ronda 2 |
+|---|---|---|
+| Cambiar la hora en que termina un turno | 6 | 6 |
+| Cerrar el lunes | 6 | 6 |
+| Turno nuevo de martes a sábado | 14 | 17 (con «Copiar a otros días») |
+| Largo: un turno, una fecha y una zona | 16 | 16 |
+
+El turno nuevo cuesta 3 toques más; a cambio, los días de un turno se ven y se cambian en un solo sitio.
+
+### Dos teléfonos
+
+Cada cambio viaja como una operación pequeña:
+- nombre u horas de un turno, por su id;
+- un turno que sale o no sale un día, por turno y día;
+- turno nuevo, apagado o quitado;
+- fecha o zona agregada, cambiada o quitada.
+
+El servidor exige `baseRevision` para estos campos (sección 4). Si responde `stale_revision`, la app aplica la misma
+operación sobre la lista nueva y reenvía, sin preguntar:
+- **Cambios en filas distintas,** o en el mismo turno en días distintos: entran los dos y no se pregunta nada.
+- **Los dos hicieron lo mismo:** no cambia nada.
+- **El otro teléfono cambió las horas y creó un turno nuevo:** la operación sigue `replacedBy` y se aplica al turno
+  vigente.
+- **Los dos cambiaron el mismo dato con valores distintos** (las horas de Tarde, o si Tarde sale el lunes): la hoja
+  muestra la otra versión, «En el otro teléfono dejaron Tarde en 4:00 a 8:00 p. m. hace un momento», con «Conservar
+  la otra» (azul, la que conserva) y «Usar la mía» (R5).
+- **El otro teléfono quitó el turno:** «En el otro teléfono quitaron Tarde», con «Volver a ponerlo».
+- **Sin conexión:** la operación espera en la cola. Si al llegar hace falta preguntar y la hoja ya se cerró, la
+  pregunta queda bajo la fila del turno en «Días y horas de envío» hasta que se responda.
+
+### Cuatro preguntas (ronda 2)
+
+- **Huecos y acciones lejos:** no. «Agregar turno» y «Copiar a otros días» viven junto a los interruptores que mueven.
+- **Patrón fuera de su alcance:**
+  - El «+» al final de la lista de la hoja agrega una fila igual a las demás.
+  - La hoja del turno captura 3 datos.
+  - «Copiar a otros días» captura uno solo (los días), por debajo de los 2 a 4 de la hoja corta; se acepta porque
+    vive dentro de la hoja del día y no abre otra.
+  - Las fichas de días quedan solo para copiar: `[Local]`.
+- **Un símbolo, dos significados:** no. El interruptor dice «sale este día»; la ficha dice «copiar a este día».
+- **Familia:** igual que en la ronda 1.
+
+Reglas: no rompe ninguna. La hoja que cambia de contenido cumple la regla 10, porque no se apila.
+
+### Lo que no cambia
+
+Los casos difíciles de la sección 3, los cambios del servidor y la compatibilidad de la sección 4, y las zonas (B6 de
+la ronda 1).
