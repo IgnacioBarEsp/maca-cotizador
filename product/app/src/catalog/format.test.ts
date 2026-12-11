@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatMoney, formatShopDate, formatShopDateTime, formatShopTime, keepTogether, moneyInput, parseCount, parseMoney, parseMultiplier,
-  parseQuantity, parseShopDate, parseQuoteQuantity, stepQuantity,
+  parseQuantity, parseShopDate, parseQuoteQuantity, shopDateText, stepQuantity,
 } from './format';
 
 describe('formato de dinero y cantidades', () => {
@@ -94,6 +94,43 @@ describe('cifras enteras y una sola forma de fecha (#208)', () => {
     expect(parseShopDate('mañana', now)).toBeNull();
     expect(parseShopDate('2026-02-30', now)).toBeNull();
     expect(parseShopDate(formatShopDate('2027-03-01', now), now)).toBe('2027-03-01');
+  });
+
+  it('en un campo de hoy en adelante, una fecha sin año a más de un mes atrás es la siguiente (MI-1)', () => {
+    const december = new Date('2026-12-10T18:00:00Z');
+    expect(parseShopDate('15 de junio', december)).toBe('2026-06-15');
+    expect(parseShopDate('15 de junio', december, true)).toBe('2027-06-15');
+    expect(parseShopDate('9 de junio', december, true)).toBe('2027-06-09');
+    expect(parseShopDate('3 de enero', december, true)).toBe('2027-01-03');
+    expect(parseShopDate('10 de diciembre', december, true)).toBe('2026-12-10');
+    // Yesterday and the last month stay in the past, so the field still refuses them instead of moving a year ahead.
+    expect(parseShopDate('9 de diciembre', december, true)).toBe('2026-12-09');
+    expect(parseShopDate('15 de noviembre', december, true)).toBe('2026-11-15');
+    expect(parseShopDate('15 de junio de 2026', december, true)).toBe('2026-06-15');
+    for (const iso of ['2027-06-15', '2026-06-15', '2026-12-09', '2027-01-03']) {
+      const once = shopDateText(iso, december, true);
+      expect(parseShopDate(once, december, true)).toBe(iso);
+      expect(shopDateText(parseShopDate(once, december, true)!, december, true)).toBe(once);
+    }
+    expect(shopDateText('2026-06-15', december, true)).toBe('15 de junio de 2026');
+  });
+
+  it('el texto del campo de fecha se lee de vuelta como la misma fecha, también tras salir dos veces', () => {
+    const january = new Date('2027-01-05T18:00:00Z');
+    // In January, a December delivery of the same year would read back as last December without its year.
+    for (const [iso, clock] of [['2027-12-20', january], ['2026-12-20', january], ['2026-01-08', new Date('2026-11-30T18:00:00Z')],
+      ['2027-01-03', now], ['2026-12-08', now], ['2025-12-08', now]] as const) {
+      const once = shopDateText(iso, clock);
+      expect(parseShopDate(once, clock)).toBe(iso);
+      const twice = shopDateText(parseShopDate(once, clock)!, clock);
+      expect(twice).toBe(once);
+    }
+    expect(shopDateText('2027-12-20', january)).toBe('20 de diciembre de 2027');
+    expect(shopDateText('2026-12-20', january)).toBe('20 de diciembre de 2026');
+    expect(shopDateText('2026-01-08', new Date('2026-11-30T18:00:00Z'))).toBe('8 de enero de 2026');
+    expect(shopDateText('2027-01-03', now)).toBe('3 de enero de 2027');
+    expect(shopDateText('8 de', now)).toBe('8 de');
+    expect(shopDateText('', now)).toBe('');
   });
 
   it('escribe la hora del taller como «11:17 p. m.»', () => {

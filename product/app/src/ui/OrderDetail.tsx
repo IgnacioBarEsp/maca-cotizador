@@ -24,8 +24,8 @@ import { useImage } from './useImage';
 type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'delivery-payment' | 'cancel' | 'payments' | 'payment-history' | 'receipt';
 const DELIVERY_STEPS = ['Armar', 'Listo', 'Entregar'];
 
-export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda }: {
-  api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; onAgenda: () => void;
+export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda, savedNotice }: {
+  api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; onAgenda: () => void; savedNotice?: string;
 }) {
   const [now] = useState(() => new Date());
   const [mode, setMode] = useState<Panel | null>(null);
@@ -33,6 +33,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
   const [paymentSaved, setPaymentSaved] = useState(false);
+  const [showSavedNotice, setShowSavedNotice] = useState(Boolean(savedNotice));
   const writing = useRef(false);
   const sheet = useRef<View>(null);
   const state = order.state;
@@ -86,6 +87,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     api.setMessage('');
     setMode(panel);
     setPaymentSaved(false);
+    setShowSavedNotice(false);
     setReason('');
     setTarget(null);
   };
@@ -177,6 +179,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           <Heading>{orderLabel(state, order.modality)}</Heading>
         </View>
         {recovered && <Notice>Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
+        {showSavedNotice && savedNotice && (order.origin !== 'mostrador' || (state === 'entregado' && balance === 0n))
+          && <Notice tone="ok">{savedNotice}</Notice>}
         <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {order.folioReview && <Notice>Confirma el folio {order.folio} con tu cliente.</Notice>}

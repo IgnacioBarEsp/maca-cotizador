@@ -2,7 +2,7 @@ import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { orderQuoteSnapshot, type DeliveryMode, type OrderState, type StateChange } from '../../../shared/src/domain/order';
 import { localDate, type QuoteSnapshotLine } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
-import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protocol/store';
+import type { Conflict, FailedOp, LocalRecord, PendingOp } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
@@ -59,8 +59,26 @@ export type OrderSource =
 type Shift = { id: string; label: string; start: string; end: string; weekdays: number[] };
 type Zone = { id: string; name: string; suggestedCents: number };
 
-export function readOrders(records: LocalRecord[]) {
+/**
+ * Device meta that marks the store sales this screen started and has not delivered yet (#238, MA-1). Only these can be
+ * offered as «Continuar la venta anterior»: a paid pickup order from any other flow never carries the mark.
+ */
+export const STORE_SALE_META = 'storeSalesOpen';
+export type OpenStoreSale = { orderId: string; day: string };
+
+export function readOpenStoreSales(raw: string | null | undefined): OpenStoreSale[] {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is OpenStoreSale => typeof entry === 'object' && entry !== null
+      && typeof entry.orderId === 'string' && typeof entry.day === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function readOrders(records: LocalRecord[], outbox: readonly PendingOp[] = [], storeSaleMeta: string | null = null) {
   const settings = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted)?.fields;
+  const queuedOrders = new Set(outbox.filter(({ op }) => op.entity === 'order').map(({ op }) => op.entityId));
   let unreadable = 0;
   const gaps = clientReadGaps();
   const orders = records.flatMap((record) => {
@@ -69,6 +87,7 @@ export function readOrders(records: LocalRecord[]) {
       unreadable += 1;
       addClientReadGap(gaps, record.fields.clientId);
     }
+    if (order && queuedOrders.has(order.id)) order.pending = true;
     return order ? [order] : [];
   });
   const payments = readPayments(records);
@@ -76,6 +95,7 @@ export function readOrders(records: LocalRecord[]) {
   return {
     orders,
     payments,
+    openStoreSales: readOpenStoreSales(storeSaleMeta),
     unreadable,
     ...gaps,
     shifts: JSON.parse(String(settings?.shifts ?? SEED_SETTINGS.shifts)) as Shift[],

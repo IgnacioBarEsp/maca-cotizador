@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "redesign-reserve-and-store-sale",
+  "issue": 238,
+  "reviewedOn": "2026-12-10",
+  "evidenceRef": "docs/residencia/evidence/E-050-reserve-and-store-sale-p02-archive.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía remite el estado actual al índice de residencia. P-02 comparte el punto de entrada de Pedidos y Cotizar.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El rediseño pertenece al alcance vigente de pedidos, pagos y agenda. Se conservan las fases y horas aprobadas.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Se conservan las consultas vigentes sobre corrección de estados y prueba del prototipo con datos ficticios.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El rediseño por flujos sigue dentro del bloque de Pedidos. El estado del trabajo se registra en el tablero.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 10 de diciembre: Apartar y Venta en tienda P-02 (#238).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "P-02 cubre la promesa vigente de pedidos y pagos, con los mismos datos y alcance de titulación.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}
