@@ -172,10 +172,18 @@ const isFactor = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && isMultiplier(entry.multiplier)
   && typeof entry.isBase === 'boolean';
 
+const isWeekdayList = (value: unknown): boolean =>
+  Array.isArray(value) && value.length <= 7 && value.every((day) => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6);
+
+// P-11 (#95): a shift turned off keeps its id because orders point to it. `replacedBy` names the shift that took its
+// place, `lastWeekdays` the days it had. An earlier app reads these rows: it filters by `weekdays`, which stays empty.
 const isShift = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.start === 'string' && LOCAL_TIME.test(entry.start)
-  && typeof entry.end === 'string' && LOCAL_TIME.test(entry.end) && Array.isArray(entry.weekdays)
-  && entry.weekdays.every((day) => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6);
+  && typeof entry.end === 'string' && LOCAL_TIME.test(entry.end) && entry.start < entry.end && isWeekdayList(entry.weekdays)
+  && (entry.off === undefined || typeof entry.off === 'boolean')
+  && (entry.replacedBy === undefined || (isId(entry.replacedBy) && entry.replacedBy !== entry.id))
+  && (entry.lastWeekdays === undefined || isWeekdayList(entry.lastWeekdays))
+  && (entry.off !== true || (entry.weekdays as unknown[]).length === 0);
 
 const isZone = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.name) && Number.isInteger(entry.suggestedCents) && (entry.suggestedCents as number) >= 0;

@@ -1,3 +1,4 @@
+import { shiftsForDate, type DeliveryShift } from '../../../shared/src/domain/delivery';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { orderQuoteSnapshot, type DeliveryMode, type OrderState, type StateChange } from '../../../shared/src/domain/order';
 import { localDate, type QuoteSnapshotLine } from '../../../shared/src/domain/quote';
@@ -56,7 +57,7 @@ export type OrderSource =
   | { kind: 'quote'; id: string }
   | { kind: 'counter'; id: string; draft: QuoteDraft };
 
-type Shift = { id: string; label: string; start: string; end: string; weekdays: number[] };
+type Shift = DeliveryShift;
 type Zone = { id: string; name: string; suggestedCents: number };
 
 /**
@@ -100,7 +101,17 @@ export function readOrders(records: LocalRecord[], outbox: readonly PendingOp[] 
     ...gaps,
     shifts: JSON.parse(String(settings?.shifts ?? SEED_SETTINGS.shifts)) as Shift[],
     zones: JSON.parse(String(settings?.zones ?? SEED_SETTINGS.zones ?? '[]')) as Zone[],
+    noDeliveryDates: JSON.parse(String(settings?.noDeliveryDates ?? SEED_SETTINGS.noDeliveryDates ?? '[]')) as string[],
   };
+}
+
+/**
+ * The shifts a new order can choose on a date (P-11, #95): none on a date without delivery, never one turned off, by
+ * start time. A day without shifts is a day without delivery; the order can still be picked up at the shop.
+ */
+export function offeredShifts(data: { shifts: readonly Shift[]; noDeliveryDates?: readonly string[] } | null | undefined, date: string): Shift[] {
+  if (!data) return [];
+  return shiftsForDate({ shifts: [...data.shifts], noDeliveryDates: [...(data.noDeliveryDates ?? [])] }, date);
 }
 
 export function readOrder(record: LocalRecord | null): OrderRecord | null {

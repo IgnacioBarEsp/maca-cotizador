@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { AppState, Platform } from 'react-native';
 import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
+import { rebaseDeliveryConflicts } from '../../../shared/src/protocol/delivery-sync';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
@@ -421,8 +422,16 @@ export function useSession() {
     try {
       await run(async (current) => {
         const ordersBefore = await current.engine.ordersEnabled();
-        const result = await current.engine.sync();
+        let result = await current.engine.sync();
         if (sessionRef.current !== current) return;
+        // P-11 (#95): a delivery write the other phone overtook is applied again on the list that won and sent once
+        // more, without asking. Only the same datum changed to another value, or a removed row, becomes a question.
+        if (result.conflicts > 0) {
+          const rebase = await rebaseDeliveryConflicts(current, localDate(new Date())).catch(() => ({ rebased: 0, questions: 0 }));
+          if (sessionRef.current !== current) return;
+          if (rebase.rebased > 0) result = await current.engine.sync();
+          if (sessionRef.current !== current) return;
+        }
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
         const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images) : null;
         const ordersAfter = await current.engine.ordersEnabled();

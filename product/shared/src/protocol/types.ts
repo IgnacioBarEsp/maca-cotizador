@@ -127,6 +127,13 @@ export function changesPricing(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && (Object.hasOwn(fields, 'factors') || Object.hasOwn(fields, 'pricingMode'));
 }
 
+/** Delivery rules (P-11, #95): written with `baseRevision` like prices, so a second phone never erases them silently. */
+export const DELIVERY_RULE_FIELDS = ['shifts', 'zones', 'noDeliveryWeekdays', 'noDeliveryDates'] as const;
+
+export function changesDeliveryRules(entity: EntityName, fields: Fields): boolean {
+  return entity === 'setting' && DELIVERY_RULE_FIELDS.some((field) => Object.hasOwn(fields, field));
+}
+
 export function isAppendOnly(entity: EntityName): boolean {
   return APPEND_ONLY_ENTITIES.includes(entity);
 }

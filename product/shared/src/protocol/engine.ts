@@ -14,6 +14,7 @@ import {
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
   changesPricing,
+  changesDeliveryRules,
   formatFolio,
   isAppendOnly,
   isProtected,
@@ -243,7 +244,7 @@ export class SyncEngine {
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       checkCurrent?.(existing);
-      const chain = isProtected(entity) || changesPricing(entity, patch)
+      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
