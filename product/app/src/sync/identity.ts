@@ -15,6 +15,14 @@ export async function signInWithPassword(apiKey: string, email: string, password
   return body.idToken;
 }
 
+/** The device asked for again was revoked on the server: what it kept on this phone can never be sent (D-054). */
+export class DeviceRevokedError extends Error {
+  constructor() {
+    super('No se pudo entrar con tu cuenta. Revisa tu internet y vuelve a intentar.');
+    this.name = 'DeviceRevokedError';
+  }
+}
+
 export async function linkDevice(
   baseUrl: string,
   idToken: string,
@@ -26,6 +34,7 @@ export async function linkDevice(
     body: JSON.stringify({ idToken, ...options }),
   });
   const body = (await response.json().catch(() => ({}))) as LinkResponse & { error?: string };
+  if (!response.ok && body.error === 'device_revoked') throw new DeviceRevokedError();
   if (!response.ok) {
     throw new Error(body.error === 'not_allowed' ? 'Esta cuenta no está autorizada para MACA.' : 'No se pudo entrar con tu cuenta. Revisa tu internet y vuelve a intentar.');
   }

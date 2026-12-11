@@ -24,7 +24,7 @@ import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, v
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
-import { linkDevice, signInWithPassword } from '../sync/identity';
+import { DeviceRevokedError, linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
@@ -46,6 +46,13 @@ export const LOCAL_AUTHOR = 'local';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
 const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Tu cuenta y este teléfono».';
+/** D-054: the account left MACA, not the phone: only its data went. */
+export const ACCOUNT_REMOVED = 'Tu cuenta ya no tiene acceso a MACA y se borró lo suyo de este teléfono.';
+export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sigue solo en este teléfono».';
+/** D-054: the parked work of the account entering belonged to a device revoked meanwhile; it went, as D-053 says. */
+export const ASIDE_REVOKED = 'Este teléfono se había desconectado de tu cuenta, así que se borró lo tuyo que seguía solo aquí. Ya entraste con tu cuenta.';
+/** The e-mail saved with the parked work now opens another account (a deleted and created again account, Q1). */
+export const SAVED_ACCOUNT_CHANGED = 'Esa cuenta ya no es la que dejó esto aquí.';
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
@@ -491,9 +498,15 @@ export function useSession() {
           await cleanShareCache(true).catch(() => {});
           if (sessionRef.current !== current) return;
           await clearCredential(current.store);
+          // D-054: when only the account left, other accounts' work stays aside; nothing of this account may stay there.
+          const accountOnly = result.revoked === 'account';
+          if (accountOnly && current.author !== LOCAL_AUTHOR) await discardParkedWork(current.store, current.author);
+          const othersAside = accountOnly && (await readParked(current.store)).length > 0;
           if (!(await adopt(await startSession(current.store), current))) return;
           await updateReminders(false, []);
-          setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+          setMessage(accountOnly
+            ? `${ACCOUNT_REMOVED}${othersAside ? ACCOUNT_REMOVED_ASIDE : ''}`
+            : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
       }, { background: true, redraw: () => !quiet });
@@ -579,7 +592,8 @@ export function useSession() {
 
   const link = useCallback(
     async (
-      email: string, password: string, { keepUnsent = false, expectUid }: { keepUnsent?: boolean; expectUid?: string } = {},
+      email: string, password: string,
+      { keepUnsent = false, expectUid, emailSaved = false }: { keepUnsent?: boolean; expectUid?: string; emailSaved?: boolean } = {},
     ): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
@@ -599,7 +613,10 @@ export function useSession() {
           }
           const signedInUid = tokenUid(idToken);
           // Parked work goes back only to its own account: an e-mail typed for it may be another one (revisión nube 262b, M1).
-          if (expectUid !== undefined && signedInUid !== expectUid) throw new Error('Ese correo es de otra cuenta. No se cambió nada.');
+          // With the e-mail saved she typed only the password: that e-mail now opens another account (rerevisión 262b, Q1).
+          if (expectUid !== undefined && signedInUid !== expectUid) {
+            throw new Error(`${emailSaved ? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta.'} No se cambió nada.`);
+          }
           const accountEmail = tokenEmail(idToken) ?? email.trim();
           const planNow = async () => planLink({
             deviceId,
@@ -632,6 +649,7 @@ export function useSession() {
           await current.engine.retire();
           await syncRun.current;
           let dataScope = current.dataScope;
+          let asideRevoked = false;
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
             const plan = await planNow();
@@ -644,8 +662,21 @@ export function useSession() {
             setSwitchPrompt(null);
             if (plan.kind === 'renew') throw new Error('No pude volver a abrir tu cuenta. Vuelve a intentarlo.');
             // This account's own work kept aside earlier goes back to its device, so the server accepts it as that device's.
-            const waiting = plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
-            const linked = await linkDevice(API_BASE, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
+            let waiting = plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
+            let linked: Awaited<ReturnType<typeof linkDevice>>;
+            try {
+              linked = await linkDevice(API_BASE, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
+            } catch (error) {
+              if (!waiting || !(error instanceof DeviceRevokedError) || sessionRef.current !== current) throw error;
+              // D-054: her parked work belongs to a device revoked meanwhile; it can never be sent, and a revoked device
+              // erases what it kept (D-053). She enters as a new device instead of staying stuck here, and then it goes;
+              // if this second link fails, nothing was erased and the next try lands here again.
+              linked = await linkDevice(API_BASE, idToken, { installId });
+              if (sessionRef.current !== current) throw new LocalWriteScopeError();
+              await discardParkedWork(current.store, waiting.uid);
+              waiting = undefined;
+              asideRevoked = true;
+            }
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
             if (waiting && linked.deviceId !== waiting.deviceId) throw new Error('No pude volver a abrir el teléfono de esa cuenta. Lo que no se envió sigue aquí.');
             // Local-mode data are fictitious and never synchronized: a first link starts from a clean store. Another
@@ -673,6 +704,7 @@ export function useSession() {
           const next = await startSession(current.store, dataScope);
           if (!(await adopt(next, current))) throw new LocalWriteScopeError();
           syncSoon();
+          if (asideRevoked) setMessage(ASIDE_REVOKED);
         });
       } finally {
         linking.current = false;
@@ -696,13 +728,14 @@ export function useSession() {
   const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean; email?: string } = {}) => {
     const current = sessionRef.current;
     if (!current) return false;
-    const email = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email ?? options.email?.trim();
+    const saved = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email ?? null;
+    const email = saved ?? options.email?.trim();
     if (!email) {
       setMessage('Escribe el correo de esa cuenta.');
       return false;
     }
     // Another account's unsent work opens the switch decision here too; «Dejar pendiente y entrar» answers it (#262).
-    return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid });
+    return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid, emailSaved: saved !== null });
   }, [link]);
 
   /**
@@ -718,7 +751,7 @@ export function useSession() {
       if (!email) throw new Error('Escribe el correo de esa cuenta. No se borró nada.');
       const idToken = await signIn(email, password);
       if (tokenUid(idToken) !== uid) {
-        throw new Error(saved ? 'Esa contraseña es de otra cuenta. No se borró nada.' : 'Ese correo es de otra cuenta. No se borró nada.');
+        throw new Error(`${saved ? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta.'} No se borró nada.`);
       }
       await discardParkedWork(current.store, uid);
     });

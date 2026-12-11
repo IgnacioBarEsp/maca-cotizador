@@ -110,9 +110,7 @@ Se actualizaron cuatro aserciones viejas, en tres pruebas, de `deviceSwitch.test
 
 - Minor 3 de la revisión: el `dataScope` nuevo se fija antes de `switchAccount`, y un `COPY_FAILED` saca a la florista de «Tu cuenta» sin que vea el aviso. No se tocó.
 - Minor 6: las pruebas de la pantalla leen el fuente, y falta el recorrido en Edge.
-- Preguntas para Ignacio:
-  - D-053 borra lo apartado de Ana si sacan a Bety del allowlist o revocan su dispositivo. Al revés, el dispositivo apartado de Ana revocado deja a Ana sin poder entrar en ese teléfono.
-  - Los cambios que el servidor ya había rechazado vuelven como pendientes al restaurar lo apartado.
+- Preguntas para Ignacio: **resueltas por delegación** el 11 de diciembre de 2026 con D-054 (Q7) y D-055 (Q8). Ver la sección siguiente.
 
 ### Revisión visual
 
@@ -124,6 +122,69 @@ Se actualizaron cuatro aserciones viejas, en tres pruebas, de `deviceSwitch.test
 | Símbolos | El chevron sale de las dos filas que abren un campo ahí mismo; ahí solo marca ir a otra pantalla. |
 | Familia | Crema plana, filas de acción del kit y sin cajas, como Clientes y Precios y descuentos. |
 
+## Decisiones delegadas D-054, D-055 y D-056, y Q1 de la rerevisión
+
+Ignacio delegó las preguntas el 11 de diciembre de 2026. Claude las decidió con la opción más segura para los datos y la más simple, y las registró en [03-decisions.md](../03-decisions.md#cambio-de-cuenta-en-un-teléfono-11-de-diciembre-de-2026).
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| D-054: la cuenta de Bety sale del allowlist | El servidor respondía `device_revoked`, igual que con un teléfono revocado, y se borraba también lo apartado de Ana | El servidor agrega `revoked: 'account'` (`auth.ts`), sin migración. El motor borra con `wipe({ keepAside: true })`, así que se va lo de Bety y lo apartado de Ana se queda. El aviso dice «Tu cuenta ya no tiene acceso a MACA y se borró lo suyo de este teléfono.» y, si hay algo apartado, «Lo de otras cuentas sigue aquí…». Una app anterior ignora el campo y borra todo (D-053) |
+| D-053 se mantiene: teléfono revocado | Borra todo | Igual: borra todo, lo apartado incluido, y el aviso no cambia |
+| D-054: el dispositivo apartado de Ana fue revocado | `linkDevice` con `relinkDeviceId` respondía `device_revoked` y Ana veía un error genérico, sin salida | `DeviceRevokedError`: Ana entra como un dispositivo nuevo y después se borra lo apartado. Si ese segundo vínculo falla, no se borra nada. El aviso dice «Este teléfono se había desconectado de tu cuenta, así que se borró lo tuyo que seguía solo aquí. Ya entraste con tu cuenta.» |
+| D-055: cambios que el servidor ya había rechazado | Volvían a la cola y se reenviaban solos | La copia los guarda aparte (`failed`), con su motivo y su registro. Al volver pasan por la cola solo para llegar a la lista de rechazados en la misma escritura (`applyPushResults`). Siguen «por revisar» y detienen lo que viene detrás de su registro, como antes de salir |
+| D-056: lo perdido al restaurar (`META.recovered`) | Pasaba a la cuenta que entraba, con nombres, domicilios y teléfonos | Se aparta con su dueña aunque no tenga nada sin enviar, y su fila solo dice cuánto («3 cosas perdidas al restaurar»). Vuelve cuando entra su dueña, sin repetir registros. Si entra la misma cuenta, o no se sabe de quién es, se queda donde está. La copia se relee antes de borrar, también para esta lista |
+| Q1: correo guardado y otra cuenta detrás | «Ese correo es de otra cuenta», aunque la florista no escribió ningún correo | «Esa cuenta ya no es la que dejó esto aquí. No se cambió nada.» (o «… No se borró nada.»), al entrar y al borrar. `floristError` deja pasar «Esa cuenta…». Que exista una salida para lo apartado de una cuenta vuelta a crear queda como pregunta de producto |
+
+Commit: el de esta sección en `sdd/issue-262-account-switch`, sobre `84c6fb03`.
+
+### Pruebas que fallaban antes del arreglo
+
+Se corrieron las pruebas nuevas y actualizadas contra `84c6fb03` (worktree aparte, con el código sin arreglar):
+
+- **app: 16 fallan.**
+  - `accountSwitch.test.ts`, 5: el arnés de cortes de ida y de vuelta, con lo rechazado y lo perdido de Ana y de Bety; la copia que pierde la lista de lo perdido; y lo rechazado que no se reenvía.
+  - `accountLink.test.ts`, 2: el resumen con lo perdido, y lo perdido que viaja con su cuenta aunque no haya nada sin enviar.
+  - `useSession.test.ts`, 4, con la sesión montada sobre IndexedDB falsa: con Bety dentro se veía la ficha de Ana, con su teléfono; sacar a Bety borraba lo de Ana con el aviso de teléfono revocado; el dispositivo revocado de Ana no entraba; y Q1.
+  - `deviceSwitch.test.ts` y `floristError.test.ts`, 5: lectura del fuente y los textos nuevos.
+- **shared: 2 fallan** en `engine.test.ts`: la cuenta fuera del allowlist conserva lo apartado, y el reporte dice el alcance.
+- **server: 3 fallan** en `link.test.ts` y `session.test.ts`: la respuesta sin `revoked: 'account'`; con el motor real, lo apartado se borraba; y el reporte sin alcance.
+- Pasan antes y después, como guardas: el teléfono revocado borra todo con su aviso de siempre; la misma cuenta conserva su lista de lo perdido; y un dispositivo revocado no dice `revoked: 'account'` aunque su cuenta también haya salido.
+
+### Comprobaciones tras el arreglo
+
+| Paquete | Comando | Resultado |
+|---|---|---|
+| `product/app` | `npx tsc --noEmit` | PASS (exit 0) |
+| `product/app` | `npx vitest run --maxWorkers=2` | PASS: 73 archivos y 902 pruebas |
+| `product/app` | `node --test` (3 guiones de `npm test`) | PASS: 15 de 15 |
+| `product/shared` | `npx tsc --noEmit` | PASS (exit 0) |
+| `product/shared` | `npx vitest run --maxWorkers=2` | PASS: 12 archivos y 129 pruebas |
+| `product/server` | `npx tsc --noEmit` | PASS (exit 0) |
+| `product/server` | `npx vitest run --maxWorkers=2` | PASS: 18 archivos y 174 pruebas. workerd imprimió el mismo «uncaught exception … Worker's code had hung» que en la rerevisión, sin hacer fallar ninguna prueba |
+| raíz | `npm run openspec:validate` | PASS: 20 de 20 |
+| raíz | `npm run project-os:check` | PASS |
+| raíz | `npm run residency:state:check` | **FAIL** «sin change», igual que antes: #262 no tiene change de OpenSpec activo |
+
+- Recorrido en Edge (`scripts/test-account-switch.mjs`): **SKIP, pendiente**. Aquí no hay navegador, y el recorrido no tiene todavía pasos para D-054 ni D-056.
+- No se tocaron `recovered.ts`, `deviceNotices.ts` ni `payments.ts`: otra sesión los corrige en `sdd/issue-262-notices`. D-056 se resolvió en `accountLink.ts`, que solo lee `recoveredMeta`.
+
+### Sigue abierto
+
+- Si el corte cae entre devolver a la cola un cambio rechazado y pasarlo a rechazados, y además el siguiente arranque no puede terminar el cambio de cuenta (`finishSwitch` falla y la app abre igual), ese cambio podría enviarse una vez. El arnés cubre el corte con un arranque que sí termina.
+- Con solo lo perdido apartado, el botón de la fila sigue diciendo «Entrar y enviarlo». Se revisa en Edge.
+- Q1: lo apartado de una cuenta borrada y vuelta a crear solo se libera con una revocación (D-053). Si debe tener otra salida es una decisión de producto, no se inventó aquí.
+- Minor 3 y Minor 6 de la revisión siguen como estaban.
+
+### Revisión visual
+
+| Revisión visual | Respuesta |
+|---|---|
+| Elegido por delegación | P-13 C, ronda 3 ([galería](../ux/11-galeria.md#pantallas)). Lo perdido de otra cuenta se cuenta en su fila (A). El dispositivo apartado revocado entra y lo dice (A). |
+| Huecos y distancia | Sin piezas nuevas: dos avisos en el lugar del mensaje de siempre y una parte más en el texto de la fila. Leído del código: sin capturas. |
+| Alcance de los patrones | Mensaje de la pantalla y fila de lo apartado, los de la casa. |
+| Símbolos | Ninguno nuevo. |
+| Familia | Igual que la ronda 2. Crítica externa y capturas: **SKIP, pendientes** para Edge. |
+
 ## Límites
 
 - Revocar sigue sin botón en la app: se hace con el endpoint o en D1 (guía 06). La advertencia de D-053 está en el procedimiento, no en una confirmación en pantalla.
@@ -133,3 +194,5 @@ Se actualizaron cuatro aserciones viejas, en tres pruebas, de `deviceSwitch.test
 ## Rollback
 
 Revertir los commits de la rama. En web la base ya está en la versión 2; una app sin este cambio no la abre, así que el rollback incluye borrar los datos del sitio en ese navegador y volver a vincular, después de enviar lo pendiente.
+
+D-054 a D-056 se revierten con su commit. El campo `revoked: 'account'` del servidor es compatible hacia atrás: una app que no lo conoce borra todo, como antes. Una copia apartada con `failed` o `recovered`, leída por una versión anterior de esta rama, pierde esas dos partes; la rama no se ha publicado.

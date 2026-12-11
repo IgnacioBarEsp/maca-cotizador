@@ -219,7 +219,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'Welcome', action: '«Abrir» con la clave o «Olvidé mi clave»', result: 'Dentro, o la confirmación de borrar lo de este navegador', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Entrar con mi cuenta y revisar avisos', result: 'La cuenta vinculada', place: 'pantalla' },
         { screen: 'DeviceScreen', action: 'Con otra cuenta y algo sin enviar: «Volver a la cuenta anterior» o «Dejar pendiente y entrar»', result: 'La cuenta anterior otra vez, o lo suyo apartado en «Sigue solo en este teléfono»', place: 'dato' },
-        { screen: 'DeviceScreen', action: '«Entrar con esa cuenta» en lo apartado: su correo si no se guardó, y su contraseña', result: 'Lo apartado vuelve a su cuenta para enviarse, o se borra tras «Conservar» primero', place: 'dato' },
+        { screen: 'DeviceScreen', action: '«Entrar con esa cuenta» en lo apartado: su correo si no se guardó, y su contraseña', result: 'Lo apartado vuelve a su cuenta para enviarse, con lo rechazado otra vez por revisar y lo perdido al restaurar (D-055, D-056), o se borra tras «Conservar» primero; si su dispositivo fue revocado, se borra, entra como dispositivo nuevo y se le dice (D-054)', place: 'dato' },
       ],
       taps: { usual: 1, long: 5, source: 'recorrido' },
       remember: 'Nada: la clave se escribe cada vez; el correo de lo apartado solo si el teléfono no lo guardó',
