@@ -86,7 +86,7 @@ Las elecciones de diseño ya no esperan a Ignacio. Ahora se ven y se cambian en 
   - Cotización: su estado, su tamaño junto al ramo de origen y «Texto para la clienta: «…»».
   - Pedido: la zona del envío, y «Recoge otra persona: …» o «Recoge …» en una recolección, en vez de «recibe».
   - Ficha: por dónde la contacta.
-  - Lo que esta versión no deja escribir (presupuesto, minutos de preparación, medio de entrega, turnos y zonas) y lo que la app llena sola (fechas de cada paso, historial) no se muestra. Por eso los documentos ya no dicen «todo». (Corregido en la ronda 4: esta lista decía también «sinónimos», pero sí se escriben, en «También le dicen».)
+  - Lo que esta versión no deja escribir (minutos de preparación, medio de entrega) y lo que la app llena sola (fechas de cada paso, historial) no se muestra. Por eso los documentos ya no dicen «todo». (Corregido en la ronda 4: esta lista decía también «sinónimos», pero sí se escriben, en «También le dicen».) (Corregido en la re-revisión 4 nube: en la rama de #49, que trae #48 y #95, el monto de «Por presupuesto», los turnos y las zonas sí se escriben; la cotización perdida muestra «Presupuesto de la clienta $…» junto al precio, m-1.)
 - **Antes de leer la cuenta tras restaurar (m3).** Mientras ningún pull haya llegado a su última página después del cambio de copia, la fila de un registro que el teléfono no tiene dice «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción. La introducción dice «antes de volver a capturarlo, conéctate para revisar qué tiene tu cuenta», para no invitar a duplicar un pedido que la cuenta sí tiene.
 - **Variantes de la fila sin leer la cuenta.**
   - A: sin acción, con el dato que dice cómo saberlo.

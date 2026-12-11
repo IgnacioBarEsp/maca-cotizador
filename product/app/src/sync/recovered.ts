@@ -22,9 +22,9 @@ export interface RecoveredEntry {
   /**
    * What she needs to capture it again, one idea per line (revisión nube 262a, M1 and N1; re-revisión 2, m2): this copy
    * is the only one left, so what she types in the app for that record is here. Left out: what the app fills by itself
-   * (dates of each step, history, folio review), what she cannot type in this version (budget, preparation time,
-   * delivery medium) and photos. Shifts, days without delivery and zones are typed in this version, so they are shown
-   * (#95, m-B). It holds personal data, so it is drawn
+   * (dates of each step, history, folio review), what she cannot type in this version (preparation time, delivery
+   * medium) and photos. Shifts, days without delivery and zones (#95, m-B) and the client's amount of «Por presupuesto»
+   * (#48; re-revisión 4 nube, m-1) are typed in this version, so they are shown. It holds personal data, so it is drawn
    * only on this phone, under its row; the label stays without it.
    */
   detail?: string[];
@@ -227,6 +227,9 @@ async function detail({ entity, fields }: RecoveredRecord, find: Lookup, now: Da
     if (recipe) push(`Receta: ${recipe}`);
     const price = cents(fields.finalPriceCents);
     if (price !== null) push(`Precio ${formatMoney(price)}`);
+    // #48: «Por presupuesto» saves what the client has; this copy may be the only one (re-revisión 4 nube, m-1).
+    const budget = cents(fields.budgetCents);
+    if (budget !== null && budget > 0) push(`Presupuesto de la clienta ${formatMoney(budget)}`);
     if (text(fields.finalReason)) push(`Motivo del precio: ${text(fields.finalReason)}`);
     if (text(fields.shareDescription)) push(`Texto para la clienta: «${text(fields.shareDescription)}»`);
   } else if (entity === 'client') {
