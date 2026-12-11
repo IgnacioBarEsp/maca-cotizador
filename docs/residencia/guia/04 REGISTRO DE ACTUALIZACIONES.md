@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: la landing, publicada
+
+- **Landing en producción (#230).** Cloudflare Pages sirve la landing en [maca-floreria.pages.dev](https://maca-floreria.pages.dev/) con el plan gratuito. El audio se puede adelantar o retroceder sin descargarlo completo (respuestas 206), el visor 3D muestra contorno al llegar con el teclado y el texto ampliado ya no desborda a 360 px. Los ramos 3D se veían blancos en Android porque la política de seguridad bloqueaba sus texturas; se corrigió el mismo día. El dominio propio y Search Console quedan para Ignacio con la guía de [landing/README.md](../../../landing/README.md). Evidencia: [E-049](../evidence/E-049-landing-publicada.md).
+
 ## 10 de diciembre de 2026: el detalle del pedido, rediseñado por su flujo
 
 - **Detalle del pedido P-01 (#235).** Arriba quedan la hora de entrega y quién recoge; una barra de tres pasos separa la producción del cobro y la acción principal queda fija abajo. Entregar con saldo abre una hoja corta para cobrar o confirmar. La variante F′ se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-048](../evidence/E-048-order-detail-p01-archive.md).

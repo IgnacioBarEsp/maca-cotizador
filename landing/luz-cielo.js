@@ -1,6 +1,6 @@
 /* #195 · Motor de espectro cromático sincronizado en GPU para MACA (B · Arcoíris en capas)
    - Adaptado a Noche Bóveda lunar A (#09121F → #122236 → #1D344E) y Madrugada Velo índigo B (#161830 → #242142 → #372D4F).
-   - Gradiente de cielo en <canvas> 2×256 + velos, astro en arco B, crestas, pie (.site-footer) y sombras en WAAPI.
+   - Gradiente de cielo en CSS al abrir y en <canvas> 2×256 al viajar; velos, astro en arco B y sombras en WAAPI.
    - Umbrales asimétricos (UP_THR = 0.19, DOWN_THR = 0.35) para proteger el contraste durante los cruces.
 */
 (() => {
@@ -309,7 +309,7 @@
     skyCanvas.width = 2;
     skyCanvas.height = 256;
     skyCanvas.setAttribute("aria-hidden", "true");
-    const skyCtx = skyCanvas.getContext("2d");
+    let skyCtx;
 
     const nocheVeil = document.createElement("div");
     nocheVeil.className = "r9-noche-veil";
@@ -507,16 +507,23 @@
       return 0;
     };
 
-    const paintSkyCanvas = (c) => {
-      if (!skyCtx) return null;
+    const paintSky = (c, moving = false) => {
       const c1 = hex([c[0], c[1], c[2]]);
       const c2 = hex([c[3], c[4], c[5]]);
       const c3 = hex([c[6], c[7], c[8]]);
       const key = c1 + c2 + c3;
+      const changed = key !== lastSkyKey;
+      const startCanvas = moving && skyCtx === undefined;
+      if (!changed && !startCanvas) return c1;
       lastSkyHex = [c1, c2, c3];
-      if (key === lastSkyKey) return c1;
       lastSkyKey = key;
-      skyListeners.forEach((fn) => fn(lastSkyHex));
+      if (changed) skyListeners.forEach((fn) => fn(lastSkyHex));
+      if (startCanvas) skyCtx = skyCanvas.getContext("2d");
+      if (!skyCtx) {
+        // El cielo en reposo usa las mismas paradas y evita el primer dibujo del lienzo durante la carga.
+        skyCanvas.style.backgroundImage = `linear-gradient(${c1}, ${c2} 55%, ${c3})`;
+        return c1;
+      }
       const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
       grad.addColorStop(0, c1);
       grad.addColorStop(0.55, c2);
@@ -535,10 +542,10 @@
       window.MacaInteracciones?.onSkyStarsOpacity?.(st);
     };
 
-    const applyStaticLayersAt = (T, madFlag = madActiveForTrip) => {
+    const applyStaticLayersAt = (T, madFlag = madActiveForTrip, moving = false) => {
       const k = kind();
       const c = skyAt(T, k);
-      const topHex = paintSkyCanvas(c);
+      const topHex = paintSky(c, moving);
       updateThemeMeta(topHex);
 
       const t = mod(T);
@@ -709,7 +716,7 @@
       const e = curvaTiempo(p);
       const curT = tAt(tripKs, e);
 
-      updateThemeMeta(paintSkyCanvas(skyAt(curT, tripKind, tripSkyBuf)));
+      updateThemeMeta(paintSky(skyAt(curT, tripKind, tripSkyBuf), true));
       currentMadMix = madMixAt(curT, madActiveForTrip);
 
       const starsNow = starsOpAt(curT);
@@ -788,7 +795,7 @@
         shades.forEach(([el]) => { el.style.opacity = "0"; });
       }
 
-      updateThemeMeta(paintSkyCanvas(skyAt(a, tripKind, tripSkyBuf)));
+      updateThemeMeta(paintSky(skyAt(a, tripKind, tripSkyBuf), true));
       currentMadMix = madMixAt(a, madActiveForTrip);
       lastStarsVisible = starsOpAt(a) > 0.01;
       tripRaf = window.requestAnimationFrame(stepTrip);
@@ -920,7 +927,7 @@
         delete root.dataset.fase;
         faseWant = "";
       }
-      applyStaticLayersAt(targetT, madFlag);
+      applyStaticLayersAt(targetT, madFlag, true);
       const skyHexRaw = skyAt(targetT, kind());
       return {
         T: targetT,

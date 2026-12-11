@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "publish-landing-pages",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Publicación de la landing en Cloudflare Pages (#230). Sin deuda nueva: el Tab rápido que salta el visor 3D creado al entrar la vitrina y la prueba con un lector de pantalla real quedan como límites conocidos en E-049. Revisiones: Claude en la nube (1 Blocker y 3 Major en Range y cabeceras, corregidos en 55f3cb9; 1 Major de foco en el modal, corregido en 9832e80) y auditoría de accesibilidad CX-L01a/CX-L01f."
+}

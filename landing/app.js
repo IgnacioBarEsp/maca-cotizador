@@ -3239,3 +3239,11 @@
 
   init();
 })();
+
+// Auditoría a11y (#230): el visor 3D recibe el foco dentro de su sombra y no coincide con :focus-visible, así que su
+// contorno se pinta con :focus solo cuando la última entrada fue el teclado; con el dedo o el ratón no aparece.
+(function marcarTeclado() {
+  const raiz = document.documentElement;
+  addEventListener("keydown", (e) => { if (e.key === "Tab") raiz.setAttribute("data-teclado", ""); }, true);
+  addEventListener("pointerdown", () => raiz.removeAttribute("data-teclado"), true);
+})();

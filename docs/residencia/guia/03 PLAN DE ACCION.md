@@ -46,7 +46,7 @@ La implementación empezó el 13 de noviembre de 2026 con la base y el catálogo
 5. calidad y retención;
 6. documentación y entrega.
 
-El catálogo público y el acceso a WhatsApp quedaron implementados en la landing. El pase final, el permiso escrito y la publicación se siguen en #142. El enlace público de seguimiento sigue condicionado a terminar la parte interna. [Estado y fuentes](../01-promise-registry.md#alcance-público).
+El catálogo público y el acceso a WhatsApp quedaron implementados en la landing. El pase final y el permiso escrito se siguen en #142; la landing se publicó el 10 de diciembre en Cloudflare Pages (#230, [E-049](../evidence/E-049-landing-publicada.md)). El enlace público de seguimiento sigue condicionado a terminar la parte interna. [Estado y fuentes](../01-promise-registry.md#alcance-público).
 
 ## Responsabilidad de Ignacio
 

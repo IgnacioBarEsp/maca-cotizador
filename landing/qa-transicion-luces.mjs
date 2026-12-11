@@ -14,8 +14,8 @@ const LABEL = process.env.MACA_QA_LABEL || process.argv[2] || "run";
 const LIGHTS = [
   { id: "dia-atardecer", from: "dia", to: "atardecer", trigger: ".atmo-sky-toggle" },
   { id: "atardecer-noche", from: "atardecer", to: "noche", trigger: ".atmo-sky-toggle" },
-  { id: "noche-madrugada", from: "noche", to: "noche", trigger: ".arco-luz-g .arco-hit[data-luz=\"madrugada\"]", phase: "madrugada" },
-  { id: "madrugada-dia", from: "noche", to: "dia", trigger: ".atmo-sky-toggle", phase: "madrugada" },
+  { id: "noche-madrugada", from: "noche", to: "noche", toPhase: "madrugada", trigger: ".arco-luz-g .arco-hit[data-luz=\"madrugada\"]" },
+  { id: "madrugada-dia", from: "noche", fromPhase: "madrugada", to: "dia", trigger: ".atmo-sky-toggle" },
   { id: "noche-dia", from: "noche", to: "dia", trigger: ".atmo-sky-toggle" },
 ];
 const VIEWS = ["home", "como-pedir", "resenas", "redes", "nosotras"];
@@ -103,8 +103,12 @@ async function navigate(url) {
 async function fresh(light) {
   await navigate(BASE);
   await evaluate("localStorage.removeItem('maca_landing_atmosphere_v1'); localStorage.removeItem('maca_landing_phase_v1'); true");
-  await navigate(`${BASE}?ambiente=${light.from}&visita=recarga&ligero=0`);
+  const initialLight = light.fromPhase === "madrugada" ? "hora=03:25" : `ambiente=${light.from}`;
+  await navigate(`${BASE}?${initialLight}&visita=recarga&ligero=0`);
   await waitFor(`document.body.dataset.atmosphere === ${JSON.stringify(light.from)}`);
+  if (light.fromPhase) {
+    await waitFor(`document.documentElement.dataset.fase === ${JSON.stringify(light.fromPhase)}`);
+  }
   await pause(500);
 }
 async function setMotion(reduced) {
@@ -144,6 +148,7 @@ async function scrollTo(y) {
 async function visibleElements() {
   return evaluate(`(() => {
     const props = ${JSON.stringify(PROPERTIES)};
+    const customProps = ${JSON.stringify(CUSTOM_PROPERTIES)};
     const hidden = (el) => {
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
@@ -189,7 +194,7 @@ async function visibleElements() {
           filter: style.filter !== "none", backgroundImage: style.backgroundImage !== "none",
           maskImage: style.maskImage !== "none" || style.webkitMaskImage !== "none",
         },
-        custom: Object.fromEntries(CUSTOM_PROPERTIES.map((prop) => [prop, style.getPropertyValue(prop)])),
+        custom: Object.fromEntries(customProps.map((prop) => [prop, style.getPropertyValue(prop)])),
         values: Object.fromEntries(props.map((prop) => [prop, style[prop]])),
       };
     });
@@ -198,9 +203,8 @@ async function visibleElements() {
 async function sampleTransition(light) {
   const initial = await visibleElements();
   await evaluate(`document.querySelector(${JSON.stringify(light.trigger)})?.click(); true`);
-  await waitFor(light.phase === "madrugada"
-    ? "MacaAtmosphere.getState().phase === 'madrugada'"
-    : `document.body.dataset.atmosphere === ${JSON.stringify(light.to)}`);
+  await waitFor(`document.body.dataset.atmosphere === ${JSON.stringify(light.to)}
+    && (document.documentElement.dataset.fase || "") === ${JSON.stringify(light.toPhase || "")}`);
   const samples = { 0: initial, 120: null, 400: null, 900: null };
   await pause(120);
   samples[120] = await visibleElements();
@@ -254,8 +258,12 @@ async function runAudit(width, height) {
       await fresh(light);
       await switchView(view);
       result.sections[view][light.id] = [];
-      for (const y of await positions()) {
+      for (const [index, y] of (await positions()).entries()) {
         try {
+          if (index > 0) {
+            await fresh(light);
+            await switchView(view);
+          }
           await scrollTo(y);
           const run = await sampleTransition(light);
           result.sections[view][light.id].push({ scrollY: y, jumps: jumps(run) });
@@ -349,6 +357,11 @@ try {
     }))));
   console.table(summary);
   console.log(`Informe de sonda: ${output.pathname}`);
+  const errors = audit.runs.flatMap((run) => run.errors);
+  if (errors.length) {
+    console.error(errors.join("\n"));
+    process.exitCode = 1;
+  }
 } finally {
   socket.close();
   chrome.kill();
