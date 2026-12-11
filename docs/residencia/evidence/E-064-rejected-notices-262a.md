@@ -32,6 +32,13 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 - `quote_not_accepted` y `engine.ts` sin tocar.
 - Tras fusionar `main` (`465f043`) el 11 de diciembre: app 64 archivos y 736 pruebas, shared 116, server 169, los mismos `node --test`, `export:web:local`, y los gates de project-os (sync, opsx, doctor, deuda) y `openspec:validate` en verde.
 
+## Tras fusionar P-07 (`5332fde`, #277)
+
+- Los avisos de «Tu cuenta» siguen el diseño de P-07: se agrupan por ficha y se quitan con «Deshacer» hasta salir de la pantalla. #262 conserva dentro de ese diseño el folio del pedido (M1) y el importe, la fecha y la forma del pago rechazado (M2).
+- M3 pasa al mismo diseño: «Ya lo volví a capturar» deja la línea «Quitaste el aviso de pedido D1-0007.» con «Deshacer», y la fila se borra al salir de «Tu cuenta», sin tapar el mensaje de la pantalla siguiente.
+- El aviso de n2 solo se busca tras una sincronización que trajo algo; el sondeo quieto de #233 no lee nada más.
+- app 67 archivos y 814 pruebas, más 15 de `node --test`; shared 125; server 169, más 7; `tsc` en los tres; `export:web:local`; gates de project-os y `openspec:validate` en verde.
+
 ## Límites
 
 - El servidor no guarda el contenido de las revisiones: n1 compara la versión que repite el teléfono con la actual. Si la socia cambió algo y luego lo regresó igual, cuenta como la misma versión, que es lo que la clienta tiene.
