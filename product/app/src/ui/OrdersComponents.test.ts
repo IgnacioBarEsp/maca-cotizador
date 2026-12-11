@@ -110,7 +110,7 @@ describe('Contacto y costo en Datos del envío', () => {
 
   it('muestra el teléfono mexicano y sus acciones junto al cargo de envío', () => {
     const markup = detail({ fields: { recipientPhone: '(55) 5000 0001' } });
-    expect(markup).toMatch(/aria-label="Datos del envío".*Teléfono de quien recibe · 55 5000 0001.*>Llamar<.*>Escribir<.*Costo de envío\u00a0·\u00a0\$2\.00/);
+    expect(markup).toMatch(/aria-label="Datos del envío".*Teléfono de quien recibe<.*>55\u00a05000\u00a00001<.*>Llamar<.*>Escribir<.*Costo de envío\u00a0·\u00a0\$2\.00/);
   });
 
   it('abre el marcador y WhatsApp con el número canónico de quien recibe', () => {
@@ -138,7 +138,7 @@ describe('Contacto y costo en Datos del envío', () => {
 
   it('conserva un teléfono internacional sin inventar costo para un envío gratuito', () => {
     const markup = detail({ shippingCents: 0, totalCents: order.itemsCents, fields: { recipientPhone: '(+1) 415 555 0000' } });
-    expect(markup).toContain('Teléfono de quien recibe · +14155550000');
+    expect(markup).toMatch(/Teléfono de quien recibe<.*>\+14155550000</);
     expect(markup).toMatch(/>Llamar<.*>Escribir</);
     expect(markup).not.toContain('Costo de envío');
   });
@@ -152,26 +152,42 @@ describe('Contacto y costo en Datos del envío', () => {
   it('omite los datos de envío residuales si el pedido se recoge en tienda', () => {
     const markup = detail({ modality: 'recoleccion', fields: { recipientPhone: '+525550000001' } });
     expect(markup).toContain('aria-label="Datos de recolección"');
-    expect(markup).not.toMatch(/5550000001|55 5000 0001|Teléfono de quien recibe|Costo de envío|>Llamar<|>Escribir</);
+    expect(markup).not.toMatch(/5550000001|55.5000.0001|Teléfono de quien recibe|Costo de envío|>Llamar<|>Escribir</);
   });
 
   it('protege el teléfono residual de un pedido anonimizado y conserva el costo', () => {
     const markup = detail({ fields: { anonymizedAt: now.toISOString(), recipientPhone: '+525550000001' } });
     expect(markup).toContain('Costo de envío\u00a0·\u00a0$2.00');
-    expect(markup).not.toMatch(/5550000001|55 5000 0001|Teléfono de quien recibe|>Llamar<|>Escribir</);
+    expect(markup).not.toMatch(/5550000001|55.5000.0001|Teléfono de quien recibe|>Llamar<|>Escribir</);
   });
 
   it.each(['555 000', 'marca 5550000001'])('deja el teléfono inválido %s como texto sin acciones', (recipientPhone) => {
     const markup = detail({ fields: { recipientPhone } });
-    expect(markup).toContain(`Teléfono de quien recibe · ${recipientPhone}`);
+    expect(markup).toContain('Teléfono de quien recibe<');
+    expect(markup).toContain(`>${recipientPhone}<`);
     expect(markup).not.toMatch(/>Llamar<|>Escribir</);
+  });
+
+  it('P-12 A: el número va en su propia línea y no se parte con letra grande (#260)', () => {
+    const markup = detail({ fields: { recipientPhone: '+52 33 1234 5678' } });
+    const number = /<span>([^<]*1234[^<]*)<\/span>/.exec(markup)?.[1];
+    expect(number).toBe('33\u00a01234\u00a05678');
+    expect(markup).not.toMatch(/Teléfono de quien recibe[^<]*\d/);
+  });
+
+  it('las acciones dicen a quién llaman para el lector de pantalla (#260)', () => {
+    const actions = vi.mocked(TextAction);
+    actions.mockClear();
+    detail({ fields: { recipientPhone: '5550000001' } });
+    const labels = actions.mock.calls.map(([props]) => [props.label, props.accessibilityLabel]);
+    expect(labels).toEqual(expect.arrayContaining([['Llamar', 'Llamar a quien recibe'], ['Escribir', 'Escribir a quien recibe']]));
   });
 
   it('conserva el texto largo completo en el mismo plegable', () => {
     const address = 'Avenida Ficticia, edificio de departamentos, entrada por la calle lateral y cerca de la glorieta';
     const markup = detail({ fields: { address, recipientPhone: '+123456789012345' } });
     expect(markup).toContain(address);
-    expect(markup).toContain('Teléfono de quien recibe · +123456789012345');
+    expect(markup).toMatch(/Teléfono de quien recibe<.*>\+123456789012345</);
     expect(markup).toMatch(/>Llamar<.*>Escribir</);
   });
 });

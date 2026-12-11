@@ -95,7 +95,7 @@ Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El rec
 - la hora y quién recoge o recibe, arriba;
 - el estado en tres pasos y su acción siguiente en el pie fijo;
 - el saldo y los pagos;
-- la recolección;
+- los datos de la recolección o del envío; en un envío, el teléfono de quien recibe con «Llamar» y «Escribir» y el costo de envío (#260);
 - la receta;
 - el historial;
 - el comprobante;

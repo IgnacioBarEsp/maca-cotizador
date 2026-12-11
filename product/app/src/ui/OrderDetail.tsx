@@ -150,11 +150,16 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     <OrderDisclosure inkSign label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
       {address && <Body muted>{address}</Body>}
       {typeof order.fields.addressRefs === 'string' && order.fields.addressRefs !== '' && <Body muted>{order.fields.addressRefs}</Body>}
+      {/* #260, P-12 A: one column. The label goes above and the number gets its own line, so with large text it keeps
+          the whole width and never splits between two lines; the actions sit right under the number they dial. */}
       {recipientPhone && <View>
-        <Body>Teléfono de quien recibe · {contactPhone ? phoneForDisplay(contactPhone) : recipientPhone}</Body>
+        <Body muted>Teléfono de quien recibe</Body>
+        <Text selectable style={type.body}>{contactPhone ? phoneForDisplay(contactPhone).replace(/ /g, ' ') : recipientPhone}</Text>
         {contactPhone && <View style={styles.contactActions}>
-          <TextAction label="Llamar" disabled={busy} onPress={() => { void openClientContact('call', contactPhone).catch(() => {}); }} />
-          <TextAction label="Escribir" disabled={busy} onPress={() => { void openClientContact('write', contactPhone).catch(() => {}); }} />
+          <TextAction label="Llamar" accessibilityLabel="Llamar a quien recibe" disabled={busy}
+            onPress={() => { void openClientContact('call', contactPhone).catch(() => {}); }} />
+          <TextAction label="Escribir" accessibilityLabel="Escribir a quien recibe" disabled={busy}
+            onPress={() => { void openClientContact('write', contactPhone).catch(() => {}); }} />
         </View>}
       </View>}
       {shipping && order.shippingCents > 0 && <Body>{`Costo de envío\u00a0·\u00a0${formatMoney(order.shippingCents)}`}</Body>}
