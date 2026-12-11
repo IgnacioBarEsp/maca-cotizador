@@ -83,6 +83,11 @@ The conclusions SHALL include a general conclusion that answers the general obje
 - **THEN** the general conclusion states that the time objective cannot be declared met and that the hypothesis was not contrasted
 - **AND** it names the cancellation decision instead of a pending mark.
 
+#### Scenario: A reviewer checks the status of the timing objective
+- **WHEN** a reviewer checks the objective that measures the quoting time after the timing was cancelled
+- **THEN** the conclusions and the objectives table of the annexes mark it as not met
+- **AND** they keep the protocol, the two baseline times and the reason for the cancellation.
+
 ### Requirement: Thesis text protects MACA's private data
 
 The versioned thesis SHALL NOT contain names of MACA's people, customer data, prices, recipes or account identifiers. It SHALL refer to people by role. The only exception is the acknowledgements, which MAY name the two florists by first name only, by decision of the author. Surnames and every other real name SHALL be inserted only into the delivered document, from a private file outside version control.
