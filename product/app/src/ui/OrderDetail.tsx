@@ -8,11 +8,14 @@ import { agendaDateTime, agendaDayLabel } from '../order/agenda';
 import { PAYMENT_NAMES, paymentSummary, type Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { moveOrder, NEXT_ACTION } from '../order/state';
+import { openClientContact } from '../platform/clientContact';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
+import { completePhone, looksLikePhone, visibleText } from '../quote/phone';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, Title, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, TextAction, Title, useBack } from './kit';
+import { phoneForDisplay } from './labels';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
@@ -58,6 +61,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const pickup = order.fields.pickupByOther === true ? 'Recoge otra persona' : 'Recolección';
   const handoff = shipping ? (recipient ? 'Recibe ' + recipient : 'Envío') : (pickupName ? 'Recoge ' + pickupName : pickup);
   const address = shipping && typeof order.fields.address === 'string' && order.fields.address !== '' ? order.fields.address : null;
+  const recipientPhone = shipping && !order.fields.anonymizedAt && typeof order.fields.recipientPhone === 'string'
+    ? visibleText(order.fields.recipientPhone) : '';
+  const contactPhone = looksLikePhone(recipientPhone) ? completePhone(recipientPhone) : null;
   const step = state === 'entregado' ? 3 : state === 'en_camino' ? 2 : state === 'listo' ? 1 : 0;
   const correctable = api.ordersEnabled && earlier.length > 0;
   const cancelable = api.ordersEnabled && state !== 'entregado' && state !== 'cancelado';
@@ -144,6 +150,14 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     <OrderDisclosure inkSign label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
       {address && <Body muted>{address}</Body>}
       {typeof order.fields.addressRefs === 'string' && order.fields.addressRefs !== '' && <Body muted>{order.fields.addressRefs}</Body>}
+      {recipientPhone && <View>
+        <Body>Teléfono de quien recibe · {contactPhone ? phoneForDisplay(contactPhone) : recipientPhone}</Body>
+        {contactPhone && <View style={styles.contactActions}>
+          <TextAction label="Llamar" disabled={busy} onPress={() => { void openClientContact('call', contactPhone).catch(() => {}); }} />
+          <TextAction label="Escribir" disabled={busy} onPress={() => { void openClientContact('write', contactPhone).catch(() => {}); }} />
+        </View>}
+      </View>}
+      {shipping && order.shippingCents > 0 && <Body>{`Costo de envío\u00a0·\u00a0${formatMoney(order.shippingCents)}`}</Body>}
       {typeof order.fields.cardMessage === 'string' && order.fields.cardMessage !== '' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
       <Button compact variant="quiet" label="Ver en agenda" disabled={busy} onPress={() => { if (!writing.current) onAgenda(); }} />
     </OrderDisclosure>
@@ -321,6 +335,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.sm, paddingBottom: space.xxl },
   group: { gap: space.xs },
+  contactActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   titleCopy: { flex: 1, minWidth: 0 },
   thumbnail: { width: 64 },
