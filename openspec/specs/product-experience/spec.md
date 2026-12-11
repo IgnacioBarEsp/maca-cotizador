@@ -504,7 +504,7 @@ In round 2 (8 Dec 2026) Ignacio chose that «Tu cuenta y este teléfono» SHALL 
 
 The phone app SHALL play one short real foley sound at each of these moments, with the vibration each one already has. Ignacio chose the sounds by ear on 9 Dec 2026:
 - a quote becomes an order: the basket;
-- a quote is marked as sent: the pluck, once the share sheet closes;
+- the florist says that she sent a quote, with «Ya la mandé»: the pluck. Returning from the share sheet SHALL play no sound and no vibration, because no platform tells that the message went out;
 - a payment is registered in the order's payments: the coin, or the coins when that payment covers the remaining balance. The deposit saved while converting a quote into an order is part of that order's basket;
 - an order is delivered: the small wave;
 - the florist taps a bouquet card in «Catálogo», «Desde un ramo» or «Venta en tienda»: the glossy page, with no vibration.
@@ -536,10 +536,16 @@ The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «
 - **THEN** «Sonidos» is off and disabled with «Solo en la app del teléfono»
 - **AND** no moment plays a sound.
 
+#### Scenario: Returning from the share sheet
+- **WHEN** the florist returns from the Android share sheet, after choosing an app or closing it
+- **THEN** the quote is «Por responder» and no sound or vibration celebrates it
+- **AND** the pluck plays with its vibration only when she taps «Ya la mandé».
+
 ### Requirement: Notices, sections, states and unsaved exits keep the house look
 
 Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
-- in the supply file, leaving with unsaved changes SHALL open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando», and «Borrar» SHALL open it above itself with «Sí, borrar «name»» in red and, when the supply is offered, «Dejar de ofrecer»;
+- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by touching another tab (#264), SHALL open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando», and «Borrar» SHALL open it above itself with «Sí, borrar «name»» in red and, when the supply is offered, «Dejar de ofrecer»;
+- in the load from Excel, leaving with rows ready to load or with a list being pasted, by «‹ Catálogo» or by touching another tab, SHALL open the house window from «‹ Catálogo» with «¿Salir sin cargar la lista?», «Descartar la carga» in red and «Seguir con la carga»; with nothing to lose, including a failed load, «Corrige el archivo en Excel» or a rejected catalog, the tab SHALL change and «‹ Catálogo» SHALL leave without asking (#264);
 - in the order conversion, leaving without saving SHALL open the house window from the way back, with «Descartar el pedido» in red and «Seguir aquí»;
 - every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, placed right under what it answers, and an error SHALL still be announced as an alert;
 - the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo», «Pagos por revisar» and the «Olvidé mi clave» confirmation SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card, closed by the first row of the order footer;
@@ -553,6 +559,22 @@ An automated contract test SHALL fail when a boxed notice, a paper card, a pill 
 - **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
 - **AND WHEN** she presses Escape
 - **THEN** the window closes, the supply keeps its changes and the focus returns to «‹ Catálogo».
+
+#### Scenario: Touching another tab with changes in a supply
+- **WHEN** the florist touches «Pedidos» with unsaved changes in a supply
+- **THEN** the tab does not change and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
+- **AND WHEN** she presses «Descartar cambios»
+- **THEN** the supply file closes without saving and «Pedidos» opens.
+
+#### Scenario: Leaving the load from Excel with a list ready
+- **WHEN** the florist touches another tab or «‹ Catálogo» with a reviewed list ready to load
+- **THEN** the house window grows from «‹ Catálogo» with «¿Salir sin cargar la lista?», «Descartar la carga» and «Seguir con la carga»
+- **AND WHEN** she presses «Seguir con la carga»
+- **THEN** the window closes, the list stays ready and the focus returns to «‹ Catálogo».
+
+#### Scenario: Leaving the load from Excel with nothing to lose
+- **WHEN** the florist touches another tab or «‹ Catálogo» on the empty load screen, after a failed load or on «Corrige el archivo en Excel»
+- **THEN** the app leaves without asking.
 
 #### Scenario: Leaving a counter sale without saving
 - **WHEN** the florist goes back from a counter sale with unsaved data
@@ -635,4 +657,45 @@ The app SHALL keep a machine-readable flow registry, with a readable map in `doc
 #### Scenario: A designer starts a screen
 - **WHEN** someone designs or redesigns a screen
 - **THEN** step 0 of 08 places the screen in its flow in `10-flujos.md`, and an unmapped flow is written first
+
+### Requirement: Light web start with its fonts offline
+
+The web app SHALL load its six interface fonts as Latin-subset WOFF2 files shipped with their OFL licenses, while the Android and iPhone builds keep the full TTF files. The page SHALL NOT preload the fonts. Every font and script that the web export ships SHALL be precached by the service worker, and every file in the web export SHALL be served at a path that the host answers with the file rather than a redirect; building the service worker SHALL fail and name the path otherwise. The web bundle SHALL omit native-only worklet data.
+
+While the app is open, a 12 s poll that brings nothing new SHALL NOT reread every record or redraw the screens, and SHALL still move the time shown as «Última actualización desde tu cuenta». A push, a download, a conflict, a missing record, a failure, an epoch change, a change of order permission or a different sync state SHALL refresh the screens. When the read that refreshes the screens fails, every later poll SHALL read again until one succeeds, and only the newest read SHALL reach the screens, so a slower older read never hides newer data.
+
+#### Scenario: Opening without a connection
+- **WHEN** the florist opens the web app with no connection after one visit online
+- **THEN** every screen uses MACA's fonts and not the system ones.
+
+#### Scenario: A path the host would redirect
+- **WHEN** any exported file, precached or not, has a character such as «@» or «+» in its path
+- **THEN** building the service worker fails and names the path
+- **AND** nothing is published with that file.
+
+#### Scenario: A font left out of the offline copy
+- **WHEN** an exported font is not in the precache list
+- **THEN** building the service worker fails and names the font.
+
+#### Scenario: A quiet poll
+- **WHEN** a 12 s poll finds nothing to send or download
+- **THEN** no screen redraws and no record is reread
+- **AND** «Última actualización desde tu cuenta» shows the time of that poll.
+
+#### Scenario: A poll with news
+- **WHEN** a poll downloads an order, sends a change, meets a conflict or a failure, or the order permission changes
+- **THEN** the screens refresh and show the new state.
+
+#### Scenario: The read for the screens fails
+- **WHEN** a poll downloads an order but reading it for the screens fails
+- **THEN** the next poll reads again even if it brings nothing new
+- **AND** the order appears and the notice that the screen could not be updated goes away.
+
+#### Scenario: An older read ends last
+- **WHEN** a read started by a save ends after a newer read that already shows an order just downloaded
+- **THEN** the screens keep the newer data and the order stays visible.
+
+#### Scenario: Phones keep their fonts
+- **WHEN** the Android or iPhone build is exported
+- **THEN** it carries the same TTF fonts as before and no WOFF2 file.
 

@@ -27,6 +27,8 @@ import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
+import { localDate } from '../../../shared/src/domain/quote';
+import { createLastPullStore, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -40,6 +42,7 @@ const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
 const CHANGE_DEBOUNCE_MS = 400;
+const REFRESH_FAILED = 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.';
 
 export interface Session {
   /** Identity of these local data. A lock or credential renewal keeps the same scope. */
@@ -102,12 +105,23 @@ export function useSession() {
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const specialDates = useSyncExternalStore(phoneSpecialDates.subscribe, phoneSpecialDates.getSnapshot, phoneSpecialDates.getSnapshot);
   const [report, setReport] = useState<SyncReport | null>(null);
+  // The report the screens show, read by the poll to tell a quiet pass from one that changed something (#233).
+  const shownReport = useRef<SyncReport | null>(null);
+  const [lastPull] = useState(createLastPullStore);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
+  // Shop day and time of the last order reminder plan: a quiet poll plans again when the day changes or the clock
+  // goes back (#233).
+  const reminderPlan = useRef<ReminderPlan | null>(null);
+  // Each read of the session data gets a ticket; only the newest one is published, so a slow older read can't hide
+  // a newer order. `refreshPending` stays set until a read is published, so a failed read is retried (#233).
+  const refreshTicket = useRef(0);
+  const refreshPending = useRef(false);
+  const refreshFailedShown = useRef(false);
   const specialDateReminderVersion = useRef(0);
   const requestReminderPermission = useRef(false);
   const requestSpecialDatePermission = useRef(false);
@@ -137,8 +151,7 @@ export function useSession() {
     }
   }, []);
 
-  const refreshReminders = useCallback(async (current: Session) => {
-    if (!orderNotificationPlatform.supported) return;
+  const planRemindersOnce = useCallback(async (current: Session) => {
     const version = ++reminderVersion.current;
     try {
       const enabled = phonePreferences.getSnapshot().reminders && Boolean(current.linkedCode);
@@ -151,17 +164,61 @@ export function useSession() {
       const presented = book ? planReminders(book.orders, book.shifts, now, true) : [];
       const status = await updateReminders(enabled, future, request, presented);
       if (sessionRef.current === current && reminderVersion.current === version) {
+        // A failed plan leaves the plan unset, so the next poll tries again.
+        reminderPlan.current = status === 'error' ? null : { day: localDate(now), at: now.getTime() };
         setReminderStatus(status);
       }
     } catch {
-      if (sessionRef.current === current && reminderVersion.current === version) setReminderStatus('error');
+      if (sessionRef.current === current && reminderVersion.current === version) {
+        reminderPlan.current = null;
+        setReminderStatus('error');
+      }
     }
   }, []);
 
+  // One plan runs at a time and at most one waits behind it, for the newest session: a burst of saves and polls
+  // plans twice, not once per call. The waiting plan reads the orders when it starts, so it sees every change (#233).
+  const reminderRun = useRef<Promise<void> | null>(null);
+  const reminderWaiting = useRef<Session | null>(null);
+  const refreshReminders = useCallback((current: Session): Promise<void> => {
+    if (!orderNotificationPlatform.supported) return Promise.resolve();
+    if (reminderRun.current) {
+      reminderWaiting.current = current;
+      return reminderRun.current;
+    }
+    const loop = async () => {
+      try {
+        for (let next: Session | null = current; next; next = reminderWaiting.current) {
+          reminderWaiting.current = null;
+          await planRemindersOnce(next);
+        }
+      } finally {
+        // Cleared in the same step that finds nothing waiting, so no call can slip in between and be lost.
+        reminderRun.current = null;
+      }
+    };
+    reminderRun.current = loop();
+    return reminderRun.current;
+  }, [planRemindersOnce]);
+
   const refresh = useCallback(async (current: Session) => {
-    const loaded = await readSessionSnapshot(current);
-    if (sessionRef.current === current) setSnapshot(loaded);
-  }, []);
+    const ticket = ++refreshTicket.current;
+    refreshPending.current = true;
+    const outdated = () => sessionRef.current !== current || refreshTicket.current !== ticket;
+    let loaded: Awaited<ReturnType<typeof readSessionSnapshot>>;
+    try {
+      loaded = await readSessionSnapshot(current);
+    } catch (error) {
+      // An out-of-date read that fails says nothing about what the screen shows: the newer read decides.
+      if (outdated()) return;
+      throw error;
+    }
+    // A newer read is on its way, or the session changed: this one is already out of date.
+    if (outdated()) return;
+    setSnapshot(loaded);
+    lastPull.set(loaded.lastPullAt);
+    refreshPending.current = false;
+  }, [lastPull]);
 
   const adopt = useCallback(
     async (next: Session, previous = sessionRef.current): Promise<boolean> => {
@@ -172,13 +229,18 @@ export function useSession() {
       const loaded = await readSessionSnapshot(next);
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
+      // The first sync of a new identity always redraws, and no older read may replace this one.
+      shownReport.current = null;
+      refreshTicket.current += 1;
+      refreshPending.current = false;
       // Publish the new identity and its data together, including when the store object stays the same.
       setSnapshot(loaded);
+      lastPull.set(loaded.lastPullAt);
       void refreshReminders(next);
       void refreshSpecialDateReminders();
       return true;
     },
-    [refreshReminders, refreshSpecialDateReminders],
+    [refreshReminders, refreshSpecialDateReminders, lastPull],
   );
 
   const open = useCallback(
@@ -311,13 +373,19 @@ export function useSession() {
   }, [phase, requestUnlock]);
 
   const run = useCallback(
-    async (work: (current: Session) => Promise<void>, { background = false, dataScope }: { background?: boolean; dataScope?: string } = {}): Promise<boolean> => {
+    async (
+      work: (current: Session) => Promise<void>,
+      { background = false, dataScope, redraw }: { background?: boolean; dataScope?: string; redraw?: () => boolean } = {},
+    ): Promise<boolean> => {
       const current = sessionRef.current;
       if (dataScope !== undefined && dataScope !== current?.dataScope) throw new LocalWriteScopeError();
       if (!current) return false;
       // A background sync keeps the last message, so an error of the florist's own save stays visible.
       if (!background) setMessage('');
-      const result = await runSessionAction(() => work(current), () => refresh(current));
+      // `redraw` lets a quiet poll skip reading every record again and redrawing the screens (#233).
+      const result = await runSessionAction(() => work(current), async () => {
+        if (!redraw || redraw()) await refresh(current);
+      });
       if (dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
         if (result.error instanceof LocalWriteScopeError) {
@@ -326,7 +394,13 @@ export function useSession() {
         }
         setMessage(floristError(result.error));
       } else if (!result.refreshed) {
-        setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
+        refreshFailedShown.current = true;
+        setMessage((message) => message || REFRESH_FAILED);
+      } else if (refreshFailedShown.current && !refreshPending.current) {
+        // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
+        // still doesn't redraw.
+        refreshFailedShown.current = false;
+        setMessage((message) => (message === REFRESH_FAILED ? '' : message));
       }
       return result.ok;
     },
@@ -338,13 +412,31 @@ export function useSession() {
     // Concurrent triggers (timer, foreground, a fresh change) share one run.
     if (syncing.current) return;
     syncing.current = true;
+    // A pass that fails or stops early redraws as before; only a complete pass with nothing new keeps the screens.
+    let quiet = false;
     try {
       await run(async (current) => {
+        const ordersBefore = await current.engine.ordersEnabled();
         const result = await current.engine.sync();
         if (sessionRef.current !== current) return;
-        if (result.state === 'synced') void refreshReminders(current);
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
-        if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
+        const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images) : null;
+        const ordersAfter = await current.engine.ordersEnabled();
+        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
+        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
+        // A read that failed or was overtaken still owes the screens their data, so that pass is never quiet.
+        if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
+          // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are
+          // planned again once the shop day changes or the clock goes back, because they cover today and tomorrow.
+          const lastPullAt = await current.store.getMeta(META.lastPullAt);
+          if (sessionRef.current !== current) return;
+          lastPull.set(lastPullAt);
+          if (result.state === 'synced' && remindersNeedReplan(reminderPlan.current, new Date())) void refreshReminders(current);
+          quiet = true;
+          return;
+        }
+        if (result.state === 'synced') void refreshReminders(current);
+        shownReport.current = result;
         setReport(result);
         if (result.state === 'revoked') {
           // The engine already wiped the local data; the credential goes too.
@@ -356,20 +448,26 @@ export function useSession() {
           setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
-        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
-        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
-      }, { background: true });
+      }, { background: true, redraw: () => !quiet });
     } finally {
       syncing.current = false;
     }
-  }, [run, adopt, refreshReminders]);
+  }, [run, adopt, refreshReminders, lastPull]);
 
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncSoon = useCallback(() => {
     if (!sessionRef.current?.linkedCode) return;
     if (syncTimer.current) clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(() => void sync(), CHANGE_DEBOUNCE_MS);
+    syncTimer.current = setTimeout(() => {
+      syncTimer.current = null;
+      void sync();
+    }, CHANGE_DEBOUNCE_MS);
   }, [sync]);
+  // A push scheduled after a save must not outlive the hook.
+  useEffect(() => () => {
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = null;
+  }, []);
 
   /** Runs a catalog write with the session dependencies, then refreshes and schedules a push. */
   const change = useCallback(
@@ -562,7 +660,8 @@ export function useSession() {
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,
     ordersEnabled: snapshot?.ordersEnabled ?? false,
-    lastPullAt: snapshot?.lastPullAt ?? null,
+    /** Time of the last sync with the account; a quiet poll moves it without redrawing the screens (#233). */
+    lastPull,
     reminderStatus,
     preferences,
     remindersSupported: orderNotificationPlatform.supported,

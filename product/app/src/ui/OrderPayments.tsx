@@ -194,6 +194,7 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
       recoveredOrderId: info.orderId,
       recoveredPayment: { orderId: info.orderId, paymentId: info.paymentId, amountCents: info.amountCents, effectiveDate: info.effectiveDate },
       collisionPending: false,
+      rejectedOrder: undefined,
     }));
   const entries = [...reviews, ...extraRecovered];
   if (entries.length === 0) return null;
@@ -275,7 +276,9 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                 <Text style={type.title}>{formatMoney(Number(entry.fields.amountCents))}</Text>
                 <Body muted>{formatShopDate(String(entry.fields.effectiveDate), today)}</Body>
               </View>
-              <Body muted>No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.</Body>
+              <Body muted>{entry.rejectedOrder
+                ? `Es el anticipo de ${entry.rejectedOrder.folio} · ${entry.rejectedOrder.description}. Recupera ese pedido y anótalo en el nuevo.`
+                : 'No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.'}</Body>
               {reviewing !== entry.opId ? <Button compact variant="quiet" label="Revisar pago" disabled={busy}
                 onPress={() => { setReviewing(entry.opId); setChosen(null); setConfirmed(false); }} /> : <>
                 {Number(entry.fields.amountCents) > 0 ? <>
@@ -322,8 +325,11 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                         setBusy(false);
                       });
                   }} />}
-                  <ActionRow label="Ya lo revisé por separado" tone="blue" disabled={busy}
-                    onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+                  {/* Dismissing it here would discard the whole order: that question lives in «Pedidos por revisar». */}
+                  {entry.rejectedOrder
+                    ? <ActionRow label="Cerrar" tone="blue" disabled={busy} onPress={() => setReviewing(null)} />
+                    : <ActionRow label="Ya lo revisé por separado" tone="blue" disabled={busy}
+                      onPress={() => void dismissNotice(entry.opId, entry.trace)} />}
                 </ActionRows>
               </>}
             </View>

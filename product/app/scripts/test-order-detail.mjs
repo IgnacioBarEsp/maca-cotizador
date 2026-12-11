@@ -28,7 +28,8 @@ async function customize(project) {
   const orderA: OrderRecord = { ...order('target-order', 'D1-0002', 'Ramo ficticio de envío'),
     clientId, modelId: catalog.models[0]!.id, modality: 'envio', state: 'en_camino', shiftId: 'turno-ficticio',
     deliveryTime: '11:20', fields: { address: 'Domicilio ficticio 12', addressRefs: 'Referencia ficticia',
-      recipientName: 'Destinataria ficticia', cardMessage: 'Mensaje ficticio' },
+      recipientName: 'Destinataria ficticia', recipientPhone: '+525500000001', cardMessage: 'Mensaje ficticio' },
+    itemsCents: 50000, shippingCents: 2000,
   };
   const orderB: OrderRecord = { ...order('deposit-order', 'D1-0003', 'Ramo pendiente de anticipo'), state: 'pendiente_anticipo' };
   const orderC: OrderRecord = { ...order('pickup-order', 'D1-0004', 'Primavera Rosa'), modelId: 'modelo-ausente',
@@ -157,6 +158,58 @@ try {
   assert.deepEqual(await footRow('Cancelar pedido'), { line: '1px', color: 'rgb(155, 44, 44)', left: 20 });
   await capture('receta');
   await recipe.click();
+
+  // #260, P-12 A: teléfono de quien recibe con sus acciones debajo y el costo del envío en su propia línea.
+  const delivered = button('Datos del envío');
+  await delivered.click();
+  const phone = page.getByText(/^55\s0000\s0001$/).filter({ visible: true });
+  const call = button('Llamar a quien recibe');
+  const write = button('Escribir a quien recibe');
+  const cost = page.getByText(/^Costo de envío/).filter({ visible: true });
+  const contactFits = async (width) => {
+    await phone.waitFor();
+    const [number, left, right, price] = await Promise.all([phone, call, write, cost].map((item) => item.boundingBox()));
+    const lines = (item) => item.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+    });
+    assert.equal(await lines(phone), 1, 'el número no se parte a ' + width + ' px');
+    for (const box of [number, left, right, price]) assert(box.x >= 20 && box.x + box.width <= width - 20 + 1, JSON.stringify({ width, box }));
+    for (const box of [left, right]) assert(box.height >= 48 && box.y >= number.y + number.height - 1 && box.y - number.y - number.height <= 16);
+    assert.match(await cost.innerText(), /\$20\.00/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  };
+  await contactFits(360);
+  await delivered.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await capture('p12-360');
+  await page.evaluate(() => { globalThis.openedLinks = []; globalThis.open = (url) => { globalThis.openedLinks.push(String(url)); return null; }; });
+  await write.click();
+  await page.waitForFunction(() => globalThis.openedLinks.length === 1);
+  assert.deepEqual(await page.evaluate(() => globalThis.openedLinks), ['https://wa.me/525500000001']);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await contactFits(320);
+  // Se duplica el texto calculado sin cambiar la pantalla ni las zonas de toque.
+  await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll('div, input, textarea')].filter((node) =>
+      node.matches('input, textarea') || [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim()));
+    for (const [node, size, line] of nodes.map((node) => [node, getComputedStyle(node).fontSize, getComputedStyle(node).lineHeight])) {
+      node.dataset.contactTextStyle = node.style.cssText;
+      node.style.fontSize = 2 * parseFloat(size) + 'px';
+      if (line !== 'normal') node.style.lineHeight = 2 * parseFloat(line) + 'px';
+    }
+  });
+  await contactFits(320);
+  await delivered.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await capture('p12-320-texto-200');
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll('[data-contact-text-style]')) {
+      node.style.cssText = node.dataset.contactTextStyle;
+      delete node.dataset.contactTextStyle;
+    }
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await delivered.click();
   assert.equal(await text('Pedido guardado').count(), 1);
   await button('Ver los 5 movimientos').click();
   await text('Pedido guardado').waitFor();

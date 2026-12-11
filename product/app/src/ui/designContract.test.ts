@@ -1007,7 +1007,7 @@ describe('contrato visual', () => {
     const root = source('../shell/Root.tsx');
     const tabs = root.split('const TABS:')[1]?.split('];')[0] ?? '';
     expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Clientes', 'Catálogo', 'Ajustes']);
-    expect(source('QuoteShareScreen.tsx')).toContain('label="Convertir en pedido"');
+    expect(source('QuoteShareScreen.tsx')).toContain("nextStep('Apartar el pedido', convert)");
   });
 
   it('P-02 muestra cada operación en una pantalla sin pasos ni panel de importe', () => {

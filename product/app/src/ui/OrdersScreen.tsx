@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, formatShopDate } from '../catalog/format';
 import {
   AGENDA_TABS, agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher,
   type AgendaTab,
@@ -11,8 +11,10 @@ import { paymentSummary, type Payment } from '../order/payments';
 import { rejectedOrderCapture, type OrderRecord } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
+import { paymentReviews } from '../order/payments';
 import { useBack } from './back';
 import { PaymentReview } from './OrderPayments';
+import { rejectedOrderReason } from './deviceNotices';
 import { ActionRow, ActionRows, AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, StateText, Tap } from './kit';
 import { OrderDisclosure, TitleFilter } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
@@ -44,21 +46,23 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
   const [discarding, setDiscarding] = useState<string | null>(null);
   const captures = api.failed.flatMap((entry) => {
     const order = rejectedOrderCapture(entry);
-    return order ? [{ order, op: entry.op }] : [];
+    return order ? [{ order, op: entry.op, why: rejectedOrderReason(entry.reason) }] : [];
   });
+  const waiting = new Set(paymentReviews(api.failed, api.conflicts, api.orderData?.payments).map(({ opId }) => opId));
   if (!captures.length) return null;
+  const today = new Date();
   return <View style={styles.alertPanel}>
     <Heading>Pedidos por revisar</Heading>
-    {captures.map(({ order, op }) => <OrderDisclosure key={op.opId} label={order.folio + ' · ' + order.description}>
-      <Body>Se borró la cotización de este pedido. La captura quedó en este teléfono.</Body>
-      <Body muted>{[order.deliveryDate, order.deliveryTime, order.fields.address, order.fields.addressRefs].filter(Boolean).join(' · ')}</Body>
+    {captures.map(({ order, op, why }) => <OrderDisclosure key={op.opId} label={order.folio + ' · ' + order.description}>
+      <Body>{why} La captura quedó en este teléfono.</Body>
+      <Body muted>{[formatShopDate(order.deliveryDate, today), order.deliveryTime, order.fields.address, order.fields.addressRefs].filter(Boolean).join(' · ')}</Body>
       {order.fields.recipientName && <Body muted>Recibe {order.fields.recipientName}</Body>}
       {order.fields.cardMessage && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
       <AmountPanel label="Total capturado" amount={formatMoney(order.totalCents)} />
-      {op.initialPayment && <Body muted>Anticipo por revisar · {formatMoney(Number(op.initialPayment.fields.amountCents))}</Body>}
+      {op.initialPayment && <Body muted>{waiting.has(op.opId) ? 'Anticipo por revisar' : 'Anticipo ya anotado'} · {formatMoney(Number(op.initialPayment.fields.amountCents))}</Body>}
       <Button compact label="Recuperar en una cotización" disabled={!api.catalog} onPress={() => onRecover(order)} />
       {discarding === op.opId ? <>
-        <Body>¿Descartar la captura de este pedido?</Body>
+        <Body>{op.initialPayment && waiting.has(op.opId) ? `¿Descartar este pedido y su anticipo de ${formatMoney(Number(op.initialPayment.fields.amountCents))}?` : '¿Descartar la captura de este pedido?'}</Body>
         <ActionRows>
           <ActionRow label="Sí, descartar" tone="danger" onPress={() => void api.discardFailed(op.opId)} />
           <ActionRow label="Conservar" tone="blue" onPress={() => setDiscarding(null)} />
@@ -108,11 +112,17 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
         <RejectedOrders api={api} onRecover={onRecover} />
         <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
           lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
-        {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
+        {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
         <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} />
       </Screen>
     </View>
   );
+}
+
+/** Only this line follows the time of the last sync, so a quiet 12 s poll redraws nothing else (#233). */
+function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
+  const lastPullAt = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return <Body muted>{lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>;
 }
 
 export function AgendaResults({ api, tab, query, now, onOpen }: {
