@@ -63,6 +63,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-055 — Recorridos y spec de entrada a cotizar](E-055-quote-entry-checks-archive.md) — #249: siete recorridos de Edge al día, fecha de un pago pendiente con la forma de la casa, campos de la ficha de la clienta como fallo conocido de #250 y revisión adversarial.
 - [E-054 — Endurecimiento tras la auditoría X-02](E-054-security-hardening.md) — #247: topes y límite de tasa del Worker, visor 3D propio, CSP sin CDN, paquete sin archivos internos, revisión adversarial y riesgo aceptado de la cuota diaria.
 - [E-056 — Clientas P-05 B](E-056-clients-flow-p05-archive.md) — #250: buscar encuentra o crea, ficha solo con «Guardar clienta», ninguna ventana sobre el bloqueo, dos revisiones adversariales y Minor aceptados.
+- [E-066 — Cambiar de pestaña sin perder lo escrito en Catálogo](E-066-tab-change-guard-archive.md) — #264: la ficha del insumo y la carga desde Excel preguntan como el ramo al tocar otra pestaña, «‹ Catálogo» en la carga también, nota [Local] de P-04 y revisión adversarial.
 - [E-061 — Corte adversarial de la tesis y su revisión](E-061-thesis-final-cut-review.md) — #258: dos revisiones independientes, 0 Majors abiertos, capítulos coherentes entre sí y 19 marcas pendientes que esperan la medición, a Ignacio y a MACA.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

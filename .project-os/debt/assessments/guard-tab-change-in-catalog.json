@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "guard-tab-change-in-catalog",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La ficha del insumo y la carga desde Excel preguntan al cambiar de pestaña como la del ramo (#264). Los 2 Major y m1, m2 de la revisión adversarial se corrigieron; m4 en parte. m5 (un recordatorio de pedido cambia de pestaña sin consultar la guarda) y m6 (guardado y foto de la ficha del insumo) ya pasaban antes y conviene seguirlos en un issue aparte; no son deuda nueva de este cambio. Edge, TalkBack y el S21 siguen en SKIP."
+}
