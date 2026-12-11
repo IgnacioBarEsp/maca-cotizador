@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 /**
  * What the keyboard covers of the window on the web. Chrome and Edge shrink the page (`interactive-widget` in
  * index.html) and this is 0; Safari on iPhone only shrinks the visual viewport, so a sheet at the foot would stay behind
- * the keyboard. Native has its own way (KeyboardAvoidingView and the resized window).
+ * the keyboard. On the phone it is always 0: `KeyboardRoom` (sheet.tsx) lifts the sheet there.
  */
 export function useKeyboardInset(): number {
   const [inset, setInset] = useState(0);

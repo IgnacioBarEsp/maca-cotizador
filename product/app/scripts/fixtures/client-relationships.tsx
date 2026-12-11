@@ -148,11 +148,13 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [message, setMessage] = useState('');
+  const [phase, setPhase] = useState('lista');
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   if (!fonts || !data) return null;
   browser.quoteState = async () => (await loadQuotes(store)).quotes.map(({ id, status, clientId }) => ({ id, status, clientId }));
   browser.clientState = async () => (await loadQuotes(store)).clients;
   browser.liaId = data.liaId;
+  browser.lockFixture = (next = 'bloqueada') => setPhase(next);
   browser.clientFromOtherPhone = async (field: 'name' | 'notes' | 'channel', value: string) => {
     const record = (await store.getRecord('client', data.liaId))!;
     await store.applyPullPage([{ ...record, revision: record.revision + 1, seq: record.seq + 1,
@@ -161,7 +163,7 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
     setData((current) => current && { ...current, quoteData });
   };
   const api = {
-    ...data, phase: 'lista', session, message, setMessage, pending: 0, ordersEnabled: true,
+    ...data, phase, requestUnlock: async () => setPhase('lista'), session, message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: false,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {

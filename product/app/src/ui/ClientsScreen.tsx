@@ -2,10 +2,9 @@ import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import type { ClientChannel } from '../../../shared/src/domain/quote';
-import { normalizePhone } from '../../../shared/src/protocol/types';
 import { openClientContact } from '../platform/clientContact';
 import { readClientRelationships, type ClientRelationship } from '../quote/clientRelationship';
-import { clientToAdd, startNewClient, type NewClientDraft } from '../quote/newClient';
+import { clientToAdd, phoneProblem, startNewClient, type NewClientDraft } from '../quote/newClient';
 import { clientInputOf, createClientFromPicker, newClientName, saveClientField, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { ClientList, ClientProfile, type ClientEditField } from './ClientRelationships';
@@ -189,7 +188,7 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
     }
     const error = field === 'name' && value.length > SHORT_TEXT_MAX ? 'Escribe un nombre más corto.'
       : field === 'notes' && value.length > NOTE_MAX ? 'Escribe una nota más corta.'
-      : field === 'phone' && value && !/^\+[1-9]\d{7,14}$/.test(normalizePhone(value)) ? 'Revisa el número o deja el campo vacío.' : null;
+      : field === 'phone' ? phoneProblem(value) : null;
     if (error) {
       failedDraft.current = true;
       afterWrite.current = null;
@@ -293,7 +292,11 @@ export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
           createName={clientToAdd(clients, query)} onNew={() => { setDraft((kept) => startNewClient(query, kept)); setAdding(true); }} />
       </Screen>
       {adding && draft && <NewClientSheet api={api} clients={clients} relationship={relationship} draft={draft} onDraft={setDraft}
-        onClose={() => setAdding(false)}
+        onClose={() => {
+          setAdding(false);
+          // Without a search nothing says whose draft it is: «Cancelar» must not leave it for the next person.
+          if (draft.from === '') setDraft(null);
+        }}
         onOpen={(id, unfinished) => {
           setAdding(false);
           if (!unfinished) setDraft(null);

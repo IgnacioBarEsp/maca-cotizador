@@ -2,7 +2,7 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, useWindowDimensions, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -12,6 +12,7 @@ import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
+import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, useTextScale } from './textScale';

@@ -128,9 +128,14 @@ describe('P-05 · hoja «Clienta nueva»', () => {
   it('sin nombre o con el teléfono a medias no se escribe', async () => {
     await open({ phone: '55 0000 0199' });
     expect(controls.get('Guardar clienta')!.disabled).toBe(true);
-    const half = await open({ name: 'Rosa Linda', phone: '55 00' });
-    await half.press('Guardar clienta');
-    expect(half.change).not.toHaveBeenCalled();
-    expect(await half.people()).toHaveLength(1);
+    for (const phone of ['55 00', '0000 0142', '55 0000 014', '55 0000 01421']) {
+      const half = await open({ name: 'Rosa Linda', phone });
+      await half.press('Guardar clienta');
+      expect(half.change, phone).not.toHaveBeenCalled();
+      expect(await half.people()).toHaveLength(1);
+      // The repository refuses it too, whoever calls it.
+      await expect(saveClient(half.deps, null, { ...clientInputOf(), name: 'Rosa Linda', phone })).rejects.toThrow('Revisa el número de teléfono.');
+      expect(await half.people()).toHaveLength(1);
+    }
   });
 });

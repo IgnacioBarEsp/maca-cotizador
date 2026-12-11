@@ -29,6 +29,7 @@ import { OrderWizard } from '../ui/OrderWizard';
 import { StoreSale } from '../ui/StoreSale';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import { OrderDetail } from '../ui/OrderDetail';
+import { AppLock } from '../ui/sheet';
 import { color, fontAssets, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
 
@@ -77,12 +78,12 @@ function Gate({ api }: { api: SessionApi }) {
     </Welcome>
   );
   // Once the store is open the screens stay mounted under the lock, hidden and out of the accessibility tree, so an
-  // edit in progress survives the inactivity lock (review M2).
+  // edit in progress survives the inactivity lock (review M2). Windows live outside that view: `AppLock` closes them.
   if (api.session && api.catalog) {
     return (
       <>
         <View style={[styles.root, locked && styles.hidden]} aria-hidden={Platform.OS !== 'web' && locked} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
-          <Shell api={api} />
+          <AppLock locked={locked}><Shell api={api} /></AppLock>
         </View>
         {locked && lockView}
       </>

@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { CLIENT_CHANNELS, type ClientChannel } from '../../../shared/src/domain/quote';
 import { clientContactLine, clientHistoryDate, possiblyIncompleteFigures, type ClientRelationship } from '../quote/clientRelationship';
+import { completePhone } from '../quote/phone';
 import { searchClients, type ClientInput, type ClientRecord } from '../quote/repository';
 import { Icon } from './art';
 import { EditableUnderline, editableInputLine, Empty, scalableSize, SearchBox, Tap } from './kit';
 import { GoldDrawing, webWriteStyle } from './OrderKit';
 import { phoneForDisplay } from './labels';
+import { Modal } from './sheet';
 import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
 import { color, fontAssets, radius, shadow, space, TARGET, type } from './theme';
 
@@ -182,6 +184,8 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
   }, [channelOpen, focusValue]);
   const { channel: channelLabel, since } = clientContactLine(client);
   const atHome = level === 'Clienta de casa';
+  // A file can keep half a number from before #250: it is shown to be corrected, not dialled.
+  const reachable = client.phone !== null && completePhone(client.phone) !== null;
   const inline = { editing, saving, focusValue, onEdit, onChange, onFinish, onCancel };
   const name = <InlineClientValue field="name" value={client.name} typography={styles.profileName} {...inline} />;
   const notice = (field: keyof ClientInput) => feedback?.field === field ? feedback.content : null;
@@ -201,11 +205,11 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
       <InlineClientValue field="phone" value={client.phone && phoneForDisplay(client.phone)} typography={styles.detail} {...inline} />
       {notice('phone')}
       <View style={styles.actions}>
-        <Tap accessibilityLabel="Escribir" disabled={!client.phone} onPress={() => onContact('write')} style={styles.contact}>
+        <Tap accessibilityLabel="Escribir" disabled={!reachable} onPress={() => onContact('write')} style={styles.contact}>
           <Icon name="message" size={26} />
           <Text style={styles.actionText}>Escribir</Text>
         </Tap>
-        <Tap accessibilityLabel="Llamar" disabled={!client.phone} onPress={() => onContact('call')} style={styles.contact}>
+        <Tap accessibilityLabel="Llamar" disabled={!reachable} onPress={() => onContact('call')} style={styles.contact}>
           <Icon name="phone" size={26} />
           <Text style={styles.actionText}>Llamar</Text>
         </Tap>
@@ -310,5 +314,5 @@ const styles = StyleSheet.create({
   historyName: { fontFamily: fontAssets.serif, fontSize: scalableSize(16.5), lineHeight: scalableSize(21), color: color.ink },
   historyDetail: { fontFamily: fontAssets.sans, fontSize: scalableSize(12.5), color: color.muted },
   historyType: { flexShrink: 0 },
-  listAdd: { width: TARGET, minHeight: TARGET, justifyContent: 'center' },
+  listAdd: { width: TARGET, minHeight: TARGET, alignItems: 'flex-end', justifyContent: 'center' },
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clientToAdd, phoneOwner, phoneProblem, sameNameClients, searchedPhone, startNewClient } from './newClient';
-import type { ClientRecord } from './repository';
+import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
+import { searchClients, type ClientRecord } from './repository';
 
 const person = (id: string, name: string, phone: string | null = null): ClientRecord =>
   ({ id, name, phone, channel: 'whatsapp', notes: null, createdAt: '2026-03-03T18:00:00Z' }) as ClientRecord;
@@ -28,6 +29,34 @@ describe('P-05 · clienta nueva', () => {
     expect(startNewClient('Rosa Linda', kept)).toBe(kept);
     expect(startNewClient('Carmen', kept)).toEqual({ from: 'Carmen', name: 'Carmen', phone: '' });
     expect(startNewClient('', kept)).toEqual({ from: '', name: '', phone: '' });
+  });
+
+  it('un número al que le faltan o le sobran dígitos no se ofrece, no identifica y no se guarda', () => {
+    for (const phone of ['5000 0142', '55 0000 014', '55 0000 01421', '+52 55 0000 014', '+52 1 55 0000 014', '52 55 0000 014', '15 0000 0142']) {
+      expect(searchedPhone(phone), phone).toBeNull();
+      expect(clientToAdd(clients, phone), phone).toBeNull();
+      expect(phoneOwner(clients, phone), phone).toBeNull();
+      expect(phoneProblem(phone), phone).toBe('Revisa el número o deja el campo vacío.');
+    }
+    for (const phone of ['52 55 0000 0142', '521 55 0000 0142', '+52 55 0000 0142', '+521 55 0000 0142']) {
+      expect(phoneOwner(clients, phone)?.id, phone).toBe('rosa');
+      expect(phoneProblem(phone), phone).toBeNull();
+    }
+    // Other countries keep the rule of the stored data, and need their «+».
+    expect(phoneProblem('+1 415 555 0000')).toBeNull();
+    expect(phoneProblem('+47 22 00 00 00')).toBeNull();
+    expect(phoneProblem('1 415 555 0000')).not.toBeNull();
+  });
+
+  it('un número pegado con marcas invisibles es un teléfono, no un nombre', () => {
+    const pasted = '\u202A+52 55 0000 0142\u202C';
+    expect(searchClients(clients, pasted).map(({ id }) => id)).toEqual(['rosa']);
+    expect(clientToAdd(clients, pasted)).toBeNull();
+    expect(startNewClient('\u202A+52 55 0000 0199\u202C', null)).toEqual({ from: '+52 55 0000 0199', name: '', phone: '+52 55 0000 0199' });
+  });
+
+  it('una búsqueda larguísima llega al nombre ya recortada', () => {
+    expect(startNewClient('a'.repeat(200), null).name).toHaveLength(SHORT_TEXT_MAX);
   });
 
   it('reconoce a la dueña del teléfono en cualquier formato y solo con el número completo', () => {

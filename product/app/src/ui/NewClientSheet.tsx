@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import type { ClientRelationship } from '../quote/clientRelationship';
 import { phoneOwner, phoneProblem, sameNameClients, type NewClientDraft } from '../quote/newClient';
 import { saveClient, clientInputOf, type ClientRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { useKeyboardInset } from './keyboardInset';
 import { Button, editableInputLine, Notice, scalableSize, Tap, TextAction } from './kit';
 import { webWriteStyle } from './OrderKit';
+import { KeyboardRoom, Modal } from './sheet';
 import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, radius, space, TARGET, textInputTarget, type } from './theme';
 
@@ -27,7 +27,6 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
   /** The client just saved, or the one that already had the phone; `unfinished` when only the name was the same. */
   onOpen: (id: string, unfinished?: boolean) => void;
 }) {
-  const inset = useKeyboardInset();
   const [startsInPhone] = useState(() => draft.name !== '');
   const nameInput = useRef<TextInput>(null);
   const phoneInput = useRef<TextInput>(null);
@@ -99,7 +98,7 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
     <Modal transparent visible animationType="none" onRequestClose={close}
       onShow={() => { if (Platform.OS !== 'web') (startsInPhone ? phoneInput : nameInput).current?.focus(); }}
       aria-label={Platform.OS === 'web' ? 'Clienta nueva' : undefined}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.veil, inset > 0 && { paddingBottom: inset }]}>
+      <KeyboardRoom style={styles.veil}>
         <SafeAreaView testID="new-client-sheet" edges={['bottom']} style={styles.sheet} accessibilityViewIsModal={Platform.OS !== 'web'}>
           <ScrollView ref={scroll} onLayout={reveal} style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fields}>
             <View style={styles.titleRow}>
@@ -142,7 +141,7 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
               : <Button variant="outline" label={saving ? 'Guardando…' : 'Guardar clienta'} disabled={saving || !draft.name.trim()} onPress={() => void save()} />}
           </View>
         </SafeAreaView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }

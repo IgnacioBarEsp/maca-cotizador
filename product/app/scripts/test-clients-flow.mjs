@@ -215,6 +215,50 @@ test('F-10 Clientas (P-05) en Edge', { timeout: 300_000 }, async (suite) => {
       assert.deepEqual(await people(), before);
     });
 
+    await suite.test('el «+» del título no trae los datos de la persona anterior', async () => {
+      await enter();
+      await button('Agregar clienta').click();
+      await field('Nombre').fill('Alma Ficticia');
+      await field('Teléfono').fill('55 5000 0049');
+      await button('Cancelar').click();
+      await button('Agregar clienta').click();
+      assert.deepEqual([await field('Nombre').inputValue(), await field('Teléfono').inputValue()], ['', '']);
+      await button('Cancelar').click();
+      // The icon ends where the rows end (mock B), inside its 48 px target.
+      const icon = await button('Agregar clienta').locator('svg').boundingBox();
+      const row = await lia.boundingBox();
+      assert.ok(Math.abs(icon.x + icon.width - row.x - row.width) <= 2, JSON.stringify({ icon, row }));
+      await target(button('Agregar clienta'));
+      await capture('p05-mas-alineado');
+    });
+
+    await suite.test('un teléfono al que le faltan o le sobran dígitos no crea ninguna ficha', async () => {
+      await enter();
+      const before = await people();
+      for (const partial of ['5000 0001', '55 5000 008', '55 5000 00012', '+52 55 5000 001']) {
+        await search.fill(partial);
+        assert.equal(await page.getByRole('button', { name: /^Agregar «/ }).count(), 0, partial);
+        await button('Agregar clienta').click();
+        await field('Nombre').fill('Lia Ficticia Dos');
+        await field('Teléfono').fill(partial);
+        await button('Guardar clienta').click();
+        await text('Revisa el número o deja el campo vacío.').waitFor();
+        await button('Cancelar').click();
+      }
+      assert.deepEqual(await people(), before);
+      // Copied from WhatsApp, with its invisible direction marks.
+      await search.fill('\u202A+52 55 5000 0001\u202C');
+      await lia.waitFor();
+      assert.equal(await page.getByRole('button', { name: /^Agregar «/ }).count(), 0);
+      await search.fill('');
+      await lia.click();
+      await button('Editar teléfono, 55 5000 0001').click();
+      await field('Teléfono').fill('55 5000 001');
+      await field('Teléfono').press('Enter');
+      await text('Revisa el número o deja el campo vacío.').waitFor();
+      assert.deepEqual(await people(), before);
+    });
+
     await suite.test('un teléfono que nadie tiene también se agrega, ya en su campo', async () => {
       await enter();
       await search.fill('55 5000 0077');
