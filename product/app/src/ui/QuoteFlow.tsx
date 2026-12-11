@@ -22,6 +22,7 @@ import { referenceName, theUnit, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 import { useImageSource } from './useImage';
 
 type ViewState = { kind: 'draft'; quote: QuoteDraft } | { kind: 'preview'; quote: QuoteRecord };
@@ -658,6 +659,9 @@ function QuoteOptions<T extends string>({ label, options, value, names, onChange
   );
 }
 
+// How wide the price field grows: 190 px at 100 %, and as much more as the price grows with the text (#48).
+const PRICE_FIELD_MOST = Math.round(190 * ONE_LINE_MAX_SCALE);
+
 function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
   draft: QuoteDraft; amount: string; invalid: boolean; busy: boolean; onChangeAmount: (text: string) => void;
 }) {
@@ -665,15 +669,15 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
   const gain = draft.finalPriceCents === null ? null : draft.finalPriceCents - draft.costCents;
   return (
     <View style={styles.price} testID="quote-editor-price">
-      <View>
+      <View style={styles.priceColumn}>
         <View style={styles.priceEntry}>
-          <Text aria-hidden style={[styles.amountType, styles.priceMeasure]}
+          <Text aria-hidden maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.amountType, styles.priceMeasure]}
             onLayout={({ nativeEvent }) => setAmountWidth(nativeEvent.layout.width)}>{'$' + (amount || '0.00')}</Text>
-          <Text style={[styles.amountType, styles.priceSign]}>$</Text>
-          <TextInput value={amount} onChangeText={onChangeAmount} editable={!busy} tabIndex={busy ? -1 : undefined} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
+          <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.amountType, styles.priceSign]}>$</Text>
+          <TextInput maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} value={amount} onChangeText={onChangeAmount} editable={!busy} tabIndex={busy ? -1 : undefined} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
             accessibilityLabel="Tu precio final, lo que vas a cobrar" placeholder="0.00" placeholderTextColor={color.muted}
-            style={[styles.amountType, styles.priceInput, { width: Math.max(TARGET, Math.min(190, Math.ceil(amountWidth) - 12)) }]} />
-          <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(210, amountWidth + 2) }]} />
+            style={[styles.amountType, styles.priceInput, { width: Math.max(TARGET, Math.min(PRICE_FIELD_MOST, Math.ceil(amountWidth) - 12)) }]} />
+          <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(PRICE_FIELD_MOST + 20, amountWidth + 2) }]} />
           <Icon name="pencil" size={14} />
         </View>
         {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
@@ -684,11 +688,12 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
 }
 
 /** «Presupuesto $500.00 · te pasas $280.00»: what the client has, and how far the price goes over it (#48, P-09). */
+// At 200 % it wraps between words only: a no-break space keeps each amount with its words (Orquestador, #48).
 function BudgetLine({ budgetCents, finalPriceCents }: { budgetCents: number; finalPriceCents: number | null }) {
   const over = finalPriceCents === null ? 0 : finalPriceCents - budgetCents;
   return (
     <Text style={[type.body, styles.gain]} testID="quote-budget" accessibilityLiveRegion="polite">
-      Presupuesto {formatMoney(budgetCents)}{over > 0 && <Text style={styles.over}> · te pasas {formatMoney(over)}</Text>}
+      {'Presupuesto\u00a0' + formatMoney(budgetCents)}{over > 0 && <Text style={styles.over}>{' · te pasas\u00a0' + formatMoney(over)}</Text>}
     </Text>
   );
 }
@@ -831,11 +836,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap',
     columnGap: space.sm, paddingTop: space.sm,
   },
+  // The column shrinks to the screen so the lines under the price wrap instead of spilling out (#48).
+  priceColumn: { flexShrink: 1, maxWidth: '100%' },
   priceEntry: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
   },
   invalid: { borderBottomColor: color.danger },
-  amountType: { fontFamily: fontAssets.serif, fontSize: 34, color: color.ink },
+  // The price stays on one line: it grows at most to 1.2× with the text, like the preview total (#190, #48).
+  amountType: { fontFamily: fontAssets.serif, fontSize: cappedSize(34, ONE_LINE_MAX_SCALE), color: color.ink },
   priceSign: { marginRight: 2 },
   priceInput: { ...textInputTarget, padding: 0, marginRight: space.xs },
   // The hidden measure sits over the field; it must let the tap through to the price (found by the P-03 walkthrough).

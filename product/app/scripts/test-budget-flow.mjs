@@ -1,10 +1,12 @@
 // Edge walkthrough of «Por presupuesto» (#48, P-09 A, F-04) at 360 × 800 and 320 × 640, and at both with every text at
 // 200 %. The fixture (?presupuesto) has four bouquets at $520, $780, $1,040 and $1,560 al 100 %, Luna also in «Grande»,
 // and an accepted Luna at $750.00. It measures:
-// - $900: the bouquets that fit, closest first, with «ganas» and «último» on one line; Sol is charged $900.00;
+// - $900: the bouquets that fit, closest first, with «ganas» and «último» on one line; Sol shows what is charged, $900.00,
+//   and «normal $1,040.00» below;
 // - picking Sol: the editor at $900.00 with «Presupuesto $900.00» and no «cambió a» notice;
-// - ‹ Por presupuesto keeps the amount and the list;
+// - ‹ Regresar a Por presupuesto keeps the amount and the list;
 // - $300: none fits, the 3 closest with «desde», and the editor at 100 % with «te pasas $220.00».
+// In the editor the price is never cut and the budget line wraps between words, never inside an amount.
 // Fictitious data only (D-031). Run it with node --test scripts/test-budget-flow.mjs; MACA_BUDGET_CAPTURE_DIR keeps captures.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -63,6 +65,28 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async () => {
         assert.deepEqual(small, [], `${name}: controles de menos de 48 px (${size})`);
         assert.deepEqual(await brokenWords(page), [], `${name}: palabras partidas (${size})`);
       };
+      const budgetLine = async () => (await page.getByTestId('quote-budget').textContent()).replace(/\u00a0/g, ' ').trim();
+      // The price field shows every figure, and each amount of the budget line sits whole on one line.
+      const editorWhole = async (name) => {
+        const price = page.getByLabel('Tu precio final, lo que vas a cobrar');
+        assert.ok(await price.evaluate((input) => input.scrollWidth <= input.clientWidth + 1),
+          `${name}: el precio final se corta (${size})`);
+        const amounts = await page.getByTestId('quote-budget').evaluate((line) => {
+          const found = [];
+          const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const match of node.textContent.matchAll(/\$[\d,]+\.\d\d/g)) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+              if (boxes.length !== 1 || boxes[0].right > innerWidth) found.push(match[0]);
+            }
+          }
+          return found;
+        });
+        assert.deepEqual(amounts, [], `${name}: monto partido o fuera de la pantalla (${size})`);
+      };
 
       // 1. Cotizar › «Por presupuesto»: the amount, empty, with the keyboard open.
       await page.goto(url + '/?presupuesto&photo');
@@ -75,14 +99,15 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async () => {
       await fits('Monto vacío');
       await capture('presupuesto-vacio');
 
-      // 2. $900: Luna ($780, último $750), Sol (se cobra $900) and the $520 bouquet; Atardecer and Luna Grande don't fit.
+      // 2. $900: Luna ($780, último $750), Sol ($900, normal $1,040) and the $520 bouquet; Atardecer and Luna Grande don't fit.
       taps += 1;
       await amount().fill('900');
       await page.waitForFunction(() => document.querySelectorAll('[role=list] [role=button]').length >= 3);
       const fitting = await rows();
       assert.deepEqual(fitting.map((label) => label.split(',')[0]), ['Ramo Luna', 'Ramo Sol', 'Ramo ficticio'], `orden por cercanía (${size})`);
       assert.match(fitting[0], /\$780\.00, ganas \$480\.00 · último \$750\.00$/);
-      assert.match(fitting[1], /\$1,040\.00, se cobra \$900\.00, ganas \$500\.00$/);
+      assert.match(fitting[1], /\$900\.00, normal \$1,040\.00 · ganas \$500\.00$/);
+      await text('normal $1,040.00 · ganas $500.00').waitFor();
       await text('ganas $480.00 · último $750.00').waitFor();
       await fits('Ramos que entran');
       await capture('presupuesto-900');
@@ -91,15 +116,16 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async () => {
       await tap(button(/^Ramo Sol,/));
       await text('Ajustar la cotización').waitFor();
       assert.equal(taps, 4, `F-04 llega al editor en 4 toques (${size})`);
-      await button('Por presupuesto').waitFor();
+      await button('Regresar a Por presupuesto').waitFor();
       assert.equal(await page.getByLabel('Tu precio final, lo que vas a cobrar').inputValue(), '900.00');
-      assert.equal((await page.getByTestId('quote-budget').textContent()).trim(), 'Presupuesto $900.00');
+      assert.equal(await budgetLine(), 'Presupuesto $900.00');
+      await editorWhole('Editor con presupuesto');
       assert.equal(await page.getByText(/cambió a/).count(), 0, `sin «El precio al 100 % cambió a…» (${size})`);
       await fits('Editor con presupuesto');
       await capture('presupuesto-editor');
 
-      // 4. ‹ Por presupuesto keeps the amount and its list.
-      await button('Por presupuesto').click();
+      // 4. ‹ Regresar a Por presupuesto keeps the amount and its list.
+      await button('Regresar a Por presupuesto').click();
       await text('Por presupuesto').waitFor();
       assert.equal(await amount().inputValue(), '900');
       assert.equal((await rows()).length, 3);
@@ -115,7 +141,8 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async () => {
       await button(/^Ramo ficticio,/).click();
       await text('Ajustar la cotización').waitFor();
       assert.equal(await page.getByLabel('Tu precio final, lo que vas a cobrar').inputValue(), '520.00');
-      assert.equal((await page.getByTestId('quote-budget').textContent()).trim(), 'Presupuesto $300.00 · te pasas $220.00');
+      assert.equal(await budgetLine(), 'Presupuesto $300.00 · te pasas $220.00');
+      await editorWhole('Editor que se pasa');
       await fits('Editor que se pasa');
       await capture('presupuesto-te-pasas');
 

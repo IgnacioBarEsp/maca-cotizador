@@ -7,19 +7,37 @@ import { budgetChoices } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import { BackBar, Body, Empty, Notice, Photo, Screen, Tap, Title, useBack } from './kit';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { useImageSource } from './useImage';
+
+// How wide the amount field grows: 220 px at 100 %, and as much more as the amount grows with the text.
+const AMOUNT_FIELD_MOST = Math.round(220 * ONE_LINE_MAX_SCALE);
 
 /** «Ramo Luna · Grande»: the size goes in the name, because MACA defined it (P-09, round 2). */
 export function budgetOptionName(name: string, option: Pick<BudgetOption, 'variantLabel'>): string {
   return option.variantLabel ? `${name} · ${option.variantLabel}` : name;
 }
 
-/** One line under the name: «ganas $540.00 · último $920.00»; the amount is already above (P-09, round 2). */
+/**
+ * The figure on the right of a row: what the florist charges. For a bouquet that fits it is the charge (the budget or
+ * the 100 %, whichever is lower); for one that doesn't, its price al 100 % (Orquestador, #48).
+ */
+export function budgetOptionFigure(option: BudgetOption, fits: boolean): number {
+  return fits ? option.chargeCents : option.fullCents;
+}
+
+/**
+ * One line under the name. Charged at 100 %: «ganas $540.00 · último $920.00». Charged at the budget:
+ * «normal $1,040.00 · ganas $500.00 · último $920.00», so the big figure is never read as the price of the row
+ * (P-09, round 2). A bouquet that doesn't fit: «desde $350.00».
+ */
 export function budgetOptionDetail(option: BudgetOption, fits: boolean): string {
   if (!fits) return `desde ${formatMoney(option.floorCents)}`;
-  const gain = `ganas ${formatMoney(option.gainCents)}`;
-  return option.lastChargedCents === null ? gain : `${gain} · último ${formatMoney(option.lastChargedCents)}`;
+  const parts = [`ganas ${formatMoney(option.gainCents)}`];
+  if (option.chargeCents < option.fullCents) parts.unshift(`normal ${formatMoney(option.fullCents)}`);
+  if (option.lastChargedCents !== null) parts.push(`último ${formatMoney(option.lastChargedCents)}`);
+  return parts.join(' · ');
 }
 
 export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, backLabel = 'Cotizar' }: {
@@ -44,13 +62,13 @@ export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, back
       <Screen>
         <Title>Por presupuesto</Title>
         <View style={styles.amountEntry}>
-          <Text aria-hidden style={[styles.amountType, styles.measure]}
+          <Text aria-hidden maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.amountType, styles.measure]}
             onLayout={({ nativeEvent }) => setAmountWidth(nativeEvent.layout.width)}>{'$' + (amount || '0')}</Text>
-          <Text style={styles.amountType}>$</Text>
-          <TextInput value={amount} onChangeText={onChangeAmount} autoFocus keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done"
+          <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.amountType}>$</Text>
+          <TextInput maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} value={amount} onChangeText={onChangeAmount} autoFocus keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done"
             selectTextOnFocus accessibilityLabel="Cuánto tiene la clienta" placeholder="0" placeholderTextColor={color.muted}
-            style={[styles.amountType, styles.amountInput, { width: Math.max(TARGET, Math.min(220, Math.ceil(amountWidth) - 8)) }]} />
-          <View style={[styles.underline, { width: Math.min(240, amountWidth + 2) }]} />
+            style={[styles.amountType, styles.amountInput, { width: Math.max(TARGET, Math.min(AMOUNT_FIELD_MOST, Math.ceil(amountWidth) - 8)) }]} />
+          <View style={[styles.underline, { width: Math.min(AMOUNT_FIELD_MOST + 20, amountWidth + 2) }]} />
           <Icon name="pencil" size={14} />
         </View>
         {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
@@ -95,14 +113,14 @@ function BudgetRow({ api, photoKey, modelId, name, option, fits, first, onPress 
 }) {
   const { uri, pending } = useImageSource(api, photoKey);
   const detail = budgetOptionDetail(option, fits);
-  const charged = fits && option.chargeCents < option.fullCents ? `, se cobra ${formatMoney(option.chargeCents)}` : '';
+  const figure = formatMoney(budgetOptionFigure(option, fits));
   return (
-    <Tap onPress={onPress} accessibilityLabel={`${name}, ${formatMoney(option.fullCents)}${charged}, ${detail}`} style={[styles.row, !first && styles.divider]}>
+    <Tap onPress={onPress} accessibilityLabel={`${name}, ${figure}, ${detail}`} style={[styles.row, !first && styles.divider]}>
       <Photo uri={uri} pending={pending} fallback={bouquetFor(modelId)} height={56} style={styles.photo} />
       <View style={styles.rowText}>
         <View style={styles.rowTop}>
           <Text style={[type.title, styles.name]}>{name}</Text>
-          <Text style={type.title}>{formatMoney(option.fullCents)}</Text>
+          <Text style={type.title}>{figure}</Text>
         </View>
         <Text style={type.small}>{detail}</Text>
       </View>
@@ -113,7 +131,8 @@ function BudgetRow({ api, photoKey, modelId, name, option, fits, first, onPress 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.cream },
   amountEntry: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginBottom: space.sm },
-  amountType: { fontFamily: fontAssets.serif, fontSize: 40, color: color.ink },
+  // The amount stays on one line: it grows at most to 1.2× with the text, like the quote price (#190).
+  amountType: { fontFamily: fontAssets.serif, fontSize: cappedSize(40, ONE_LINE_MAX_SCALE), color: color.ink },
   amountInput: { ...textInputTarget, padding: 0, marginRight: space.xs },
   measure: { position: 'absolute', opacity: 0, left: 0, top: 0, pointerEvents: 'none' },
   underline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },

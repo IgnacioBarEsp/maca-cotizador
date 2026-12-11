@@ -134,6 +134,7 @@ Variante **A**, por delegación. Se programa en dos cambios: primero #48, luego 
 3. Más peso a «Armar uno desde cero» cuando ninguno entra.
 4. Diseñar el monto vacío, el catálogo sin ramos, el tamaño en la fila («Ramo Luna · Grande») y la pantalla con el teclado abierto.
 5. El título al 200 %: «presupuesto» se parte en 360 px. La maqueta lo topa en 1.7×; el título de la app no tiene tope.
+6. Revisión en Edge de #48 (Orquestador, 11 dic): la cifra grande de la fila es lo que se cobra. Con $900, Sol dice «$900.00» y abajo «normal $1,040.00 · ganas $500.00 · último…». Si se cobra el 100 %, la fila queda como en el punto 1.
 
 ### Antes de programar
 
