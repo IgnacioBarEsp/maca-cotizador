@@ -2,7 +2,7 @@
 import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
-import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
@@ -57,6 +57,15 @@ const DELIVERY_SEED: Fields = {
   ]),
 };
 const deliveryFlag = new URL(location.href).searchParams.has('turnos');
+// Built from the fixture's first order, so seed() keeps the lines other walkthroughs replace.
+const deliveryOrders = (base: OrderRecord): OrderRecord[] => [
+  ['tarde-1', 'D1-0003', 'Pedido ficticio de la tarde', 'tarde', nextDay(3)],
+  ['tarde-2', 'D1-0004', 'Pedido ficticio de la tarde', 'tarde', nextDay(5)],
+  ['tarde-3', 'D1-0005', 'Pedido ficticio de la tarde', 'tarde', nextDay(5, 1)],
+  ['sabado-1', 'D1-0006', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6)],
+  ['sabado-2', 'D1-0007', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6, 1)],
+].map(([id, folio, description, shiftId, deliveryDate]) => ({ ...base, id: id!, folio: folio!, description: description!, modality: 'envio',
+  shiftId: shiftId!, deliveryDate: deliveryDate! }));
 
 // «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
 // account kept aside, and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
@@ -111,7 +120,8 @@ async function seed() {
   if (keepsRecords && (await store.listRecords()).length) {
     return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: { ...readOrders([]), orders: [] as OrderRecord[] } };
   }
-  const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}), ...(deliveryFlag ? DELIVERY_SEED : {}) };
+  const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
+  if (deliveryFlag) Object.assign(fields, DELIVERY_SEED);
   if (flags.has('long')) {
     const count = Number(flags.get('long'));
     const [base] = JSON.parse(String(fields.factors));
@@ -171,20 +181,13 @@ async function seed() {
     if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
   }
   const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
-  const order = (id: string, folio: string, description: string, shiftId: string | null = null, deliveryDate = '2026-11-30'): OrderRecord => ({
+  const order = (id: string, folio: string, description: string): OrderRecord => ({
     id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
-    totalCents: 52000, state: 'confirmado', stateHistory: [], modality: shiftId ? 'envio' : 'recoleccion', deliveryDate, shiftId,
+    totalCents: 52000, state: 'confirmado', stateHistory: [], modality: 'recoleccion', deliveryDate: '2026-11-30', shiftId: null,
     deliveryTime: null, createdAt: deps.now(), createdBy: deps.author, pending: false, practice: false, lines: draft.lines,
     fields: {}, folioReview: false,
   });
-  const delivery = deliveryFlag ? [
-    order('tarde-1', 'D1-0003', 'Pedido ficticio de la tarde', 'tarde', nextDay(3)),
-    order('tarde-2', 'D1-0004', 'Pedido ficticio de la tarde', 'tarde', nextDay(5)),
-    order('tarde-3', 'D1-0005', 'Pedido ficticio de la tarde', 'tarde', nextDay(5, 1)),
-    order('sabado-1', 'D1-0006', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6)),
-    order('sabado-2', 'D1-0007', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6, 1)),
-  ] : [];
-  const orderData = { ...readOrders(await store.listRecords()), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado'), ...delivery] };
+  const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };
   return { catalog, quoteData: await loadQuotes(store), orderData };
 }
 
@@ -276,6 +279,15 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   // With ?avisos, the rejected changes and the conflict of the store; without it, the lists the other walkthroughs fill.
   const [notices, setNotices] = useState<Awaited<ReturnType<typeof seedNotices>>>(null);
   useEffect(() => { void (initial ??= seed()).then(async (seeded) => { setNotices(await (seededNotices ??= seedNotices())); setData(seeded); }); }, []);
+  // P-11 (?turnos), apart from seed(): the shifts come from the stored setting, and orders wait in «Tarde» and «Sábado
+  // temprano».
+  const deliverySeeded = useRef(false);
+  useEffect(() => {
+    if (!deliveryFlag || !data || deliverySeeded.current) return;
+    deliverySeeded.current = true;
+    void store.listRecords().then((records) => setData((current) => current && { ...current,
+      orderData: { ...readOrders(records), orders: [...current.orderData.orders, ...deliveryOrders(current.orderData.orders[0]!)] } }));
+  }, [data]);
   browser.lockFixture = () => setPhase('bloqueada');
   browser.changeScopeFixture = () => { scope = 'taller-ficticio-B'; setDataScope(scope); };
   browser.remindersFixture = () => dateStore.getSnapshot().enabled
@@ -323,7 +335,8 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   if (!fonts || !data) return null;
   const api = {
     busy: false, report: null, web: null,
-    ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true, deliveryQuestions,
+    ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
+    deliveryQuestions,
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
     toggleSpecialDates: (enabled: boolean) => dateStore.save((current) => ({ ...current, enabled })),
@@ -387,12 +400,10 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         const catalog = await loadCatalog(store);
         const quoteData = await loadQuotes(store);
         setData((current) => current && { ...current, catalog, quoteData });
-        await refreshDelivery();
         setPending(1);
         return result;
       } catch (error) {
-        // As the app's session: the error's own words, without «Error:».
-        setMessage(error instanceof Error ? error.message : String(error));
+        setMessage(String(error));
         return null;
       }
     },
@@ -403,5 +414,16 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       dismissConflict: (opId: string, from?: string) => removeNotice(from, () => store.clearConflict(opId)),
     }),
   } as unknown as SessionApi;
+  // P-11 (?turnos), apart from the change() other walkthroughs replace: after each write the delivery rules and their
+  // questions are read again, and an error shows its own words, as the app's session does.
+  if (deliveryFlag) {
+    const plain = api.change;
+    api.change = (async (action: (deps: CatalogDeps) => Promise<unknown>) => {
+      const result = await plain(action as never);
+      await refreshDelivery();
+      if (result === null) setMessage((current) => current.replace(/^Error: /, ''));
+      return result;
+    }) as SessionApi['change'];
+  }
   return <SafeAreaProvider><View style={{ flex: 1, backgroundColor: color.cream }}><Gate api={api} /></View></SafeAreaProvider>;
 }

@@ -2,8 +2,8 @@
 // answers «¿qué sale el sábado?»; a day is changed only in its own sheet, where each shift is a switch. Below, the
 // dates without delivery and the shifts, each opening its sheet.
 import { randomUUID } from 'expo-crypto';
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View, type ScrollView } from 'react-native';
 import { planShiftRemove, planShiftUnreplace, type DeliveryShift } from '../../../shared/src/domain/delivery';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
@@ -12,7 +12,7 @@ import {
   capital, dateOrdersText, dayLines, dayName, futureOrdersOnDate, hoursText, isZoneQuestion, noDeliveryDateText, ordersUsing,
   rulesOf, unreplaceKeptText, upcomingDates, WEEK, weekdaysText,
 } from './deliveryRules';
-import { BackBar, Heading, Notice, scalableSize, Screen, Tap, TextAction, Title, useBack } from './kit';
+import { BackBar, Heading, Notice, scalableSize, Screen, Tap, TextAction, Title, useBack, useReducedMotion } from './kit';
 import { BowRule } from './OrderKit';
 import { color, space, TARGET, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
@@ -29,6 +29,34 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
   const [done, setDone] = useState<Done | null>(null);
   // Where focus goes when a sheet closes: the new line's «Deshacer», so it is read and scrolled into view.
   const afterSheet = useRef<string | null>(null);
+  // The list scrolls itself until the whole line, buttons included, is in view: focus alone does not scroll on Android
+  // (Orquestador, 320 × 640 at 200 %).
+  const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const line = useRef<View>(null);
+  const scrollY = useRef(0);
+  const viewport = useRef(0);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!done || open !== null) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const node = line.current;
+        const parent = content.current;
+        if (!node || !parent || viewport.current === 0) return;
+        node.measureLayout(parent, (_x, inside, _width, tall) => {
+          // The wrapper starts after the screen's top padding (space.xl in kit's Screen).
+          const y = inside + space.xl;
+          const top = y - space.sm;
+          const bottom = y + tall + space.sm;
+          const shown = scrollY.current;
+          const target = bottom > shown + viewport.current ? bottom - viewport.current : top < shown ? top : null;
+          if (target !== null) scroll.current?.scrollTo({ y: Math.max(0, Math.min(top, target)), animated: !reduced });
+        }, () => {});
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [done, open, reduced]);
   // Rows taken away in this visit, each with «Deshacer» in its place until she leaves.
   const [goneShifts, setGoneShifts] = useState<{ shift: DeliveryShift; index: number }[]>([]);
   const [goneDates, setGoneDates] = useState<string[]>([]);
@@ -74,7 +102,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
 
   // The line goes under the row that caused it, like the question from the other phone; with that row gone, on top.
   const doneLine = (at: string | null) => done && (at === null ? !anchors.has(done.at) : done.at === at) && (
-    <View style={styles.done} testID="delivery-done">
+    <View ref={line} collapsable={false} style={styles.done} testID="delivery-done">
       <Text accessibilityLiveRegion="polite" style={styles.small}>{done.text}</Text>
       <View style={styles.answers}>
         {done.orders && onOpenOrders && <TextAction label="Ver pedidos" onPress={onOpenOrders} />}
@@ -125,7 +153,8 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
   return (
     <View style={styles.flex}>
       <BackBar label="Reglas" onPress={back} />
-      <Screen>
+      <Screen scrollRef={scroll} onScrollY={(y) => { scrollY.current = y; }} onViewportHeight={(tall) => { viewport.current = tall; }}>
+        <View ref={content} collapsable={false} style={styles.content}>
         <Title>Días y horas de envío</Title>
         <BowRule />
         {api.message !== '' && open === null && <Notice tone="error">{api.message}</Notice>}
@@ -210,6 +239,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
           ))}
           {editable && <Text style={styles.small}>Un turno nuevo se agrega desde el día en que sale.</Text>}
         </View>
+        </View>
       </Screen>
 
       {open?.kind === 'day' && (
@@ -233,6 +263,8 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
 const small = { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) };
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
+  // The same gap as the screen's own content, around the wrapper the line is measured against.
+  content: { gap: space.lg },
   flexText: { flex: 1, minWidth: 0 },
   copy: { flex: 1, minWidth: 0, gap: 2 },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
