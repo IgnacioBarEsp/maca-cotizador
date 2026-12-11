@@ -1,0 +1,220 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 233,
+  "change": "lighten-web-app-start",
+  "surfaces": [
+    "documentation",
+    "infra-deploy",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate lighten-web-app-start --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, deltas, tareas y E-065.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · Destinos y anclas relativos comprobados en el change, E-065 y el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md · README de residencia → índice de evidencia con la fila E-065.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · PASS, FAIL, PENDIENTE y SKIP separados; datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · wrangler deploy --dry-run -c wrangler.app.jsonc sin errores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · Dry run de Wrangler y wrangler dev con la exportación de la rama.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · /health respondió 200 en wrangler dev; la parte HTTP de la prueba de QA pasó 7 de 7 aceptando .woff2.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Revertir el PR; se ensaya antes del archive.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · 726 pruebas de Vitest y 14 de node --test; useSession montado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin cambio visible buscado; se revisa con Edge antes del archive.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Comparar capturas de main y de la rama a 360 × 800 en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Mismo recorrido a 360 × 800 y 320 × 560 en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin dependencias nuevas: package.json solo suma la prueba de node al script test.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Barrido del diff contra main antes del archive.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/lighten-web-app-start/proposal.md",
+      "justification": "El gate de propuesta no corrió aquí: consulta el issue por GraphQL.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/lighten-web-app-start/proposal.md",
+      "justification": "Fuentes web, Babel, sondeo de useSession, línea de la agenda y build del service worker. Sin cambios en datos, esquema ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/lighten-web-app-start/design.md",
+      "justification": "Pendiente de la revisión adversarial.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/lighten-web-app-start/design.md",
+      "justification": "Las seis decisiones nombran su alternativa y su prueba.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
+      "justification": "Sin costo. Fuentes con licencia OFL 1.1 versionada; falta la aprobación de Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
+      "justification": "Prueba de QA con navegador tras desplegar desde main.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/lighten-web-app-start/design.md#rollback",
+      "justification": "Revertir el PR en una copia aislada antes del archive.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
+      "justification": "Arranque en Edge antes y después, que mide el orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
+      "justification": "Sin cambio de foco ni de nombres; se comprueba en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
+      "justification": "Sin conexión con fuentes, en la prueba de QA con navegador.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
+      "justification": "Contexto limpio antes del archive.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos guardados nuevos ni migraciones.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se ensaya antes del archive."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
