@@ -57,7 +57,8 @@ export async function recoveredMeta(store: RecordStore): Promise<Record<string, 
 export interface RecoveredSection {
   heading: string;
   intro: string;
-  rows: { key: string; entity: EntityName; id: string; label: string; action: string }[];
+  /** `text` and `spoken` are its «Deshacer» line, as every notice of the screen takes away (P-07, #256). */
+  rows: { key: string; entity: EntityName; id: string; label: string; action: string; text: string; spoken: string }[];
 }
 
 export function recoveredSection(entries: readonly RecoveredEntry[]): RecoveredSection | null {
@@ -65,6 +66,10 @@ export function recoveredSection(entries: readonly RecoveredEntry[]): RecoveredS
   return {
     heading: 'Se perdió al restaurar tu cuenta',
     intro: 'Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono para que lo vuelvas a capturar.',
-    rows: entries.map(({ entity, id, label }) => ({ key: `${entity}:${id}`, entity, id, label, action: 'Ya lo volví a capturar' })),
+    rows: entries.map(({ entity, id, label }) => {
+      const about = label.charAt(0).toLowerCase() + label.slice(1);
+      return { key: `recuperado:${entity}:${id}`, entity, id, label, action: 'Ya lo volví a capturar',
+        text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
+    }),
   };
 }

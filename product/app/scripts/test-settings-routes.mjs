@@ -309,7 +309,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-g1-80.png'), animations: 'disabled' });
 
       // The complete factor is plain text in G1: one ruler and no control for the base.
-      await page.getByText(/\(× 2\.60\)/).waitFor();
+      await page.getByText(/\(×\s2\.60\)/).waitFor();
       assert.equal(await button('Cambiar tu precio completo').count(), 0);
       assert.equal(await page.getByRole('slider').count(), 1);
 
@@ -359,7 +359,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await slider('Al 100 %').press('ArrowRight');
       await text('2.65').waitFor();
       await button('Calcular porcentaje').click();
-      await page.getByText(/\(× 2\.65\)/).waitFor();
+      await page.getByText(/\(×\s2\.65\)/).waitFor();
       await text('2.12').waitFor();
       assert.equal(await button('Ya tienes «Al 80 %»').isDisabled(), true);
       await button('Regresar a Precios y descuentos').click();

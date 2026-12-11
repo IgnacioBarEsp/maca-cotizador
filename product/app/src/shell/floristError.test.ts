@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { floristError } from './floristError';
+import { messageAfter } from './session-action';
 
 describe('mensajes de recuperación', () => {
   it.each(['Duplicate operation id ficticio', 'outbox', 'No pude leer el outbox', 'EXPO_PUBLIC_FIREBASE_API_KEY', 'database is locked'])('traduce %s', (message) => {
@@ -8,5 +11,20 @@ describe('mensajes de recuperación', () => {
 
   it('conserva las indicaciones que la florista puede seguir', () => {
     expect(floristError(new Error('Revisa la fecha antes de guardar.'))).toBe('Revisa la fecha antes de guardar.');
+  });
+});
+
+describe('lo que se escribe al salir de una pantalla (#256)', () => {
+  it('no toca el mensaje de la pantalla nueva y, si falla, dice qué no se pudo', () => {
+    const failure = 'No pude quitar ese aviso.';
+    expect(messageAfter({ ok: true, refreshed: true }, 'Revisa el anticipo.', failure)).toBe('Revisa el anticipo.');
+    expect(messageAfter({ ok: false, error: new Error('outbox') }, '', failure)).toBe(failure);
+    expect(messageAfter({ ok: false, error: new Error('outbox') }, '')).toBe(floristError(new Error('outbox')));
+    expect(messageAfter({ ok: true, refreshed: false }, '')).toContain('No pude actualizar');
+  });
+
+  it('quitar un aviso se escribe en segundo plano y con su propio mensaje', () => {
+    const session = readFileSync(join(__dirname, 'useSession.ts'), 'utf8');
+    expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(2);
   });
 });

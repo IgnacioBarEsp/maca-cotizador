@@ -1,7 +1,5 @@
 // Root of the app: the brand fonts, the gates (another tab, secret key, phone lock) and the bottom tabs of the
 // redesign (D-046). Navigation is plain state: each tab keeps its own inner view, so no router is needed.
-import { LibreCaslonText_400Regular, LibreCaslonText_400Regular_Italic } from '@expo-google-fonts/libre-caslon-text';
-import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
 import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
@@ -20,7 +18,8 @@ import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
-import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, Title, type NavItem } from '../ui/kit';
+import { failedGroups } from '../ui/deviceNotices';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
@@ -30,7 +29,8 @@ import { StoreSale } from '../ui/StoreSale';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import { OrderDetail } from '../ui/OrderDetail';
 import { AppLock } from '../ui/sheet';
-import { color, fontAssets, space, type } from '../ui/theme';
+import { fontSources } from '../ui/fontSources';
+import { color, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
 
 type Tab = 'cotizar' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes';
@@ -44,19 +44,14 @@ const TABS: NavItem<Tab>[] = [
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
 
 export default function Root() {
-  const [fontsReady, fontError] = useFonts({
-    [fontAssets.serif]: LibreCaslonText_400Regular,
-    [fontAssets.serifItalic]: LibreCaslonText_400Regular_Italic,
-    [fontAssets.sans]: PlusJakartaSans_400Regular,
-    [fontAssets.sansMedium]: PlusJakartaSans_500Medium,
-    [fontAssets.sansSemibold]: PlusJakartaSans_600SemiBold,
-    [fontAssets.sansBold]: PlusJakartaSans_700Bold,
-  });
+  // Web: Latin WOFF2; Android and iPhone: the full TTF files (fontSources.native.ts, #233).
+  const [fontsReady, fontError] = useFonts(fontSources);
   const api = useSession();
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-        <StatusBar style="light" />
+        {/* Every screen, the lock and the welcome included, leaves cream behind the clock: its icons are dark (P-07). */}
+        <StatusBar style="dark" />
         {/* Until the fonts load (or fail), the brand splash shows; a font error falls back to the system fonts. */}
         {fontsReady || fontError ? <Gate api={api} /> : <Loading label="Abriendo MACA…" />}
       </SafeAreaView>
@@ -100,7 +95,7 @@ function Welcome({ title, body, children }: { title: string; body: string; child
         <Image source={WORDMARK} style={styles.welcomeMark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
       <Screen>
-        <Text style={type.display} accessibilityRole="header">{title}</Text>
+        <Title>{title}</Title>
         <Text style={type.body}>{body}</Text>
         {children}
       </Screen>
@@ -185,7 +180,7 @@ function Shell({ api }: { api: SessionApi }) {
     setKeepPricesScope(null);
   }, [settingsScope]);
   const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
-  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
+  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: failedGroups(api.failed).length + api.conflicts.length });
   const changeTab = (next: Tab) => {
     api.setMessage('');
     setTab(next);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
@@ -34,6 +34,10 @@ export function PendingOrder({ order, onRetry, neutral }: { order: OrderRecord; 
     <Button compact variant="quiet" label="Volver a intentar" onPress={onRetry} />
   </View>;
 }
+
+// The day of the Agenda is already 51 px, larger than any other title reaches with its cap (36 px), so it does not grow:
+// «Próximos días» would break its words at 320 px. On the web it is a fixed size already (#256, r3).
+const DAY_MAX_SCALE = 1;
 
 const DAYS: Record<AgendaTab, string> = {
   hoy: 'Hoy',
@@ -107,6 +111,7 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
           names={DAYS}
           onSelect={(option) => { setTab(option); setMenuOpen(false); }}
           titleStyle={styles.day}
+          titleMaxScale={DAY_MAX_SCALE}
           iconSize={20}
         />
         <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
@@ -115,11 +120,17 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
         <RejectedOrders api={api} onRecover={onRecover} />
         <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
           lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
-        {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
+        {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
         <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} />
       </Screen>
     </View>
   );
+}
+
+/** Only this line follows the time of the last sync, so a quiet 12 s poll redraws nothing else (#233). */
+function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
+  const lastPullAt = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return <Body muted>{lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>;
 }
 
 export function AgendaResults({ api, tab, query, now, onOpen }: {
