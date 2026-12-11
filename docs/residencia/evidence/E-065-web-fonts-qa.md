@@ -22,7 +22,7 @@ La prueba de punta a punta de QA (`product/app/scripts/test-qa-e2e.mjs`, rama `n
 |---|---|
 | Parte HTTP de `test-qa-e2e.mjs` contra `wrangler dev` con la exportación de la rama, tal como está en `nube/231-e2e-qa` | FAIL 1 de 7: «el paquete no trae LibreCaslonText_400Regular», porque la prueba solo busca `.ttf` |
 | La misma prueba buscando `.ttf` o `.woff2` | PASS 7 de 7: las fuentes responden 200 y `sw.js` las incluye |
-| `npm test` (Vitest + `node --test`), tras fusionar `main` en `34edca9` y la revisión de Codex | PASS: 64 archivos y 730 pruebas; 15 de `node --test` |
+| `npm test` (Vitest + `node --test`), tras fusionar `main` en `34edca9` y las revisiones de Codex y del orquestador | PASS: 64 archivos y 733 pruebas; 15 de `node --test` |
 | `npx tsc --noEmit` | PASS |
 | Parte con navegador (fuentes cargadas y sin conexión) | SKIP: este entorno no tiene navegador; la corre Orquestador en Edge |
 

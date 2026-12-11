@@ -10,6 +10,9 @@ const state = vi.hoisted(() => ({
   transport: null as unknown,
   store: null as unknown,
   scheduled: [] as { id: string; orderIds: string[] }[],
+  // Each reminder plan reads the phone's scheduled notices first; a test can count the plans and hold them there.
+  plans: 0,
+  planGate: null as Promise<void> | null,
 }));
 
 vi.mock('react-native', () => ({
@@ -52,7 +55,11 @@ vi.mock('../platform/notifications', () => ({
   orderNotificationPlatform: {
     supported: true,
     permission: async () => true,
-    scheduled: async (): Promise<ReminderIdentity[]> => state.scheduled.map((item) => ({ ...item })),
+    scheduled: async (): Promise<ReminderIdentity[]> => {
+      state.plans += 1;
+      if (state.planGate) await state.planGate;
+      return state.scheduled.map((item) => ({ ...item }));
+    },
     clear: async (ids: string[]) => {
       state.scheduled = state.scheduled.filter((item) => !ids.includes(item.id));
     },
@@ -159,6 +166,8 @@ fakeDocument.createComment = () => fakeNode(8);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: EVENING });
   state.scheduled = [];
+  state.plans = 0;
+  state.planGate = null;
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, document: fakeDocument, window: { document: fakeDocument, HTMLIFrameElement: function FakeIframe() {} } });
 });
 afterEach(() => {
@@ -166,6 +175,14 @@ afterEach(() => {
   vi.resetModules();
   for (const key of ['document', 'window', 'IS_REACT_ACT_ENVIRONMENT']) delete (globalThis as Record<string, unknown>)[key];
 });
+
+function gate() {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { held, release };
+}
 
 describe('useSession montado con el motor de sincronización real (#233)', () => {
   it('un sondeo de 12 s sin novedades no relee ni redibuja, pero la hora de la última sincronización avanza', async () => {
@@ -269,6 +286,85 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     await until(() => true);
     expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
     await unmount();
+  });
+
+  it('una lectura anterior que falla tarde no muestra el aviso de que no se pudo actualizar', async () => {
+    const { probe, server, reads, act, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+
+    const { held, release } = gate();
+    const started = reads.count;
+    reads.onRead = async () => {
+      await held;
+      throw new Error('lectura ficticia fallida');
+    };
+    let saved: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      saved = probe.api!.change(async () => {});
+    });
+    await until(() => reads.count > started);
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    await until(() => probe.api!.orderData?.orders.length === 2);
+
+    // The newer read already shows the data; the older one failing changes nothing on screen.
+    release();
+    await act(async () => {
+      await saved;
+    });
+    await until(() => true);
+    expect(probe.api!.message).toBe('');
+    expect(probe.api!.orderData?.orders.length).toBe(2);
+    await unmount();
+  });
+
+  it('con un plan de recordatorios en curso, los siguientes esperan como un solo plan', async () => {
+    const { probe, server, act, until, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.reminderStatus === 'ready');
+    const before = state.plans;
+
+    // The first plan is held at the phone; three more saves ask for a plan while it runs.
+    const { held, release } = gate();
+    state.planGate = held;
+    await act(async () => {
+      await probe.api!.change(async () => {});
+    });
+    await until(() => state.plans === before + 1);
+    for (let save = 0; save < 3; save += 1) {
+      await act(async () => {
+        await probe.api!.change(async () => {});
+      });
+      await until(() => true);
+    }
+    expect(state.plans).toBe(before + 1);
+
+    state.planGate = null;
+    release();
+    await until(() => state.plans === before + 2);
+    await until(() => true);
+    expect(state.plans).toBe(before + 2);
+    await unmount();
+  });
+
+  it('al desmontar, el envío programado tras guardar no se queda vivo', async () => {
+    const { probe, server, act, until, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced');
+    const pulls = server.pulls;
+
+    // A save schedules a push 400 ms later; the screen closes first.
+    await act(async () => {
+      await probe.api!.change(async () => {});
+    });
+    await unmount();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(server.pulls).toBe(pulls);
   });
 
   it('si el reloj vuelve atrás el mismo día, se replanea el aviso que ya había pasado', async () => {

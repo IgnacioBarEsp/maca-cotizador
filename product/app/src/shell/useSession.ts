@@ -151,8 +151,7 @@ export function useSession() {
     }
   }, []);
 
-  const refreshReminders = useCallback(async (current: Session) => {
-    if (!orderNotificationPlatform.supported) return;
+  const planRemindersOnce = useCallback(async (current: Session) => {
     const version = ++reminderVersion.current;
     try {
       const enabled = phonePreferences.getSnapshot().reminders && Boolean(current.linkedCode);
@@ -177,12 +176,45 @@ export function useSession() {
     }
   }, []);
 
+  // One plan runs at a time and at most one waits behind it, for the newest session: a burst of saves and polls
+  // plans twice, not once per call. The waiting plan reads the orders when it starts, so it sees every change (#233).
+  const reminderRun = useRef<Promise<void> | null>(null);
+  const reminderWaiting = useRef<Session | null>(null);
+  const refreshReminders = useCallback((current: Session): Promise<void> => {
+    if (!orderNotificationPlatform.supported) return Promise.resolve();
+    if (reminderRun.current) {
+      reminderWaiting.current = current;
+      return reminderRun.current;
+    }
+    const loop = async () => {
+      try {
+        for (let next: Session | null = current; next; next = reminderWaiting.current) {
+          reminderWaiting.current = null;
+          await planRemindersOnce(next);
+        }
+      } finally {
+        // Cleared in the same step that finds nothing waiting, so no call can slip in between and be lost.
+        reminderRun.current = null;
+      }
+    };
+    reminderRun.current = loop();
+    return reminderRun.current;
+  }, [planRemindersOnce]);
+
   const refresh = useCallback(async (current: Session) => {
     const ticket = ++refreshTicket.current;
     refreshPending.current = true;
-    const loaded = await readSessionSnapshot(current);
+    const outdated = () => sessionRef.current !== current || refreshTicket.current !== ticket;
+    let loaded: Awaited<ReturnType<typeof readSessionSnapshot>>;
+    try {
+      loaded = await readSessionSnapshot(current);
+    } catch (error) {
+      // An out-of-date read that fails says nothing about what the screen shows: the newer read decides.
+      if (outdated()) return;
+      throw error;
+    }
     // A newer read is on its way, or the session changed: this one is already out of date.
-    if (sessionRef.current !== current || refreshTicket.current !== ticket) return;
+    if (outdated()) return;
     setSnapshot(loaded);
     lastPull.set(loaded.lastPullAt);
     refreshPending.current = false;
@@ -426,8 +458,16 @@ export function useSession() {
   const syncSoon = useCallback(() => {
     if (!sessionRef.current?.linkedCode) return;
     if (syncTimer.current) clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(() => void sync(), CHANGE_DEBOUNCE_MS);
+    syncTimer.current = setTimeout(() => {
+      syncTimer.current = null;
+      void sync();
+    }, CHANGE_DEBOUNCE_MS);
   }, [sync]);
+  // A push scheduled after a save must not outlive the hook.
+  useEffect(() => () => {
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = null;
+  }, []);
 
   /** Runs a catalog write with the session dependencies, then refreshes and schedules a push. */
   const change = useCallback(
