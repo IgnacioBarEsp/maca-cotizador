@@ -15,6 +15,6 @@
 ## 3. Comprobación
 
 - [x] 3.1 `qa-paquete.mjs` y recorrido en Edge a 320, 360, 768 y 1280 px, en Día y Atardecer, con texto al 200 %, teclado y movimiento reducido ([evidencia local](design.md#evidencia-local)).
-- [ ] 3.2 Revisión adversarial de código y diseño en contexto limpio; corregir Blockers y Majors.
-- [ ] 3.3 Agregar la fila P-10 a la galería y la evidencia E-NNN con su «Revisión visual».
-- [ ] 3.4 Ejecutar `npm run sdd:ready:archive -- --change polish-landing-share-and-seo --run-local`, archivar y abrir el PR.
+- [x] 3.2 Revisión adversarial de código y diseño en contexto limpio; corregir Blockers y Majors ([E-060](../../../docs/residencia/evidence/E-060-landing-share-seo-l02-archive.md#revisión-adversarial): 0 Blocker, 0 Major).
+- [x] 3.3 Agregar la fila L-02 a la galería y la evidencia [E-060](../../../docs/residencia/evidence/E-060-landing-share-seo-l02-archive.md) con su «Revisión visual» (P-10 es de #222; el gate acepta L-NN).
+- [ ] 3.4 Ejecutar `npm run sdd:ready:archive -- --change polish-landing-share-and-seo --run-local` y archivar; el orquestador abre el PR y publica.
