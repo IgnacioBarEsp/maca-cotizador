@@ -1,7 +1,7 @@
 # landing-loading-states Specification
 
 ## Purpose
-TBD - created by archiving change add-skeleton-loading. Update Purpose after archive.
+Define qué muestra la landing mientras espera las publicaciones de Redes y los ramos del catálogo, y qué dice cuando no llegan, sin mover la página ni tapar un error.
 ## Requirements
 ### Requirement: Publicaciones con esqueleto mientras Meta responde
 Cada tarjeta de Redes SHALL mostrar un esqueleto con la forma de la publicación, y no texto de respaldo, mientras la vista previa de Instagram o Facebook carga, y SHALL mostrar la vista previa cuando esta avise que está lista.
