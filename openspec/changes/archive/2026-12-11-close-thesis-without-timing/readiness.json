@@ -56,7 +56,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-062-thesis-without-timing.md",
-      "justification": "Dos revisiones en contexto limpio: la adversarial (5 Majors) y la de las correcciones (1 Major, cerrado con E-062 y este archivo). Quedan 0 Majors; el motivo de la cancelación queda como pregunta para Ignacio.",
+      "justification": "Cuatro revisiones en contexto limpio: la adversarial (5 Majors), la de las correcciones (1 Major) y la del giro (3 Majors), todos corregidos, más la comprobación final. Quedan 0 Majors; el objetivo 8 quedó no cumplido (D-052).",
       "profileCondition": null
     },
     {
@@ -85,7 +85,7 @@
     }
   ],
   "rollback": {
-    "strategy": "Revertir el commit del change; solo hay documentación.",
+    "strategy": "Revertir los commits del change; solo hay documentación.",
     "status": "verified",
     "evidence": "Revertir el commit restaura la tesis, las decisiones, los criterios, las guías, la historia y el índice de evidencias; la portada y el PDF privados no están en Git.",
     "justification": "Change de documentación."

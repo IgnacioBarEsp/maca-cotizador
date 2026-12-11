@@ -95,7 +95,7 @@ Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El rec
 - la hora y quién recoge o recibe, arriba;
 - el estado en tres pasos y su acción siguiente en el pie fijo;
 - el saldo y los pagos;
-- la recolección;
+- los datos de la recolección o del envío; en un envío, el teléfono de quien recibe con «Llamar» y «Escribir» y el costo de envío (#260);
 - la receta;
 - el historial;
 - el comprobante;
@@ -112,7 +112,7 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-10 Clientas.** En Clientes se busca por nombre o teléfono y se abre a quien ya está. Si no está, la fila «+» con lo buscado (o el «+» junto al título) abre una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta»; «Cancelar» no deja una ficha a medias. Si el teléfono ya está en otra ficha, la hoja dice de quién es y su botón pasa a «Usar esa ficha». Un nombre igual, o un teléfono que sin su «+» es de alguien, avisa y deja guardar. En la ficha, nombre, canal, teléfono y nota se editan en su lugar. El caso usual son 4 toques (pestaña, ficha, teléfono, escribir), el largo 13 y una clienta nueva, 7 hasta cotizar. «Cotizar» lleva a F-01.
 
-**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
+**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando». Tocar otra pestaña con cambios en la ficha del ramo o del insumo pregunta lo mismo, y con la carga desde Excel a medias, tanto otra pestaña como «‹ Catálogo» preguntan «Descartar la carga» o «Seguir con la carga» (#264).
 
 **F-11b Cotizar desde la ficha del ramo.** «Cotizar este ramo ›» vive junto al nombre y el precio, con «te cuesta». Con cambios dice «Guardar y cotizar ›»: guarda el ramo y abre el editor, que sigue como F-01.
 

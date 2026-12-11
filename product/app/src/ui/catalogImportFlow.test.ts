@@ -23,6 +23,8 @@ vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   return {
     BackBar: ({ label }: { label: string }) => createElement('button', null, label),
+    BackCopy: ({ label }: { label: string }) => createElement('span', null, label),
+    ConfirmWindow: ({ open, label }: { open: boolean; label: string }) => open ? createElement('div', { role: 'dialog', 'aria-label': label }) : null,
     Body: block,
     ActionRows: block,
     TextAction: ({ label }: { label: string }) => createElement('button', { 'data-text-action': true }, label),
@@ -58,7 +60,7 @@ describe('cargar desde Excel', () => {
     const screen = source('ImportScreen.tsx');
     expect(catalog).toMatch(/onPress=\{openImport\}/);
     expect(catalog).toMatch(/const openImport = \(\) => \{[\s\S]*pickSheetFile\(\)/);
-    expect(catalog).toContain('<ImportScreen api={api} start={open.start} onDone={finish} />');
+    expect(catalog).toContain('<ImportScreen api={api} start={open.start} onDone={finish} onGuardChange={onGuardChange} />');
     expect(screen).not.toMatch(/GoldRibbon|IMPORT_STEPS|Continuar a la carga|Cargar ahora|Revisar el plan/);
     expect(screen.match(/<Button\b/g)).toHaveLength(3);
     expect(materialsCount(1)).toBe('1 flor o insumo');
