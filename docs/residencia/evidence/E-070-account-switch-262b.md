@@ -1,0 +1,60 @@
+# E-070 — Entrar con otra cuenta no pierde lo que no se envió, aunque se corte a medias (#262, parte B)
+
+Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/maca-cotizador/issues/262). Rama: `nube/262b-cambio-cuenta`, sobre `nube/262a-avisos` (E-064). Atiende el Blocker y los Majors de la revisión de Codex sobre `68bafea` que tocan el cambio de cuenta, y trae la variante C de P-13 con los cambios pedidos.
+
+## Resultado
+
+| Caso | Antes (`68bafea`) | Ahora |
+|---|---|---|
+| Blocker: corte durante el cambio de cuenta | Se borraba la base y luego se escribía la copia: un corte entre las dos perdía lo no enviado | La copia se escribe y se relee **antes** de borrar. Una marca guarda el paso en curso y MACA lo retoma al abrir. Al volver, la copia se quita solo cuando la cola ya quedó restaurada |
+| Copia incompleta | No se comprobaba | «No pude apartar lo que no se envió. No se borró nada: vuelve a intentarlo.» |
+| Plan viejo | Se contaba lo pendiente con la sincronización y las fotos todavía activas | Primero se detienen escrituras, sincronización y subida de fotos; luego se decide. Los conflictos cuentan y viajan con la copia |
+| Privacidad antes de verificar | Nombres, folios y correo completo de la cuenta anterior | Solo cantidades («2 pedidos y 1 pago») y el correo oculto, `a•••@ejemplo.com` |
+| Borrar lo apartado | Un toque y la ventana | Pide la contraseña de la cuenta dueña y comprueba que sea esa cuenta; en la ventana, «Conservar» va primero |
+| Revocar un teléfono | Sin decidir | Borra todo, también lo apartado (D-053). La guía 06 lo dice en el procedimiento de quien revoca |
+| App vieja con la base nueva | Su borrado alcanzaba lo apartado, que vivía en `meta` | Lo apartado vive aparte; ver «App vieja» abajo |
+| Diseño P-13 C | «Dejar pendiente» primero; el formulario seguía abierto | «Volver a la cuenta anterior», luego «Dejar pendiente y entrar» y debajo «Sigue solo en este teléfono». El formulario se pliega y el foco va a la decisión. «Volver» abre la contraseña de la cuenta anterior |
+| 320 px con texto al 200 % | Desbordaban el correo, el botón de entrar y el texto de borrar | El correo parte por el dominio, los botones envuelven su texto y la ventana crece con el tamaño de letra |
+
+## Cómo funciona el cambio
+
+1. `switchAccount` aparta lo de la cuenta que sale (cambios, registros, fotos y conflictos) y escribe en la ranura `aside` la copia y una marca con el dispositivo nuevo. Es la primera escritura.
+2. `finishSwitch` relee la copia y comprueba que tenga cada cambio pendiente. Si falta uno, quita la marca y avisa sin borrar nada.
+3. Borra la base conservando la ranura y escribe el dispositivo nuevo **en la misma transacción** (`wipe({ keepAside, meta })`). Ese dato marca el borrado como hecho.
+4. Si la cuenta que entra tenía algo apartado, lo restaura. La restauración es idempotente: no repite cambios que ya están en la cola.
+5. Solo entonces quita su entrada de la copia y la marca.
+
+`startSession` llama a `finishSwitch` al abrir, así que un corte en cualquier paso se retoma desde la marca.
+
+## Cómo se comprobó
+
+- `accountSwitch.test.ts`: un arnés corta en **cada** escritura (`saveLocalMutation`, `setMeta`, `applyPushResults`, `applyPullPage`, `replaceRecords`, `clearConflict`, `discardFailed`, `wipe`, `setAside` y la credencial). En cada corte se reabre, se corta otra vez en cada escritura del reintento, y se comprueba:
+  - de ida (Ana sale, Bety entra): o nada cambió, o el teléfono es de Bety con lo de Ana apartado completo, con su conflicto, su foto, el aviso de M3 y el `installId`;
+  - de vuelta (Ana regresa), con y sin trabajo propio de Bety: lo de Ana vuelve una sola vez y como su dispositivo, con conflicto, foto y folio; lo de Bety queda apartado.
+- Copia incompleta: falla con el aviso y no se borra nada.
+- Mutaciones que hacen fallar las pruebas: borrar sin `keepAside` (3), quitar la idempotencia de la restauración (2), no limpiar la credencial (3).
+- Contrato de las tres bases (memoria, IndexedDB y SQLite): revocar borra lo apartado; un cambio de cuenta lo conserva y escribe el dispositivo en la misma transacción.
+- Diseño y plan viejo: `deviceSwitch.test.ts` lee la pantalla y la sesión, porque la app no tiene pruebas de render. Comprueba el orden, el pliegue y el foco, que no se muestren nombres ni folios, la contraseña antes de borrar, «Conservar» primero, el envoltorio a 320 px, y que `retire()` y la sincronización en curso terminan antes de contar.
+
+## App vieja
+
+- **Web:** la base sube a la versión 2 con la tabla `aside`. Una app vieja pide la versión 1 y el navegador la rechaza (`VersionError`), así que no la abre y no puede borrar. Lo prueba `indexeddb-store.test.ts`. La consecuencia: quien vuelva a una versión vieja en el mismo navegador ve un error al abrir, no una base vacía.
+- **Teléfono:** la tabla `aside` es nueva y el borrado de una app vieja solo conoce las cinco tablas de antes, así que no la alcanza. Lo prueba `sqlite-store.test.ts`. Android no instala una versión anterior encima de una nueva sin desinstalar, y desinstalar borra todo.
+- No hay migración desde la copia en `meta` de `68bafea`: P-13 nunca se publicó.
+
+## Comprobaciones
+
+- app: `tsc` sin errores; `npm test` 66 archivos y 756 pruebas, más 9 de `node --test`.
+- shared: `tsc` sin errores; 12 archivos y 118 pruebas.
+- server: `tsc` sin errores; `npm test` 18 archivos y 171 pruebas, más 7 de `node --test`.
+- `engine.ts` y `quote_not_accepted` sin tocar.
+
+## Límites
+
+- Revocar sigue sin botón en la app: se hace con el endpoint o en D1 (guía 06). La advertencia de D-053 está en el procedimiento, no en una confirmación en pantalla.
+- La credencial nativa vive en SecureStore, fuera de la base. Si el corte cae justo después de limpiarla y antes del borrado, el teléfono pide entrar otra vez; la marca termina el cambio al abrir.
+- Sin recorrido en navegador ni en teléfono: el entorno de la nube no tiene uno.
+
+## Rollback
+
+Revertir los commits de la rama. En web la base ya está en la versión 2; una app sin este cambio no la abre, así que el rollback incluye borrar los datos del sitio en ese navegador y volver a vincular, después de enviar lo pendiente.
