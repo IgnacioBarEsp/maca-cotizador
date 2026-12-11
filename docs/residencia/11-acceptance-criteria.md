@@ -73,7 +73,7 @@
 
 | ID | Criterio | Evidencia | Respaldo |
 |---|---|---|---|
-| CA-SES-01 | Con el protocolo de #23, cada florista cronometra con su método actual cinco solicitudes, completadas con casos de práctica si faltan, y registra los tiempos en el formulario como línea base. Desde el 4 de diciembre de 2026 sustituye a la medición en la misma sesión; la tanda con la app es CA-CAP-01. Los extremos son los de D-050. | Respuestas del formulario de la línea base | #23, #35 |
+| CA-SES-01 | Con el protocolo de #23, cada florista cronometra con su método actual cinco solicitudes, completadas con casos de práctica si faltan, y registra los tiempos en el formulario como línea base. Desde el 4 de diciembre de 2026 sustituye a la medición en la misma sesión; la tanda con la app es CA-CAP-01. Los extremos son los de D-050. **Cerrado sin completarse el 11 de diciembre de 2026 (D-052):** se canceló el cronometraje y la línea base quedó como la respuesta de una florista, con dos tiempos. | Respuestas del formulario de la línea base | #23, #35 |
 | CA-SES-02 | Ellas revisan lo precargado (supuestos de precio, reglas, estados, envío, cancelación y el motivo de descuento), confirman o ajustan todos los plazos de retención (D-029 y D-044) y revisan el alcance con lo que no incluye; cada ajuste queda registrado y el alcance queda congelado. | Minuta de la sesión | D-027, D-043, #37 |
 
 ## Calidad, seguridad y despliegue (#62, #64, #65, #66, #97, #43)
@@ -101,7 +101,7 @@ Se verifican en la capacitación, alrededor del 15 de diciembre, así que no for
 
 | ID | Criterio | Evidencia | Respaldo |
 |---|---|---|---|
-| CA-CAP-01 | La medición posterior repite el protocolo de #23: tras la entrega de la app y una demostración breve en la capacitación (#70, alrededor del 15 de diciembre), cada florista repite con la app sus mismos cinco casos, en el mismo orden, y registra los tiempos en el mismo formulario. Se compara con la línea base por florista y caso, con los extremos de D-050. | Respuestas del formulario de la segunda tanda | #23, #66, #70 |
+| CA-CAP-01 | La medición posterior repite el protocolo de #23: tras la entrega de la app y una demostración breve en la capacitación (#70, alrededor del 15 de diciembre), cada florista repite con la app sus mismos cinco casos, en el mismo orden, y registra los tiempos en el mismo formulario. Se compara con la línea base por florista y caso, con los extremos de D-050. **Cancelado el 11 de diciembre de 2026 (D-052):** no hay segunda tanda. La capacitación y la prueba de uso (CA-CAP-02) siguen pendientes. | Respuestas del formulario de la segunda tanda | #23, #66, #70 |
 | CA-CAP-02 | En la prueba de usabilidad con tareas reales, en la capacitación, se registran las tareas, los errores y si cada una se completó sin ayuda. | Registro de la prueba | #63, #70 |
 
 ## Documentación y entrega (#68, #69, #70, #71, #72)
