@@ -8,9 +8,14 @@ export function newFirst<T extends { id: string }>(items: T[], newIds: readonly 
   return [...fresh, ...items.filter((item) => !order.has(item.id))];
 }
 
-/** «Cargaste 11 de precios-diciembre.csv»: la línea que encabeza lo nuevo. */
+/**
+ * «Cargaste 11 de precios-diciembre.csv»: la línea que encabeza lo nuevo. El nombre del archivo no se parte en sus
+ * guiones (un WORD JOINER tras cada uno) y va pegado a «de»; si no cabe entero, baja completo a la línea siguiente
+ * (revisión Minor 4). Solo un nombre más ancho que la línea se corta, por el ajuste del navegador.
+ */
 export function loadHeadline(count: number, sourceLabel: string): string {
-  return sourceLabel === 'Lista pegada' ? `Cargaste ${count} de tu lista pegada` : `Cargaste ${count} de ${sourceLabel}`;
+  if (sourceLabel === 'Lista pegada') return `Cargaste ${count} de tu lista pegada`;
+  return `Cargaste ${count} de\u00a0${sourceLabel.replace(/([-‐_])/g, '$1\u2060')}`;
 }
 
 /** «Gerbera quedó fuera: falta el precio.»; sin nombre en la hoja, la fila. */
@@ -19,10 +24,18 @@ export function skippedLine(entry: { line: number; name: string | null; reason: 
   return `${entry.name ?? `La fila ${entry.line}`} quedó fuera: ${reason}`;
 }
 
-/** Lo que dice Catálogo tras «Deshacer»: cuántas salieron y cuáles quedaron como no disponibles por estar en un ramo. */
-export function undoNotice(removed: number, deactivated: string[]): string {
-  const gone = removed === 1 ? 'Quitaste 1 flor o insumo de esa carga.' : `Quitaste ${removed} flores e insumos de esa carga.`;
-  if (deactivated.length === 0) return gone;
-  const names = deactivated.map((name) => `«${name}»`).join(', ');
-  return `${gone} ${names} ya ${deactivated.length === 1 ? 'está' : 'están'} en un ramo: ${deactivated.length === 1 ? 'quedó' : 'quedaron'} como no disponible.`;
+/**
+ * Lo que dice Catálogo tras «Deshacer»: cuántas salieron y cuáles se quedaron porque cambiaron desde la carga o ya
+ * están en un ramo (revisión M1: deshacer nunca borra lo que la florista escribió después).
+ */
+export function undoNotice(removed: number, kept: string[]): string {
+  const gone = removed === 0
+    ? 'No se quitó nada de esa carga.'
+    : removed === 1 ? 'Quitaste 1 flor o insumo de esa carga.' : `Quitaste ${removed} flores e insumos de esa carga.`;
+  if (kept.length === 0) return gone;
+  const quoted = kept.map((name) => `«${name}»`);
+  const names = quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} y ${quoted[quoted.length - 1]}`;
+  return kept.length === 1
+    ? `${gone} ${names} se quedó: cambió desde la carga o ya está en un ramo.`
+    : `${gone} ${names} se quedaron: cambiaron desde la carga o ya están en un ramo.`;
 }

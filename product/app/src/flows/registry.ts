@@ -281,7 +281,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Quitar fecha', file: 'src/ui/AjustesScreen.tsx', kind: 'borra', guard: 'pendiente', how: 'Borra la fecha especial al tocarla, sin confirmar ni «Deshacer»', issue: 141 },
     { label: 'Restaurar fechas de México', file: 'src/ui/AjustesScreen.tsx', kind: 'borra', guard: 'pendiente', how: 'Reemplaza las fechas de México editadas por las originales, sin confirmar ni «Deshacer»', issue: 141 },
     { label: 'Quitar aviso', file: 'src/ui/DeviceScreen.tsx', kind: 'borra', guard: 'pendiente', how: 'Descarta el cambio que no se guardó, sin confirmar ni «Deshacer»', issue: 141 },
-    { label: 'Deshacer la carga de …', file: 'src/ui/CatalogScreen.tsx', kind: 'borra', guard: 'inverso', how: 'Quita solo lo que entró en esa carga; lo que ya usa un ramo queda como no disponible. Cargar el mismo archivo otra vez lo devuelve' },
+    { label: 'Deshacer la carga de …', file: 'src/ui/CatalogScreen.tsx', kind: 'borra', guard: 'inverso', how: 'Quita solo lo que entró en esa carga y sigue igual a la hoja; lo que cambiaste después o ya usa un ramo se queda como está y el aviso lo nombra. Lo quitado es idéntico a su fila: cargar el mismo archivo otra vez lo devuelve' },
     { label: 'Borrar', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Ventana de la casa con la confirmación' },
     { label: 'Descartar cambios', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir sin guardar; «Seguir editando» la deja' },
     { label: 'Quitar … de …', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'inverso', how: 'El + de al lado lo regresa' },

@@ -16,7 +16,7 @@ import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { Icon, bouquetFor } from './art';
 import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
-import { ImportScreen, pickSheetFile, type ImportStart, type SheetLoad } from './ImportScreen';
+import { ImportScreen, pickSheetFile, releaseOnReturn, type ImportStart, type SheetLoad } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
 import { Empty, Photo, SearchBox, Tap, TextAction, Toggle, scalableSize, useReducedMotion } from './kit';
 import { basePriceOf, recipeSummary, unitWord } from './labels';
@@ -93,6 +93,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const [lastLoad, setLastLoad] = useState<SheetLoad | null>(null);
   const [undoing, setUndoing] = useState(false);
   const picking = useRef(false);
+  const pickerRelease = useRef<(() => void) | null>(null);
   const addingSkipped = useRef<number | null>(null);
   const [pagerWidth, setPagerWidth] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
@@ -127,6 +128,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
     if (restoreTimer.current) clearTimeout(restoreTimer.current);
+    pickerRelease.current?.();
   }, []);
 
   useEffect(() => {
@@ -190,9 +192,10 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     const skippedLineAdded = addingSkipped.current;
     addingSkipped.current = null;
     if (load) {
-      // The load shows itself in Insumos, first and marked, so the text notice would only repeat it.
+      // The load shows itself in Insumos, first and marked, so the text notice would only repeat it; a load stopped
+      // half way says why above what entered (review Minor 1).
       setLastLoad(load);
-      setNotice('');
+      setNotice(load.stopped ?? '');
       setOpen(null);
       scrollOffsets.current.insumos = 0;
       setTab('insumos');
@@ -212,20 +215,27 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const openImport = () => {
     if (picking.current) return;
     picking.current = true;
+    // A picker closed without any event never settles the promise: coming back to the page frees the button (Minor 2).
+    pickerRelease.current?.();
+    pickerRelease.current = releaseOnReturn(() => { picking.current = false; });
     pickSheetFile()
       .then((file) => openSheet({ kind: 'importar', start: file ? { kind: 'file', file } : { kind: 'empty' } }))
       .catch(() => openSheet({ kind: 'importar', start: { kind: 'empty', error: 'No pude leer el archivo. Elígelo otra vez o pega tus celdas.' } }))
-      .finally(() => { picking.current = false; });
+      .finally(() => {
+        picking.current = false;
+        pickerRelease.current?.();
+        pickerRelease.current = null;
+      });
   };
 
   const undoLoad = async () => {
     if (!lastLoad || undoing) return;
     setUndoing(true);
     try {
-      const result = await api.change((deps) => undoImport(deps, lastLoad.ids));
+      const result = await api.change((deps) => undoImport(deps, lastLoad.created));
       if (result) {
         setLastLoad(null);
-        setNotice(undoNotice(result.removed, result.deactivated));
+        setNotice(undoNotice(result.removed, result.kept));
       }
     } finally {
       setUndoing(false);
@@ -306,7 +316,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     .map((entry) => models.find((model) => model.id === entry.id))
     .filter((model): model is ModelRecord => model !== undefined);
   const liveIds = new Set(materials.map((material) => material.id));
-  const newIds = (lastLoad?.ids ?? []).filter((id) => liveIds.has(id));
+  const newIds = (lastLoad?.created ?? []).map((entry) => entry.id).filter((id) => liveIds.has(id));
   const newSet = new Set(newIds);
   const insumos = newFirst(searchMaterials(materials.filter((material) => showHidden || material.active), query), newIds);
 
@@ -648,7 +658,7 @@ const styles = StyleSheet.create({
   cardNote: { marginTop: 2, fontFamily: fontAssets.sans, fontSize: scalableSize(12), lineHeight: scalableSize(17), color: color.muted },
   cardPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(16), lineHeight: scalableSize(20), color: color.ink },
   cardWarning: { fontFamily: fontAssets.sansSemibold, color: color.danger },
-  cardNew: { fontFamily: fontAssets.sansSemibold, color: color.ink },
+  cardNew: { fontFamily: fontAssets.sans, color: color.ink },
   load: { marginBottom: space.sm, gap: space.xs },
   // The action stays beside its line, at the right; with large text the line keeps the width and the action goes
   // right under it, still next to what it moves (rule 4).

@@ -13,5 +13,5 @@
 - [x] 2.1 Ejecutar Vitest y TypeScript: App 633 de 633 en 56 archivos, Shared 116 de 116, sin errores de tipos.
 - [x] 2.2 Ejecutar en Edge el recorrido P-04 a 360 × 800 y 320 × 640 con texto al 200 %: 3 · 9 toques, cero errores de consola; y los recorridos de Excel, ficha del ramo y pestañas.
 - [x] 2.3 Ejecutar OpenSpec estricto: válido.
-- [ ] 2.4 Completar la revisión adversarial de código y diseño desde un contexto limpio.
+- [x] 2.4 Completar la revisión adversarial de código y diseño desde un contexto limpio (Major 1, Minor 8, Question 2) y corregir M1 y los Minor 1–5 con pruebas: App 636 de 636, recorrido P-04 8 de 8 (design.md, «Revisión adversarial»).
 - [ ] 2.5 Ensayar el rollback y ejecutar el gate de archivo.

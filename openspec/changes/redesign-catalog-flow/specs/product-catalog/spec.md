@@ -42,7 +42,7 @@ The product SHALL provide an import of a supply list, from a CSV file or from th
 
 ### Requirement: A sheet load stays in sight
 
-After a sheet load, the catalog SHALL show the Insumos view with the supplies created by that load first, in the order of the sheet, each marked with the word «Nuevo» in ink, and SHALL show over them how many entered and from which source with «Deshacer», and each row that stayed out with its name, its reason and «Agregar». «Agregar» SHALL open a new supply with that row's name already written and the price ready to write; saving it SHALL remove that row from the rows that stayed out. «Nuevo» and «Deshacer» SHALL last while the catalog stays open and SHALL end when the florist leaves the Catálogo tab, when another load replaces them or after «Deshacer». «Deshacer» SHALL remove only the supplies created by that load; a supply that a bouquet already uses SHALL only be deactivated and named in the notice, and one already removed SHALL be skipped. Loading the same file again SHALL bring them back.
+After a sheet load, the catalog SHALL show the Insumos view with the supplies created by that load first, in the order of the sheet, each marked with the word «Nuevo» in ink, and SHALL show over them how many entered and from which source with «Deshacer», and each row that stayed out with its name, its reason and «Agregar». «Agregar» SHALL open a new supply with that row's name already written and the price ready to write; saving it SHALL remove that row from the rows that stayed out. «Nuevo» and «Deshacer» SHALL last while the catalog stays open and SHALL end when the florist leaves the Catálogo tab, when another load replaces them or after «Deshacer». «Deshacer» SHALL remove only the supplies created by that load that are still exactly as the load wrote them and that no bouquet uses; a supply edited after the load or used by a bouquet SHALL stay as it is, active, and be named in the notice, and one already removed SHALL be skipped. «Deshacer» SHALL never deactivate a supply. Loading the same file again SHALL bring back what was removed. A load that stops half way SHALL still mark what entered, offer «Deshacer» for it and say why it stopped.
 
 #### Scenario: What entered is first and marked
 - **WHEN** a load of 11 fictitious supplies finishes
@@ -55,8 +55,12 @@ After a sheet load, the catalog SHALL show the Insumos view with the supplies cr
 #### Scenario: Undoing a load
 - **WHEN** the florist taps «Deshacer» after a load
 - **THEN** the supplies created by that load leave the catalog, nothing else changes, and the notice says how many were removed
-- **AND WHEN** one of them was already used by a bouquet
-- **THEN** that supply is only deactivated and the notice names it.
+- **AND WHEN** one of them was already used by a bouquet, or the florist changed its price or photo after the load
+- **THEN** that supply stays as it is, active, and the notice names it.
+
+#### Scenario: A load that stops half way
+- **WHEN** a row fails while the load is writing
+- **THEN** the supplies written before it are marked «Nuevo» with «Deshacer», and the notice says which row stopped the load.
 
 #### Scenario: Leaving the catalog ends the marks
 - **WHEN** the florist leaves the Catálogo tab after a load and comes back

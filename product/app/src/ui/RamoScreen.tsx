@@ -444,12 +444,8 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
       );
       if (!result) return;
       onDone(result.duplicates.length > 0 ? `Se guardó «${name.trim()}». Ojo: ya había otro ramo con ese nombre.` : `Se guardó «${name.trim()}».`);
-      if (then === 'quote' && active) {
-        onQuote({
-          id: result.id, name: name.trim(), description: description.trim() === '' ? null : description, photoKey, recipe,
-          variants: variantList, active, createdBy: liveModel?.createdBy ?? '', createdAt: liveModel?.createdAt ?? '',
-        });
-      }
+      // The quote starts from the bouquet as it was stored, not from the form (review Minor 3).
+      if (then === 'quote' && result.model.active) onQuote(result.model);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'No se pudo guardar el ramo.');
     } finally {

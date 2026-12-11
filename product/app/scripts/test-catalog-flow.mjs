@@ -11,8 +11,11 @@ import { test } from 'node:test';
 import { brokenWords, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
-// The file name is the florist's own text, of any length: at 320 px with the text at 200 % it may wrap at its hyphen.
-const brokenExceptFileName = async (page, selector) => (await brokenWords(page, selector)).filter((word) => !word.startsWith('precios-diciembre.csv'));
+// The file name never splits at its hyphen (review Minor 4): «de», a no-break space and a WORD JOINER after the hyphen.
+// At 320 px with the text at 200 % «precios-diciembre.csv» is wider than the whole line (~315 px of 272), so the browser
+// must cut it; at 360 px it stays whole (asserted in the usual case). Only that word is excused, and only here.
+const brokenExceptFileName = async (page, selector) => (await brokenWords(page, selector)).filter((word) => !word.startsWith('precios-'));
+const HEADLINE = /^Cargaste 11 de\s?precios-\u2060?diciembre\.csv$/u;
 
 const captureDir = process.env.MACA_CATALOG_FLOW_CAPTURE_DIR;
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
@@ -115,7 +118,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await capture('p04-carga');
       await tap(loadButton);
       await page.getByRole('tab', { name: 'Insumos', exact: true, selected: true }).waitFor();
-      await text('Cargaste 11 de precios-diciembre.csv').waitFor();
+      await text(HEADLINE).waitFor();
       await text('Gerbera quedó fuera: falta el precio.').waitFor();
       const cards = page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /, Nuevo, / });
       assert.equal(await cards.count() >= 4, true);
@@ -124,6 +127,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       assert.ok(first && (!old || old.y > first.y), 'Lo nuevo va primero');
       for (const control of [button('Deshacer la carga de precios-diciembre.csv'), button('Agregar Gerbera')]) await target(control);
       await noSideScroll();
+      assert.deepEqual(await brokenWords(page, '[data-testid="catalog-panel-insumos"]'), [], 'El nombre del archivo no se parte a 360 px');
       await capture('p04-cargado');
       counts.usual = taps;
       assert.equal(taps, 3);
@@ -141,7 +145,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await tap(button('Guardar insumo'));
       await page.getByText(/^Se guardó/).first().waitFor();
       assert.equal(await text('Gerbera quedó fuera: falta el precio.').count(), 0);
-      await text('Cargaste 11 de precios-diciembre.csv').waitFor();
+      await text(HEADLINE).waitFor();
       await tap(tab('Ramos'));
       await tap(page.getByTestId('catalog-panel-ramos').getByRole('button', { name: /^Rosas pastel, / }));
       const quote = button('Cotizar este ramo');
@@ -161,12 +165,44 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await enter();
       await load();
       await button('Cargar 11 flores e insumos').click();
-      await text('Cargaste 11 de precios-diciembre.csv').waitFor();
+      await text(HEADLINE).waitFor();
       await button('Deshacer la carga de precios-diciembre.csv').click();
       await text('Quitaste 11 flores e insumos de esa carga.').waitFor();
       assert.equal(await page.getByRole('button', { name: /, Nuevo, / }).count(), 0);
       assert.equal(await page.getByRole('button', { name: /^Rosa blanca, / }).count(), 0);
       await capture('p04-deshecho');
+    });
+
+    await suite.test('«Deshacer» conserva lo que la florista cambió después de cargar (revisión M1)', async () => {
+      await enter();
+      await load();
+      await button('Cargar 11 flores e insumos').click();
+      await text(HEADLINE).waitFor();
+      await page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /^Rosa blanca, Nuevo, / }).click();
+      await button(/^Precio, /).click();
+      const price = page.getByRole('textbox', { name: /^Precio (del paquete|de cada)/ });
+      await price.waitFor();
+      await price.fill('512');
+      await button('Guardar insumo').click();
+      await page.getByText(/^Se guardó/).first().waitFor();
+      await button('Deshacer la carga de precios-diciembre.csv').click();
+      await text('Quitaste 10 flores e insumos de esa carga. «Rosa blanca» se quedó: cambió desde la carga o ya está en un ramo.').waitFor();
+      assert.equal(await page.getByRole('button', { name: /^Rosa blanca, \$512\.00$/ }).count(), 1, 'Lo editado se queda con su precio');
+      assert.equal(await page.getByRole('button', { name: /^Clavel rojo, / }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: /, Nuevo, / }).count(), 0);
+    });
+
+    await suite.test('un selector cerrado sin aviso no deja muerto «Cargar desde Excel» (revisión Minor 2)', async () => {
+      await enter();
+      const excel = page.getByTestId('catalog-panel-ramos').getByRole('button', { name: 'Cargar desde Excel', exact: true });
+      await excel.scrollIntoViewIfNeeded();
+      // The chooser is caught and left alone: neither change nor cancel ever fires, as in a browser without `cancel`.
+      await Promise.all([page.waitForEvent('filechooser'), excel.click()]);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await page.waitForTimeout(1300);
+      const [again] = await Promise.all([page.waitForEvent('filechooser', { timeout: 3000 }), excel.click()]);
+      await again.setFiles(FILE);
+      await page.getByRole('heading', { name: '11 flores e insumos' }).waitFor();
     });
 
     await suite.test('con cambios, «Guardar y cotizar» guarda el ramo y abre la cotización', async () => {
@@ -193,7 +229,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await target(button('Cargar 11 flores e insumos'));
       await capture('p04-texto-200-carga');
       await button('Cargar 11 flores e insumos').click();
-      await text('Cargaste 11 de precios-diciembre.csv').waitFor();
+      await text(HEADLINE).waitFor();
       await noSideScroll();
       assert.deepEqual(await brokenExceptFileName(page, '[data-testid="catalog-panel-insumos"]'), []);
       await capture('p04-texto-200-cargado');

@@ -10,7 +10,7 @@ import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type Ca
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
-import { importMaterialsWithIds } from '../catalog/repository';
+import { importMaterialsWithIds, type ImportedMaterial } from '../catalog/repository';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
@@ -29,7 +29,10 @@ export type SheetSource =
 
 /** What entered in one sheet load: Catálogo marks it «Nuevo», offers «Deshacer» and names each row that stayed out. */
 export interface SheetLoad {
-  ids: string[];
+  /** What the load created, with the fields it wrote: «Deshacer» removes only what is still the same (review M1). */
+  created: ImportedMaterial[];
+  /** Why the load stopped half way, or null when every ready row entered (review Minor 1). */
+  stopped: string | null;
   sourceLabel: string;
   skipped: { line: number; name: string | null; reason: string }[];
 }
@@ -42,7 +45,8 @@ type Review = ListPlan | { kind: 'catalogo'; name: string; plan: CatalogPlan };
 
 /**
  * Opens the system picker from the tap itself (a browser only opens it inside a gesture). Resolves with the file, or
- * null when the florist cancels; a browser without the cancel event simply never resolves, and nothing changes.
+ * null when the florist cancels. A browser without the cancel event never resolves; `releaseOnReturn` frees the
+ * caller's lock when the page gets its focus back, so «Cargar desde Excel» keeps answering (review Minor 2).
  */
 export function pickSheetFile(wholeCatalog = false): Promise<PickedSheetFile | null> {
   if (Platform.OS !== 'web') return wholeCatalog ? Promise.resolve(null) : pickNativeSheet();
@@ -57,6 +61,30 @@ export function pickSheetFile(wholeCatalog = false): Promise<PickedSheetFile | n
     input.oncancel = () => resolve(null);
     input.click();
   });
+}
+
+/**
+ * Calls `release` a moment after the page gets its focus back from the system picker (focus or visibility), so a
+ * picker closed without any event never leaves the caller locked. The delay lets a late `change` arrive first. Web
+ * only; returns the cleanup.
+ */
+export function releaseOnReturn(release: () => void, delayMs = 1000): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return () => {};
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const schedule = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { cleanup(); release(); }, delayMs);
+  };
+  const cleanup = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    window.removeEventListener('focus', schedule);
+    document.removeEventListener('visibilitychange', schedule);
+  };
+  window.addEventListener('focus', schedule);
+  document.addEventListener('visibilitychange', schedule);
+  return cleanup;
 }
 
 export function sheetImportNotice(created: number, invalid: number): string {
@@ -246,10 +274,12 @@ export function ImportScreen({ api, start, onDone }: {
           return;
         }
       } else {
-        const ids = await api.change((deps) => importMaterialsWithIds(deps, review.result.drafts));
-        if (ids !== null) {
-          onDone(sheetImportNotice(ids.length, review.result.invalid.length), {
-            ids,
+        const loaded = await api.change((deps) => importMaterialsWithIds(deps, review.result.drafts));
+        // A load stopped half way still hands over what entered, so it is marked «Nuevo» and can be undone.
+        if (loaded !== null && (loaded.failure === null || loaded.created.length > 0)) {
+          onDone(sheetImportNotice(loaded.created.length, review.result.invalid.length), {
+            created: loaded.created,
+            stopped: loaded.failure?.message ?? null,
             sourceLabel: review.sourceLabel,
             skipped: review.result.invalid.map((problem) => ({
               line: problem.line, name: review.rowNames.get(problem.line) ?? null, reason: formatErrorReason(problem.reason),

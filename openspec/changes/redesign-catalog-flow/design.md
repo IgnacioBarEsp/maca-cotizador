@@ -17,7 +17,7 @@ Objetivo: una sola decisión para cargar, lo cargado a la vista y cotizar sin pe
 | Tras cargar, Insumos con lo nuevo primero y la palabra «Nuevo» en tinta | Lo nuevo se ve sin un filtro; «Solo lo nuevo» se descartó porque un filtro encendido esconde el catálogo. |
 | «Agregar» en cada fila que quedó fuera abre la ficha del insumo con el nombre y el precio enfocado | La fila fallida trae su acción donde se lee; «Agregar a mano» no vive en la pantalla de carga. |
 | «Nuevo» y «Deshacer» duran hasta salir de Catálogo, la siguiente carga o «Deshacer»; sin temporizador | Un tiempo fijo castiga a quien lee despacio; salir de la pestaña es un final que la florista ve. |
-| «Deshacer» quita solo lo de esa carga y desactiva lo que ya usa un ramo | Nunca rompe un ramo guardado; se declara en el registro como acción que borra con inverso. |
+| «Deshacer» quita solo lo de esa carga que sigue igual a la hoja; lo editado después o usado en un ramo se queda activo y se nombra | Nunca pierde lo que la florista escribió ni rompe un ramo; nada queda oculto que una recarga duplique. Regla 9: deshacer antes que confirmar, y este deshacer tiene vuelta (la misma hoja lo devuelve), así que no pide ventana. |
 | «Cotizar este ramo ›» junto al precio con «te cuesta»; con cambios, «Guardar y cotizar ›» | Cotizar ya no desaparece al editar; guardar y cotizar es un toque. |
 | «Guardar ramo» al pie solo con cambios | Sin cambios no hay nada que guardar (rule 4: una acción principal visible). |
 | Una fila sin precio dice «falta el precio» | «precio «» no válido» no decía qué hacer. |
@@ -39,12 +39,13 @@ Objetivo: una sola decisión para cargar, lo cargado a la vista y cotizar sin pe
 | Símbolos | «Nuevo» es una palabra en tinta, no una etiqueta de color. › marca lo que lleva a otra pantalla. El rojo marca solo la razón de una fila por corregir. |
 | Familia | Crema plana, serif para nombres y cifras, sans para verbos; divisores solo con cuatro filas o más en «Así se van a cargar». |
 
-Reglas que se rompen: ninguna intencional. Queda como Minor que el nombre del archivo se parta en su guion a 320 px con texto al 200 %.
+Reglas que se rompen: ninguna intencional. El nombre del archivo ya no se parte en sus guiones; baja entero a la línea siguiente.
 
 ## Risks / Trade-offs
 
-- «Deshacer» quitaría un insumo editado después de cargar. Se acota a la vida de Catálogo y lo usado por un ramo solo se desactiva. Minor aceptado.
-- A 320 px con texto al 200 % el nombre del archivo puede partirse en su guion. Minor aceptado.
+- «Deshacer» compara cada insumo con los campos que escribió la carga: si cambió (aunque sea por la socia, sincronizado) se queda. Puede quedar algo que la florista sí quería quitar; lo borra desde su ficha, con confirmación. Es el lado seguro.
+- Si otro dispositivo usó un insumo de la carga en un ramo que aún no sincroniza, «Deshacer» puede quitarlo; ese ramo lo marca «ya no está en tu catálogo». Es el mismo riesgo que «Borrar» de `removeMaterial`. Minor aceptado.
+- Un nombre de archivo más ancho que la línea entera se corta por el ajuste del navegador; es el único corte posible.
 - En Android el selector abre `expo-document-picker`; se probará en el lote de APK del S21.
 
 ## Evidencia local
@@ -53,4 +54,21 @@ Reglas que se rompen: ninguna intencional. Queda como Minor que el nombre del ar
 - Recorrido nuevo `product/app/scripts/test-catalog-flow.mjs` en Edge con un CSV ficticio de 12 filas: caso usual 3 toques (Cargar desde Excel, elegir archivo, Cargar 11), largo 9 (más Agregar, precio, Guardar insumo, Ramos, ramo, Cotizar este ramo). Antes: 8 · 21. «Deshacer», «Guardar y cotizar» y 320 × 640 con texto al 200 %. Cero errores y avisos de consola.
 - Recorridos `test-excel-import-recovery.mjs` (reescrito para una pantalla), `test-bouquet-sheet.mjs` y `test-catalog-tabs.mjs` en verde.
 - OpenSpec estricto válido.
+- Tras la revisión: App 636 de 636 en 56 archivos, Shared 116 de 116, TypeScript sin errores. `test-catalog-flow.mjs` 8 de 8 (suma «Deshacer» con un insumo editado y el selector cerrado sin aviso; el nombre del archivo entero a 360 px), 3 · 9 toques; `test-excel-import-recovery`, `test-bouquet-sheet`, `test-catalog-tabs` y `test-price-flow` en verde. `test-quote-entry.mjs` no arranca por una ruta previa a este cambio (`landing/assets/fotos`, hoy en `docs/residencia/landing-archivo`): SKIP, no PASS.
 - Capturas y hoja de contacto en la carpeta privada de la galería, fuera del repositorio.
+
+## Revisión adversarial: correcciones y preguntas
+
+- **M1** corregido: `undoImport` recibe lo que escribió la carga (`ImportedMaterial`), quita solo lo intacto y sin ramo, y nunca desactiva. Pruebas en `repository.test.ts`. El registro de flujos dice ahora lo que hace.
+- **Minor 1** corregido: `importMaterialsWithIds` devuelve lo creado y el error que la detuvo; Catálogo marca lo que entró, ofrece «Deshacer» y muestra la razón.
+- **Minor 2** corregido: `releaseOnReturn` suelta el candado de «Cargar desde Excel» un segundo después de que la página recupera el foco o la visibilidad.
+- **Minor 3** corregido: `saveModel` devuelve el ramo guardado y «Guardar y cotizar» cotiza ese.
+- **Minor 4** corregido: el nombre del archivo lleva WORD JOINER tras sus guiones y va pegado a «de».
+- **Minor 5** corregido: «Nuevo» en sans regular, tinta.
+- **Minor 6** (tamaño fijo de `TextAction`) se deja: es del componente compartido y cambia todas las pantallas; va con la revisión de texto grande del kit. Cumple 48 dp.
+- **Minor 7** (nombre del archivo en serif) se deja: la línea es una frase sobre lo que hiciste, no el nombre de una cosa del catálogo; mezclar familias dentro de una línea de 15 px se lee como error a 320 px. Decisión de diseño.
+- **Minor 8** anotado en riesgos.
+
+**Pregunta 1.** «Cotizar este ramo ›» es un verbo que actúa sobre este ramo: la regla 3 pone en serif el paso que se nombra por su destino («Precios ›»); aquí el nombre es la acción, así que va en sans. El › solo avisa que cambia de pantalla.
+
+**Pregunta 2.** Sí, es lo buscado: «Agregar» es trabajo de la florista a mano, no de la hoja. No se marca «Nuevo» (ya lo ve en su aviso «Se guardó») y «Deshacer» no lo quita, porque deshacer la carga no debe borrar lo que ella escribió.

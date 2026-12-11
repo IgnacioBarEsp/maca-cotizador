@@ -90,15 +90,24 @@ describe('cargar desde Excel', () => {
     expect(catalog).toContain("ListHeaderComponent={loadFor('insumos')}");
     expect(catalog).toContain("{fresh && <Text style={styles.cardNew}>{'Nuevo · '}</Text>}");
     expect(catalog).toContain("openSheet({ kind: 'insumo', material: null, name: entry.name ?? '' })");
-    expect(catalog).toContain('undoImport(deps, lastLoad.ids)');
+    expect(catalog).toContain('undoImport(deps, lastLoad.created)');
+    // A load stopped half way still marks what entered and says why (review Minor 1).
+    expect(catalog).toContain("setNotice(load.stopped ?? '');");
+    // A picker closed without any event frees «Cargar desde Excel» when the page gets focus back (review Minor 2).
+    expect(catalog).toContain('pickerRelease.current = releaseOnReturn(() => { picking.current = false; });');
+    // «Nuevo» is one word in ink, regular weight: no bold in the content (rule 3, review Minor 5).
+    expect(catalog).toContain('cardNew: { fontFamily: fontAssets.sans, color: color.ink }');
     expect(newFirst([{ id: 'a' }, { id: 'b' }, { id: 'c' }], ['c', 'b']).map((item) => item.id)).toEqual(['c', 'b', 'a']);
     expect(newFirst([{ id: 'a' }], []).map((item) => item.id)).toEqual(['a']);
-    expect(loadHeadline(11, 'precios-ficticios.csv')).toBe('Cargaste 11 de precios-ficticios.csv');
+    // The file name never splits at its hyphen and stays with «de» (review Minor 4).
+    expect(loadHeadline(11, 'precios-ficticios.csv')).toBe('Cargaste 11 de\u00a0precios-\u2060ficticios.csv');
+    expect(loadHeadline(11, 'precios-ficticios.csv').replace(/[\u00a0\u2060]/g, (c) => (c === '\u00a0' ? ' ' : ''))).toBe('Cargaste 11 de precios-ficticios.csv');
     expect(loadHeadline(2, 'Lista pegada')).toBe('Cargaste 2 de tu lista pegada');
     expect(skippedLine({ line: 7, name: 'Gerbera ficticia', reason: 'Falta el precio.' })).toBe('Gerbera ficticia quedó fuera: falta el precio.');
     expect(skippedLine({ line: 9, name: null, reason: 'Falta el nombre.' })).toBe('La fila 9 quedó fuera: falta el nombre.');
     expect(undoNotice(11, [])).toBe('Quitaste 11 flores e insumos de esa carga.');
-    expect(undoNotice(1, ['Gerbera ficticia'])).toBe('Quitaste 1 flor o insumo de esa carga. «Gerbera ficticia» ya está en un ramo: quedó como no disponible.');
+    expect(undoNotice(1, ['Gerbera ficticia'])).toBe('Quitaste 1 flor o insumo de esa carga. «Gerbera ficticia» se quedó: cambió desde la carga o ya está en un ramo.');
+    expect(undoNotice(0, ['Rosa ficticia', 'Lirio ficticio', 'Gerbera ficticia'])).toBe('No se quitó nada de esa carga. «Rosa ficticia», «Lirio ficticio» y «Gerbera ficticia» se quedaron: cambiaron desde la carga o ya están en un ramo.');
     expect(sheetImportNotice(1, 0)).toBe('Se cargó 1 flor o insumo.');
     expect(sheetImportNotice(2, 1)).toBe('Se cargaron 2 flores e insumos. 1 fila quedó por corregir.');
   });
