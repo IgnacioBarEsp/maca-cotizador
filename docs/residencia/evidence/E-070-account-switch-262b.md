@@ -50,6 +50,13 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 - `engine.ts` y `quote_not_accepted` sin tocar.
 - Tras fusionar `nube/262a-avisos` con `main` (`465f043`): app 778 pruebas, shared 118, server 171, los mismos `node --test`, y los gates de project-os (sync, opsx, doctor, deuda) y `openspec:validate` en verde.
 
+## Tras fusionar P-07 (`5332fde`, #277)
+
+- «Tu cuenta y este teléfono» junta las dos cosas: los avisos de P-07, agrupados y con «Deshacer», y la decisión de P-13 con su foco y lo apartado. Borrar lo apartado conserva su ventana con «Conservar» primero, porque se pierde sin llegar a ninguna cuenta.
+- La sincronización de #233 (sondeo quieto) sigue dejando la promesa que el cambio de cuenta espera antes de contar.
+- El registro de acciones que borran suma a las entradas de P-07 las dos de P-13.
+- app 70 archivos y 856 pruebas, más 15 de `node --test`; shared 127; server 171, más 7; `tsc` en los tres; gates de project-os y `openspec:validate` en verde.
+
 ## Límites
 
 - Revocar sigue sin botón en la app: se hace con el endpoint o en D1 (guía 06). La advertencia de D-053 está en el procedimiento, no en una confirmación en pantalla.
