@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { storedNumbers } from '../../shared/src/domain/quote';
+import { ACCEPTED_VERSION, storedNumbers } from '../../shared/src/domain/quote';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type OperationKind } from '../../shared/src/protocol/types';
 import { clientFields, newClient, orderFields, paymentFields, quoteFields, quotePriceFields, serverRecord, type TestClient } from './helpers';
 
@@ -165,7 +165,7 @@ describe('cotizaciones y clientes en el Worker', () => {
     const quotePatch = { status: 'aceptada', acceptedAt: answeredAt };
 
     /** Phone A holds the sent quote; phone B changes it in the account; then A writes offline and synchronizes. */
-    async function twoPhones(accept: Fields, partnerChanges: Fields[]) {
+    async function twoPhones(accept: Fields, partnerChanges: Fields[], { olderApp = false } = {}) {
       const [a, b] = [await newClient(), await newClient()];
       const quoteId = crypto.randomUUID();
       const orderId = crypto.randomUUID();
@@ -177,7 +177,9 @@ describe('cotizaciones y clientes en el Worker', () => {
       await b.engine.sync();
       for (const patch of partnerChanges) await b.engine.update('quote', quoteId, patch);
       expect(await b.engine.sync()).toMatchObject({ state: 'synced', failed: 0, conflicts: 0 });
-      await a.engine.update('quote', quoteId, accept);
+      // The acceptance repeats the version the client answered, as the app does since #262 (n1); an older app does not.
+      const version = Object.fromEntries(ACCEPTED_VERSION.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]!]));
+      await a.engine.update('quote', quoteId, olderApp || accept.status !== 'aceptada' ? accept : { ...accept, ...version });
       const order = orderFields(a, quoteId, { ...fields, ...sent, ...quotePatch }, { state: 'confirmado' });
       await a.engine.createOrder(orderId, order, undefined, { id: paymentId, fields: paymentFields(a, orderId, 400) });
       const report = await a.engine.sync();
@@ -205,8 +207,16 @@ describe('cotizaciones y clientes en el Worker', () => {
       }
     });
 
+    it('#262 (n1): si la app de este teléfono no repite la versión aceptada, la misma fecha no basta y queda por revisar', async () => {
+      const { a, orderId, report } = await twoPhones({ ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent }], { olderApp: true });
+      expect(report).toMatchObject({ conflicts: 1, failed: 1, pending: 0 });
+      expect(await a.store.listFailed()).toMatchObject([{ reason: 'quote_not_accepted', op: { entityId: orderId } }]);
+    });
+
     it.each([
       ['la corrigió después', { ...quotePatch, ...sent }, [unsent, quotePriceFields(1200)]],
+      ['la regresó y la volvió a mandar con la misma fecha y otro precio', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent, ...quotePriceFields(1200) }]],
+      ['la regresó y la volvió a mandar con la misma fecha y otra receta', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent, title: 'Otro ramo ficticio' }]],
       ['la envió otra vez con su propia fecha', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent, sentAt: answeredAt }]],
       ['la regresó, la volvió a mandar y la corrigió', { ...quotePatch, ...sent }, [unsent, quotePriceFields(1200), { status: 'enviada', ...sent }]],
       ['anotó que no le interesó', { ...quotePatch, ...sent }, [{ status: 'rechazada', closedAt: answeredAt }]],

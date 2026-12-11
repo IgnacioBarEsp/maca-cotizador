@@ -3,7 +3,7 @@ import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dicti
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
-  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND,
+  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND, ACCEPTED_VERSION,
   type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
 import { Rational } from '../../../shared/src/domain/rational';
@@ -636,7 +636,10 @@ export async function transitionQuote(
     patch.acceptedAt = now;
     // Repeats what sending wrote: if the other phone took the quote back meanwhile, the server can tell what the client
     // accepted and keeps the answer, with the order and the payment that follow it (P-06).
-    if (quote.status === 'enviada') for (const field of WRITTEN_BY_SEND) if (existing.fields[field] !== undefined) patch[field] = existing.fields[field]!;
+    // #262 (n1): and the version the client answered, so a quote sent again with another price does not take her answer.
+    if (quote.status === 'enviada') {
+      for (const field of [...WRITTEN_BY_SEND, ...ACCEPTED_VERSION]) if (existing.fields[field] !== undefined) patch[field] = existing.fields[field]!;
+    }
   } else {
     patch.closedAt = now;
   }

@@ -15,7 +15,7 @@ import {
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
-import { FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
+import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
@@ -647,17 +647,24 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
  * #262 (n1): «No la mandé» by mistake and «Ya la mandé» right after leave the quote `enviada` again, two revisions later,
  * with exactly what sending wrote, the original date included. A frozen field cannot change while it is `enviada`, «No la
  * mandé» clears only what sending wrote, and «Ya la mandé» repeats only that; a new «Enviar» writes the date of its own tap.
- * So the same date, validity and shared snapshot mean the client still has this quote, and her answer stands.
+ * The same date is not enough by itself: «Ya la mandé» from a draft may carry a new price or recipe in the same step. So
+ * the acceptance repeats the version the client answered (ACCEPTED_VERSION), and every field of it must be the one in the
+ * account; an acceptance that does not repeat it, from an older app, stays a conflict.
  */
 function acceptedBeforeUnsend(op: Operation, current: RecordRow, draft: Fields, now: number): Fields | null {
   const { fields } = op;
   if (op.entity !== 'quote' || op.prevOpId != null || draft.entry === 'mostrador' || fields.status !== 'aceptada') return null;
   const repeated: readonly string[] = WRITTEN_BY_SEND;
-  if (fields.sentAt == null || Object.keys(fields).some((key) => key !== 'status' && key !== 'acceptedAt' && !repeated.includes(key))) return null;
+  const version: readonly string[] = ACCEPTED_VERSION;
+  const known = (key: string) => key === 'status' || key === 'acceptedAt' || repeated.includes(key) || version.includes(key);
+  if (fields.sentAt == null || Object.keys(fields).some((key) => !known(key))) return null;
+  const same = (key: string) => (fields[key] ?? null) === (draft[key] ?? null);
   const base = op.baseRevision ?? 0;
   if (current.revision === base + 2 && draft.status === 'enviada') {
-    return repeated.every((key) => (fields[key] ?? null) === (draft[key] ?? null)) ? draft : null;
+    return repeated.every(same) && version.every(same) ? draft : null;
   }
+  // The version it repeats must still be the one in the account (the step back to draft cannot change it).
+  if (version.some((key) => !repeated.includes(key) && key in fields && !same(key))) return null;
   if (current.revision !== base + 1 || draft.status !== 'borrador') return null;
   const sent: Fields = { ...draft, status: 'enviada' };
   for (const key of repeated) if (fields[key] !== undefined) sent[key] = fields[key];
