@@ -77,8 +77,8 @@ Comprobado por el orquestador el 11 de diciembre de 2026 sobre `b3e86bd` con `ma
 | Comprobación | Resultado | Detalle |
 |---|---|---|
 | Revisión visual | PASS en Edge | El orquestador comparó la bienvenida de `main` y de la rama a 360 × 800, con datos ficticios. Las letras, los pesos y las tildes son los mismos; sin conexión, `main` cae a la letra del sistema y la rama no. |
-| Elegido por delegación | Sin variante nueva | No cambia ningún diseño: mismas familias, tamaños y textos. |
-| Huecos, patrones y familia | PASS | Sin cambios: los 19 recorridos miden lo mismo que antes. |
+| Elegido por Ignacio: dirección B, D-046 | PASS | Este cambio no elige nada nuevo: conserva las familias, los tamaños y los textos de [D-046](../03-decisions.md). La referencia es `main`. |
+| Huecos, alcance de los patrones y familia | PASS | Sin cambios: los 19 recorridos miden lo mismo que antes. |
 | Símbolos | PASS | Las seis WOFF2 tienen todos los caracteres de la interfaz que tenían las TTF, incluidos «·», «‹», «›», «½» y «−». |
 | Ancho de 320 px y texto al 200 % | PASS | Recorridos en Edge. |
 | Lector de pantalla y Galaxy S21 | SKIP | La app de Android conserva sus fuentes; lo demás va en el lote del S21 (#254). |
