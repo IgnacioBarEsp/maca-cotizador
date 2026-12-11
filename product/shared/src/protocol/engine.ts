@@ -102,6 +102,11 @@ export const META = {
   syncState: 'syncState',
   lastPullAt: 'lastPullAt',
   recovered: 'recovered',
+  /**
+   * '1' from a change of copy until a pull reaches its last page (re-revisión 2 nube 262a, m3): until then this phone
+   * does not know which of the recovered records the account still has.
+   */
+  restorePull: 'restorePull',
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
@@ -404,7 +409,7 @@ export class SyncEngine {
         [META.cursor]: String(body.nextCursor),
         [META.folioServerHigh]: String(serverHigh),
         [META.ordersCapability]: Array.isArray(body.capabilities) && body.capabilities.includes(ORDERS_CAPABILITY) ? ORDERS_CAPABILITY : null,
-        ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString() }),
+        ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString(), [META.restorePull]: null }),
       };
       // A deletion also removes the copy kept in "recuperados" (D-019), in the same transaction.
       const deleted = tombstoneKeys(records);
@@ -590,6 +595,7 @@ export class SyncEngine {
         [META.epoch]: epoch,
         [META.cursor]: '0',
         [META.recovered]: JSON.stringify(recovered),
+        [META.restorePull]: '1',
         [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,

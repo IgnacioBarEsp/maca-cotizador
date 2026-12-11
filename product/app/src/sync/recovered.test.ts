@@ -4,7 +4,7 @@ import { META, SyncEngine, type Transport } from '../../../shared/src/protocol/e
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Operation } from '../../../shared/src/protocol/types';
 import { GUARDED_VERBS } from '../flows/contract';
-import { readRecovered, recoveredSection } from './recovered';
+import { readRecovered, recoveredMeta, recoveredSection } from './recovered';
 
 const now = new Date('2026-12-11T18:00:00Z');
 const guarded = new RegExp(`^(?:${GUARDED_VERBS.join('|')})`);
@@ -206,5 +206,178 @@ describe('re-revisión nube 262a: lo que la cuenta sí tiene, en otra versión (
     const section = recoveredSection(await readRecovered(store, now))!;
     expect(section.rows[0]).toMatchObject({ datum: 'Solo está en este teléfono.', action: 'Borrar pedido D1-0007' });
     expect(section.intro).toBe('Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono para que lo vuelvas a capturar.');
+  });
+});
+
+// Re-revisión 2 nube 262a (m1, m2, m3). Las de m1 a m3 marcadas «revisor» son las de rerevision2-262a.test.ts.
+const prices = (promo: boolean) => JSON.stringify([
+  { id: 'base', label: '100 %', multiplier: '2.5', isBase: true, percent: '100', isPromo: false },
+  { id: 'p2', label: 'Al 80 %', multiplier: '2', isBase: false, percent: '80', isPromo: promo },
+]);
+const setting = (o: Record<string, unknown> = {}) => ({ factors: prices(false), pricingMode: 'independent', depositPercent: 50, quoteValidDays: 7, ...o });
+const rowOf = async (store: MemoryRecordStore) => recoveredSection(await readRecovered(store, now))!.rows[0]!;
+const settingRow = async (lost: Record<string, unknown>, account: Record<string, unknown> = setting()) =>
+  rowOf(await storeWith([{ entity: 'setting', id: 'global', deleted: false, fields: lost }], [{ entity: 'setting', id: 'global', fields: account }]));
+
+describe('re-revisión 2 nube 262a: ajustes (m1)', () => {
+  it('revisor: un ajuste que solo cambió el anticipo manda a comparar donde se escribe el anticipo, no a Precios y descuentos', async () => {
+    const row = await settingRow(setting({ depositPercent: 30 }));
+    expect(row.detail).toEqual(['Anticipo para reservar: 30 %']);
+    expect(row.datum).toMatch(/Reglas de tus cotizaciones/);
+  });
+
+  it('revisor: un ajuste que solo marcó un precio como promoción no se queda sin detalle', async () => {
+    const row = await settingRow(setting({ factors: prices(true) }));
+    expect(row.detail.length).toBeGreaterThan(0);
+  });
+
+  it('la promoción se nombra en su precio, y un cambio de precios manda a Precios y descuentos', async () => {
+    const row = await settingRow(setting({ factors: prices(true) }));
+    expect(row.detail).toEqual(['Precios: 100 % ×2.5, Al 80 % ×2 (promoción)']);
+    expect(row).toMatchObject({ label: 'Precios y descuentos',
+      datum: 'Tu cuenta tiene otra versión, en Precios y descuentos: compárala y corrige lo que falte.' });
+  });
+
+  it('la fila se llama como el lugar de lo que cambió; precios y reglas a la vez van a Ajustes', async () => {
+    const rules = await settingRow(setting({ quoteValidDays: 15 }));
+    expect(rules).toMatchObject({ label: 'Reglas de tus cotizaciones', action: 'Quitar la copia de este ajuste' });
+    const both = await settingRow(setting({ factors: prices(true), depositPercent: 30 }));
+    expect(both).toMatchObject({ label: 'Ajustes', datum: 'Tu cuenta tiene otra versión, en Ajustes: compárala y corrige lo que falte.' });
+  });
+
+  it('un ajuste sin nada distinto que ella escriba no pide corregir nada', async () => {
+    const section = recoveredSection(await readRecovered(await storeWith(
+      [{ entity: 'setting', id: 'global', deleted: false, fields: setting({ leadTimeHours: 12 }) }],
+      [{ entity: 'setting', id: 'global', fields: setting() }]), now))!;
+    const row = section.rows[0]!;
+    expect(row.detail).toEqual([]);
+    expect(row.datum).not.toMatch(/corrige/);
+    expect(row.datum).toBe('Tu cuenta tiene otra versión; lo que cambió no se escribe en la app, así que no hay nada que corregir.');
+    expect(section.intro).toBe('Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono para que lo vuelvas a capturar.');
+  });
+});
+
+describe('re-revisión 2 nube 262a: lo que «Borrar …» se lleva y la fila no mostraba (m2)', () => {
+  it('revisor: un pago muestra su nota', async () => {
+    const row = await rowOf(await storeWith([{ entity: 'payment', id: 'p1', deleted: false,
+      fields: { orderId: 'o1', amountCents: 35000, method: 'transferencia', effectiveDate: '2026-12-10', note: 'NOTA_DE_PAGO_FICTICIA' } }]));
+    expect(row.detail.join('\n')).toContain('NOTA_DE_PAGO_FICTICIA');
+    expect(row.detail).toContain('Nota: NOTA_DE_PAGO_FICTICIA');
+  });
+
+  it('revisor: un ramo muestra las alternativas de cada línea de su receta', async () => {
+    const recipe = JSON.stringify([{ materialId: 'm1', measure: 'unidad', qty: '12', alternatives: ['m2'] }]);
+    const row = await rowOf(await storeWith([{ entity: 'model', id: 'r1', deleted: false, fields: { name: 'Ramo ficticio', recipe } }],
+      [{ entity: 'material', id: 'm1', fields: { name: 'Rosa ficticia', recipeUnit: 'tallo' } },
+        { entity: 'material', id: 'm2', fields: { name: 'Tulipán ficticio', recipeUnit: 'tallo' } }]));
+    expect(row.detail.join('\n')).toContain('Tulipán ficticio');
+  });
+
+  it('las opciones de una línea van con su nota, y una opción que ya no está se nombra así', async () => {
+    const recipe = JSON.stringify([{ materialId: 'm1', measure: 'unidad', qty: '12', alternatives: ['m2', 'm-ya-no'], note: 'NOTA_DE_LINEA' }]);
+    const row = await rowOf(await storeWith([{ entity: 'model', id: 'r1', deleted: false, fields: { name: 'Ramo ficticio', recipe } }],
+      [{ entity: 'material', id: 'm1', fields: { name: 'Rosa ficticia', recipeUnit: 'tallo' } },
+        { entity: 'material', id: 'm2', fields: { name: 'Tulipán ficticio', recipeUnit: 'tallo' } }]));
+    expect(shown(row.detail)).toBe('Receta: 12 tallos de Rosa ficticia (opciones: Tulipán ficticio, un insumo que ya no está; NOTA_DE_LINEA)');
+  });
+
+  it('revisor: una cotización muestra la descripción que escribió para la clienta', async () => {
+    const lines = JSON.stringify([{ type: 'ajuste', label: 'Envoltura', amountCents: 1500, applyFactor: false }]);
+    const row = await rowOf(await storeWith([{ entity: 'quote', id: 'q1', deleted: false,
+      fields: { title: 'Ramo ficticio', lines, finalPriceCents: 85000, shareDescription: 'DESCRIPCION_COMPARTIDA_FICTICIA' } }]));
+    expect(row.detail.join('\n')).toContain('DESCRIPCION_COMPARTIDA_FICTICIA');
+  });
+
+  it('una cotización muestra su tamaño, su estado y el texto para la clienta', async () => {
+    const lines = JSON.stringify([{ type: 'ajuste', label: 'Envoltura', amountCents: 1500, applyFactor: false }]);
+    const row = await rowOf(await storeWith([{ entity: 'quote', id: 'q1', deleted: false, fields: {
+      title: 'Ramo ficticio', modelId: 'r1', variantId: 'v-grande', lines, finalPriceCents: 85000, status: 'enviada',
+      shareDescription: 'DESCRIPCION_COMPARTIDA_FICTICIA' } }],
+    [{ entity: 'model', id: 'r1', fields: { name: 'Ramo de origen', variants: JSON.stringify([{ id: 'v-grande', label: 'Grande', multiplier: '1.5' }]) } }]));
+    expect(shown(row.detail)).toBe([
+      'Estado: Enviada', 'Del ramo «Ramo de origen», tamaño Grande', 'Receta: Envoltura $15.00', 'Precio $850.00',
+      'Texto para la clienta: «DESCRIPCION_COMPARTIDA_FICTICIA»',
+    ].join('\n'));
+  });
+
+  it('un pedido de envío muestra su zona, y una recolección dice quién recoge', async () => {
+    const zones = JSON.stringify([{ id: 'z1', name: 'Zona ficticia', suggestedCents: 5000 }]);
+    const shipped = await rowOf(await storeWith([{ entity: 'order', id: 'o1', deleted: false, fields: { ...orderFields, zoneId: 'z1' } }],
+      [{ entity: 'setting', id: 'global', fields: settingFields({ zones }) }]));
+    expect(shipped.detail).toContain('Envío a DOMICILIO_FICTICIO, zona Zona ficticia; recibe DESTINATARIO_FICTICIO');
+    const pickup = await rowOf(await storeWith([{ entity: 'order', id: 'o2', deleted: false, fields: {
+      ...orderFields, modality: 'recoleccion', address: undefined, addressRefs: undefined, recipientPhone: undefined,
+      pickupByOther: true, recipientName: 'QUIEN_RECOGE' } }]));
+    expect(pickup.detail).toContain('Recoge otra persona: QUIEN_RECOGE');
+    expect(pickup.detail.join('\n')).not.toMatch(/recibe/);
+  });
+
+  it('una ficha muestra por dónde la contacta', async () => {
+    const row = await rowOf(await storeWith([{ entity: 'client', id: 'c1', deleted: false,
+      fields: { name: 'Clienta ficticia', channel: 'whatsapp', phone: '+525550000001' } }]));
+    expect(row.detail).toEqual(['Te contacta por WhatsApp', 'Teléfono 55 5000 0001']);
+  });
+});
+
+describe('re-revisión 2 nube 262a: antes del primer pull completo tras restaurar (m3)', () => {
+  const order = (seq: number) => ({ entity: 'order' as const, id: 'o1', revision: 1, lastOpId: null, updatedBy: 'D1', seq, deleted: false,
+    fields: { folio: 'D1-0007', description: 'Ramo ficticio', state: 'confirmado', modality: 'recoleccion', deliveryDate: '2026-12-12', lines: '[]', totalCents: 100, shippingCents: 0 } as never });
+
+  /** A restore answered with 409 and then the pulls in `after`, one per request; a missing one is a 503. */
+  async function restoreThen(after: { records: ReturnType<typeof order>[]; hasMore: boolean }[]) {
+    const store = new MemoryRecordStore();
+    await store.applyPullPage([order(5)], { [META.epoch]: 'copia-1', [META.cursor]: '9' });
+    let pulls = 0;
+    const transport: Transport = {
+      async push() { return { status: 200, body: { epoch: 'copia-2', results: [] } }; },
+      async pull() {
+        pulls++;
+        if (pulls === 1) return { status: 409, body: { error: 'epoch_changed', epoch: 'copia-2', restoredAtSeq: 3 } };
+        const page = after[pulls - 2];
+        return page ? { status: 200, body: { epoch: 'copia-2', records: page.records, nextCursor: pulls, hasMore: page.hasMore, folioHighWater: 0 } }
+          : { status: 503, body: {} } as never;
+      },
+    };
+    const engine = new SyncEngine(store, transport, { deviceId: 'dev-1', deviceCode: 'D1' }, () => crypto.randomUUID());
+    await engine.sync();
+    return { store, engine, transport };
+  }
+
+  it('revisor: sin haber leído la cuenta tras restaurar no afirma «Solo está en este teléfono.» ni ofrece «Borrar pedido»', async () => {
+    const { store } = await restoreThen([]);
+    const row = await rowOf(store);
+    expect(row.datum).not.toBe('Solo está en este teléfono.');
+    expect(row.action).not.toBe('Borrar pedido D1-0007');
+  });
+
+  it('mientras falte leer la cuenta, la fila lo dice, no ofrece borrar y la introducción no invita a recapturar', async () => {
+    const { store } = await restoreThen([]);
+    const section = recoveredSection(await readRecovered(store, now))!;
+    expect(section.rows[0]).toMatchObject({ datum: 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».', action: null });
+    expect(section.intro).toBe('Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono; antes de volver a capturarlo, conéctate para revisar qué tiene tu cuenta.');
+  });
+
+  it('un pull cortado a la mitad todavía no cuenta como leer la cuenta', async () => {
+    const { store } = await restoreThen([{ records: [], hasMore: true }]);
+    expect((await rowOf(store)).action).toBeNull();
+  });
+
+  it('tras leer la cuenta completa, lo que no tiene vuelve a decir «Solo está en este teléfono.» y lo que tiene, «otra versión»', async () => {
+    const { store, engine, transport } = await restoreThen([]);
+    // La siguiente sincronización ya trae la cuenta completa, sin D1-0007.
+    transport.pull = async () =>
+      ({ status: 200, body: { epoch: 'copia-2', records: [], nextCursor: 3, hasMore: false, folioHighWater: 0 } });
+    await engine.sync();
+    expect(await rowOf(store)).toMatchObject({ datum: 'Solo está en este teléfono.', action: 'Borrar pedido D1-0007' });
+
+    const kept = await restoreThen([{ records: [order(2)], hasMore: false }]);
+    expect(await rowOf(kept.store)).toMatchObject({ action: 'Quitar la copia de pedido D1-0007' });
+  });
+
+  it('la lista que cruza un borrado del teléfono (P-13) lleva que falta leer la cuenta', async () => {
+    const { store } = await restoreThen([{ records: [], hasMore: false }]);
+    const carried = await recoveredMeta(store);
+    expect(carried[META.recovered]).toBeDefined();
+    expect(carried[META.restorePull]).toBe('1');
   });
 });
