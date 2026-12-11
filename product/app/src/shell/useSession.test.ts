@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   // The account service (#262): what signing in returns and what linking does. By default there is no network.
   signIn: async (_email: string, _password: string) => '',
   linkDevice: async (..._args: unknown[]): Promise<unknown> => { throw new Error('sin red'); },
+  /** What the server answers every push and pull with, when a test sets it (D-054). */
+  answer: null as null | { status: number; body: unknown },
+  DeviceRevokedError: class DeviceRevokedError extends Error {},
 }));
 
 vi.mock('react-native', () => ({
@@ -46,6 +49,7 @@ vi.mock('../sync/http-transport', () => ({
   UnlinkedTransport: class {},
 }));
 vi.mock('../sync/identity', () => ({
+  DeviceRevokedError: state.DeviceRevokedError,
   linkDevice: (...args: unknown[]) => state.linkDevice(...args),
   signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
 }));
@@ -115,10 +119,12 @@ async function mount(prepare?: (store: import('../../../shared/src/protocol/stor
   const server = { records: [] as RemoteRecord[], cursor: 0, pulls: 0 };
   state.transport = {
     async push() {
+      if (state.answer) return state.answer;
       return { status: 200, body: { epoch: '', results: [] } };
     },
     async pull() {
       server.pulls += 1;
+      if (state.answer) return state.answer;
       const records = server.records.splice(0);
       return { status: 200, body: { epoch: '', records, nextCursor: server.cursor, hasMore: false, folioHighWater: 0, capabilities: [ORDERS_CAPABILITY] } };
     },
@@ -175,6 +181,7 @@ fakeDocument.createTextNode = () => fakeNode(3);
 fakeDocument.createComment = () => fakeNode(8);
 
 beforeEach(() => {
+  state.answer = null;
   state.signIn = async () => '';
   state.linkDevice = async () => { throw new Error('sin red'); };
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: EVENING });
@@ -408,9 +415,23 @@ const BETY_DEVICE = '66666666-7777-4888-9999-000000000000';
  * unsent client waits aside with no e-mail, and Bety is inside with nothing of her own unsent (revisión nube 262b, M1).
  */
 async function parkedWithoutEmail(store: import('../../../shared/src/protocol/store').RecordStore) {
+  await parkedAnas(store);
+}
+
+/** The same, with what this version saves: Ana's e-mail, and a record a server restore took from her account (D-056). */
+async function parkedWithEmail(store: import('../../../shared/src/protocol/store').RecordStore) {
+  const { META } = await import('../../../shared/src/protocol/engine');
+  const { EMAIL_META } = await import('./accountLink');
+  await parkedAnas(store, {
+    [EMAIL_META]: 'ana.ficticia@ejemplo.com',
+    [META.recovered]: JSON.stringify([{ entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida ficticia', phone: '5550000001' } }]),
+  });
+}
+
+async function parkedAnas(store: import('../../../shared/src/protocol/store').RecordStore, saved: Record<string, string> = {}) {
   const { META, SyncEngine } = await import('../../../shared/src/protocol/engine');
   const { switchAccount, UID_META } = await import('./accountLink');
-  await store.setMeta({ deviceId: ANA_DEVICE, deviceCode: 'D7', [UID_META]: 'uid-ana', [META.epoch]: 'e1', installId: 'instalacion-ficticia' });
+  await store.setMeta({ deviceId: ANA_DEVICE, deviceCode: 'D7', [UID_META]: 'uid-ana', [META.epoch]: 'e1', installId: 'instalacion-ficticia', ...saved });
   const local = { push: async () => { throw new Error('sin red'); }, pull: async () => { throw new Error('sin red'); } };
   const engine = new SyncEngine(store, local as never, { deviceId: ANA_DEVICE, deviceCode: 'D7' }, () => 'op-clienta-ficticia');
   await engine.create('client', 'clienta-ficticia', { name: 'Clienta Ficticia' });
@@ -488,6 +509,96 @@ describe('#262 lo apartado de un teléfono vinculado antes de esta versión, sin
     // Its own device again, so the server takes what waits as Ana's. Without network nothing changes on the phone.
     expect(links).toHaveLength(1);
     expect(links[0]![2]).toMatchObject({ relinkDeviceId: ANA_DEVICE, installId: 'instalacion-ficticia' });
+    expect(probe.api!.parked).toHaveLength(1);
+    await settle();
+    await unmount();
+  });
+});
+
+describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la sesión montada', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('D-056: con Bety dentro no se ve nada de lo que la restauración le quitó a Ana; su fila solo dice cuánto', async () => {
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    expect(probe.api!.recovered).toEqual([]);
+    expect(probe.api!.parked[0]!.unsent).toBe('1 clienta y 1 cosa perdida al restaurar');
+    await settle();
+    await unmount();
+  });
+
+  it('D-054: si la cuenta de Bety sale del allowlist se borra lo suyo, y lo apartado de Ana se conserva', async () => {
+    state.answer = { status: 401, body: { error: 'device_revoked', revoked: 'account' } };
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+    await until(() => probe.api!.session?.linkedCode === null);
+    const { ACCOUNT_REMOVED, ACCOUNT_REMOVED_ASIDE } = await import('./useSession');
+    expect(probe.api!.message).toBe(`${ACCOUNT_REMOVED}${ACCOUNT_REMOVED_ASIDE}`);
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    await settle();
+    await unmount();
+  });
+
+  it('D-053 sigue: si se revoca el teléfono se borra todo, lo apartado incluido', async () => {
+    state.answer = { status: 401, body: { error: 'device_revoked' } };
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+    await until(() => probe.api!.session?.linkedCode === null);
+    expect(probe.api!.message).toBe('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+    expect(probe.api!.parked).toEqual([]);
+    await settle();
+    await unmount();
+  });
+
+  it('D-054: si el dispositivo apartado de Ana fue revocado, se borra lo apartado, entra con un dispositivo nuevo y se le dice', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      if ((args[2] as { relinkDeviceId?: string }).relinkDeviceId) throw new state.DeviceRevokedError('device_revoked');
+      return { deviceId: 'dev-ana-nuevo', deviceCode: 'D9', uid: 'uid-ana', credential: 'credencial-ana-nueva', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 };
+    };
+    state.signIn = async (email) => token('uid-ana', email);
+    let entered = false;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    expect(entered).toBe(true);
+    expect(links.map((args) => (args[2] as { relinkDeviceId?: string }).relinkDeviceId ?? null)).toEqual([ANA_DEVICE, null]);
+    const { ASIDE_REVOKED } = await import('./useSession');
+    expect(probe.api!.message).toBe(ASIDE_REVOKED);
+    await until(() => probe.api!.session?.linkedCode === 'D9');
+    expect(probe.api!.parked).toEqual([]);
+    expect(probe.api!.recovered).toEqual([]);
+    expect(probe.api!.pending).toBe(0);
+    await settle();
+    await unmount();
+  });
+
+  it('Q1: con el correo guardado y otra cuenta detrás, no dice «Ese correo» sino que la cuenta ya no es la misma', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      throw new Error('sin red');
+    };
+    state.signIn = async (email) => token('uid-ana-recreada', email);
+    await act(async () => {
+      await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    expect(links).toEqual([]);
+    expect(probe.api!.message).toBe('Esa cuenta ya no es la que dejó esto aquí. No se cambió nada.');
+    await act(async () => {
+      await probe.api!.discardParked('uid-ana', 'clave-ficticia');
+    });
+    expect(probe.api!.message).toBe('Esa cuenta ya no es la que dejó esto aquí. No se borró nada.');
     expect(probe.api!.parked).toHaveLength(1);
     await settle();
     await unmount();
