@@ -257,7 +257,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'OrdersScreen', action: '«Recuperar en una cotización» o «Descartar captura»', result: 'La captura recuperada o descartada tras «Sí, descartar»', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Revisar el aviso y «Quitar aviso»; «Borrar …» en su lugar solo si la cuenta nunca lo tuvo, no tiene otro aviso ni cambio por enviar, nada lo usa y no es Precios ni reglas', result: 'El aviso resuelto, o el registro borrado de este teléfono', place: 'dato' },
-        { screen: 'DeviceScreen', action: 'Leer en «Se perdió al restaurar tu cuenta» todo lo de cada registro para recapturarlo y, ya capturado, «Borrar …» su copia; si la cuenta tiene otra versión, compararla donde la fila dice y «Quitar la copia de …»', result: 'La copia borrada de este teléfono al salir de Tu cuenta', place: 'dato' },
+        { screen: 'DeviceScreen', action: 'Leer en «Se perdió al restaurar tu cuenta» lo que escribió de cada registro para recapturarlo y, ya capturado, «Borrar …» su copia; si la cuenta tiene otra versión, compararla donde la fila dice y «Quitar la copia de …»; sin acción hasta leer la cuenta tras restaurar', result: 'La copia borrada de este teléfono al salir de Tu cuenta', place: 'dato' },
         { screen: 'Shell', action: 'Abrir un pedido que ya no existe', result: 'El aviso y «Volver»', place: 'pantalla' },
       ],
       taps: { usual: 2, long: null, source: 'codigo' },

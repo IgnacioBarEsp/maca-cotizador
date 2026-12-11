@@ -254,10 +254,13 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                 <Body>{row.label}</Body>
                 {row.detail.map((line, index) => <Body key={`${index}:${line}`} muted>{line}</Body>)}
                 <Text style={type.small}>{row.datum}</Text>
-                <ActionRows>
-                  <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
-                    onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
-                </ActionRows>
+                {/* m3: no action until the account is read after the restore; the datum says how to read it. */}
+                {row.action !== null && (
+                  <ActionRows>
+                    <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
+                      onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
+                  </ActionRows>
+                )}
               </View>
             ))}
           </View>

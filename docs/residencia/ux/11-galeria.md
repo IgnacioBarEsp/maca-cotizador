@@ -70,6 +70,23 @@ Las elecciones de diseño ya no esperan a Ignacio. Ahora se ven y se cambian en 
 - **Elegida: B, por delegación** (agente en la nube, arreglo de la re-revisión de 262a). La razón de la ronda 1 sigue en pie: la florista lee mientras recaptura y no debe tocar una vez más por registro. Para la mayoría de registros perdidos, C no tiene con qué compararse, porque la cuenta no los tiene. Por eso se aplica solo a los ajustes, que siempre existen en la cuenta y tienen muchos campos.
 - **Pendiente.** Un pedido con receta larga hace una línea larga. A 320 px y al 200 % se debe ver en Edge si conviene el globo de A. Sin capturas ni crítica externa: aquí no hay navegador.
 
+**P-18 B · ronda 3, re-revisión 2 de 262a (11 de diciembre de 2026).** La estructura de B se conserva; se corrigen tres textos que no decían la verdad.
+- **El ajuste se nombra por lo que cambió (m1).** La fila de un ajuste se llama como el lugar donde se escribe lo distinto, y su dato manda ahí: «Precios y descuentos» para los precios; «Reglas de tus cotizaciones» para el anticipo y la vigencia; «Ajustes» si cambiaron los dos. Un precio que es promoción dice «(promoción)». Si lo distinto no se escribe en la app, la fila no tiene detalle y dice «Tu cuenta tiene otra versión; lo que cambió no se escribe en la app, así que no hay nada que corregir.», y la introducción no pide corregir.
+- **Más de lo que solo tiene la copia (m2).**
+  - Pago: su nota.
+  - Ramo: las opciones de cada línea de la receta, «(opciones: Tulipán; nota)», con las mismas palabras que la ficha del ramo.
+  - Cotización: su estado, su tamaño junto al ramo de origen y «Texto para la clienta: «…»».
+  - Pedido: la zona del envío, y «Recoge otra persona: …» o «Recoge …» en una recolección, en vez de «recibe».
+  - Ficha: por dónde la contacta.
+  - Lo que esta versión no deja escribir (presupuesto, minutos de preparación, medio de entrega, sinónimos, turnos y zonas) y lo que la app llena sola (fechas de cada paso, historial) no se muestra. Por eso los documentos ya no dicen «todo».
+- **Antes de leer la cuenta tras restaurar (m3).** Mientras ningún pull haya llegado a su última página después del cambio de copia, la fila de un registro que el teléfono no tiene dice «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción. La introducción dice «antes de volver a capturarlo, conéctate para revisar qué tiene tu cuenta», para no invitar a duplicar un pedido que la cuenta sí tiene.
+- **Variantes de la fila sin leer la cuenta.**
+  - A: sin acción, con el dato que dice cómo saberlo.
+  - B: «Quitar la copia de …», como si la cuenta lo tuviera.
+  - C: «Borrar …» con una advertencia.
+- **Elegida: A, por delegación** (agente en la nube, arreglo de la re-revisión 2 de 262a). B y C afirman algo que el teléfono todavía no sabe, y las dos borran la que puede ser la única copia. A no borra nada, dice qué hacer y desaparece sola con la siguiente sincronización completa. No ofrece un paso de más, porque «Guardar todo ahora» ya está en la misma pantalla.
+- **Pendiente.** Sin capturas ni crítica externa: aquí no hay navegador. En Edge se debe ver la fila sin acción a 360 × 800 y a 320 × 640 con el texto al 200 %.
+
 **[Local] Otras piezas visibles de #262, sin P-NN propio.** Son datos dentro de pantallas que ya tienen su fila; se resolvieron con un dato o un nombre (08, paso 0), sin variantes. En «Pagos por revisar» (P-01 F′), un pago rechazado muestra su fecha y su forma de pago. Si la fecha era futura, al revisarlo pide «Fecha en que se recibió». Una anulación rechazada dice «Esta anulación no se aplicó…» en vez de «No se sumó al pedido», y sigue con lo que de verdad quedó según el rechazo (re-revisión de 262a, N3): «el pago original sigue contando» solo si la cuenta lo tiene; «tu cuenta no tiene el pago que anulaba» o «tu cuenta no tiene ese pedido» si no; sin afirmar nada si el rechazo no lo dice. El aviso de Tu cuenta usa las mismas palabras. Un pago o un pedido igual a otro de la cuenta lleva un aviso que no bloquea. En Enviar (P-06), sin catálogo cargado, la cotización dice que los precios no se revisaron. En Tu cuenta, el aviso de un pedido y su «Deshacer» nombran el folio, y el de una anulación dice «Anulación de …».
 
 **P-12 A · revisión (#260).** Codex mostraba «Teléfono de quien recibe · 55 5000 0001» en una línea, que con letra grande se partía dentro del número. La A separa la etiqueta y deja el número en su línea, con espacios que no se parten. Sin teléfono o sin costo no queda etiqueta vacía, y un pedido de recolección o anonimizado no muestra el teléfono. Un número incompleto se muestra como se escribió, sin acciones, con las reglas de Clientas (#250).
