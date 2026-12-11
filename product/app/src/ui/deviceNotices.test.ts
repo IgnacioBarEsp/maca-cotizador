@@ -81,3 +81,14 @@ it('dirige los rechazos de pago a Pedidos sin pedir volver a guardar', () => {
   expect(missingPayment).toContain('Revísalo en Pedidos');
   expect(collision + gone + initialCollision + missingPayment).not.toContain('volver a guardar');
 });
+
+it('#262: un pago rechazado dice qué se intentó guardar: importe, fecha y forma de pago', () => {
+  const now = new Date('2026-12-10T18:00:00Z');
+  const payment = { amountCents: 35000, effectiveDate: '2026-12-08', method: 'efectivo', orderId: 'pedido-ficticio' };
+  const refused = (fields: typeof payment, reason: string) =>
+    failedChangeNotice({ localSeq: 9, op: { ...op, entity: 'payment', entityId: 'pago', kind: 'create', fields }, record: null, reason }, now);
+  expect(refused(payment, 'unknown_order')).toBe('Pago de $350.00, del 8 de diciembre, en efectivo. Este pago no se sumó. Revísalo en Pedidos.');
+  expect(refused({ ...payment, effectiveDate: '2026-12-24', method: 'transferencia' }, 'bad_fields:effectiveDate:futuro'))
+    .toBe('Pago de $350.00, del 24 de diciembre, en transferencia. Tu cuenta no acepta pagos con fecha futura. Corrige la fecha en Pedidos.');
+  expect(refused(payment, 'id_in_use')).toBe('Pago de $350.00, del 8 de diciembre, en efectivo. Este pago ya quedó anotado. Revísalo en Pedidos.');
+});

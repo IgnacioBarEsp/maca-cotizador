@@ -1,7 +1,7 @@
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { describeProblem } from '../catalog/repository';
-import { isRejectedOrder } from '../order/payments';
+import { futurePaymentDate, isRejectedOrder, paymentAttempt } from '../order/payments';
 
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
@@ -45,18 +45,32 @@ export function rejectedOrderReason(reason: string): string {
   return 'Este pedido no se pudo guardar en tu cuenta.';
 }
 
-export function failedChangeNotice(failed: FailedOp): string {
+/** «Pago de $350.00, del 8 de diciembre, en efectivo»: which payment, from what she tried to save (#262). */
+function paymentSubject(fields: Fields, now: Date): string {
+  const attempt = paymentAttempt(fields, now);
+  return attempt ? `Pago de ${attempt}` : 'Pago';
+}
+
+export function failedChangeNotice(failed: FailedOp, now = new Date()): string {
   const { op, reason, record } = failed;
   if (isRejectedOrder(failed)) {
     const description = typeof op.fields.description === 'string' && op.fields.description ? ` «${op.fields.description}»` : '';
     return `Pedido${description}. ${rejectedOrderReason(reason)} ${op.initialPayment ? 'El pedido y su pago siguen' : 'El pedido sigue'} en este teléfono.`;
   }
+  const payment = op.entity === 'payment' ? op.fields : op.initialPayment?.fields;
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
-    return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
+    return `${paymentSubject(payment!, now)}. Este pago ya quedó anotado. Revísalo en Pedidos.`;
   }
   if ((op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order'))
     || (op.initialPayment && reason === 'missing_order_payment')) {
-    return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
+    return `${paymentSubject(payment!, now)}. Este pago no se sumó. Revísalo en Pedidos.`;
+  }
+  // #262 (M2): any other refused payment waits in Pedidos, with what she tried to save.
+  if (op.entity === 'payment') {
+    const why = futurePaymentDate(op.fields, now) || reason === 'bad_fields:effectiveDate:futuro'
+      ? 'Tu cuenta no acepta pagos con fecha futura. Corrige la fecha en Pedidos.'
+      : 'Este pago no se sumó. Revísalo en Pedidos.';
+    return `${paymentSubject(op.fields, now)}. ${why}`;
   }
   const name = subject(op.entity, op.fields, record?.fields);
   const [, field, detail] = reason.split(':');
