@@ -41,4 +41,14 @@ describe('tope de los títulos de pantalla (#256, r2-1)', () => {
       && /\btype\.display\b/.test(readFileSync(file, 'utf8'))).map((file) => file.slice(root.length + 1));
     expect(uncapped).toEqual([]);
   });
+
+  it('cada título con filtro (Agenda, Cotizaciones) lleva su tope (#256, r3)', () => {
+    const root = join(__dirname, '..');
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => statSync(join(dir, name)).isDirectory()
+      ? files(join(dir, name)) : /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name) ? [join(dir, name)] : []);
+    const uses = files(root).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/<TitleFilter\b[\s\S]*?\/>/g)]
+      .map((match) => ({ file: file.slice(root.length + 1), capped: /\btitleMaxScale=\{/.test(match[0]) })));
+    expect(uses.length).toBeGreaterThanOrEqual(2);
+    expect(uses.filter((use) => !use.capped)).toEqual([]);
+  });
 });

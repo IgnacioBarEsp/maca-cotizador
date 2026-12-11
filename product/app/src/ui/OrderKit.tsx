@@ -231,7 +231,7 @@ export function OrderPaymentMethods({ value, onChange, onClose, disabled }: {
 export function TitleFilter<T extends string>({ label, accessibilityLabel, groupLabel, open, onToggle, options, value, names, onSelect, titleStyle, titleMaxScale, iconSize = 18 }: {
   label: string; accessibilityLabel: string; groupLabel: string; open: boolean; onToggle: () => void;
   options: readonly T[]; value: T; names: Record<T, string>; onSelect: (option: T) => void;
-  titleStyle: TextStyle; titleMaxScale?: number; iconSize?: number;
+  titleStyle: TextStyle; titleMaxScale: number; iconSize?: number;
 }) {
   const trigger = useRef<View | null>(null);
   const items = useRef<(View | null)[]>([]);

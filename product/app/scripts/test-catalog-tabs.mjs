@@ -401,8 +401,8 @@ try {
         await page.waitForTimeout(200);
         await page.screenshot({ path: join(captureDir, `catalogo-200-${viewport.width}.png`) });
       }
-      // The title grows at most to 1.5× (42 px), so it stays on one line beside «+» even at 320 px (#190).
-      assert.equal(await title.evaluate((node) => getComputedStyle(node).fontSize), '42px');
+      // The title grows at most to 1.3× (36.4 px), so it stays on one line beside «+» even at 320 px (#190, #256).
+      assert.equal(await title.evaluate((node) => getComputedStyle(node).fontSize), '36.4px');
       assert(titleBox.height <= 50, `«Catálogo» debe quedar en una línea: ${titleBox.height}px`);
       assert.deepEqual(await brokenWords(page, '[role="heading"]'), []);
       assert.equal(await tab(label).getByText(label, { exact: true }).evaluate((node) => getComputedStyle(node).fontSize), '28px');

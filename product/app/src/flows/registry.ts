@@ -228,7 +228,7 @@ export const FLOWS: FlowRegistry = {
       id: 'F-14', name: 'Fechas especiales', tab: 'ajustes',
       trigger: 'Ajustes: «Fechas especiales», la última fila, y «Agregar fecha»; el recordatorio abre Precios con la promoción preparada',
       steps: [
-        { screen: 'AjustesScreen', action: '«Agregar fecha», nombre y día en la hoja corta, y «Guardar fecha»', result: 'La fecha en la lista, con su interruptor', place: 'dato' },
+        { screen: 'AjustesScreen', action: '«Agregar fecha», nombre y día en la hoja corta, y «Guardar fecha»', result: 'La fecha en la lista, con su interruptor', place: 'hoja' },
         { screen: 'SettingsScreen', action: 'La promoción preparada por el recordatorio', result: 'Los precios de la fecha', place: 'pantalla' },
       ],
       taps: { usual: 4, long: null, source: 'codigo' },
@@ -254,12 +254,12 @@ export const FLOWS: FlowRegistry = {
       trigger: 'Un pedido que el servidor rechazó, un aviso de Tu cuenta o un pedido que ya no existe',
       steps: [
         { screen: 'OrdersScreen', action: '«Recuperar en una cotización» o «Descartar captura»', result: 'La captura recuperada o descartada tras «Sí, descartar»', place: 'dato' },
-        { screen: 'DeviceScreen', action: 'Revisar el aviso; «Quitar aviso», o «Borrar …» si nunca llegó a la cuenta', result: 'El aviso resuelto', place: 'dato' },
+        { screen: 'DeviceScreen', action: 'Revisar el aviso y «Quitar aviso»; «Borrar …» en su lugar solo si la cuenta nunca lo tuvo, no tiene otro aviso ni cambio por enviar, nada lo usa y no es Precios ni reglas', result: 'El aviso resuelto, o el registro borrado de este teléfono', place: 'dato' },
         { screen: 'Shell', action: 'Abrir un pedido que ya no existe', result: 'El aviso y «Volver»', place: 'pantalla' },
       ],
       taps: { usual: 2, long: null, source: 'codigo' },
       remember: 'Lo capturado que no se guardó',
-      exit: '«Volver»; «Quitar aviso» y «Borrar …» ofrecen «Deshacer» y se escriben al salir de Tu cuenta',
+      exit: '«Volver»; «Quitar aviso» y «Borrar …» ofrecen «Deshacer» y se aplican al salir de Tu cuenta',
       endState: 'Nada queda a medias',
     },
     {
