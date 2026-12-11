@@ -14,10 +14,10 @@ El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de dicie
 | 17 a 24 nov | Base de la app, catálogo y recetas, importación de la lista de insumos y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
 | 26 nov | Dirección B, catálogo con fotos y receta con − y + | #110, #42 |
 | 27 nov a 1 dic | Cotizar desde un ramo con precio final, cliente, compartir e historial. Preparar entorno de prueba, catálogo ficticio y prueba con dos dispositivos con el Galaxy S21 | #112, #45 a #47, #50, #51, #53, #54, #91 |
-| 2 o 3 dic | Sesión con MACA para medir los mismos cinco encargos con dos métodos. Si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
+| 2 o 3 dic | Sesión con MACA para medir los mismos cinco encargos con dos métodos. Si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre. No se realizó: la sustituyeron D-049 y D-050, y D-052 canceló el cronometraje | #35, #23, #37, #34 |
 | 3 a 8 dic | Piloto de Pedidos, pagos, comprobante, agenda Hoy y Mañana y avisos locales | #123, #56 a #60, #93 a #96 |
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
-| 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
+| 11 a 18 dic | Piloto, manuales, capacitación con la prueba de tareas reales, reporte final y entrega; la medición posterior se canceló el 11 de diciembre (D-052) | #63, #66, #68 a #72 |
 
 - #112 tiene un recorrido local comprobado, un Worker desplegado en pruebas y un APK x86_64 que arrancó en el emulador. La API ya verificó la sincronización con dos cuentas ficticias y la CPU del Worker. Antes de la sesión queda completar el recorrido autenticado en navegador y Galaxy S21 y preparar los datos ficticios del guion. [E-015](../evidence/E-015-build-quoter.md).
 - Por presupuesto, ramo especial e imagen de referencia quedan en el siguiente incremento del cotizador (#48, #49, #92). [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md).
@@ -29,7 +29,7 @@ El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de dicie
 
 Ignacio recaba primero por formulario y videollamada las decisiones reversibles de Pedidos que dependen de MACA. [D-049](../03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026).
 
-1. **Prueba de usabilidad** en la app (#35, #34). Cronometrar cinco cotizaciones desde un ramo con la hoja y repetir esos encargos con la app (#23). Después revisar los valores precargados de la [guía 02](<02 PREGUNTAS PARA MACA.md#revisar-lo-precargado>). MACA también:
+1. **Prueba de usabilidad** en la app (#35, #34). Se planeaba cronometrar cinco cotizaciones desde un ramo con la hoja y repetir esos encargos con la app (#23); el cronometraje se canceló el 11 de diciembre de 2026 ([D-052](../03-decisions.md#cierre-sin-cronometraje-11-de-diciembre-de-2026)). Después revisar los valores precargados de la [guía 02](<02 PREGUNTAS PARA MACA.md#revisar-lo-precargado>). MACA también:
    - confirma la retención (D-039);
    - decide la cuenta Apple;
    - hace la sesión de cuentas;

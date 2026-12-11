@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "close-thesis-without-timing",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación (#266): la tesis se cierra sin cronometraje (D-052) y agrega agradecimientos. Las dos revisiones (E-062) quedan con 0 Majors abiertos. Las tres marcas «[pendiente: …]», el motivo de la cancelación y la lectura final de los agradecimientos son de Ignacio y de MACA: un no objetivo explícito, no deuda técnica."
+}

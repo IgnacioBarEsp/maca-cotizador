@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 11 de diciembre de 2026: la tesis se cierra sin cronometraje
+
+- **Sin cronometraje (#266).** Ignacio canceló el cronometraje con las floristas ([D-052](../03-decisions.md#cierre-sin-cronometraje-11-de-diciembre-de-2026)). La línea base es la respuesta de una florista: dos cotizaciones con su hoja, de 60 y 87 segundos. La hipótesis queda sin contrastar, y la tesis no afirma que la app ahorre tiempo. El [capítulo VI](../tesis/capitulo-6-resultados.md) distingue el tiempo de cotizar, que es corto, del tiempo de respuesta, que según la florista va de 30 minutos a una hora y media porque posponen la cotización. La capacitación y la prueba de uso siguen pendientes. Los agradecimientos nombran a las dos floristas y al asesor interno. Revisión en [E-062](../evidence/E-062-thesis-without-timing.md).
+
 ## 11 de diciembre de 2026: la tesis deja de contradecirse
 
 - **Corte adversarial (#258).** El objetivo 6 queda «Parcial», porque faltan los avisos de las demás reglas de compra y la agenda de la semana. El [capítulo V](../tesis/capitulo-5-desarrollo.md) coincide con el VI en respaldo y retención, y suma los rediseños del 10 de diciembre y el sitio público. El objetivo 7 también queda «Parcial»: faltan dos recorridos manuales sin conexión y entre equipos. Las [conclusiones](../tesis/conclusiones.md) responden las preguntas de investigación. Siguen las 19 marcas de lo que falta medir o entregar. Las dos revisiones están en [E-061](../evidence/E-061-thesis-final-cut-review.md).
