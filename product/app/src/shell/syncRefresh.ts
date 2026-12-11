@@ -31,13 +31,20 @@ export function syncChangedView({ report, shown, ordersBefore, ordersAfter, phot
     || shown.pending !== report.pending;
 }
 
+/** The shop day and the time (ms) of the last order reminder plan. */
+export interface ReminderPlan {
+  day: string;
+  at: number;
+}
+
 /**
- * Whether the order reminders must be planned again although the poll brought nothing new: they cover today and
- * tomorrow in the shop's time zone, so after midnight the orders of the new tomorrow need their notice (#233).
- * `plannedDay` is the shop day of the last plan, null before the first.
+ * Whether the order reminders must be planned again although the poll brought nothing new (#233). They cover today
+ * and tomorrow in the shop's time zone, so after midnight the orders of the new tomorrow need their notice; and a plan
+ * leaves out the notices whose time had passed, so when the clock goes back those notices are due again. `plan` is
+ * the last plan, null before the first or after one that failed.
  */
-export function reminderDayChanged(plannedDay: string | null, now: Date): boolean {
-  return plannedDay !== localDate(now);
+export function remindersNeedReplan(plan: ReminderPlan | null, now: Date): boolean {
+  return plan === null || plan.day !== localDate(now) || now.getTime() < plan.at;
 }
 
 /**

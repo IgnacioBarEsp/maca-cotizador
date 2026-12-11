@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { getManifest } from 'workbox-build';
-import { exportedFonts, fontsMissingFromPrecache, pathsServedWithRedirect } from './precache-fonts.mjs';
+import { exportedFiles, exportedFonts, fontsMissingFromPrecache, pathsServedWithRedirect } from './precache-fonts.mjs';
 
 const dist = mkdtempSync(join(tmpdir(), 'maca-fuentes-'));
 after(() => rmSync(dist, { recursive: true, force: true }));
@@ -43,6 +43,21 @@ describe('rutas que Cloudflare redirige (#231, #233)', () => {
       '_expo/static/js/web/index-0a1b.js',
       'index.html',
     ]), ['assets/node_modules/@expo-google-fonts/x/X.def.ttf']);
+  });
+
+  it('revisa todo dist, también lo que no entra en la copia sin conexión', async () => {
+    const other = mkdtempSync(join(tmpdir(), 'maca-dist-'));
+    try {
+      mkdirSync(join(other, 'assets/node_modules/@react-navigation/elements'), { recursive: true });
+      writeFileSync(join(other, 'index.html'), 'x');
+      writeFileSync(join(other, 'assets/node_modules/@react-navigation/elements/back-icon.svg'), 'x');
+      const { manifestEntries } = await getManifest({ globDirectory: other, globPatterns: ['**/*.{html,png}'] });
+      // The offline copy alone misses it; walking every exported file finds it.
+      assert.deepEqual(pathsServedWithRedirect(manifestEntries.map((entry) => entry.url)), []);
+      assert.deepEqual(pathsServedWithRedirect(exportedFiles(other)), ['assets/node_modules/@react-navigation/elements/back-icon.svg']);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 
   it('es conservadora: señala cualquier carácter fuera de letras, dígitos y . _ ~ / -', () => {

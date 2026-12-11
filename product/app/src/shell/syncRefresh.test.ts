@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SyncReport } from '../../../shared/src/protocol/engine';
-import { createLastPullStore, reminderDayChanged, syncChangedView, type SyncPass } from './syncRefresh';
+import { createLastPullStore, remindersNeedReplan, syncChangedView, type SyncPass } from './syncRefresh';
 
 const quiet: SyncReport = { state: 'synced', pushed: 0, conflicts: 0, gone: 0, failed: 0, pulled: 0, pending: 0, epochChanged: false };
 const pass = (report: Partial<SyncReport> = {}, rest: Partial<Omit<SyncPass, 'report'>> = {}): SyncPass => ({
@@ -128,11 +128,18 @@ describe('con el motor real y un servidor ficticio', async () => {
   });
 });
 
-describe('día de los recordatorios', () => {
-  it('pide replanear solo cuando cambia el día de la tienda o nunca se planeó', () => {
-    // 23:59 and 00:01 in the shop (UTC-6).
-    expect(reminderDayChanged('2026-12-11', new Date('2026-12-12T05:59:00Z'))).toBe(false);
-    expect(reminderDayChanged('2026-12-11', new Date('2026-12-12T06:01:00Z'))).toBe(true);
-    expect(reminderDayChanged(null, new Date('2026-12-12T05:59:00Z'))).toBe(true);
+describe('cuándo replanear los recordatorios', () => {
+  // Planned at 20:00 on 11 Dec in the shop (UTC-6).
+  const plan = { day: '2026-12-11', at: Date.parse('2026-12-12T02:00:00Z') };
+
+  it('replanea cuando cambia el día de la tienda o nunca se planeó', () => {
+    expect(remindersNeedReplan(plan, new Date('2026-12-12T05:59:00Z'))).toBe(false);
+    expect(remindersNeedReplan(plan, new Date('2026-12-12T06:01:00Z'))).toBe(true);
+    expect(remindersNeedReplan(null, new Date('2026-12-12T05:59:00Z'))).toBe(true);
+  });
+
+  it('replanea cuando el reloj vuelve a una hora anterior a la del último plan, el mismo día', () => {
+    expect(remindersNeedReplan(plan, new Date('2026-12-12T01:59:00Z'))).toBe(true);
+    expect(remindersNeedReplan(plan, new Date('2026-12-12T02:00:00Z'))).toBe(false);
   });
 });

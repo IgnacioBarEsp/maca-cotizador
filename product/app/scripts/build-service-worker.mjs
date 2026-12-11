@@ -1,7 +1,7 @@
 // Generates dist/sw.js after `expo export --platform web`. It precaches the app shell so the web app
 // opens without a connection (D-021). API and image requests are never cached: the outbox handles them.
 import { generateSW, getManifest } from 'workbox-build';
-import { exportedFonts, fontsMissingFromPrecache, pathsServedWithRedirect } from './precache-fonts.mjs';
+import { exportedFiles, exportedFonts, fontsMissingFromPrecache, pathsServedWithRedirect } from './precache-fonts.mjs';
 
 const shell = {
   globDirectory: 'dist',
@@ -16,7 +16,8 @@ if (missing.length > 0) {
   console.error(`Fuentes que no quedarían en la copia sin conexión:\n${missing.join('\n')}`);
   process.exit(1);
 }
-const redirected = pathsServedWithRedirect([...exportedFonts(shell.globDirectory), ...manifestEntries.map((entry) => entry.url)]);
+// Every file the server hands out counts, not only those in the offline copy (pictures, maps, anything Expo adds).
+const redirected = pathsServedWithRedirect([...exportedFiles(shell.globDirectory), ...manifestEntries.map((entry) => entry.url)]);
 if (redirected.length > 0) {
   console.error(`Rutas que Cloudflare respondería con una redirección (307) en vez del archivo:\n${[...new Set(redirected)].join('\n')}`);
   process.exit(1);

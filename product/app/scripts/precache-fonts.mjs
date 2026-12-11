@@ -5,18 +5,23 @@ import { join, relative, sep } from 'node:path';
 
 const FONT = /\.(?:woff2?|ttf|otf)$/i;
 
-/** Every font file in the export, as a path relative to `dir` with forward slashes. */
-export function exportedFonts(dir) {
+/** Every file in the export, as a path relative to `dir` with forward slashes. */
+export function exportedFiles(dir) {
   const found = [];
   const walk = (current) => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const path = join(current, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (FONT.test(entry.name)) found.push(relative(dir, path).split(sep).join('/'));
+      else found.push(relative(dir, path).split(sep).join('/'));
     }
   };
   walk(dir);
   return found.sort();
+}
+
+/** Every font file in the export, as a path relative to `dir` with forward slashes. */
+export function exportedFonts(dir) {
+  return exportedFiles(dir).filter((path) => FONT.test(path));
 }
 
 /** The exported fonts that are not in the precache manifest. */

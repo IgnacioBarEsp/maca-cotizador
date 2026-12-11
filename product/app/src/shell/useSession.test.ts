@@ -85,6 +85,18 @@ async function mount() {
   const store = await IndexedDbRecordStore.open('sesion-ficticia', new IDBFactory());
   await store.setMeta({ deviceId: 'dev-ficticio', deviceCode: 'D3', [META.ordersCapability]: ORDERS_CAPABILITY });
   const listRecords = vi.spyOn(store, 'listRecords');
+  // Only the hook's read of the session data asks for this key, so a test can make that read fail or wait.
+  const reads = { onRead: null as null | (() => Promise<void>), count: 0 };
+  const getMeta = store.getMeta.bind(store);
+  vi.spyOn(store, 'getMeta').mockImplementation(async (key: string) => {
+    if (key === 'storeSalesOpen') {
+      reads.count += 1;
+      const onRead = reads.onRead;
+      reads.onRead = null;
+      if (onRead) await onRead();
+    }
+    return getMeta(key);
+  });
   state.store = store;
   const server = { records: [] as RemoteRecord[], cursor: 0, pulls: 0 };
   state.transport = {
@@ -126,7 +138,7 @@ async function mount() {
     });
     await until(() => server.pulls > pulls);
   };
-  return { probe, server, listRecords, until, poll, unmount: () => React.act(async () => root.unmount()) };
+  return { probe, server, listRecords, reads, act: React.act, until, poll, unmount: () => React.act(async () => root.unmount()) };
 }
 
 // The smallest DOM react-dom needs to mount a component that draws nothing.
@@ -198,6 +210,81 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     await poll();
     await until(() => state.scheduled.length === 1);
     expect(state.scheduled[0]!.orderIds).toEqual(['pedido-pasado-manana']);
+    await unmount();
+  });
+
+  it('una lectura que falla se repite en el siguiente sondeo, aunque no traiga novedades', async () => {
+    const { probe, server, reads, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+
+    // The order arrives, but reading it for the screens fails once.
+    reads.onRead = async () => {
+      throw new Error('lectura ficticia fallida');
+    };
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    expect(probe.api!.orderData?.orders.length).toBe(1);
+    expect(probe.api!.message).toBe('No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
+
+    // The next poll brings nothing new, and still reads again and shows the order.
+    await poll();
+    expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
+    expect(probe.api!.message).toBe('');
+    await unmount();
+  });
+
+  it('una lectura anterior que termina tarde no borra de la vista un pedido recién llegado', async () => {
+    const { probe, server, reads, act, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+
+    // A save starts a read that is held after it has the records (one order).
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = reads.count;
+    reads.onRead = () => held;
+    let saved: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      saved = probe.api!.change(async () => {});
+    });
+    await until(() => reads.count > started);
+
+    // Meanwhile a poll brings a second order and shows it.
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    await until(() => probe.api!.orderData?.orders.length === 2);
+
+    // The older read ends last and must not take the new order off the screen.
+    release();
+    await act(async () => {
+      await saved;
+    });
+    await until(() => true);
+    expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
+    await unmount();
+  });
+
+  it('si el reloj vuelve atrás el mismo día, se replanea el aviso que ya había pasado', async () => {
+    // 10:00 on 11 Dec in the shop: the notice of an order due today at the default shift (08:30) has passed.
+    vi.setSystemTime(new Date('2026-12-11T16:00:00.000Z'));
+    const { probe, server, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-de-hoy', '2026-12-11', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.reminderStatus === 'ready');
+    expect(state.scheduled).toEqual([]);
+
+    // The phone's clock is corrected back to 08:00 the same day: the 08:30 notice is due again.
+    vi.setSystemTime(new Date('2026-12-11T14:00:00.000Z'));
+    await poll();
+    await until(() => state.scheduled.length === 1);
+    expect(state.scheduled[0]!.orderIds).toEqual(['pedido-de-hoy']);
     await unmount();
   });
 });

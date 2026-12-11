@@ -14,7 +14,7 @@ La prueba de punta a punta de QA (`product/app/scripts/test-qa-e2e.mjs`, rama `n
 ## Cambio en `nube/233-web-ligera`
 
 - La web usa seis WOFF2 propias en `assets/fonts/web/` (commit `fb10997`). Se exportan en `dist/assets/assets/fonts/web/…`, sin `@` ni `node_modules`, y `sw.js` precarga las seis (14 archivos).
-- `scripts/build-service-worker.mjs` falla si una fuente exportada no queda precargada (desde `fb10997`) y, ahora, si una ruta exportada o precargada tiene un carácter fuera de letras ASCII, dígitos y `. _ ~ / -`, porque Cloudflare podría responderla con 307. Pruebas en `scripts/precache-fonts.test.mjs`.
+- `scripts/build-service-worker.mjs` falla si una fuente exportada no queda precargada (desde `fb10997`) y, ahora, si la ruta de cualquier archivo de `dist` (precargado o no) o del manifiesto tiene un carácter fuera de letras ASCII, dígitos y `. _ ~ / -`, porque Cloudflare podría responderla con 307. Con un `icono@2x.svg` puesto a mano fuera de la copia sin conexión, el build falla y lo nombra. Pruebas en `scripts/precache-fonts.test.mjs`.
 
 ## Comprobaciones
 
@@ -22,7 +22,7 @@ La prueba de punta a punta de QA (`product/app/scripts/test-qa-e2e.mjs`, rama `n
 |---|---|
 | Parte HTTP de `test-qa-e2e.mjs` contra `wrangler dev` con la exportación de la rama, tal como está en `nube/231-e2e-qa` | FAIL 1 de 7: «el paquete no trae LibreCaslonText_400Regular», porque la prueba solo busca `.ttf` |
 | La misma prueba buscando `.ttf` o `.woff2` | PASS 7 de 7: las fuentes responden 200 y `sw.js` las incluye |
-| `npm test` (Vitest + `node --test`), tras fusionar `main` en `34edca9` | PASS: 64 archivos y 726 pruebas; 14 de `node --test` |
+| `npm test` (Vitest + `node --test`), tras fusionar `main` en `34edca9` y la revisión de Codex | PASS: 64 archivos y 730 pruebas; 15 de `node --test` |
 | `npx tsc --noEmit` | PASS |
 | Parte con navegador (fuentes cargadas y sin conexión) | SKIP: este entorno no tiene navegador; la corre Orquestador en Edge |
 

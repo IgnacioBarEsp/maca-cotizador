@@ -10,6 +10,7 @@
 - [x] 1.6 Prueba con `useSession` montado (`b5908c3`).
 - [x] 1.7 Fallar el build si una ruta exportada o precargada recibiría 307 en Cloudflare (`1dc46af`).
 - [x] 1.8 Línea base, diseño, deltas de `product-experience` y `product-orders`, y [E-065](../../../docs/residencia/evidence/E-065-web-fonts-qa.md).
+- [x] 1.9 Revisión de Codex (11 dic): solo se publica la lectura más nueva y una lectura fallida se repite; replaneo cuando el reloj retrocede el mismo día; la guarda de rutas recorre todo `dist`. Tres pruebas con `useSession` montado que fallan sin el arreglo.
 
 ## 2. Evidencia
 

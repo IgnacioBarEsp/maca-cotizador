@@ -28,7 +28,7 @@ import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, reque
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 import { localDate } from '../../../shared/src/domain/quote';
-import { createLastPullStore, reminderDayChanged, syncChangedView } from './syncRefresh';
+import { createLastPullStore, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -42,6 +42,7 @@ const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
 const CHANGE_DEBOUNCE_MS = 400;
+const REFRESH_FAILED = 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.';
 
 export interface Session {
   /** Identity of these local data. A lock or credential renewal keeps the same scope. */
@@ -113,8 +114,14 @@ export function useSession() {
   const [busy, setBusy] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
-  // Shop day of the last order reminder plan: a quiet poll plans again when the day changes (#233).
-  const reminderDay = useRef<string | null>(null);
+  // Shop day and time of the last order reminder plan: a quiet poll plans again when the day changes or the clock
+  // goes back (#233).
+  const reminderPlan = useRef<ReminderPlan | null>(null);
+  // Each read of the session data gets a ticket; only the newest one is published, so a slow older read can't hide
+  // a newer order. `refreshPending` stays set until a read is published, so a failed read is retried (#233).
+  const refreshTicket = useRef(0);
+  const refreshPending = useRef(false);
+  const refreshFailedShown = useRef(false);
   const specialDateReminderVersion = useRef(0);
   const requestReminderPermission = useRef(false);
   const requestSpecialDatePermission = useRef(false);
@@ -158,20 +165,27 @@ export function useSession() {
       const presented = book ? planReminders(book.orders, book.shifts, now, true) : [];
       const status = await updateReminders(enabled, future, request, presented);
       if (sessionRef.current === current && reminderVersion.current === version) {
-        // A failed plan leaves the day unset, so the next poll tries again.
-        reminderDay.current = status === 'error' ? null : localDate(now);
+        // A failed plan leaves the plan unset, so the next poll tries again.
+        reminderPlan.current = status === 'error' ? null : { day: localDate(now), at: now.getTime() };
         setReminderStatus(status);
       }
     } catch {
-      if (sessionRef.current === current && reminderVersion.current === version) setReminderStatus('error');
+      if (sessionRef.current === current && reminderVersion.current === version) {
+        reminderPlan.current = null;
+        setReminderStatus('error');
+      }
     }
   }, []);
 
   const refresh = useCallback(async (current: Session) => {
+    const ticket = ++refreshTicket.current;
+    refreshPending.current = true;
     const loaded = await readSessionSnapshot(current);
-    if (sessionRef.current !== current) return;
+    // A newer read is on its way, or the session changed: this one is already out of date.
+    if (sessionRef.current !== current || refreshTicket.current !== ticket) return;
     setSnapshot(loaded);
     lastPull.set(loaded.lastPullAt);
+    refreshPending.current = false;
   }, [lastPull]);
 
   const adopt = useCallback(
@@ -183,8 +197,10 @@ export function useSession() {
       const loaded = await readSessionSnapshot(next);
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
-      // The first sync of a new identity always redraws.
+      // The first sync of a new identity always redraws, and no older read may replace this one.
       shownReport.current = null;
+      refreshTicket.current += 1;
+      refreshPending.current = false;
       // Publish the new identity and its data together, including when the store object stays the same.
       setSnapshot(loaded);
       lastPull.set(loaded.lastPullAt);
@@ -346,7 +362,13 @@ export function useSession() {
         }
         setMessage(floristError(result.error));
       } else if (!result.refreshed) {
-        setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
+        refreshFailedShown.current = true;
+        setMessage((message) => message || REFRESH_FAILED);
+      } else if (refreshFailedShown.current && !refreshPending.current) {
+        // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
+        // still doesn't redraw.
+        refreshFailedShown.current = false;
+        setMessage((message) => (message === REFRESH_FAILED ? '' : message));
       }
       return result.ok;
     },
@@ -370,13 +392,14 @@ export function useSession() {
         const ordersAfter = await current.engine.ordersEnabled();
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
-        if (!syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
+        // A read that failed or was overtaken still owes the screens their data, so that pass is never quiet.
+        if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
           // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are
-          // planned again once the shop day changes, because they cover today and tomorrow.
+          // planned again once the shop day changes or the clock goes back, because they cover today and tomorrow.
           const lastPullAt = await current.store.getMeta(META.lastPullAt);
           if (sessionRef.current !== current) return;
           lastPull.set(lastPullAt);
-          if (result.state === 'synced' && reminderDayChanged(reminderDay.current, new Date())) void refreshReminders(current);
+          if (result.state === 'synced' && remindersNeedReplan(reminderPlan.current, new Date())) void refreshReminders(current);
           quiet = true;
           return;
         }
