@@ -8,8 +8,8 @@ Solo estudio, sin código de la app. Base: `main` en 715a1b0 y el borrador del m
 
 | Qué | Dónde |
 |---|---|
-| Fila «Tu cuenta y este teléfono», que abre `DeviceScreen` | `product/app/src/ui/settingsRows.ts:49`, `AjustesScreen.tsx:61` y `:256` |
-| Entrar con correo y contraseña (vincular este teléfono) | `DeviceScreen.tsx:51-56`, `shell/useSession.ts:433` (`link`) |
+| Fila «Tu cuenta y este teléfono», que abre `DeviceScreen` | `product/app/src/ui/settingsRows.ts:48`, `AjustesScreen.tsx:61` y `:256` |
+| Entrar con correo y contraseña (vincular este teléfono) | `DeviceScreen.tsx:53-56`, `shell/useSession.ts:433` (`link`) |
 | Aviso de que sin cuenta todo se queda en el teléfono y se reemplaza al entrar | `DeviceScreen.tsx:49` |
 | «Guardar todo ahora», cambios por enviar y estado de guardado | `DeviceScreen.tsx:58-65`, nombres de estado en `:13-20` |
 | Avisos «Cambios que no se pudieron guardar» y «Cambios al mismo tiempo», en la misma pantalla que la cuenta | `DeviceScreen.tsx:69-106` |
@@ -21,7 +21,7 @@ Solo estudio, sin código de la app. Base: `main` en 715a1b0 y el borrador del m
 
 | Qué | Dónde |
 |---|---|
-| Pantalla «Ayuda» con regreso a Ajustes | `ui/HelpScreen.tsx:44-46`, fila en `settingsRows.ts:50` |
+| Pantalla «Ayuda» con regreso a Ajustes | `ui/HelpScreen.tsx:44-46`, fila en `settingsRows.ts:49` |
 | Diagnóstico: código del teléfono, almacén, funciona sin internet, versión y plataforma | `HelpScreen.tsx:48-51` |
 | «Revisar que todo guarde bien» sobre un almacén temporal, con estados de ejecución y error | `HelpScreen.tsx:20-40` y `:52-57` |
 | Versión visible amarrada a `app.json` y `package.json` por prueba | `HelpScreen.tsx:51`, `ui/appVersion.test.ts` |
@@ -31,7 +31,7 @@ Solo estudio, sin código de la app. Base: `main` en 715a1b0 y el borrador del m
 
 ### #174
 
-1. **Separar destinos.** Una sola fila y una sola pantalla mezclan acceso, guardado y avisos. Faltan las filas «Cuenta» y «Guardado y avisos» y sus rutas (`settingsRows.ts:43-51` solo tiene `cuenta`).
+1. **Separar destinos.** Una sola fila y una sola pantalla mezclan acceso, guardado y avisos. Faltan las filas «Cuenta» y «Guardado y avisos» y sus rutas (`settingsRows.ts:43-50` solo tiene `cuenta`).
 2. **Cerrar sesión en este teléfono.** `SessionApi` no expone nada para salir (`useSession.ts:575-596`). El servidor ya revoca (`auth.ts:169`), pero la app nunca lo llama. Falta también la salida protegida: contar cambios sin enviar, ir a Guardado o cancelar.
 3. **Cambiar contraseña.** No hay nada en la app ni en el servidor.
 4. **Mostrar el correo con sesión.** Con sesión solo dice «Entraste con tu cuenta» (`DeviceScreen.tsx:47`).
