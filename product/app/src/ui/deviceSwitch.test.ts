@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { maskEmail, switchWarning } from '../shell/accountLink';
-import { SWITCH_COPY } from './switchCopy';
+import { maskEmail, onlyLost, switchWarning } from '../shell/accountLink';
+import { parkedWords, SWITCH_COPY } from './switchCopy';
 
 const screen = readFileSync(join(__dirname, 'DeviceScreen.tsx'), 'utf8');
 const session = readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8');
@@ -71,7 +71,7 @@ describe('#262 (Orquestador): a decision the screen did not ask for', () => {
 
 describe('#262 (Codex): erasing parked work', () => {
   it('asks for the owner\'s password first, and the window shows «Conservar» first', () => {
-    expect(at('label={SWITCH_COPY.parkedPassword}')).toBeLessThan(at('label={SWITCH_COPY.erase}'));
+    expect(at('label={SWITCH_COPY.parkedPassword}')).toBeLessThan(at('label={words.erase}'));
     expect(screen).toMatch(/disabled=\{api\.busy \|\| !ownerReady\(entry\)\}\s*ref=/);
     expect(at('label: SWITCH_COPY.keepChoice')).toBeLessThan(at('label: SWITCH_COPY.eraseChoice'));
     expect(SWITCH_COPY.keepChoice).toBe('Conservar');
@@ -86,7 +86,7 @@ describe('#262 (Codex): 320 px wide with text at 200 %', () => {
     // A long domain wraps at its dots instead of pushing the line past the screen.
     expect(maskEmail('florista@floreria-muy-larga-ficticia.ejemplo.com.mx')?.split('​').length).toBeGreaterThan(3);
     expect(screen).toMatch(/wrapLabel label=\{api\.busy \? 'Entrando…' : SWITCH_COPY\.backEnter\}/);
-    expect(screen).toMatch(/wrapLabel label=\{api\.busy \? 'Entrando…' : SWITCH_COPY\.parkedEnter\}/);
+    expect(screen).toMatch(/wrapLabel label=\{api\.busy \? 'Entrando…' : words\.enter\}/);
     expect(kit).toMatch(/photoMenuText: \{[^}]*flexShrink: 1/);
     expect(kit).toMatch(/actionRowText: \{[^}]*flexShrink: 1/);
     expect(kit).toContain('choices.length * TARGET * Math.max(1, screen.fontScale)');
@@ -121,7 +121,7 @@ describe('#262 (revisión nube 262b): lo apartado sin correo y la decisión pedi
     expect(screen).toMatch(/\{entry\.needsEmail && <Field label=\{SWITCH_COPY\.parkedEmail\}/);
     expect(at('label={SWITCH_COPY.parkedEmail}')).toBeLessThan(at('label={SWITCH_COPY.parkedPassword}'));
     expect(screen).toContain("const ownerReady = (entry: { needsEmail: boolean }) => ownerPassword !== '' && (!entry.needsEmail || ownerEmail.trim() !== '');");
-    expect(screen).toMatch(/label=\{SWITCH_COPY\.erase\} disabled=\{api\.busy \|\| !ownerReady\(entry\)\}/);
+    expect(screen).toMatch(/label=\{words\.erase\} disabled=\{api\.busy \|\| !ownerReady\(entry\)\}/);
     expect(screen).toContain('api.signInParked(uid, ownerPassword, { keepUnsent, email: ownerEmail })');
     expect(screen).toContain('api.discardParked(uid, ownerPassword, ownerEmail)');
   });
@@ -146,5 +146,41 @@ describe('#262 (revisión nube 262b): lo apartado sin correo y la decisión pedi
 
   it('m5: las filas que abren un campo en su lugar no llevan el chevron de «lleva a otra pantalla»', () => {
     expect(screen).not.toMatch(/icon="chevron" label=\{SWITCH_COPY\.(back|parkedOpen)\}/);
+  });
+});
+
+describe('#262 rerevisión 2 de 262b: textos que no mientan', () => {
+  const recoveredOnly = { orders: [], payments: 0, clients: [], quotes: 0, catalog: 0, photos: 0, recovered: 3 };
+
+  it('m4: la fila apartada que solo trae lo perdido al restaurar no promete enviarlo', () => {
+    expect(onlyLost(recoveredOnly)).toBe(true);
+    expect(onlyLost({ ...recoveredOnly, clients: ['Clienta Ficticia'] })).toBe(false);
+    expect(onlyLost({ ...recoveredOnly, recovered: 0 })).toBe(false);
+    const lost = parkedWords(true);
+    const line = lost.line('3 cosas perdidas al restaurar', 'a•••@ejemplo.com', '11 de diciembre');
+    expect(line).toBe('De a•••@ejemplo.com, desde el 11 de diciembre: 3 cosas perdidas al restaurar. Solo esa cuenta puede verlo o borrarlo.');
+    expect(lost.enter).toBe('Entrar y verlo');
+    expect(lost.erase).toBe('Borrar sin verlo');
+    expect(lost.eraseQuestion('3 cosas perdidas al restaurar')).toBe('¿Borrar 3 cosas perdidas al restaurar? Es la única copia que queda.');
+    for (const text of [line, lost.enter, lost.erase, lost.eraseQuestion('3 cosas perdidas al restaurar')]) expect(text).not.toMatch(/envia/i);
+    // With unsent work in the row, the words stay: that work is sent when she enters.
+    const work = parkedWords(false);
+    expect(work.enter).toBe(SWITCH_COPY.parkedEnter);
+    expect(work.erase).toBe(SWITCH_COPY.erase);
+    expect(work.line('1 clienta', null, '11 de diciembre')).toBe(SWITCH_COPY.parked('1 clienta', null, '11 de diciembre'));
+    expect(work.eraseQuestion('1 clienta')).toBe(SWITCH_COPY.eraseQuestion('1 clienta'));
+    // The screen takes its words from the row, and the session says whether only the lost records wait.
+    expect(screen).toContain('const words = parkedWords(entry.onlyLost);');
+    expect(screen).toContain('<Body>{words.line(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>');
+    expect(screen).toContain('label={words.eraseQuestion(entry.unsent)}');
+    expect(screen).toContain('<Text style={[kit.actionRowText, kit.actionRowDanger]}>{words.erase}</Text>');
+    expect(session).toContain('onlyLost: onlyLost(summary)');
+  });
+
+  it('m5: si solo la cuenta salió del allowlist, la pantalla no dice que se desconectó el teléfono', () => {
+    expect(screen).toContain('Estado: ${syncStateName(api.report)}.');
+    expect(screen).not.toContain('STATE_NAMES');
+    const root = readFileSync(join(__dirname, '../shell/Root.tsx'), 'utf8');
+    expect(root).toContain('state: api.report?.state ?? null, revoked: api.report?.revoked ?? null,');
   });
 });

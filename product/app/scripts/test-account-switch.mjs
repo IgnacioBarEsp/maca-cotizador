@@ -205,6 +205,22 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         assert.equal((await state()).parked.length, 1);
       });
 
+      // Rerevisión 2 de 262b (m4): a row with only what a restore took has nothing to send, so it never says «enviarlo».
+      await step('Lo apartado que solo trae lo perdido dice «verlo», no «enviarlo»', async () => {
+        await account('?apartado=perdido');
+        await text(/Solo esa cuenta puede verlo o borrarlo\.$/).waitFor();
+        await button('Entrar con esa cuenta').click();
+        await secret('Contraseña de esa cuenta').fill('otra-cuenta');
+        assert.ok(await button('Entrar y verlo').isEnabled(), '«Entrar y verlo» está activo');
+        assert.equal(await page.getByText('enviarlo', { exact: false }).count(), 0);
+        await fits('apartado solo perdido');
+        await shot('apartado-solo-perdido');
+        await button('Borrar sin verlo').click();
+        await text('¿Borrar 3 cosas perdidas al restaurar? Es la única copia que queda.').waitFor();
+        await button('Conservar').click();
+        assert.equal((await state()).parked.length, 1);
+      });
+
       assert.deepEqual(errors, [], `${size}: errores en la página`);
       await context.close();
     }

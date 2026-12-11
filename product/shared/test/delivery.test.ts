@@ -356,3 +356,69 @@ describe('D-057: las filas anteriores escondidas no cuentan en el tope de 10 tur
     expect(applyDeliveryOps(stored, back.ops).rules.shifts).toHaveLength(MAX_STORED_SHIFTS);
   });
 });
+
+describe('segunda re-revisión en la nube de #95: «Deshacer» reaplicado, fila escondida que vuelve y el tope de 16 KB', () => {
+  const visible = (count: number): DeliveryShift[] => Array.from({ length: count }, (_, index) => ({
+    id: index === 0 ? 'tarde' : `t${index}`, label: index === 0 ? 'Tarde' : `Turno ${index}`,
+    start: `${String(index).padStart(2, '0')}:00`, end: '23:00', weekdays: [1, 2, 3, 4, 5, 6],
+  }));
+  const shown = (current: DeliveryRules) => current.shifts.filter((shift) => !shift.replacedBy).length;
+
+  it('m-N2: el otro teléfono quitó la fila nueva y volvió a 10 turnos; «Deshacer» reaplicado se pregunta y no deja 11 a la vista', () => {
+    const full: DeliveryRules = { ...rules(), shifts: visible(MAX_SHIFTS) };
+    // Teléfono A: «Tarde» tiene pedidos apartados y cambia de horas; la fila anterior queda escondida (D-057).
+    const plan = planShiftEdit(full, 'tarde', { label: 'Tarde', start: '00:00', end: '22:00' }, 2, () => 'tarde-nueva', 0);
+    const server = applyDeliveryOps(full, plan.ops).rules;
+    expect(shown(server)).toBe(MAX_SHIFTS);
+    // Teléfono B: la fila nueva no tiene pedidos y la quita; luego agrega otro turno y vuelve a 10 a la vista.
+    const removed = applyDeliveryOps(server, [planShiftRemove(server, 'tarde-nueva', 0).op]).rules;
+    const other = applyDeliveryOps(removed, [planShiftAdd(removed, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo')]).rules;
+    expect(shown(other)).toBe(MAX_SHIFTS);
+    // Teléfono A tocó «Deshacer» sin red: al reaplicarlo, «Tarde» volvería a la vista sin esconder nada a cambio.
+    const rebased = applyDeliveryOps(other, [planShiftUnreplace('tarde', 'tarde-nueva', 0)]);
+    expect(rebased.conflicts).toMatchObject([{ kind: 'full', list: 'shifts', op: { kind: 'shift-unreplace' } }]);
+    expect(rebased.rules).toEqual(other);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(rebased.rules, today) })).toBeNull();
+    // Con espacio, el mismo «Deshacer» sí entra: «Tarde» vuelve a la vista con sus horas.
+    const roomy = applyDeliveryOps(removed, [planShiftUnreplace('tarde', 'tarde-nueva', 0)]);
+    expect(roomy.conflicts).toEqual([]);
+    expect(shown(roomy.rules)).toBe(MAX_SHIFTS);
+    expect(roomy.rules.shifts.find(({ id }) => id === 'tarde')).toMatchObject({ start: '00:00', end: '23:00', weekdays: [1, 2, 3, 4, 5, 6] });
+    expect(roomy.rules.shifts.find(({ id }) => id === 'tarde')).not.toHaveProperty('replacedBy');
+  });
+
+  it('una fila anterior escondida vuelve («Volver a ponerlo») aunque haya 10 a la vista: no cuenta en los 10 (D-057)', () => {
+    const full: DeliveryRules = { ...rules(), shifts: visible(MAX_SHIFTS) };
+    const before: DeliveryShift = { ...tarde, id: 'tarde-antes', end: '18:00', weekdays: [], off: true, lastWeekdays: [1, 2], replacedBy: 'tarde' };
+    for (const kind of ['shift-restore', 'shift-add'] as const) {
+      const back = applyDeliveryOps(full, [{ kind, shift: before, index: 0 }]);
+      expect(back.conflicts).toEqual([]);
+      expect(back.rules.shifts).toHaveLength(MAX_SHIFTS + 1);
+      expect(shown(back.rules)).toBe(MAX_SHIFTS);
+      expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(back.rules, today) })).toBeNull();
+    }
+    // Una fila a la vista con 10 a la vista sí se pregunta.
+    expect(applyDeliveryOps(full, [{ kind: 'shift-restore', shift: { ...before, replacedBy: undefined, off: undefined, weekdays: [1] }, index: 0 }]).conflicts)
+      .toMatchObject([{ kind: 'full', list: 'shifts' }]);
+  });
+
+  it('m-N3: 30 filas con ids de 64 y nombres de 120 con acentos caben en los 16 KB; con caracteres de 3 bytes no, y se rechazan sin guardarse', async () => {
+    const { MAX_STORED_SHIFTS } = await import('../src/domain/delivery');
+    const { JSON_FIELD_MAX_BYTES, SHORT_TEXT_MAX } = await import('../src/domain/dictionary');
+    const id = (index: number) => `${String(index).padStart(2, '0')}`.padEnd(64, 'x');
+    const longest = (letter: string): DeliveryShift[] => Array.from({ length: MAX_STORED_SHIFTS }, (_, index) => ({
+      id: id(index), label: letter.repeat(SHORT_TEXT_MAX), start: '10:00', end: '23:00', weekdays: [], off: true,
+      lastWeekdays: [0, 1, 2, 3, 4, 5, 6], ...(index < MAX_STORED_SHIFTS - 1 ? { replacedBy: id(index + 1) } : {}),
+    }));
+    const bytes = (shifts: DeliveryShift[]) => new TextEncoder().encode(deliveryFields({ ...rules(), shifts }, today).shifts!).length;
+    const withShifts = (shifts: DeliveryShift[]) => validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields({ ...rules(), shifts }, today) });
+    // ASCII y acentos (2 bytes, como «ñ» o «é»): caben con holgura.
+    for (const letter of ['a', 'ñ']) {
+      expect(bytes(longest(letter))).toBeLessThanOrEqual(JSON_FIELD_MAX_BYTES);
+      expect(withShifts(longest(letter))).toBeNull();
+    }
+    // Caracteres de 3 bytes («…», «€») en los 120 de cada nombre: pasan de 16 KB y el validador lo rechaza (no se guarda).
+    expect(bytes(longest('…'))).toBeGreaterThan(JSON_FIELD_MAX_BYTES);
+    expect(withShifts(longest('…'))).toBe('bad_fields:shifts:tamaño');
+  });
+});

@@ -18,9 +18,12 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 | q1: sin catálogo cargado | «Quedó lista para enviar.» | Dice que los precios no se revisaron; se puede enviar igual |
 | Anulación rechazada | «Pago de $350.00 … Este pago no se sumó.» y, en «Pagos por revisar», «No se sumó al pedido…» | «Anulación de $350.00 … No se aplicó: el pago original sigue contando.» y «Esta anulación no se aplicó…» |
 | «Deshacer» del aviso de un pedido | «Quitaste el aviso de Pedido.» | «Quitaste el aviso de pedido D1-0007.», también en un conflicto |
-| Lo perdido al restaurar, detalle (re-revisión N1) | Sin tarjeta, teléfono de quien recibe ni referencias; ramo, insumo y ajuste sin nada; cotización sin receta | Todo lo que solo existe en esa copia: tarjeta, teléfono, referencias, turno, receta, nota y envío del pedido; receta de ramo y cotización; precio y unidades del insumo; lo que cambió del ajuste |
+| Lo perdido al restaurar, detalle (re-revisión N1) | Sin tarjeta, teléfono de quien recibe ni referencias; ramo, insumo y ajuste sin nada; cotización sin receta | Lo principal que solo existe en esa copia (la re-revisión 2 mostró que no era todo; ver m2): tarjeta, teléfono, referencias, turno, receta, nota y envío del pedido; receta de ramo y cotización; precio y unidades del insumo; lo que cambió del ajuste |
 | Lo perdido que la cuenta tiene en otra versión (N2) | «Borrar pedido D1-0007 · Solo está en este teléfono.» con D1-0007 en Pedidos | «Tu cuenta tiene otra versión, en Pedidos: compárala y corrige lo que falte.» y «Quitar la copia de pedido D1-0007», con «Deshacer» |
 | Anulación rechazada sin el pago original o sin el pedido (N3) | «No se aplicó: el pago original sigue contando.» | «… tu cuenta no tiene el pago que anulaba.» o «… tu cuenta no tiene ese pedido.»; sin afirmar nada si el rechazo no lo dice |
+| Ajuste perdido que solo cambió el anticipo o una promoción (re-revisión 2, m1) | «Tu cuenta tiene otra versión, en Precios y descuentos…», aunque el anticipo está en Reglas de tus cotizaciones; una promoción sola quedaba sin detalle y pedía corregir | La fila se llama y manda a donde se escribe lo distinto (Precios y descuentos, Reglas de tus cotizaciones o Ajustes); «(promoción)» en su precio; sin detalle, «no hay nada que corregir» |
+| Lo que «Borrar …» se llevaba sin mostrarlo (m2) | Sin la nota del pago, las opciones de la receta del ramo, el texto para la clienta, el estado y el tamaño de la cotización, la zona, quién recoge ni el canal de la ficha | Se muestran; una recolección dice «Recoge …», no «recibe». Lo que esta versión no deja escribir y lo que la app llena sola no se muestra, y los documentos ya no dicen «todo» |
+| Antes del primer pull completo tras restaurar (m3) | Un pedido que la cuenta sí tiene decía «Solo está en este teléfono.» con «Borrar pedido D1-0007» | «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción, hasta que un pull llegue a su última página |
 
 ## Cómo se comprobó
 
@@ -130,6 +133,42 @@ Con el `recovered.ts` arreglado y el `registry.ts` anterior, `flowContract.test.
 | Símbolos | PASS: ninguno nuevo; «Quitar la copia de …» va en el mismo rojo, porque también borra lo único que tiene ese cambio. |
 | Texto al 200 % y 320 px | SKIP: una receta larga hace una línea larga, que se parte en varias. En Edge se debe ver si conviene el globo «Ver todo» (variante A de la ronda 2). |
 | Lector de pantalla | SKIP: sin dispositivo. El «Deshacer» de la fila nueva anuncia «conservar la copia de pedido D1-0007». |
+
+## Arreglo de la re-revisión 2 nube 262a (11 de diciembre de 2026)
+
+La re-revisión 2 (`rerevision2-nube-262a.md`, sobre `afc2c00`) aprobó con nuevos 0 Blocker, 0 Major, 3 Minor y 2 Question. Este arreglo cubre los tres Minor. `useSession.ts` no se tocó: lo corrige 262b.
+
+- **m1.** `sync/recovered.ts`: la fila de un ajuste se llama como el lugar donde se escribe lo distinto y su dato manda ahí. Los precios van a «Precios y descuentos»; el anticipo y la vigencia, a «Reglas de tus cotizaciones»; los dos a la vez, a «Ajustes». Un precio que es promoción dice «(promoción)». Si nada de lo distinto se escribe en la app, la fila no tiene detalle, dice que no hay nada que corregir y la introducción no pide corregir.
+- **m2.** Se suman la nota del pago, las opciones de cada línea de la receta de un ramo, el estado, el tamaño y el «Texto para la clienta» de una cotización, la zona del envío, «Recoge otra persona: …» o «Recoge …» en una recolección (antes decía «recibe», el nit de la re-revisión) y el canal de la ficha. No se muestran el presupuesto, los minutos de preparación, el medio de entrega ni los sinónimos, que esta versión no deja escribir, ni lo que la app llena sola. Por eso el comentario de `RecoveredEntry.detail`, F-16, la galería, esta evidencia y su índice ya no dicen «todo».
+- **m3.** `shared/src/protocol/engine.ts`: `changeEpoch` anota `META.restorePull = '1'` y el pull lo quita al llegar a una página con `hasMore: false`. Mientras esté, `readRecovered` marca `unchecked` en lo que el teléfono no tiene y la fila dice «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción (`action: null`; `DeviceScreen.tsx` no dibuja la fila de acción). La introducción dice «antes de volver a capturarlo, conéctate para revisar qué tiene tu cuenta». `recoveredMeta`, que lleva la lista a través de un borrado del teléfono (P-13), lleva también la marca, porque el teléfono borrado todavía no leyó nada de la cuenta.
+- **Documentos.** P-18 ronda 3 en la galería (variante A de la fila sin leer la cuenta, por delegación), F-16 en `10-flujos.md` y su paso en `registry.ts`. Ninguna acción nueva: el contrato de flujos no cambia.
+
+**Pruebas que fallan antes y pasan después.** Las pruebas nuevas se corrieron contra el código de `afc2c00` (solo con los archivos de prueba cambiados) antes de tocar el código:
+
+- app, `src/sync/recovered.test.ts`: 16 fallaron y 12 pasaron. Fallaron las 6 del revisor (2 de m1, 3 de m2 y 1 de m3) y 10 más: 3 de m1 (nombre y lugar por lo que cambió, la promoción nombrada y el ajuste sin nada que corregir), 4 de m2 (opciones con nota, estado y tamaño de la cotización, zona y quién recoge, canal de la ficha) y 3 de m3 (la fila sin acción y la introducción, el pull cortado a la mitad y la marca en `recoveredMeta`). Pasó antes, como debe, el control «tras leer la cuenta completa vuelve “Solo está en este teléfono.” y lo que la cuenta tiene dice “otra versión”».
+- shared, `test/engine.test.ts`: 1 falló y 17 pasaron. Falló «el cambio de copia deja anotado que falta leer la cuenta completa». «Un pull que llega a la última página lo quita» pasaba antes sin probar nada, porque la llave no existía.
+
+Las 6 pruebas de reproducción del revisor (`rerevision2-262a.test.ts`), copiadas aparte y borradas después, pasan 6 de 6 con el arreglo.
+
+**Comprobaciones tras el arreglo (`--maxWorkers=2`):**
+
+- app: `tsc` sin errores; vitest 69 archivos y 862 pruebas (antes 845), más 15 de `node --test`.
+- shared: `tsc` sin errores; vitest 12 archivos y 127 pruebas (antes 125).
+- server, porque usa el motor de shared: `tsc` sin errores; vitest 18 archivos y 169 pruebas, más 7 de `node --test`.
+- `openspec:validate`: ver el informe de entrega (`arreglo-nube-262a-3.md`).
+
+**Revisión visual de esta ronda:**
+
+| Comprobación | Veredicto y evidencia |
+|---|---|
+| Revisión visual | SKIP en Edge: aquí no hay navegador. Se leyó el código contra 08. |
+| Elegido por delegación | P-18 B ronda 3; para la fila sin leer la cuenta, la variante A (sin acción). Ver la galería. |
+| Huecos y distancia | PASS en el código: sin acción, la fila termina en su dato; no queda una fila de acción vacía. |
+| Textos que mienten | PASS en el código: ni «Solo está en este teléfono.» ni «Borrar …» antes de leer la cuenta; el ajuste manda a su pantalla; sin detalle no pide corregir. |
+| Texto al 200 % y 320 px | SKIP: sin comprobar en un navegador. El recorrido en Edge queda pendiente. |
+| Lector de pantalla | SKIP: sin dispositivo. |
+
+**Sigue abierto.** Q-A (lo perdido visible con otra cuenta) lo resuelve 262b. Q-B (turnos y zonas de #95 en la fila del ajuste) toca a quien fusione #95 o 262a después de la otra: `settingLines` lo dice en su comentario. `pricingMode` no se muestra, porque la app lee los precios siempre como independientes (`readCatalog`).
 
 ## Límites
 

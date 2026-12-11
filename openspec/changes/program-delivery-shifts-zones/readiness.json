@@ -61,7 +61,7 @@
     {
       "id": "compatibility-tests",
       "status": "passed",
-      "evidence": "delivery.test.ts: turno apagado con weekdays vacíos; quoteValidDays sigue sin baseRevision; sin campos nuevos de primer nivel. D-057: con más de 10 filas de turnos guardadas, la app anterior a #95 no puede guardar precios hasta actualizarse (límite conocido en E-072).",
+      "evidence": "delivery.test.ts: turno apagado con weekdays vacíos; quoteValidDays sigue sin baseRevision; sin campos nuevos de primer nivel. D-057: con más de 10 filas de turnos guardadas, la app anterior a #95 no puede guardar precios hasta actualizarse y lee «Revisa shifts.»; PROTOCOL_VERSION no cambia (riesgo de despliegue Q-N2 en E-072).",
       "justification": null,
       "profileCondition": null
     },
@@ -89,21 +89,21 @@
     {
       "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "product/shared/test/delivery.test.ts: turno con pedidos conserva su id y lo prometido; Deshacer devuelve id y posición; igualar reemplaza. D-057: ninguna fila anterior se borra; 10 a la vista y 30 guardadas en Shared y en el Worker.",
+      "evidence": "product/shared/test/delivery.test.ts: turno con pedidos conserva su id y lo prometido; Deshacer devuelve id y posición; igualar reemplaza. D-057: ninguna fila anterior se borra; 10 a la vista y 30 guardadas en Shared y en el Worker. Segunda re-revisión: la fila escondida que vuelve con 10 a la vista cabe; 30 filas con nombres de 120 con acentos caben en 16 KB y con caracteres de 3 bytes se rechazan sin guardarse.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve. Re-revisión N1: se reaplica en el orden de guardado aunque la tienda liste los conflictos por opId o al revés.",
+      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve. Re-revisión N1: se reaplica en el orden de guardado aunque la tienda liste los conflictos por opId o al revés. Segunda re-revisión m-N2: un «Deshacer» reaplicado que no cabe se pregunta y la zona guardada después sí entra; una escritura que el validador rechaza queda como aviso y no corta el reintento.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (12, con m-N1) y App 910 pruebas en 75 archivos con flowContract en verde (F-18 registrado).",
+      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (12, con m-N1) y App 932 pruebas en 75 archivos con flowContract en verde (F-18 registrado; desde la segunda re-revisión también compara los conteos de 10-flujos con el registro).",
       "justification": null,
       "profileCondition": null
     },

@@ -189,7 +189,7 @@ function Shell({ api }: { api: SessionApi }) {
     setKeepPricesScope(null);
   }, [settingsScope]);
   const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
-  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: failedGroups(api.failed).length + api.conflicts.length });
+  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, revoked: api.report?.revoked ?? null, pending: api.pending, notices: failedGroups(api.failed).length + api.conflicts.length });
   const changeTab = (next: Tab) => {
     api.setMessage('');
     setTab(next);

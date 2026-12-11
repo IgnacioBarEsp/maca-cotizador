@@ -62,6 +62,17 @@ describe('flow contract (#219)', () => {
     expect(checkFlowContract(FLOWS, screens, labels)).toEqual([]);
   });
 
+  it('10-flujos.md counts the guarded actions as the registry declares them (second re-review of #95, m-N3)', () => {
+    const doc = readFileSync(join(APP, '..', '..', 'docs', 'residencia', 'ux', '10-flujos.md'), 'utf8');
+    const row = (name: string) => Number(new RegExp(`^\\| ${name} \\| (\\d+) \\|`, 'm').exec(doc)?.[1]);
+    const count = (guard: string) => FLOWS.guarded.filter((entry) => entry.guard === guard).length;
+    expect(Number(/El registro declara (\d+)\./.exec(doc)?.[1])).toBe(FLOWS.guarded.length);
+    expect({
+      confirmar: row('Confirmar en su lugar'), deshacer: row('«Deshacer»'), 'sin-guardar': row('Sin guardar hasta otra acción'),
+      inverso: row('Inversa a la vista'),
+    }).toEqual({ confirmar: count('confirmar'), deshacer: count('deshacer'), 'sin-guardar': count('sin-guardar'), inverso: count('inverso') });
+  });
+
   it('every flow carries its tap count', () => {
     for (const flow of FLOWS.flows) expect(flow.taps.usual, flow.id).toBeGreaterThan(0);
   });

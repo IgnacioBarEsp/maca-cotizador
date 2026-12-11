@@ -122,9 +122,10 @@ describe('pérdidas al sincronizar en la app', () => {
     const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
     expect(screen).toContain('recoveredSection(api.recovered)');
     expect(screen).toContain('lost.rows.map((row) => undoLine(row.key) ??');
-    expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id)');
+    // With the account of the tap: since D-056 each account has its own list (rerevisión 2 de 262b, m1).
+    expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id, dataScope)');
     expect(screen).toContain('row.detail.map(');
     expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('readRecovered(store)');
-    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('dismissRecovered(current.store, entity, id), { background: true, failure: NOTICE_FAILED }');
+    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('dismissRecovered(current.store, entity, id), { dataScope, background: true, failure: NOTICE_FAILED }');
   });
 });
