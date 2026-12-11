@@ -3,8 +3,9 @@ import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
 import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
-import { HttpError, errorResponse, json, readJson } from './http';
+import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from './http';
 import { getImage, putImage } from './images';
+import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
@@ -19,16 +20,23 @@ export default {
 
   async fetch(request, rawEnv): Promise<Response> {
     const url = new URL(request.url);
+    // /health stays outside the rate limit: it reads nothing, so a 429 would save no work, and the deploy check needs it.
     if (request.method === 'GET' && url.pathname === '/health') {
       return new Response('ok', { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
     }
     // Every D1 statement of this request is counted, authentication included.
     const budget = new QueryBudget();
     const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
-    // Diagnostics: lets the checks see the D1 statements and retried batches per request (no content).
-    const diagnostics = (retries = 0) => ({ 'x-d1-statements': String(budget.used), 'x-batch-retries': String(retries) });
+    // Diagnostics: lets the checks see the D1 statements and retried batches per request (no content). Only with
+    // DIAGNOSTICS=1, so production answers do not reveal what each request costs (X-02 m7).
+    const diagnostics = (retries = 0): Record<string, string> =>
+      rawEnv.DIAGNOSTICS === '1' ? { 'x-d1-statements': String(budget.used), 'x-batch-retries': String(retries) } : {};
     try {
       if (!url.pathname.startsWith('/api/v1/')) return new Response('No encontrado', { status: 404 });
+
+      // Before any D1 read: bounds the D1 reads, CPU and token checks one address can cause (X-02 m3, partial). It does
+      // not protect the daily request quota: a request answered with 429 already invoked this Worker and counts.
+      await limit(rawEnv, ipKey(request.headers.get('cf-connecting-ip')));
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));
@@ -36,9 +44,10 @@ export default {
 
       // Authentication comes first, so an unauthenticated caller learns nothing about epochs or versions.
       const device = await authenticate(env, request);
+      await limit(rawEnv, `uid:${device.uid}`);
 
       if (request.method === 'POST' && url.pathname === '/api/v1/push') {
-        const body = await readJson<PushRequest>(request);
+        const body = await readJson<PushRequest>(request, PUSH_JSON_MAX_BYTES);
         requireProtocol(body.protocolVersion);
         const { epoch, restoredAtSeq } = await currentEpoch(env);
         if (body.epoch !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
@@ -87,6 +96,18 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** One token per request from the Workers Rate Limiting binding; 429 rate_limited when the key ran out. */
+async function limit(env: Env, key: string): Promise<void> {
+  if (!env.RATE_LIMITER) return;
+  let success = true;
+  try {
+    ({ success } = await env.RATE_LIMITER.limit({ key }));
+  } catch {
+    // The limiter is a guard, not a dependency: if it fails, the request goes on (fail open).
+  }
+  if (!success) throw new HttpError('rate_limited', { message: 'Demasiadas solicitudes; se reintenta en un minuto.' });
+}
 
 function requireProtocol(version: unknown): void {
   if (version !== PROTOCOL_VERSION) throw new HttpError('protocol_unsupported', { minProtocolVersion: PROTOCOL_VERSION });

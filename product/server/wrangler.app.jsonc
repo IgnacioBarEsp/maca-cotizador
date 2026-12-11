@@ -34,6 +34,17 @@
       "class_name": "BackupWorkflow"
     }
   ],
+  // Workers Rate Limiting (X-02 m3): 300 requests per minute per client IP (IPv6 by /64) and per account, counted per
+  // Cloudflare location. It bounds D1 reads and CPU, not the daily request quota: a 429 is also a counted request. High enough for a new device that downloads the catalog photos behind the shop's shared IP. Only in this
+  // file (the deployed one): the tests use wrangler.jsonc and inject a fake limiter. namespace_id is an account-local
+  // integer, not a secret. If the account refuses the binding, remove this block: the Worker runs without it.
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "2470",
+      "simple": { "limit": 300, "period": 60 }
+    }
+  ],
   "triggers": {
     "crons": ["0 9 * * *"]
   },

@@ -14,7 +14,7 @@ export interface StoredImage {
 }
 
 export interface ImageTransport {
-  putImage(key: string, type: string, bytes: Uint8Array): Promise<'ok' | 'retry' | 'rejected'>;
+  putImage(key: string, type: string, bytes: Uint8Array): Promise<'ok' | 'retry' | 'rejected' | 'limited'>;
   getImage(key: string): Promise<StoredImage | null>;
 }
 
@@ -84,7 +84,8 @@ function bytesOf(base64: string): Uint8Array {
 
 /**
  * Uploads the queued photos. A photo the server rejects (too large, wrong type, a key already taken) leaves the queue
- * so it does not retry forever; it stays on this device. A network failure keeps it queued for the next sync.
+ * so it does not retry forever; it stays on this device. A network failure keeps it queued for the next sync. When the
+ * server asks to wait (429) the pass stops: the rest would be sent only to be refused (X-02 review m2).
  */
 export async function uploadQueued(store: RecordStore, transport: ImageTransport): Promise<{ uploaded: number; rejected: number }> {
   const pending = await storedKeys(store, QUEUE_META);
@@ -106,6 +107,7 @@ export async function uploadQueued(store: RecordStore, transport: ImageTransport
       continue;
     }
     const outcome = await transport.putImage(key, image.type, bytes).catch(() => 'retry' as const);
+    if (outcome === 'limited') break;
     if (outcome === 'ok') uploaded++;
     if (outcome === 'rejected') rejected.add(key);
     if (outcome !== 'retry') done.add(key);

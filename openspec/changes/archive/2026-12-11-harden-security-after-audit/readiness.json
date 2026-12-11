@@ -1,0 +1,310 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 247,
+  "change": "harden-security-after-audit",
+  "surfaces": [
+    "documentation",
+    "backend-api",
+    "ui",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "openspec validate harden-security-after-audit --strict: válido (OpenSpec 1.6.0 local).",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/harden-security-after-audit/residency-state-review.json",
+      "justification": "Seis guías revisadas; 04 actualizada. npm run residency:state:check -- --change harden-security-after-audit: PASS (10 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Comprobador de solo lectura sobre los Markdown del cambio, E-054, el índice de evidencia, la guía 04 y los avisos de licencia: 0 enlaces o anclas rotos de este change.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "El índice de evidencia y la guía 04 enlazan E-054.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "residency:state:check sin archivos privados rastreados; barrido del diff contra main sin credenciales ni correos. La auditoría y la revisión se citan por nombre, sin copiar su texto.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync, opsx-check y debt:check sin FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "project-os:sync:check sin cambios pendientes.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "La matriz de capacidades no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "npm run project-os:doctor:json: PASS, 15 PASS, 0 FAIL, 1 WARN y 13 SKIP. WARN: la sincronización GitHub queda fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "Dos corridas seguidas de project-os:sync:check sin cambios planeados.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "3D con texturas, fuentes diferidas y redes en Edge headless.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Lighthouse local: accesibilidad 100 en las cinco corridas de cada versión. Sin cambios de marcado visible; teclado y foco se verificaron en E-049 y no se repitieron.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Portada sin píxeles distintos frente a origin/main en cuatro combinaciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "360 x 800 y 1280 x 800.",
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "qa-paquete.mjs y wrangler deploy --dry-run en verde.",
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Dry-run del Worker y wrangler pages dev del paquete; sin despliegue real.",
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Local: GET /health responde 200 con wrangler dev y en hardening.test.ts, también con el límite agotado. En producción lo verifica deploy-qa.yml al publicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Landing: republicación del paquete anterior ensayada en E-049. Worker: wrangler rollback documentado en design.md y usado por deploy-qa.yml; no ejecutado en este change.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Vitest del Worker, 155 de 155.",
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "hardening.test.ts: 413, 429, 400 y limitador caído. App: http-transport.test.ts e images.test.ts ante 413 y 429.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "El cliente trata 413 y 429 como backoff, con prueba; protocolo sin cambios. App 640 de 640 y tsc sin errores.",
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "hardening.test.ts: x-d1-statements y x-batch-retries salen con DIAGNOSTICS=1 y no sin él. Los errores del servidor se registran sin contenido. En producción queda por verificar.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/247",
+      "justification": "Gate de propuesta: 13 PASS, 0 FAIL (10 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Contexto limpio, código y diseño: 0 Blocker, 1 Major, 5 Minor, 2 Question. Major y Minor 1, 2, 4 y 5 corregidos; Minor 3 aceptado; preguntas respondidas en design.md.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/harden-security-after-audit/tasks.md",
+      "justification": "backend-api, ui, infra-deploy y documentation cubiertas por las tareas 1.1 a 3.3.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/harden-security-after-audit/residency-state-review.json",
+      "justification": "Seis guías revisadas; cada documento conserva su función.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/harden-security-after-audit/design.md",
+      "justification": "m3 parcial con riesgo aceptado, tope de 4 MB en push y revocación entre cuentas según D-020, con pregunta abierta.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Declaradas: sin binding o con el limitador caído, la petición sigue; con la cuota agotada, la app trabaja sin conexión.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/sync/http-transport.test.ts",
+      "justification": "Un cambio rechazado dos veces (413 o 429) se conserva y se aplica una sola vez al reintentar.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Comparación con origin/main en el mismo servidor local.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Sin cambios de marcado visible ni de versión del visor; se hereda la revisión de teclado de E-049. Lector de pantalla real en SKIP, como allí.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "App: el cambio rechazado se ve como «1 por enviar al tener internet» y después «Todo guardado». Landing: 404 de archivos internos en local.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Sin servicios de pago activados. Licencias MIT y Apache-2.0 incluidas en vendor/. El costo del binding en la cuenta gratuita no se conoce: se comprueba al publicar y el bloque se puede quitar.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "Local: paquete con wrangler pages dev y Worker con wrangler dev. Producción en SKIP hasta publicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Landing ensayada en E-049 (52 s). Worker documentado, no ejecutado; su despliegue restaura la versión anterior si falla la verificación.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/harden-security-after-audit/specs/product-foundation/spec.md",
+      "justification": "413 payload_too_large y 429 rate_limited ya existían en el protocolo; el delta fija topes y límites.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+      "justification": "wrangler dev con el binding simulado: 320 peticiones, 296 con 401 y 24 con 429. Producción en SKIP hasta publicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/harden-security-after-audit/design.md",
+      "justification": "Sin cambio de versión del protocolo: los teléfonos con la app anterior ya tratan 413 y 429 como backoff.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Republicar el paquete anterior de Pages, wrangler rollback del Worker y revertir el PR; sin migración de datos.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
+    "justification": "Landing: ensayado en E-049. Worker: comandos documentados en design.md, no ejecutados. Sin migración de datos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-054-security-hardening.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

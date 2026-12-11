@@ -1,5 +1,5 @@
 import type { Env } from './env';
-import { HttpError } from './http';
+import { HttpError, readLimited } from './http';
 
 /** Photos of catalog bouquets (D-044, ADR-001 §5.1): compressed on the device, at most 400 KB, stored in Workers KV. */
 export const IMAGE_MAX_BYTES = 400 * 1024;
@@ -12,31 +12,6 @@ interface ImageMeta {
   size: number;
   sha256: string;
   uploadedAt: string;
-}
-
-/** Reads the body and stops as soon as it passes the limit, whatever content-length said (review minor). */
-async function readLimited(request: Request): Promise<Uint8Array> {
-  const reader = request.body?.getReader();
-  if (!reader) return new Uint8Array(0);
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > IMAGE_MAX_BYTES) {
-      await reader.cancel();
-      throw new HttpError('payload_too_large', { message: 'La imagen pasa de 400 KB.' });
-    }
-    chunks.push(value);
-  }
-  const body = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return body;
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
@@ -53,9 +28,7 @@ export async function putImage(env: Env, key: string, request: Request): Promise
   if (!IMAGE_KEY.test(key)) throw new HttpError('bad_request', { message: 'Llave de imagen inválida.' });
   const type = (request.headers.get('content-type') ?? '').split(';')[0]?.trim() ?? '';
   if (!TYPES.has(type)) throw new HttpError('bad_request', { message: 'La imagen debe ser JPEG, WebP o PNG.' });
-  const declared = Number(request.headers.get('content-length') ?? '0');
-  if (declared > IMAGE_MAX_BYTES) throw new HttpError('payload_too_large', { message: 'La imagen pasa de 400 KB.' });
-  const body = await readLimited(request);
+  const body = await readLimited(request, IMAGE_MAX_BYTES, 'La imagen pasa de 400 KB.');
   if (body.byteLength === 0) throw new HttpError('bad_request', { message: 'La imagen está vacía.' });
   const hash = await sha256(body);
 

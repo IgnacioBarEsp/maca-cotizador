@@ -7,8 +7,14 @@
 # las URLs absolutas de index.html (og:url, og:image, canonical y JSON-LD)
 # y el <loc> de sitemap.xml. El CSP usa 'self', así que no depende del dominio.
 
+# script-src (X-02, #247): model-viewer y el decodificador Draco viven en vendor/
+# con la versión en la ruta, así que no se permite ningún CDN. Los tres <script>
+# en línea de index.html van por hash sha256 en lugar de 'unsafe-inline';
+# node landing/qa-paquete.mjs falla si un script en línea cambia y su hash no.
+# Para recalcularlos: el mismo script imprime los hashes esperados.
+#
 # script-src incluye 'wasm-unsafe-eval' (no 'unsafe-eval'): el visor 3D usa
-# <model-viewer>, que descarga el decodificador Draco de jsDelivr y compila su
+# <model-viewer>, que carga el decodificador Draco de vendor/ y compila su
 # WebAssembly. Sin esta palabra clave el navegador bloquea el wasm y los .glb
 # comprimidos no abren. Comprobado en Chrome 158: sin ella, CompileError y
 # violación "script-src wasm-eval"; con ella, compila. No se permite eval de JS.
@@ -19,7 +25,7 @@
 #
 # Las fuentes son locales (fuentes.css, #230): no se permiten hosts de Google Fonts.
 /*
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://www.instagram.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; frame-src https://www.instagram.com https://www.facebook.com; manifest-src 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'sha256-OlIo66QRj5Q6iV0e52OcQRdr+QRACfUM0pgEksanXfc=' 'sha256-zEqEEHLKm+b00BcGEI1Bi+Pzj504dHSmi/yk4QEC9xE=' 'sha256-4ohBWeu97/Dhx0Md9p7qvUNbFWTHmjKn8/HV1pVvFYY=' 'wasm-unsafe-eval' https://www.instagram.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' blob:; worker-src 'self' blob:; frame-src https://www.instagram.com https://www.facebook.com; manifest-src 'self'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
