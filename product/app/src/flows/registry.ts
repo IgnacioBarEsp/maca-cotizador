@@ -61,14 +61,14 @@ export const FLOWS: FlowRegistry = {
       id: 'F-05', name: 'Enviar y dar seguimiento', tab: 'cotizar',
       trigger: '«Ver tarjeta» en el editor; «Pendientes» y «Ver todas las cotizaciones» en Cotizar',
       steps: [
-        { screen: 'QuoteShareScreen', action: '«Enviar» y elegir la app; «Ya la mandé» si salió por otro medio', result: '«Por responder», con «No la mandé» a la vista; si se cierra la hoja, sigue lista', place: 'dato' },
+        { screen: 'QuoteShareScreen', action: '«Enviar» y elegir la app; «Ya la mandé» si salió por otro medio', result: '«Por responder», con «No la mandé» a la vista; si la hoja no abrió, sigue lista', place: 'dato' },
         { screen: 'HomeScreen', action: 'Abrir una pendiente o «Ver todas las cotizaciones»', result: 'La lista con el título como filtro', place: 'pantalla' },
         { screen: 'QuoteHistoryScreen', action: 'Filtrar y abrir una cotización', result: 'La tarjeta por responder', place: 'pantalla' },
         { screen: 'QuoteShareScreen', action: '«Ya aceptó», «No le interesó», «Cancelar cotización» o «Hacer otra versión»', result: 'El estado de la cotización cambia; la respuesta ofrece «Deshacer» y cancelar pide confirmar', place: 'dato' },
       ],
       taps: { usual: 3, long: 10, source: 'recorrido' },
       remember: 'Qué cotización está por responder y su versión',
-      exit: '‹ Atrás vuelve a la lista de origen o a Cotizar; «No la mandé» regresa a borrador y «Deshacer» quita la respuesta, sin temporizador',
+      exit: '‹ Atrás vuelve a la lista de origen o a Cotizar; «No la mandé» regresa a borrador mientras nadie conteste y «Deshacer» quita la respuesta, sin temporizador',
       endState: 'Aceptada, rechazada, cancelada o en una versión nueva',
     },
     {
@@ -128,7 +128,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'OrderDetail', action: 'La acción siguiente, una por estado', result: 'En preparación y luego listo', place: 'dato' },
         { screen: 'OrderDetail', action: '«Marcar entregado» y elegir «Cobrar ahora», «Entregar con saldo pendiente» o «Volver» si falta cobrar', result: 'El pago vuelve a la hoja de entrega. La acción explícita registra la entrega.', place: 'hoja' },
-        { screen: 'OrderReceiptScreen', action: '«Ver comprobante» y «Compartir»', result: 'El comprobante enviado', place: 'pantalla' },
+        { screen: 'OrderReceiptScreen', action: '«Ver comprobante» y «Compartir»', result: 'El comprobante en la app elegida', place: 'pantalla' },
       ],
       taps: { usual: 4, long: 8, source: 'codigo' },
       remember: 'El estado del pedido',

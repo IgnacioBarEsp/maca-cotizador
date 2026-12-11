@@ -272,7 +272,7 @@ try {
   // 8. Marcar con «Ya la mandé» desde borrador pasa a «Por responder» con «No la mandé».
   await button('Ya la mandé').click();
   await title('Por responder').waitFor();
-  await text('Quedó como enviada.').waitFor();
+  await text('Quedó por responder.').waitFor();
   await button('No la mandé').waitFor();
 
   // 9. Texto al 200 % (#190, alternativa A): el total apila «Total», el precio y la vigencia; el precio crece hasta 1.2× y

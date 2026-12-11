@@ -514,6 +514,32 @@ describe('cotizaciones y clientes de la app', () => {
     await expect(transitionQuote(deps, saved.id, 'borrador', { expected: accepted })).rejects.toThrow('ya no se puede cambiar de estado');
   });
 
+  it('vencida, «No la mandé», corregida y enviada otra vez: la fecha, la vigencia y el orden son los del envío nuevo (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const first = await transitionQuote(deps, saved.id, 'enviada', { at: '2026-12-01T18:00:00.000Z' });
+    expect(first).toMatchObject({ sentAt: '2026-12-01T18:00:00.000Z', validUntil: '2026-12-04' });
+    expect(isExpired(first, new Date('2026-12-06T18:00:00.000Z'))).toBe(true);
+
+    const later = { ...deps, now: () => '2026-12-06T18:00:00.000Z' };
+    const unsent = await transitionQuote(later, saved.id, 'borrador', { expected: first });
+    const edited = await saveDraft(later, editDraft(draftFromRecord(unsent), { title: 'Ramo corregido', finalPriceCents: 30000 }));
+    expect(edited).toMatchObject({ status: 'borrador', sentAt: null, validUntil: null });
+    const again = await transitionQuote(later, saved.id, 'enviada');
+    expect(again).toMatchObject({ title: 'Ramo corregido', finalPriceCents: 30000, sentAt: '2026-12-06T18:00:00.000Z', validUntil: '2026-12-09' });
+    expect(isExpired(again, new Date('2026-12-06T18:00:00.000Z'))).toBe(false);
+    expect((await loadQuotes(deps.store)).quotes.filter(({ id }) => id === saved.id)).toEqual([again]);
+  });
+
+  it('la fecha es la del toque en «Enviar», aunque la hoja regrese después de medianoche (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    // 23:59 on 10 December in the shop; the sheet returns at 00:03.
+    const back = { ...deps, now: () => '2026-12-11T06:03:00.000Z' };
+    expect(await transitionQuote(back, saved.id, 'enviada', { at: '2026-12-11T05:59:00.000Z' }))
+      .toMatchObject({ sentAt: '2026-12-11T05:59:00.000Z', validUntil: '2026-12-13' });
+  });
+
   it('descarta un borrador sin borrarlo y lo saca de la lista de borradores', async () => {
     const { deps, draft } = await fixture();
     const saved = await saveDraft(deps, draft);

@@ -69,9 +69,9 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - el precio final escrito y su motivo, bajo los precios.
 
 **F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro:
-- «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Si el teléfono avisa que se cerró sin elegir una app, sigue «Lista para enviar»;
+- «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
 - «Ya la mandé» la anota cuando salió por otro medio;
-- «No la mandé» la regresa a borrador mientras no se salga de la pantalla, sin temporizador;
+- «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció;
 - «Ya aceptó» y «No le interesó» ofrecen «Deshacer»; la respuesta se guarda al salir, al seguir o al pasar la app a segundo plano;
 - «Cancelar cotización» pide confirmar en su lugar;
 - «Hacer otra versión» crea un borrador y es el botón principal cuando ya venció.

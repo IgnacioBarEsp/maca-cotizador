@@ -12,7 +12,7 @@ export type QuoteAnswer = keyof typeof quoteAnswers;
 
 /** Cancelling has no way back, so it keeps its question. */
 export const cancelQuoteAction = {
-  label: 'Cancelar cotización', question: '¿Cancelar esta cotización? Ya no podrás enviarla otra vez.', confirm: 'Sí, cancelar cotización',
+  label: 'Cancelar cotización', question: '¿Cancelar esta cotización? Ya no podrás enviarla.', confirm: 'Sí, cancelar cotización',
 } as const;
 
 /** The main button changes its name in the same place, so a tap this soon after a change is the end of a double tap. */

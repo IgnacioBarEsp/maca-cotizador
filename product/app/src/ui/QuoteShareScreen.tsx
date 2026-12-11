@@ -7,9 +7,10 @@ import { formatShopDate, keepTogether } from '../catalog/format';
 import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
-import { prepareQuoteImage, shareQuoteText } from '../platform/share';
+import { onShareSheetOpen, prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
 import { cancelQuoteAction, canShareQuote, quoteAnswers, STEP_SETTLE_MS, type QuoteAnswer } from '../quote/actions';
+import { sendDraft } from '../quote/send';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
@@ -44,10 +45,11 @@ const STATUS_TITLES: Record<QuoteStatus | 'vencida', string> = {
 };
 
 type Feedback = { tone: 'info' | 'ok' | 'error'; message: string };
-const SENT_NOTE = 'Quedó como enviada.';
+// No text here says that the message went out: the phone cannot know it (P-06).
+const SENT_NOTE = 'Quedó por responder.';
 const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 
-/** «enviada hoy», «enviada el 6 de diciembre». */
+/** «aceptó hoy», «contestó el 6 de diciembre». */
 function onDay(instant: string | null, now: Date): string {
   if (!instant) return '';
   return localDate(new Date(instant)) === localDate(now) ? ' hoy' : ` el ${formatShopDate(new Date(instant), now)}`;
@@ -61,7 +63,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const restoreCopyFocus = useRef(false);
   const [cancelling, setCancelling] = useState(false);
   const [busy, setBusy] = useState(false);
-  // «No la mandé» stays in sight, without a timer, until the florist leaves the screen or takes the next step (P-06).
+  // Right after sending, «No la mandé» sits under the button. Later it is a quiet row, for as long as nobody answered (P-06).
   const [sentNote, setSentNote] = useState<string | null>(null);
   // The model cannot go back from an answer, so it waits here, with «Deshacer», until the florist moves on (P-06).
   const [answer, setAnswer] = useState<QuoteAnswer | null>(null);
@@ -230,9 +232,10 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   };
 
   // Sharing as an image never touches `shareImage`: that field is the client's consent for her reference image (D-022).
-  const changeStatus = async (status: QuoteStatus) => {
+  const changeStatus = async (status: QuoteStatus, { expected = current, at }: { expected?: QuoteRecord; at?: string } = {}) => {
     const updated = await api.change((deps) => transitionQuote(deps, current.id, status, {
-      expected: current,
+      expected,
+      at,
       checkPreview: status === 'enviada' && shared ? (candidate) => {
         const { title, finalPriceCents, validUntil, references } = candidate;
         const candidatePromo = activeQuotePromo({ references, finalPriceCents });
@@ -242,13 +245,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         ) : null;
         if (JSON.stringify(next) !== JSON.stringify(shared)
           || (candidate.sharePhotoKey ?? null) !== (cardPhotoKey(current, photoKey) ?? null)) {
-          throw new Error('Esta cotización cambió mientras la mandabas. Revísala y mándala otra vez.');
+          throw new Error('Esta cotización cambió mientras la enviabas. Revísala y envíala otra vez.');
         }
       } : undefined,
     }));
     if (updated) {
       onUpdated(updated);
-      if (status === 'enviada') successHaptic();
       setCancelling(false);
     }
     return updated;
@@ -299,34 +301,45 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     };
   }, []);
 
-  const markSent = async (note: string) => {
-    if (!await changeStatus('enviada')) return;
+  // It sounds once the florist is back, never under the share sheet (#116).
+  const markSent = (note: string) => {
+    successHaptic();
     playSound('firma');
     setSentNote(note);
   };
 
-  // The state is written after the share sheet returns. The phone tells that an app was chosen, not that the message went
-  // out, and the text-only sheet of Android does not even tell that it was closed: «No la mandé» covers both (P-06).
+  // No platform tells that the message went out, and Android does not even tell that its sheet was closed: every return
+  // leaves the quote «Por responder», with «No la mandé» to correct it. The dates are those of the tap (P-06).
   const send = () => perform(async () => {
     if (!shareable || !shared || !prepared || !canShareQuote(current, new Date())) return;
     const text = buildQuoteText(shared);
-    const result = 'share' in prepared ? await prepared.share(text) : await shareQuoteText(text);
+    const share = () => 'share' in prepared ? prepared.share(text) : shareQuoteText(text);
+    const at = new Date().toISOString();
+    const { result, quote: written } = draft
+      ? await sendDraft({
+        share, onSheetOpen: onShareSheetOpen,
+        write: () => changeStatus('enviada', { at }),
+        undo: (sent) => changeStatus('borrador', { expected: sent }),
+      })
+      : { result: await share(), quote: null };
     const message = shareFeedback(result);
     if (typeof result === 'object') setFeedback({ tone: 'error', message });
     else if (result === 'cancelled') setFeedback({ tone: 'info', message: draft ? 'No se envió. Sigue lista.' : 'No se envió otra vez.' });
-    else if (draft) await markSent(message || SENT_NOTE);
+    else if (draft) {
+      if (written) markSent(message || SENT_NOTE);
+    }
     else if (message) setFeedback({ tone: 'ok', message });
   });
 
   const sentElsewhere = () => perform(async () => {
-    if (shareable) await markSent(SENT_NOTE);
+    if (shareable && await changeStatus('enviada')) markSent(SENT_NOTE);
   });
 
   const unsend = () => perform(async () => {
     if (!await changeStatus('borrador')) return;
     restoreFallbackFocus.current = true;
     setSentNote(null);
-    setFeedback({ tone: 'info', message: 'Sigue lista para enviar.' });
+    setFeedback({ tone: 'info', message: 'Quedó lista para enviar.' });
   });
 
   const copyForEditing = () => perform(async () => {
@@ -336,7 +349,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   });
 
   const displayTitle = STATUS_TITLES[expired ? 'vencida' : status];
-  const happened = waiting ? `enviada${onDay(current.sentAt, now)}`
+  // «desde hoy» or «del 6 de diciembre»: how long it has waited, without saying that the message went out.
+  const happened = waiting ? (current.sentAt ? `${expired ? 'de' : 'desde'}${onDay(current.sentAt, now)}`.replace(/^de el /, 'del ') : '')
     : status === 'aceptada' ? `aceptó${onDay(answer ? now.toISOString() : current.acceptedAt, now)}`
       : status === 'rechazada' ? `contestó${onDay(answer ? now.toISOString() : current.closedAt, now)}`
         : `cancelada${onDay(current.closedAt, now)}`;
@@ -355,7 +369,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
 
   // What was just done and its way back, next to the button that did it.
   const undo = answer ? { text: quoteAnswers[answer].done, label: 'Deshacer', onPress: undoAnswer }
-    : waiting && sentNote !== null ? { text: sentNote, label: 'No la mandé', onPress: unsend } : null;
+    : waiting && !expired && sentNote !== null ? { text: sentNote, label: 'No la mandé', onPress: unsend } : null;
 
   const closeCancel = () => {
     restoreCancelFocus.current = true;
@@ -428,6 +442,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       if (shareable) addRow('again', imageProblem ? 'Enviar texto otra vez' : 'Enviar otra vez', send, { disabled: !prepared });
       addRow('another-version', 'Hacer otra versión', copyForEditing);
     }
+    if (undo?.onPress !== unsend) addRow('unsent', 'No la mandé', unsend);
     if (!cancelling) {
       addRow('cancel', cancelQuoteAction.label, () => setCancelling(true), { ref: cancelAction, danger: true });
     } else {

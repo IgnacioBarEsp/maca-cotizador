@@ -67,6 +67,10 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       assert.ok(box && box.width >= 48 && box.height >= 48, JSON.stringify(box));
       return box;
     };
+    // The app cannot know that the message went out, so no text and no spoken name says it did.
+    const neverClaimsSent = async () => assert.doesNotMatch(await page.evaluate(() => [
+      document.body.innerText, ...[...document.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label')),
+    ].join('\n')), /enviad[ao]|mandaste|se envió/i);
     const noSideScroll = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const scrollTo = (bottom) => page.evaluate((down) => {
       for (const node of document.querySelectorAll('div')) if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = down ? node.scrollHeight : 0;
@@ -151,8 +155,10 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       const quote = await last();
       assert.equal(quote.status, 'enviada');
       assert.ok(quote.sentAt && quote.validUntil);
-      await text('Quedó como enviada.').waitFor();
-      await page.getByText(/Lía Ficticia · enviada\u00a0hoy/).waitFor();
+      await text('Quedó por responder.').waitFor();
+      await page.getByText(/Lía Ficticia · desde\u00a0hoy/).waitFor();
+      await neverClaimsSent();
+      assert.equal(await button('No la mandé').count(), 1);
       for (const name of ['Ya aceptó', 'No la mandé', 'No le interesó', 'Enviar otra vez', 'Hacer otra versión', 'Cancelar cotización']) await target(button(name));
       await ready('Enviar otra vez');
       await noSideScroll();
@@ -186,11 +192,15 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await tap(page.getByRole('radio', { name: 'Por responder', exact: true }));
       await tap(page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }));
       await heading('Por responder').waitFor();
-      // Opened later, the quote keeps its own state: «No la mandé» belonged to the moment of sending.
-      assert.equal(await button('No la mandé').count(), 0);
+      // Opened later, «No la mandé» is a quiet row under the answers, not next to «Ya aceptó».
+      const [accept, unsend] = [await target(button('Ya aceptó')), await target(button('No la mandé'))];
+      assert.ok(unsend.y > accept.y + accept.height + 48);
+      await neverClaimsSent();
       await ready('Enviar otra vez');
       await scrollTo(false);
       await capture('05-por-responder-despues');
+      await scrollTo(true);
+      await capture('05-por-responder-despues-abajo');
       await tap(button('Hacer otra versión'));
       await button('Ver tarjeta').waitFor();
       await tap(button('Regresar a Tus cotizaciones'));
@@ -252,7 +262,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await page.waitForTimeout(6500);
       await button('No la mandé').click();
       await heading('Lista para enviar').waitFor();
-      await text('Sigue lista para enviar.').waitFor();
+      await text('Quedó lista para enviar.').waitFor();
       const quote = await last();
       assert.deepEqual([quote.status, quote.sentAt, quote.validUntil, quote.sharePhotoKey], ['borrador', null, null, null]);
       await ready('Enviar');
@@ -261,6 +271,54 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await button('Ver tarjeta').waitFor();
       await button('Ver tarjeta').click();
       await heading('Lista para enviar').waitFor();
+    });
+
+    await suite.test('«No la mandé» sigue al volver a abrirla; corregida y enviada otra vez estrena fecha y vigencia', async () => {
+      await page.clock.install({ time: new Date('2026-12-10T18:00:00Z') });
+      await sent();
+      const first = await last();
+      assert.equal(first.validUntil, '2026-12-13');
+      await button('Regresar a Cotizar').click();
+      // Four days later it has expired; nobody answered, so it can still be corrected.
+      await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await button('Ver todas las cotizaciones').click();
+      await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
+      await heading('Vencida').waitFor();
+      await page.getByText(/Lía Ficticia · del 10 de diciembre/).or(page.getByText(/Lía Ficticia · del\s10\sde\sdiciembre/)).first().waitFor();
+      await neverClaimsSent();
+      await target(button('No la mandé'));
+      await scrollTo(false);
+      await capture('13-vencida');
+      await scrollTo(true);
+      await capture('13-vencida-abajo');
+      await button('No la mandé').click();
+      await heading('Lista para enviar').waitFor();
+      await button('Regresar a Ajustar la cotización').click();
+      await button('Ver tarjeta').waitFor();
+      await button('Ver tarjeta').click();
+      await ready('Enviar');
+      await button('Enviar').click();
+      await sheet(true);
+      await heading('Por responder').waitFor();
+      const again = await last();
+      assert.deepEqual([again.id, again.validUntil, again.sentAt.slice(0, 10)], [first.id, '2026-12-17', '2026-12-14']);
+      assert.equal((await state()).quotes.length, 1);
+      await page.clock.setSystemTime(new Date());
+    });
+
+    await suite.test('si la hoja regresa después de medianoche, vale la fecha del toque', async () => {
+      await page.clock.setSystemTime(new Date('2026-12-11T05:59:00Z'));
+      await openCard();
+      await button('Enviar').click();
+      await page.waitForFunction(() => globalThis.sheets.length === 1);
+      await page.clock.setSystemTime(new Date('2026-12-11T06:03:00Z'));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await sheet(true);
+      await heading('Por responder').waitFor();
+      const quote = await last();
+      assert.deepEqual([quote.sentAt.slice(0, 16), quote.validUntil], ['2026-12-11T05:59', '2026-12-13']);
+      await page.clock.setSystemTime(new Date());
     });
 
     await suite.test('«Enviar otra vez» cancelado no quita «No la mandé»', async () => {
@@ -332,7 +390,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await sheet(true);
       await ready('Enviar');
       await heading('Lista para enviar').waitFor();
-      assert.equal(await text('Quedó como enviada.').count(), 0);
+      assert.equal(await text('Quedó por responder.').count(), 0);
       await button('Enviar').click();
       await sheet(true);
       await heading('Por responder').waitFor();

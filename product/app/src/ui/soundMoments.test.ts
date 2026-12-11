@@ -25,10 +25,11 @@ describe('momentos con sonido (#116)', () => {
     expect(source('.', 'OrderDetail.tsx')).toMatch(/if \(mode === 'delivery'\) \{\n\s+successHaptic\(\);\n\s+playSound\('agua'\);/);
     expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);
     const share = source('.', 'QuoteShareScreen.tsx');
-    expect(share).toMatch(/if \(status === 'enviada'\) successHaptic\(\);/);
-    // The pluck sounds only when the quote is already marked as sent, after the share sheet: a closed sheet is silent (P-06).
-    expect(share).toMatch(/if \(!await changeStatus\('enviada'\)\) return;\n\s+playSound\('firma'\);/);
-    expect(share).toMatch(/else if \(draft\) await markSent\(/);
+    expect(share).toMatch(/successHaptic\(\);\n\s+playSound\('firma'\);/);
+    // The pluck sounds only when «Por responder» is already written and the florist is back from the share sheet (P-06).
+    expect(share).toMatch(/const \{ result, quote: written \} = draft\n\s+\? await sendDraft\(/);
+    expect(share).toMatch(/if \(written\) markSent\(/);
+    expect(share).toMatch(/if \(shareable && await changeStatus\('enviada'\)\) markSent\(/);
   });
 
   it('el pago elige moneda o monedas y la anulación no suena', () => {

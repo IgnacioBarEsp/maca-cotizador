@@ -596,7 +596,11 @@ export async function transitionQuote(
   deps: CatalogDeps,
   id: string,
   status: QuoteStatus,
-  options: { expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void } = {},
+  options: {
+    expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void;
+    /** When the florist tapped «Enviar»: the share sheet may return after midnight, and the client already has that date. */
+    at?: string;
+  } = {},
 ): Promise<QuoteRecord> {
   const existing = await deps.store.getRecord('quote', id);
   const quote = existing && !existing.deleted ? readQuote(existing) : null;
@@ -605,7 +609,7 @@ export async function transitionQuote(
   if (options.expected && JSON.stringify(options.expected) !== JSON.stringify(quote)) throw new Error(changed);
   if (quote.status === status) return quote;
   if (!transitionAllowed(quote.status, status, quote.entry)) throw new Error('Esta cotización ya no se puede cambiar de estado.');
-  const now = deps.now();
+  const now = options.at ?? deps.now();
   const patch: Fields = { status };
   if (status === 'enviada') {
     const [settings, model] = await Promise.all([

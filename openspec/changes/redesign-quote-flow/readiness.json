@@ -140,7 +140,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": null,
-      "justification": "El recorrido P-06 cubre hoja cerrada, fallo al guardar y cambio de la socia; la vista previa cubre el fallo de la imagen.",
+      "justification": "El recorrido P-06 cubre hoja cerrada, hoja que no abre, regreso después de medianoche, fallo al guardar y cambio de la socia; la vista previa cubre el fallo de la imagen.",
       "profileCondition": null
     },
     {
@@ -153,14 +153,14 @@
     }
   ],
   "rollback": {
-    "strategy": "Revertir el commit y publicar primero la app y después el Worker; las cotizaciones guardadas conservan su forma.",
+    "strategy": "Revertir el commit. `deploy-qa.yml` publica y regresa el Worker y la web juntos. Un APK de este change instalado debe regresarse antes: con el Worker anterior, «No la mandé» se rechaza y queda como aviso por revisar. Las cotizaciones guardadas conservan su forma.",
     "status": "pending",
     "evidence": null,
     "justification": null
   },
   "adversarialReview": {
     "status": "pending",
-    "ref": "openspec/changes/redesign-catalog-flow/design.md",
+    "ref": "openspec/changes/redesign-quote-flow/design.md",
     "blockers": null,
     "majors": null
   },

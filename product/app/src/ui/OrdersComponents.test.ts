@@ -755,8 +755,13 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(sentHtml).toContain('Por responder');
     expect(sentHtml).toContain('Ya aceptó</button>');
     expect(sentHtml).toContain('Enviar otra vez');
-    // «No la mandé» belongs to the moment of sending: a quote opened later does not offer it.
-    expect(sentHtml).not.toContain('No la mandé');
+    // Opened later, or after the app restarts, «No la mandé» is still there while nobody answered, quieter than «Ya aceptó».
+    expect(sentHtml.match(/No la mandé/g)).not.toBeNull();
+    expect(sentHtml).not.toContain('No la mandé</button>');
+    const sentToday = renderQuote({ status: 'enviada', sentAt: new Date().toISOString(), validUntil: future });
+    expect(sentToday.replace(/\u00a0/g, ' ')).toContain('Valeria Ficticia · desde hoy');
+    // The app cannot know that the message went out, so it never says so.
+    for (const html of [sentHtml, sentToday]) expect(html).not.toMatch(/enviada|enviad[ao]|mandaste|se envió/i);
     expect(sentHtml).toContain('Hacer otra versión');
     expect(sentHtml).toContain('Ya aceptó');
     expect(sentHtml).toContain('No le interesó');
@@ -767,11 +772,12 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(expiredHtml).toContain('Hacer otra versión</button>');
     expect(expiredHtml).not.toContain('Enviar');
     expect(expiredHtml).toContain('Ya aceptó');
+    expect(expiredHtml).toContain('No la mandé');
 
     const acceptedConvertHtml = renderQuote({ status: 'aceptada', validUntil: future });
     expect(acceptedConvertHtml).toContain('Aceptada');
     expect(acceptedConvertHtml).toContain('Apartar el pedido</button>');
-    expect(acceptedConvertHtml).not.toContain('Deshacer');
+    expect(acceptedConvertHtml).not.toMatch(/Deshacer|No la mandé/);
     expect(acceptedConvertHtml).toContain('Hacer otra versión');
 
     const acceptedOrderHtml = renderQuote(

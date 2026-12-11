@@ -137,6 +137,19 @@ describe('cotizaciones y clientes en el Worker', () => {
     expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'aceptada', acceptedAt: answeredAt }, 5)).toMatchObject({ status: 'conflict' });
   });
 
+  it('«No la mandé» también vale cuando ya venció, y el envío siguiente trae su propia vigencia (P-06)', async () => {
+    const client = await newClient();
+    const clientId = crypto.randomUUID();
+    expect(await pushOne(client, 'client', clientId, 'create', clientFields(client))).toMatchObject({ status: 'applied' });
+    const draft = await quoteDraft(client, { clientId });
+    const unsent = { status: 'borrador', sentAt: null, validUntil: null };
+    expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', sentAt: '2026-01-05T18:00:00.000Z', validUntil: '2026-01-08' }, 1))
+      .toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2)).toMatchObject({ status: 'applied', record: { fields: unsent } });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', sentAt, validUntil }, 3))
+      .toMatchObject({ status: 'applied', record: { fields: { sentAt, validUntil } } });
+  });
+
   it('solo fija la foto pública al enviar y excluye las imágenes de referencia del cliente', async () => {
     const client = await newClient();
     const referenceKey = 'a'.repeat(32);
