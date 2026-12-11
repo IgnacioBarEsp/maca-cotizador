@@ -1,6 +1,6 @@
 ## Why
 
-La auditoría de F-10 en [10 Flujos](../../../docs/residencia/ux/10-flujos.md) encontró que una ficha a medias se queda como duplicada. [#250](https://github.com/IgnacioBarEsp/maca-cotizador/issues/250) lleva P-05 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127). Se eligió por delegación la variante B con los ajustes de la ronda 2.
+La auditoría de F-10 en [10 Flujos](../../../../docs/residencia/ux/10-flujos.md) encontró que una ficha a medias se queda como duplicada. [#250](https://github.com/IgnacioBarEsp/maca-cotizador/issues/250) lleva P-05 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127). Se eligió por delegación la variante B con los ajustes de la ronda 2.
 
 ## What Changes
 

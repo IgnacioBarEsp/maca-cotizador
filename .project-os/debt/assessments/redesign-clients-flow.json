@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-clients-flow",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Clientas P-05 B (#250): el buscador encuentra o crea, la hoja corta guarda solo con «Guardar clienta» y ninguna ventana queda sobre el bloqueo. Los tres Major de la primera revisión se corrigieron en 0f24bf6 y los Minor de la segunda que no dependen del teléfono, en d5ccc5a. Lo aceptado en E-056 son decisiones de alcance y de diseño, no deuda técnica de este cambio. El teclado en Android 15, TalkBack y el 200 % en el S21 siguen en SKIP, en #254."
+}

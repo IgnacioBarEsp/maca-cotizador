@@ -184,7 +184,7 @@ Each destination of the app SHALL live in exactly one place:
 
 #### Scenario: Opening clients
 - **WHEN** the florist taps the «Clientes» tab
-- **THEN** the client list opens with its search and «Nueva ficha»
+- **THEN** the client list opens with its search and «Agregar clienta»
 - **AND** a quote opened from a client file returns to «Clientes».
 
 ### Requirement: Ajustes explains itself with real data
