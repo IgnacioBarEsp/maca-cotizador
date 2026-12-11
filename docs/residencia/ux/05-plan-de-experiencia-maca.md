@@ -115,7 +115,7 @@ Para personas no técnicas que hoy batallan con una hoja de cálculo, esa app no
 
 **Guía de voz:**
 - Tuteo cálido y frases cortas. Se valida con la elección del diseño (plan 6).
-- Verbos de acción en botones: «Cotizar este ramo», «Compartir», «Convertir en pedido».
+- Verbos de acción en botones: «Cotizar este ramo», «Enviar», «Apartar el pedido».
 - Números como los dicen ellas: «$1,250», «medio paquete», «al 100 %».
 
 **Glosario (palabra de sistema → palabra MACA):**
