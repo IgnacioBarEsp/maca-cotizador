@@ -6,6 +6,10 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 - **Sin cronometraje (#266).** Ignacio canceló el cronometraje con las floristas ([D-052](../03-decisions.md#cierre-sin-cronometraje-11-de-diciembre-de-2026)). La línea base es la respuesta de una florista: dos cotizaciones con su hoja, de 60 y 87 segundos. La hipótesis queda sin contrastar, y la tesis no afirma que la app ahorre tiempo. El [capítulo VI](../tesis/capitulo-6-resultados.md) distingue el tiempo de cotizar, que es corto, del tiempo de respuesta, que según la florista va de 30 minutos a una hora y media porque posponen la cotización. La capacitación y la prueba de uso siguen pendientes. Los agradecimientos nombran a las dos floristas y al asesor interno. Revisión en [E-062](../evidence/E-062-thesis-without-timing.md).
 
+## 11 de diciembre de 2026: quien entrega puede llamar desde el pedido
+
+- **Teléfono de quien recibe y costo de envío (#260).** En un envío, «Datos del envío» muestra el teléfono de quien recibe, con «Llamar» y «Escribir», y cuánto se cobró de envío. El número va en su propia línea, para que no se parta con letra grande. Lo encontró la revisión del manual de usuario. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-067](../evidence/E-067-order-recipient-contact-p12-archive.md).
+
 ## 11 de diciembre de 2026: Catálogo ya no pierde lo escrito al cambiar de pestaña
 
 - **Cambio de pestaña (#264).** Con cambios sin guardar en un insumo, o con una lista de Excel lista para cargar, tocar otra pestaña abre la misma ventana que la ficha del ramo y no pierde nada. «‹ Catálogo» dentro de la carga pregunta igual. Sin nada que perder, la pestaña cambia sin preguntar. Falta mirarlo en Edge y en el teléfono. La evidencia está en [E-066](../evidence/E-066-tab-change-guard-archive.md).

@@ -68,5 +68,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-066 — Cambiar de pestaña sin perder lo escrito en Catálogo](E-066-tab-change-guard-archive.md) — #264: la ficha del insumo y la carga desde Excel preguntan como el ramo al tocar otra pestaña, «‹ Catálogo» en la carga también, nota [Local] de P-04 y revisión adversarial.
 - [E-061 — Corte adversarial de la tesis y su revisión](E-061-thesis-final-cut-review.md) — #258: dos revisiones independientes, 0 Majors abiertos, capítulos coherentes entre sí y 19 marcas pendientes que esperan la medición, a Ignacio y a MACA.
 - [E-062 — Tesis sin cronometraje y agradecimientos](E-062-thesis-without-timing.md) — #266: el cronometraje se canceló (D-052), la línea base queda como la respuesta de una florista, la hipótesis sin contrastar y la capacitación pendiente.
+- [E-067 — Teléfono de quien recibe y costo de envío, P-12 A](E-067-order-recipient-contact-p12-archive.md) — #260: «Llamar» y «Escribir» en «Datos del envío», el número en su propia línea que no se parte con letra grande, costo de envío, rollback ensayado y revisión adversarial.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

@@ -115,7 +115,7 @@ export const FLOWS: FlowRegistry = {
       trigger: 'La pestaña Pedidos',
       steps: [
         { screen: 'OrdersScreen', action: 'Elegir el día en el título o buscar', result: 'Los pedidos de ese día', place: 'dato' },
-        { screen: 'OrderDetail', action: 'Abrir un pedido y ver la hora, quién recoge, el saldo y el pie de avance', result: 'Lo que falta para entregarlo', place: 'pantalla' },
+        { screen: 'OrderDetail', action: 'Abrir un pedido y ver la hora, quién recoge, el saldo y el pie de avance; en un envío, llamar o escribir a quien recibe', result: 'Lo que falta para entregarlo', place: 'pantalla' },
       ],
       taps: { usual: 2, long: 5, source: 'recorrido' },
       remember: 'El día elegido en la agenda',
