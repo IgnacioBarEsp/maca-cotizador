@@ -8,7 +8,7 @@ El borrador del F7 exportado el 10 de diciembre (T02) deja sin cubrir los aparta
 
 ## What Changes
 
-- Capítulo VI al corte del 10 de diciembre: conteo de pruebas ejecutado ese día, respaldo y retención (E-038, E-041), rediseños P-01 y P-02 (E-048, E-050), Lighthouse del sitio (E-049) y una sección nueva con los toques por tarea (E-045).
+- Capítulo VI al corte del 10 de diciembre: conteo de pruebas ejecutado ese día, respaldo y retención (E-038, E-041), rediseños P-01, P-02 y P-03 (E-048, E-050, E-051), Lighthouse del sitio (E-049) y una sección nueva con los toques por tarea y el origen de cada cifra (E-045).
 - Método para completar la hipótesis y Tabla 6.4 preparada, con marcas «[pendiente de medición: …]» en medianas, hipótesis, usabilidad, olvidos, tiempo de respuesta e impacto.
 - Conclusiones: objetivos 3, 7 y 8 al día, conclusión general sobre el objetivo general y la hipótesis, y trabajo futuro.
 - Anexos B y C redactados con su documento pendiente; Anexo D declara que no constan registros; Anexo E relaciona objetivos, actividades y evidencias; la introducción de los Anexos declara no aplicable el rubro 13.

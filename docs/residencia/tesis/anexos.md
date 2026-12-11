@@ -1,6 +1,6 @@
 # ANEXOS
 
-Los anexos reúnen los rubros 17 y 18 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). El rubro 17 pide la carta de autorización de la empresa para la titulación y los demás anexos que sean necesarios; el rubro 18, los registros de productos. El Anexo A es el [glosario](glosario.md) del proyecto. El rubro 13, actividades sociales realizadas en la empresa, aplica solo «si es el caso»; durante la residencia no se realizaron actividades sociales en MACA, por lo que el reporte no incluye ese apartado.
+Los anexos reúnen los rubros 17 y 18 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). El rubro 17 pide la carta de autorización de la empresa para la titulación y los demás anexos que sean necesarios; el rubro 18, los registros de productos. El Anexo A es el [glosario](glosario.md) del proyecto. El rubro 13, actividades sociales realizadas en la empresa, aplica solo cuando las hubo; durante la residencia no se realizaron actividades sociales en MACA, por lo que el reporte no incluye ese apartado.
 
 <!-- THESIS-GLOSARIO -->
 
@@ -10,8 +10,8 @@ El manual de usuario forma parte de la entrega del sistema (objetivo específico
 
 Al cierre de este reporte existen dos piezas que el manual retoma:
 
-- **La ayuda dentro de la aplicación**, accesible desde Ajustes, y el mapa de las tareas de las floristas con sus pantallas y sus toques ([10 Flujos](../ux/10-flujos.md)), que permite ordenar el manual por tarea y no por pantalla.
-- **La guía de respaldo y restauración** ([06 Respaldo y restauración](<../guia/06 RESPALDO Y RESTAURACION.md>)), que es la base del manual técnico (E-038).
+- **La ayuda dentro de la aplicación**, accesible desde Ajustes, y el mapa de flujos del proyecto, que relaciona cada tarea de las floristas con sus pantallas y sus toques (E-045) y permite ordenar el manual por tarea y no por pantalla.
+- **La guía de respaldo y restauración** del proyecto, que describe cómo generar el respaldo cifrado y restaurarlo y es la base del manual técnico (E-038).
 
 [pendiente: manual de usuario entregado a MACA con la capacitación; se anexa la versión entregada]
 
@@ -37,11 +37,11 @@ La Tabla E.1 relaciona cada objetivo específico del capítulo I con las activid
 |---|---|---|---|
 | 1. Documentar el proceso actual | Revisión de audios, videos, la hoja de cálculo y entrevistas; reconciliación del proceso sin datos privados | E-007; capítulo II | Verificado |
 | 2. Requisitos, arquitectura, datos y criterios | Historias de usuario, prototipos técnicos, decisión de arquitectura, modelo de datos y criterios de aceptación | E-009, E-011; ADR-001 | Verificado |
-| 3. Interfaz para el teléfono y usabilidad | Dirección visual, protocolo de diseño, rediseños con alternativas registradas, mapa de flujos y conteo de toques | E-014, E-026, E-034 a E-036, E-045, E-048, E-050 | Parcial: falta la prueba de usabilidad con tareas reales |
+| 3. Interfaz para el teléfono y usabilidad | Dirección visual, protocolo de diseño, rediseños con alternativas registradas, mapa de flujos y conteo de toques | E-014, E-026, E-034 a E-036, E-045, E-048, E-050, E-051 | Parcial: falta la prueba de usabilidad con tareas reales |
 | 4. Catálogo y motor de cálculo | Catálogo con recetas y fotografías, motor de cálculo y comparación con la hoja del taller | E-012, E-013, E-020 | Verificado con casos de validación y datos ficticios |
 | 5. Cotización, versión compartible e historial | Cotizar desde un ramo, tarjeta para la clienta, historial y edición en el lugar | E-015, E-022, E-030, E-032 | Parcial: la cotización por presupuesto y el ramo especial quedan como «Muy pronto» |
 | 6. Pedidos, pagos, agenda y avisos | Conversión en pedido, detalle, cobro, comprobante, agenda, fechas especiales, apartar y venta en tienda | E-017, E-023, E-024, E-033, E-048, E-050 | Verificado en entornos de prueba; los olvidos se miden en el piloto |
-| 7. Trabajo sin conexión, sincronización y cifrado | Prototipos con dos dispositivos, base local cifrada, cola de sincronización, respaldo cifrado y retención de datos personales | E-006, E-009, E-017, E-038, E-041 | Verificado en pruebas; falta el ensayo con los dispositivos de MACA |
+| 7. Trabajo sin conexión, sincronización y cifrado | Prototipos con dos dispositivos, base local cifrada, cola de sincronización, respaldo cifrado y retención de datos personales | E-006, E-009, E-017, E-038, E-041 | Verificado en pruebas con datos ficticios; falta el ensayo con el despliegue y los dispositivos de MACA |
 | 8. Medición del tiempo de cotización | Protocolo por formulario y línea base con la hoja de cálculo | D-050; capítulo VI | Parcial: dos tiempos de la línea base |
 | 9. Despliegue, capacitación y manuales | Entorno de pruebas, cadena de publicación y guía de respaldo y restauración | E-017, E-038 | Pendiente: despliegue en las cuentas de MACA, capacitación, manuales y acta de entrega |
 

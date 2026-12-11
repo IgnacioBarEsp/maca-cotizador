@@ -68,7 +68,7 @@ THESISFRONTSTART
 AGRADECIMIENTOS
 :::
 
-(por revisar)
+[pendiente: agradecimientos del autor]
 
 ::: {custom-style="Thesis Front Heading"}
 RESUMEN
@@ -78,7 +78,7 @@ El proyecto analiza, diseña e implementa un sistema multiplataforma para gestio
 
 El desarrollo siguió un enfoque iterativo e incremental guiado por especificaciones: cada cambio parte de requisitos escritos con ejemplos verificables, se acompaña de pruebas automatizadas y pasa una revisión independiente. La interfaz se diseñó a partir del proceso de las floristas, el lenguaje de la florería y la identidad de la marca.
 
-Se construyeron el catálogo con recetas y fotografías, el motor de cálculo, la cotización desde un ramo con su versión para la clienta, el historial, la conversión en pedidos con pagos, agenda y avisos, y el trabajo sin conexión con datos cifrados, con un mismo código para la web y Android. El motor reprodujo al centavo los casos de validación y coincidió con la hoja del taller. Esta versión reporta el avance al 10 de diciembre de 2026; la línea base comenzó (por revisar). El piloto y la capacitación están programados, y el efecto del sistema se reportará al concluirlos.
+Se construyeron el catálogo con recetas y fotografías, el motor de cálculo, la cotización desde un ramo con su versión para la clienta, el historial, la conversión en pedidos con pagos, agenda y avisos, y el trabajo sin conexión con datos cifrados, con un mismo código para la web y Android. El motor reprodujo al centavo los casos de validación y coincidió con la hoja del taller. Esta versión reporta el avance al 10 de diciembre de 2026; la línea base con la hoja de cálculo comenzó y la comparación con el sistema está pendiente [pendiente de medición: medianas de ambos métodos y resultado de la hipótesis]. El piloto y la capacitación están programados, y el efecto del sistema se reportará al concluirlos.
 
 **Palabras clave:** sistema multiplataforma; cotización; pedidos; floristería; desarrollo guiado por especificaciones; diseño centrado en las usuarias.
 

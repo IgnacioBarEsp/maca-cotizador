@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 10 de diciembre de 2026: cierre de la tesis para el F7
 
-- **Capítulo VI, anexos y conclusión general (#243).** El [capítulo VI](../tesis/capitulo-6-resultados.md) pasa al corte del 10 de diciembre: 892 pruebas aprobadas, respaldo y retención con datos ficticios, Lighthouse del sitio y toques por tarea. Las medianas, la hipótesis, la usabilidad, los olvidos y el impacto quedan con su método y marcas «[pendiente de medición: …]». Las [conclusiones](../tesis/conclusiones.md) suman la conclusión general y el trabajo futuro, y los [Anexos](../tesis/anexos.md) B a E sustituyen las líneas pendientes. Los agradecimientos siguen siendo de Ignacio.
+- **Capítulo VI, anexos y conclusión general (#243).** El [capítulo VI](../tesis/capitulo-6-resultados.md) pasa al corte del 10 de diciembre: 899 pruebas aprobadas, respaldo y retención con datos ficticios, Lighthouse del sitio y toques por tarea, cada uno con su origen (recorrido, estimación o conteo del código). Las medianas, la hipótesis, la usabilidad, los olvidos y el impacto quedan con su método y marcas «[pendiente de medición: …]». Las [conclusiones](../tesis/conclusiones.md) suman la conclusión general y el trabajo futuro, y los [Anexos](../tesis/anexos.md) B a E sustituyen las líneas pendientes. Los agradecimientos siguen siendo de Ignacio.
 
 ## 10 de diciembre de 2026: el precio de la cotización, rediseñado por su flujo
 

@@ -2,7 +2,7 @@
 
 ### Requirement: The results chapter separates verified results from pending measurements
 
-Chapter VI SHALL report technical verification, the comparison with the workshop spreadsheet, interaction cost and any partial baseline only with figures that have a recorded source and cut date. Quoting time, usability, pilot and impact results SHALL be described with the method that will produce them and SHALL carry a visible `[pendiente de medición: …]` mark until they are measured. The thesis PDF delivered to the institute SHALL contain no such mark.
+Chapter VI SHALL report technical verification, the comparison with the workshop spreadsheet, interaction cost and any partial baseline only with figures that have a recorded source and cut date. Quoting time, usability, pilot and impact results SHALL be described with the method that will produce them and SHALL carry a visible `[pendiente de medición: …]` mark until they are measured. The thesis PDF delivered to the institute SHALL contain no such mark, no `[pendiente: …]` mark and no `(por revisar)` mark.
 
 #### Scenario: A reviewer looks for the median quoting time
 - **WHEN** the baseline has fewer complete pairs than the protocol requires
@@ -11,7 +11,7 @@ Chapter VI SHALL report technical verification, the comparison with the workshop
 
 #### Scenario: The author prepares the final delivery
 - **WHEN** the author exports the PDF for Classroom
-- **THEN** a search for `pendiente de medición` in the PDF finds no occurrence.
+- **THEN** a search in the PDF for `[pendiente`, which also matches `[pendiente de medición`, and for `(por revisar)` finds no occurrence.
 
 ### Requirement: The export follows the ITESZ example layout
 
