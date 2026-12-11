@@ -7,7 +7,7 @@ import { floristError } from './floristError';
 import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/types';
 import { keepImage, pendingImages, readImage } from '../catalog/images';
 import {
-  countUnsent, describeUnsent, EMAIL_META, parkedMeta, parkUnsent, planLink, readLocalLink, readParked, restoreParked, summarizeUnsent,
+  countUnsent, describeUnsent, EMAIL_META, parkUnsent, switchAccount, planLink, readLocalLink, readParked, restoreParked, summarizeUnsent,
   switchWarning, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
 
@@ -159,9 +159,12 @@ describe('P-13: the previous account\'s unsent work is kept, never erased', () =
     expect(aside).toMatchObject({ uid: ACCOUNT, email: EMAIL, deviceId: DEVICE, deviceCode: 'D7', folioLocalHigh: '13' });
     expect(aside?.ops.map((entry) => entry.opId)).toEqual(['op-1', 'op-pedido-12', 'op-pedido-13', 'op-pago-1']);
 
-    // What useSession does for the other account: wipe, then write the parked list and the new device.
-    await store.wipe();
-    await store.setMeta({ ...parkedMeta([aside!]), deviceId: 'otro-dispositivo', deviceCode: 'E2', [UID_META]: OTHER_ACCOUNT });
+    // What useSession does for the other account (accountSwitch.test.ts cuts it at every write).
+    await switchAccount(store, {
+      park: true, enteringUid: OTHER_ACCOUNT, restore: false, credential: 'credencial-ficticia',
+      deviceMeta: { deviceId: 'otro-dispositivo', deviceCode: 'E2', [UID_META]: OTHER_ACCOUNT },
+    }, { clearCredential: async () => {}, saveCredential: async () => {}, newId: () => 'cambio-1', now: () => '2026-12-11T12:00:00.000Z' });
+    expect(await store.getMeta('deviceId')).toBe('otro-dispositivo');
     expect(await store.listPending()).toHaveLength(0);
     const parked = await readParked(store);
     expect(parked.map((entry) => entry.uid)).toEqual([ACCOUNT]);

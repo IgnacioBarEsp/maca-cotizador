@@ -1,0 +1,263 @@
+// #262, Codex Blocker: an account switch keeps the work aside and erases the base only after reading the copy back. A cut
+// at any write, on the way out and on the way back, and a second cut while the next opening resumes it, never loses a
+// change and never leaves a phone that sends as one device with another's data. Fictitious data only (D-031).
+import { describe, expect, it } from 'vitest';
+import { META, SyncEngine } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import type { RecordStore } from '../../../shared/src/protocol/store';
+import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/types';
+import { keepImage, readImage } from '../catalog/images';
+import { UnlinkedTransport } from '../sync/http-transport';
+import {
+  COPY_FAILED, countUnsent, describeUnsent, EMAIL_META, finishSwitch, maskEmail, readLocalLink, readParked, summarizeUnsent, switchAccount,
+  UID_META, type SwitchDeps, type SwitchInput,
+} from './accountLink';
+
+const ANA = 'uid-cuenta-ana';
+const BETY = 'uid-cuenta-bety';
+const ANA_DEVICE = '11111111-2222-4333-8444-555555555555';
+const BETY_DEVICE = '66666666-7777-4888-9999-000000000000';
+const ANA_WORK = ['op-clienta', 'op-pedido', 'op-pago', 'op-conflicto'];
+const LOST = JSON.stringify([{ entity: 'order', id: 'pedido-perdido', deleted: false, fields: { folio: 'D7-0001' } }]);
+
+interface Vault { credential: string | null }
+
+function op(opId: string, deviceId: string, entity: Operation['entity'], entityId: string, fields: Operation['fields']): Operation {
+  return { opId, deviceId, entity, entityId, kind: 'create', fields, protocolVersion: PROTOCOL_VERSION };
+}
+
+/** Ana's phone: a client, an order and a payment queued, a change the server answered with a conflict, and a photo. */
+async function anaPhone(): Promise<{ store: MemoryRecordStore; vault: Vault }> {
+  const store = new MemoryRecordStore();
+  await store.setMeta({
+    deviceId: ANA_DEVICE, deviceCode: 'D7', [UID_META]: ANA, [EMAIL_META]: 'ana.ficticia@ejemplo.com', [META.epoch]: 'e1',
+    [META.folioLocalHigh]: '13', installId: 'instalacion-1', [META.recovered]: LOST,
+  });
+  const ids = ['op-clienta', 'op-pedido', 'op-pago'];
+  const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId: ANA_DEVICE, deviceCode: 'D7' }, () => ids.shift()!);
+  await engine.create('client', 'clienta-1', { name: 'Clienta Ficticia' });
+  await store.saveLocalMutation(
+    { entity: 'order', id: 'pedido-13', revision: 0, lastOpId: 'op-pedido', updatedBy: ANA, seq: 0, deleted: false, fields: { folio: 'D7-0013' } },
+    op('op-pedido', ANA_DEVICE, 'order', 'pedido-13', { folio: 'D7-0013' }),
+  );
+  await store.saveLocalMutation(
+    { entity: 'payment', id: 'pago-1', revision: 0, lastOpId: 'op-pago', updatedBy: ANA, seq: 0, deleted: false, fields: { orderId: 'pedido-13', amountCents: 35000 } },
+    op('op-pago', ANA_DEVICE, 'payment', 'pago-1', { orderId: 'pedido-13', amountCents: 35000 }),
+  );
+  await store.applyPullPage([], {}, [{
+    opId: 'op-conflicto', op: op('op-conflicto', ANA_DEVICE, 'material', 'rosa', { name: 'Rosa ficticia' }),
+    current: { entity: 'material', id: 'rosa', revision: 2, lastOpId: 'op-socia', updatedBy: 'E2', seq: 4, deleted: false, fields: { name: 'Rosa de la socia' } },
+  }]);
+  await keepImage(store, 'foto-1', { type: 'image/jpeg', base64: 'Zm90byBmaWN0aWNpYQ==' });
+  return { store, vault: { credential: 'credencial-ana' } };
+}
+
+const toBety: SwitchInput = {
+  park: true, enteringUid: BETY, restore: false, credential: 'credencial-bety',
+  deviceMeta: { installId: 'instalacion-1', deviceId: BETY_DEVICE, deviceCode: 'E2', [UID_META]: BETY, [META.epoch]: 'e1', [EMAIL_META]: 'bety.ficticia@ejemplo.com' },
+};
+const toAna = (park: boolean): SwitchInput => ({
+  park, enteringUid: ANA, restore: true, credential: 'credencial-ana-2',
+  deviceMeta: { installId: 'instalacion-1', deviceId: ANA_DEVICE, deviceCode: 'D7', [UID_META]: ANA, [META.epoch]: 'e1', [EMAIL_META]: 'ana.ficticia@ejemplo.com' },
+});
+
+const WRITES = new Set(['saveLocalMutation', 'setMeta', 'applyPushResults', 'applyPullPage', 'replaceRecords', 'clearConflict', 'discardFailed', 'wipe', 'setAside']);
+
+/** The same store and vault, with a cut at the given write: the write does not happen and the app stops there. */
+function cutAt(store: MemoryRecordStore, vault: Vault, at: number) {
+  let writes = 0;
+  const tick = () => {
+    writes += 1;
+    if (writes === at) throw new Error('corte');
+  };
+  const cut = new Proxy(store, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop) as unknown;
+      if (typeof value !== 'function') return value;
+      if (!WRITES.has(String(prop))) return value.bind(target);
+      return (...args: unknown[]) => {
+        tick();
+        return (value as (...rest: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  }) as RecordStore;
+  const deps: SwitchDeps = {
+    clearCredential: async () => {
+      tick();
+      vault.credential = null;
+    },
+    saveCredential: async (credential) => {
+      tick();
+      vault.credential = credential;
+    },
+    newId: () => `cambio-${at}`,
+    now: () => '2026-12-11T12:00:00.000Z',
+  };
+  return { cut, deps, writes: () => writes };
+}
+
+const opened = (vault: Vault): SwitchDeps => cutAt(new MemoryRecordStore(), vault, 0).deps;
+
+async function ids(store: RecordStore) {
+  return [...(await store.listPending()).map((entry) => entry.op.opId), ...(await store.listConflicts()).map((entry) => entry.opId)].sort();
+}
+
+/** Runs the switch with a cut at `at`, then the opening, optionally cut at `resumeAt`, then a clean opening. */
+async function cutAndOpen(setup: () => Promise<{ store: MemoryRecordStore; vault: Vault }>, input: SwitchInput, at: number, resumeAt = 0) {
+  const { store, vault } = await setup();
+  const { cut, deps } = cutAt(store, vault, at);
+  await expect(switchAccount(cut, input, deps)).rejects.toThrow('corte');
+  if (resumeAt > 0) {
+    const again = cutAt(store, vault, resumeAt);
+    await finishSwitch(again.cut, again.deps).catch((error: Error) => expect(error.message).toBe('corte'));
+  }
+  await finishSwitch(store, opened(vault));
+  return { store, vault };
+}
+
+/** How many writes a switch makes from this setup when nothing cuts it. */
+async function writesOf(setup: () => Promise<{ store: MemoryRecordStore; vault: Vault }>, input: SwitchInput) {
+  const { store, vault } = await setup();
+  const run = cutAt(store, vault, 0);
+  await switchAccount(run.cut, input, run.deps);
+  return run.writes();
+}
+
+async function isFinished(store: RecordStore) {
+  return JSON.parse((await store.getAside()) ?? '{}').switching ?? null;
+}
+
+/** After any cut and an opening: either nothing happened, or Bety's device holds the phone and Ana's work waits whole. */
+async function expectWayOut(store: MemoryRecordStore, vault: Vault) {
+  expect(await isFinished(store)).toBeNull();
+  const device = await store.getMeta('deviceId');
+  if (device === ANA_DEVICE) {
+    expect(await ids(store)).toEqual([...ANA_WORK].sort());
+    expect(vault.credential).toBe('credencial-ana');
+    expect(await readParked(store)).toEqual([]);
+    return 'nada';
+  }
+  expect(device).toBe(BETY_DEVICE);
+  expect(await store.getMeta(UID_META)).toBe(BETY);
+  expect(await ids(store)).toEqual([]);
+  // The old credential never stays with the new device: the phone has Bety's or asks for her password.
+  expect([null, 'credencial-bety']).toContain(vault.credential);
+  const local = await readLocalLink(store, async () => vault.credential);
+  expect(local.kind).toBe(vault.credential ? 'linked' : 'needs-password');
+  const parked = await readParked(store);
+  expect(parked.map((entry) => entry.uid)).toEqual([ANA]);
+  expect([...parked[0]!.ops.map((entry) => entry.opId), ...parked[0]!.conflicts.map((entry) => entry.opId)].sort()).toEqual([...ANA_WORK].sort());
+  expect(parked[0]!.photos.map((photo) => photo.key)).toEqual(['foto-1']);
+  // What a server restore took and the install id survive the wipe.
+  expect(await store.getMeta(META.recovered)).toBe(LOST);
+  expect(await store.getMeta('installId')).toBe('instalacion-1');
+  return 'cambió';
+}
+
+/** Ana's phone after a whole switch to Bety; with `betyWork`, Bety then queued a change of her own. */
+async function betyPhone(betyWork: boolean) {
+  const { store, vault } = await anaPhone();
+  const run = cutAt(store, vault, 0);
+  await switchAccount(run.cut, toBety, run.deps);
+  if (betyWork) {
+    const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId: BETY_DEVICE, deviceCode: 'E2' }, () => 'op-bety');
+    await engine.create('client', 'clienta-bety', { name: 'Clienta de Bety' });
+  }
+  return { store, vault };
+}
+
+/** After any cut on the way back: either Bety still holds the phone with Ana's work aside, or Ana's work is back once. */
+async function expectWayBack(store: MemoryRecordStore, vault: Vault, betyWork: boolean) {
+  expect(await isFinished(store)).toBeNull();
+  const device = await store.getMeta('deviceId');
+  const parked = await readParked(store);
+  if (device === BETY_DEVICE) {
+    expect(parked.map((entry) => entry.uid)).toEqual([ANA]);
+    expect(await ids(store)).toEqual(betyWork ? ['op-bety'] : []);
+    return 'nada';
+  }
+  expect(device).toBe(ANA_DEVICE);
+  expect([null, 'credencial-ana-2']).toContain(vault.credential);
+  // Every change of Ana's is back exactly once, as her device's, and her copy has left.
+  const pending = await store.listPending();
+  expect(pending.map((entry) => entry.op.opId).sort()).toEqual(['op-clienta', 'op-pago', 'op-pedido']);
+  expect(pending.every((entry) => entry.op.deviceId === ANA_DEVICE)).toBe(true);
+  expect((await store.listConflicts()).map((entry) => entry.opId)).toEqual(['op-conflicto']);
+  expect(await readImage(store, 'foto-1')).toEqual({ type: 'image/jpeg', base64: 'Zm90byBmaWN0aWNpYQ==' });
+  expect(await store.getMeta(META.folioLocalHigh)).toBe('13');
+  expect(parked.map((entry) => entry.uid)).toEqual(betyWork ? [BETY] : []);
+  if (betyWork) expect(parked[0]!.ops.map((entry) => entry.opId)).toEqual(['op-bety']);
+  return 'cambió';
+}
+
+describe('#262 (Codex Blocker): an account switch survives a cut at every write', () => {
+  it('on the way out, a cut at each write and a second cut while it resumes keep Ana\'s work whole', async () => {
+    const total = await writesOf(anaPhone, toBety);
+    expect(total).toBeGreaterThanOrEqual(4);
+    const outcomes = new Set<string>();
+    for (let at = 1; at <= total; at += 1) {
+      const { store, vault } = await cutAndOpen(anaPhone, toBety, at);
+      outcomes.add(await expectWayOut(store, vault));
+      for (let resumeAt = 1; resumeAt <= total; resumeAt += 1) {
+        const twice = await cutAndOpen(anaPhone, toBety, at, resumeAt);
+        await expectWayOut(twice.store, twice.vault);
+      }
+    }
+    // The first write is the copy with its mark: a cut there leaves Ana's phone as it was; any later one finishes.
+    expect(outcomes).toEqual(new Set(['nada', 'cambió']));
+  });
+
+  for (const betyWork of [false, true]) {
+    it(`on the way back${betyWork ? ', with Bety\'s own work to keep aside,' : ''} a cut at each write never loses nor doubles a change`, async () => {
+      const setup = () => betyPhone(betyWork);
+      const total = await writesOf(setup, toAna(betyWork));
+      const outcomes = new Set<string>();
+      for (let at = 1; at <= total; at += 1) {
+        const { store, vault } = await cutAndOpen(setup, toAna(betyWork), at);
+        outcomes.add(await expectWayBack(store, vault, betyWork));
+        for (let resumeAt = 1; resumeAt <= total; resumeAt += 1) {
+          const twice = await cutAndOpen(setup, toAna(betyWork), at, resumeAt);
+          await expectWayBack(twice.store, twice.vault, betyWork);
+        }
+      }
+      expect(outcomes).toEqual(new Set(['nada', 'cambió']));
+    });
+  }
+
+  it('the copy is read back before the wipe: a copy that does not hold everything stops the switch and erases nothing', async () => {
+    const { store, vault } = await anaPhone();
+    // A store whose aside write keeps nothing: the copy cannot be read back.
+    const lossy = new Proxy(store, {
+      get(target, prop) {
+        if (prop === 'setAside') {
+          return async (value: string | null) => {
+            const aside = value ? JSON.parse(value) as { parked: { ops: unknown[] }[] } : null;
+            if (aside) for (const entry of aside.parked) entry.ops = [];
+            return target.setAside(aside ? JSON.stringify(aside) : null);
+          };
+        }
+        const value = Reflect.get(target, prop) as unknown;
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as RecordStore;
+    await expect(switchAccount(lossy, toBety, opened(vault))).rejects.toThrow(COPY_FAILED);
+    expect(await store.getMeta('deviceId')).toBe(ANA_DEVICE);
+    expect(await ids(store)).toEqual([...ANA_WORK].sort());
+    expect(vault.credential).toBe('credencial-ana');
+    expect(await isFinished(store)).toBeNull();
+  });
+});
+
+describe('#262 (Codex): what is unsent counts conflicts, and the decision shows no personal data', () => {
+  it('counts the change answered with a conflict with the rest', async () => {
+    const { store } = await anaPhone();
+    expect(await countUnsent(store)).toBe(5);
+    expect(describeUnsent(await summarizeUnsent(store))).toBe('1 pedido, 1 pago, 1 clienta, 1 cambio de precios y 1 foto');
+  });
+
+  it('masks the e-mail and lets it wrap at 320 px', () => {
+    expect(maskEmail('ana.ficticia@ejemplo.com')).toBe('a•••@​ejemplo.​com');
+    expect(maskEmail(null)).toBeNull();
+    expect(maskEmail('sin-arroba')).toBeNull();
+  });
+});
