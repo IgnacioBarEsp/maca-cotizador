@@ -43,24 +43,39 @@ A bouquet SHALL have a switch that publishes its base sale price on the public l
 - **WHEN** the public list is built from bouquets, supplies and prices that carry sentinel values in costs, factors, recipes, supplies, sizes, internal ids and notes
 - **THEN** none of the sentinel values appears, and any key outside `version`, `entorno`, `generado`, `comprobado`, `ramos` and each bouquet's `desde` fails the test
 
-### Requirement: Landing price mode, refresh and fixed prices
-The shop SHALL choose between live prices, the default, and saved prices that stay frozen until a person presses «Actualizar precios», and SHALL be able to hide prices during the season. A bouquet MAY carry a fixed landing price written by the florists, which SHALL win over the calculated price in both modes. Pressing «Actualizar precios» SHALL publish through an authenticated request separate from sync. In both modes, switching a bouquet off, deleting or deactivating it SHALL remove it without a refresh, and the public list SHALL NOT reveal the mode or whether a price is fixed.
+### Requirement: Landing price mode and refresh
+The shop SHALL choose between live prices, the default, and saved prices that stay frozen until a person presses «Actualizar precios», which SHALL appear only in saved mode and SHALL publish through an authenticated request separate from sync. Switching to saved mode SHALL freeze exactly the figures the page shows at that moment. In both modes, switching a bouquet off, deleting or deactivating it SHALL remove it without a refresh, and the public list SHALL NOT reveal the mode. The settings group SHALL appear only while at least one bouquet is switched on.
 
 #### Scenario: Saved mode keeps figures
-- **WHEN** the mode is «Fijos hasta que actualice» and a supply price changes
-- **THEN** the public list keeps the frozen figure until someone presses «Actualizar precios»
+- **WHEN** the mode is «Fijos hasta que actualice» and a supply price changes or the season starts
+- **THEN** the public list keeps the frozen figures until someone presses «Actualizar precios», and the app says the season started
+
+#### Scenario: Switching to saved mode
+- **WHEN** a florist switches from «Al día» to «Fijos» while a catalog change is not yet on the page
+- **THEN** the frozen figures are the ones the page shows at that moment, the app says so before confirming, and the pending change waits for a refresh
+
+#### Scenario: New bouquet in saved mode
+- **WHEN** the mode is «Fijos» and a florist switches on a bouquet that has no frozen figure
+- **THEN** it enters the public list with its price at that moment, stays frozen from then on, and the app says so when she switches it on
 
 #### Scenario: Refresh publishes
-- **WHEN** a florist with a valid device presses «Actualizar precios» after her changes reach the server
+- **WHEN** a florist with a valid device presses «Actualizar precios» in saved mode after her changes reach the server
 - **THEN** the server recomputes in that request and the landing shows the new figures within about 2 minutes
 
 #### Scenario: Refresh without permission
-- **WHEN** the refresh request has no device credential, a revoked one, or comes more than once in a minute
+- **WHEN** the refresh request has no device credential, a revoked one, comes in live mode, or comes more than once in a minute
 - **THEN** the server refuses it, publishes nothing and returns no figures
 
 #### Scenario: Switching off in saved mode
 - **WHEN** the mode is «Fijos hasta que actualice» and a florist switches a bouquet off
 - **THEN** the bouquet leaves the public list within about 7 minutes without a refresh
+
+#### Scenario: Three days in saved mode
+- **WHEN** the mode is «Fijos» and the server cannot complete a check for more than 3 days
+- **THEN** the landing stops showing prices, the frozen figures are kept, and they return without a refresh once a check succeeds
+
+### Requirement: Fixed landing price and hiding prices in season
+In a second delivery, a bouquet MAY carry a fixed landing price written by the florists, which SHALL win over the calculated price in both modes, and the shop MAY hide prices during the season. The public list SHALL NOT reveal whether a price is fixed.
 
 #### Scenario: Fixed price wins
 - **WHEN** a published bouquet has a fixed landing price of 900 pesos and its calculated price is 850
