@@ -98,9 +98,10 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     assert.ok(joined.indexOf("THESISINDEXFIGURES") < joined.indexOf("THESISINDEXTABLES"));
     assert.ok(joined.lastIndexOf("# Fuentes de información") > joined.indexOf("# CAPÍTULO V"));
     writeFileSync(path.join(dir, "glosario.md"), "# Glosario\n\nIntro.\n\n## Florería\n\nTérminos.");
-    writeFileSync(path.join(dir, "anexos.md"), "# ANEXOS\n\n<!-- THESIS-GLOSARIO -->\n\n## Anexo B. Manual\n\nPendiente.");
+    writeFileSync(path.join(dir, "anexos.md"), "# ANEXOS\n\n<!-- THESIS-GLOSARIO -->\n\n## Anexo B. Manual\n\nPendiente.\n\n**Tabla E.1**\n\n*Objetivos y evidencias*");
     const annexed = assemble(dir, template);
     assert.match(annexed, /^## Anexo A\. Glosario$/m);
+    assert.equal((annexed.match(/Thesis Table Caption/g) ?? []).length, 6);
     assert.match(annexed, /^### Florería$/m);
     assert.ok(annexed.indexOf("## Anexo A. Glosario") < annexed.indexOf("## Anexo B. Manual"));
     assert.ok(annexed.indexOf("# ANEXOS") > annexed.lastIndexOf("# Fuentes de información"));

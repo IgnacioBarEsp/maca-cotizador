@@ -8,6 +8,8 @@ La introducción general, las competencias y el glosario quedaron archivados el 
 
 El 8 de diciembre de 2026 la tesis se puso al día para la revisión de avance del asesor interno (#205). El capítulo V describe el sistema a esa fecha. El [capítulo VI](capitulo-6-resultados.md) reúne la verificación técnica, la comparación con la hoja del taller y la línea base parcial del tiempo; los resultados con MACA siguen marcados como pendientes.
 
+El 10 de diciembre de 2026 (#243) el capítulo VI pasó al corte de ese día, con el conteo de pruebas, el respaldo, la retención y los toques por tarea, y con marcas «[pendiente de medición: …]» donde van los resultados con MACA. Se agregaron la conclusión general, el trabajo futuro y los Anexos B a E; el rubro 13 se declara no aplicable en la introducción de los Anexos.
+
 ## Qué se entrega
 
 El reporte final de residencia del TecNM (Anexo XXVIII), redactado como tesis profesional. Se entrega en PDF por Classroom a más tardar el 18 de diciembre de 2026. Lo califican los asesores interno y externo con el Anexo XXX.
@@ -29,7 +31,7 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | [Conclusiones](conclusiones.md) | Conclusiones, recomendaciones y experiencia profesional | 14 | 15 |
 | [Competencias](competencias.md) | Competencias desarrolladas o aplicadas | 15 | 3 |
 | Fuentes de información | Referencias en APA 7 | 16 | 2 |
-| [Anexos](anexos.md) | A. [Glosario](glosario.md); B. manual de usuario, C. carta de autorización y D. registros de productos, pendientes | 17 y 18 | — |
+| [Anexos](anexos.md) | A. [Glosario](glosario.md); B. manual de usuario y C. carta de autorización, con su documento pendiente; D. registros de productos (no constan); E. relación de objetivos, actividades y evidencias | 17 y 18 | — |
 
 Los capítulos V y VI pesan 45 de 100 puntos. Por eso se alimentan durante todo el desarrollo con las evidencias E-0xx y las capturas de antes y después.
 
