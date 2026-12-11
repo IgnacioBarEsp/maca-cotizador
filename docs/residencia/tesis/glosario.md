@@ -17,7 +17,7 @@ Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfa
 | Costo | Valor calculado de los elementos utilizados. Sirve de base para obtener referencias de precio. |
 | Entrega y recolección | Modalidades en las que el pedido se envía o se entrega a quien acude a recogerlo. |
 | Factor | Multiplicador que interviene en el cálculo de un precio de referencia. |
-| Floristas o usuarias | La titular y la socia, las dos personas que usan el sistema. |
+| Floristas o usuarias | La titular y la socia, las dos personas para quienes se construyó el sistema. |
 | Folio | Identificador que permite localizar un pedido y distinguirlo de otros. |
 | Insumo | Elemento de preparación o presentación que se utiliza en una receta, además de las flores. |
 | Modelo de ramo | Diseño registrado que sirve de punto de partida para preparar o cotizar un ramo. |

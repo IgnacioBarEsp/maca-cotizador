@@ -82,7 +82,7 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     const digits = ["I", "II", "III", "IV", "V"];
     for (const [i, name] of names.entries()) {
       writeFileSync(path.join(dir, "capitulo-" + (i + 1) + "-" + name + ".md"),
-        "# CAPÍTULO " + digits[i] + "\n\n**Tabla " + (i + 1) + ".1.** Ejemplo\n\n**Figura " + (i + 1) + ".1**\n\n*Diagrama*\n\n(INEGI, 2025c). Fission AI (s. f.-b).");
+        "# CAPÍTULO " + digits[i] + "\n\n**Tabla " + (i + 1) + ".1.** Ejemplo\n\n**Figura " + (i + 1) + ".1**\n\n*Diagrama*\n\n(INEGI, 2025c). Subió 200 %. Fission AI (s. f.-b).");
     }
     writeFileSync(path.join(dir, "referencias.md"), "Autor, A. (2026). *Una fuente*. Editorial.");
     const joined = assemble(dir, template);
@@ -91,6 +91,7 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     assert.ok(joined.indexOf("THESISFRONTSTART") < joined.indexOf("# CAPÍTULO I"));
     assert.ok(joined.indexOf("THESISBODYSTART") < joined.indexOf("# CAPÍTULO I"));
     assert.match(joined, /INEGI, 2025c/);
+    assert.match(joined, /200\u00a0%/);
     assert.match(joined, /Fission AI \(s\. f\.-b\)/);
     assert.equal((joined.match(/Thesis Table Caption/g) ?? []).length, 5);
     assert.equal((joined.match(/Thesis Figure Caption/g) ?? []).length, 5);

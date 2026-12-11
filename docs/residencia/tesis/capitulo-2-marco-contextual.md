@@ -73,7 +73,7 @@ A diferencia de un comercio que solo revende, la florería diseña y arma cada a
 
 **Materiales.** El listado de la florería clasifica sus materiales en flores, surtidos, eucaliptos e insumos, con variantes en la forma de escribir un mismo nombre entre fuentes. Las recetas usan unidades distintas: tallo, paquete, fracción de paquete, varita, manojo, pliego de papel, cuadro de pellón y metro de listón. Lo que se compra por paquete variable, como el follaje, el surtido y algunas flores, se captura como fracción del paquete; lo demás, por pieza (Barboza Espinoza, 2026g). Esta variedad de unidades es una de las razones por las que la receta no se puede capturar como una simple lista de piezas.
 
-**Precio.** Como se expuso en el capítulo I, el precio de compra de la flor cambia con la temporada, y las usuarias ajustan el precio final con su criterio sobre tres precios de referencia que calcula su hoja. Los precios y las recetas de la empresa no se reproducen en este documento; de los factores solo aparecen los tres valores de partida que usa la comparación de la Tabla 6.2.
+**Precio.** Como se expuso en el capítulo I, el precio de compra de la flor cambia con la temporada, y las usuarias ajustan el precio final con su criterio sobre tres precios de referencia que calcula su hoja. Los precios y las recetas de la empresa no se reproducen en este documento; de los factores solo aparecen los que usa la comparación de la Tabla 6.2.
 
 ## 2.3 Ubicación y mercado
 

@@ -156,7 +156,8 @@ export function assemble(sourceDir, template, cover = {}) {
   } else if (glossary) {
     sections.push(chapter(glossary, sourceDir));
   }
-  return sections.join("\n\n");
+  // A no-break space keeps each percentage in one line.
+  return sections.join("\n\n").replace(/(\d) %/g, "$1\u00a0%");
 }
 
 export function findOnPath(name, env = process.env) {

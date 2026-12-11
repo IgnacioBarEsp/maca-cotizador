@@ -280,6 +280,8 @@ def format_tables(doc):
         # A row that fits in a page is not cut between two pages.
         for r in range(rows):
             table.getRows().getByIndex(r).IsSplitAllowed = False
+        # The header and the first two rows stay together, so no page ends with a single row.
+        together = range(min(2, rows - 1)) if rows > 3 else ()
         for name in table.getCellNames():
             cell = table.getCellByName(name)
             cursor = cell.createTextCursor()
@@ -290,6 +292,8 @@ def format_tables(doc):
             cursor.ParaTopMargin = 0
             cursor.ParaBottomMargin = 65
             cursor.ParaAdjust = uno.Enum("com.sun.star.style.ParagraphAdjust", "LEFT")
+            if int(re.sub(r"\D", "", name)) - 1 in together:
+                cursor.ParaKeepTogether = True
 
 
 # Cover logos as in the ITESZ example: school and career on top, institutions at the bottom.

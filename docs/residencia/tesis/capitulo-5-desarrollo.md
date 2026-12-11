@@ -62,7 +62,7 @@ Para el primer piloto técnico se implementaron la agenda Hoy/Mañana y avisos l
 | Agenda y avisos | Hoy/Mañana, búsqueda y avisos genéricos; CA-SEG-01 y 03 | **Parcial**: el alcance de piloto está probado; Semana, resúmenes ampliados y paridad web están diferidos (E-017) |
 | Reglas y datos derivados | Reglas completas, resumen de insumos, resumen diario y reportes; CA-SEG-02, 04–05 y CA-CAL-11 | **Pendiente** o diferido después del piloto, según la especificación (especificación de pedidos; E-017) |
 
-*Nota.* Elaboración propia a partir de los requisitos, los criterios de aceptación y las evidencias E-011–E-021.
+*Nota.* Elaboración propia a partir de los requisitos, los criterios de aceptación y las evidencias E-011–E-021; la anonimización, con E-041, posterior al corte.
 
 ### 5.1.3 Requisitos no funcionales
 
@@ -89,7 +89,7 @@ Los requisitos no funcionales comprenden exactitud, operación local, sincroniza
 | Producción y carga definitiva | CA-CAL-15–16 | D-048 autorizó el ensayo con el catálogo real en QA. E-016 verifica la carga en esa cuenta de prueba | **Pendiente** en las cuentas de MACA tras la restauración previa exigida por D-039 |
 | Validación con las usuarias | CA-SES-01–02, CA-CAP-01–02 y CA-ENT-01 | Protocolo y guion preparados (D-043 y D-049) | **Pendiente**: sesión, capacitación, medición posterior y demostración autónoma |
 
-*Nota.* Elaboración propia a partir de los criterios de aceptación, ADR-001, las decisiones D-019–D-021 y D-033–D-041, y las evidencias E-009 y E-012–E-019.
+*Nota.* Elaboración propia a partir de los criterios de aceptación, ADR-001, las decisiones D-019–D-021 y D-033–D-041, y las evidencias E-009, E-012–E-019, E-038 y E-041.
 
 ## 5.2 Arquitectura del sistema
 
@@ -131,7 +131,7 @@ El modelo organiza el producto en siete entidades. En el servidor, los registros
 | Pedido (*order*) | Conserva pedido, folio, entrega, estados, historial e instantánea heredada | Protegida por revisión; reserva única por cotización | Implementada en el alcance de piloto; plataforma y funciones ampliadas diferidas (especificación de pedidos; E-017) |
 | Pago (*payment*) | Registra pagos informativos y reversas | Solo anexión; no edición ni borrado | Implementado con saldo derivado y tratamiento explícito de sobrepago (especificación de pedidos; E-017) |
 
-*Nota.* Elaboración propia a partir del modelo de datos, las especificaciones de cotización y de pedidos, y E-012–E-019.
+*Nota.* Elaboración propia a partir del modelo de datos, las especificaciones de cotización y de pedidos, E-012–E-019 y E-041.
 
 **Figura 5.2**
 
