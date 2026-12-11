@@ -1,12 +1,12 @@
 # E-060 — Landing: vista previa al compartir, 404 y datos para Google, L-02
 
-El 11 de diciembre de 2026 se cerró el [cambio #259](../../../openspec/changes/polish-landing-share-and-seo/design.md#evidencia-local) en la rama `sdd/issue-259-landing-share-seo`, punta `944dd4f`. El cambio no publica: el despliegue y el PR quedan para el orquestador.
+El 11 de diciembre de 2026 se cerró el [cambio #259](../../../openspec/changes/archive/2026-12-11-polish-landing-share-and-seo/design.md#evidencia-local) en la rama `sdd/issue-259-landing-share-seo`, punta `944dd4f`. El cambio no publica: el despliegue y el PR quedan para el orquestador.
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
 | Paquete | PASS · orquestador | `node landing/qa-paquete.mjs <paquete>`: 7 de 7 comprobaciones, incluidas la 404 con rutas desde la raíz, los conteos iguales a `ramos.json`, los 17 textos `[data-copia]` iguales a `landings.js` y la imagen de 1200 × 630. Visto en fotos. |
 | Imagen para compartir | PASS · orquestador | JPEG opaco de 1200 × 630 con el logotipo dorado sobre tinta y los ramos Evy, Frida y Favorito, sin texto ilegible. Scarlett salió en `944dd4f` porque su tarjeta traía letras ilegibles. Visto en fotos. |
-| Recorrido en Edge | PASS · orquestador | 320, 360, 768 y 1280 px, Día y Atardecer, texto normal y al 200 %, cinco vistas y la 404 anidada; detalle en el [diseño](../../../openspec/changes/polish-landing-share-and-seo/design.md#evidencia-local). |
+| Recorrido en Edge | PASS · orquestador | 320, 360, 768 y 1280 px, Día y Atardecer, texto normal y al 200 %, cinco vistas y la 404 anidada; detalle en el [diseño](../../../openspec/changes/archive/2026-12-11-polish-landing-share-and-seo/design.md#evidencia-local). |
 | Sintaxis | PASS | `node --check` en `app.js`, `landings.js` y `qa-paquete.mjs`. `favicon.ico` trae 16, 32 y 48 px; `apple-touch-icon.png` mide 180 × 180. |
 | Gate de residencia | PASS | `check-residency-state.mjs` acepta L-NN además de P-NN (#259); su prueba cubre una fila L-02 que pasa y un L-09 sin fila que falla. |
 | Lector de pantalla, teléfono real y tarjeta de WhatsApp | SKIP | Sin medir. La tarjeta de WhatsApp solo se ve después de publicar; el README pide una lectura nueva en el depurador de Facebook. |
