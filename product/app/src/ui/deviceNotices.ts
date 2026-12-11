@@ -1,7 +1,7 @@
 import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { describeProblem } from '../catalog/repository';
-import { paymentReviews } from '../order/payments';
+import { isRejectedOrder, paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
@@ -101,8 +101,19 @@ export function failedGroupNotice(entries: readonly FailedOp[]): string {
   return `${names.filter((name) => name.includes('«')).at(-1) ?? names.at(-1)}. ${(exact.length ? exact : recoveries).join(' ')}`;
 }
 
+/** Why the account did not take an order that stays whole in this phone (F-16). */
+export function rejectedOrderReason(reason: string): string {
+  if (reason === 'gone') return 'Se borró la cotización de este pedido.';
+  if (reason === 'quote_not_accepted') return 'Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta.';
+  return 'Este pedido no se pudo guardar en tu cuenta.';
+}
+
 export function failedChangeNotice(entry: FailedOp): string {
   const { op, reason, record } = entry;
+  if (isRejectedOrder(entry)) {
+    const description = typeof op.fields.description === 'string' && op.fields.description ? ` «${op.fields.description}»` : '';
+    return `Pedido${description}. ${rejectedOrderReason(reason)} ${op.initialPayment ? 'El pedido y su pago siguen' : 'El pedido sigue'} en este teléfono.`;
+  }
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
     return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
   }

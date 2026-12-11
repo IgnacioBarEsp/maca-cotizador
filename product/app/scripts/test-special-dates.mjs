@@ -93,7 +93,7 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await oldPrice.waitFor();
           assert.ok((await oldPrice.evaluate((price) => getComputedStyle(price).textDecorationLine)).includes('line-through'));
           await page.getByText('Promoción de Fiesta ficticia', { exact: true }).waitFor();
-          await page.getByRole('button', { name: 'Compartir', exact: true })
+          await page.getByRole('button', { name: 'Enviar', exact: true })
             .and(page.locator(':not([aria-disabled=true])')).waitFor();
           if (captureDir) await page.screenshot({ path: join(captureDir, `tarjeta-promocion-${width}.png`) });
 

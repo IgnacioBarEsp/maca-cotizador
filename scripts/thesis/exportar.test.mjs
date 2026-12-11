@@ -82,7 +82,7 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     const digits = ["I", "II", "III", "IV", "V"];
     for (const [i, name] of names.entries()) {
       writeFileSync(path.join(dir, "capitulo-" + (i + 1) + "-" + name + ".md"),
-        "# CAPÍTULO " + digits[i] + "\n\n**Tabla " + (i + 1) + ".1.** Ejemplo\n\n**Figura " + (i + 1) + ".1**\n\n*Diagrama*\n\n(INEGI, 2025c). Fission AI (s. f.-b).");
+        "# CAPÍTULO " + digits[i] + "\n\n**Tabla " + (i + 1) + ".1.** Ejemplo\n\n**Figura " + (i + 1) + ".1**\n\n*Diagrama*\n\n(INEGI, 2025c). Subió 200 %. Fission AI (s. f.-b).");
     }
     writeFileSync(path.join(dir, "referencias.md"), "Autor, A. (2026). *Una fuente*. Editorial.");
     const joined = assemble(dir, template);
@@ -91,12 +91,13 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     assert.ok(joined.indexOf("THESISFRONTSTART") < joined.indexOf("# CAPÍTULO I"));
     assert.ok(joined.indexOf("THESISBODYSTART") < joined.indexOf("# CAPÍTULO I"));
     assert.match(joined, /INEGI, 2025c/);
+    assert.match(joined, /200\u00a0%/);
     assert.match(joined, /Fission AI \(s\. f\.-b\)/);
     assert.equal((joined.match(/Thesis Table Caption/g) ?? []).length, 5);
     assert.equal((joined.match(/Thesis Figure Caption/g) ?? []).length, 5);
     for (const index of ["CONTENTS", "FIGURES", "TABLES"]) assert.match(joined, new RegExp("THESISINDEX" + index));
     assert.ok(joined.indexOf("THESISINDEXFIGURES") < joined.indexOf("THESISINDEXTABLES"));
-    assert.ok(joined.lastIndexOf("# Fuentes de información") > joined.indexOf("# CAPÍTULO V"));
+    assert.ok(joined.lastIndexOf("# FUENTES DE INFORMACIÓN") > joined.indexOf("# CAPÍTULO V"));
     writeFileSync(path.join(dir, "glosario.md"), "# Glosario\n\nIntro.\n\n## Florería\n\nTérminos.");
     writeFileSync(path.join(dir, "anexos.md"), "# ANEXOS\n\n<!-- THESIS-GLOSARIO -->\n\n## Anexo B. Manual\n\nPendiente.\n\n**Tabla E.1**\n\n*Objetivos y evidencias*");
     const annexed = assemble(dir, template);
@@ -104,7 +105,7 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     assert.equal((annexed.match(/Thesis Table Caption/g) ?? []).length, 6);
     assert.match(annexed, /^### Florería$/m);
     assert.ok(annexed.indexOf("## Anexo A. Glosario") < annexed.indexOf("## Anexo B. Manual"));
-    assert.ok(annexed.indexOf("# ANEXOS") > annexed.lastIndexOf("# Fuentes de información"));
+    assert.ok(annexed.indexOf("# ANEXOS") > annexed.lastIndexOf("# FUENTES DE INFORMACIÓN"));
     rmSync(path.join(dir, "anexos.md"));
     const plain = assemble(dir, template);
     assert.match(plain, /^# Anexo A\. Glosario$/m);
@@ -180,4 +181,19 @@ test("la publicación atómica restaura el par original cuando falla el segundo 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("cada tabla y figura de la tesis se menciona antes de aparecer", () => {
+  const dir = new URL("../../docs/residencia/tesis/", import.meta.url);
+  const files = [
+    "introduccion-general", "capitulo-1-generalidades", "capitulo-2-marco-contextual", "capitulo-3-marco-teorico",
+    "capitulo-4-metodologia", "capitulo-5-desarrollo", "capitulo-6-resultados", "conclusiones", "competencias", "anexos",
+  ];
+  const text = files.map((name) => readFileSync(new URL(name + ".md", dir), "utf8")).join("\n");
+  const captions = [...text.matchAll(/^\*\*(Tabla|Figura) ([A-Z\d]+\.\d+)\.?\*\*/gm)];
+  assert.ok(captions.length > 40);
+  const missing = captions.filter(([, kind, number], i) => !new RegExp(
+    "\\b" + kind + "s? (?:[A-Z\\d]+\\.\\d+(?:, | y | a ))*" + number.replace(".", "\\.") + "(?!\\d)",
+  ).test(text.slice(0, captions[i].index).replace(/\s+/g, " ")));
+  assert.deepEqual(missing.map(([, kind, number]) => kind + " " + number), []);
 });

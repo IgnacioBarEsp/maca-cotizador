@@ -83,6 +83,12 @@ export function QuoteEditorFixture({ Gate }: { Gate: ComponentType<{ api: Sessio
   const [message, setMessage] = useState('');
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   browser.lockQuoteEditorFixture = () => setPhase('bloqueada');
+  browser.raiseFlowerPrice = async () => {
+    const catalog = await loadCatalog(store);
+    const { id, ...roses } = catalog.materials.find(({ name }) => name === 'Rosas rojas')!;
+    await saveMaterial(deps, id, { ...roses, notes: roses.notes ?? '', seasonPriceCents: roses.seasonPriceCents ?? null, packagePriceCents: 15000 });
+    setData({ catalog: await loadCatalog(store), quoteData: await loadQuotes(store) });
+  };
   if (!fonts || !data) return null;
   browser.editorState = async () => ({
     quotes: (await loadQuotes(store)).quotes,

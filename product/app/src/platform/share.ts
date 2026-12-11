@@ -23,6 +23,11 @@ export async function shareQuoteText(text: string): Promise<ShareResult> {
   }
 }
 
+/** The browser tells when its sheet was closed (`AbortError`), so there is nothing to write before it returns. */
+export function onShareSheetOpen(_task: () => void): () => void {
+  return () => {};
+}
+
 /** Prepare the file before the press so the browser can share it on that user gesture. */
 export async function prepareQuoteImage(target: View, options?: { name: string }): Promise<PreparedQuoteImage | ShareProblem> {
   try {

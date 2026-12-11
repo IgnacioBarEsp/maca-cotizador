@@ -310,7 +310,7 @@ function Shell({ api }: { api: SessionApi }) {
       {openOrderId ? (openOrder ? (
         <OrderDetail key={`${settingsScope}:${openOrder.id}`} api={api} order={openOrder} recovered={Boolean(conflict)}
           savedNotice={orderNotice?.id === openOrder.id ? orderNotice.text : undefined}
-          backLabel={quote ? 'Cotización aceptada' : history ? 'Tus cotizaciones' : tabLabel}
+          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tabLabel}
           onBack={() => { setOpenOrderId(null); setOrderNotice(null); }}
           onAgenda={() => { setOpenOrderId(null); setOrderNotice(null); setQuote(null); setHistory(false); setPickingBouquet(null); setTab('pedidos'); }} />
       ) : (
@@ -338,11 +338,13 @@ function Shell({ api }: { api: SessionApi }) {
         }} />
       ) : quote ? (
         <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : tabLabel}
-          onBack={() => { api.setMessage(''); setQuote(null); }} onConvert={(id) => startConversion({ kind: 'quote', id })}
+          onBack={() => { api.setMessage(''); setQuote(null); }}
+          sentBackLabel={history ? 'Tus cotizaciones' : tabLabel} onSentBack={() => { api.setMessage(''); setPickingBouquet(null); setQuote(null); }}
+          onConvert={(record) => { setQuote(record); startConversion({ kind: 'quote', id: record.id }); }}
           onCounter={(draft) => {
             setQuote(draft);
             startConversion({ kind: 'counter', id: randomUUID(), draft });
-          }} onOrder={setOpenOrderId} />
+          }} onOrder={(id, record) => { setQuote(record); setOpenOrderId(id); }} />
       ) : pickingBouquet ? (
         <BouquetPicker api={api} backLabel={pickingBouquet.clientId ? 'Clientes' : 'Cotizar'}
           onPick={(model) => begin(model, pickingBouquet.clientId)}
