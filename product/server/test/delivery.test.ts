@@ -3,6 +3,7 @@ import { SETTING_ID } from '../../shared/src/domain/seed';
 import { planShiftEdit, planZoneRemove, readDeliveryRules, type DeliveryOp } from '../../shared/src/domain/delivery';
 import {
   answerDeliveryQuestion,
+  DELIVERY_OPS_META,
   readDeliveryQuestions,
   rebaseDeliveryConflicts,
   saveDeliveryOps,
@@ -130,5 +131,41 @@ describe('turnos, fechas y zonas con baseRevision (P-11, #95)', () => {
     await second.engine.sync();
     await first.engine.sync();
     expect((await rulesOf(first)).zones).toContainEqual({ id: 'sur', name: 'Zona Sur', suggestedCents: 9000 });
+  });
+});
+
+describe('revisión en la nube de #95: reaplicar con la operación de cada escritura', () => {
+  it('M1: apagar, encender y volver a apagar el lunes sin red deja el lunes apagado en los dos teléfonos y ningún conflicto suelto', async () => {
+    const first = await device();
+    const second = await device();
+    // El otro teléfono guarda cualquier cosa de turnos, zonas o fechas: sube la revisión.
+    expect((await saveDeliveryOps(first, [{ kind: 'date-add', date: '2026-12-24' }], today)).op).not.toBeNull();
+    await first.engine.sync();
+    // Este teléfono, antes de sincronizar: dos escrituras con el mismo parche (lunes apagado) y una en medio.
+    await saveDeliveryOps(second, [{ kind: 'shift-day', id: 't2', day: 1, on: false }], today);
+    await saveDeliveryOps(second, [{ kind: 'shift-day', id: 't2', day: 1, on: true }], today);
+    await saveDeliveryOps(second, [{ kind: 'shift-day', id: 't2', day: 1, on: false }], today);
+    expect((await rulesOf(second)).shifts.find(({ id }) => id === 't2')?.weekdays).not.toContain(1);
+    const { report } = await syncAndRebase(second);
+    expect(report.conflicts).toBe(3);
+    await first.engine.sync();
+    expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')?.weekdays).not.toContain(1);
+    expect((await rulesOf(second)).shifts.find(({ id }) => id === 't2')?.weekdays).not.toContain(1);
+    expect((await rulesOf(first)).noDeliveryDates).toContain('2026-12-24');
+    expect(await second.store.listConflicts()).toEqual([]);
+    expect(await second.store.listPending()).toEqual([]);
+  });
+
+  it('m1: las operaciones guardadas para reaplicar no se acumulan: solo quedan las de escrituras que el Worker no ha aceptado', async () => {
+    const client = await device();
+    let last: Operation | null = null;
+    for (const day of [1, 2, 3, 4, 5]) {
+      last = (await saveDeliveryOps(client, [{ kind: 'shift-day', id: 't2', day, on: false }], today)).op;
+      await client.engine.sync();
+    }
+    expect(await client.store.listPending()).toEqual([]);
+    // Cada guardado olvida las escrituras ya aceptadas; solo puede quedar la última hasta el siguiente guardado.
+    const kept = JSON.parse((await client.store.getMeta(DELIVERY_OPS_META)) ?? '[]') as { opId: string | null }[];
+    expect(kept.map(({ opId }) => opId)).toEqual([last!.opId]);
   });
 });

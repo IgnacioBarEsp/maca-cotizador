@@ -89,7 +89,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
     if (back) {
       // Counted now: an order may have taken the new hours since (Orquestador).
       const used = ordersUsing(orders, back.replacementId);
-      if (!await writes.save([planShiftUnreplace(back.oldId, back.replacementId, used)])) return;
+      if (!await writes.save([planShiftUnreplace(back.oldId, back.replacementId, used, back.reused)])) return;
       setDone(used > 0 ? { text: unreplaceKeptText(back.label, back.was, back.now, used), undo: [], orders: true, at: `shift-${back.oldId}`, note: true } : null);
       focus(`shift-${back.oldId}`);
       return;

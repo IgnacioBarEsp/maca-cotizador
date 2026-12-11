@@ -16,6 +16,14 @@
 - [x] 2.3 Mostrar el aviso de pedidos apartados con «Ver pedidos» y «Deshacer», y la pregunta bajo la fila.
 - [x] 2.4 Actualizar las pantallas de prueba (`scripts/fixtures/settings-routes.tsx`) en el mismo commit que lea campos nuevos.
 
+## 2b. Revisión en la nube (11 de diciembre)
+
+- [x] 2b.1 M1: guardar las operaciones por `opId` de cada escritura, para que dos escrituras con el mismo parche se reapliquen cada una.
+- [x] 2b.2 m1: olvidar las operaciones de escrituras que el Worker ya aceptó, y corregir E-072.
+- [x] 2b.3 M2: volver a horas que una fila anterior tenía la enciende sin agregar fila; el aviso de tope no pide quitar un turno que no existe.
+- [ ] 2b.4 M2, salida general: quitar o compactar turnos viejos con pedidos ya entregados, o una sección «Turnos anteriores». Cambia lo que muestra el recibo y espera a Ignacio.
+- [ ] 2b.5 Recorrido en Edge del aviso de tope y de la fila que vuelve (la nube no tiene navegador).
+
 ## 3. Evidencia
 
 - [x] 3.1 Demostrar que las pruebas nuevas fallan con el código de `main`.
