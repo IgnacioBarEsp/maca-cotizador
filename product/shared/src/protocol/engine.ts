@@ -258,6 +258,13 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      // A quote or an order never points at an erased client (sync-perdidas, m5).
+      if (entity === 'client') {
+        const names = (fields: Fields) => fields.clientId === id;
+        const used = (await this.store.listRecords()).some((record) => !record.deleted && record.entity !== 'client' && names(record.fields))
+          || (await this.store.listPending()).some(({ op }) => op.entity !== 'client' && (names(op.fields) || (op.counterQuote && names(op.counterQuote.fields))));
+        if (used) throw new Error('Esta clienta tiene cotizaciones o pedidos; no se puede borrar.');
+      }
       const op = this.op(entity, id, 'delete', {});
       // The copy kept in "recuperados" goes in the same transaction as the deletion (D-019).
       const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
