@@ -23,11 +23,12 @@ import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
 import { createLastPullStore } from '../../src/shell/syncRefresh';
-import { maskEmail } from '../../src/shell/accountLink';
+import { maskEmail, switchWarning } from '../../src/shell/accountLink';
 import type { RecoveredEntry } from '../../src/sync/recovered';
 
 // «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
-// account kept aside, and ?cambio the decision that appears when another account signs in. Fictitious data only (D-031).
+// account kept aside, and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
+// link() does; ?cambio=lento answers after LINK_DELAY, to leave the screen before it ends. Fictitious data only (D-031).
 const screenFlags = new URL(location.href).searchParams;
 const RECOVERED: RecoveredEntry[] = [
   { entity: 'order', id: 'pedido-ficticio', label: 'Pedido D1-0007' },
@@ -39,6 +40,7 @@ const PARKED: Parked[] = [{
   parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago',
 }];
 const SWITCH_PROMPT = { account: maskEmail('ana.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false, unsent: '2 pedidos y 1 pago' };
+const LINK_DELAY = 1500;
 // The password the fixture takes as another account's, to walk «Esa contraseña es de otra cuenta».
 const OTHER_PASSWORD = 'otra-cuenta';
 
@@ -193,8 +195,12 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [pending, setPending] = useState(0);
   const [recovered, setRecovered] = useState<RecoveredEntry[]>(screenFlags.has('recuperado') ? RECOVERED : []);
   const [parked, setParked] = useState<Parked[]>(screenFlags.has('apartado') ? PARKED : []);
-  const [switchPrompt, setSwitchPrompt] = useState<typeof SWITCH_PROMPT | null>(screenFlags.has('cambio') ? SWITCH_PROMPT : null);
-  browser.accountFixture = () => ({ recovered: recovered.map(({ label }) => label), parked: parked.map(({ uid }) => uid), switchPrompt: switchPrompt !== null });
+  const [switchPrompt, setSwitchPrompt] = useState<typeof SWITCH_PROMPT | null>(null);
+  // What the screen asked of the session, so the walkthrough checks the keep went with the e-mail she typed.
+  const [links, setLinks] = useState<{ email: string; keepUnsent: boolean }[]>([]);
+  browser.accountFixture = () => ({
+    recovered: recovered.map(({ label }) => label), parked: parked.map(({ uid }) => uid), switchPrompt: switchPrompt !== null, links,
+  });
   const specialDates = useSyncExternalStore(dateStore.subscribe, dateStore.getSnapshot);
   useEffect(() => { void dateStore.load(); }, []);
   // With ?avisos, the rejected changes and the conflict of the store; without it, the lists the other walkthroughs fill.
@@ -260,7 +266,23 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     // Every session field «Tu cuenta y este teléfono» reads (DeviceScreen), so its walkthrough draws what the app draws.
     busy: false, report: null, web: null,
     sync: async () => true,
-    link: async () => { setMessage('En esta prueba no se entra a ninguna cuenta.'); return false; },
+    link: async (email: string, password: string, { keepUnsent = false }: { keepUnsent?: boolean } = {}) => {
+      setLinks((current) => [...current, { email, keepUnsent }]);
+      if (!screenFlags.has('cambio') || !email || !password) {
+        setMessage('En esta prueba no se entra a ninguna cuenta.');
+        return false;
+      }
+      if (screenFlags.get('cambio') === 'lento') await new Promise((resolve) => setTimeout(resolve, LINK_DELAY));
+      // As the app: another account with this phone's unsent work opens the decision and refuses until she answers it.
+      if (!keepUnsent) {
+        setSwitchPrompt(SWITCH_PROMPT);
+        setMessage(switchWarning(3));
+        return false;
+      }
+      setSwitchPrompt(null);
+      setMessage('');
+      return true;
+    },
     recovered,
     dismissRecovered: async (entity: string, id: string) => {
       setRecovered((current) => current.filter((entry) => entry.entity !== entity || entry.id !== id));

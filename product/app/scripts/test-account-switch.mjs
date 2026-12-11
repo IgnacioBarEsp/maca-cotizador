@@ -1,6 +1,7 @@
 // Edge walkthrough of «Tu cuenta y este teléfono» for #262 (E-064, E-070): «Se perdió al restaurar tu cuenta» with its
-// «Deshacer», the decision when another account signs in (P-13 C) and the work kept aside, at 360 × 800 and at 320 and
-// 360 with every text at 200 %. Fictitious data only (D-031). Written in the cloud, where there is no browser: run it
+// «Deshacer», the decision when another account signs in (P-13 C), reached by typing the e-mail and password as in the
+// app, what is left of it after leaving the screen, and the work kept aside, at 360 × 800 and at 320 and 360 with every
+// text at 200 %. Fictitious data only (D-031). Written in the cloud, where there is no browser: run it
 // locally with node --test scripts/test-account-switch.mjs; MACA_ACCOUNT_SWITCH_CAPTURE_DIR keeps the captures.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -61,6 +62,28 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
       const shot = async (name) => {
         if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${width}-${percent}.png`), fullPage: true });
       };
+      // The window grows in; a capture waits until it is whole (#262, Orquestador).
+      const whole = async (locator) => page.waitForFunction((node) => {
+        for (let at = node; at; at = at.parentElement) if (Number(getComputedStyle(at).opacity) < 1) return false;
+        return true;
+      }, await locator.elementHandle());
+      // The decision is reached as in the app: e-mail, password and «Entrar con mi cuenta» (#262, Orquestador).
+      const signIn = async () => {
+        await field('Correo de tu cuenta').fill('bety.ficticia@ejemplo.com');
+        await secret('Contraseña').fill('clave-ficticia');
+        await button('Entrar con mi cuenta').click();
+      };
+      const reopen = async () => {
+        await button('Regresar a Ajustes').click();
+        await button(/^Tu cuenta y este teléfono/).click();
+        await text('Tu cuenta y este teléfono').waitFor();
+      };
+      const noDecision = async (name) => {
+        assert.equal(await page.getByText('Esta cuenta es otra', { exact: false }).filter({ visible: true }).count(), 0, `${name}: sin decisión ni su aviso`);
+        assert.equal((await state()).switchPrompt, false, `${name}: la decisión se cerró`);
+        assert.equal(await field('Correo de tu cuenta').inputValue(), '', `${name}: el formulario vuelve vacío`);
+        assert.ok(await button('Entrar con mi cuenta').isVisible(), `${name}: el formulario está a la vista`);
+      };
       const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
       const step = (name, run) => suite.test(`${name} (${size})`, run);
 
@@ -82,7 +105,9 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
 
       await step('P-13 C: la decisión pliega el formulario, lleva el foco y «Volver» pide la contraseña', async () => {
         await account('?cambio');
+        await signIn();
         await text('Esta cuenta es otra').waitFor();
+        assert.ok(await button('Dejar pendiente y entrar').isEnabled(), '«Dejar pendiente y entrar» está activo');
         assert.equal(await field('Correo de tu cuenta').count(), 0, 'el formulario se pliega');
         assert.match(await focusedLabel(), /Esta cuenta es otra/);
         const back = await button('Volver a la cuenta anterior').boundingBox();
@@ -103,6 +128,40 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await page.waitForFunction(() => !globalThis.accountFixture().switchPrompt);
       });
 
+      await step('«Dejar pendiente y entrar» entra con el correo que escribió', async () => {
+        await account('?cambio');
+        await signIn();
+        await text('Esta cuenta es otra').waitFor();
+        await button('Dejar pendiente y entrar').click();
+        await page.waitForFunction(() => !globalThis.accountFixture().switchPrompt);
+        assert.deepEqual((await state()).links, [
+          { email: 'bety.ficticia@ejemplo.com', keepUnsent: false },
+          { email: 'bety.ficticia@ejemplo.com', keepUnsent: true },
+        ]);
+      });
+
+      await step('Salir con la decisión abierta y volver muestra el formulario, sin un botón apagado', async () => {
+        await account('?cambio');
+        await signIn();
+        await text('Esta cuenta es otra').waitFor();
+        await reopen();
+        await noDecision('al volver');
+        await fits('al volver');
+        // She can ask again, and the decision comes back whole with its button on.
+        await signIn();
+        await text('Esta cuenta es otra').waitFor();
+        assert.ok(await button('Dejar pendiente y entrar').isEnabled(), '«Dejar pendiente y entrar» está activo otra vez');
+      });
+
+      await step('Una entrada que termina con la pantalla cerrada no deja la decisión a medias', async () => {
+        await account('?cambio=lento');
+        await signIn();
+        await reopen();
+        await page.waitForFunction(() => globalThis.accountFixture().links.length === 1);
+        await page.waitForTimeout(2000);
+        await noDecision('tras la entrada lenta');
+      });
+
       await step('Lo apartado: entrar con esa cuenta y borrar con «Conservar» primero', async () => {
         await account('?apartado');
         await text('Sigue solo en este teléfono').waitFor();
@@ -117,6 +176,7 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         const conservar = await button('Conservar').boundingBox();
         const borrar = await button('Borrar de este teléfono').boundingBox();
         assert.ok(conservar.y < borrar.y, '«Conservar» va primero');
+        await whole(button('Conservar'));
         await fits('ventana de borrar');
         await shot('borrar-apartado');
         await button('Borrar de este teléfono').click();
