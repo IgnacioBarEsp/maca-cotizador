@@ -1,0 +1,18 @@
+# Base del cambio
+
+Base: `7ca944e` de `main` (merge de #271), leída el 11 de diciembre de 2026. Solo lectura; ningún archivo de producto cambia en esta propuesta.
+
+| Punto | Comprobado en la base |
+|---|---|
+| Cómo llegan los ramos a la landing | `landing/app.js:976-987` (`loadRawRamos`) pide `ramos.json?v=20261211l02`, quita los que traen `"habilitado": false` y cae en `FALLBACK_RAMOS` si falla. `loadCatalog` (`app.js:989-996`) lo une con `modelos3d.json`. Es un archivo estático del paquete de Pages: cambiarlo exige publicar la landing. |
+| Qué dice cada ramo | 22 ramos con `id`, `nombre`, `descripcion`, `foto`, `fotoNormalizada`, `tecnica`, `tieneJumbo`, `vitrina` y `habilitado`. Ninguno lleva precio; `ramos.json:2` lo dice: «Datos públicos: sin precios, costos ni recetas». |
+| Tarjeta y detalle | `createBouquetCard` (`app.js:1196`) pinta foto, nombre y estilo; el detalle (`app.js:2802` y alrededores) agrega la descripción y el botón de WhatsApp. No hay lugar para una cifra. |
+| Red permitida a la landing | El CSP de `landing/_headers:28` tiene `connect-src 'self' blob:`: la landing no puede pedir nada al Worker en otro origen sin cambiar el CSP. Ya hay una función de Pages (`landing/functions/assets/sonidos/[[ruta]].js`), así que el proyecto admite funciones en el mismo origen. |
+| «Sistema interno» para editar la landing | No existe todavía. Lo pide #118 («Mi página»), abierto y programado después de la entrega. Lo único configurable hoy son datos del JSON y atributos `data-vitrina` que cambia Ignacio a mano (`landing/README.md:104` y `:279`). |
+| Dónde vive el precio de venta | No se guarda: se calcula. `modelTotals` (`product/shared/src/domain/catalog.ts:108-111`) suma la receta con los precios de hoy de los insumos y `totals` (`pricing.ts`) da una referencia por factor: `C_f × multiplicador + C_p`, redondeada al centavo (D-044). El «precio de venta base» de la ficha es la referencia del factor base: `bouquetPriceForSize` (`product/app/src/ui/RamoScreen.tsx:111-121`) y `basePriceCents` (`RamoScreen.tsx:258-263`, mostrado en `:604-609`). |
+| Factores | `setting.factors` con exactamente un `isBase` (`dictionary.ts:234`); la precarga es ×2.6 base, ×1.8 y ×1.75 (`seed.ts:13-16`). Hay precios de promoción (`isPromo`) y precio de temporada por insumo (`seasonPriceCents`). |
+| Registro del ramo | `model` (`dictionary.ts:265-276`): nombre, descripción, técnica, envoltura, minutos, `photoKey`, receta, tamaños (`variants` con multiplicador) y `active`. Sin campo para la landing. Los campos viven en `records.fields` (JSON, `migrations/0001_init.sql`), así que un campo opcional nuevo no pide migración SQL. |
+| Cuándo cambia un precio | Cada vez que cambia el precio de un insumo de la receta, la receta, un tamaño o un factor: cualquier push de `material`, `model` o `setting`. Una carga de Excel (P-04) cambia muchos a la vez. |
+| Límites del Worker | 50 sentencias D1 por invocación, contadas una por una (`product/server/src/db-budget.ts:6`); el push aplica operaciones mientras dure ese presupuesto (`sync.ts:67-76`). Límite de 300 peticiones por minuto por IP antes de cualquier lectura (`index.ts:31-37`). Todas las rutas salvo `/health` exigen credencial de dispositivo. |
+| KV actual | Un solo namespace `KV` con fotos (`img:`), respaldos cifrados y estados (`images.ts`, `backup.ts`, `retention.ts`). Cron diario a las 09:00 UTC (`wrangler.app.jsonc:49`). |
+| Nombres de la landing y del catálogo | 21 de 22 `id` de `ramos.json` son el nombre en minúsculas con guiones; `gerbera-corazn` («Gerbera corazón») perdió la «ó». Los nombres reales del catálogo de MACA no están en el repositorio: no se puede asumir que coinciden. |
