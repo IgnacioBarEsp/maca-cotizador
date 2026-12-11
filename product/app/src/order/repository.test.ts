@@ -6,8 +6,8 @@ import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type OpResult, typ
 import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
-import { convertOrder, defaultDelivery, quoteOrder, readOrders, STORE_SALE_META } from './repository';
-import { paymentReviews, paymentSummary, reversePayment } from './payments';
+import { convertOrder, defaultDelivery, quoteOrder, readOrders, rejectedOrderCapture, STORE_SALE_META } from './repository';
+import { paymentReviews, paymentSummary, reconcilePayment, reversePayment } from './payments';
 import { agendaOrders } from './agenda';
 import { moveOrder } from './state';
 import { continueStoreSale, recoverableStoreSales, registerStoreSale } from './storeSale';
@@ -310,6 +310,63 @@ describe('durable order conversion', () => {
     expect(await restored.store.getMeta(META.lastPullAt)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(ids[0]).toBe(ids[1]);
     expect(readOrders(await restored.store.listRecords()).orders).toMatchObject([{ folio: 'D3-0001-B', pending: false, createdAt: now }]);
+  });
+
+  it.each([true, false])('keeps an order whose quote the partner changed, with its payment, until the florist recovers or discards it (advance %s)', async (advance) => {
+    const transport = fakeTransport((op) => ({ opId: op.opId, status: 'invalid', reason: 'quote_not_accepted', record: null }));
+    const { first, deps, reopen } = await fixture(transport);
+    await deps.store.applyPullPage([{ ...remote({
+      entity: 'quote', entityId: 'quote-propia', fields: { title: draft.title, status: 'aceptada', entry: 'modelo',
+        clientId: 'cliente-ficticio', finalPriceCents: 500, lines: JSON.stringify(lines) },
+      kind: 'create', opId: 'quote-op', deviceId: 'dev-ficticio', protocolVersion: 1,
+    }) }], {});
+    await convertOrder(deps, 'pedido-ficticio', { kind: 'quote', id: 'quote-propia' }, {
+      ...delivery, ...(advance && { payment: { amountCents: 200, method: 'efectivo', effectiveDate: '2026-11-28' } as const }),
+    });
+    expect(await deps.engine.sync()).toMatchObject({ failed: 1, pending: 0 });
+    first.close();
+    const restored = await reopen();
+    const [failed] = await restored.store.listFailed();
+    expect(rejectedOrderCapture(failed!)).toMatchObject({ id: 'pedido-ficticio', totalCents: 500, deliveryDate: delivery.deliveryDate });
+    expect(failed!.op.initialPayment?.fields.amountCents).toBe(advance ? 200 : undefined);
+    const reviews = paymentReviews([failed!]);
+    expect(reviews).toMatchObject(advance ? [{ paymentId: failed!.op.initialPayment!.id, fields: { amountCents: 200 }, rejectedOrder: { folio: failed!.op.fields.folio } }] : []);
+  });
+
+  it.each(['quote_not_accepted', 'gone'])('moves the advance of a rejected order (%s) to another one without discarding the capture', async (reason) => {
+    const { deps } = await fixture(fakeTransport((op) => op.entityId === 'pedido-perdido'
+      ? { opId: op.opId, status: reason === 'gone' ? 'gone' : 'invalid', reason, record: null } : null));
+    await convertOrder(deps, 'pedido-perdido', source, { ...delivery, payment: { amountCents: 200, method: 'efectivo', effectiveDate: '2026-11-28' } });
+    await deps.engine.sync();
+    await convertOrder(deps, 'pedido-nuevo', { ...source, id: 'otra-cotizacion' }, delivery);
+    const failed = await deps.store.listFailed();
+    const [review] = paymentReviews(failed);
+    await expect(reconcilePayment(deps, review!, 'pedido-nuevo', false)).rejects.toThrow('Confirma');
+    expect(await reconcilePayment(deps, review!, 'pedido-nuevo', true)).toEqual({ status: 'saved', orderId: 'pedido-nuevo' });
+    const { payments } = readOrders(await deps.store.listRecords());
+    expect(payments).toMatchObject([{ orderId: 'pedido-nuevo', amountCents: 200 }]);
+    const [kept] = await deps.store.listFailed();
+    expect(rejectedOrderCapture(kept!)).toMatchObject({ id: 'pedido-perdido', deliveryDate: delivery.deliveryDate });
+    expect(paymentReviews([kept!], [], payments)).toEqual([]);
+    // A second tap with the old review never records it twice.
+    expect(await reconcilePayment(deps, review!, 'pedido-nuevo', true)).toMatchObject({ status: 'already_recorded', orderId: 'pedido-nuevo' });
+    expect(readOrders(await deps.store.listRecords()).payments).toHaveLength(1);
+    expect(await deps.store.listFailed()).toHaveLength(1);
+  });
+
+  it('does not offer as lost an order that the account already has, or whose payment is the one in question', async () => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    await convertOrder(deps, 'pedido-ficticio', source, { ...delivery, payment: { amountCents: 200, method: 'efectivo', effectiveDate: '2026-11-28' } });
+    const { op } = (await deps.store.listPending())[0]!;
+    const cases = [['payment_id_in_use', null], ['missing_order_payment', remote(op)], ['id_in_use', remote(op)]] as const;
+    for (const [reason, record] of cases) {
+      const failed = { op, localSeq: 1, reason, record };
+      expect(rejectedOrderCapture(failed)).toBeNull();
+      expect(paymentReviews([failed])).toHaveLength(1);
+    }
+    const unreadable = { op: { ...op, fields: { ...op.fields, lines: 'no' } }, localSeq: 1, reason: 'bad_fields:lines', record: null };
+    expect(rejectedOrderCapture(unreadable)).toBeNull();
+    expect(paymentReviews([unreadable])).toHaveLength(1);
   });
 
   it('shows the winning folio and persists an uncounted payment for review after restart', async () => {

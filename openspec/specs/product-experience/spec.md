@@ -504,7 +504,7 @@ In round 2 (8 Dec 2026) Ignacio chose that «Tu cuenta y este teléfono» SHALL 
 
 The phone app SHALL play one short real foley sound at each of these moments, with the vibration each one already has. Ignacio chose the sounds by ear on 9 Dec 2026:
 - a quote becomes an order: the basket;
-- a quote is marked as sent: the pluck, once the share sheet closes;
+- the florist says that she sent a quote, with «Ya la mandé»: the pluck. Returning from the share sheet SHALL play no sound and no vibration, because no platform tells that the message went out;
 - a payment is registered in the order's payments: the coin, or the coins when that payment covers the remaining balance. The deposit saved while converting a quote into an order is part of that order's basket;
 - an order is delivered: the small wave;
 - the florist taps a bouquet card in «Catálogo», «Desde un ramo» or «Venta en tienda»: the glossy page, with no vibration.
@@ -535,6 +535,11 @@ The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «
 - **WHEN** the florist opens «Preferencias» in the web app
 - **THEN** «Sonidos» is off and disabled with «Solo en la app del teléfono»
 - **AND** no moment plays a sound.
+
+#### Scenario: Returning from the share sheet
+- **WHEN** the florist returns from the Android share sheet, after choosing an app or closing it
+- **THEN** the quote is «Por responder» and no sound or vibration celebrates it
+- **AND** the pluck plays with its vibration only when she taps «Ya la mandé».
 
 ### Requirement: Notices, sections, states and unsaved exits keep the house look
 

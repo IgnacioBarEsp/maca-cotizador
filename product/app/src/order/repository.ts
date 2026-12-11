@@ -7,7 +7,7 @@ import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
 import { addClientReadGap, clientReadGaps } from '../quote/unreadableClients';
-import { paymentFields, readPayments, type PaymentInput } from './payments';
+import { isRejectedOrder, paymentFields, readPayments, type PaymentInput } from './payments';
 
 export interface OrderRecord {
   id: string;
@@ -118,8 +118,9 @@ export function readOrder(record: LocalRecord | null): OrderRecord | null {
   };
 }
 
-export function rejectedOrderCapture({ op, reason }: FailedOp): OrderRecord | null {
-  return reason === 'gone' && op.entity === 'order' && op.kind === 'create'
+export function rejectedOrderCapture(failed: FailedOp): OrderRecord | null {
+  const { op } = failed;
+  return isRejectedOrder(failed)
     ? readOrder({ id: op.entityId, entity: 'order', fields: op.fields, deleted: false, seq: 0, revision: 0, lastOpId: null, updatedBy: null })
     : null;
 }

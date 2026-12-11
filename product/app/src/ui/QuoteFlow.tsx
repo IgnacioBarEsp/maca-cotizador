@@ -38,21 +38,26 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
-export function QuoteFlow({ api, initial, backLabel, onBack, onConvert, onCounter, onOrder }: {
+export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = backLabel, onSentBack = onBack, onConvert, onCounter, onOrder }: {
   api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string; onBack: () => void;
-  onConvert: (id: string) => void; onCounter: (draft: QuoteDraft) => void; onOrder: (id: string) => void;
+  /** Once the quote was sent, choosing a bouquet is over: going back leads to where the quote is followed up (P-06). */
+  sentBackLabel?: string; onSentBack?: () => void;
+  /** Both carry the quote, so coming back opens this card and not the draft it started from (P-06). */
+  onConvert: (quote: QuoteRecord) => void; onCounter: (draft: QuoteDraft) => void; onOrder: (id: string, quote: QuoteRecord) => void;
 }) {
   const [screen, setScreen] = useState<ViewState>(() => 'base' in initial
     ? { kind: 'draft', quote: initial }
     : { kind: 'preview', quote: initial });
+  const [wasSent, setWasSent] = useState(initial.status !== 'borrador');
+  const exit = wasSent ? { label: sentBackLabel, go: onSentBack } : { label: backLabel, go: onBack };
   const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
   if (screen.kind === 'draft') {
-    return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={backLabel} onBack={onBack} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
+    return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={exit.label} onBack={exit.go} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
   }
   const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
   const edit = () => {
     if (current.status === 'borrador') setScreen({ kind: 'draft', quote: draftFromRecord(current) });
-    else onBack();
+    else exit.go();
   };
   return (
     <QuoteShareScreen
@@ -60,12 +65,15 @@ export function QuoteFlow({ api, initial, backLabel, onBack, onConvert, onCounte
       quote={current}
       description={model?.description}
       photoKey={model?.photoKey}
-      backLabel={current.status === 'borrador' ? 'Ajustar la cotización' : backLabel}
+      backLabel={current.status === 'borrador' ? 'Ajustar la cotización' : exit.label}
       onBack={edit}
-      onUpdated={(quote) => setScreen({ kind: 'preview', quote })}
+      onUpdated={(quote) => {
+        if (quote.status !== 'borrador') setWasSent(true);
+        setScreen({ kind: 'preview', quote });
+      }}
       onVersion={(quote) => setScreen({ kind: 'draft', quote: draftFromRecord(quote) })}
-      onConvert={onConvert}
-      onOrder={onOrder}
+      onConvert={() => onConvert(current)}
+      onOrder={(id) => onOrder(id, current)}
     />
   );
 }
