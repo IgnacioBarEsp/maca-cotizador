@@ -34,12 +34,16 @@ const RECOVERED: RecoveredEntry[] = [
   { entity: 'order', id: 'pedido-ficticio', label: 'Pedido D1-0007' },
   { entity: 'payment', id: 'pago-ficticio', label: 'Pago de $350.00' },
 ];
-type Parked = { uid: string; account: string | null; needsEmail: boolean; parkedAt: string; unsent: string };
+type Parked = { uid: string; account: string | null; needsEmail: boolean; parkedAt: string; unsent: string; onlyLost: boolean };
+// ?apartado=perdido: a row with only what a restore took from that account, nothing to send (rerevisión 2 de 262b, m4).
 const PARKED: Parked[] = screenFlags.get('apartado') === 'sin-correo' ? [{
-  uid: 'cuenta-ficticia-b', account: null, needsEmail: true, parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago',
+  uid: 'cuenta-ficticia-b', account: null, needsEmail: true, parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago', onlyLost: false,
+}] : screenFlags.get('apartado') === 'perdido' ? [{
+  uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false,
+  parkedAt: '2026-12-08T18:00:00Z', unsent: '3 cosas perdidas al restaurar', onlyLost: true,
 }] : [{
   uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false,
-  parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago',
+  parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago', onlyLost: false,
 }];
 const SWITCH_PROMPT = { account: maskEmail('ana.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false, unsent: '2 pedidos y 1 pago' };
 const LINK_DELAY = 1500;

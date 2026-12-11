@@ -141,6 +141,12 @@ function summarize(ops: Operation[], records: Map<string, LocalRecord>, photos: 
   return summary;
 }
 
+/** True when only what a server restore took waits, with nothing to send (rerevisión 2 de 262b, m4). */
+export function onlyLost(summary: UnsentSummary): boolean {
+  return (summary.recovered ?? 0) > 0 && summary.orders.length === 0 && summary.payments === 0 && summary.clients.length === 0
+    && summary.quotes === 0 && summary.catalog === 0 && summary.photos === 0;
+}
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** «2 pedidos, 1 pago, 1 clienta y 3 fotos». */
@@ -297,6 +303,11 @@ export interface SwitchMark {
    * account) or the account entering is the one that lost them. Missing in a mark of an older build: kept, as it did.
    */
   keepRecovered?: boolean;
+  /**
+   * Parked work of the account entering whose device was revoked meanwhile (D-054): it can never be sent, so it goes,
+   * but only in the last write of the switch. A switch that stops before then keeps it (rerevisión 2 de 262b, m2).
+   */
+  dropUid?: string | null;
 }
 
 interface Aside {
@@ -435,6 +446,8 @@ export interface SwitchInput {
   /** The device of the account entering (deviceId, deviceCode, uid, epoch, folios, e-mail, installId). */
   deviceMeta: Record<string, string>;
   credential: string;
+  /** Parked work of the account entering that belongs to a revoked device: it goes when the switch is done (D-054). */
+  dropParkedUid?: string;
 }
 
 export const COPY_FAILED = 'No pude apartar lo que no se envió. No se borró nada: vuelve a intentarlo.';
@@ -465,6 +478,7 @@ export async function switchAccount(store: RecordStore, input: SwitchInput, deps
     parkedUid: leaving?.uid ?? null, parkedOpIds: leaving ? opIdsOf(leaving) : [],
     // Kept in place only when they did not go aside: same owner, no known owner, or a copy that could not be made.
     parkedRecovered, keepRecovered: !parkedRecovered && (!otherOwner || leaving === null),
+    dropUid: input.dropParkedUid ?? null,
   };
   await writeAside(store, { parked, switching: mark });
   await finishSwitch(store, deps, input.credential);
@@ -501,6 +515,7 @@ export async function finishSwitch(store: RecordStore, deps: Pick<SwitchDeps, 'c
     // The copy leaves only when the outbox holds every change again.
     if (!(await isRestored(store, waiting))) throw new Error(RESTORE_PENDING);
   }
-  await writeAside(store, { parked: aside.parked.filter((entry) => entry !== waiting), switching: null });
+  // The revoked device's parked work leaves in this same write: before it, a stopped switch has erased nothing (m2).
+  await writeAside(store, { parked: aside.parked.filter((entry) => entry !== waiting && (!mark.dropUid || entry.uid !== mark.dropUid)), switching: null });
   return 'done';
 }

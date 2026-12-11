@@ -29,3 +29,20 @@ export const SWITCH_COPY = {
   keepChoice: 'Conservar',
   eraseChoice: 'Borrar de este teléfono',
 } as const;
+
+/**
+ * The words of one parked row. A row that holds only what a server restore took (D-056) has nothing to send: it is seen
+ * again when its account enters, so its words say «verlo», not «enviarlo» (rerevisión 2 de 262b, m4).
+ */
+export function parkedWords(onlyLost: boolean) {
+  if (!onlyLost) {
+    return { line: SWITCH_COPY.parked, enter: SWITCH_COPY.parkedEnter, erase: SWITCH_COPY.erase, eraseQuestion: SWITCH_COPY.eraseQuestion };
+  }
+  return {
+    line: (unsent: string, account: string | null, since: string) =>
+      `De ${account ?? 'otra cuenta'}, desde el ${since}: ${unsent}. Solo esa cuenta puede verlo o borrarlo.`,
+    enter: 'Entrar y verlo',
+    erase: 'Borrar sin verlo',
+    eraseQuestion: (unsent: string) => `¿Borrar ${unsent}? Es la única copia que queda.`,
+  };
+}

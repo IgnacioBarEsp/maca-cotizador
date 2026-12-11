@@ -604,3 +604,109 @@ describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la 
     await unmount();
   });
 });
+
+/** Ana's work waits aside and Bety is inside with a change of her own, so «Dejar pendiente y entrar» keeps it aside too. */
+async function parkedWithBetysWork(store: import('../../../shared/src/protocol/store').RecordStore) {
+  const { SyncEngine } = await import('../../../shared/src/protocol/engine');
+  await parkedWithEmail(store);
+  const local = { push: async () => { throw new Error('sin red'); }, pull: async () => { throw new Error('sin red'); } };
+  const engine = new SyncEngine(store, local as never, { deviceId: BETY_DEVICE, deviceCode: 'E2' }, () => 'op-clienta-de-bety');
+  await engine.create('client', 'clienta-de-bety', { name: 'Clienta de Bety ficticia' });
+}
+
+/** Bety inside, Ana aside, and the same record lost to a restore in both lists: a write in the wrong list shows (m1). */
+async function bothLostTheSame(store: import('../../../shared/src/protocol/store').RecordStore) {
+  const { META } = await import('../../../shared/src/protocol/engine');
+  await parkedWithEmail(store);
+  await store.setMeta({ [META.recovered]: JSON.stringify([{ entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida de Bety' } }]) });
+}
+
+/** Ana's own device again, as the server answers a relink of a device that was never revoked. */
+const anaRelinked = { deviceId: ANA_DEVICE, deviceCode: 'D7', uid: 'uid-ana', credential: 'credencial-ana-2', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 };
+
+describe('#262 rerevisión 2 de 262b: el borrado diferido de lo perdido y el dispositivo apartado revocado', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('m1: «Borrar …» de lo perdido tocado con Bety dentro no borra nada de la lista de Ana si Ana entra antes de salir de la pantalla', async () => {
+    const { probe, act, until, settle, unmount } = await mount(bothLostTheSame);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1 && probe.api.recovered.length === 1);
+    // Bety taps «Borrar …»: the write waits until she leaves the screen, with the account of the tap.
+    const tapScope = probe.api!.session!.dataScope;
+    state.signIn = async (email) => token('uid-ana', email);
+    state.linkDevice = async () => anaRelinked;
+    await act(async () => {
+      await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    await until(() => probe.api!.session?.linkedCode === 'D7' && probe.api!.recovered.length === 1);
+    expect(probe.api!.session!.dataScope).not.toBe(tapScope);
+    // She leaves «Tu cuenta» with Ana inside: the deferred write must not land in Ana's list.
+    await act(async () => {
+      await probe.api!.dismissRecovered('client', 'clienta-perdida', tapScope).catch(() => false);
+    });
+    await settle();
+    expect(probe.api!.recovered).toHaveLength(1);
+    // The same tap in Ana's own account still erases it.
+    await act(async () => {
+      await probe.api!.dismissRecovered('client', 'clienta-perdida', probe.api!.session!.dataScope);
+    });
+    await until(() => probe.api!.recovered.length === 0);
+    await settle();
+    await unmount();
+  });
+
+  it('m2: si el segundo vínculo falla, no se borra lo apartado de Ana', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      if ((args[2] as { relinkDeviceId?: string }).relinkDeviceId) throw new state.DeviceRevokedError('device_revoked');
+      throw new Error('sin red');
+    };
+    state.signIn = async (email) => token('uid-ana', email);
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    expect(entered).toBe(false);
+    expect(links).toHaveLength(2);
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    await settle();
+    await unmount();
+  });
+
+  it('m2: si el cambio de cuenta falla tras el segundo vínculo, lo apartado de Ana sigue y «No se borró nada» es verdad', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithBetysWork);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1 && probe.api.pending === 1);
+    const store = state.store as import('../../../shared/src/protocol/store').RecordStore;
+    // The copy of Bety's change cannot be read back: the switch stops before anything is erased (COPY_FAILED).
+    const setAside = store.setAside.bind(store);
+    vi.spyOn(store, 'setAside').mockImplementation(async (value) => {
+      const aside = value ? JSON.parse(value) as { parked: { uid: string; ops: unknown[] }[]; switching: unknown } : null;
+      if (aside?.switching) for (const entry of aside.parked) if (entry.uid === 'uid-bety') entry.ops = [];
+      return setAside(aside ? JSON.stringify(aside) : null);
+    });
+    state.linkDevice = async (...args) => {
+      if ((args[2] as { relinkDeviceId?: string }).relinkDeviceId) throw new state.DeviceRevokedError('device_revoked');
+      return { deviceId: 'dev-ana-nuevo', deviceCode: 'D9', uid: 'uid-ana', credential: 'credencial-ana-nueva', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 };
+    };
+    state.signIn = async (email) => token('uid-ana', email);
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia', { keepUnsent: true });
+    });
+    expect(entered).toBe(false);
+    const { COPY_FAILED } = await import('./accountLink');
+    expect(probe.api!.message).toBe(COPY_FAILED);
+    await until(() => probe.api!.session?.linkedCode === 'E2');
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    expect(probe.api!.pending).toBe(1);
+    await settle();
+    await unmount();
+  });
+});

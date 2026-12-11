@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { saveStatus } from './saveStatus';
+import { saveStatus, syncStateName } from './saveStatus';
 
 const base = { linked: true, state: 'synced' as const, pending: 0, notices: 0 };
 
@@ -34,5 +34,16 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
       tone: 'warn',
       needsAction: true,
     });
+  });
+
+  it('rerevisión 2 de 262b, m5: si solo la cuenta salió del allowlist no pide volver a entrar con ella', () => {
+    const status = saveStatus({ ...base, linked: false, state: 'revoked', revoked: 'account' });
+    expect(status).toEqual({ label: 'Tu cuenta ya no tiene acceso', tone: 'warn', needsAction: true });
+    // A revoked phone keeps its words: signing in again is what it needs.
+    expect(saveStatus({ ...base, linked: false, state: 'revoked', revoked: 'device' }).label).toBe('Entra otra vez con tu cuenta');
+    expect(syncStateName({ state: 'revoked', revoked: 'account' })).toBe('tu cuenta ya no tiene acceso a MACA');
+    expect(syncStateName({ state: 'revoked', revoked: 'device' })).toBe('este teléfono se desconectó de la cuenta');
+    expect(syncStateName({ state: 'revoked' })).toBe('este teléfono se desconectó de la cuenta');
+    expect(syncStateName({ state: 'offline' })).toBe('sin internet; se envía solo cuando vuelva');
   });
 });
