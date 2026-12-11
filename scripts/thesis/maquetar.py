@@ -218,25 +218,70 @@ def apply_section_layout(source):
     return temp
 
 
+BODY_WIDTH = 21590 - 2 * 2500  # Letter page with the 2.5 cm margins of the body, in 1/100 mm
+
+
+def word_width(word):
+    """Approximate width of a word in Arial bold at 10.5 pt, in 1/100 mm."""
+    em = 10.5 * 2540 / 72
+    units = 0
+    for char in word:
+        if char in "iljtfrI.,;:|!'()[]·-":
+            units += 0.36
+        elif char in "mwMW%@":
+            units += 0.9
+        elif char.isupper():
+            units += 0.74
+        else:
+            units += 0.6
+    return units * em
+
+
+def column_shares(cells, width):
+    """Share of the table width for each column, from the text of its cells.
+
+    Longer columns get more room, but no column gets narrower than its longest word,
+    so LibreOffice does not cut words in two.
+    """
+    weights = [math.sqrt(max(18, min(200, max(len(text) for text in column)))) for column in cells]
+    floors = [
+        min(0.4, (max([word_width(w) for text in column for w in re.split(r"\s+|(?<=[-–/])", text) if w] or [0]) + 250) / width)
+        for column in cells
+    ]
+    if sum(floors) >= 1:
+        return [floor / sum(floors) for floor in floors]
+    fixed = set()
+    while True:
+        room = 1 - sum(floors[i] for i in fixed)
+        total = sum(w for i, w in enumerate(weights) if i not in fixed) or 1
+        shares = [floors[i] if i in fixed else room * w / total for i, w in enumerate(weights)]
+        short = {i for i, share in enumerate(shares) if i not in fixed and share < floors[i]}
+        if not short:
+            return shares
+        fixed |= short
+
+
 def format_tables(doc):
     for table in doc.TextTables:
         columns = table.getColumns().getCount()
         rows = table.getRows().getCount()
         separators = list(table.TableColumnSeparators)
         if len(separators) == columns - 1 and all(s.IsVisible for s in separators):
-            weights = [
-                math.sqrt(max(18, min(200, max(len(table.getCellByPosition(c, r).String) for r in range(rows)))))
-                for c in range(columns)
-            ]
-            total = sum(weights)
+            cells = [[table.getCellByPosition(c, r).String for r in range(rows)] for c in range(columns)]
+            shares = column_shares(cells, BODY_WIDTH)
             relative = table.TableColumnRelativeSum
             for i, separator in enumerate(separators):
-                separator.Position = round(relative * sum(weights[:i + 1]) / total)
+                separator.Position = round(relative * sum(shares[:i + 1]))
             table.TableColumnSeparators = tuple(separators)
 
         spacing = uno.createUnoStruct("com.sun.star.style.LineSpacing")
         spacing.Mode = 0  # proportional
         spacing.Height = 100
+        # A row that fits in a page is not cut between two pages.
+        for r in range(rows):
+            table.getRows().getByIndex(r).IsSplitAllowed = False
+        # The header and the first two rows stay together, so no page ends with a single row.
+        together = range(min(2, rows - 1)) if rows > 3 else ()
         for name in table.getCellNames():
             cell = table.getCellByName(name)
             cursor = cell.createTextCursor()
@@ -247,6 +292,8 @@ def format_tables(doc):
             cursor.ParaTopMargin = 0
             cursor.ParaBottomMargin = 65
             cursor.ParaAdjust = uno.Enum("com.sun.star.style.ParagraphAdjust", "LEFT")
+            if int(re.sub(r"\D", "", name)) - 1 in together:
+                cursor.ParaKeepTogether = True
 
 
 # Cover logos as in the ITESZ example: school and career on top, institutions at the bottom.

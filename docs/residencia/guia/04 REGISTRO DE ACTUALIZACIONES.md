@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 11 de diciembre de 2026: la tesis deja de contradecirse
+
+- **Corte adversarial (#258).** El objetivo 6 queda «Parcial», porque faltan los avisos de las demás reglas de compra y la agenda de la semana. El [capítulo V](../tesis/capitulo-5-desarrollo.md) coincide con el VI en respaldo y retención, y suma los rediseños del 10 de diciembre y el sitio público. El objetivo 7 también queda «Parcial»: faltan dos recorridos manuales sin conexión y entre equipos. Las [conclusiones](../tesis/conclusiones.md) responden las preguntas de investigación. Siguen las 19 marcas de lo que falta medir o entregar. Las dos revisiones están en [E-061](../evidence/E-061-thesis-final-cut-review.md).
+
 ## 10 de diciembre de 2026: Cotizar y Enviar, rediseñados por su flujo
 
 - **Cotizar y Enviar P-06 (#253).** La tarjeta de la cotización tiene un solo botón y siempre es el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Android no avisa si el mensaje salió, así que la app ya no lo afirma: la cotización queda «Por responder» y «No la mandé» la regresa a borrador mientras nadie conteste. Si un teléfono sin internet ya la había aceptado y apartado, el pedido y su anticipo no se pierden. El caso usual baja de 10 a 9 toques y el seguimiento largo, de 11 a 10. Falta probar la hoja de compartir, el sonido y el lector de pantalla en el teléfono ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-057](../evidence/E-057-quote-flow-p06-archive.md).
