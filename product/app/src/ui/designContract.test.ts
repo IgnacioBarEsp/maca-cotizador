@@ -505,7 +505,9 @@ describe('contrato visual', () => {
   it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
     const screen = source(file);
     expect(reorganizedViolations(screen)).toEqual([]);
-    if (!['CatalogMenu.tsx', 'PriceEditor.tsx', 'SettingsScreen.tsx'].includes(file)) {
+    // P-04 A (#245): la carga desde Excel es una pantalla de una decisión, sin cinta (la cinta no es para formularios).
+    if (file === 'ImportScreen.tsx') expect(screen).not.toMatch(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"|\bIMPORT_STEPS\b/);
+    else if (!['CatalogMenu.tsx', 'PriceEditor.tsx', 'SettingsScreen.tsx'].includes(file)) {
       expect(screen.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"/g)).toHaveLength(1);
     }
     expect(screen).not.toMatch(/<Field\s+(?!plain\b)/);
@@ -798,6 +800,20 @@ describe('contrato visual', () => {
         expect(catalogViolations(read('CatalogScreen.tsx'))).toContain(rule);
       });
     }
+  });
+
+  it('P-04 A: la carga es una pantalla con un solo contorno, «Nuevo» es palabra de tinta y «Cotizar este ramo ›» vive junto al precio', () => {
+    const screen = source('ImportScreen.tsx');
+    expect(screen.match(/<Button variant="outline"/g)).toHaveLength(3);
+    expect(screen).not.toMatch(/<Button(?![^>]*variant="outline")/);
+    expect(screen).toContain('fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT)');
+    const catalog = source('CatalogScreen.tsx');
+    expect(styleOf('CatalogScreen.tsx', 'cardNew')).toContain('color: color.ink');
+    expect(catalog).not.toMatch(/<(?:Tag|Chips|Badge)\b/);
+    const ramo = source('RamoScreen.tsx');
+    expect(ramo).toMatch(/style=\{styles\.titlePrice\}[\s\S]{0,400}\{showQuote && \(/);
+    expect(ramo).toContain('footer={dirty ? <View style={styles.footer}>');
+    expect(ramo).not.toMatch(/label="Cotizar este ramo" onPress/);
   });
 
   it('el borde del buscador de Catálogo contrasta al menos 3:1 con crema y papel', () => {

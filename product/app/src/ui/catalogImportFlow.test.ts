@@ -4,7 +4,11 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { SessionApi } from '../shell/useSession';
-import { ImportScreen, importStep, IMPORT_STEPS, rowNamesFromSheet, sheetImportNotice, sourceLabelFor } from './ImportScreen';
+import {
+  draftPriceLine, ImportScreen, materialsCount, needsExcelFix, planSheet, planSummary, rowNamesFromSheet, rowProblem, sheetImportNotice,
+  sourceLabelFor,
+} from './ImportScreen';
+import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
 import { nativeSheetFileName } from '../platform/import-files.native';
 
 vi.mock('react-native', () => ({
@@ -21,6 +25,8 @@ vi.mock('./kit', () => {
     BackBar: ({ label }: { label: string }) => createElement('button', null, label),
     Body: block,
     ActionRows: block,
+    TextAction: ({ label }: { label: string }) => createElement('button', { 'data-text-action': true }, label),
+    scalableSize: (size: number) => size,
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
     Button: ({ label, disabled }: { label: string; disabled?: boolean }) => createElement('button', { disabled }, label),
@@ -32,7 +38,7 @@ vi.mock('./kit', () => {
     useBack: () => {},
   };
 });
-vi.mock('./OrderKit', () => ({ GoldRibbon: () => createElement('div', { 'data-ribbon': true }) }));
+
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
@@ -43,28 +49,65 @@ describe('cargar desde Excel', () => {
     expect(catalog).toContain("addLabel: 'Agregar flor o insumo'");
     expect(catalog).toContain('accessibilityLabel="Cargar desde Excel"');
     expect(catalog.match(/ListFooterComponent=\{renderTools\}/g)).toHaveLength(2);
-    expect(catalog).toMatch(/openSheet\(\{ kind: 'importar' \}\)/);
+    expect(catalog).toMatch(/openSheet\(\{ kind: 'importar', start: /);
     expect(source('AjustesScreen.tsx') + source('settingsRows.ts')).not.toMatch(/Excel|ImportScreen/);
   });
 
-  it('pasa de archivo a revisión y solo permite continuar con un plan cargable', () => {
-    expect(IMPORT_STEPS).toEqual(['Elegir archivo', 'Revisar el plan', 'Cargar']);
-    expect(importStep(1, 'next', false)).toBe(2);
-    expect(importStep(2, 'next', false)).toBe(2);
-    expect(importStep(2, 'next', true)).toBe(3);
-    expect(importStep(3, 'next', true)).toBe(3);
-    expect(importStep(3, 'back', true)).toBe(2);
-    expect(importStep(2, 'back', false)).toBe(1);
-    expect(importStep(1, 'back', false)).toBeNull();
-    expect(source('ImportScreen.tsx')).toContain('<GoldRibbon progress={step / IMPORT_STEPS.length} />');
+  it('P-04 A: el selector se abre desde Catálogo y la carga es una sola pantalla sin cinta, con una decisión', () => {
+    const catalog = source('CatalogScreen.tsx');
+    const screen = source('ImportScreen.tsx');
+    expect(catalog).toMatch(/onPress=\{openImport\}/);
+    expect(catalog).toMatch(/const openImport = \(\) => \{[\s\S]*pickSheetFile\(\)/);
+    expect(catalog).toContain('<ImportScreen api={api} start={open.start} onDone={finish} />');
+    expect(screen).not.toMatch(/GoldRibbon|IMPORT_STEPS|Continuar a la carga|Cargar ahora|Revisar el plan/);
+    expect(screen.match(/<Button\b/g)).toHaveLength(3);
+    expect(materialsCount(1)).toBe('1 flor o insumo');
+    expect(materialsCount(11)).toBe('11 flores e insumos');
+    expect(planSummary(11, 1)).toBe('listos para cargar · 1 fila por corregir');
+    expect(planSummary(1, 0)).toBe('lista para cargar');
+    expect(rowProblem(7, 'falta el precio')).toBe('Fila 7: falta el precio.');
   });
 
-  it('Catálogo conserva y anuncia el resultado al salir de la carga', () => {
+  it('lee el plan de un CSV ficticio: lo listo, lo que queda fuera con su nombre y cómo se lee cada precio', () => {
+    const csv = 'nombre,tipo,unidad,precio_paquete,unidades_por_paquete\nRosa ficticia,flor,tallo,450,25\nGerbera ficticia,flor,tallo,,1\nListón ficticio,insumo,metro,8,1\n';
+    const plan = planSheet({ kind: 'file', name: 'precios-ficticios.csv', text: csv }, [])!;
+    expect(plan.sourceLabel).toBe('precios-ficticios.csv');
+    expect(plan.result.drafts.map((draft) => draft.name)).toEqual(['Rosa ficticia', 'Listón ficticio']);
+    expect(plan.result.invalid.map((problem) => [problem.line, plan.rowNames.get(problem.line)])).toEqual([[3, 'Gerbera ficticia']]);
+    expect(draftPriceLine(plan.result.drafts[0]!)).toBe('$450.00 × 25 tallos');
+    expect(draftPriceLine(plan.result.drafts[1]!)).toBe('$8.00 por metro');
+    expect(needsExcelFix(plan.result)).toBe(false);
+    expect(needsExcelFix(planSheet({ kind: 'paste', text: 'nombre,tipo,unidad,precio_paquete\nSin precio,flor,tallo,\n' }, [])!.result)).toBe(true);
+    expect(planSheet({ kind: 'paste', text: '  ' }, [])).toBeNull();
+  });
+
+  it('Catálogo deja lo nuevo primero y marcado, con «Deshacer» y «Agregar» hasta salir o la siguiente carga', () => {
     const catalog = source('CatalogScreen.tsx');
-    expect(catalog).toContain('<ImportScreen api={api} onDone={finish} />');
-    expect(catalog).toMatch(/const finish = \(text: string\) => \{\s*setNotice\(text\);\s*setOpen\(null\);/);
+    expect(catalog).toMatch(/const finish = \(text: string, load\?: SheetLoad\) => \{/);
+    expect(catalog).toContain("setTab('insumos');");
     expect(catalog).toContain('accessibilityLiveRegion="polite">{notice}</Text>');
-    expect(catalog.match(/ListHeaderComponent=\{noticeFor\('(ramos|insumos)'\)\}/g)).toHaveLength(2);
+    expect(catalog).toContain("ListHeaderComponent={noticeFor('ramos')}");
+    expect(catalog).toContain("ListHeaderComponent={loadFor('insumos')}");
+    expect(catalog).toContain("{fresh && <Text style={styles.cardNew}>{'Nuevo · '}</Text>}");
+    expect(catalog).toContain("openSheet({ kind: 'insumo', material: null, name: entry.name ?? '' })");
+    expect(catalog).toContain('undoImport(deps, lastLoad.created)');
+    // A load stopped half way still marks what entered and says why (review Minor 1).
+    expect(catalog).toContain("setNotice(load.stopped ?? '');");
+    // A picker closed without any event frees «Cargar desde Excel» when the page gets focus back (review Minor 2).
+    expect(catalog).toContain('pickerRelease.current = releaseOnReturn(() => { picking.current = false; });');
+    // «Nuevo» is one word in ink, regular weight: no bold in the content (rule 3, review Minor 5).
+    expect(catalog).toContain('cardNew: { fontFamily: fontAssets.sans, color: color.ink }');
+    expect(newFirst([{ id: 'a' }, { id: 'b' }, { id: 'c' }], ['c', 'b']).map((item) => item.id)).toEqual(['c', 'b', 'a']);
+    expect(newFirst([{ id: 'a' }], []).map((item) => item.id)).toEqual(['a']);
+    // The file name never splits at its hyphen and stays with «de» (review Minor 4).
+    expect(loadHeadline(11, 'precios-ficticios.csv')).toBe('Cargaste 11 de\u00a0precios-\u2060ficticios.csv');
+    expect(loadHeadline(11, 'precios-ficticios.csv').replace(/[\u00a0\u2060]/g, (c) => (c === '\u00a0' ? ' ' : ''))).toBe('Cargaste 11 de precios-ficticios.csv');
+    expect(loadHeadline(2, 'Lista pegada')).toBe('Cargaste 2 de tu lista pegada');
+    expect(skippedLine({ line: 7, name: 'Gerbera ficticia', reason: 'Falta el precio.' })).toBe('Gerbera ficticia quedó fuera: falta el precio.');
+    expect(skippedLine({ line: 9, name: null, reason: 'Falta el nombre.' })).toBe('La fila 9 quedó fuera: falta el nombre.');
+    expect(undoNotice(11, [])).toBe('Quitaste 11 flores e insumos de esa carga.');
+    expect(undoNotice(1, ['Gerbera ficticia'])).toBe('Quitaste 1 flor o insumo de esa carga. «Gerbera ficticia» se quedó: cambió desde la carga o ya está en un ramo.');
+    expect(undoNotice(0, ['Rosa ficticia', 'Lirio ficticio', 'Gerbera ficticia'])).toBe('No se quitó nada de esa carga. «Rosa ficticia», «Lirio ficticio» y «Gerbera ficticia» se quedaron: cambiaron desde la carga o ya están en un ramo.');
     expect(sheetImportNotice(1, 0)).toBe('Se cargó 1 flor o insumo.');
     expect(sheetImportNotice(2, 1)).toBe('Se cargaron 2 flores e insumos. 1 fila quedó por corregir.');
   });
@@ -79,10 +122,10 @@ describe('cargar desde Excel', () => {
     expect(names.has(4)).toBe(false);
 
     const api = { phase: 'lista', catalog: { materials: [], models: [] }, message: '', setMessage() {}, change: vi.fn() } as unknown as SessionApi;
-    const markup = renderToStaticMarkup(createElement(ImportScreen, { api, onDone() {} }));
+    const markup = renderToStaticMarkup(createElement(ImportScreen, { api, start: { kind: 'empty' }, onDone() {} }));
     expect(markup).toContain('Elegir archivo CSV');
-    expect(markup).toContain('Revisar el plan');
-    expect(markup).toContain('disabled=""');
+    expect(markup).toContain('Pegar celdas');
+    expect(markup).not.toContain('Cargar 0');
   });
 
   it('conserva el nombre del selector nativo y usa Lista de Excel solo como respaldo (#179)', () => {
@@ -93,7 +136,7 @@ describe('cargar desde Excel', () => {
     expect(nativeSheetFileName({ uri: 'content://com.android.providers.downloads.documents/' })).toBe('Lista de Excel');
     expect(nativeSheetFileName({ name: ' ', uri: '' })).toBe('Lista de Excel');
     const screenSource = source('ImportScreen.tsx');
-    expect(screenSource).toContain('pickerToken');
-    expect(screenSource).toContain('footer={recoveryFooter}');
+    expect(screenSource).toContain('request.current !== mine');
+    expect(screenSource).toContain('label="Elegir archivo o pegar celdas" onPress={clear}');
   });
 });
