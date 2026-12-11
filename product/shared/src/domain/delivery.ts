@@ -50,11 +50,13 @@ export type DeliveryOp =
   | { kind: 'shift-add'; shift: DeliveryShift; index: number }
   /** Name or hours of a shift, in place. `was` is what this device saw. */
   | { kind: 'shift-edit'; id: string; to: ShiftHours; was: ShiftHours }
-  /** New hours while orders wait in the shift: a new shift takes its place, the old one is turned off. */
-  | { kind: 'shift-replace'; id: string; replacement: DeliveryShift; was: ShiftHours }
+  /** New hours while orders wait in the shift: a new shift takes its place, the old one is turned off. With `reuseId`, an
+   * earlier row of the same shift that already has those name and hours comes back instead, so the list does not grow
+   * (review of #95, M2); `replacement` is used only if that row no longer matches. */
+  | { kind: 'shift-replace'; id: string; replacement: DeliveryShift; was: ShiftHours; reuseId?: string }
   /** «Deshacer» of a replace: the old shift goes back on in its days; the new one is removed, or only turned off when
    * an order already uses it (`drop` false). */
-  | { kind: 'shift-unreplace'; id: string; replacementId: string; drop: boolean }
+  | { kind: 'shift-unreplace'; id: string; replacementId: string; drop: boolean; reused?: boolean }
   /** A shift goes out, or not, one day. */
   | { kind: 'shift-day'; id: string; day: number; on: boolean }
   | { kind: 'shift-off'; id: string }
@@ -226,14 +228,24 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
       if (!sameHours(current, op.was) && (current.start !== op.was.start || current.end !== op.was.end)) {
         return { kind: 'changed', op, id: shift.id, label: shift.label, theirs: current, mine };
       }
-      if (rules.shifts.length >= MAX_SHIFTS) return { kind: 'full', op, list: 'shifts' };
-      const replacement: DeliveryShift = { ...copyShift(op.replacement), weekdays: shift.off ? [] : [...shift.weekdays] };
       // A name the other device gave meanwhile is kept when this device did not change it.
-      if (mine.label === op.was.label) replacement.label = current.label;
+      const label = mine.label === op.was.label ? current.label : mine.label;
+      const reuse = op.reuseId ? rules.shifts.find((entry) => entry.id === op.reuseId) : undefined;
+      const reusable = reuse && reuse !== shift && reuse.off && reuse.label === label && reuse.start === mine.start
+        && reuse.end === mine.end && currentShiftId(rules.shifts, reuse.id) === shift.id;
+      if (!reusable && rules.shifts.length >= MAX_SHIFTS) return { kind: 'full', op, list: 'shifts' };
+      const replacement: DeliveryShift = reusable ? reuse : { ...copyShift(op.replacement), label };
+      replacement.weekdays = shift.off ? [] : [...shift.weekdays];
       if (shift.off) {
         replacement.off = true;
         replacement.lastWeekdays = [...(shift.lastWeekdays ?? [])];
+      } else {
+        delete replacement.off;
+        delete replacement.lastWeekdays;
       }
+      // The row that comes back leaves the chain it closed, and takes the place of the shift it now follows.
+      delete replacement.replacedBy;
+      if (reusable) rules.shifts.splice(rules.shifts.indexOf(reuse), 1);
       const index = rules.shifts.indexOf(shift);
       shift.lastWeekdays = shift.off ? shift.lastWeekdays ?? [] : [...shift.weekdays];
       shift.off = true;
@@ -258,12 +270,18 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
         delete shift.lastWeekdays;
       }
       if (!replacement) return null;
-      if (op.drop && !replacement.replacedBy) {
+      if (op.drop && !op.reused && !replacement.replacedBy) {
         rules.shifts.splice(rules.shifts.indexOf(replacement), 1);
       } else if (!replacement.off) {
         replacement.lastWeekdays = [...replacement.weekdays];
         replacement.weekdays = [];
         replacement.off = true;
+      }
+      if (op.reused && !replacement.replacedBy) {
+        // An earlier row that had come back: it goes back behind the shift, hidden, and each one to its place.
+        replacement.replacedBy = shift.id;
+        rules.shifts.splice(rules.shifts.indexOf(shift), 1);
+        insertAt(rules.shifts, rules.shifts.indexOf(replacement), shift);
       }
       return null;
     }
@@ -386,44 +404,71 @@ export interface ShiftEditPlan {
   /** Set when the hours changed with future orders: they keep the shift and the hours they were promised. */
   keptOrders: number;
   replacementId: string | null;
+  /** The shift in force is an earlier row that already had these name and hours, not a new one. */
+  reused: boolean;
+}
+
+/** The limit reached: it asks to remove a shift only when one can be removed (review of #95, M2). */
+function fullShiftsText(removable: number | undefined, then: string): string {
+  if (removable === 0) {
+    return `Ya hay ${MAX_SHIFTS} turnos guardados, contando los anteriores que conservan sus pedidos, y ninguno se puede quitar. Por ahora ${then}.`;
+  }
+  return '';
 }
 
 /**
  * Name or days change in place. New hours with future orders in the shift make a new shift in the same position and
  * turn the old one off, so the orders keep what they were promised (section 3 of P-11).
  */
-export function planShiftEdit(rules: DeliveryRules, id: string, to: ShiftHours, futureOrders: number, newId: () => string): ShiftEditPlan {
+export function planShiftEdit(
+  rules: DeliveryRules,
+  id: string,
+  to: ShiftHours,
+  futureOrders: number,
+  newId: () => string,
+  /** Shifts the screen could remove (no order uses them); unknown when left out. */
+  removable?: number,
+): ShiftEditPlan {
   const shift = findShift(rules, id);
   if (!shift) throw new Error('Ese turno ya no está: lo quitaron en el otro teléfono.');
   if (!to.label.trim()) throw new Error('Escribe el nombre del turno.');
   if (!shiftTimesValid(to.start, to.end)) throw new Error('El turno tiene que terminar después de empezar.');
   const was = hoursOf(shift);
   const next = { label: to.label.trim(), start: to.start, end: to.end };
-  if (sameHours(was, next)) return { ops: [], keptOrders: 0, replacementId: null };
+  if (sameHours(was, next)) return { ops: [], keptOrders: 0, replacementId: null, reused: false };
   const hoursChanged = was.start !== next.start || was.end !== next.end;
   if (hoursChanged && futureOrders > 0) {
-    if (rules.shifts.length >= MAX_SHIFTS) {
-      throw new Error(`Ya hay ${MAX_SHIFTS} turnos, contando los apagados. Quita uno que ningún pedido use para cambiar estas horas.`);
+    // Back to the name and hours an earlier row of this shift has: that row comes back and its orders keep them.
+    const reuse = rules.shifts.find((entry) => entry.off && entry.id !== shift.id && sameHours(hoursOf(entry), next)
+      && currentShiftId(rules.shifts, entry.id) === shift.id);
+    if (!reuse && rules.shifts.length >= MAX_SHIFTS) {
+      throw new Error(fullShiftsText(removable, 'no se pueden cambiar estas horas')
+        || `Ya hay ${MAX_SHIFTS} turnos, contando los apagados. Quita uno que ningún pedido use para cambiar estas horas.`);
     }
-    const replacementId = newId();
+    const fresh = newId();
+    const replacement: DeliveryShift = { id: fresh, ...next, weekdays: [...shift.weekdays] };
     return {
-      ops: [{ kind: 'shift-replace', id: shift.id, replacement: { id: replacementId, ...next, weekdays: [...shift.weekdays] }, was }],
+      ops: [{ kind: 'shift-replace', id: shift.id, replacement, was, ...(reuse ? { reuseId: reuse.id } : {}) }],
       keptOrders: futureOrders,
-      replacementId,
+      replacementId: reuse?.id ?? fresh,
+      reused: Boolean(reuse),
     };
   }
-  return { ops: [{ kind: 'shift-edit', id: shift.id, to: next, was }], keptOrders: 0, replacementId: null };
+  return { ops: [{ kind: 'shift-edit', id: shift.id, to: next, was }], keptOrders: 0, replacementId: null, reused: false };
 }
 
 /** «Deshacer» of new hours that orders keep: the list goes back as it was. The new shift is removed when no order uses it,
  * and only turned off when one already does, so that order keeps what it was promised. */
-export function planShiftUnreplace(oldId: string, replacementId: string, usedByOrders: number): DeliveryOp {
+export function planShiftUnreplace(oldId: string, replacementId: string, usedByOrders: number, reused = false): DeliveryOp {
+  if (reused) return { kind: 'shift-unreplace', id: oldId, replacementId, drop: false, reused: true };
   return { kind: 'shift-unreplace', id: oldId, replacementId, drop: usedByOrders === 0 };
 }
 
 /** A new shift that goes out on one day: «Agregar turno» at the end of the day's sheet. */
-export function planShiftAdd(rules: DeliveryRules, day: number, hours: ShiftHours, id: string): DeliveryOp {
-  if (rules.shifts.length >= MAX_SHIFTS) throw new Error(`Caben ${MAX_SHIFTS} turnos, contando los apagados. Quita uno que ningún pedido use.`);
+export function planShiftAdd(rules: DeliveryRules, day: number, hours: ShiftHours, id: string, removable?: number): DeliveryOp {
+  if (rules.shifts.length >= MAX_SHIFTS) {
+    throw new Error(fullShiftsText(removable, 'no cabe otro turno') || `Caben ${MAX_SHIFTS} turnos, contando los apagados. Quita uno que ningún pedido use.`);
+  }
   if (!hours.label.trim()) throw new Error('Escribe el nombre del turno.');
   if (!shiftTimesValid(hours.start, hours.end)) throw new Error('El turno tiene que terminar después de empezar.');
   return { kind: 'shift-add', shift: { id, label: hours.label.trim(), start: hours.start, end: hours.end, weekdays: [day] }, index: rules.shifts.length };

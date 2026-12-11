@@ -103,7 +103,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (10) y App 890 pruebas en 74 archivos con flowContract en verde (F-18 registrado).",
+      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (11) y App 891 pruebas en 74 archivos con flowContract en verde (F-18 registrado).",
       "justification": null,
       "profileCondition": null
     },
@@ -131,7 +131,7 @@
     {
       "id": "dependency-signal-review",
       "status": "passed",
-      "evidence": "package.json y lockfiles sin cambios.",
+      "evidence": "Dependencias y lockfiles sin cambios. product/app/package.json solo suma fixture-patches.test.mjs al script test.",
       "justification": null,
       "profileCondition": null
     },

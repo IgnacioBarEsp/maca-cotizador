@@ -17,8 +17,10 @@ import type { RecordStore } from './store';
 import { changesDeliveryRules, DELIVERY_RULE_FIELDS, type Fields, type Operation } from './types';
 
 /**
- * Device meta with the row operations behind each delivery write (P-11, #95). The key is the written patch, so the
- * operations are stored before the write and found again from the op the server returns as a conflict.
+ * Device meta with the row operations behind each delivery write still waiting for the Worker (P-11, #95). Each entry
+ * belongs to one queued write, by its `opId`: two writes with the same patch (Monday off, on, off again) keep their own
+ * operations, so a `stale_revision` answer applies each one again, in order. Entries of writes the Worker already
+ * accepted are dropped on the next save or retry.
  */
 export const DELIVERY_OPS_META = 'deliveryOps';
 /** Questions waiting for the florist: the other phone changed the same datum, or removed the row. */
@@ -35,6 +37,14 @@ export interface DeliveryQuestion {
   restore: DeliveryOp | null;
 }
 
+/** The operations behind one queued write. `opId` is null only between storing them and queueing the write. */
+interface SavedOps {
+  ref: string;
+  opId: string | null;
+  key: string;
+  ops: DeliveryOp[];
+}
+
 const patchKey = (fields: Fields): string =>
   JSON.stringify(DELIVERY_RULE_FIELDS.filter((field) => Object.hasOwn(fields, field)).map((field) => [field, fields[field]]));
 
@@ -47,9 +57,47 @@ function readJson<T>(raw: string | null, fallback: T): T {
   }
 }
 
-async function readOpsMap(store: RecordStore): Promise<Record<string, DeliveryOp[]>> {
-  return readJson(await store.getMeta(DELIVERY_OPS_META), {} as Record<string, DeliveryOp[]>);
+async function readSavedOps(store: RecordStore): Promise<SavedOps[]> {
+  const raw = readJson<unknown>(await store.getMeta(DELIVERY_OPS_META), []);
+  if (Array.isArray(raw)) return raw as SavedOps[];
+  // The first shape of this meta, a map by patch with no opId: each entry is found again by its patch.
+  if (raw && typeof raw === 'object') {
+    return Object.entries(raw as Record<string, DeliveryOp[]>).map(([key, ops], index) => ({ ref: `map-${index}`, opId: null, key, ops }));
+  }
+  return [];
 }
+
+const writeSavedOps = (store: RecordStore, saved: readonly SavedOps[]) =>
+  store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null });
+
+const isDeliveryWrite = (op: Operation) => op.entity === 'setting' && op.entityId === SETTING_ID && changesDeliveryRules(op.entity, op.fields);
+
+/** Keeps only the entries of delivery writes still queued or answered `stale_revision`; the rest were accepted or dropped. */
+async function keepWaiting(store: RecordStore, saved: readonly SavedOps[]): Promise<SavedOps[]> {
+  const waiting = [...(await store.listPending()), ...(await store.listConflicts())].map(({ op }) => op).filter(isDeliveryWrite);
+  const ids = new Set(waiting.map((op) => op.opId));
+  const known = new Set(saved.flatMap((entry) => entry.opId ? [entry.opId] : []));
+  // An entry without opId (the app closed before it got one) stays only while a write with its patch waits without entry.
+  const orphans = waiting.filter((op) => !known.has(op.opId)).map((op) => patchKey(op.fields));
+  return saved.filter((entry) => {
+    if (entry.opId) return ids.has(entry.opId);
+    const index = orphans.indexOf(entry.key);
+    if (index < 0) return false;
+    orphans.splice(index, 1);
+    return true;
+  });
+}
+
+/** The entry of a write: by its opId, or else the oldest entry with its patch that never got one. */
+function entryOf(saved: readonly SavedOps[], op: Operation): number {
+  const byId = saved.findIndex((entry) => entry.opId === op.opId);
+  if (byId >= 0) return byId;
+  const key = patchKey(op.fields);
+  return saved.findIndex((entry) => entry.opId === null && entry.key === key);
+}
+
+let refs = 0;
+const newRef = () => `${Date.now().toString(36)}-${(refs += 1).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export async function readDeliveryQuestions(store: RecordStore): Promise<DeliveryQuestion[]> {
   return readJson(await store.getMeta(DELIVERY_QUESTIONS_META), [] as DeliveryQuestion[]);
@@ -85,16 +133,28 @@ export async function saveDeliveryOps(
   if (Object.keys(patch).length === 0) return { op: null, rules };
   const problem = validateRecord('setting', { ...existing.fields, ...patch });
   if (problem) throw new Error(`No se pudo guardar: ${problem}.`);
-  const map = await readOpsMap(deps.store);
   const key = patchKey(patch);
-  map[key] = [...(map[key] ?? []), ...ops];
-  await deps.store.setMeta({ [DELIVERY_OPS_META]: JSON.stringify(map) });
-  const op = await deps.engine.update('setting', SETTING_ID, patch, (current) => {
-    // The view may have moved between the read and the lock (a pull); the operations were planned on the earlier one.
-    if (patchKey(changedFields(current.fields, deliveryFields(applyDeliveryOps(readDeliveryRules(current.fields), ops).rules, today))) !== key) {
-      throw new Error('Los turnos cambiaron mientras guardabas. Vuelve a intentarlo.');
-    }
-  });
+  const ref = newRef();
+  // Stored before the write is queued, so a sync that answers `stale_revision` right away still finds them.
+  await writeSavedOps(deps.store, [...await keepWaiting(deps.store, await readSavedOps(deps.store)), { ref, opId: null, key, ops: [...ops] }]);
+  let op: Operation;
+  try {
+    op = await deps.engine.update('setting', SETTING_ID, patch, (current) => {
+      // The view may have moved between the read and the lock (a pull); the operations were planned on the earlier one.
+      if (patchKey(changedFields(current.fields, deliveryFields(applyDeliveryOps(readDeliveryRules(current.fields), ops).rules, today))) !== key) {
+        throw new Error('Los turnos cambiaron mientras guardabas. Vuelve a intentarlo.');
+      }
+    });
+  } catch (error) {
+    await writeSavedOps(deps.store, (await readSavedOps(deps.store)).filter((entry) => entry.ref !== ref));
+    throw error;
+  }
+  const saved = await readSavedOps(deps.store);
+  const mine = saved.find((entry) => entry.ref === ref);
+  if (mine) {
+    mine.opId = op.opId;
+    await writeSavedOps(deps.store, saved);
+  }
   return { op, rules };
 }
 
@@ -118,15 +178,17 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
   const conflicts = (await deps.store.listConflicts())
     .filter(({ op }) => op.entity === 'setting' && op.entityId === SETTING_ID && changesDeliveryRules(op.entity, op.fields));
   if (conflicts.length === 0) return { rebased: 0, questions: 0 };
-  const map = await readOpsMap(deps.store);
+  await writeSavedOps(deps.store, await keepWaiting(deps.store, await readSavedOps(deps.store)));
   const questions = await readDeliveryQuestions(deps.store);
   let rebased = 0;
   let asked = 0;
   for (const conflict of conflicts) {
-    const key = patchKey(conflict.op.fields);
-    const ops = map[key];
+    // Read each time: the write sent again below stores its own entry.
+    const saved = await readSavedOps(deps.store);
+    const index = entryOf(saved, conflict.op);
     // Written by an earlier version of this app or before the meta existed: it stays an ordinary conflict notice.
-    if (!ops) continue;
+    if (index < 0) continue;
+    const [{ ops }] = saved.splice(index, 1) as [SavedOps];
     const existing = await currentSetting(deps.store);
     const result = applyDeliveryOps(readDeliveryRules(existing.fields), ops);
     const applied = ops.filter((op) => !result.conflicts.some((entry) => entry.op === op));
@@ -134,11 +196,10 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
       questions.push({ conflict: entry, restore: rowSnapshot(conflict.op.fields, entry) });
       asked += 1;
     }
-    delete map[key];
-    await deps.store.setMeta({ [DELIVERY_OPS_META]: JSON.stringify(map), [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
+    await deps.store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null, [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
     if (applied.length) {
-      const saved = await saveDeliveryOps(deps, applied, today);
-      if (saved.op) rebased += 1;
+      const again = await saveDeliveryOps(deps, applied, today);
+      if (again.op) rebased += 1;
     }
     await deps.store.clearConflict(conflict.opId);
   }

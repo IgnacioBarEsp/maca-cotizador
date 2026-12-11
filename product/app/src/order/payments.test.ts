@@ -3,7 +3,7 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { FailedOp } from '../../../shared/src/protocol/store';
 import { UnlinkedTransport } from '../sync/http-transport';
-import { paymentReviews, paymentSummary, readPayments, reconcilePayment, reversePayment, savePayment } from './payments';
+import { paymentReviewLine, paymentReviews, paymentSummary, readPayments, reconcilePayment, reversePayment, savePayment } from './payments';
 
 async function fixture() {
   const now = () => '2026-11-29T06:30:00Z';
@@ -198,5 +198,23 @@ describe('order payments', () => {
       status: 'already_recorded', orderId: 'pedido-remoto-aun-no-synced', amountCents: 5500,
     });
     expect((await deps.store.listFailed()).some((item) => item.op.opId === partialOp.opId)).toBe(true);
+  });
+});
+
+describe('#262 (m3): la línea de un pago por revisar', () => {
+  const today = new Date('2026-12-10T18:00:00Z');
+  const payment = { orderId: 'o1', amountCents: 35000, method: 'efectivo', effectiveDate: '2026-12-08' };
+
+  it('un pago sigue diciendo que no se sumó, o que su fecha es futura', () => {
+    expect(paymentReviewLine({ fields: payment }, today)).toBe('No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.');
+    expect(paymentReviewLine({ fields: { ...payment, effectiveDate: '2026-12-24' } }, today))
+      .toBe('No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.');
+    expect(paymentReviewLine({ fields: payment, rejectedOrder: { folio: 'D1-0007', description: 'Ramo ficticio' } }, today))
+      .toBe('Es el anticipo de D1-0007 · Ramo ficticio. Recupera ese pedido y anótalo en el nuevo.');
+  });
+
+  it('una anulación no se anuncia como un pago que no se sumó', () => {
+    expect(paymentReviewLine({ fields: { ...payment, amountCents: -35000, reverses: 'p1' } }, today))
+      .toBe('Esta anulación no se aplicó: el pago original sigue contando.');
   });
 });

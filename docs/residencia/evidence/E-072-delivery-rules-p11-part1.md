@@ -32,7 +32,8 @@ Las respuestas son las de la ronda 2 de [P-11](../ux/propuestas/P-11/README.md#8
 ## Límites conocidos
 
 - Una escritura de turnos de la app nueva hace que un guardado de precios pendiente en la app anterior llegue como conflicto y quede para revisar.
-- Las operaciones se guardan en el teléfono antes de encolar la escritura; si la app se cierra entre los dos pasos, queda una entrada sin uso que no cambia nada.
+- Las operaciones de cada escritura se guardan en el teléfono con el `opId` de esa escritura, desde la revisión en la nube del 11 de diciembre. Se olvidan en el siguiente guardado o reintento cuando el Worker ya aceptó la escritura, así que en reposo queda a lo más la entrada del último guardado. Antes la llave era el parche y las entradas crecían sin límite: el texto anterior de este punto no era cierto. Si la app se cierra entre guardar las operaciones y encolar la escritura, esa entrada se borra en el siguiente guardado.
+- Con 10 filas de turnos y ninguna que se pueda quitar (todas con algún pedido, aunque ya se haya entregado), no se pueden cambiar horas con pedidos ni agregar turnos. El aviso ya lo dice así y volver a horas que una fila anterior tenía no agrega fila. La salida general espera a Ignacio, porque quitar o compactar turnos viejos cambia lo que muestra el recibo.
 - La app anterior no conoce las fechas sin envío y puede ofrecer un turno en un festivo; el Worker solo avisa (D-018).
 - El texto de la pregunta no dice «hace un momento»: el teléfono no sabe cuándo escribió el otro.
 
@@ -47,6 +48,11 @@ Rama `nube/p11-pantallas` (parte 1 más `sdd/issue-262-account-switch`).
 | Revisión de Orquestador en Edge | Corregido | Aviso y «Deshacer» bajo su fila y con el foco; pregunta con ambos valores; «en tienda»; captura tras la animación. |
 | Contrato de flujos | PASS | F-18 en `flows/registry.ts`; «Quitar», «Quitar turno» y «Quitar zona» con «Deshacer». |
 | Regresión | PASS | App 890 pruebas en 74 archivos y 15 de scripts; Shared 146; Worker 177 en 19. TypeScript sin errores en los tres. OpenSpec estricto 21 de 21; `residency:state:check`, `residency:state:test` 33 y `design:test` 19. |
+| Revisión en la nube: M1 | PASS · Vitest | `product/server/test/delivery.test.ts`: apagar, encender y volver a apagar el lunes sin red, con el otro teléfono adelante. Los dos teléfonos quedan con el lunes apagado y sin conflicto suelto. Con el código de `b60ad2b`, la cuenta queda con `[1,2,3,4,5,6]`. |
+| Revisión en la nube: m1 | PASS · Vitest | Mismo archivo: tras 5 guardados aceptados solo queda la entrada del último. Con `b60ad2b` quedaban 5 entradas por parche. |
+| Revisión en la nube: M2 | PASS · Vitest | `product/shared/test/delivery.test.ts`, 3 pruebas: 8 cambios de horario con pedidos que vuelven a horas anteriores terminan en 7 filas y sin error. La fila que vuelve y su «Deshacer» dejan la lista como estaba. Con 10 filas y ninguna quitable, el aviso no pide quitar una. `deliveryRules.test.ts` cuenta los turnos que «Quitar turno» puede quitar. Con `b60ad2b` fallan las 4. |
+| Regresión tras la revisión en la nube | PASS | TypeScript sin errores en Shared, Worker y App. Vitest con `--maxWorkers=2`: Shared 149 en 13 archivos; Worker 179 en 19 y `respaldo.test.mjs` 7 de 7; App 891 en 74 y 17 de scripts. OpenSpec estricto 21 de 21. |
+| Recorrido en Edge de la revisión en la nube | SKIP | El aviso de tope y la fila que vuelve no se recorrieron: la nube no tiene navegador. Queda para Orquestador. |
 | Recorrido en Edge | SKIP | `scripts/test-delivery-rules.mjs` a 360 y 320 px, también con texto al 200 %: un día que se queda sin turnos, un turno con 3 pedidos que se apaga, copiar días, la pregunta entre dos teléfonos y zonas. Escrito en la nube sin navegador; le toca a Orquestador. |
 | Capturas y revisión adversarial | SKIP | Orquestador. |
 | `sdd:ready:propose` | SKIP | GraphQL bloqueado en la nube. |

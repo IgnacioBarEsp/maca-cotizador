@@ -75,6 +75,55 @@ Orquestador corrió el recorrido en Edge sobre `6bc3533` (9 pasos en verde) y lo
 - El recorrido comprueba que «Dejar pendiente y entrar» está activo y que entra con el correo escrito. También cubre salir y volver, y la entrada que termina con la pantalla cerrada. La captura de borrar lo apartado espera a que la ventana termine de abrir.
 - Comprobaciones: app 72 archivos y 873 pruebas, más 15 de `node --test`. `tsc` pasa en app, shared y server, y los gates de project-os y `openspec:validate` están en verde. El paquete web de la pantalla de prueba se construye. El recorrido en Edge lo corre Orquestador.
 
+## Revisión nube de 262b (`aa96bf8`): lo apartado sin correo y dos textos
+
+La revisión adversarial en la nube encontró un Major y varios Minor. Se corrigieron estos:
+
+- **Major: lo apartado sin correo quedaba sin salida.** Un teléfono vinculado antes de esta versión no guardó `accountEmail`. Su trabajo apartado apagaba «Entrar con esa cuenta», y con otra cuenta dentro no había formulario: no se podía enviar ni borrar. Ahora la fila pide «Correo de esa cuenta» sobre la contraseña. `signInParked` y `discardParked` aceptan el correo escrito. Antes de vincular o borrar comprueban que el token sea de la dueña (`expectUid` en `link`). Si es otra cuenta: «Ese correo es de otra cuenta. No se cambió nada.» o «… No se borró nada.».
+- **Mensajes que no se veían.** `floristError` cambiaba «Esa contraseña es de otra cuenta…» por «No pude guardar este cambio», porque ese comienzo no estaba en la lista de mensajes que se muestran tal cual. Se agregaron «esa contraseña» y «ese correo».
+- **Minor: dos textos falsos en la decisión pedida desde lo apartado.** Con otra cuenta dentro, la decisión decía «la cuenta anterior» de la cuenta en la que ya está, ofrecía volver a ella con contraseña y ofrecía «Entrar con otro correo» sin formulario. Ahora dice «de la cuenta que usas ahora» (el encabezado ya llama «esta cuenta» a la que entra), su primera fila es «Seguir en la cuenta que usas ahora», que solo la cierra, y no muestra «Entrar con otro correo».
+- **Minor: el chevron.** «Volver a la cuenta anterior» y «Entrar con esa cuenta» abren un campo ahí mismo, así que ya no llevan el chevron de «lleva a otra pantalla» (regla 6).
+- **Minor: la galería.** La fila P-13 y su ronda 2 vuelven a [11-galeria.md](../ux/11-galeria.md), F-13b describe la decisión y lo apartado en [10-flujos.md](../ux/10-flujos.md) y en `flows/registry.ts`, y abajo está la «Revisión visual».
+
+### Pruebas que fallaban antes del arreglo
+
+Se corrieron contra `aa96bf8` sin el arreglo (fuente de `useSession.ts`, `DeviceScreen.tsx`, `switchCopy.ts`, `floristError.ts` y la pantalla de prueba devueltos a `aa96bf8`, pruebas nuevas puestas): **13 fallaron** de 37 en los tres archivos, 10 pruebas nuevas y 3 viejas cuyas aserciones se actualizaron. Las tres de `useSession.test.ts` fallan por lo que miden: la fila no trae `needsEmail`, el borrado dice «No pude comprobar de quién es esto» y el vínculo con otra cuenta no dice nada.
+
+- `useSession.test.ts` monta la sesión real sobre IndexedDB falsa con lo de Ana apartado sin correo y Bety dentro:
+  - la fila trae `needsEmail` y el correo y la contraseña de Ana lo borran;
+  - con el correo de otra cuenta no se borra nada y lo dice;
+  - con otra cuenta no se vincula nada, y con la de Ana `linkDevice` recibe el dispositivo apartado.
+- `floristError.test.ts`: los tres mensajes de otra cuenta se muestran tal cual.
+- `deviceSwitch.test.ts` lee el fuente: el campo del correo, «Seguir en la cuenta que usas ahora» sin «Entrar con otro correo» y las filas sin chevron.
+
+Se actualizaron cuatro aserciones viejas, en tres pruebas, de `deviceSwitch.test.ts` que fijaban el comportamiento anterior (`canSignIn`, `keepReady`, la firma de `signInParked` y el mensaje de borrar).
+
+### Comprobaciones tras el arreglo
+
+- app: `tsc` sin errores. `vitest run --maxWorkers=2`: 72 archivos y 883 pruebas, todas PASS. Más 15 de `node --test`, PASS.
+- shared y server no se tocaron.
+- `openspec:validate`: 20 en verde. Gates de project-os (sync, opsx y deuda): PASS.
+- `residency:state:check`: **FAIL** «sin change», igual que antes del arreglo: #262 no tiene change de OpenSpec activo, así que tampoco hay `tasks.md` ni `readiness.json` que actualizar.
+- La pantalla de prueba tiene `?apartado=sin-correo` y `scripts/test-account-switch.mjs` tiene el paso «Lo apartado sin correo pide el correo de esa cuenta antes de entrar o borrar». **Pendiente**: aquí no hay navegador, así que ni ese paso ni los de `877a89c` se corrieron en Edge sobre este commit. La decisión pedida desde lo apartado tampoco tiene paso en el recorrido.
+
+### Sigue abierto
+
+- Minor 3 de la revisión: el `dataScope` nuevo se fija antes de `switchAccount`, y un `COPY_FAILED` saca a la florista de «Tu cuenta» sin que vea el aviso. No se tocó.
+- Minor 6: las pruebas de la pantalla leen el fuente, y falta el recorrido en Edge.
+- Preguntas para Ignacio:
+  - D-053 borra lo apartado de Ana si sacan a Bety del allowlist o revocan su dispositivo. Al revés, el dispositivo apartado de Ana revocado deja a Ana sin poder entrar en ese teléfono.
+  - Los cambios que el servidor ya había rechazado vuelven como pendientes al restaurar lo apartado.
+
+### Revisión visual
+
+| Revisión visual | Respuesta |
+|---|---|
+| Elegido por delegación | P-13 C ([galería](../ux/11-galeria.md#pantallas)). El correo de lo apartado sin correo es la variante A de su ronda 2: el campo en la misma fila. |
+| Huecos y distancia | El correo va en la fila de lo apartado, sobre su contraseña, junto a «Entrar y enviarlo» y «Borrar sin enviarlo». La decisión sustituye al formulario en su lugar. Leído del código: sin capturas. |
+| Alcance de los patrones | Campo y botón de contorno de la casa; la ventana de la casa solo para borrar. «Seguir en la cuenta que usas ahora» es una fila de acción que cierra la decisión, como «Entrar con otro correo». |
+| Símbolos | El chevron sale de las dos filas que abren un campo ahí mismo; ahí solo marca ir a otra pantalla. |
+| Familia | Crema plana, filas de acción del kit y sin cajas, como Clientes y Precios y descuentos. |
+
 ## Límites
 
 - Revocar sigue sin botón en la app: se hace con el endpoint o en D1 (guía 06). La advertencia de D-053 está en el procedimiento, no en una confirmación en pantalla.

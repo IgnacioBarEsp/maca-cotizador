@@ -41,6 +41,11 @@ export function ordersUsing(orders: readonly OrderRecord[], shiftId: string): nu
   return orders.filter((order) => order.shiftId === shiftId).length;
 }
 
+/** Shifts «Quitar turno» can take away: shown in «Turnos» (not replaced) and used by no order. */
+export function removableShifts(rules: Pick<DeliveryRules, 'shifts'>, orders: readonly OrderRecord[]): number {
+  return rules.shifts.filter((shift) => !shift.replacedBy && ordersUsing(orders, shift.id) === 0).length;
+}
+
 /** Ends a sentence once: an hour already ends in «p. m.». */
 const sentence = (text: string): string => text.endsWith('.') ? text : `${text}.`;
 

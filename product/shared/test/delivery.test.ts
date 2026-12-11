@@ -203,3 +203,54 @@ describe('diccionario: el turno apagado que la app anterior sigue leyendo', () =
     expect(withShifts([{ ...tarde, start: '16:00', end: '16:00' }])).toBe('bad_fields:shifts:elemento');
   });
 });
+
+describe('revisión en la nube de #95: el tope de 10 turnos contando los apagados', () => {
+  it('M2: cambiar de horario 8 veces un turno con pedidos apartados, volviendo a horas que ya tuvo, no deja a la tienda sin salida', () => {
+    // Seed: 3 turnos; Turno 2 de 15:00 a 18:00. Cada cambio con pedidos esperando conserva la fila anterior.
+    let current: DeliveryRules = readDeliveryRules(SEED_SETTINGS);
+    let id = 't2';
+    let error: string | null = null;
+    for (const end of ['18:30', '19:00', '19:30', '20:00', '18:00', '18:30', '19:00', '19:30']) {
+      try {
+        const plan = planShiftEdit(current, id, { label: 'Turno 2', start: '15:00', end }, 3, newId);
+        current = applyDeliveryOps(current, plan.ops).rules;
+        id = plan.replacementId ?? id;
+      } catch (caught) {
+        error = caught instanceof Error ? caught.message : String(caught);
+        break;
+      }
+    }
+    expect(error).toBeNull();
+    // Volver a unas horas que una fila apagada ya tiene la enciende otra vez: no hace falta otra fila.
+    expect(current.shifts).toHaveLength(7);
+    const live = current.shifts.filter((shift) => !shift.off);
+    expect(live.map(({ id: shiftId, end }) => [shiftId, end])).toEqual([['t1', '14:30'], ['t1-lunes', '14:30'], [id, '19:30']]);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(current, today) })).toBeNull();
+    // Una operación vieja sobre cualquier fila de la cadena cae en el turno vigente.
+    expect(applyDeliveryOps(current, [{ kind: 'shift-day', id: 't2', day: 1, on: false }]).rules.shifts.find((shift) => shift.id === id)!.weekdays)
+      .not.toContain(1);
+  });
+
+  it('M2: la fila que vuelve conserva a sus pedidos lo prometido, y «Deshacer» la apaga otra vez detrás del turno que la reemplazó', () => {
+    const replaced = applyDeliveryOps(rules(), planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 4, () => 'tarde-2').ops).rules;
+    const plan = planShiftEdit(replaced, 'tarde-2', { label: 'Tarde', start: '16:00', end: '19:00' }, 2, () => 'tarde-3');
+    expect(plan).toMatchObject({ replacementId: 'tarde', reused: true, keptOrders: 2 });
+    const back = applyDeliveryOps(replaced, plan.ops).rules;
+    expect(back.shifts.map(({ id }) => id)).toEqual(['manana', 'tarde', 'tarde-2']);
+    expect(back.shifts[1]).toEqual(tarde);
+    expect(back.shifts[2]).toMatchObject({ id: 'tarde-2', start: '16:00', end: '20:00', off: true, weekdays: [], replacedBy: 'tarde' });
+    // Aplicar dos veces la misma operación no cambia nada.
+    expect(applyDeliveryOps(back, plan.ops).rules).toEqual(back);
+    // «Deshacer»: tarde-2 vuelve con sus días y la fila de 16:00 a 19:00 queda apagada y escondida otra vez, como estaba.
+    const undone = applyDeliveryOps(back, [planShiftUnreplace('tarde-2', 'tarde', 4, true)]).rules;
+    expect(undone).toEqual(replaced);
+  });
+
+  it('M2: si no hay fila que quitar, el aviso no pide quitar una que ningún pedido use', () => {
+    const many: DeliveryRules = { ...rules(), shifts: Array.from({ length: MAX_SHIFTS }, (_, index) => ({ ...tarde, id: `t${index}`, start: `1${index}:00`, end: '20:00' })) };
+    expect(() => planShiftEdit(many, 't0', { label: 'Tarde', start: '10:00', end: '21:00' }, 1, newId, 0)).toThrow(/^(?!.*Quita uno).*ninguno se puede quitar/);
+    expect(() => planShiftAdd(many, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo', 0)).toThrow(/^(?!.*Quita uno).*ninguno se puede quitar/);
+    // Con una que sí se puede quitar, el aviso lo dice como antes.
+    expect(() => planShiftEdit(many, 't0', { label: 'Tarde', start: '10:00', end: '21:00' }, 1, newId, 1)).toThrow('Quita uno que ningún pedido use');
+  });
+});

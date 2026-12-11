@@ -22,7 +22,7 @@ describe('#262 (Codex): the switch decision', () => {
     expect(SWITCH_COPY.keepNote.startsWith('Sigue solo en este teléfono')).toBe(true);
     expect(SWITCH_COPY.parkedHeading).toBe('Sigue solo en este teléfono');
     expect(at('label={SWITCH_COPY.back}')).toBeLessThan(at('label={SWITCH_COPY.keep}'));
-    expect(at('label={SWITCH_COPY.keep}')).toBeLessThan(at('{SWITCH_COPY.keepNote}'));
+    expect(at('label={SWITCH_COPY.keep}')).toBeLessThan(at('SWITCH_COPY.keepNote}'));
   });
 
   it('folds the sign-in form when the decision appears and moves the focus to it', () => {
@@ -41,7 +41,7 @@ describe('#262 (Codex): the switch decision', () => {
     expect(decision).toBe('En este teléfono hay 2 pedidos y 1 pago de la cuenta anterior (a•••@​ejemplo.​com) sin enviar. Solo esa cuenta puede enviarlo.');
     // The session hands the screen counts and a masked address only: no folios, client names nor full e-mail.
     expect(session).toContain('setSwitchPrompt({ account: maskEmail(previous), needsEmail: previous === null, unsent: describeUnsent(');
-    expect(session).toContain('uid, account: maskEmail(email), canSignIn: email !== null, parkedAt, unsent: describeUnsent(summary),');
+    expect(session).toContain('uid, account: maskEmail(email), needsEmail: email === null, parkedAt, unsent: describeUnsent(summary),');
     expect(screen).not.toMatch(/summary\.(orders|clients)/);
     expect(screen).not.toMatch(/entry\.email|prompt\.email/);
   });
@@ -62,21 +62,21 @@ describe('#262 (Orquestador): a decision the screen did not ask for', () => {
   });
 
   it('«Dejar pendiente y entrar» finishes with what asked: the form, or the parked account\'s password', () => {
-    expect(screen).toContain("const keepReady = asker?.kind === 'parked' ? ownerPassword !== '' : email.trim() !== '' && password !== '';");
+    expect(screen).toContain("const keepReady = asker?.kind === 'parked' ? askingEntry !== undefined && ownerReady(askingEntry) : email.trim() !== '' && password !== '';");
     expect(screen).toMatch(/label=\{SWITCH_COPY\.keep\} disabled=\{api\.busy \|\| !keepReady\}\s*onPress=\{\(\) => void \(asker\?\.kind === 'parked' \? enterParked\(asker\.uid, true\) : link\(true\)\)\}/);
-    expect(session).toContain('const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean } = {}) => {');
-    expect(session).toContain('return link(email, password, options);');
+    expect(session).toContain('const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean; email?: string } = {}) => {');
+    expect(session).toContain('return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid });');
   });
 });
 
 describe('#262 (Codex): erasing parked work', () => {
   it('asks for the owner\'s password first, and the window shows «Conservar» first', () => {
     expect(at('label={SWITCH_COPY.parkedPassword}')).toBeLessThan(at('label={SWITCH_COPY.erase}'));
-    expect(screen).toMatch(/disabled=\{api\.busy \|\| ownerPassword === ''\}\s*ref=/);
+    expect(screen).toMatch(/disabled=\{api\.busy \|\| !ownerReady\(entry\)\}\s*ref=/);
     expect(at('label: SWITCH_COPY.keepChoice')).toBeLessThan(at('label: SWITCH_COPY.eraseChoice'));
     expect(SWITCH_COPY.keepChoice).toBe('Conservar');
     // The session erases only when that password signs in as the owner of the work.
-    expect(session).toContain("if (tokenUid(idToken) !== uid) throw new Error('Esa contraseña es de otra cuenta. No se borró nada.');");
+    expect(session).toMatch(/if \(tokenUid\(idToken\) !== uid\) \{\s*throw new Error\(saved \? 'Esa contraseña es de otra cuenta\. No se borró nada\.' : 'Ese correo es de otra cuenta\. No se borró nada\.'\);/);
   });
 });
 
@@ -108,5 +108,42 @@ describe('#262 (Codex): the old plan', () => {
   it('counts conflicts with what waits, so none is left out of the copy', () => {
     const link = readFileSync(join(__dirname, '../shell/accountLink.ts'), 'utf8');
     expect(link).toContain('store.listConflicts()');
+  });
+});
+
+describe('#262 (revisión nube 262b): lo apartado sin correo y la decisión pedida desde lo apartado', () => {
+  it('M1: la fila de lo apartado no se apaga por falta de correo: pide el correo de esa cuenta', () => {
+    expect(session).toContain('uid, account: maskEmail(email), needsEmail: email === null, parkedAt, unsent: describeUnsent(summary),');
+    expect(screen).not.toContain('canSignIn');
+    expect(SWITCH_COPY.parkedEmail).toBe('Correo de esa cuenta');
+    // The e-mail goes before the password, and neither entering nor erasing works without it.
+    expect(screen).toMatch(/\{entry\.needsEmail && <Field label=\{SWITCH_COPY\.parkedEmail\}/);
+    expect(at('label={SWITCH_COPY.parkedEmail}')).toBeLessThan(at('label={SWITCH_COPY.parkedPassword}'));
+    expect(screen).toContain("const ownerReady = (entry: { needsEmail: boolean }) => ownerPassword !== '' && (!entry.needsEmail || ownerEmail.trim() !== '');");
+    expect(screen).toMatch(/label=\{SWITCH_COPY\.erase\} disabled=\{api\.busy \|\| !ownerReady\(entry\)\}/);
+    expect(screen).toContain('api.signInParked(uid, ownerPassword, { keepUnsent, email: ownerEmail })');
+    expect(screen).toContain('api.discardParked(uid, ownerPassword, ownerEmail)');
+  });
+
+  it('M1: la sesión comprueba que el correo escrito sea de la dueña antes de vincular o borrar', () => {
+    expect(session).toMatch(/if \(expectUid !== undefined && signedInUid !== expectUid\) throw new Error\('Ese correo es de otra cuenta\. No se cambió nada\.'\);/);
+    expect(session).toContain('return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid });');
+  });
+
+  it('m4: pedida desde lo apartado, la decisión no ofrece volver a la cuenta en la que ya está ni un formulario que no aparece', () => {
+    expect(SWITCH_COPY.stay).toBe('Seguir en la cuenta que usas ahora');
+    expect(screen).toContain("const fromParked = asker?.kind === 'parked';");
+    expect(screen).toMatch(/\{fromParked \? \(\s*<ActionRow tone="blue" label=\{SWITCH_COPY\.stay\}/);
+    expect(screen).toMatch(/\{!fromParked && \(\s*<ActionRows>\s*<ActionRow label=\{SWITCH_COPY\.other\}/);
+    // The words say whose work waits: this account's, not «la cuenta anterior».
+    expect(SWITCH_COPY.waitingHere('1 clienta', 'b•••@ejemplo.com')).toBe('En este teléfono hay 1 clienta de la cuenta que usas ahora (b•••@ejemplo.com) sin enviar. Solo esa cuenta puede enviarlo.');
+    expect(SWITCH_COPY.keepNoteHere).toBe('Sigue solo en este teléfono hasta que vuelvas a entrar con la cuenta que usas ahora.');
+    // The heading «Esta cuenta es otra» names the entering account; the body must not call the other one «esta cuenta».
+    expect(SWITCH_COPY.waitingHere('1 clienta', null)).not.toMatch(/esta cuenta/i);
+    expect(screen).toMatch(/fromParked \? SWITCH_COPY\.waitingHere\(prompt\.unsent, prompt\.account\) : SWITCH_COPY\.waiting\(prompt\.unsent, prompt\.account\)/);
+  });
+
+  it('m5: las filas que abren un campo en su lugar no llevan el chevron de «lleva a otra pantalla»', () => {
+    expect(screen).not.toMatch(/icon="chevron" label=\{SWITCH_COPY\.(back|parkedOpen)\}/);
   });
 });

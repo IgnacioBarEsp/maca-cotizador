@@ -3,7 +3,7 @@ import type { DeliveryShift } from '../../../shared/src/domain/delivery';
 import type { OrderRecord } from '../order/repository';
 import {
   dayContents, dayLines, deliverySummary, equalizedText, equalizeLabel, futureOrdersIn, futureOrdersOn, hoursText,
-  keptOrdersText, lossText, noDeliveryDateText, ordersUsing, questionText, readClock, unreplaceKeptText, readNoDeliveryDate, weekdaysText, zonesSummary,
+  keptOrdersText, lossText, noDeliveryDateText, ordersUsing, questionText, readClock, removableShifts, unreplaceKeptText, readNoDeliveryDate, weekdaysText, zonesSummary,
 } from './deliveryRules';
 
 // The screens keep «7:00 p. m.» together with no-break spaces; the tests read them as plain spaces.
@@ -89,6 +89,18 @@ describe('textos de días y horas de envío (P-11)', () => {
     expect(futureOrdersOn(orders, 't', 5, '2026-12-11')).toBe(0);
     expect(ordersUsing(orders, 't')).toBe(4);
     expect(ordersUsing(orders, 'ml')).toBe(0);
+  });
+
+  it('cuenta los turnos que «Quitar turno» puede quitar: visibles y sin ningún pedido (revisión de #95, M2)', () => {
+    const orders = [order('a', 't', '2026-12-12'), order('c', 'viejo', '2026-12-01', 'entregado')];
+    const shifts = [
+      { id: 't', label: 'Tarde', start: '16:00', end: '20:00', weekdays: [1] },
+      { id: 'viejo', label: 'Tarde', start: '16:00', end: '19:00', weekdays: [], off: true, replacedBy: 't' },
+      { id: 'sin-uso', label: 'Noche', start: '20:00', end: '21:00', weekdays: [2] },
+      { id: 'escondido', label: 'Tarde', start: '16:00', end: '18:00', weekdays: [], off: true, replacedBy: 'viejo' },
+    ];
+    expect(removableShifts({ shifts }, orders)).toBe(1);
+    expect(removableShifts({ shifts: shifts.slice(0, 2) }, orders)).toBe(0);
   });
 
   it('nombra lo que se pierde al igualar días y lo que quedó', () => {

@@ -6,9 +6,9 @@
 
 A shift row SHALL start before it ends, and MAY carry `off`, `replacedBy` and `lastWeekdays`. A shift with `off: true` SHALL have no weekdays, and `replacedBy` SHALL NOT name the shift itself.
 
-Each change SHALL travel as a small operation on one row together with what this phone saw. When a write is rejected with `stale_revision`, the app SHALL apply the same operations to the winning lists and send them again without asking, so both phones' changes are kept. It SHALL ask only when the other phone changed the same datum to another value («Conservar la otra», «Usar la mía») or removed the row («Volver a ponerlo»). An operation on a replaced shift SHALL follow `replacedBy` to the shift in force.
+Each change SHALL travel as a small operation on one row together with what this phone saw. When a write is rejected with `stale_revision`, the app SHALL apply the same operations to the winning lists and send them again without asking, so both phones' changes are kept. It SHALL ask only when the other phone changed the same datum to another value («Conservar la otra», «Usar la mía») or removed the row («Volver a ponerlo»). The operations SHALL be kept per queued write, so two writes with the same result each apply their own operations again in order, and SHALL be forgotten once the Worker accepted the write. An operation on a replaced shift SHALL follow `replacedBy` to the shift in force.
 
-Changing the hours of a shift with future orders SHALL create a new shift in the same position and turn the old one off with `replacedBy`, keeping what was promised. A shift with orders SHALL only be turned off; one without orders SHALL be removed, and «Deshacer» SHALL bring it back with its id and position. Making several days equal to another SHALL replace their shifts, not add to them. `noDeliveryWeekdays` SHALL be derived from the shifts, past `noDeliveryDates` SHALL be dropped on save, and the app SHALL NOT go past 10 shifts (off ones included), 30 zones or 60 dates.
+Changing the hours of a shift with future orders SHALL create a new shift in the same position and turn the old one off with `replacedBy`, keeping what was promised. When an earlier row of that shift already has the new name and hours, that row SHALL come back in the same position instead of a new one. A shift with orders SHALL only be turned off; one without orders SHALL be removed, and «Deshacer» SHALL bring it back with its id and position. Making several days equal to another SHALL replace their shifts, not add to them. `noDeliveryWeekdays` SHALL be derived from the shifts, past `noDeliveryDates` SHALL be dropped on save, and the app SHALL NOT go past 10 shifts (off ones included), 30 zones or 60 dates. At the shift limit, the notice SHALL ask to remove a shift only when one can be removed.
 
 #### Scenario: Write without baseRevision
 - **WHEN** a client pushes an update of `setting.shifts` without `baseRevision`
@@ -25,3 +25,11 @@ Changing the hours of a shift with future orders SHALL create a new shift in the
 #### Scenario: Shift with future orders gets new hours
 - **WHEN** «Tarde» has future orders and its hours change from 16:00–20:00 to 17:00–21:00
 - **THEN** a new shift with the new hours takes its position, and «Tarde» stays with `off: true`, no weekdays and `replacedBy` naming the new one.
+
+#### Scenario: Back to hours an earlier row has
+- **WHEN** «Tarde» was changed from 16:00–19:00 to 16:00–20:00 with future orders, and later back to 16:00–19:00 with future orders in the 16:00–20:00 shift
+- **THEN** the 16:00–19:00 row comes back on in that position with the current days, the 16:00–20:00 row stays off with `replacedBy` naming it, and the list does not grow.
+
+#### Scenario: Same patch written twice while offline
+- **WHEN** a phone without connection turns Monday off, on and off again in one shift, and the other phone wrote meanwhile
+- **THEN** each of the three writes is applied again with its own operation, Monday ends off on both phones, and no conflict notice is left.
