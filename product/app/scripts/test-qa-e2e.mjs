@@ -140,7 +140,11 @@ test('QA en el navegador a 360 × 800, sin cuenta (#231)', { skip, timeout: 180_
     await t.test('abre en la bienvenida para crear la clave', async () => {
       await page.goto(origin + '/');
       await page.getByRole('heading', { name: 'Bienvenida a MACA' }).waitFor({ timeout: 30_000 });
-      await page.getByRole('img', { name: "MACA D'tallitos florales" }).waitFor();
+      // react-native-web draws the logo twice: the accessible div (role="img") and an inner <img> with the same alt.
+      // Only the div carries the explicit role and label, so this points at one element.
+      const logo = page.locator('[role="img"][aria-label="MACA D\'tallitos florales"]');
+      await logo.waitFor();
+      assert.equal(await logo.count(), 1, 'el logotipo debe aparecer una vez para los lectores de pantalla');
       assert.equal(await page.getByLabel('Tu clave secreta').count(), 1);
       assert.equal(await page.getByLabel('Escríbela otra vez').count(), 1);
       const create = page.getByRole('button', { name: 'Crear clave y entrar' });
