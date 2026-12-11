@@ -60,6 +60,7 @@ Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfa
 | Instantánea | Copia de los datos de una cotización que conserva las condiciones utilizadas al emitirla. |
 | Integración continua | Ejecución automática de comprobaciones al incorporar cambios al proyecto. |
 | *Issue* o solicitud de trabajo | Registro en GitHub de una tarea, un problema o una mejora, con su descripción, criterios y avance. |
+| Lighthouse | Herramienta de Google que audita una página web y califica su rendimiento, accesibilidad, buenas prácticas y optimización para buscadores. |
 | Modelo de datos | Conjunto de entidades, atributos, relaciones y reglas de los registros. |
 | OpenSpec y SDD | OpenSpec organiza los artefactos del desarrollo guiado por especificaciones. SDD designa ese enfoque de trabajo. |
 | Piloto | Uso acotado, planificado para observar el sistema en tareas reales antes de completar su entrega. |

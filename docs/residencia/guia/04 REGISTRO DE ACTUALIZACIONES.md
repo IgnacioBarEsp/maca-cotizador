@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: cierre de la tesis para el F7
+
+- **Capítulo VI, anexos y conclusión general (#243).** El [capítulo VI](../tesis/capitulo-6-resultados.md) pasa al corte del 10 de diciembre: 899 pruebas aprobadas, respaldo y retención con datos ficticios, Lighthouse del sitio y toques por tarea, cada uno con su origen (recorrido, estimación o conteo del código). Las medianas, la hipótesis, la usabilidad, los olvidos y el impacto quedan con su método y marcas «[pendiente de medición: …]». Las [conclusiones](../tesis/conclusiones.md) suman la conclusión general y el trabajo futuro, y los [Anexos](../tesis/anexos.md) B a E sustituyen las líneas pendientes. Los agradecimientos siguen siendo de Ignacio.
+
 ## 10 de diciembre de 2026: el precio de la cotización, rediseñado por su flujo
 
 - **Precio P-03 (#241).** En el editor de la cotización, los precios de la regla y el costo quedan a la vista bajo el precio final y se elige uno con un toque; el precio elegido sigue a la receta y solo el precio escrito queda fijo. «Quitar» vive en cada línea, con «Deshacer» en su lugar, y «Precios de temporada» es un interruptor. El caso usual baja de 10 a 6 toques. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-051](../evidence/E-051-price-flow-p03-archive.md).
@@ -29,7 +33,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 - **Tesis al día (#205).** El capítulo V describe el sistema al 8 de diciembre y el [capítulo VI](../tesis/capitulo-6-resultados.md) reúne la verificación técnica, la comparación con la hoja y la línea base parcial. Los resultados con MACA siguen pendientes.
 - La portada de la versión de avance toma el número de control, los nombres de los asesores y los logotipos de un archivo privado, fuera de Git.
 - **Formato del ITESZ.** El PDF sigue la tesis de ejemplo: portada con etiquetas y logotipos, cada capítulo en su propia página, sangría de primera línea y pies de tabla en 10 puntos. Las citas siguen en APA 7. La portada al estilo de las portadas de clase queda para después.
-- **Por completar con Ignacio o MACA:** agradecimientos, actividades sociales (§6.6), manual de usuario, carta de autorización de la empresa y registros de productos (Anexos B a D).
+- **Por completar con Ignacio o MACA:** agradecimientos, manual de usuario y carta de autorización de la empresa (Anexos B y C). Desde el 10 de diciembre (#243), el rubro 13 se declara no aplicable y el Anexo D declara que no constan registros de productos.
 
 ## 7 de diciembre de 2026: extremos de la medición de la hipótesis
 

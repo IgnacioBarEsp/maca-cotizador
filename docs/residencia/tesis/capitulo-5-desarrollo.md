@@ -376,7 +376,7 @@ La versión de la aplicación declarada en la base integrada al corte es la 0.5.
 
 ### 5.5.11 Alcance por completar
 
-Para el cierre de la residencia quedan la cotización por presupuesto y el ramo especial, que la pantalla de inicio muestra como «Muy pronto»; las imágenes de referencia; algunas comprobaciones en iPhone, en Android y con TalkBack, y las funciones que la especificación deja para después del piloto (por revisar). Ninguna se presenta como resultado por figurar en el modelo o en una especificación (D-041; especificaciones de experiencia y de pedidos).
+Para el cierre de la residencia quedan la cotización por presupuesto y el ramo especial, que la pantalla de inicio muestra como «Muy pronto»; las imágenes de referencia; algunas comprobaciones en iPhone, en Android y con TalkBack, y las funciones que la especificación deja para después del piloto. Ninguna se presenta como resultado por figurar en el modelo o en una especificación (D-041; especificaciones de experiencia y de pedidos).
 
 La sesión presencial prevista por D-043 se sustituyó por una confirmación a distancia (D-049), y desde el 4 de diciembre cada florista cronometra sus casos y los registra en un formulario; el 7 de diciembre D-050 fijó qué tramo se cronometra. Para entregar el sistema a la empresa se completarán esa medición, las comprobaciones de seguridad y restauración, el despliegue en las cuentas de MACA con su catálogo, el piloto y la capacitación. Sus resultados se reportarán en el capítulo VI a partir de esos registros (D-039, D-043, D-049 y D-050).
 
