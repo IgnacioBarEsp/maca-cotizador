@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canAddSpecialDate,
   createSpecialDatesStore,
   DEFAULT_SPECIAL_DATES,
   DEFAULT_SPECIAL_DATES_STATE,
@@ -11,7 +12,6 @@ import {
   SPECIAL_DATES_KEY,
   SPECIAL_DATES_OFF_KEY,
   sortUpcomingSpecialDates,
-  specialDatesDatum,
   withDateOff,
   withoutSpecialDate,
   withSpecialDate,
@@ -23,6 +23,7 @@ import {
   planSpecialDateReminders,
   resolveSpecialDateOpenTarget,
   SPECIAL_DATE_REMINDER_PREFIX,
+  specialDatesDatum,
   type SpecialDateReminderPlatform,
 } from './notifications';
 
@@ -96,7 +97,7 @@ describe('catálogo y programación de fechas especiales (#135)', () => {
     expect(store.getSnapshot()).toEqual({ enabled: true, dates: [...DEFAULT_SPECIAL_DATES, own] });
     writeFails = false;
     await turnOff();
-    expect(phone.saved(SPECIAL_DATES_KEY)).toEqual({ enabled: false, dates: [...DEFAULT_SPECIAL_DATES, own] });
+    expect(phone.saved(SPECIAL_DATES_KEY)).toEqual({ enabled: false, dates: [own, ...DEFAULT_SPECIAL_DATES] });
   });
 
   it('programa avisos 7 días antes a las 09:00 CST y nunca borra avisos de pedidos al apagar o cambiar', async () => {
@@ -147,7 +148,7 @@ describe('catálogo y programación de fechas especiales (#135)', () => {
 
 describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
   const own = { id: 'propia', name: 'Aniversario del taller', month: 5, day: 15, custom: true };
-  const find = (state: { dates: readonly { id: string }[] }, id: string) => state.dates.find((entry) => entry.id === id);
+  const find = (state: { dates: readonly { id: string; off?: boolean }[] }, id: string) => state.dates.find((entry) => entry.id === id);
   const at = new Date('2026-12-10T18:00:00Z');
 
   it('apagar una fecha la conserva, quita su aviso y encenderla la deja con el día que tenía', async () => {
@@ -247,6 +248,7 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
 
   it.each([
     ['15 de mayo', 5, 15], ['15 may', 5, 15], ['15/5', 5, 15], ['15-05', 5, 15], [' 2 DE Noviembre ', 11, 2], ['29 de febrero', 2, 29], ['1 set.', 0, 0],
+    ['1ro de enero', 1, 1], ['1º de enero', 1, 1], ['Primero de enero', 1, 1], ['2ro de enero', 0, 0],
   ])('lee el día «%s»', (text, month, day) => {
     if (month) expect(readSpecialDay(text)).toEqual({ month, day });
     else expect(readSpecialDay(text)).toHaveProperty('problem');
@@ -263,5 +265,60 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
     expect(specialDatesDatum(withDateOff(on, 'navidad', true), at)).toMatch(/^6 con aviso · próxima: (?!Navidad)/);
     expect(specialDatesDatum({ ...on, dates: on.dates.map((entry) => ({ ...entry, off: true })) }, at)).toBe('Todas apagadas');
     expect(specialDatesDatum(DEFAULT_SPECIAL_DATES_STATE, at)).toBe('Sin avisos');
+  });
+
+  it('la próxima es la que avisará primero, no una que ya pasó su semana (#256, revisión)', () => {
+    const on = { ...DEFAULT_SPECIAL_DATES_STATE, enabled: true };
+    const soon = { ...own, name: 'Feria', month: 12, day: 13 };
+    const tenth = new Date('2026-12-10T18:00:00Z');
+    expect(specialDatesDatum(withSpecialDate(on, soon), tenth)).toBe('8 con aviso · próxima: Navidad');
+    expect(specialDatesDatum({ ...on, dates: [soon] }, tenth)).toBe('1 con aviso · próxima: Feria');
+  });
+
+  it('el límite de 30 cuenta solo las propias', async () => {
+    const own25 = Array.from({ length: 25 }, (_, index) => ({ ...own, id: `propia-${index}` }));
+    const store = createSpecialDatesStore(memory({ [SPECIAL_DATES_KEY]: JSON.stringify({ enabled: true, dates: own25 }) }));
+    await store.load();
+    expect(store.getSnapshot().dates).toHaveLength(32);
+    expect(canAddSpecialDate(store.getSnapshot())).toBe(true);
+    await store.save((state) => withSpecialDate(state, { ...own, id: 'otra' }));
+    expect(find(store.getSnapshot(), 'otra')).toBeDefined();
+  });
+
+  it('las propias se guardan primero: la versión anterior, que lee 30, no pierde ninguna', async () => {
+    const thirty = Array.from({ length: 30 }, (_, index) => ({ ...own, id: `propia-${index}` }));
+    const phone = memory({ [SPECIAL_DATES_KEY]: JSON.stringify({ enabled: true, dates: [...DEFAULT_SPECIAL_DATES, ...thirty] }) });
+    await createSpecialDatesStore(phone).save((state) => state);
+    const read = phone.saved(SPECIAL_DATES_KEY).dates.slice(0, 30);
+    expect(read.every(({ id }: { id: string }) => id.startsWith('propia-'))).toBe(true);
+  });
+
+  it('una fecha encendida no deja copia en la clave de apagadas', async () => {
+    const phone = memory();
+    const store = createSpecialDatesStore(phone);
+    await store.save((state) => withDateOff(withSpecialDate(state, own), own.id, true));
+    await store.save((state) => withDateOff(state, own.id, false));
+    // The version before P-07 deletes it; the new one must not bring it back.
+    const old = phone.saved(SPECIAL_DATES_KEY);
+    await phone.write(SPECIAL_DATES_KEY, JSON.stringify({ ...old, dates: old.dates.filter(({ id }: { id: string }) => id !== own.id) }));
+    const back = createSpecialDatesStore(phone);
+    await back.load();
+    expect(find(back.getSnapshot(), own.id)).toBeUndefined();
+  });
+
+  it('«Deshacer» tampoco pasa de 30 propias', () => {
+    const thirty = { ...DEFAULT_SPECIAL_DATES_STATE, dates: Array.from({ length: 30 }, (_, index) => ({ ...own, id: `propia-${index}` })) };
+    expect(withSpecialDateBack(thirty, { ...own, id: 'otra' }).dates).toHaveLength(30);
+  });
+
+  it('con la clave de avisos dañada, lo que apagó sigue apagado', async () => {
+    const phone = memory();
+    const store = createSpecialDatesStore(phone);
+    await store.save((state) => withDateOff({ ...state, enabled: true }, 'navidad', true));
+    await phone.write(SPECIAL_DATES_KEY, '{"enabled":tr');
+    const back = createSpecialDatesStore(phone);
+    await back.load();
+    expect(find(back.getSnapshot(), 'navidad')?.off).toBe(true);
+    expect(find(back.getSnapshot(), 'san-valentin')?.off).toBeFalsy();
   });
 });

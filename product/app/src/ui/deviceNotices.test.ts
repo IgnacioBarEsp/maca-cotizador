@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Operation, RemoteRecord } from '../../../shared/src/protocol/types';
-import { conflictNotice, conflictNoticeAction, failedChangeNotice, failedNoticeAction } from './deviceNotices';
+import { conflictNotice, conflictNoticeAction, failedChangeNotice, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
 
 const op: Operation = {
   opId: 'op', deviceId: 'equipo', entity: 'quote', entityId: 'cotizacion', kind: 'update',
@@ -69,12 +69,34 @@ it('dirige los rechazos de pago a Pedidos sin pedir volver a guardar', () => {
 
 it('la acción de un aviso dice lo que borra de verdad (#256)', () => {
   const failed = { localSeq: 1, op: { ...op, entity: 'model' as const, fields: { name: 'Ramo Luna' } }, record: null, reason: 'bad_fields:name:texto' };
-  expect(failedNoticeAction(failed, { name: 'Ramo Luna' })).toEqual({
-    label: 'Borrar Ramo Luna', datum: 'Solo está en este teléfono.', text: 'Borraste Ramo Luna.', spoken: 'conservar Ramo Luna',
+  expect(failedNoticeAction([failed], { name: 'Ramo Luna' })).toEqual({
+    label: 'Borrar Ramo Luna', datum: 'Solo está en este teléfono.', text: 'Ramo Luna se borra al salir de aquí.', spoken: 'conservar Ramo Luna',
   });
-  expect(failedNoticeAction({ ...failed, op: { ...failed.op, entity: 'client', fields: {} } }, {}).label).toBe('Borrar esta clienta');
-  expect(failedNoticeAction({ ...failed, op }, { title: 'Ramo de prueba' }).label).toBe('Borrar la cotización Ramo de prueba');
-  const kept = failedNoticeAction({ ...failed, op: { ...op, fields: { notes: 'x' } }, record }, undefined);
+  expect(failedNoticeAction([{ ...failed, op: { ...failed.op, entity: 'client', fields: {} } }], {})).toMatchObject({ label: 'Borrar esta clienta', text: 'Esta clienta se borra al salir de aquí.' });
+  expect(failedNoticeAction([{ ...failed, op }], { title: 'Ramo de prueba' }).label).toBe('Borrar la cotización Ramo de prueba');
+  const kept = failedNoticeAction([{ ...failed, op: { ...op, fields: { notes: 'x' } }, record }], undefined);
   expect(kept).toMatchObject({ label: 'Quitar aviso', datum: 'Se quedó lo que ya estaba guardado.', text: 'Quitaste el aviso de Ramo de prueba.' });
   expect(conflictNoticeAction({ opId: 'op', op, current: record }).text).toBe('Quitaste el aviso de Ramo de prueba.');
+});
+
+it('dos rechazos de la misma ficha son un solo aviso; los de otra, de Pedidos y de otra pantalla van aparte (#256, M1)', () => {
+  const luna = (opId: string, entityId = 'luna', fields = {}) => ({ localSeq: 1, op: { ...op, opId, entityId, entity: 'model' as const, fields }, record: null, reason: 'unknown_record' });
+  const create = { ...luna('alta', 'luna', { name: 'Ramo Luna' }), reason: 'bad_fields:name:texto' };
+  const edit = luna('edicion', 'luna', { description: 'x' });
+  const setting = (opId: string, fields: Operation['fields']) => ({ ...luna(opId), op: { ...op, opId, entity: 'setting' as const, entityId: 'global', fields } });
+  const capture = { ...luna('pedido', 'pedido', { description: 'x' }), op: { ...op, opId: 'pedido', entity: 'payment' as const, entityId: 'pago', kind: 'append' as const, fields: { orderId: 'x' } } , reason: 'unknown_order' };
+  const all = [create, luna('otro', 'sol'), edit, capture, setting('precios', { factors: '[]' }), setting('reglas', { quoteValidDays: 10 })];
+  expect(failedGroups(all).map(({ entries }) => entries.map((entry) => entry.op.opId)))
+    .toEqual([['alta', 'edicion'], ['otro'], ['pedido'], ['precios'], ['reglas']]);
+  expect(failedGroupNotice([create, edit])).toBe(failedChangeNotice(create));
+  expect(failedNoticeAction([create, edit], { name: 'Ramo Luna' }).label).toBe('Borrar Ramo Luna');
+  expect(failedNoticeAction([create, edit], undefined).text).toBe('Quitaste el aviso de Ramo Luna.');
+});
+
+it('un ajuste no se borra: dice que vuelven los precios y las reglas iniciales (#256)', () => {
+  const entry = { localSeq: 1, op: { ...op, entity: 'setting' as const, entityId: 'global', fields: { factors: '[]' } }, record: null, reason: 'bad_fields:factors:lista' };
+  expect(failedNoticeAction([entry], { factors: '[]' })).toEqual({
+    label: 'Volver a precios y reglas iniciales', datum: 'Estos solo están en este teléfono.',
+    text: 'Al salir de aquí vuelven los precios y las reglas iniciales.', spoken: 'conservar estos precios y reglas',
+  });
 });

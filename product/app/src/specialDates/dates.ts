@@ -93,7 +93,9 @@ const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g
 
 /** What the florist writes in «Día»: «15 de mayo», «15 may» or «15/5». A problem comes back as the words to show. */
 export function readSpecialDay(text: string): { month: number; day: number } | { problem: string } {
-  const [, dayText, monthText = ''] = /^(\d{1,2})\s*(?:de\s+|[/-]\s*|\s)\s*([a-z]{3,}|\d{1,2})\.?$/.exec(plain(text).trim()) ?? [];
+  // The first of the month is also «1ro», «1º» and «primero».
+  const written = plain(text).trim().replace(/^(?:primero|1(?:ro|[oº°])\.?)(?=\s)/, '1');
+  const [, dayText, monthText = ''] = /^(\d{1,2})\s*(?:de\s+|[/-]\s*|\s)\s*([a-z]{3,}|\d{1,2})\.?$/.exec(written) ?? [];
   const month = /^\d/.test(monthText) ? Number(monthText)
     : monthText === 'setiembre' ? 9 : monthText ? MONTHS_ES.findIndex((name) => name.startsWith(monthText)) + 1 : 0;
   const name = MONTHS_ES[month - 1];
@@ -103,11 +105,9 @@ export function readSpecialDay(text: string): { month: number; day: number } | {
   return { month, day };
 }
 
-/** The datum of the «Fechas especiales» row: how many dates send a reminder and which one comes next. */
-export function specialDatesDatum({ enabled, dates }: SpecialDatesState, now: Date): string {
-  if (!enabled) return 'Sin avisos';
-  const on = sortUpcomingSpecialDates(dates.filter((entry) => !entry.off), now);
-  return on[0] ? `${on.length} con aviso · próxima: ${on[0].name}` : 'Todas apagadas';
+/** The limit counts the dates she added: the Mexican ones are always in the list, on or off. */
+export function canAddSpecialDate({ dates }: SpecialDatesState): boolean {
+  return dates.filter(({ id }) => !mexicanDate(id)).length < MAX_SPECIAL_DATES;
 }
 
 export function withDateOff(state: SpecialDatesState, id: string, off: boolean): SpecialDatesState {
@@ -118,7 +118,7 @@ export function withSpecialDate(state: SpecialDatesState, { id, name, month, day
   if (state.dates.some((entry) => entry.id === id)) {
     return { ...state, dates: state.dates.map((entry) => entry.id === id ? { ...entry, name, month, day } : entry) };
   }
-  if (state.dates.length >= MAX_SPECIAL_DATES) throw new Error(`Caben ${MAX_SPECIAL_DATES} fechas.`);
+  if (!canAddSpecialDate(state)) throw new Error(`Caben ${MAX_SPECIAL_DATES} fechas.`);
   return { ...state, dates: [...state.dates, { id, name, month, day, custom: true }] };
 }
 
@@ -127,9 +127,9 @@ export function withoutSpecialDate(state: SpecialDatesState, id: string): Specia
   return mexicanDate(id) ? state : { ...state, dates: state.dates.filter((entry) => entry.id !== id) };
 }
 
-/** «Deshacer»: the same date comes back, with its day and its switch as they were. */
+/** «Deshacer»: the same date comes back, with its day and its switch as they were, while there is room for it. */
 export function withSpecialDateBack(state: SpecialDatesState, date: SpecialDate): SpecialDatesState {
-  return state.dates.some((entry) => entry.id === date.id) ? state : { ...state, dates: [...state.dates, date] };
+  return state.dates.some((entry) => entry.id === date.id) || !canAddSpecialDate(state) ? state : { ...state, dates: [...state.dates, date] };
 }
 
 export function promoDraftLabel(dateName: string): string {
@@ -167,12 +167,14 @@ function sanitizeDates(raw: readonly unknown[]): SpecialDate[] {
 /**
  * Joins both keys. A date that sends a reminder wins over its copy in the other key, so a write cut in the middle never
  * loses a date. A Mexican date in neither was removed by a version before P-07: it comes back turned off, so the florist
- * can turn it on again and gets no reminder she had taken away.
+ * can turn it on again and gets no reminder she had taken away. If the key of the reminders is damaged, what she turned off
+ * stays off.
  */
 function joinDates(active: unknown, off: unknown): SpecialDate[] {
-  const on = Array.isArray(active) ? sanitizeDates(active) : [...DEFAULT_SPECIAL_DATES];
+  const turnedOff = sanitizeDates(Array.isArray(off) ? off : []);
+  const on = Array.isArray(active) ? sanitizeDates(active) : DEFAULT_SPECIAL_DATES.filter(({ id }) => !turnedOff.some((entry) => entry.id === id));
   const known = new Set(on.map(({ id }) => id));
-  const rest = sanitizeDates([...(Array.isArray(off) ? off : []), ...DEFAULT_SPECIAL_DATES]).filter(({ id }) => !known.has(id));
+  const rest = sanitizeDates([...turnedOff, ...DEFAULT_SPECIAL_DATES]).filter(({ id }) => !known.has(id));
   return [...on, ...rest.map((entry) => ({ ...entry, off: true }))];
 }
 
@@ -230,8 +232,16 @@ export function createSpecialDatesStore(storage: {
         await storage.write(SPECIAL_DATES_OFF_KEY, off);
         offSaved = off;
       }
-      await storage.write(SPECIAL_DATES_KEY, JSON.stringify({ enabled: Boolean(next.enabled), dates: saved(sanitizeDates(on)) }));
+      // Her own dates go first: a version before P-07 reads only the first 30, and a Mexican one always comes back.
+      const ordered = [...on.filter(({ id }) => !mexicanDate(id)), ...on.filter(({ id }) => mexicanDate(id))];
+      await storage.write(SPECIAL_DATES_KEY, JSON.stringify({ enabled: Boolean(next.enabled), dates: saved(sanitizeDates(ordered)) }));
       publish({ enabled: Boolean(next.enabled), dates: joinDates(on, next.dates.filter((entry) => entry.off)) });
+      // Both writes are done, so the copy of a date that came back on is no longer needed. If this one fails, the next
+      // save takes it away.
+      const settled = JSON.stringify(saved(next.dates.filter((entry) => entry.off)));
+      if (settled !== off) {
+        await storage.write(SPECIAL_DATES_OFF_KEY, settled).then(() => { offSaved = settled; }, () => undefined);
+      }
     });
     writes = write.catch(() => undefined);
     return write;

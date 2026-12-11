@@ -26,8 +26,10 @@ Objetivo: que nada de Ajustes se pierda por un toque y que las fechas se vean de
 - **Versión anterior en el mismo teléfono:** lee la primera clave. Una fecha apagada no está ahí, así que no avisa. La segunda clave no la toca, y la fecha reaparece al volver a la versión nueva.
 - **Segundo teléfono:** cada uno guarda sus fechas. No hay nada que sincronizar ni que se contradiga.
 - **Lo ya guardado:** se lee igual. Una fecha de México que no está en ninguna clave fue quitada antes; vuelve apagada.
-- **Escritura cortada:** primero se escriben las apagadas, junto con las que se vuelven a encender, y después las que avisan. Al leer, la que avisa gana. En cualquier corte la fecha está al menos en una clave.
-- **Límite:** al leer caben 30 propias y las de México. El límite de 30 solo impide agregar.
+- **Escritura cortada:** primero se escriben las apagadas, junto con las que se vuelven a encender, y después las que avisan. Al leer, la que avisa gana. En cualquier corte la fecha está al menos en una clave. Con las dos escritas, la copia de la que volvió a avisar se quita; si esa tercera escritura falla, la quita el siguiente guardado.
+- **Límite:** las 30 son las propias; las de México no cuentan. Con 30 la pantalla dice por qué no cabe otra. «Deshacer» respeta el mismo límite.
+- **Versión anterior con más de 30 fechas:** lee solo las primeras 30. Por eso las propias se escriben primero: las que quedarían fuera son de México, que siempre vuelven, apagadas.
+- **Clave dañada:** si no se puede leer la de avisos, las de México que apagó siguen apagadas. Sus fechas propias encendidas de esa clave se pierden; nada en el teléfono permite recuperarlas.
 
 ### Qué pasa con un aviso mientras «Deshacer» está abierto
 
@@ -38,11 +40,19 @@ Objetivo: que nada de Ajustes se pierda por un toque y que las fechas se vean de
 | La app pasa a segundo plano o se cierra | Nada se escribe; el aviso vuelve al abrir |
 | Entra otra cuenta o se desconecta el teléfono | Nada se escribe: la acción va atada al `dataScope` del toque |
 | La ficha cambió y ahora la acción borraría sin haberlo dicho | No borra y el aviso se queda |
+| Llega otro aviso de la misma ficha, o se vuelve a guardar | El aviso se muestra de nuevo y se pregunta otra vez; salir no borra |
+| La ficha tiene varios rechazos | Son un solo aviso, con un «Borrar» y un «Deshacer» que los regresa todos |
+| Una cotización, un pedido o un ramo nombra la ficha | Nunca se borra: la acción dice «Quitar aviso» |
+| La escritura al salir falla | El aviso sigue en la lista y el mensaje dice «No pude quitar ese aviso.»; si todo va bien, no toca el mensaje de la pantalla nueva |
+
+Precios y reglas son un solo ajuste que siempre existe. Si nunca llegó a la cuenta, quitarlo hace que MACA use los iniciales. Por eso la acción dice «Volver a precios y reglas iniciales» y no «Borrar».
 
 ### Ajustes respecto de la maqueta
 
 - «sigue Navidad» pasó a «próxima: Navidad», por la crítica externa: se leía como navegación.
 - Cada aviso dice en una línea si la ficha está solo en este teléfono o si la cuenta conserva lo guardado.
+- «Borraste Ramo Luna.» pasó a «Ramo Luna se borra al salir de aquí.»: mientras «Deshacer» está abierto, todavía no se borra. «Quitaste el aviso de …» se queda, porque el aviso sí salió de la pantalla.
+- «Agregar precio» y «Guardar precios» siguen la ronda 2: el primero lleva su nombre y el segundo va de contorno.
 - Con texto grande, el precio de «Precios y descuentos» baja bajo el nombre: a 320 px y 200 % partía palabras y cifras.
 
 ### Revisión visual
@@ -57,11 +67,45 @@ Objetivo: que nada de Ajustes se pierda por un toque y que las fechas se vean de
 
 Regla que se rompe: la 1, una tarea por pantalla, por la aprobación de «Ajustes A».
 
+### Correcciones de las dos revisiones adversariales
+
+Las dos revisaron `7072592` desde un contexto limpio. Primera: 0 Blocker, 2 Major, 9 Minor y 2 Question. Segunda: 0 Blocker, 0 Major y 8 Minor. Cada corrección con datos o cálculo tiene una prueba que falló antes.
+
+| Hallazgo | Respuesta |
+|---|---|
+| M1 · «Deshacer» no conservaba un ramo con dos avisos | Corregido. Un aviso por ficha, y el motor solo borra si ningún otro aviso, cambio en camino o registro la nombra. |
+| M2 · Precios partía cifras al 200 % | Corregido. Desde 130 % de texto «costo × 2.60» baja bajo el nombre y «Vendes en» y «ganas» van en dos líneas. Los números de las dos reglas crecen hasta 1.2. El título de pantalla crece hasta 1.3 (36 px): más grande parte «descuentos» y «cotizamos hoy?» a 320 px. |
+| «Agregar precio» tiraba el borrador descartado | Corregido. Solo un cambio real lo reemplaza. |
+| «Deshacer» de «Descartar cambios» al cambiar de pestaña (m7) | Se decidió que cambiar de pestaña es salir, como en fechas y avisos. El bloqueo lo conserva. |
+| «próxima» nombraba una fecha cuyo aviso ya pasó | Corregido. Es la que avisará primero. |
+| Límite de 30, también en «Deshacer» (m1, m2) | Corregido, ver «Dos claves». |
+| Copia de una fecha encendida en la clave de apagadas (m3) | Corregido, ver «Dos claves». |
+| Mensaje de la pantalla nueva borrado y error genérico (m4) | Corregido, ver la tabla anterior. |
+| Cotización o pedido con una clienta borrada (m5) | Corregido en el teléfono. El Worker sigue sin validar `clientId` de una cotización; queda fuera de este change. |
+| El precio quitado volvía a otra línea (m6) | Corregido. La línea y el lugar salen de la misma lista. |
+| Clave de avisos dañada encendía fechas apagadas (m8) | Corregido, ver «Dos claves». |
+| Dos fechas con el mismo nombre suenan igual en TalkBack | Corregido. El interruptor dice también el día. |
+
+**Preguntas**
+
+- **Avisos bloqueados por Android.** Se acepta que los interruptores sigan encendidos: guardan la elección de la florista. La línea bajo el general dice qué permitir.
+- **Día escrito.** Se aceptan «1ro», «1º» y «primero de enero». Un año se rechaza porque la fecha se repite cada año. «mayo 15» se rechaza con el ejemplo del orden correcto.
+
+**Se queda igual**
+
+- Si un ramo nuevo rechazado se vuelve a guardar, se envía como edición y el servidor contesta `unknown_record`. El aviso vuelve y nada se pierde. Viene de antes y se arregla en el motor de guardado, no aquí.
+- Si se quita el aviso de una ficha que otro registro usa, la ficha queda en el teléfono sin llegar a la cuenta hasta que se vuelva a guardar.
+
+### Para #222: cerrar la cuenta no borra las fechas
+
+Cuando la cuenta desconecta el teléfono, `useSession.ts` borra los registros y la credencial, pero no `maca-special-dates-v1` ni `maca-special-dates-off-v1`. «Borrar lo de este navegador» (`forgetLocalData`) tampoco. Los nombres de las fechas propias pueden ser personales y el aviso dice que «se borró lo guardado en él». La limpieza vive en [#222](https://github.com/IgnacioBarEsp/maca-cotizador/issues/222), rama `sdd/issue-222-device-retention`: debe vaciar las dos claves, el estado en memoria y los recordatorios `maca-fechas-`. La primera clave ya se quedaba antes de este change.
+
 ## Risks / Trade-offs
 
 - Quitar una fecha propia y cerrar la app pierde el «Deshacer». Se acepta: son un nombre y un día.
 - Si guardar falla al salir de la cuenta, el aviso sigue en la lista y hay que volver a tocarlo.
-- En la web, Precios y Tu cuenta conservan el tamaño fijo del componente compartido; el tablero, las fechas y la hoja sí crecen con el navegador. En el teléfono todo crece.
+- En la web, Precios y Tu cuenta conservan casi todo su texto en tamaño fijo; el tablero, las fechas, la hoja y los títulos sí crecen con el navegador. En el teléfono crece todo, con los topes anotados.
+- El tope del título de pantalla es del componente compartido y se ve en todas las pantallas cuando el texto pasa de 130 %.
 
 ## Dependencia con P-06
 
@@ -69,17 +113,18 @@ Regla que se rompe: la 1, una tarea por pantalla, por la aprobación de «Ajuste
 
 ## Evidencia local
 
-Verificación del 10 de diciembre de 2026 en `sdd/issue-256-settings-undo`, con datos ficticios.
+Verificación del 11 de diciembre de 2026 en `sdd/issue-256-settings-undo`, después de las correcciones, con datos ficticios.
 
 | Validación | Resultado |
 |---|---|
 | TypeScript | PASS. App, Shared y Worker sin errores. |
-| Vitest | App: 701 PASS y 1 FAIL, `flowContract.test.ts`, por el registro pendiente. En una copia con P-06 (`b31ffd4`) integrado y el parche aplicado: 718 de 718 en 61 archivos, y seis recorridos de Edge en PASS. Shared 118 PASS. Worker 155 PASS. |
-| Recorrido P-07 en Edge | PASS. `test-settings-undo.mjs`, 13 pasos a 360 × 800 y los mismos a 320 × 640 con texto al 200 %. Cero errores de consola. |
-| Toques medidos | F-14: 4 (antes 5). F-12: 3 hasta «Calcular porcentaje», igual que antes; cambiar un precio y guardarlo, 4 desde Ajustes. F-16: 2. |
-| Bloqueo y cambio de cuenta | PASS. Con «Deshacer» abierto nada se escribe, tampoco al cambiar de cuenta con MACA bloqueada. La fase y la cuenta se cambian en la fixture. |
-| Cierre de la app | Verificado de forma indirecta: mientras «Deshacer» está abierto el almacén sigue igual. No se cerró la app en un teléfono. |
-| Fechas anteriores | PASS. Vitest y Edge con datos guardados por la versión anterior. El código de `main` leyó lo escrito por esta versión y la vuelta conservó todas las fechas. |
+| Vitest | App: 716 PASS y 1 FAIL, `flowContract.test.ts`, por el registro pendiente. Shared 124 PASS. Worker 155 PASS, con un aviso de workerd por una petición cancelada; este change no toca el Worker. |
+| Recorrido P-07 en Edge | PASS. `test-settings-undo.mjs`, 20 pasos en cada tamaño: 360 × 800 al 100 %, 320 × 640 al 200 % y 360 × 800 al 200 %. Cero errores de consola, ninguna palabra ni cifra partida, ningún texto sobre el margen. |
+| Qué se simuló en el texto al 200 % | Edge no tiene el `fontScale` de Android. `scaleEveryText` multiplica los tamaños en `rem` y también los escritos en px, y respeta los topes. Precios se midió además al 115, 130 y 145 % y con precios de miles. No se midió en un teléfono. La evidencia anterior solo escalaba `rem` y no medía Precios ni Tu cuenta. |
+| Dos avisos de una ficha | PASS en Vitest y Edge: quitar uno, los dos, salir, bloquear, cambiar de cuenta, volver a guardar y otro rechazo con «Deshacer» abierto. |
+| Cierre de la app | PASS simulado. Los registros se guardan en IndexedDB y la página se recarga con «Deshacer» abierto: la ficha y sus avisos siguen. No se cerró la app en un teléfono. |
+| Toques medidos | F-14: 4 (antes 5). F-12: 3 hasta «Calcular porcentaje»; cambiar un precio y guardarlo, 4 desde Ajustes. F-16: 2. |
+| Fechas anteriores y vuelta atrás | PASS. El código de `main` leyó 30 fechas propias escritas por esta versión, guardó, y la vuelta conservó las 37. |
 | Otros recorridos en Edge | PASS. Los 18 recorridos restantes de `product/app/scripts`. |
 | Barra de estado, TalkBack, teclado y avisos reales en Android | SKIP. No se midieron en un teléfono; van al lote del S21. |
-| Revisión adversarial | SKIP. Pendiente, en un contexto limpio. |
+| Revisión adversarial | Dos, en contexto limpio: 0 Blocker y 2 Major, corregidos. Falta que otra silla confirme las correcciones. |

@@ -1,6 +1,7 @@
 // Edge walkthrough of P-07 (#256): special dates inside Ajustes, «Descartar cambios» of Precios and the notices of «Tu
 // cuenta». It measures the taps of F-12, F-14 and F-16, checks every «Deshacer» in its place, what the lock, a closed app
-// and another account do with it, and the screens at 360 × 800 and at 320 with text at 200 %.
+// and another account do with it, and the screens at 360 × 800, and at 320 and 360 with
+// every text at 200 %, also the ones in px: the phone scales them all.
 // Run locally with node --test scripts/test-settings-undo.mjs; MACA_SETTINGS_UNDO_CAPTURE_DIR keeps the captures.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -8,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { brokenWords, setTextSize } from './large-text.mjs';
+import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -16,7 +17,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const captureDir = process.env.MACA_SETTINGS_UNDO_CAPTURE_DIR;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 
-test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (suite) => {
+test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-ajustes-deshacer-'));
   const taps = {};
   let server;
@@ -27,10 +28,12 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
     if (captureDir) await mkdir(captureDir, { recursive: true });
     const url = 'http://127.0.0.1:' + server.address().port;
 
-    for (const [width, height, percent] of [[360, 800, 100], [320, 640, 200]]) {
+    for (const [width, height, percent] of [[360, 800, 100], [320, 640, 200], [360, 800, 200]]) {
       const size = `${width} × ${height}, texto al ${percent} %`;
+      const suffix = `${width}${width === 360 && percent === 200 ? '-texto-200' : ''}`;
       const errors = [];
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+      await scaleEveryText(context);
       const page = await context.newPage();
       page.setDefaultTimeout(8000);
       page.on('pageerror', (error) => errors.push(error.message));
@@ -68,18 +71,32 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         assert.deepEqual(small, [], `${name}: controles de menos de 48 px`);
         assert.deepEqual(await brokenWords(page), [], `${name}: palabras partidas`);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: desborde`);
+        // Whole figures also in the rulers, and nothing written past the margin of 20 px.
+        for (const ruler of await page.getByRole('slider').filter({ visible: true }).all()) {
+          await ruler.evaluate((node) => node.setAttribute('data-ruler', ''));
+          const broken = await brokenWords(page, '[data-ruler]', { silent: true });
+          assert.deepEqual(broken.filter((word) => word.includes('partida')), [], `${name}: cifras de la regla`);
+        }
+        const past = await page.evaluate(() => [...document.querySelectorAll('[dir=auto]')].filter((node) => !node.closest('[aria-hidden=true],[role=tab],[role=slider]')
+          && node.textContent && node.getClientRects().length && node.getBoundingClientRect().right > innerWidth - 19).map((node) => node.textContent));
+        assert.deepEqual(past, [], `${name}: texto sobre el margen`);
       };
       const shot = async (name, target) => {
         if (target) await target.scrollIntoViewIfNeeded();
         await sound(name);
-        if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${width}.png`), animations: 'disabled' });
+        if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${suffix}.png`), animations: 'disabled' });
+      };
+      // A control that takes px sizes proves that every text grows, and not only the ones in rem.
+      const grown = async (control) => {
+        const size = await control.evaluate((node) => Math.max(...[node, ...node.querySelectorAll('*')].map((item) => item.childNodes[0]?.nodeType === 3 ? parseFloat(getComputedStyle(item).fontSize) : 0)));
+        assert.equal(size, 15 * percent / 100, 'el texto en px crece como en el teléfono');
       };
       const step = (name, run) => suite.test(`${size}: ${name}`, async () => {
         try {
           await run();
           assert.deepEqual(errors, []);
         } catch (error) {
-          if (captureDir) await page.screenshot({ path: join(captureDir, `fallo-${width}.png`) });
+          if (captureDir) await page.screenshot({ path: join(captureDir, `fallo-${suffix}.png`) });
           throw error;
         }
       });
@@ -133,7 +150,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
       });
 
       await step('cada fecha se apaga sin borrarse y el general recuerda su elección', async () => {
-        const christmas = toggle('Avisar de Navidad');
+        const christmas = toggle('Avisar de Navidad, 25 de diciembre');
         await christmas.click();
         await text('25 de diciembre · sin aviso').waitFor();
         assert.ok(!(await reminders()).includes('Navidad'));
@@ -192,17 +209,34 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         await open('?fechas-guardadas');
         await text('2 con aviso · próxima: Boda ficticia').waitFor();
         assert.deepEqual((await reminders()).sort(), ['Boda ficticia', 'Día de las Madres']);
-        assert.equal(await toggle('Avisar de Navidad').getAttribute('aria-checked'), 'false');
-        await shot('fechas-anteriores', toggle('Avisar de Navidad'));
-        await toggle('Avisar de Navidad').click();
+        assert.equal(await toggle('Avisar de Navidad, 25 de diciembre').getAttribute('aria-checked'), 'false');
+        await shot('fechas-anteriores', toggle('Avisar de Navidad, 25 de diciembre'));
+        await toggle('Avisar de Navidad, 25 de diciembre').click();
         await text(/^3 con aviso/).waitFor();
-        await toggle('Avisar de Boda ficticia').click();
+        await toggle('Avisar de Boda ficticia, 30 de diciembre').click();
         await text(/^2 con aviso/).waitFor();
         await open('?fechas-guardadas');
-        assert.equal(await toggle('Avisar de Navidad').getAttribute('aria-checked'), 'true');
-        assert.equal(await toggle('Avisar de Boda ficticia').getAttribute('aria-checked'), 'false');
+        assert.equal(await toggle('Avisar de Navidad, 25 de diciembre').getAttribute('aria-checked'), 'true');
+        assert.equal(await toggle('Avisar de Boda ficticia, 30 de diciembre').getAttribute('aria-checked'), 'false');
         const old = await page.evaluate(() => JSON.parse(localStorage.getItem('maca-special-dates-v1')).dates.map(({ id }) => id));
         assert.ok(old.includes('navidad') && !old.includes('propia'), 'la versión anterior no avisaría de la apagada');
+      });
+
+      await step('con 30 fechas suyas dice por qué no cabe otra, y quitar una deja agregar', async () => {
+        await page.goto(url + '/?fechas-guardadas');
+        await page.evaluate(() => localStorage.clear());
+        await page.evaluate(() => localStorage.setItem('maca-special-dates-v1', JSON.stringify({ enabled: true,
+          dates: Array.from({ length: 30 }, (_, index) => ({ id: 'propia-' + index, name: 'Fecha ficticia ' + index, month: 12, day: 30, custom: true })) })));
+        await open('?fechas-guardadas');
+        const full = text('Ya tienes 30 fechas tuyas. Quita una para agregar otra.');
+        await full.waitFor();
+        assert.equal(await button('Agregar fecha especial').count(), 0);
+        await shot('fechas-llenas', full);
+        await button(/^Fecha ficticia 0, /).click();
+        await button('Quitar fecha').click();
+        await button('Agregar fecha especial').waitFor();
+        await button('Deshacer: volver a poner Fecha ficticia 0').click();
+        await full.waitFor();
       });
 
       await step('en la web el general no ofrece avisos que no existen', async () => {
@@ -220,6 +254,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         await price.click();
         await page.getByRole('slider').press('ArrowRight');
         await text('1.85').waitFor();
+        await grown(button('Descartar cambios'));
         await shot('precios-cambio', button('Descartar cambios'));
         await button('Descartar cambios').click();
         const undo = button('Deshacer: recuperar los cambios de precios');
@@ -230,9 +265,14 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), 0);
         await lock();
         await button('Desbloquear').click();
+        // An empty row is not a change yet: «Deshacer» stays until she writes something.
+        await button('Agregar precio').click();
+        await page.getByRole('textbox', { name: 'Nombre del precio' }).waitFor();
         await undo.click();
         await text('1.85').waitFor();
         await focused(button('Descartar cambios'));
+        assert.equal(await page.getByRole('textbox', { name: 'Nombre del precio' }).count(), 0);
+        await text('Agregar precio').waitFor();
 
         await button('Seleccionar Al 67 %').click();
         await button('Quitar Al 67 %').click();
@@ -247,6 +287,14 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         await button('Regresar a Ajustes').click();
         await button(/^Precios y descuentos/).click();
         assert.equal(await undo.count(), 0, 'al salir de Precios ya no hay «Deshacer»');
+        await price.click();
+        await page.getByRole('slider').press('ArrowRight');
+        await button('Descartar cambios').click();
+        await undo.waitFor();
+        await goTab('Cotizar');
+        await goTab('Ajustes');
+        await price.waitFor();
+        assert.equal(await undo.count(), 0, 'cambiar de pestaña también es salir');
 
         // The path of the registry: tab, Precios and «Calcular porcentaje». Changing a price and saving it is counted apart.
         await goTab('Cotizar');
@@ -270,6 +318,39 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         assert.equal(count, 4);
       });
 
+      await step('«Deshacer» de un precio sale en su lugar aunque el completo esté al final de la lista guardada', async () => {
+        await open('?completo-al-final');
+        await button(/^Precios y descuentos/).click();
+        await button('Seleccionar Al 67 %').click();
+        await button('Quitar Al 67 %').click();
+        const line = await button('Deshacer: volver a poner Al 67 %').boundingBox();
+        const before = await button('Seleccionar Al 69 %').boundingBox();
+        assert(line.y > before.y, 'la línea va después de «Al 69 %», donde estaba el precio');
+        await button('Deshacer: volver a poner Al 67 %').click();
+        const order = [];
+        for (const name of ['Al 100 %', 'Al 69 %', 'Al 67 %']) order.push((await button('Seleccionar ' + name).boundingBox()).y);
+        assert.deepEqual([...order].sort((a, b) => a - b), order);
+      });
+
+      await step('ninguna cifra de Precios ni de Calcular porcentaje se parte, tampoco con miles', async () => {
+        for (const query of ['', '?caro', '?promo']) {
+          await open(query);
+          await button(/^Precios y descuentos/).click();
+          await button('Seleccionar Al 69 %').waitFor();
+          await shot('precios' + query.replace('?', '-'));
+          await button('Calcular porcentaje').click();
+          await button('Regresar a Precios y descuentos').waitFor();
+          await shot('porcentaje' + query.replace('?', '-'));
+        }
+        // The sizes between normal and large, where a row still keeps both columns.
+        for (const middle of [115, 130, 145]) {
+          await open('?caro');
+          await button(/^Precios y descuentos/).click();
+          await setTextSize(page, middle);
+          await sound(`precios al ${middle} %`);
+        }
+      });
+
       let noticeTaps = 0;
       const account = async () => {
         await open('?avisos');
@@ -289,7 +370,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         taps['F-16'] = noticeTaps;
         const keep = button('Deshacer: conservar Ramo Luna');
         await focused(keep);
-        await text('Borraste Ramo Luna.').waitFor();
+        await text('Ramo Luna se borra al salir de aquí.').waitFor();
         await button('Quitar aviso').click();
         await text('Quitaste el aviso de Ramo Sol.').waitFor();
         await button('Entendido').click();
@@ -309,6 +390,66 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (su
         const after = await notices();
         assert.equal(after.conflicts, 0);
         assert.ok(!after.models.includes('Ramo Luna') && after.models.includes('Ramo Sol'), 'solo se borra lo que dijo la etiqueta');
+      });
+
+      const refuse = button('Borrar Ramo Luna');
+      const keepLuna = button('Deshacer: conservar Ramo Luna');
+      const twice = async (query = '?avisos=doble') => {
+        await open(query);
+        await button(/^Tu cuenta y este teléfono/).click();
+        await refuse.waitFor();
+        assert.equal(await refuse.count(), 1, 'un ramo rechazado dos veces es un solo aviso');
+        return notices();
+      };
+      const hasLuna = async () => (await notices()).models.includes('Ramo Luna');
+
+      await step('M1: con dos rechazos del mismo ramo, «Deshacer» lo conserva con sus dos avisos', async () => {
+        const before = await twice();
+        assert.equal(before.failed.length, 3);
+        await shot('aviso-repetido', refuse);
+        await refuse.click();
+        await keepLuna.click();
+        await focused(refuse);
+        await button('Regresar a Ajustes').click();
+        await text('Hay 3 avisos por revisar en «Tu cuenta y este teléfono».').waitFor();
+        await page.waitForTimeout(300);
+        assert.deepEqual(await notices(), before);
+      });
+      await step('M1: al salir sin deshacer se borran el ramo y sus dos avisos', async () => {
+        await twice();
+        await refuse.click();
+        await button('Regresar a Ajustes').click();
+        await page.waitForFunction(async () => (await globalThis.noticesFixture()).failed.length === 1);
+        assert.equal(await hasLuna(), false);
+      });
+      await step('M1: el bloqueo, otra cuenta o cerrar MACA no borran el ramo', async () => {
+        const before = await twice('?avisos=doble&guardado');
+        await refuse.click();
+        await lock();
+        assert.deepEqual(await notices(), before);
+        await button('Desbloquear').click();
+        await keepLuna.waitFor();
+        // The records are in the browser's store: a reload is the app closed and opened again.
+        assert.deepEqual(await twice('?avisos=doble&guardado'), before);
+        await refuse.click();
+        await keepLuna.waitFor();
+        await page.evaluate(() => globalThis.changeScopeFixture());
+        await page.waitForTimeout(300);
+        assert.deepEqual(await notices(), before);
+      });
+      await step('M1: si el ramo se vuelve a guardar con «Deshacer» abierto, se pregunta de nuevo y salir no lo borra', async () => {
+        for (const refused of [false, true]) {
+          await twice();
+          await refuse.click();
+          await keepLuna.waitFor();
+          await page.evaluate((again) => globalThis.saveAgainFixture(again), refused);
+          await keepLuna.waitFor({ state: 'detached' });
+          await (refused ? refuse : button('Quitar aviso').first()).waitFor();
+          await button('Regresar a Ajustes').click();
+          await page.waitForTimeout(300);
+          assert.equal(await hasLuna(), true);
+          assert.equal((await notices()).failed.length, refused ? 4 : 3);
+        }
       });
 
       await step('cambiar de pestaña cuenta como salir', async () => {

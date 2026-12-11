@@ -15,7 +15,7 @@ import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
-import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, useTextScale } from './textScale';
+import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -213,7 +213,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 
 export function Title({ children, size = 'display' }: { children: ReactNode; size?: 'display' | 'title' }) {
   return (
-    <Text style={size === 'display' ? type.display : type.title} accessibilityRole="header">
+    <Text style={size === 'display' ? styles.displayTitle : type.title} maxFontSizeMultiplier={size === 'display' ? TITLE_MAX_SCALE : undefined} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -1190,6 +1190,8 @@ export const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
   // Approved Catálogo B footer size: 14/20, the same step as «Cargar desde Excel» just above (D-08).
   toggleHeading: { minHeight: 68 },
+  // The largest text of a screen grows up to 130 %: at 320 px «cotizamos hoy?» does not fit in one line beyond that (P-07, M2).
+  displayTitle: { ...type.display, fontSize: cappedSize(type.display.fontSize, TITLE_MAX_SCALE), lineHeight: cappedSize(type.display.lineHeight, TITLE_MAX_SCALE) },
   toggleTitle: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
   toggleDatum: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
   toggleBare: { minWidth: 56, justifyContent: 'flex-end' },

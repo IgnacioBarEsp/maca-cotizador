@@ -2,13 +2,13 @@
 
 ### Requirement: Special date reminders
 
-«Ajustes» SHALL keep the special dates on its own page (`Ajustes A`), as the last row of the board: «Fechas especiales», a general switch, one datum and the list of upcoming Mexican dates, graduations and the florist's own dates, without instructional help lines or duplicate accents. The datum SHALL say how many dates send a reminder and which one is next, «Todas apagadas» or «Sin avisos».
+«Ajustes» SHALL keep the special dates on its own page (`Ajustes A`), as the last row of the board: «Fechas especiales», a general switch, one datum and the list of upcoming Mexican dates, graduations and the florist's own dates, without instructional help lines or duplicate accents. The datum SHALL say how many dates send a reminder and which one will send it first, «Todas apagadas» or «Sin avisos».
 
 The general switch SHALL rule every reminder. While it is on, each date SHALL show its own switch; turning a date off SHALL stop its reminder, keep it in the list with «sin aviso» and delete nothing. While the general switch is off, no date SHALL show a switch and each one SHALL keep its choice for when it is turned on again. Where the platform has no reminders, the general switch SHALL be off and disabled and say «Solo en la app del teléfono».
 
 Adding or changing a date SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar fecha». An impossible day SHALL say why under its field. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, and its line SHALL become «Quitaste <fecha>.» with «Deshacer», without a timer, until she leaves «Ajustes». The lock SHALL keep the sheet's text and the «Deshacer».
 
-Dates saved by an earlier version SHALL keep their name, day and reminder. A Mexican date the florist had removed SHALL come back turned off. An earlier version of the app that opens the saved dates SHALL NOT remind about a date that was turned off, and SHALL NOT lose it. An interrupted write SHALL NOT lose a date.
+Dates saved by an earlier version SHALL keep their name, day and reminder. A Mexican date the florist had removed SHALL come back turned off. An earlier version of the app that opens the saved dates SHALL NOT remind about a date that was turned off, and SHALL NOT lose it. An interrupted write SHALL NOT lose a date. If the saved reminders cannot be read, a Mexican date that was turned off SHALL stay off. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count, and at the limit «Ajustes» SHALL say why another does not fit.
 
 When enabled, the app SHALL schedule local device notifications (`maca-fechas-` prefix, separate from order reminders `maca-pedidos-`) 7 days before each date that is turned on at `09:00` (`America/Mexico_City`), and tapping a notification — including cold start — SHALL open «Ajustes → Precios y descuentos» with a draft promotional price prefilled and selected without auto-saving (`Aviso A`).
 
@@ -46,9 +46,9 @@ When enabled, the app SHALL schedule local device notifications (`maca-fechas-` 
 
 In «Ajustes», every action that takes something away SHALL leave what it did and «Deshacer» in the place of what is gone, without a timer, while that screen stays open, and SHALL move the focus there.
 
-In «Precios y descuentos», «Descartar cambios» SHALL say how many changes it discarded, and «Deshacer» SHALL return the whole draft, with the prices it was based on. A removed price SHALL leave «Deshacer» in its line. Nothing SHALL be written until «Guardar precios».
+In «Precios y descuentos», «Descartar cambios» SHALL say how many changes it discarded, and «Deshacer» SHALL return the whole draft, with the prices it was based on, until she makes another real change. A removed price SHALL leave «Deshacer» in its line and SHALL come back to it. No figure SHALL split between lines at 200 % text. Nothing SHALL be written until «Guardar precios».
 
-In «Tu cuenta y este teléfono», the action of a rejected change SHALL say its real effect: «Quitar aviso» when the account keeps what was already saved, and «Borrar» with the name of the record when it never reached the account and would be deleted from this phone. That action and «Entendido» SHALL be written only when the florist leaves the screen. While «Deshacer» is open, the lock, the background, closing the app or changing the account SHALL write nothing and delete nothing. If the record changed in the meantime and the action would now delete it without having said so, it SHALL NOT delete it and the notice SHALL stay.
+In «Tu cuenta y este teléfono», the action of a rejected change SHALL say its real effect: «Quitar aviso» when the account keeps what was already saved, and «Borrar» with the name of the record when it never reached the account and would be deleted from this phone. Several rejected changes of one record SHALL be one notice, except those reviewed on another screen. A record SHALL NOT be deleted while another notice of it remains, a later change is pending or another record names it. Prices and quote rules SHALL say «Volver a precios y reglas iniciales» instead of «Borrar». That action and «Entendido» SHALL be written only when the florist leaves the screen. While «Deshacer» is open, the lock, the background, closing the app or changing the account SHALL write nothing and delete nothing. If the record changed in the meantime and the action would now delete it without having said so, it SHALL NOT delete it and the notice SHALL stay.
 
 #### Scenario: Discarding price changes by mistake
 - **WHEN** the florist changes one price, taps «Descartar cambios» and then «Deshacer»
@@ -58,7 +58,16 @@ In «Tu cuenta y este teléfono», the action of a rejected change SHALL say its
 #### Scenario: Taking away the notice of a bouquet that never reached the account
 - **WHEN** «Ramo Luna» was rejected and the account does not have it
 - **THEN** the notice says «Solo está en este teléfono.» and its action is «Borrar Ramo Luna»
-- **AND** after tapping it, the bouquet stays saved until she leaves the screen.
+- **AND** after tapping it, the line says «Ramo Luna se borra al salir de aquí.» and the bouquet stays saved until she leaves the screen.
+
+#### Scenario: Two rejected changes of the same bouquet
+- **WHEN** the account rejected «Ramo Luna» twice and the florist taps «Borrar Ramo Luna», «Deshacer» and leaves the screen
+- **THEN** there was one notice for both, and the bouquet and both rejected changes are still saved
+- **AND** if the bouquet is saved again while «Deshacer» is open, leaving the screen does not delete it.
+
+#### Scenario: A client that a quote still names
+- **WHEN** a new client was rejected and a quote or an order names her
+- **THEN** the action is «Quitar aviso» and the client stays saved.
 
 #### Scenario: Taking away the notice of a bouquet the account has
 - **WHEN** only the last change of «Ramo Sol» was rejected and the florist taps «Quitar aviso» and leaves the screen

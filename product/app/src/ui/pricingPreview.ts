@@ -41,6 +41,17 @@ export function calculatorAmounts(totals: Totals | undefined, base: string, mult
   }
 }
 
+export const baseFirst = (left: WorkshopPrice, right: WorkshopPrice) => Number(right.isBase) - Number(left.isBase);
+
+/**
+ * The saved list with a removed price back where it was, and the row it takes on screen, where the full price goes first.
+ * Its «Deshacer» line is in that row.
+ */
+export function withPriceBack(prices: readonly WorkshopPrice[], { price, index }: { price: WorkshopPrice; index: number }) {
+  const back = [...prices.slice(0, index), price, ...prices.slice(index)];
+  return { prices: back, row: [...back].sort(baseFirst).indexOf(price) };
+}
+
 export function priceName(price: WorkshopPrice): string {
   const label = referenceName(price);
   if (PERCENT_LABEL.test(price.label.trim())) return label[0]!.toUpperCase() + label.slice(1);

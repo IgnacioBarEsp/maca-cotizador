@@ -4,7 +4,7 @@
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
-import { discardErases, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
+import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
@@ -26,7 +26,7 @@ import { clearCredential, readCredential, saveCredential } from '../platform/vau
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
-import { runSessionAction } from './session-action';
+import { messageAfter, runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
 // On the web the Worker serves the app, so the API is on the same origin.
@@ -37,6 +37,7 @@ export const LOCAL_AUTHOR = 'local';
 const UID_META = 'uid';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
+const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Tu cuenta y este teléfono».';
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
@@ -90,10 +91,7 @@ async function readSessionSnapshot(session: Session) {
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
     rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
-    erasingFailed: new Map(failed.flatMap((entry) => {
-      const local = records.find(({ entity, id }) => entity === entry.op.entity && id === entry.op.entityId) ?? null;
-      return local && discardErases(entry, local, outbox) ? [[entry.op.opId, local.fields] as const] : [];
-    })),
+    erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
   };
 }
 
@@ -318,7 +316,7 @@ export function useSession() {
   }, [phase, requestUnlock]);
 
   const run = useCallback(
-    async (work: (current: Session) => Promise<void>, { background = false, dataScope }: { background?: boolean; dataScope?: string } = {}): Promise<boolean> => {
+    async (work: (current: Session) => Promise<void>, { background = false, dataScope, failure }: { background?: boolean; dataScope?: string; failure?: string } = {}): Promise<boolean> => {
       const current = sessionRef.current;
       if (dataScope !== undefined && dataScope !== current?.dataScope) throw new LocalWriteScopeError();
       if (!current) return false;
@@ -331,10 +329,8 @@ export function useSession() {
           if (dataScope !== undefined) throw result.error;
           return false;
         }
-        setMessage(floristError(result.error));
-      } else if (!result.refreshed) {
-        setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
       }
+      setMessage((message) => messageAfter(result, message, failure));
       return result.ok;
     },
     [refresh],
@@ -506,9 +502,10 @@ export function useSession() {
 
   // A notice taken away is written when its screen closes (P-07): `dataScope` is the account it was read in, and
   // `erases` is what its label said, so nothing is deleted from another account or without having been named.
-  const discardFailed = useCallback((opId: string, { dataScope, erases }: { dataScope?: string; erases?: boolean } = {}) =>
-    run((current) => current.engine.discardFailed(opId, erases), { dataScope }), [run]);
-  const dismissConflict = useCallback((opId: string, dataScope?: string) => run((current) => current.store.clearConflict(opId), { dataScope }), [run]);
+  // Both are written when she is already in another screen, so they leave its message alone.
+  const discardFailed = useCallback((opId: string | readonly string[], { dataScope, erases }: { dataScope?: string; erases?: boolean } = {}) =>
+    run((current) => current.engine.discardFailed(opId, erases), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
+  const dismissConflict = useCallback((opId: string, dataScope?: string) => run((current) => current.store.clearConflict(opId), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
   const savePhonePreferences = useCallback((patch: Partial<DevicePreferences>) => saveSessionPreferences(
     patch, phonePreferences, sessionRef.current, orderNotificationPlatform.supported, async (current, enabled) => {
       if (sessionRef.current !== current) return;
@@ -565,7 +562,7 @@ export function useSession() {
     rejectedPhotoKeys: snapshot?.rejectedPhotoKeys ?? new Set<string>(),
     failed: snapshot?.failed ?? [],
     conflicts: snapshot?.conflicts ?? [],
-    /** The rejected changes whose notice also deletes their record, because it never reached the account, with its fields. */
+    /** The rejected changes whose record goes when all its notices do, because it never reached the account, with its fields. */
     erasingFailed: snapshot?.erasingFailed ?? NOTHING_ERASED,
     report,
     web,

@@ -1,6 +1,8 @@
-import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
+import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { describeProblem } from '../catalog/repository';
+import { paymentReviews } from '../order/payments';
+import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
@@ -19,26 +21,51 @@ function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
 }
 
 /** Her own name for the record, or what it is: «Borrar Ramo Luna», «Borrar esta clienta». */
-const nameless: Record<EntityName, string> = {
+const nameless: Partial<Record<EntityName, string>> = {
   quote: 'esta cotización', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
-  setting: 'estos precios', order: 'este pedido', payment: 'este pago',
+  order: 'este pedido', payment: 'este pago',
 };
+
+/**
+ * The rejected changes as the florist sees them: one notice per record, because «Borrar Ramo Luna» and its «Deshacer» are
+ * about the bouquet and not about each time she saved it (P-07, M1). Those that are answered in Pedidos stay apart, and so
+ * do prices and quote rules, which share a record and are reviewed in different screens.
+ */
+export function failedGroups(failed: FailedOp[]) {
+  const payments = new Set(paymentReviews(failed).map(({ opId }) => opId));
+  const groups = new Map<string, FailedOp[]>();
+  for (const entry of failed) {
+    const { op } = entry;
+    const key = payments.has(op.opId) || rejectedOrderCapture(entry) ? op.opId : op.entity === 'setting' ? `${opRecordKey(op)}:${subject(op.entity, op.fields)}` : opRecordKey(op);
+    groups.set(key, [...groups.get(key) ?? [], entry]);
+  }
+  return [...groups].map(([key, entries]) => ({ key, entries }));
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * What taking a rejected change away really does (P-07, #256). `erased` holds the fields of the record that goes with it,
  * when it never reached the account; without it, only the notice goes.
  */
-export function failedNoticeAction({ op, record }: FailedOp, erased: Fields | undefined) {
+export function failedNoticeAction(entries: readonly FailedOp[], erased: Fields | undefined) {
+  const { op } = entries.at(-1)!;
+  const record = entries.map((entry) => entry.record).filter(Boolean).at(-1);
   const name = (fields: Fields | undefined) => {
     const value = fields?.[op.entity === 'quote' ? 'title' : 'name'];
     return typeof value === 'string' && value.trim() ? value.trim() : '';
   };
+  // Prices and quote rules are one record that always exists: without it, MACA uses the ones it came with.
+  if (erased && op.entity === 'setting') {
+    return { label: 'Volver a precios y reglas iniciales', datum: 'Estos solo están en este teléfono.',
+      text: 'Al salir de aquí vuelven los precios y las reglas iniciales.', spoken: 'conservar estos precios y reglas' };
+  }
   if (erased) {
     const title = name(erased);
-    const what = !title ? nameless[op.entity] : op.entity === 'quote' ? `la cotización ${title}` : title;
-    return { label: `Borrar ${what}`, datum: 'Solo está en este teléfono.', text: `Borraste ${what}.`, spoken: `conservar ${what}` };
+    const what = !title ? nameless[op.entity] ?? 'este cambio' : op.entity === 'quote' ? `la cotización ${title}` : title;
+    return { label: `Borrar ${what}`, datum: 'Solo está en este teléfono.', text: `${capital(what)} se borra al salir de aquí.`, spoken: `conservar ${what}` };
   }
-  const about = name(record?.fields) || name(op.fields) || subject(op.entity, op.fields);
+  const about = name(record?.fields) || entries.map((entry) => name(entry.op.fields)).filter(Boolean).at(-1) || subject(op.entity, op.fields);
   return { label: 'Quitar aviso', datum: record ? 'Se quedó lo que ya estaba guardado.' : '',
     text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
 }
@@ -63,7 +90,19 @@ export function quoteProblem(reason: string): string | undefined {
   }
 }
 
-export function failedChangeNotice({ op, reason, record }: FailedOp): string {
+const SAVE_AGAIN = 'Abre lo que estabas editando, revisa tus cambios y vuelve a guardar.';
+
+/** One text for every rejected change of a record: its name once and each different thing to do, the general one only if alone. */
+export function failedGroupNotice(entries: readonly FailedOp[]): string {
+  if (entries.length === 1) return failedChangeNotice(entries[0]!);
+  const recoveries = [...new Set(entries.map(failedRecovery))];
+  const exact = recoveries.filter((text) => text !== SAVE_AGAIN);
+  const names = entries.map(({ op, record }) => subject(op.entity, op.fields, record?.fields));
+  return `${names.filter((name) => name.includes('«')).at(-1) ?? names.at(-1)}. ${(exact.length ? exact : recoveries).join(' ')}`;
+}
+
+export function failedChangeNotice(entry: FailedOp): string {
+  const { op, reason, record } = entry;
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
     return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
   }
@@ -71,9 +110,12 @@ export function failedChangeNotice({ op, reason, record }: FailedOp): string {
     || (op.initialPayment && reason === 'missing_order_payment')) {
     return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
   }
-  const name = subject(op.entity, op.fields, record?.fields);
+  return `${subject(op.entity, op.fields, record?.fields)}. ${failedRecovery(entry)}`;
+}
+
+function failedRecovery({ op, reason }: FailedOp): string {
   const [, field, detail] = reason.split(':');
-  let recovery = 'Abre lo que estabas editando, revisa tus cambios y vuelve a guardar.';
+  let recovery = SAVE_AGAIN;
   if (reason.startsWith('frozen_quote:') || (op.entity === 'quote' && reason === 'bad_state_transition')) {
     recovery = 'La cotización ya cambió de estado. Ábrela para ver cómo quedó. Si necesitas cambiar el precio o la receta, haz otra versión.';
   } else if (op.entity === 'quote' && reason.startsWith('bad_fields:')) {
@@ -89,7 +131,7 @@ export function failedChangeNotice({ op, reason, record }: FailedOp): string {
     const message = describeProblem(reason);
     if (message !== `Revisa ${field}.`) recovery = message;
   }
-  return `${name}. ${recovery}`;
+  return recovery;
 }
 
 export function conflictNotice({ op, current }: Conflict): string {

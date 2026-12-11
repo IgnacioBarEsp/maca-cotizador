@@ -1,10 +1,12 @@
 // «Fechas especiales», the last row of the Ajustes board (P-07, #256; «Ajustes A» of #135). The general switch rules every
-// reminder: while it is off no date shows a switch, so there is never a date that looks on and stays silent.
+// reminder: while it is off no date shows a switch. If the phone blocks MACA's notices, the switches keep her choice and the
+// line under the general one says what is missing.
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SessionApi } from '../shell/useSession';
-import { formatSpecialDate, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, specialDatesDatum, type SpecialDate } from '../specialDates/dates';
+import { canAddSpecialDate, formatSpecialDate, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, type SpecialDate } from '../specialDates/dates';
+import { specialDatesDatum } from '../specialDates/notifications';
 import { Icon } from './art';
 import { ChevronRow, Notice, scalableSize, Tap, Toggle } from './kit';
 import { SpecialDateSheet } from './SpecialDateSheet';
@@ -46,6 +48,8 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
     setEditing(null);
     // A date beyond the first three would be saved out of sight.
     const dates = [...state.dates.filter(({ id }) => id !== entry.id), entry];
+    // With the list full again, the removed date no longer has room to come back.
+    if (!canAddSpecialDate({ ...state, dates })) setRemoved([]);
     if (sortUpcomingSpecialDates([...dates, ...gone], new Date()).findIndex(({ id }) => id === entry.id) >= SHOWN) setExpanded(true);
     focus(entry.id);
   }
@@ -87,7 +91,7 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
             </View>
             {enabled && <>
               {!large && <View style={styles.split} />}
-              <Toggle bare label={`Avisar de ${entry.name}`} value={!entry.off}
+              <Toggle bare label={`Avisar de ${entry.name}, ${day}`} value={!entry.off}
                 onChange={(on) => void write(() => api.turnSpecialDate(entry.id, on))} />
             </>}
           </View>
@@ -98,7 +102,7 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
           onPress={() => setExpanded((current) => !current)} />
       )}
       {failed && <Notice tone="error">No pude guardar el cambio. Vuelve a intentarlo.</Notice>}
-      {state.dates.length < MAX_SPECIAL_DATES && (
+      {!canAddSpecialDate(state) ? <Text style={styles.small}>Ya tienes {MAX_SPECIAL_DATES} fechas tuyas. Quita una para agregar otra.</Text> : (
         <Tap wide instant style={styles.add} accessibilityLabel="Agregar fecha especial" onPress={() => setEditing('new')}>
           <Icon name="plus" size={18} tint={color.ink} />
           <Text style={styles.name}>Agregar fecha</Text>

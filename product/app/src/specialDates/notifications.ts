@@ -1,6 +1,6 @@
 import { addDays, localDate } from '../../../shared/src/domain/quote';
 import type { ReminderStatus } from '../order/notifications';
-import type { SpecialDate } from './dates';
+import type { SpecialDate, SpecialDatesState } from './dates';
 import { isValidMonthDay, resolveOccurrenceDate } from './dates';
 
 export const SPECIAL_DATE_REMINDER_PREFIX = 'maca-fechas-';
@@ -82,6 +82,17 @@ export function planSpecialDateReminders(
   return items
     .sort((left, right) => left.at - right.at || left.id.localeCompare(right.id))
     .slice(0, SPECIAL_DATE_REMINDER_LIMIT);
+}
+
+/**
+ * The datum of the «Fechas especiales» row: how many dates send a reminder and which one will send it first. A date whose
+ * week already passed reminds until next year, so it is not the next one.
+ */
+export function specialDatesDatum({ enabled, dates }: SpecialDatesState, now: Date): string {
+  if (!enabled) return 'Sin avisos';
+  const on = dates.filter((entry) => !entry.off);
+  const next = planSpecialDateReminders(on, now)[0];
+  return next ? `${on.length} con aviso · próxima: ${next.content.data.name}` : 'Todas apagadas';
 }
 
 export function matchesSpecialDateReminder(

@@ -4,6 +4,7 @@ import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { DeviceScreen } from './DeviceScreen';
+import { failedGroups } from './deviceNotices';
 import { HelpScreen } from './HelpScreen';
 import { ActionRow, ActionRows, Notice, scalableSize, Screen, Tap, Title } from './kit';
 import { BowRule } from './OrderKit';
@@ -58,7 +59,7 @@ export function AjustesScreen({
     if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
   }
 
-  const pending = api.failed.length + api.conflicts.length;
+  const pending = failedGroups(api.failed).length + api.conflicts.length;
   const rows = settingsRows(api.catalog, api.quoteData,
     preferenceSummary(api.preferences, api.remindersAvailable && api.reminderStatus === 'ready'), status.label);
   const topNotice = pending > 0

@@ -7,9 +7,10 @@ import { BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
-import { discardErases, LocalWriteScopeError } from '../../../shared/src/protocol/engine';
+import { erasingNotices, LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Fields } from '../../../shared/src/protocol/types';
+import type { RecordStore } from '../../../shared/src/protocol/store';
 import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
@@ -18,11 +19,16 @@ import { selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
 import { createSpecialDatesStore, withDateOff, withoutSpecialDate, withSpecialDate, withSpecialDateBack, type SpecialDate } from '../../src/specialDates/dates';
 import { planSpecialDateReminders } from '../../src/specialDates/notifications';
+import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
 
 const transport = new UnlinkedTransport();
-const store = new MemoryRecordStore();
+// With ?guardado the records live in the browser's own store, the one of the web app, so a reload is a closed app.
+const keepsRecords = new URL(location.href).searchParams.has('guardado');
+const opened = keepsRecords ? IndexedDbRecordStore.open('maca-fixture') : null;
+const store = (opened ? new Proxy({}, { get: (_, name: keyof RecordStore) =>
+  async (...args: never[]) => ((await opened)[name] as (...values: never[]) => unknown)(...args) }) : new MemoryRecordStore()) as RecordStore;
 const newId = () => crypto.randomUUID();
 const deps: CatalogDeps = {
   store, newId, now: () => '2026-11-30T00:00:00Z', author: 'florista-ficticia',
@@ -49,6 +55,9 @@ browser.backFixture = () => [...backListeners].reverse().some((listener) => list
 
 async function seed() {
   const flags = new URL(location.href).searchParams;
+  if (keepsRecords && (await store.listRecords()).length) {
+    return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: { ...readOrders([]), orders: [] as OrderRecord[] } };
+  }
   const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
   if (flags.has('long')) {
     const count = Number(flags.get('long'));
@@ -58,6 +67,12 @@ async function seed() {
       ...base, isBase: false, id: 'long-' + index, label: 'Precio ficticio ' + (index + 2),
       multiplier: (2.45 - index * 0.12).toFixed(2),
     }))]);
+  }
+  // A saved list can hold the full price in any place; the screen shows it first.
+  if (flags.has('completo-al-final')) {
+    const { prices } = readWorkshopPricing(fields);
+    fields.pricingMode = 'independent';
+    fields.factors = JSON.stringify([...prices.filter(({ isBase }) => !isBase), ...prices.filter(({ isBase }) => isBase)]);
   }
   if (flags.has('full')) {
     const starter = JSON.parse(String(fields.factors));
@@ -77,7 +92,7 @@ async function seed() {
     entity: 'setting', id: SETTING_ID, revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false, fields,
   }], {});
   const { id } = await saveMaterial(deps, null, {
-    name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 3,
+    name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: flags.has('caro') ? 712_345 : 30000, unitsPerPackage: 3,
     seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
   });
   const photoKey = flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
@@ -113,20 +128,27 @@ async function seed() {
   return { catalog, quoteData: await loadQuotes(store), orderData };
 }
 
-/** «Ramo Luna» never reached the account; «Ramo Sol» did, and only its last change was refused; a client was edited twice. */
+let lunaId = '';
+/** «Ramo Luna» never reached the account; «Ramo Sol» did, and only its last change was refused; a client was edited twice.
+ * With ?avisos=doble, «Ramo Luna» was saved again before the first answer, so the account refused it twice. */
 async function seedNotices() {
-  if (!new URL(location.href).searchParams.has('avisos')) return null;
+  const flags = new URL(location.href).searchParams;
+  if (!flags.has('avisos')) return null;
+  if (keepsRecords && (await store.listFailed()).length) return { ...await readNotices(), catalog: await loadCatalog(store) };
   await store.applyPushResults({ records: [], conflicts: [], failed: [], removeOpIds: (await store.listPending()).map(({ op }) => op.opId) });
   const material = (await loadCatalog(store)).materials[0]!;
   const recipe = [{ materialId: material.id, measure: 'unidad' as const, qty: '2', alternatives: [] }];
   for (const name of ['Ramo Luna', 'Ramo Sol']) await saveModel(deps, null, { name, description: '', variants: [], active: true, recipe });
   const [luna, sol] = await store.listPending();
+  lunaId = luna!.op.entityId;
+  if (flags.get('avisos') === 'doble') await deps.engine.update('model', lunaId, { description: 'Más rosas' });
+  const again = (await store.listPending()).slice(2);
   const records = await store.listRecords();
   const remote = (id: string) => ({ ...records.find((entry) => entry.id === id)!, revision: 2, seq: 9, updatedBy: null, lastOpId: null });
   const client = records.find(({ entity }) => entity === 'client')!;
   await store.applyPushResults({
     records: [remote(sol!.op.entityId)], removeOpIds: [],
-    failed: [{ ...luna!, reason: 'bad_fields:name:texto', record: null },
+    failed: [{ ...luna!, reason: 'bad_fields:name:texto', record: null }, ...again.map((entry) => ({ ...entry, reason: 'unknown_record', record: null })),
       { ...sol!, reason: 'bad_fields:name:texto', record: remote(sol!.op.entityId) }],
     conflicts: [{ opId: 'op-clienta', current: remote(client.id), op: { ...luna!.op, opId: 'op-clienta', entity: 'client', entityId: client.id, kind: 'update', fields: { notes: 'Nota ficticia' } } }],
   });
@@ -135,10 +157,7 @@ async function seedNotices() {
 
 async function readNotices() {
   const [records, pending, failed, conflicts] = await Promise.all([store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts()]);
-  return { failed, conflicts, erasingFailed: new Map(failed.flatMap((entry) => {
-    const local = records.find(({ id }) => id === entry.op.entityId) ?? null;
-    return local && discardErases(entry, local, pending) ? [[entry.op.opId, local.fields] as const] : [];
-  })) };
+  return { failed, conflicts, erasingFailed: erasingNotices({ records, pending, failed, conflicts }) };
 }
 
 let initial: ReturnType<typeof seed> | null = null;
@@ -165,6 +184,15 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     failed: (await store.listFailed()).map(({ op }) => String(op.fields.name)), conflicts: (await store.listConflicts()).length,
     models: (await loadCatalog(store)).models.map(({ name }) => name),
   });
+  // The other ways a notice changes while «Deshacer» is open: the bouquet is saved again, and the account refuses that too.
+  browser.saveAgainFixture = async (refused: boolean) => {
+    const op = await deps.engine.update('model', lunaId, { description: 'Otra vez' });
+    if (refused) {
+      const entry = (await store.listPending()).find((item) => item.op.opId === op.opId)!;
+      await store.applyPushResults({ records: [], removeOpIds: [], conflicts: [], failed: [{ ...entry, reason: 'unknown_record', record: null }] });
+    }
+    setNotices({ ...await readNotices(), catalog: await loadCatalog(store) });
+  };
   const removeNotice = async (from: string | undefined, write: () => Promise<void>) => {
     if (from !== undefined && from !== scope) throw new LocalWriteScopeError();
     await write();
@@ -220,7 +248,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     },
     ...(notices && {
       ...notices,
-      discardFailed: (opId: string, { dataScope: from, erases }: { dataScope?: string; erases?: boolean } = {}) =>
+      discardFailed: (opId: string | readonly string[], { dataScope: from, erases }: { dataScope?: string; erases?: boolean } = {}) =>
         removeNotice(from, () => deps.engine.discardFailed(opId, erases)),
       dismissConflict: (opId: string, from?: string) => removeNotice(from, () => store.clearConflict(opId)),
     }),

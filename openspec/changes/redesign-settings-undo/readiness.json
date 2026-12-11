@@ -46,7 +46,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "pending",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 701 PASS y 1 FAIL en flowContract hasta aplicar el registro pendiente; Shared 118; Worker 155; TypeScript sin errores.",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 716 PASS y 1 FAIL en flowContract hasta aplicar el registro pendiente; Shared 124; Worker 155; TypeScript sin errores.",
       "justification": null,
       "profileCondition": null
     },

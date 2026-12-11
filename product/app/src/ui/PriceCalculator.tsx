@@ -55,7 +55,7 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
         <Title>Calcular porcentaje</Title>
         <View style={styles.reference}>
           <Text style={type.small}>
-            Sobre tu precio completo{full !== undefined ? ' · ' + pricingMoney(full) : ''} (× {displayMultiplier(base.multiplier)})
+            Sobre tu precio completo{full !== undefined ? ' · ' + pricingMoney(full) : ''} (×{'\u00A0' + displayMultiplier(base.multiplier)})
           </Text>
         </View>
       </View>
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   content: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.xl, gap: space.sm },
   reference: { minHeight: TARGET, flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
-  result: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  result: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, justifyContent: 'space-between', alignItems: 'center' },
   percentage: { flexDirection: 'row', alignItems: 'baseline' },
   percentTarget: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
   percentInput: { minHeight: TARGET, minWidth: 64, padding: 0 },

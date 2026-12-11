@@ -15,6 +15,7 @@
 - [x] 2.1 Ejecutar TypeScript y Vitest en App, Shared y Worker, con pruebas de lectura anterior, escritura cortada y borrado no anunciado.
 - [x] 2.2 Ejecutar en Edge el recorrido P-07 a 360 × 800 y 320 × 640 con texto al 200 %, con toques medidos, y los recorridos existentes.
 - [x] 2.3 Ejecutar OpenSpec estricto: válido.
-- [ ] 2.4 Completar la revisión adversarial de código y diseño desde un contexto limpio.
+- [x] 2.4 Completar la revisión adversarial de código y diseño desde un contexto limpio y corregir sus Major.
+- [x] 2.4.1 Probar cada combinación de «Deshacer» con dos avisos de la misma ficha, y medir Precios con todo el texto al 200 %.
 - [ ] 2.5 Medir en el teléfono la barra de estado, TalkBack, el teclado sobre la hoja y un aviso real.
 - [ ] 2.6 Ejecutar el gate de archivo.

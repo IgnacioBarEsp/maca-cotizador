@@ -6,7 +6,7 @@ import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
-import { conflictNotice, conflictNoticeAction, failedChangeNotice, failedNoticeAction } from './deviceNotices';
+import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
 import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
@@ -33,12 +33,21 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
 
   const dataScope = api.session?.dataScope;
-  const { notices, take, undo } = useDeferredNotices({ active, locked: api.phase !== 'lista' });
+  const inOrders = (entry: (typeof api.failed)[number]) => !!rejectedOrderCapture(entry) || paymentsToReview.has(entry.op.opId);
+  const failed = failedGroups(api.failed).map(({ key, entries }) => {
+    // It deletes the record only when it answers every notice of it.
+    const { entity, entityId, opId } = entries[0]!.op;
+    const whole = api.failed.filter(({ op }) => op.entity === entity && op.entityId === entityId).length === entries.length;
+    const erased = whole ? api.erasingFailed.get(opId) : undefined;
+    const opIds = entries.map(({ op }) => op.opId);
+    return { key, entries, erased, opIds, about: [erased ? 'borra' : 'quita', ...opIds].join() };
+  });
+  const { notices, take, undo } = useDeferredNotices({ active, locked: api.phase !== 'lista', shown: new Map(failed.map(({ key, about }) => [key, about])) });
   const { control, focus } = useControlFocus();
-  const takeAway = (opId: string, notice: Parameters<typeof take>[1]) => { take(opId, notice); focus(opId); };
-  const undoLine = (opId: string) => {
-    const notice = notices.get(opId);
-    return notice && <UndoLine key={opId} text={notice.text} spoken={notice.spoken} controlRef={control(opId)} onUndo={() => { undo(opId); focus(opId); }} />;
+  const takeAway = (key: string, notice: NonNullable<Parameters<typeof take>[1]>) => { take(key, notice); focus(key); };
+  const undoLine = (key: string) => {
+    const notice = notices.get(key);
+    return notice && <UndoLine key={key} text={notice.text} spoken={notice.spoken} controlRef={control(key)} onUndo={() => { undo(key); focus(key); }} />;
   };
 
   const link = async () => {
@@ -80,21 +89,19 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
         {api.failed.length > 0 && (
           <View style={styles.section}>
             <Heading>Cambios que no se pudieron guardar</Heading>
-            {api.failed.map((entry) => {
-              const { opId } = entry.op;
-              const erased = api.erasingFailed.get(opId);
-              const action = failedNoticeAction(entry, erased);
-              const inOrders = !!rejectedOrderCapture(entry) || paymentsToReview.has(opId);
-              return undoLine(opId) ?? (
-              <View key={opId} style={styles.entry}>
-                <Body>{failedChangeNotice(entry)}</Body>
+            {failed.map(({ key, entries, erased, opIds, about }) => {
+              const entry = entries[0]!;
+              const action = failedNoticeAction(entries, erased);
+              return undoLine(key) ?? (
+              <View key={key} style={styles.entry}>
+                <Body>{failedGroupNotice(entries)}</Body>
                 {rejectedOrderCapture(entry) ? <Body muted>Revisa esta captura en Pedidos.</Body>
-                  : paymentsToReview.has(opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                  : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
                   : action.datum !== '' ? <Text style={type.small}>{action.datum}</Text> : null}
                 <ActionRows>
-                  {changesPricing(entry.op.entity, entry.op.fields) && <ActionRow label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
-                  {!inOrders && <ActionRow ref={control(opId)} label={action.label} tone={erased ? 'danger' : 'ink'}
-                    onPress={() => takeAway(opId, { ...action, write: () => api.discardFailed(opId, { dataScope, erases: !!erased }) })} />}
+                  {entries.some(({ op }) => changesPricing(op.entity, op.fields)) && <ActionRow label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
+                  {!inOrders(entry) && <ActionRow ref={control(key)} label={action.label} tone={erased ? 'danger' : 'ink'}
+                    onPress={() => takeAway(key, { ...action, about, write: () => api.discardFailed(opIds, { dataScope, erases: !!erased }) })} />}
                 </ActionRows>
               </View>
               );
@@ -115,7 +122,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                     {quote && <ActionRow label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
                     {changesPricing(entry.op.entity, entry.op.fields) && <ActionRow label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
                     {!paymentsToReview.has(entry.opId) && <ActionRow ref={control(entry.opId)} label="Entendido"
-                      onPress={() => takeAway(entry.opId, { ...conflictNoticeAction(entry), write: () => api.dismissConflict(entry.opId, dataScope) })} />}
+                      onPress={() => takeAway(entry.opId, { ...conflictNoticeAction(entry), about: '', write: () => api.dismissConflict(entry.opId, dataScope) })} />}
                   </ActionRows>
                 </View>
               );

@@ -21,6 +21,7 @@ import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
 import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { failedGroups } from '../ui/deviceNotices';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
@@ -186,7 +187,7 @@ function Shell({ api }: { api: SessionApi }) {
     setKeepPricesScope(null);
   }, [settingsScope]);
   const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
-  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
+  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: failedGroups(api.failed).length + api.conflicts.length });
   const changeTab = (next: Tab) => {
     api.setMessage('');
     setTab(next);
