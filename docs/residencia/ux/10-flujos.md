@@ -21,7 +21,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 9 | Cotización aceptada |
 | F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 6 · 15 | Precio final escrito |
 | F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 10 | Aceptada, rechazada, cancelada o versión nueva |
-| F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 · 22 | Pedido apartado con fecha elegida |
+| F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 · 22 | Pedido apartado con fecha: «Confirmado» o «Falta anticipo» |
 | F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
 | F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
 | F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
@@ -31,7 +31,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 3 · 9 | Lo cargado marcado «Nuevo», o ramo o insumo guardado |
 | F-11b Cotizar desde la ficha del ramo | Catálogo | Catálogo → Ficha del ramo → Ajustar la cotización | 3 | Borrador de cotización |
 | F-12 Precios y Calcular porcentaje | Ajustes | Ajustes → Precios y descuentos → Calcular porcentaje | 3 | Precios guardados |
-| F-13 Primer uso y clave | Arranque | Bienvenida → Cotizar | 3 | Dentro de la app |
+| F-13 Primer uso y clave | Arranque | Bienvenida → Cotizar (navegador); bloqueo del teléfono → Cotizar | 3 | Dentro de la app |
 | F-13b Volver a entrar y Tu cuenta | Arranque | Hola de nuevo → Tu cuenta | 1 · 5 | Dentro de la app |
 | F-14 Fechas especiales | Ajustes | Ajustes → Precios y descuentos | 5 (código) | Fecha guardada |
 | F-15 Reglas, Preferencias y Ayuda | Ajustes | Reglas, Preferencias, Ayuda | 1 · 5 | Preferencias guardadas |
@@ -78,7 +78,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 
 El caso usual cuenta 3 toques: «Ver tarjeta», la clienta y «Enviar». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.
 
-**F-06 Apartar el pedido.** «Apartar el pedido», en la cotización aceptada, abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
+**F-06 Apartar el pedido.** «Apartar el pedido», en la cotización aceptada, abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total y no es requisito. «Confirmar pedido» se activa con la fecha de hoy en adelante y, si es envío, con domicilio y turno. Con anticipo, o con «Continuar sin anticipo» y su motivo, el pedido queda «Confirmado». Sin ninguno de los dos queda en «Falta anticipo», y el detalle ofrece «Anotar anticipo» y luego «Confirmar pedido». Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
 
 El caso usual cuenta 6 toques desde la cotización aceptada, incluida la fecha y un anticipo con forma de pago. El largo cuenta 22 con hora, envío, turno, domicilio, referencias, costo, teléfono, destinataria, tarjeta y anticipo.
 
@@ -101,24 +101,24 @@ Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El rec
 - el comprobante;
 - «Cancelar pedido».
 
-**F-09 Armar, entregar y comprobante.** La acción siguiente cambia con el estado:
+**F-09 Armar, entregar y comprobante.** La acción siguiente cambia con el estado y con la entrega:
 1. «Empezar a armar»;
-2. «Marcar listo para recoger»;
-3. «Marcar entregado» abre la hoja. Con saldo ofrece «Cobrar ahora», «Entregar con saldo pendiente» y «Volver». Tras cobrar, se vuelve a la hoja de entrega.
+2. en una recolección, «Marcar listo para recoger». En un envío, «Marcar en espera de envío», que deja «Listo, falta enviarlo», y luego «Salió a envío», que deja «En camino»;
+3. «Marcar entregado» abre la hoja con la fecha y la hora. Pide quién recibió si recoge otra persona o es envío, y en el envío también su relación con la destinataria. Sin saldo, «Confirmar entrega». Con saldo ofrece «Cobrar ahora», «Entregar con saldo pendiente» y «Volver». Tras cobrar, se vuelve a la hoja de entrega.
 
-El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar (4). El largo cobra el saldo propuesto antes de confirmar y abre y comparte el comprobante (8). Son conteos del código para una recolección con los datos de entrega ya puestos. «Volver a un estado anterior» permite corregir el estado con motivo.
+El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar (4). El largo cobra el saldo propuesto antes de confirmar y abre y comparte el comprobante (8). Son conteos del código para una recolección con los datos de entrega ya puestos. El envío suma «Salió a envío» y los datos de quien recibió, y no se ha contado. «Volver a un estado anterior» permite corregir el estado con motivo.
 
-**F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
+**F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pregunta «¿Qué acordaste con el cliente?»: «Crédito», «Reembolso» o «Ninguno», con «Añadir nota del acuerdo» opcional. Con «Reembolso», la hoja recuerda que la devolución se hace por fuera de la app. «Confirmar cancelación» se activa al elegir, y «Conservar pedido» sale sin cambios. El pedido sale de la agenda y aparece en «Cancelados».
 
 **F-10 Clientas.** En Clientes se busca por nombre o teléfono y se abre a quien ya está. Si no está, la fila «+» con lo buscado (o el «+» junto al título) abre una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta»; «Cancelar» no deja una ficha a medias. Si el teléfono ya está en otra ficha, la hoja dice de quién es y su botón pasa a «Usar esa ficha». Un nombre igual, o un teléfono que sin su «+» es de alguien, avisa y deja guardar. En la ficha, nombre, canal, teléfono y nota se editan en su lugar. El caso usual son 4 toques (pestaña, ficha, teléfono, escribir), el largo 13 y una clienta nueva, 7 hasta cotizar. «Cotizar» lleva a F-01.
 
-**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
+**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece «Elegir archivo CSV» y «Pegar celdas»; en el navegador, también «Elegir archivo del catálogo completo». Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
 
 **F-11b Cotizar desde la ficha del ramo.** «Cotizar este ramo ›» vive junto al nombre y el precio, con «te cuesta». Con cambios dice «Guardar y cotizar ›»: guarda el ramo y abre el editor, que sigue como F-01.
 
 **F-12 Precios y Calcular porcentaje.** El camino es Ajustes › «Precios y descuentos». Ahí un precio se edita, se quita con «Deshacer» o se agrega con «Calcular porcentaje». Todo se guarda con «Guardar precios». «Descartar cambios» no pide confirmar.
 
-**F-13 y F-13b Clave y cuenta.** La primera vez se crea la clave. Después se entra con ella. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». «Tu cuenta» vincula la cuenta y muestra los avisos.
+**F-13 y F-13b Clave y cuenta.** La clave existe solo en el navegador. Ahí, la primera vez se crea con «Crear clave y entrar», y después se entra con «Abrir»; tras cinco minutos sin uso se vuelve a pedir. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». En el teléfono no hay clave: MACA usa el bloqueo del teléfono (huella o PIN) al abrir y tras cinco minutos en segundo plano, con «Desbloquear». Si el teléfono no tiene bloqueo, entra y avisa que conviene configurarlo. Los 3 toques de F-13 son del navegador. «Tu cuenta» vincula la cuenta y muestra los avisos.
 
 **F-14 Fechas especiales.** Desde Ajustes se agrega o edita una fecha y se guarda con «Guardar fecha». El recordatorio abre Precios con la promoción preparada. Cuesta 5 toques: «Agregar fecha especial», nombre, día, mes y «Guardar fecha». «Quitar fecha» borra sin confirmar, y «Restaurar fechas de México» reemplaza las editadas, también sin confirmar.
 
