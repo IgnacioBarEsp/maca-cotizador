@@ -17,7 +17,9 @@ Objetivo: encontrar antes de crear y que ninguna ficha nazca a medias ni repetid
 | El teléfono repetido cambia el único botón a «Usar esa ficha» | Dos fichas con el mismo teléfono nunca son lo que se busca; quitar el otro botón evita el error en vez de avisarlo. |
 | El nombre igual solo avisa | Dos personas pueden llamarse igual. |
 | El repositorio vuelve a comprobar el teléfono al guardar | La dueña puede llegar por sincronización con la hoja abierta. |
-| Lo escrito se conserva por búsqueda | Cerrar por error no pierde trabajo, y el teléfono de una persona nunca aparece en la hoja de otra. |
+| Lo escrito se conserva por búsqueda | Cerrar por error no pierde trabajo, y el teléfono de una persona nunca aparece en la hoja de otra. Sin búsqueda no se sabe de quién es: tras «Cancelar», el «+» del título empieza en blanco. |
+| Teléfono completo = 10 dígitos de México que empiezan con 2 a 9, solos o tras 52, 521, +52 o +521; otro país, con su «+» y de 8 a 15 dígitos | Lo decide `quote/phone.ts` para el buscador, la hoja, la ficha, `saveClient`, WhatsApp y la llamada. La regla internacional es la del diccionario y no cambia. |
+| Una sola ventana para toda la app, `ui/sheet.tsx` | `Modal` se dibuja fuera del árbol que Root oculta. Con MACA bloqueada esa ventana no se monta. Una prueba falla si otro archivo toma `Modal`, `Alert`, `KeyboardAvoidingView` o `createPortal`. |
 | El botón vive fuera del desplazamiento | Con el teclado abierto o el texto al 200 % sigue a la vista. |
 | De otra ficha, solo nombre y un dato | Mínimo de datos personales: reconocerla no pide su teléfono ni su nota. |
 | El campo ocupa los 48 px y la línea es un elemento hermano | El texto no se mueve al pasar de leer a escribir y el objetivo es el campo, no su fila. |
@@ -26,7 +28,8 @@ Objetivo: encontrar antes de crear y que ninguna ficha nazca a medias ni repetid
 
 - Sin «Deshacer» tras guardar: deshacer un alta es quitar una ficha, y eso es 134-C.
 - El aviso del teléfono va pegado a su campo, en dos líneas con el nombre en serif y su dato a la derecha.
-- En iPhone el teclado tapa la página en vez de encogerla; `useKeyboardInset` sube la hoja esa altura.
+- En Safari el teclado tapa la página en vez de encogerla; `useKeyboardInset` sube la hoja esa altura.
+- El «+» del título termina en el margen, como en la maqueta, sin reducir su objetivo de 48 px.
 - El buscador de Clientes cambia el marco negro del navegador por su línea en tinta de 2 px. Solo cambia la web: el selector «¿Para quién es?» y las demás pantallas conservan su marco.
 
 ### Revisión visual
@@ -41,6 +44,22 @@ Objetivo: encontrar antes de crear y que ninguna ficha nazca a medias ni repetid
 
 Reglas que se rompen: ninguna intencional.
 
+## Correcciones de la revisión adversarial
+
+- **M1, bloqueo.** Aplica a «Clienta nueva», el canal, las hojas del pedido, el menú de foto y las confirmaciones. Lo escrito en la hoja vuelve al desbloquear: vive en memoria, nunca en disco, y se olvida al cerrar la hoja o el pedido. Al volver, los apartados plegables regresan cerrados, con su texto, y una fecha a medio escribir vuelve a la última válida. Un guardado que empezó antes del bloqueo sigue y mantiene los botones apagados.
+- **M2, teléfono.** El teléfono de quien recibe un pedido es texto libre: no se normaliza, no identifica a nadie ni arma enlaces, así que no cambia. El Worker y el diccionario conservan su regla para poder leer fichas antiguas. Una ficha con un número incompleto de antes se muestra y se corrige; «Escribir» y «Llamar» quedan apagados. Un número internacional corto guardado por el defecto anterior no se distingue de uno real.
+- **M3, teclado en Android.** `KeyboardRoom` usa `behavior="padding"` también en Android, como indica [Expo](https://docs.expo.dev/guides/keyboard-handling/): de borde a borde la ventana ya no se encoge. Si la ventana sí se encoge, el espacio añadido es cero. Sin dependencias nuevas. **Falta confirmarlo** en un emulador con Android 15 o posterior y en el S21, con «Clienta nueva» y «Anotar pago». La documentación no trata el caso de `Modal`; si ahí no llega el aviso del teclado, la alternativa es `react-native-keyboard-controller`, que es nativa. Las pantallas que no son hojas no cambian y entran en la misma comprobación.
+
+### Preguntas
+
+1. **Homónimas en «¿Para quién es?».** Se acepta en este cambio: es F-01 y sigue igual que en `main`. Mientras tanto, la segunda persona se crea desde Clientes.
+2. **Dos teléfonos sin conexión.** Basta hasta 134-C. Avisar al sincronizar sin poder unir dejaría a la florista con un problema que no puede resolver.
+3. **Borrador y cierre de la app.** Queda en memoria, por delegación. Guardarlo en disco dejaría datos personales de alguien que aún no es clienta; el costo es volver a escribir dos datos. Ignacio puede cambiarlo.
+
+### Hallazgo menor que queda como decisión
+
+El selector «¿Para quién es?» dice «Nombre o teléfono» porque sí busca por teléfono, pero no ofrece crear con uno nuevo: ahí la ficha nace solo con el nombre. Ofrecerlo pide la hoja corta dentro de F-01, que es otro flujo.
+
 ## Risks / Trade-offs
 
 - Dos teléfonos sin conexión pueden crear a la misma persona a la vez; cada uno solo conoce sus fichas. Es el límite que ya existía y lo resuelve 134-C.
@@ -51,18 +70,19 @@ Reglas que se rompen: ninguna intencional.
 
 ## Evidencia local
 
-Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-250-clients-flow`, con `main` (`4d37c89`) integrado y con personas y teléfonos ficticios.
+Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-250-clients-flow`, con `main` ([#249](https://github.com/IgnacioBarEsp/maca-cotizador/issues/249) incluido) integrado y con personas y teléfonos ficticios.
 
 | Validación | Resultado |
 |---|---|
-| Vitest y TypeScript | PASS. App 659 de 659 en 59 archivos, contrato de flujos y de diseño incluidos; Shared 116 de 116. TypeScript sin errores. |
-| Recorrido P-05 en Edge | PASS. `test-clients-flow.mjs`, 12 de 12 pasos a 360 × 800 y a 320 × 640 con el texto al 200 %. Cero errores y avisos de consola. |
+| Vitest y TypeScript | PASS. App 671 de 671 en 60 archivos, contrato de flujos y de diseño incluidos; Shared 116 de 116. TypeScript sin errores. |
+| Recorrido P-05 en Edge | PASS. `test-clients-flow.mjs`, 14 de 14 pasos a 360 × 800 y a 320 × 640 con el texto al 200 %. Cero errores y avisos de consola. |
 | Toques medidos | Usual 4: pestaña, ficha, teléfono y escribir. Largo 13: suma la nota, buscar y abrir a quien ya existe, cotizar y volver. Antes 4 · 15. Una clienta nueva, 7 hasta cotizar. Fichas repetidas: 0. |
 | Altura de los campos al escribir | PASS. Nombre, teléfono y nota: 48 px (antes 41, 23 y 26). El texto no se mueve más de 2 px. |
 | Teclado abierto | PASS. Edge con 300 px menos de página a 360 y 320 px, y la altura visible simulada de Safari. El teclado real del teléfono queda en SKIP para el lote de APK. |
 | Cancelar y teléfono repetido | PASS. Pruebas de componente sobre el repositorio real y recorrido en Edge: cancelar, Escape, teléfono repetido y dueña que llega antes de guardar no crean ninguna ficha. |
-| Otros recorridos en Edge | PASS. `test-client-relationships.mjs` (20 de 20 pasos, con la medida estricta del campo), `test-catalog-flow.mjs`, `test-bouquet-sheet.mjs`, `test-catalog-tabs.mjs` y `test-price-flow.mjs`. |
-| `test-settings-routes.mjs` y `test-quote-editor.mjs` | FAIL ajeno a este cambio: en `main` están desfasados (ruta de una foto movida y textos anteriores). Con la versión de [#249](https://github.com/IgnacioBarEsp/maca-cotizador/issues/249), aún sin fusionar, pasan en esta rama, 17 de 17 y 12 de 12. `test-client-relationships.mjs` parte de esa misma versión. |
-| TalkBack y Android al 200 % | SKIP. Quedan para el lote de APK con el Galaxy S21. |
-| Revisión adversarial | Pendiente, desde un contexto limpio. |
+| Bloqueo con cada ventana abierta | PASS. `test-lock-sheets.mjs`, con «frase» y «bloqueada»: clienta nueva, canal, pago, entrega, cobro en la entrega, cancelación, menú de foto y confirmación. Ninguna se ve, recibe el foco ni escribe; lo escrito vuelve. Sin la protección, la prueba falla. La fase se cambia en la fixture; no se esperaron cinco minutos reales. |
+| Otros recorridos en Edge | PASS. Pedidos: `test-order-detail`, `test-order-conversion`, `test-order-receipt` y `test-payment-recovery`. Clientas y cotización: `test-client-relationships`, `test-list-filters`, `test-quote-editor`, `test-quote-entry` y `test-quote-preview`. Resto: `test-bouquet-sheet`, `test-catalog-flow`, `test-catalog-tabs`, `test-price-flow`, `test-excel-import-recovery`, `test-special-dates` y `test-settings-routes`. |
+| Recorridos que fallaban por pruebas desfasadas | `test-settings-routes`, `test-quote-editor`, `test-quote-entry` y `test-quote-preview` fallaban en la revisión por causas ajenas. Pasan con #249 integrado. |
+| Teclado real en Android, TalkBack y Android al 200 % | SKIP. Quedan para el emulador con Android 15 y el lote de APK con el Galaxy S21. |
+| Revisión adversarial | 0 Blocker, 3 Major, 6 Minor y 3 Question. Corregidos M1 y M2 y 5 Minor; M3 corregido en código, sin confirmar en Android. Falta la segunda lectura. |
 | Rollback | Pendiente de ensayo. El cambio no añade campos guardados. |

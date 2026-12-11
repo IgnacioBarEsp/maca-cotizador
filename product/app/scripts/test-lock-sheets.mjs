@@ -19,7 +19,9 @@ async function ordersToDeliver(project) {
   const path = join(project, 'scripts/fixtures/settings-routes.tsx');
   const fixture = await readFile(path, 'utf8');
   assert(fixture.includes("state: 'confirmado'") && fixture.includes('        const result = await action(deps);'));
+  assert(fixture.includes("browser.lockFixture = () => setPhase('bloqueada');"));
   await writeFile(path, fixture.replace("state: 'confirmado'", "state: 'listo'")
+    .replace("browser.lockFixture = () => setPhase('bloqueada');", "browser.lockFixture = (next = 'bloqueada') => setPhase(next);")
     .replace('        const result = await action(deps);', '        browser.fixtureWrites = Number(browser.fixtureWrites ?? 0) + 1;\n        const result = await action(deps);'));
 }
 

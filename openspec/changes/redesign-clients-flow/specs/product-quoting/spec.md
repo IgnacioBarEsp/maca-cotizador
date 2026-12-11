@@ -10,7 +10,7 @@ The client file SHALL follow the order approved in D12. It shows the large serif
 
 The name, phone, note and channel SHALL show a thin underline and a small ink pencil within the same editing target. Tapping the value or its pencil SHALL edit the name, phone or note in place in the same typography. The channel SHALL open a compact window with the existing channels and an ink check beside the current one. Choosing a channel SHALL save and close the window. Each edit SHALL keep the existing validation, E.164 normalization, duplicate-phone warning and single-field patch against the seen base, including the C-02 warning. Writing SHALL happen in an input at least 48 px high, without moving the text or the rows around it.
 
-In Clientes, the search by name or phone SHALL show who already exists before offering to create. When nobody has that name or that complete phone, a «+» row with the searched text SHALL open the short sheet «Clienta nueva» with that text already in its field; the «+» beside the title SHALL open the same sheet. The sheet SHALL ask only for the name and the optional phone, and its channel SHALL start as WhatsApp. Nothing SHALL be written until «Guardar clienta». «Cancelar», Escape or the system's back SHALL write nothing and SHALL keep what was typed for that same search while the florist stays in Clientes. A repeated phone SHALL replace the only button with «Usar esa ficha». An equal name SHALL only warn and SHALL let her open that file or save. From another client's file the sheet SHALL show only the name and one relationship datum, never her phone or note. With the keyboard open, also with text at 200 %, the field being written or what was just said about it and the only button SHALL stay in view. Creating a client from «¿Para quién es?» SHALL happen in its «+» row without a form screen. Escribir SHALL open WhatsApp and Llamar SHALL open the phone dialer. Each action SHALL leave confirmation of the message or call to the florist in the external app.
+In Clientes, the search by name or phone SHALL show who already exists before offering to create. When nobody has that name or that complete phone, a «+» row with the searched text SHALL open the short sheet «Clienta nueva» with that text already in its field; the «+» beside the title SHALL open the same sheet. The sheet SHALL ask only for the name and the optional phone, and its channel SHALL start as WhatsApp. Nothing SHALL be written until «Guardar clienta». «Cancelar», Escape or the system's back SHALL write nothing and SHALL keep what was typed for that same search while the florist stays in Clientes; from the «+» beside the title with no search, the sheet SHALL start blank after «Cancelar». A phone SHALL be complete when it has ten Mexican digits, alone or after 52, 521, +52 or +521, or when it carries another country's «+» code and 8 to 15 digits; an incomplete phone SHALL NOT be offered, saved, matched to a client or dialled. While the app is locked, no sheet or window SHALL stay over the lock, show data or take input; after unlocking, the sheet SHALL open again with what was written. A repeated phone SHALL replace the only button with «Usar esa ficha». An equal name SHALL only warn and SHALL let her open that file or save. From another client's file the sheet SHALL show only the name and one relationship datum, never her phone or note. With the keyboard open, also with text at 200 %, the field being written or what was just said about it and the only button SHALL stay in view. Creating a client from «¿Para quién es?» SHALL happen in its «+» row without a form screen. Escribir SHALL open WhatsApp and Llamar SHALL open the phone dialer. Each action SHALL leave confirmation of the message or call to the florist in the external app.
 
 «Pedidos» SHALL count only readable, non-practice orders for that client whose state is `entregado`. Cancelled and practice orders SHALL NOT count toward orders, levels or conversion. A linked delivered order that is still pending synchronization SHALL count. The relationship figures SHALL be computed as follows:
 - the quote count and conversion denominator SHALL be the number of the client's quotes with `sentAt`, regardless of their later state;
@@ -156,6 +156,17 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 - **THEN** what she typed is still there
 - **AND WHEN** she opens it from another search
 - **THEN** it starts with that search and never with the previous person's phone.
+
+#### Scenario: An incomplete phone
+- **WHEN** the florist writes a Mexican phone with 8, 9 or 11 digits in the search, in «Clienta nueva» or in a file
+- **THEN** the product does not offer to add it, does not match it to a client and does not save it
+- **AND** the sheet and the file say «Revisa el número o deja el campo vacío.»
+
+#### Scenario: The app locks with a sheet open
+- **WHEN** the app locks with «Clienta nueva», an order sheet, a menu or a confirmation open
+- **THEN** only the lock shows, and no key or touch reaches the sheet
+- **AND WHEN** the app is unlocked
+- **THEN** the sheet opens again with what was written and nothing was saved meanwhile.
 
 #### Scenario: An equal name
 - **WHEN** the florist writes in «Clienta nueva» a name that a fictitious client already has, ignoring case and accents

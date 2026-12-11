@@ -116,7 +116,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [specialDates, setSpecialDates] = useState<SpecialDatesState>(() => new URL(location.href).searchParams.has('sin-fechas')
     ? { ...DEFAULT_SPECIAL_DATES_STATE, dates: [] } : DEFAULT_SPECIAL_DATES_STATE);
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
-  browser.lockFixture = (next = 'bloqueada') => setPhase(next);
+  browser.lockFixture = () => setPhase('bloqueada');
   browser.changeScopeFixture = () => setDataScope('taller-ficticio-B');
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
   browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
