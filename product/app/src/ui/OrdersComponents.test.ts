@@ -461,6 +461,30 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(card).toContain('Ramo ficticio');
   });
 
+  it('P-15 A′: la tarjeta del comprobante, que es también el PNG, suma Ramo y Envío antes del Total', () => {
+    const markup = renderToStaticMarkup(createElement(OrderReceiptScreen, { api, order, onBack() {} }));
+    const card = markup.slice(markup.indexOf('Ramo ficticio de envío'));
+    const ramo = card.indexOf('Ramo\u00a0·\u00a0$8.00');
+    const envio = card.indexOf('Envío\u00a0·\u00a0$2.00');
+    const total = card.indexOf('$10.00');
+    expect(ramo).toBeGreaterThan(-1);
+    expect(envio).toBeGreaterThan(ramo);
+    expect(total).toBeGreaterThan(envio);
+    expect(card).toContain('Saldo · $6.00');
+
+    const pickup = renderToStaticMarkup(createElement(OrderReceiptScreen, {
+      api, order: { ...order, modality: 'recoleccion', itemsCents: 1000, shippingCents: 0 }, onBack() {},
+    }));
+    const free = renderToStaticMarkup(createElement(OrderReceiptScreen, {
+      api, order: { ...order, itemsCents: 1000, shippingCents: 0 }, onBack() {},
+    }));
+    for (const plain of [pickup, free]) {
+      expect(plain).not.toContain('Ramo\u00a0·');
+      expect(plain).not.toContain('Envío\u00a0·\u00a0$');
+      expect(plain).toContain('$10.00');
+    }
+  });
+
   it('muestra «Pago ya anotado» con importe y fecha canónicos, y protege cuando el pedido aún no descarga (#178)', () => {
     const failedApi = {
       ...api,
