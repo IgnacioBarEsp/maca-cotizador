@@ -8,7 +8,7 @@
 
 ## 2. Evidencia
 
-- [ ] 2.1 TypeScript, Vitest y las pruebas de node de la app; OpenSpec estricto ([E-071](../../../docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md)).
+- [x] 2.1 TypeScript, Vitest y las pruebas de node de la app; OpenSpec estricto ([E-071](../../../docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md)).
 - [ ] 2.2 Crítica externa de Codex sobre esta versión (orquestador).
 - [ ] 2.3 Capturas de Edge a 360 × 800, 320 × 560 y 200 % con datos ficticios.
 - [ ] 2.4 Revisión adversarial de código y diseño desde un contexto limpio.

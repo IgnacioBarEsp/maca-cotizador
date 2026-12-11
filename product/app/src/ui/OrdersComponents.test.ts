@@ -462,7 +462,8 @@ describe('Pedidos en el árbol renderizado', () => {
   });
 
   it('P-15 A′: la tarjeta del comprobante, que es también el PNG, suma Ramo y Envío antes del Total', () => {
-    const markup = renderToStaticMarkup(createElement(OrderReceiptScreen, { api, order, onBack() {} }));
+    const api15 = { ...api, quoteData: { ...api.quoteData, quotes: [] } } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: api15, order, onBack() {} }));
     const card = markup.slice(markup.indexOf('Ramo ficticio de envío'));
     const ramo = card.indexOf('Ramo\u00a0·\u00a0$8.00');
     const envio = card.indexOf('Envío\u00a0·\u00a0$2.00');
@@ -473,10 +474,10 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(card).toContain('Saldo · $6.00');
 
     const pickup = renderToStaticMarkup(createElement(OrderReceiptScreen, {
-      api, order: { ...order, modality: 'recoleccion', itemsCents: 1000, shippingCents: 0 }, onBack() {},
+      api: api15, order: { ...order, modality: 'recoleccion', itemsCents: 1000, shippingCents: 0 }, onBack() {},
     }));
     const free = renderToStaticMarkup(createElement(OrderReceiptScreen, {
-      api, order: { ...order, itemsCents: 1000, shippingCents: 0 }, onBack() {},
+      api: api15, order: { ...order, itemsCents: 1000, shippingCents: 0 }, onBack() {},
     }));
     for (const plain of [pickup, free]) {
       expect(plain).not.toContain('Ramo\u00a0·');
