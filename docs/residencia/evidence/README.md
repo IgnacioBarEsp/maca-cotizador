@@ -58,5 +58,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-049 — Publicación de la landing](E-049-landing-publicada.md) — #230: despliegue, Range de audio, Lighthouse y pendientes de verificación.
 - [E-050 — Apartar y Venta en tienda P-02 A](E-050-reserve-and-store-sale-p02-archive.md) — #238: fecha obligatoria, venta en una acción, recuperación de la venta interrumpida, revisiones adversariales y Minor aceptados.
 - [E-051 — Precio P-03 A](E-051-price-flow-p03-archive.md) — #241: precios de la regla a la vista, «Quitar» en la línea con «Deshacer» en su lugar, precio elegido que sigue a la receta, revisión adversarial y Minor aceptados.
+- [E-052 — Revisión adversarial del cierre de la tesis](E-052-thesis-closing-sections-review.md) — #243: 0 Blockers y 0 Majors tras corregir 2 Majors y 8 Minors; Q2 y las marcas pendientes quedan para Ignacio y la medición.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

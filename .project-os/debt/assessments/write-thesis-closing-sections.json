@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "write-thesis-closing-sections",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación (#243): capítulo VI al corte del 10 de diciembre, conclusión general, Anexos B a E, resumen, introducción y leyendas de tabla de anexo en el exportador. La revisión adversarial T03 (E-052) queda con 0 Blockers y 0 Majors tras las correcciones de c528850. Las 16 marcas «[pendiente de medición: …]» esperan la medición con MACA (#66) y las 3 «[pendiente: …]» (agradecimientos y Anexos B y C) las escribe Ignacio: quedan fuera de alcance como no objetivo explícito, no son deuda técnica. Q2 (rubro 18 como Anexo D) espera la confirmación del asesor interno."
+}

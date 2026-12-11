@@ -20,7 +20,10 @@ Cada tarea se marca solo cuando su evidencia existe.
 
 - [x] Exportar el F7 borrador con la portada privada. Evidencia: `dist/tesis.pdf` de 163 páginas tras la revisión T03; índice con las Tablas 6.4 a 6.6 y E.1 y los Anexos A a E; copia privada del F7 en la carpeta privada de entrega, regenerada tras la revisión T03.
 - [x] Ejecutar `npm run openspec:validate` y los comprobadores de documentación. Evidencia: 19 passed y 0 failed; `residency:state:check` sin FAIL; `project-os:check` PASS; 118 enlaces relativos y 0 rotos (10 dic 2026).
-- [ ] Revisión adversarial independiente sin Blockers ni Majors abiertos.
-- [ ] Llenar las marcas con la medición (#66) o retirarlas antes de la entrega en Classroom.
+- [x] Revisión adversarial independiente sin Blockers ni Majors abiertos. Evidencia: [E-052](../../../../docs/residencia/evidence/E-052-thesis-closing-sections-review.md); 2 Majors y 8 Minors corregidos en `c528850`, Q2 queda para Ignacio.
+
+## Fuera de alcance
+
+- Llenar las 16 marcas «[pendiente de medición: …]» y las 3 «[pendiente: …]» (agradecimientos y Anexos B y C) no forma parte de este change: las primeras esperan la medición con MACA (#66) y las segundas las escribe Ignacio. Deben llenarse o retirarse antes de la entrega en Classroom.
 
 El PR, la CI, la fusión y el cierre de #243 se registran en el issue después del archivo.

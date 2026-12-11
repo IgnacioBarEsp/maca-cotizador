@@ -36,9 +36,9 @@
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Las 16 marcas «[pendiente de medición: …]» y las 3 «[pendiente: …]» son intencionales en el borrador (D2); la pasada de neutralidad final se hace cuando se llenen, junto con la revisión adversarial.",
+      "status": "passed",
+      "evidence": "Pasada propia del 10 de diciembre de 2026 sobre c528850 y el PDF exportado: ninguna «(por revisar)», sin notas al autor ni al asesor, personas de MACA por su rol y sin datos privados en el diff. Quedan 16 «[pendiente de medición: …]» y 3 «[pendiente: …]» intencionales (D2), fuera de alcance de este change y declaradas en tasks.md.",
+      "justification": null,
       "profileCondition": null
     }
   ],
@@ -54,9 +54,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Pendiente: revisión independiente en contexto limpio antes del archivo.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-052-thesis-closing-sections-review.md",
+      "justification": "Revisión T03 independiente en contexto limpio: 0 Blockers, 2 Majors, 8 Minors y 2 preguntas; Majors, Minors y Q1 corregidos en c528850. Quedan 0 Blockers y 0 Majors; Q2 pendiente de Ignacio.",
       "profileCondition": null
     },
     {
@@ -85,14 +85,14 @@
     }
   ],
   "rollback": {
-    "strategy": "Revertir el commit del change; solo hay documentación y una expresión del exportador de la tesis.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Se verifica al archivar."
+    "strategy": "Revertir el PR del change; solo hay texto de la tesis y una expresión del exportador.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura el capítulo VI, las conclusiones, los anexos, el resumen, la introducción, el glosario, el índice de la tesis, la historia, la guía 04 y el exportador a su texto previo; la portada y el PDF privados no están en Git y no se ven afectados.",
+    "justification": "Change de documentación."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-052-thesis-closing-sections-review.md",
     "blockers": 0,
     "majors": 0
   },
