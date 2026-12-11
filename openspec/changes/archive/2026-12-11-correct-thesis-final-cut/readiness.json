@@ -9,7 +9,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate: 19 passed y 0 failed, con correct-thesis-final-cut en modo estricto (11 dic 2026, sobre 715a1b0).",
+      "evidence": "npm run openspec:validate: 19 passed y 0 failed, con correct-thesis-final-cut en modo estricto (11 dic 2026, sobre 2bcd34c).",
       "justification": null,
       "profileCondition": null
     },
@@ -23,7 +23,7 @@
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "Comprobador Markdown de solo lectura sobre los 21 archivos Markdown cambiados o nuevos: 248 enlaces relativos y anclas, 0 rotos (11 dic 2026).",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 24 archivos Markdown cambiados o nuevos: 307 enlaces relativos y anclas, 0 rotos (11 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
@@ -36,9 +36,9 @@
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Las 19 marcas «[pendiente…]» son intencionales en el borrador; la pasada final se hace cuando se llenen, junto con la revisión adversarial.",
+      "status": "passed",
+      "evidence": "Pasada propia del 11 de diciembre de 2026 sobre 2bcd34c y el PDF exportado: ninguna «(por revisar)», sin notas al autor ni al asesor, personas de MACA por su rol y sin datos privados en el diff. Quedan 19 marcas «[pendiente…]» intencionales, fuera de alcance y declaradas en tasks.md.",
+      "justification": null,
       "profileCondition": null
     }
   ],
@@ -54,9 +54,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Pendiente: revisión independiente en contexto limpio antes del archivo.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-061-thesis-final-cut-review.md",
+      "justification": "Dos revisiones en contexto limpio: corte adversarial (13 Majors corregidos) y revisión independiente de 55a0a8e (0 Blockers nuevos, 2 Majors y 9 Minors, corregidos en 7e351c7 y 2bcd34c). Quedan 0 Majors; las 19 marcas pendientes son un no objetivo del change.",
       "profileCondition": null
     },
     {
@@ -85,14 +85,14 @@
     }
   ],
   "rollback": {
-    "strategy": "Revertir el commit del change; solo hay documentación y el exportador de la tesis.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Se verifica al archivar."
+    "strategy": "Revertir el PR del change; solo hay documentación y el exportador de la tesis.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura la tesis, su exportador, la historia, el índice de evidencias y la guía 04 a su texto previo; la portada y el PDF privados no están en Git y no se ven afectados.",
+    "justification": "Change de documentación."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-061-thesis-final-cut-review.md",
     "blockers": 0,
     "majors": 0
   },

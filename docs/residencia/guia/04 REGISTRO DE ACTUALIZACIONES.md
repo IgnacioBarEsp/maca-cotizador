@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 11 de diciembre de 2026: la tesis deja de contradecirse
 
-- **Corte adversarial (#258).** El objetivo 6 queda «Parcial», porque faltan los avisos de las demás reglas de compra y la agenda de la semana. El [capítulo V](../tesis/capitulo-5-desarrollo.md) coincide con el VI en respaldo y retención, y suma los rediseños del 10 de diciembre y el sitio público. Las [conclusiones](../tesis/conclusiones.md) responden las preguntas de investigación. Siguen las 19 marcas de lo que falta medir o entregar.
+- **Corte adversarial (#258).** El objetivo 6 queda «Parcial», porque faltan los avisos de las demás reglas de compra y la agenda de la semana. El [capítulo V](../tesis/capitulo-5-desarrollo.md) coincide con el VI en respaldo y retención, y suma los rediseños del 10 de diciembre y el sitio público. El objetivo 7 también queda «Parcial»: faltan dos recorridos manuales sin conexión y entre equipos. Las [conclusiones](../tesis/conclusiones.md) responden las preguntas de investigación. Siguen las 19 marcas de lo que falta medir o entregar. Las dos revisiones están en [E-061](../evidence/E-061-thesis-final-cut-review.md).
 
 ## 10 de diciembre de 2026: Clientas, rediseñada por su flujo
 

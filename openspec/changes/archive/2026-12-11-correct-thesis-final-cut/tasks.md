@@ -19,6 +19,10 @@ Cada tarea se marca solo cuando su evidencia existe.
 
 - [x] Exportar el F7 borrador y revisarlo página por página. Evidencia: `dist/tesis.pdf`, 165 páginas; 19 marcas «[pendiente…]» intactas.
 - [x] Ejecutar las comprobaciones de documentación. Evidencia: `readiness.json`.
-- [ ] Revisión adversarial independiente sin Blockers ni Majors abiertos.
+- [x] Revisión adversarial independiente sin Blockers ni Majors abiertos en el change. Evidencia: [E-061](../../../../docs/residencia/evidence/E-061-thesis-final-cut-review.md); 2 Majors y 9 Minors corregidos en `7e351c7` y `2bcd34c`.
+
+## Fuera de alcance
+
+- Llenar las 19 marcas «[pendiente…]» no forma parte de este change: esperan la medición con MACA (#66), a Ignacio y a MACA. Deben llenarse o retirarse antes de la entrega en Classroom.
 
 El PR, la CI, la fusión y el cierre de #258 se registran en el issue después del archivo.
