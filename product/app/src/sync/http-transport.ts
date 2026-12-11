@@ -20,14 +20,15 @@ export class HttpTransport implements Transport, ImageTransport {
     return this.call(`/api/v1/pull?${query}`, { method: 'GET' });
   }
 
-  /** Uploads one photo: 'ok' when stored, 'retry' when offline or the server failed, 'rejected' when refused. */
-  async putImage(key: string, type: string, bytes: Uint8Array): Promise<'ok' | 'retry' | 'rejected'> {
+  /** Uploads one photo: 'ok' stored, 'retry' offline or server failure, 'limited' the server asks to wait, 'rejected' refused. */
+  async putImage(key: string, type: string, bytes: Uint8Array): Promise<'ok' | 'retry' | 'rejected' | 'limited'> {
     const credential = this.credential();
     if (!credential) return 'retry';
     try {
       const response = await this.raw(`/api/v1/images/${key}`, { method: 'PUT', body: bytes as unknown as BodyInit, headers: { authorization: `Device ${credential}`, 'content-type': type } }, 30_000);
       if (response.ok) return 'ok';
-      return response.status >= 500 || response.status === 401 || response.status === 429 ? 'retry' : 'rejected';
+      if (response.status === 429) return 'limited';
+      return response.status >= 500 || response.status === 401 ? 'retry' : 'rejected';
     } catch {
       return 'retry';
     }
