@@ -39,21 +39,21 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Separa PASS, WARN y SKIP; app, shared, despliegue y S21 quedan en SKIP. Solo datos ficticios; la revisión de otro asiento queda pendiente.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Separa PASS, WARN y SKIP; app, despliegue y S21 quedan en SKIP; shared se probó en la tercera revisión. Solo datos ficticios.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 179 de 179.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 184 de 184.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha ilegible que no vence, registro sin hora de llegada, Worker revertido sin entrada (cuenta desde change_log), falla de KV que queda pendiente y escritura abortada que no borra la foto.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha que no existe rechazada al escribirla y la guardada antes que vence una vez, registro sin hora de llegada, Worker revertido sin entrada (cuenta desde change_log), anonimizar sin mover la hora, falla de KV que queda pendiente y escritura abortada que no borra la foto.",
       "justification": null,
       "profileCondition": null
     },
@@ -114,7 +114,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/retention-server-receipt-time/proposal.md",
-      "justification": "Backend (sync.ts, retention.ts), datos (columna received) y documentación; sin cambios en app, protocolo ni dependencias.",
+      "justification": "Backend (sync.ts, retention.ts), validación compartida (dictionary.ts), datos (columna received) y documentación; sin cambios en app, protocolo ni dependencias.",
       "profileCondition": null
     },
     {
@@ -186,7 +186,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/retention-server-receipt-time/design.md",
-      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido. Orquestador, otro asiento, sobre dab4bc6: 0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación.",
+      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido. Orquestador, otro asiento, sobre dab4bc6: 0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación. Claude (nube) sobre 5faeb26: 0 Blocker, 1 Major y 2 Minor, corregidos con prueba y mutación.",
       "profileCondition": null
     }
   ],

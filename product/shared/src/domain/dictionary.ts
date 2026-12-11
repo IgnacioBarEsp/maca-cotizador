@@ -123,6 +123,28 @@ const auditInstant: Check = (value, fields) =>
 
 const id: Check = (value) => (typeof value === 'string' && ID.test(value) ? null : 'id');
 
+/**
+ * An instant that exists on the calendar and the clock (#268). `instant` only checks the shape, so a stored record
+ * whose date has hour 25 or 31 February stays readable; a device may no longer write one (newImpossibleInstant).
+ */
+export function isRealInstant(value: unknown): boolean {
+  return typeof value === 'string' && auditInstant(value, {}) === null;
+}
+
+/**
+ * The first top-level field that a create or an update writes with an instant that does not exist (hour 25, minute 61,
+ * month 13, 31 February), as `bad_fields:<field>:instante`. A value the record already had is not checked again, so a
+ * phone that edits an old record with such a date keeps syncing (#268).
+ */
+export function newImpossibleInstant(before: Fields | null, fields: Fields): string | null {
+  for (const [field, value] of Object.entries(fields)) {
+    if (typeof value === 'string' && ISO_INSTANT.test(value) && !isRealInstant(value) && (before?.[field] ?? null) !== value) {
+      return `bad_fields:${field}:instante`;
+    }
+  }
+  return null;
+}
+
 /** E.164 syntax. Keep historic Mexican mobile numbers readable while new input uses the current prefix. */
 const phone: Check = (value) =>
   typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value) ? null : 'telefono';

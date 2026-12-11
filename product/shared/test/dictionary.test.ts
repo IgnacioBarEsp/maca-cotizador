@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedImmutableField, kindAllowed, LIST_MAX_ITEMS, validateRecord } from '../src/domain/dictionary';
+import { changedImmutableField, isRealInstant, kindAllowed, LIST_MAX_ITEMS, newImpossibleInstant, validateRecord } from '../src/domain/dictionary';
 import { SEED_SETTINGS } from '../src/domain/seed';
 import type { Fields } from '../src/protocol/types';
 
@@ -86,5 +86,23 @@ describe('diccionario de datos (D-044)', () => {
     expect(kindAllowed('setting', 'create')).toBe(false);
     expect(kindAllowed('material', 'delete')).toBe(true);
     expect(kindAllowed('model', 'append')).toBe(false);
+  });
+});
+
+describe('instantes que no existen (#268)', () => {
+  it('isRealInstant rechaza horas, minutos, segundos, meses y días que no existen', () => {
+    expect(isRealInstant('2026-12-11T08:00:00.123Z')).toBe(true);
+    expect(isRealInstant('2028-02-29T23:59:59Z')).toBe(true);
+    for (const value of ['2026-12-11T25:00:00Z', '2026-12-11T24:00:00Z', '2026-12-11T10:61:00Z', '2026-12-11T10:00:60Z',
+      '2026-13-01T10:00:00Z', '2026-02-31T10:00:00Z', '2026-02-29T10:00:00Z', '2026-12-00T10:00:00Z']) {
+      expect(isRealInstant(value), value).toBe(false);
+    }
+  });
+
+  it('newImpossibleInstant revisa solo lo que se escribe nuevo, así que un registro viejo con esa fecha se sigue editando', () => {
+    expect(newImpossibleInstant(null, { createdAt: '2026-02-31T10:00:00Z', name: 'Clienta ficticia' })).toBe('bad_fields:createdAt:instante');
+    expect(newImpossibleInstant({ sentAt: '2026-12-01T10:00:00Z' }, { sentAt: '2026-12-11T25:00:00Z' })).toBe('bad_fields:sentAt:instante');
+    expect(newImpossibleInstant({ sentAt: '2026-12-11T25:00:00Z' }, { sentAt: '2026-12-11T25:00:00Z', notes: 'x' })).toBeNull();
+    expect(newImpossibleInstant(null, { createdAt: '2026-12-11T08:00:00Z', validUntil: '2026-12-18' })).toBeNull();
   });
 });

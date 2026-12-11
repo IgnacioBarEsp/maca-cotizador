@@ -48,9 +48,9 @@ async function send(
 }
 
 /** A row written before this change: no server receipt instants, exactly as D1 holds today's data. */
-async function legacy(entity: string, entityId: string, fields: Fields): Promise<void> {
+async function legacy(entity: string, entityId: string, fields: Fields, loggedAt = new Date().toISOString()): Promise<void> {
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES (?, ?, 'create', 'prueba', ?)").bind(entity, entityId, new Date().toISOString()),
+    env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES (?, ?, 'create', 'prueba', ?)").bind(entity, entityId, loggedAt),
     env.DB.prepare(
       "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES (?, ?, 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
     ).bind(entity, entityId, JSON.stringify(fields)),
@@ -414,15 +414,122 @@ describe('retención con la hora del servidor (#268)', () => {
     expect(await receivedOf('order', 'p-268-reversa')).toEqual({ createdAt: stale?.createdAt ?? null, deliveredAt: written });
   });
 
-  it('una fecha ilegible del teléfono no se vence, como antes de #268', async () => {
+  it('una fecha ilegible guardada antes de la validación cuenta desde la hora del servidor y se vence una vez', async () => {
     const device = await newClient();
     const now = Date.now();
-    await legacy('client', 'cl-268-ilegible', client(device, 'fecha-ilegible'));
+    // An entry with the server's instant: the phone's date cannot be read, so the period runs from that instant.
+    await legacy('client', 'cl-268-ilegible', client(device, '2026-12-11T25:00:00Z'));
     await env.DB.prepare("UPDATE records SET received = ? WHERE entity = 'client' AND id = 'cl-268-ilegible'")
-      .bind(JSON.stringify({ createdAt: { v: 'fecha-ilegible', at: ago(800, now) } })).run();
+      .bind(JSON.stringify({ createdAt: { v: '2026-12-11T25:00:00Z', at: ago(800, now) } })).run();
+    // Without an entry, from before 0004: it counts from its last write, 800 days ago or today.
+    await legacy('client', 'cl-268-ilegible-vieja', client(device, '2026-13-01T10:00:00Z'), ago(800, now));
+    await legacy('client', 'cl-268-ilegible-nueva', client(device, '2026-13-01T10:00:00Z'), new Date(now).toISOString());
 
     await runRetention(env, step);
 
-    expect(await fieldsOf('client', 'cl-268-ilegible')).not.toHaveProperty('anonymizedAt');
+    expect(await fieldsOf('client', 'cl-268-ilegible')).toMatchObject({ anonymizedAt: expect.any(String), createdAt: '2026-12-11T25:00:00Z' });
+    expect(await fieldsOf('client', 'cl-268-ilegible-vieja')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await fieldsOf('client', 'cl-268-ilegible-nueva')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+  });
+
+  it('una fecha ilegible de antes no traba la sincronización: editar otro campo se aplica y fija la hora una sola vez', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-ilegible-edita', client(device, '2026-12-11T25:00:00Z'), ago(10, now));
+    expect((await send(device, 'client', 'cl-268-ilegible-edita', 'update', { channel: 'instagram' }, now, 1))?.status).toBe('applied');
+    // The date had no time: it keeps the one of its last write, not the time of this edit.
+    expect(await receivedOf('client', 'cl-268-ilegible-edita')).toEqual({ createdAt: ago(10, now) });
+    expect((await send(device, 'client', 'cl-268-ilegible-edita', 'update', { channel: 'whatsapp' }, now + HOUR, 2))?.status).toBe('applied');
+    expect(await receivedOf('client', 'cl-268-ilegible-edita')).toEqual({ createdAt: ago(10, now) });
+  });
+
+  it('una fecha que no existe ya no entra: el alta, la edición y el pago la rechazan', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    expect(await send(device, 'client', 'cl-268-31feb', 'create', client(device, '2026-02-31T10:00:00Z'), now))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:createdAt:instante' });
+    expect(await send(device, 'client', 'cl-268-hora25', 'create', client(device, '2026-12-10T25:00:00Z'), now))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:createdAt:instante' });
+    const draft = quoteFields(device, 1000, { createdAt: new Date(now - DAY).toISOString() });
+    expect((await send(device, 'quote', 'q-268-minuto61', 'create', draft, now))?.status).toBe('applied');
+    expect(await send(device, 'quote', 'q-268-minuto61', 'update', { status: 'cancelada', closedAt: '2026-12-10T10:61:00Z' }, now, 1))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:closedAt:instante' });
+    expect(await send(device, 'payment', 'pg-268-mes13', 'append', paymentFields(device, 'p-268-no-existe', 100, { createdAt: '2026-13-01T10:00:00Z' }), now))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:createdAt:instante' });
+  });
+
+  it('anonimizar no es actividad: un pedido de antes de 0004 no deja ocupada a su clienta vencida, y otra corrida no mueve nada', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-vieja-pedido', client(device, ago(800, now)));
+    await legacy('order', 'p-268-viejo', { ...onTheWay(device.link.uid, ago(800, now)), clientId: 'cl-268-vieja-pedido', ...delivery(device, ago(800, now), ago(800, now)) });
+    await legacy('client', 'cl-268-vieja-borrador', client(device, ago(800, now)));
+    await legacy('quote', 'q-268-viejo', quoteFields(device, 1000, { createdAt: ago(800, now), clientId: 'cl-268-vieja-borrador', imageKeys: JSON.stringify([imageKey()]) }));
+
+    await runRetention(env, step);
+
+    // The order and the draft go, and so do their clients, on the same run, as before #268.
+    expect(await fieldsOf('order', 'p-268-viejo')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await fieldsOf('quote', 'q-268-viejo')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await fieldsOf('client', 'cl-268-vieja-pedido')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await fieldsOf('client', 'cl-268-vieja-borrador')).toMatchObject({ anonymizedAt: expect.any(String) });
+    // Their dates keep today's rule, without an instant, so the cleanup time never counts.
+    expect(await receivedOf('order', 'p-268-viejo')).toEqual({ createdAt: null, deliveredAt: null });
+    const rows = async () => (await env.DB.prepare("SELECT id, received, revision, seq FROM records WHERE id IN ('p-268-viejo', 'q-268-viejo', 'cl-268-vieja-pedido') ORDER BY id").all()).results;
+    const first = await rows();
+
+    await runRetention(env, step);
+
+    expect(await rows()).toEqual(first);
+  });
+
+  it('anonimizar no es actividad: lo de un Worker revertido conserva la hora de su escritura y la clienta vencida se borra a tiempo', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-revertida-vencida', client(device, ago(800, now)));
+    await legacy('client', 'cl-268-revertida-viva', client(device, ago(800, now)));
+    // Written by the old code after 0004: no received entry, logged when it was written.
+    const oldCode = async (orderId: string, clientId: string, days: number) => env.DB.batch([
+      env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES ('order', ?, 'create', 'D0', ?)").bind(orderId, ago(days, now)),
+      env.DB.prepare(
+        "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES ('order', ?, 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
+      ).bind(orderId, JSON.stringify({ ...onTheWay(device.link.uid, ago(days, now)), clientId, ...delivery(device, ago(days, now), ago(days, now)) })),
+    ]);
+    await oldCode('p-268-revertido-vencido', 'cl-268-revertida-vencida', 760);
+    await oldCode('p-268-revertido-vivo', 'cl-268-revertida-viva', 60);
+
+    await runRetention(env, step);
+
+    expect(await fieldsOf('order', 'p-268-revertido-vencido')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await fieldsOf('order', 'p-268-revertido-vivo')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await fieldsOf('client', 'cl-268-revertida-vencida')).toMatchObject({ anonymizedAt: expect.any(String) });
+    // The order delivered 60 days ago still keeps its client, from that write and not from the cleanup.
+    expect(await fieldsOf('client', 'cl-268-revertida-viva')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+    expect(await receivedOf('order', 'p-268-revertido-vivo')).toEqual({ createdAt: ago(60, now), deliveredAt: ago(60, now) });
+    const first = await receivedOf('order', 'p-268-revertido-vivo');
+
+    await runRetention(env, step);
+
+    expect(await receivedOf('order', 'p-268-revertido-vivo')).toEqual(first);
+    expect(await fieldsOf('client', 'cl-268-revertida-viva')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+  });
+
+  it('sin una hora confiable de un Worker revertido, el plazo cuenta una sola vez desde la primera escritura del código nuevo', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES ('client', 'cl-268-sin-hora', 'create', 'D0', 'hora-rota')"),
+      env.DB.prepare(
+        "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES ('client', 'cl-268-sin-hora', 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
+      ).bind(JSON.stringify(client(device, ago(800, now)))),
+    ]);
+
+    await runRetention(env, step);
+    expect(await fieldsOf('client', 'cl-268-sin-hora')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+
+    expect((await send(device, 'client', 'cl-268-sin-hora', 'update', { channel: 'instagram' }, now, 1))?.status).toBe('applied');
+    expect(await receivedOf('client', 'cl-268-sin-hora')).toEqual({ createdAt: new Date(now).toISOString() });
+    expect((await send(device, 'client', 'cl-268-sin-hora', 'update', { channel: 'whatsapp' }, now + DAY, 2))?.status).toBe('applied');
+    expect(await receivedOf('client', 'cl-268-sin-hora')).toEqual({ createdAt: new Date(now).toISOString() });
   });
 });

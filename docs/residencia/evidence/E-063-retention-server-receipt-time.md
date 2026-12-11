@@ -62,7 +62,32 @@ Otro asiento, en otro contexto: 0 Blocker, 4 Major y 2 Minor, más un paso de la
 | Major: la foto de una cotización viva se borraba de KV antes de saber si la escritura se aplicaba | Corregido: se anonimiza primero; las llaves entran en el mismo lote a una lista pendiente en `meta` y se borran de KV después. Si KV falla, quedan pendientes y la siguiente corrida las borra (D9). | Borrar antes de anonimizar; sacar de la lista una llave cuyo borrado falló. |
 | Major: tras una reversa y una vuelta a publicar, lo que entró con el código viejo quedaba sin hora o con una vieja y podía borrarse ese día | Corregido: `received` guarda también la fecha a la que pertenece cada hora; sin entrada válida, un registro escrito después de 0004 cuenta desde su escritura en `change_log`, y si esa hora no se lee no se borra (D7). Se corrigió la garantía del plan de migración. | Ignorar `change_log`. |
 | Minor: reaplicar los borrados de un respaldo dejaba `received` | Corregido en `backup-format.ts`; `backup.test.ts` lo comprueba tras restaurar y tras Time Travel. | — |
-| Minor: una fecha ilegible empezaba a vencer | Corregido: `MAX(teléfono, COALESCE(servidor, teléfono))` da nulo y el registro no vence, como antes (D3). | Volver a la fórmula anterior. |
+| Minor: una fecha ilegible empezaba a vencer | Corregido en ese momento: el registro no vencía, como antes. La tercera revisión lo cambió a pedido de Orquestador (ver abajo). | Volver a la fórmula anterior. |
 | Guía 06: un Time Travel a un instante anterior a 0004 deja la base sin la columna | Corregido: la guía aplica las migraciones antes del SQL posterior y de abrir la app. | — |
 
 Una página de la retención sigue dentro de las 50 consultas de Workers Free (45 en el peor caso); la prueba de presupuesto de `retention.test.ts` pasa.
+
+### Tercera revisión: Claude (nube) sobre `5faeb26`
+
+Contexto limpio, solo lectura: 0 Blocker, 1 Major, 2 Minor y un comentario repetido. Orquestador pidió corregirlos en la misma rama.
+
+| Hallazgo | Cierre | Mutación que la prueba detecta |
+|---|---|---|
+| Major: la retención anonimizaba con un `seq` nuevo sin escribir `received`; un pedido o cotización de antes de 0004 o de un Worker revertido pasaba a contar desde la limpieza y dejaba ocupada a su clienta vencida otros 24 meses | Corregido: el mismo `UPDATE` escribe `received` con la hora que ya tenía cada fecha; anonimizar no es actividad (D10). Sin hora confiable cuenta una sola vez desde esa escritura y otra corrida no la mueve. | Anonimizar sin escribir `received` (2 pruebas fallan); fijar siempre la hora actual (2 fallan). |
+| Minor: una fecha con forma válida pero que no existe (hora 25, minuto 61, 31 de febrero) entraba y no vencía nunca | Corregido: el servidor rechaza esas fechas al darlas de alta, editarlas, vender en tienda o pagar, solo si son nuevas, así que un registro viejo se sigue sincronizando; lo ya guardado cuenta desde la hora del servidor o desde la última escritura del registro (D3, D11). | Quitar el respaldo de la última escritura en `since` (1 falla); no validar el alta (1 falla). |
+| Minor: faltaba la prueba de una clienta vencida con pedidos sin `received` | Corregido: pedido de antes de 0004, pedido de un Worker revertido, dos corridas seguidas y el caso sin hora confiable. | — |
+| Comentario repetido sobre `clientGroupsSql` | Quitado. | — |
+
+Orquestador había pedido en la segunda revisión que una fecha ilegible no venciera; ahora pidió lo contrario y se siguió el pedido más reciente.
+
+| Comprobación (tercera revisión) | Veredicto | Evidencia observada |
+|---|---|---|
+| Servidor | PASS | `tsc --noEmit` sin errores; Vitest 19 archivos, 184 pruebas (179 más 5); `respaldo.test.mjs` 7 de 7. |
+| Shared | PASS | `tsc --noEmit` sin errores; Vitest 12 archivos, 118 pruebas, con 2 nuevas de fechas que no existen. |
+| App | SKIP | No usa las funciones nuevas; `validateRecord` no cambió. |
+| Mutaciones | PASS | 4 de 4 detectadas. |
+| `openspec:validate` y `project-os:check` | PASS | 19 de 19; salida 0, incluido `debt:check`. |
+| `sdd:ready:archive -- --change retention-server-receipt-time --run-local` | PASS | 17 de 17. |
+| Aviso de workerd «code had hung» | WARN, clasificado | El mismo de [E-054](E-054-security-hardening.md), sin fallar pruebas. |
+
+Queda abierto: un registro de un Worker revertido cuya hora en `change_log` no se lee sigue sin vencer hasta que el código nuevo lo escriba una vez.

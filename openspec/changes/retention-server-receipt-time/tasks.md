@@ -26,4 +26,11 @@
 - [x] 4.6 Guía 06: tras un Time Travel anterior a 0004, aplicar las migraciones antes del SQL posterior y de abrir la app.
 - [x] 4.7 Una prueba por hallazgo y una mutación que la hace fallar; suite completa, `tsc`, gates y E-063 actualizados.
 
+## 5. Revisión de Claude (nube) sobre `5faeb26` (0 Blocker, 1 Major, 2 Minor)
+
+- [x] 5.1 La retención escribe `received` en el mismo `UPDATE` que anonimiza, con la hora que ya tenía cada fecha; anonimizar no reinicia la actividad de la clienta (D10).
+- [x] 5.2 Pruebas: clienta vencida con un pedido de antes de 0004 y con uno de un Worker revertido, borrada en la corrida que toca; dos corridas seguidas no mueven nada; sin hora confiable cuenta una sola vez.
+- [x] 5.3 Fechas que no existen: el servidor las rechaza al escribirlas, una vieja no traba la sincronización y lo guardado cuenta desde la hora del servidor (D3, D11).
+- [x] 5.4 Cuatro mutaciones que las pruebas detectan; suite del servidor y de shared, `tsc` y gates en verde (E-063).
+
 El archivo de OpenSpec, el PR, el CI y el despliegue no forman parte de este trabajo en la nube: quedan para Orquestador.

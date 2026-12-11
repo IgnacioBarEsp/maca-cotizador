@@ -55,6 +55,10 @@ interface Candidate {
   id: string;
   revision: number;
   fields: string;
+  /** The date entries of #268, and the time of the record's last write (see lastWriteAfterTracking and lastWrite). */
+  received: string | null;
+  received_fallback: string | null;
+  last_write: string | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,10 +103,17 @@ interface ReceivedEntry {
  * by its transition gets that instant; an unchanged one keeps its entry. When the entry is missing or no longer
  * matches, the date arrived through code that did not keep the column: `fallbackAt` is the server instant of the
  * record's last write when that write came after migration 0004 (a reverted Worker), and null for a record last
- * written before it, whose date keeps today's rule. So an ordinary edit never stretches a period.
+ * written before it, whose date keeps today's rule. So an ordinary edit never stretches a period, and neither does
+ * the retention's own write.
+ *
+ * Two cases have no reliable time, and the period then runs once from `nowIso`, which the entry keeps: a record of a
+ * reverted Worker whose change_log time cannot be read (`fallbackAt` is ''), and a phone date that cannot be read
+ * as an instant, kept from before validation refused them, when `lastWriteAt` (the record's last write, by any code)
+ * cannot be read either. With a readable `lastWriteAt`, such a date counts from that write.
  */
 export function receivedInstants(
-  entity: EntityName, before: Fields | null, after: Fields, previous: string | null | undefined, nowIso: string, fallbackAt: string | null = null,
+  entity: EntityName, before: Fields | null, after: Fields, previous: string | null | undefined, nowIso: string,
+  fallbackAt: string | null = null, lastWriteAt: string | null = null,
 ): string | null {
   const fields = RETENTION_DATE_FIELDS[entity];
   if (!fields) return null;
@@ -115,10 +126,17 @@ export function receivedInstants(
     const stampedAgain = stamp !== undefined && before !== null && before[stamp[0]] !== after[stamp[0]] && stamp[1].includes(String(after[stamp[0]]));
     const entry = known[field];
     if (!before || before[field] !== value || stampedAgain) next[field] = { v: value, at: nowIso };
-    else if (entry && entry.v === value) next[field] = entry;
-    else next[field] = fallbackAt ? { v: value, at: fallbackAt } : { v: value };
+    else if (entry && entry.v === value && (entry.at !== undefined || readable(value))) next[field] = entry;
+    else if (fallbackAt !== null) next[field] = { v: value, at: readable(fallbackAt) ? fallbackAt : nowIso };
+    else if (readable(value)) next[field] = { v: value };
+    else next[field] = { v: value, at: lastWriteAt !== null && readable(lastWriteAt) ? lastWriteAt : nowIso };
   }
   return Object.keys(next).length ? JSON.stringify(next) : null;
+}
+
+/** Whether SQLite and the Worker can read the value as a time; an unreadable date never counts on its own. */
+function readable(value: string): boolean {
+  return Number.isFinite(Date.parse(value));
 }
 
 function parseReceived(value: string | null | undefined): Record<string, ReceivedEntry> {
@@ -138,26 +156,37 @@ function parseReceived(value: string | null | undefined): Record<string, Receive
   }
 }
 
-/** SQL, for a records row alias: the server instant of its last write when that write came after migration 0004. */
+/**
+ * SQL, for a records row alias: the server instant of its last write when that write came after migration 0004; ''
+ * when it came after 0004 but its time cannot be read; NULL for a record last written before 0004.
+ */
 export function lastWriteAfterTracking(row: string): string {
   return `CASE WHEN ${row}.seq > (SELECT CAST(value AS INTEGER) FROM meta WHERE key = '${RECEIVED_SINCE_SEQ}')
-    THEN (SELECT at FROM change_log WHERE change_log.seq = ${row}.seq) END`;
+    THEN COALESCE((SELECT at FROM change_log WHERE change_log.seq = ${row}.seq AND julianday(at) IS NOT NULL), '') END`;
+}
+
+/** SQL, for a records row alias: the server instant of its last write, whatever code made it, or NULL. */
+export function lastWrite(row: string): string {
+  return `(SELECT at FROM change_log WHERE change_log.seq = ${row}.seq AND julianday(at) IS NOT NULL)`;
 }
 
 /**
  * SQL for the day a retention date counts from: the later of the phone's date and the instant the server received
  * it, as a julianday. Without a matching entry, a record written after migration 0004 by code that did not keep the
  * column counts from its last write in change_log, and if that time could not be read it is not cleared at all; a
- * record last written before 0004 uses the phone's date, as before #268. An unreadable phone date gives NULL, which
- * never expires, as before #268.
+ * record last written before 0004 uses the phone's date, as before #268. A phone date that cannot be read counts
+ * from the server's instant, or from the record's last write when there is none, so it expires once; with neither it
+ * gives NULL, which never expires. A missing date is NULL and never counts.
  */
 function since(row: string, field: string): string {
-  const phone = `julianday(json_extract(${row}.fields, '$.${field}'))`;
-  const matches = `json_extract(${row}.received, '$.${field}.v') = json_extract(${row}.fields, '$.${field}')`;
+  const value = `json_extract(${row}.fields, '$.${field}')`;
+  const phone = `julianday(${value})`;
+  const matches = `json_extract(${row}.received, '$.${field}.v') = ${value}`;
   const server = `CASE WHEN ${matches} THEN julianday(json_extract(${row}.received, '$.${field}.at'))
     WHEN ${row}.seq > (SELECT CAST(value AS INTEGER) FROM meta WHERE key = '${RECEIVED_SINCE_SEQ}')
     THEN COALESCE(julianday((SELECT at FROM change_log WHERE change_log.seq = ${row}.seq)), julianday('now')) END`;
-  return `MAX(${phone}, COALESCE(${server}, ${phone}))`;
+  const unreadable = `CASE WHEN ${value} IS NOT NULL THEN COALESCE(${server}, julianday(${lastWrite(row)})) END`;
+  return `COALESCE(MAX(${phone}, COALESCE(${server}, ${phone})), ${unreadable})`;
 }
 
 /** The periods of setting/global, or null when they are missing or out of the dictionary range. */
@@ -192,7 +221,8 @@ const NOT_ANONYMIZED = "deleted_at IS NULL AND json_extract(fields, '$.anonymize
 
 async function orderCandidates(env: Env, cut: RetentionCutoffs, after: number): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
-    `SELECT rowid AS rowid__, id, revision, fields FROM records
+    `SELECT rowid AS rowid__, id, revision, fields, received, ${lastWriteAfterTracking('records')} AS received_fallback,
+       ${lastWrite('records')} AS last_write FROM records
      WHERE entity = 'order' AND ${NOT_ANONYMIZED} AND rowid > ?2
        AND ((json_extract(fields, '$.state') = 'entregado' AND ${since('records', 'deliveredAt')} < julianday(?1))
          OR (json_extract(fields, '$.state') = 'cancelado' AND ${since('records', 'cancelledAt')} < julianday(?1)))
@@ -203,7 +233,8 @@ async function orderCandidates(env: Env, cut: RetentionCutoffs, after: number): 
 
 async function quoteCandidates(env: Env, cut: RetentionCutoffs, after: number): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
-    `SELECT rowid AS rowid__, id, revision, fields FROM records AS quote
+    `SELECT rowid AS rowid__, id, revision, fields, received, ${lastWriteAfterTracking('quote')} AS received_fallback,
+       ${lastWrite('quote')} AS last_write FROM records AS quote
      WHERE entity = 'quote' AND ${NOT_ANONYMIZED} AND rowid > ?3
        AND json_array_length(json_extract(fields, '$.imageKeys')) > 0
        AND ((json_extract(fields, '$.status') IN ('rechazada', 'cancelada') AND ${since('quote', 'closedAt')} < julianday(?1))
@@ -223,12 +254,6 @@ async function quoteCandidates(env: Env, cut: RetentionCutoffs, after: number): 
   return results;
 }
 
-/**
- * Clients created before the period whose merge group has no open order and no order or quote created, sent or
- * delivered within it. The group is the main client and every client merged into it, so a merged-away duplicate is
- * cleared under the same rule. Counting recent quotes is more conservative than «sin compras». The group check runs in
- * SQL, so a page holds only clients to clear: active ones never fill the pages and hide inactive ones behind them.
- */
 /**
  * The merge groups of clients (each member with its root) and the roots that are busy: an open order, or an order or
  * quote created, sent or delivered after the cutoff bound at that parameter number. Shared by the candidate query and
@@ -262,7 +287,8 @@ function clientGroupsSql(cutParam: number): string {
 async function clientCandidates(env: Env, cut: RetentionCutoffs, after: number): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
     `${clientGroupsSql(1)}
-     SELECT client.rowid AS rowid__, client.id, client.revision, client.fields FROM records AS client
+     SELECT client.rowid AS rowid__, client.id, client.revision, client.fields, client.received,
+       ${lastWriteAfterTracking('client')} AS received_fallback, ${lastWrite('client')} AS last_write FROM records AS client
      LEFT JOIN group_root ON group_root.member = client.id
      WHERE client.entity = 'client' AND client.deleted_at IS NULL AND json_extract(client.fields, '$.anonymizedAt') IS NULL
        AND client.rowid > ?2 AND ${since('client', 'createdAt')} < julianday(?1)
@@ -315,15 +341,19 @@ async function pendingImages(env: Env): Promise<string[]> {
  * KV only once the record no longer points to them, and a failed deletion is retried by the next run.
  */
 async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candidate, at: string, cut: RetentionCutoffs, images: readonly string[]): Promise<boolean> {
-  const fields = anonymizeFields(entity, JSON.parse(candidate.fields) as Fields, at);
+  const before = JSON.parse(candidate.fields) as Fields;
+  const fields = anonymizeFields(entity, before, at);
+  // Anonymizing is not activity (#268): each date keeps the time it already counted from, so the new seq of this write
+  // does not restart the period of the client's group. Only a date with no reliable time counts once from now.
+  const received = receivedInstants(entity, before, fields, candidate.received, at, candidate.received_fallback, candidate.last_write);
   const statements = entity === 'client' ? [env.DB.prepare(
     `${clientGroupsSql(1)}
      INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE COALESCE((SELECT root FROM group_root WHERE member = ?2), ?2) IN (SELECT root FROM busy)`,
   ).bind(cut.client, candidate.id)] : [];
   statements.push(
     env.DB.prepare(
-      'UPDATE records SET fields = ?, revision = revision + 1, last_op_id = NULL, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
-    ).bind(JSON.stringify(fields), RETENTION_ACTOR, entity, candidate.id, candidate.revision),
+      'UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = NULL, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
+    ).bind(JSON.stringify(fields), received, RETENTION_ACTOR, entity, candidate.id, candidate.revision),
     env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0'),
     env.DB.prepare('INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES (?, ?, ?, ?, ?)').bind(entity, candidate.id, 'update', RETENTION_ACTOR, at),
     // Must directly follow the change_log insert so that last_insert_rowid() is that row's seq.
