@@ -9,6 +9,7 @@
 - [x] 1.5 Lista de flores en la tarjeta y «Cambiar la lista de flores».
 - [x] 1.6 F-03 en `flows/registry.ts` y `10-flujos.md`; pantalla de prueba (`?especial`) y `scripts/test-special-flow.mjs`.
 - [x] 1.7 Ganancia con tope 1.2× al 200 %.
+- [x] 1.8 Revisión de Orquestador en Edge: filas quietas al tocar, − cantidad + debajo al 200 %, mismo borrador al volver y filas alineadas.
 
 ## 2. Evidencia
 

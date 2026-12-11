@@ -4,7 +4,7 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
-import { anotherVersion, draftFromRecord, loadQuotes, openScratchQuote, saveDraft, scratchCardList, scratchFullCents, scratchLines } from './repository';
+import { anotherVersion, draftFromRecord, editDraft, loadQuotes, openScratchQuote, reopenScratchQuote, saveDraft, scratchCardList, scratchFullCents, scratchLines, scratchPicks, samePicks } from './repository';
 
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
@@ -92,5 +92,37 @@ describe('Ramo especial (#49)', () => {
     expect(list).toMatch(/\ny \d+ más$/);
     const kept = list.split('\n').length - 1;
     expect(list.endsWith(`y ${40 - kept} más`)).toBe(true);
+  });
+
+  // Revisión de Orquestador en Edge: volver del editor y «Seguir» abría otro borrador.
+  it('al volver del editor, la lista muestra lo que tiene el borrador y sin cambios lo reabre igual', async () => {
+    const { deps, catalog, rose, leaf } = await fixture();
+    const picks = [{ materialId: rose.id, qty: '2' }, { materialId: leaf.id, qty: '1' }];
+    const saved = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, picks), { clientId: null, finalPriceCents: 9000 }));
+    expect(scratchPicks(saved.lines)).toEqual(picks);
+    expect(samePicks(picks, [{ materialId: rose.id, qty: '2.0' }, { materialId: leaf.id, qty: '1' }])).toBe(true);
+    expect(samePicks(picks, [{ materialId: rose.id, qty: '3' }, { materialId: leaf.id, qty: '1' }])).toBe(false);
+    const again = reopenScratchQuote(saved, catalog.materials, picks);
+    expect(again.id).toBe(saved.id);
+    expect(again.finalPriceCents).toBe(9000);
+    expect(again.lines).toEqual(saved.lines);
+  });
+
+  it('con otras flores actualiza la receta del mismo borrador: un precio escrito se queda, uno ligado sigue la regla', async () => {
+    const { deps, catalog, rose, leaf, paper } = await fixture();
+    const picks = [{ materialId: rose.id, qty: '2' }, { materialId: leaf.id, qty: '1' }];
+    const typed = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, picks, 30000), { finalPriceCents: 9000 }));
+    const changed = [{ materialId: rose.id, qty: '3' }, { materialId: paper.id, qty: '1' }];
+    const revised = reopenScratchQuote(typed, catalog.materials, changed);
+    expect(revised.id).toBe(typed.id);
+    expect(revised.budgetCents).toBe(30000);
+    expect(revised.lines.map((line) => line.type === 'material' && [line.materialId, line.qty])).toEqual([[rose.id, '3'], [paper.id, '1']]);
+    expect(revised.finalPriceCents).toBe(9000);
+    expect(revised.references[0]?.priceCents).toBe(scratchFullCents(catalog.materials, catalog.factors, changed));
+
+    const linked = await saveDraft(deps, openScratchQuote(catalog.materials, catalog.factors, picks));
+    const followed = reopenScratchQuote(linked, catalog.materials, changed);
+    expect(followed.id).toBe(linked.id);
+    expect(followed.finalPriceCents).toBe(scratchFullCents(catalog.materials, catalog.factors, changed));
   });
 });

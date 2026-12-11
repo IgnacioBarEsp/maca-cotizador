@@ -12,7 +12,7 @@ import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
 import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
-import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
+import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
@@ -22,7 +22,7 @@ import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Noti
 import { failedGroups } from '../ui/deviceNotices';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
-import { QuoteFlow } from '../ui/QuoteFlow';
+import { QuoteFlow, type SavedDraft } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { BudgetScreen } from '../ui/BudgetScreen';
 import { SpecialScreen } from '../ui/SpecialScreen';
@@ -161,10 +161,12 @@ function Shell({ api }: { api: SessionApi }) {
   const [pickingBouquet, setPickingBouquet] = useState<{ clientId: string | null } | null>(null);
   const [history, setHistory] = useState(false);
   // «Por presupuesto» (#48): the amount stays while the editor is open, so ‹ Por presupuesto finds it and its list.
-  const [budget, setBudget] = useState<{ amount: string } | null>(null);
+  // Each bouquet picked keeps the draft it opened, so picking it again with the same amount reopens it (#49 review).
+  const [budget, setBudget] = useState<{ amount: string; drafts?: Record<string, string> } | null>(null);
   // «Ramo especial» (#49): what was picked stays while the editor is open, so ‹ Ramo especial finds it. From
   // «Por presupuesto» the amount comes along and ‹ goes back to that list.
-  const [special, setSpecial] = useState<{ picks: ScratchPick[]; query: string; budgetCents: number | null } | null>(null);
+  // Once the editor saved its draft, «Seguir» reopens it instead of starting another (Orquestador, Edge review of #49).
+  const [special, setSpecial] = useState<{ picks: ScratchPick[]; query: string; budgetCents: number | null; draftId?: string } | null>(null);
   // Whose data is open. When the account leaves this phone or another one enters, what was being written goes with its
   // data: every screen that holds names, phones, notes or payments is tied to it (#250, second review).
   const dataScope = api.session?.dataScope;
@@ -204,6 +206,28 @@ function Shell({ api }: { api: SessionApi }) {
     } catch {
       api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
     }
+  };
+  // The draft still open to edit, if the editor left one: a sent, discarded or deleted one is not reopened.
+  const savedDraft = (id: string | undefined) => {
+    const record = id ? api.quoteData?.quotes.find((item) => item.id === id) : undefined;
+    return record?.status === 'borrador' ? record : undefined;
+  };
+  const budgetKey = (modelId: string | null, variantId: string | null, budgetCents: number | null) => `${modelId}|${variantId ?? ''}|${budgetCents}`;
+  // Back from the editor: the list behind keeps the draft it opened, and «Ramo especial» shows what that draft has.
+  const leaveEditor = (saved: SavedDraft | null | undefined) => {
+    api.setMessage('');
+    if (saved !== undefined && quote && quote.status === 'borrador') {
+      if (special && quote.entry === 'cero') {
+        setSpecial(saved ? { ...special, picks: scratchPicks(saved.lines), draftId: saved.id } : { ...special, draftId: undefined });
+      } else if (budget && quote.entry === 'presupuesto') {
+        const drafts = { ...budget.drafts };
+        const key = budgetKey(quote.modelId, quote.variantId, quote.budgetCents);
+        if (saved) drafts[key] = saved.id;
+        else delete drafts[key];
+        setBudget({ ...budget, drafts });
+      }
+    }
+    setQuote(null);
   };
   const openQuote = (record: QuoteRecord) => {
     api.setMessage('');
@@ -351,7 +375,7 @@ function Shell({ api }: { api: SessionApi }) {
         }} />
       ) : quote ? (
         <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : special ? 'Ramo especial' : budget ? 'Por presupuesto' : tabLabel}
-          onBack={() => { api.setMessage(''); setQuote(null); }}
+          onBack={leaveEditor}
           sentBackLabel={history ? 'Tus cotizaciones' : tabLabel} onSentBack={() => { api.setMessage(''); setPickingBouquet(null); setBudget(null); setSpecial(null); setQuote(null); }}
           onConvert={(record) => { setQuote(record); startConversion({ kind: 'quote', id: record.id }); }}
           onCounter={(draft) => {
@@ -370,21 +394,25 @@ function Shell({ api }: { api: SessionApi }) {
           onNext={() => {
             if (!api.catalog) return;
             try {
-              setQuote(openScratchQuote(api.catalog.materials, api.catalog.factors, special.picks, special.budgetCents, api.catalog.pricing.mode));
+              const reopened = savedDraft(special.draftId);
+              setQuote(reopened ? reopenScratchQuote(reopened, api.catalog.materials, special.picks)
+                : openScratchQuote(api.catalog.materials, api.catalog.factors, special.picks, special.budgetCents, api.catalog.pricing.mode));
               api.setMessage('');
             } catch {
               api.setMessage('No pude calcular este ramo. Revisa las cantidades de sus flores e insumos.');
             }
           }} />
       ) : budget ? (
-        <BudgetScreen api={api} amount={budget.amount} onChangeAmount={(amount) => setBudget({ amount })}
+        <BudgetScreen api={api} amount={budget.amount} onChangeAmount={(amount) => setBudget({ ...budget, amount })}
           onScratch={(budgetCents) => { api.setMessage(''); setSpecial({ picks: [], query: '', budgetCents }); }}
           onBack={() => { api.setMessage(''); setBudget(null); setSpecial(null); }}
           onPick={(option, budgetCents) => {
             const model = api.catalog?.models.find(({ id }) => id === option.modelId);
             if (!api.catalog || !model) return;
             try {
-              setQuote(openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode));
+              const reopened = savedDraft(budget.drafts?.[budgetKey(model.id, option.variantId, budgetCents)]);
+              setQuote(reopened ? draftFromRecord(reopened)
+                : openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode));
               api.setMessage('');
             } catch {
               api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');

@@ -1,4 +1,5 @@
 // «Ramo especial» (#49, P-09 variante A, F-03): armar un ramo desde cero con las flores e insumos del catálogo.
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
@@ -27,18 +28,32 @@ export function setPick(picks: readonly ScratchPick[], materialId: string, qty: 
     : picks.map((pick) => (pick.materialId === materialId ? { materialId, qty } : pick));
 }
 
+/**
+ * The list in the order it shows: what was picked when the screen opened or the search last changed rises to the top,
+ * in the order it was picked; the rest keeps the catalog's order (P-09, la tira). A flower picked meanwhile does not
+ * move, so the next tap lands on the same row (Orquestador, Edge review of #49).
+ */
+export function listOrder<T extends { id: string }>(materials: readonly T[], risen: readonly string[]): T[] {
+  const order = new Map(risen.map((id, index) => [id, index]));
+  return materials.slice().sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
+}
+
 export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onChangePicks, onChangeQuery, onBack, onNext }: {
   api: SessionApi; picks: readonly ScratchPick[]; query: string; budgetCents: number | null; backLabel: string;
   onChangePicks: (picks: ScratchPick[]) => void; onChangeQuery: (query: string) => void; onBack: () => void; onNext: () => void;
 }) {
   useBack(onBack, api.phase === 'lista');
+  // Rows only move when the screen opens or the search changes, never under the finger.
+  const [risen, setRisen] = useState(() => picks.map((pick) => pick.materialId));
+  const search = (next: string) => {
+    setRisen(picks.map((pick) => pick.materialId));
+    onChangeQuery(next);
+  };
   const catalog = api.catalog;
   if (!catalog) return null;
   const active = catalog.materials.filter((material) => material.active);
   const amounts = new Map(picks.map((pick) => [pick.materialId, pick.qty]));
-  // What is picked rises to the top, in the order it was picked; the rest keeps the catalog's order (P-09, la tira).
-  const order = new Map(picks.map((pick, index) => [pick.materialId, index]));
-  const shown = searchMaterials(active, query).slice().sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
+  const shown = listOrder(searchMaterials(active, query), risen);
   const fullCents = scratchFullCents(catalog.materials, catalog.factors, picks);
   const ready = fullCents !== null;
 
@@ -49,10 +64,10 @@ export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onCha
         <View style={styles.footer} testID="special-footer">
           <View style={styles.sum}>
             <Text style={styles.total} maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}>{formatMoney(fullCents ?? 0)}</Text>
-            <Text style={type.small}>{keepTogether('al 100 %')}</Text>
+            <Text style={type.small}>{`al ${keepTogether('100 %')}`}</Text>
             {budgetCents !== null && (
               <Text style={[type.small, styles.balance]} testID="special-balance" accessibilityLiveRegion="polite">
-                {keepTogether(scratchBalance(budgetCents, fullCents))}
+                {scratchBalance(budgetCents, fullCents)}
               </Text>
             )}
           </View>
@@ -63,7 +78,7 @@ export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onCha
         </View>
       )}>
         <Title>Ramo especial</Title>
-        <SearchBox plain value={query} onChangeText={onChangeQuery} placeholder="Busca una flor o insumo" />
+        <SearchBox plain value={query} onChangeText={search} placeholder="Busca una flor o insumo" />
         {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
         {active.length === 0 ? (
           <Empty title="Aún no hay flores ni insumos">
@@ -76,8 +91,8 @@ export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onCha
             {shown.map((material, index) => {
               const qty = amounts.get(material.id) ?? '0';
               return (
-                <RecipeRow key={material.id} first={index === 0} name={material.name}
-                  detail={keepTogether(`${formatMoney(unitPriceCents(material))} ${theUnit(material.recipeUnit)}`)}
+                <RecipeRow key={material.id} plain first={index === 0} name={material.name}
+                  detail={`${formatMoney(unitPriceCents(material))} ${theUnit(material.recipeUnit)}`}
                   stepper={<Stepper allowZero value={qty} step={1} name={material.name} unit={unitWord(material.recipeUnit, Number(qty))}
                     onChange={(next) => onChangePicks(setPick(picks, material.id, next))} />} />
               );

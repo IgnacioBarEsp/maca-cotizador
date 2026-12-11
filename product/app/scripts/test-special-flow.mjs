@@ -95,9 +95,31 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async () => {
       await tap(button('Agregar uno de Lisianthus ficticio'));
       taps += 1;
       await search().fill('');
-      for (const name of ['Rosa ficticia', 'Eucalipto ficticio', 'Papel kraft ficticio']) await tap(button(`Agregar uno de ${name}`));
-      assert.deepEqual(await listed(), [['Lisianthus ficticio', '2'], ['Rosa ficticia', '1'], ['Eucalipto ficticio', '1'], ['Papel kraft ficticio', '1']],
-        `lo elegido sube en el orden elegido (${size})`);
+      // Clearing the search lifts Lisianthus. From then on no row moves under the finger (Orquestador, Edge review):
+      // two taps on the same spot add 2 to the same flower.
+      assert.deepEqual((await listed())[0], ['Lisianthus ficticio', '2'], `lo elegido sube al cambiar la búsqueda (${size})`);
+      const still = (await listed()).map(([name]) => name);
+      await button('Agregar uno de Rosa ficticia').scrollIntoViewIfNeeded();
+      const plusRose = await button('Agregar uno de Rosa ficticia').boundingBox();
+      for (let tapped = 0; tapped < 2; tapped += 1) await page.mouse.click(plusRose.x + plusRose.width / 2, plusRose.y + plusRose.height / 2);
+      assert.deepEqual((await listed()).find(([name]) => name === 'Rosa ficticia'), ['Rosa ficticia', '2'], `dos toques en el mismo punto, +2 a la misma flor (${size})`);
+      await button('Quitar uno de Rosa ficticia').click();
+      for (const name of ['Rosa ficticia', 'Eucalipto ficticio', 'Papel kraft ficticio'].slice(1)) await tap(button(`Agregar uno de ${name}`));
+      taps += 1;
+      assert.deepEqual((await listed()).map(([name]) => name), still, `ninguna fila cambia de lugar mientras se elige (${size})`);
+      const picked = new Map(await listed());
+      assert.deepEqual(['Lisianthus ficticio', 'Rosa ficticia', 'Eucalipto ficticio', 'Papel kraft ficticio'].map((name) => picked.get(name)), ['2', '1', '1', '1']);
+      if (percent === 200) {
+        // At 200 % − amount + goes under the name and its price, and no name or unit is cut.
+        const stacked = await page.evaluate(() => [...document.querySelectorAll('input[aria-label^="Cantidad de "]')]
+          .filter((node) => node.getClientRects().length)
+          .every((node) => node.getBoundingClientRect().left < innerWidth / 2));
+        assert.ok(stacked, `al 200 % el − cantidad + va debajo del nombre (${size})`);
+        const cut = await page.evaluate(() => [...document.querySelectorAll('[role=list] div[dir="auto"]')]
+          .filter((node) => node.getClientRects().length && (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1))
+          .map((node) => node.textContent));
+        assert.deepEqual(cut, [], `al 200 % ningún nombre ni unidad se corta (${size})`);
+      }
       // (2 × $18 + $100 + $12 + $16) × 2.6
       assert.equal(await footer(), '$426.40 al 100 % Seguir');
       await fits('Ramo especial con flores');
@@ -120,6 +142,16 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async () => {
       await tap(button(/^Seguir/));
       taps -= 1;
       await text('Ajustar la cotización').waitFor();
+      // Back with a written price and «Seguir» again reopens the same draft, with its price (Orquestador, Edge review).
+      const finalPrice = page.getByLabel('Tu precio final, lo que vas a cobrar');
+      await finalPrice.fill('400');
+      await finalPrice.press('Tab');
+      await button('Regresar a Ramo especial').click();
+      await button('Guardar borrador').click();
+      await text('Ramo especial').waitFor();
+      await button(/^Seguir/).click();
+      await text('Ajustar la cotización').waitFor();
+      assert.equal(await finalPrice.inputValue(), '400.00', `«Seguir» reabre el mismo borrador (${size})`);
 
       // 5. «Ver tarjeta» asks «Para»; the card lists what the client sees, with no price and no paper.
       await tap(button('Ver tarjeta'));
@@ -168,6 +200,22 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async () => {
       await button('Regresar a Ramo especial').click();
       await button('Regresar a Por presupuesto').click();
       assert.equal(await page.getByLabel('Cuánto tiene la clienta', { exact: true }).inputValue(), '300');
+
+      // 8. In «Por presupuesto» the same bouquet reopens its draft; another bouquet opens a new one.
+      await button(/^Ramo ficticio,/).click();
+      await text('Ajustar la cotización').waitFor();
+      await finalPrice.fill('500');
+      await finalPrice.press('Tab');
+      await button('Regresar a Por presupuesto').click();
+      await button('Guardar borrador').click();
+      await button(/^Ramo ficticio,/).click();
+      await text('Ajustar la cotización').waitFor();
+      assert.equal(await finalPrice.inputValue(), '500.00', `el mismo ramo reabre su borrador (${size})`);
+      await button('Regresar a Por presupuesto').click();
+      await button(/^Ramo Luna,/).click();
+      await text('Ajustar la cotización').waitFor();
+      assert.notEqual(await finalPrice.inputValue(), '500.00', `otro ramo abre uno nuevo (${size})`);
+      await button('Regresar a Por presupuesto').click();
 
       assert.deepEqual(errors, [], `errores de consola (${size})`);
       await context.close();

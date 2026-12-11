@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { scratchBalance, setPick } from './SpecialScreen';
+import { listOrder, scratchBalance, setPick } from './SpecialScreen';
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'web' }, StyleSheet: { create: (styles: object) => styles }, Text: () => null, View: () => null,
 }));
 vi.mock('expo-crypto', () => ({}));
 vi.mock('./kit', () => ({}));
+vi.mock('./textScale', () => ({ cappedSize: (size: number) => size, ONE_LINE_MAX_SCALE: 1.2 }));
 vi.mock('../quote/repository', () => ({ scratchFullCents: () => null }));
 
 describe('Ramo especial: lo elegido y el saldo (#49)', () => {
@@ -25,5 +26,14 @@ describe('Ramo especial: lo elegido y el saldo (#49)', () => {
     expect(scratchBalance(30000, 39320)).toBe('Te pasas $93.20');
     expect(scratchBalance(30000, 30000)).toBe('Justo en $300.00');
     expect(scratchBalance(30000, null)).toBe('Quedan $300.00');
+  });
+
+  // Revisión de Orquestador en Edge: al tocar «+» la flor subía y otra quedaba bajo el dedo.
+  it('lo elegido sube solo con el orden de entrada o de la búsqueda: lo que se elige mientras tanto no se mueve', () => {
+    const materials = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+    expect(listOrder(materials, []).map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd']);
+    // Se eligió «c» al entrar o antes de buscar: sube. «d», elegida después, se queda en su lugar.
+    expect(listOrder(materials, ['c']).map(({ id }) => id)).toEqual(['c', 'a', 'b', 'd']);
+    expect(listOrder(materials, ['d', 'b']).map(({ id }) => id)).toEqual(['d', 'b', 'a', 'c']);
   });
 });

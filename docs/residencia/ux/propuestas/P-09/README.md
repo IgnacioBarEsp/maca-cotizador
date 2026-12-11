@@ -75,7 +75,7 @@ Variante **A**, por delegación. Se programa en dos cambios: primero #48, luego 
 | 3 | Por presupuesto | Elegir el ramo | pantalla | «Ajustar la cotización» con $900.00, la ganancia y «Presupuesto $900.00» |
 | 3b | Por presupuesto | Ninguno entra: elegir uno de los 3 más cercanos | pantalla | El editor **al 100 %**, con «te pasas $280.00», que baja al quitar flores |
 | **F-03** 1 | Cotizar | «Ramo especial» | pantalla | La lista de flores e insumos del catálogo |
-| 2 | Ramo especial | Buscar y poner la cantidad | dato | Lo elegido sube; el pie suma el precio al 100 % |
+| 2 | Ramo especial | Buscar y poner la cantidad | dato | Lo elegido sube al entrar o al buscar, nunca bajo el dedo; el pie suma el precio al 100 % |
 | 3 | Ramo especial | «Seguir» | pantalla | «Ajustar la cotización» con su costo y los precios de la regla |
 | Común | Ajustar la cotización | «Para» y «Ver tarjeta» | dato | «Lista para enviar» (P-06) |
 
@@ -137,7 +137,9 @@ Variante **A**, por delegación. Se programa en dos cambios: primero #48, luego 
 6. Revisión en Edge de #48 (Orquestador, 11 dic): la cifra grande de la fila es lo que se cobra. Con $900, Sol dice «$900.00» y abajo «normal $1,040.00 · ganas $500.00 · último…». Si se cobra el 100 %, la fila queda como en el punto 1.
 7. Revisión en Edge de #48 (Orquestador, 11 dic): al 200 % la ganancia no debe verse más grande que el precio final. Topa en 1.2× (#49).
 
-Los puntos 2, 3 y 7 y la lista de flores de la tarjeta quedaron en #49 ([E-074](../../../evidence/E-074-special-bouquet-p09.md)).
+8. Revisión en Edge de #49 (Orquestador, 11 dic): ninguna fila se mueve mientras se toca «+»; lo elegido sube solo al entrar o al cambiar la búsqueda. Al 200 % el − cantidad + va debajo del nombre y el precio, sin cortar nombres ni unidades. Volver del editor y «Seguir» reabre el mismo borrador. Las filas se alinean con el título y la búsqueda.
+
+Los puntos 2, 3, 7 y 8 y la lista de flores de la tarjeta quedaron en #49 ([E-074](../../../evidence/E-074-special-bouquet-p09.md)).
 
 ### Antes de programar
 

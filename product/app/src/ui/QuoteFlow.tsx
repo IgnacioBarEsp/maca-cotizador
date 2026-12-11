@@ -39,8 +39,13 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
+/** The draft the editor left saved: enough for the list behind it to reopen the same one (#49). */
+export type SavedDraft = Pick<QuoteRecord, 'id' | 'lines'>;
+
 export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = backLabel, onSentBack = onBack, onConvert, onCounter, onOrder }: {
-  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string; onBack: () => void;
+  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string;
+  /** With the draft left saved, so the list behind can reopen it and not start another (#49); null if discarded. */
+  onBack: (saved?: SavedDraft | null) => void;
   /** Once the quote was sent, choosing a bouquet is over: going back leads to where the quote is followed up (P-06). */
   sentBackLabel?: string; onSentBack?: () => void;
   /** Both carry the quote, so coming back opens this card and not the draft it started from (P-06). */
@@ -87,7 +92,7 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
 }
 
 function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCounter }: {
-  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: () => void; onPreview: (quote: QuoteRecord) => void;
+  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: (saved?: SavedDraft | null) => void; onPreview: (quote: QuoteRecord) => void;
   onCounter: (draft: QuoteDraft) => void;
 }) {
   const [draft, setDraft] = useState(initial);
@@ -189,13 +194,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     return true;
   };
 
+  // A draft that already had its record and was not written again in this visit.
+  const leftAsItWas = (): SavedDraft | undefined => initial.id ? { id: initial.id, lines: draftRef.current.lines } : undefined;
   const exit = async () => {
     if (busyRef.current || invalidQty) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      await autosave.flush();
-      onBack();
+      const saved = await autosave.flush();
+      onBack(saved ?? leftAsItWas());
     } catch {
       setCanLeave(true);
     } finally {
@@ -213,7 +220,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
         const discarded = await change.current((deps) => discardDraft(deps, latest ?? initial), dataScope);
         if (!discarded) throw new Error('No pude descartar este borrador.');
       });
-      onBack();
+      onBack(null);
     } catch (error) {
       if (error instanceof LocalWriteScopeError) {
         setCanLeave(true);
@@ -263,7 +270,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (confirmOpen.current) { keepEditing(); return; }
     if (invalidQty) { revealInvalidQuantity(); return; }
     if (draftRef.current === initial && title === initial.title) {
-      onBack();
+      onBack(leftAsItWas());
       return;
     }
     closePanel(null);
@@ -436,7 +443,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               <Text style={styles.confirmText}>Seguir editando</Text>
             </Tap>
           </View>
-          {canLeave && <Button variant="quiet" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
+          {canLeave && <Button variant="quiet" label="Salir sin guardar los últimos cambios" onPress={() => onBack()} />}
         </View>
       )}
       <Screen contentStyle={styles.editorContent} footer={<View style={styles.footer}>

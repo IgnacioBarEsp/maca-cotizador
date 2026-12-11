@@ -2,9 +2,9 @@
 
 ### Requirement: Quote a special bouquet
 
-«Ramo especial» SHALL list every active material with a search box, the picked ones first in the order they were picked, and each row SHALL show its name, its price per unit and − and + controls. Pressing − at the lowest quantity SHALL remove the material from the picks. A footer SHALL add up the 100 % price of the picks with the same numbers as the quote editor, and «Seguir» SHALL stay disabled until at least one material is picked.
+«Ramo especial» SHALL list every active material with a search box. What was picked when the screen opened or the search last changed SHALL come first, in the order it was picked, and no row SHALL change place while the florist taps − or +; each row SHALL show its name, its price per unit and − and + controls, aligned with the title and the search box. From 150 % text, − amount + SHALL go under the name and its price, and no name or unit SHALL be cut or broken inside a word. Pressing − at the lowest quantity SHALL remove the material from the picks. A footer SHALL add up the 100 % price of the picks with the same numbers as the quote editor, and «Seguir» SHALL stay disabled until at least one material is picked.
 
-When «Ramo especial» opens from «Por presupuesto» through «Armar uno desde cero», the amount SHALL travel with it and the footer SHALL say «Quedan $X», «Justo en $X» or «Te pasas $X». «Seguir» SHALL open the quote editor with a draft whose `entry` is `cero`, with no bouquet, titled «Ramo especial» and linked to the 100 % price; the amount, when there is one, SHALL be saved as `budgetCents`. Back from the editor SHALL return to «Ramo especial» with the picks kept.
+When «Ramo especial» opens from «Por presupuesto» through «Armar uno desde cero», the amount SHALL travel with it and the footer SHALL say «Quedan $X», «Justo en $X» or «Te pasas $X». «Seguir» SHALL open the quote editor with a draft whose `entry` is `cero`, with no bouquet, titled «Ramo especial» and linked to the 100 % price; the amount, when there is one, SHALL be saved as `budgetCents`. Back from the editor SHALL return to «Ramo especial» showing what the draft holds. «Seguir» again SHALL reopen the same draft: unchanged, with its price and client; with other flowers, with its recipe updated and its price following the editor's rule for a recipe change. In «Por presupuesto», picking the same bouquet and size with the same amount SHALL reopen its draft, and another bouquet SHALL open a new one.
 
 The card of a special bouquet SHALL carry, as its description, one line per flower, mix or foliage with its quantity and unit, and SHALL NOT show costs, prices per unit or supplies. The florist SHALL be able to change that list before sending; a change in the recipe SHALL rebuild it. The list SHALL fit the 500-character description limit.
 
@@ -28,3 +28,14 @@ The card of a special bouquet SHALL carry, as its description, one line per flow
 #### Scenario: Nothing picked
 - **WHEN** no material is picked
 - **THEN** «Seguir» is disabled and no draft is created.
+
+#### Scenario: Tapping + twice on the same spot
+- **WHEN** the florist taps + twice on the same spot of a flower that was not picked
+- **THEN** that flower has 2 and no row changed place
+- **AND** the picked flowers come first only after the search changes or the screen opens again.
+
+#### Scenario: Back from the editor and «Seguir» again
+- **WHEN** the florist writes a price in the editor, goes back saving the draft and taps «Seguir» without changing the flowers
+- **THEN** the same draft opens with that price
+- **AND WHEN** she changes the flowers first
+- **THEN** the same draft opens with the new recipe and the written price kept.

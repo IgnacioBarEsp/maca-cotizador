@@ -76,7 +76,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Pantalla | Acción | Lugar | Queda |
 |---|---|---|---|
 | Cotizar | Ramo especial | pantalla | Las flores e insumos del catálogo, con un buscador |
-| Ramo especial | Buscar y poner la cantidad | dato | Lo elegido sube; el pie suma al 100 % |
+| Ramo especial | Buscar y poner la cantidad | dato | Lo elegido sube al entrar o al buscar, nunca bajo el dedo; el pie suma al 100 % |
 | Ramo especial | «Seguir» | pantalla | El editor al 100 %, ligado a la regla |
 | Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta con la lista de flores |
 

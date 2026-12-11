@@ -10,9 +10,10 @@ El 11 de diciembre de 2026 se programó [#49](https://github.com/IgnacioBarEsp/m
 | Tarjeta sin costos | PASS · Vitest | La lista lleva flores y follaje con cantidad y unidad («Rosa ficticia, 1 tallo»); sin precios, costos ni insumos. Cabe en 500 caracteres con «y N más». La florista la cambia con «Cambiar la lista de flores». |
 | Saldo | PASS · Vitest | «Quedan $X», «Justo en $X» o «Te pasas $X». Quitar con − en la mínima saca la flor y conserva el orden de las demás. |
 | Ganancia al 200 % | PASS · código | Revisión de Orquestador: la ganancia topa en 1.2× como el precio final. Falta verlo en Edge. |
+| Revisión de Orquestador en Edge (8aeaaa0e) | PASS · Vitest | Pruebas primero: 3 nuevas fallaban antes del arreglo. Ninguna fila cambia de lugar al tocar; lo elegido sube solo al entrar o al buscar (`listOrder`). Volver del editor y «Seguir» reabre el mismo borrador: sin cambios, igual; con otras flores, la receta cambia y un precio escrito se queda (`reopenScratchQuote`). Al 200 %, `RecipeRow` y `Stepper` ponen − cantidad + debajo y no cortan nombres ni unidades. Filas sin sangría. |
 | Contrato de flujos | PASS | F-03 en `flows/registry.ts` y `10-flujos.md`; `SpecialScreen` registrada. |
-| Regresión | PASS | App 912 pruebas en 78 archivos y 17 de scripts; Shared 157 en 14; Worker 177 en 19 y 7 de respaldo. `fixture-patches` 2 de 2. TypeScript sin errores en los tres. OpenSpec estricto 23 de 23; `residency:state:check --change program-special-bouquet`, `residency:state:test` 33 y `design:test` 19. |
-| Recorrido en Edge | SKIP | `scripts/test-special-flow.mjs` a 360 y 320 px, también con texto al 200 %: elegir, − que saca el papel, editor al 100 %, vuelta con «Regresar a Ramo especial», lista de la tarjeta sin $ ni papel, cambiarla, y desde $300 «Quedan» y «Te pasas». Escrito en la nube sin navegador; le toca a Orquestador. |
+| Regresión | PASS | App 915 pruebas en 78 archivos y 17 de scripts; Shared 157 en 14; Worker 177 en 19 y 7 de respaldo. `fixture-patches` 2 de 2. TypeScript sin errores en los tres. OpenSpec estricto 23 de 23; `residency:state:check --change program-special-bouquet`, `residency:state:test` 33 y `design:test` 19. |
+| Recorrido en Edge | SKIP | `scripts/test-special-flow.mjs` a 360 y 320 px, también con texto al 200 %: elegir, dos toques en el mismo punto dan +2 a la misma flor y ninguna fila se mueve, al 200 % − cantidad + debajo y nada cortado, − que saca el papel, editor al 100 %, vuelta y «Seguir» que reabre el borrador con $400.00, lista de la tarjeta sin $ ni papel, cambiarla, desde $300 «Quedan» y «Te pasas», y en «Por presupuesto» el mismo ramo reabre su borrador y otro abre uno nuevo. Escrito en la nube sin navegador; le toca a Orquestador. |
 | Capturas y revisión adversarial | SKIP | Orquestador. |
 | `sdd:ready:propose` | SKIP | GraphQL bloqueado en la nube. |
 
@@ -29,6 +30,7 @@ El 11 de diciembre de 2026 se programó [#49](https://github.com/IgnacioBarEsp/m
 ## Límites conocidos
 
 - Los toques (15 y 19) son estimados con el código; falta medirlos en Edge.
-- Volver del editor y pulsar «Seguir» otra vez abre un borrador nuevo, como en #48.
+- «Desde un ramo» abre un borrador nuevo cada vez, también en `main`; no se cambió aquí.
+- En «Por presupuesto», otro monto con el mismo ramo abre un borrador nuevo, porque cambia lo que se cobra.
 - Si la florista cambia la receta en el editor, su lista escrita se rehace desde la receta.
 - La foto de referencia espera a #92; los cargos libres quedan fuera.

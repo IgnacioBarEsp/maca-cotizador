@@ -302,6 +302,39 @@ export function openScratchQuote(
   }, factors, mode);
 }
 
+/** What a «Ramo especial» draft has, as picks: its flowers and supplies counted by unit, in the order of its recipe. */
+export function scratchPicks(lines: readonly QuoteSnapshotLine[]): ScratchPick[] {
+  return lines.flatMap((line) => line.type === 'material' && line.measure === 'unidad' ? [{ materialId: line.materialId, qty: line.qty }] : []);
+}
+
+/** Whether two lists of picks hold the same flowers in the same amounts (2 and 2.0 are the same). */
+export function samePicks(a: readonly ScratchPick[], b: readonly ScratchPick[]): boolean {
+  const amounts = (picks: readonly ScratchPick[]) => picks.filter(({ qty }) => Number(qty) > 0).map(({ materialId, qty }) => `${materialId}:${Number(qty)}`).join('|');
+  return amounts(a) === amounts(b);
+}
+
+/**
+ * Back from the editor, «Seguir» opens the same draft and not a new one (Orquestador, Edge review of #49). Without
+ * changes it is the draft as saved, price and client included. With other flowers its recipe changes: a flower that
+ * stays keeps its line with the new amount, one that left goes, a new one is added, and the price follows the rule the
+ * editor uses when the recipe changes (a typed price stays; one linked to the rule follows it).
+ */
+export function reopenScratchQuote(record: QuoteRecord, materials: readonly Material[], picks: readonly ScratchPick[]): QuoteDraft {
+  const draft = draftFromRecord(record);
+  if (samePicks(scratchPicks(record.lines), picks)) return draft;
+  const wanted = new Map(picks.filter(({ qty }) => QUOTE_LINE_QTY.test(qty) && Number(qty) > 0).map(({ materialId, qty }) => [materialId, qty]));
+  const kept = record.lines.flatMap((line): QuoteSnapshotLine[] => {
+    if (line.type !== 'material' || line.measure !== 'unidad') return [line];
+    const qty = wanted.get(line.materialId);
+    return qty === undefined ? [] : [{ ...line, qty }];
+  });
+  const present = new Set(kept.flatMap((line) => line.type === 'material' ? [line.materialId] : []));
+  const added = scratchLines(materials, picks.filter(({ materialId }) => !present.has(materialId)));
+  const lines = [...kept, ...added];
+  if (lines.length === 0) throw new Error('Elige al menos una flor o un insumo.');
+  return editDraft(draft, { lines });
+}
+
 export const SCRATCH_TITLE = 'Ramo especial';
 const CLIENT_KINDS = new Set(['flor', 'surtido', 'follaje']);
 
