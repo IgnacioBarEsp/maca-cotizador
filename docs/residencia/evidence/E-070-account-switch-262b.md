@@ -57,6 +57,12 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 - El registro de acciones que borran suma a las entradas de P-07 las dos de P-13.
 - app 70 archivos y 856 pruebas, más 15 de `node --test`; shared 127; server 171, más 7; `tsc` en los tres; gates de project-os y `openspec:validate` en verde.
 
+## Pantalla de prueba de «Tu cuenta»
+
+- `scripts/fixtures/settings-routes.tsx` da todos los campos de la sesión que lee la pantalla: lo perdido al restaurar, lo apartado, la decisión y sus acciones. `?recuperado`, `?apartado` y `?cambio` llenan cada parte con datos ficticios.
+- `settingsFixture.test.ts` falla si la pantalla lee un campo de la sesión que la pantalla de prueba no da (regla de Orquestador).
+- `scripts/test-account-switch.mjs` recorre en Edge lo perdido con «Deshacer», la decisión con su orden y su foco, y lo apartado con «Conservar» primero, a 360 px y a 320 y 360 px con texto al 200 %. En la nube no hay navegador: solo se comprobó que el paquete web de la pantalla de prueba se construye.
+
 ## Límites
 
 - Revocar sigue sin botón en la app: se hace con el endpoint o en D1 (guía 06). La advertencia de D-053 está en el procedimiento, no en una confirmación en pantalla.
