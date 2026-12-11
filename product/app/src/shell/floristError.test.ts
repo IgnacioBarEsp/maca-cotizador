@@ -12,6 +12,14 @@ describe('mensajes de recuperación', () => {
   it('conserva las indicaciones que la florista puede seguir', () => {
     expect(floristError(new Error('Revisa la fecha antes de guardar.'))).toBe('Revisa la fecha antes de guardar.');
   });
+
+  it.each([
+    'Esa contraseña es de otra cuenta. No se borró nada.',
+    'Ese correo es de otra cuenta. No se borró nada.',
+    'Ese correo es de otra cuenta. No se cambió nada.',
+  ])('dice tal cual que lo apartado es de otra cuenta (#262): %s', (message) => {
+    expect(floristError(new Error(message))).toBe(message);
+  });
 });
 
 describe('lo que se escribe al salir de una pantalla (#256)', () => {

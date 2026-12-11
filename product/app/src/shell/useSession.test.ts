@@ -13,6 +13,9 @@ const state = vi.hoisted(() => ({
   // Each reminder plan reads the phone's scheduled notices first; a test can count the plans and hold them there.
   plans: 0,
   planGate: null as Promise<void> | null,
+  // The account service (#262): what signing in returns and what linking does. By default there is no network.
+  signIn: async (_email: string, _password: string) => '',
+  linkDevice: async (..._args: unknown[]): Promise<unknown> => { throw new Error('sin red'); },
 }));
 
 vi.mock('react-native', () => ({
@@ -42,7 +45,10 @@ vi.mock('../sync/http-transport', () => ({
   },
   UnlinkedTransport: class {},
 }));
-vi.mock('../sync/identity', () => ({ linkDevice: async () => { throw new Error('sin red'); }, signInWithPassword: async () => '' }));
+vi.mock('../sync/identity', () => ({
+  linkDevice: (...args: unknown[]) => state.linkDevice(...args),
+  signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
+}));
 vi.mock('../web/web-platform', () => ({
   acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,
   registerServiceWorker: async () => 'no-soportado', requestPersistence: async () => null,
@@ -85,12 +91,13 @@ function remoteOrder(id: string, deliveryDate: string, seq: number): RemoteRecor
   };
 }
 
-async function mount() {
+async function mount(prepare?: (store: import('../../../shared/src/protocol/store').RecordStore) => Promise<void>) {
   const { IndexedDbRecordStore } = await import('../storage/indexeddb-store');
   const { META } = await import('../../../shared/src/protocol/engine');
   const { ORDERS_CAPABILITY } = await import('../../../shared/src/protocol/types');
   const store = await IndexedDbRecordStore.open('sesion-ficticia', new IDBFactory());
   await store.setMeta({ deviceId: 'dev-ficticio', deviceCode: 'D3', [META.ordersCapability]: ORDERS_CAPABILITY });
+  if (prepare) await prepare(store);
   const listRecords = vi.spyOn(store, 'listRecords');
   // Only the hook's read of the session data asks for this key, so a test can make that read fail or wait.
   const reads = { onRead: null as null | (() => Promise<void>), count: 0 };
@@ -145,7 +152,11 @@ async function mount() {
     });
     await until(() => server.pulls > pulls);
   };
-  return { probe, server, listRecords, reads, act: React.act, until, poll, unmount: () => React.act(async () => root.unmount()) };
+  // Lets a reminder plan started by the last action finish before the page goes away, so it never writes after it.
+  const settle = async () => {
+    for (let round = 0; round < 50; round += 1) await React.act(idle);
+  };
+  return { probe, server, listRecords, reads, act: React.act, until, poll, settle, unmount: () => React.act(async () => root.unmount()) };
 }
 
 // The smallest DOM react-dom needs to mount a component that draws nothing.
@@ -164,6 +175,8 @@ fakeDocument.createTextNode = () => fakeNode(3);
 fakeDocument.createComment = () => fakeNode(8);
 
 beforeEach(() => {
+  state.signIn = async () => '';
+  state.linkDevice = async () => { throw new Error('sin red'); };
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: EVENING });
   state.scheduled = [];
   state.plans = 0;
@@ -381,6 +394,102 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     await poll();
     await until(() => state.scheduled.length === 1);
     expect(state.scheduled[0]!.orderIds).toEqual(['pedido-de-hoy']);
+    await unmount();
+  });
+});
+
+// A token as the account service returns it: only its claims are read on the phone. Fictitious accounts (D-031).
+const token = (uid: string, email: string) => `cabecera.${btoa(JSON.stringify({ sub: uid, email }))}.firma`;
+const ANA_DEVICE = '11111111-2222-4333-8444-555555555555';
+const BETY_DEVICE = '66666666-7777-4888-9999-000000000000';
+
+/**
+ * Ana's phone was linked before #262, so it never saved her e-mail. Bety signed in with «Dejar pendiente y entrar»: Ana's
+ * unsent client waits aside with no e-mail, and Bety is inside with nothing of her own unsent (revisión nube 262b, M1).
+ */
+async function parkedWithoutEmail(store: import('../../../shared/src/protocol/store').RecordStore) {
+  const { META, SyncEngine } = await import('../../../shared/src/protocol/engine');
+  const { switchAccount, UID_META } = await import('./accountLink');
+  await store.setMeta({ deviceId: ANA_DEVICE, deviceCode: 'D7', [UID_META]: 'uid-ana', [META.epoch]: 'e1', installId: 'instalacion-ficticia' });
+  const local = { push: async () => { throw new Error('sin red'); }, pull: async () => { throw new Error('sin red'); } };
+  const engine = new SyncEngine(store, local as never, { deviceId: ANA_DEVICE, deviceCode: 'D7' }, () => 'op-clienta-ficticia');
+  await engine.create('client', 'clienta-ficticia', { name: 'Clienta Ficticia' });
+  await switchAccount(store, {
+    park: true, enteringUid: 'uid-bety', restore: false, credential: 'credencial-bety',
+    deviceMeta: { installId: 'instalacion-ficticia', deviceId: BETY_DEVICE, deviceCode: 'E2', [UID_META]: 'uid-bety', [META.epoch]: 'e1' },
+  }, { clearCredential: async () => undefined, saveCredential: async () => undefined, newId: () => 'cambio-ficticio', now: () => '2026-12-11T12:00:00.000Z' });
+}
+
+describe('#262 lo apartado de un teléfono vinculado antes de esta versión, sin correo guardado (revisión nube, M1)', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('la fila pide el correo, y con el correo y la contraseña de su dueña se borra aunque otra cuenta esté dentro', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithoutEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    expect(probe.api!.parked[0]).toMatchObject({ uid: 'uid-ana', account: null, needsEmail: true });
+    const signIns: string[] = [];
+    state.signIn = async (email) => {
+      signIns.push(email);
+      return token('uid-ana', email);
+    };
+    let erased = false;
+    await act(async () => {
+      erased = await probe.api!.discardParked('uid-ana', 'clave-ficticia', '  ana.ficticia@ejemplo.com ');
+    });
+    expect(erased).toBe(true);
+    expect(signIns).toEqual(['ana.ficticia@ejemplo.com']);
+    await until(() => probe.api!.parked.length === 0);
+    await settle();
+    await unmount();
+  });
+
+  it('con el correo de otra cuenta no se borra nada, y lo dice', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithoutEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    state.signIn = async (email) => token('uid-carla', email);
+    let erased = true;
+    await act(async () => {
+      erased = await probe.api!.discardParked('uid-ana', 'clave-ficticia', 'carla.ficticia@ejemplo.com');
+    });
+    expect(erased).toBe(false);
+    expect(probe.api!.message).toBe('Ese correo es de otra cuenta. No se borró nada.');
+    expect(probe.api!.parked).toHaveLength(1);
+    await settle();
+    await unmount();
+  });
+
+  it('«Entrar con esa cuenta» con el correo escrito entra como el dispositivo apartado, y con otra cuenta no vincula nada', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithoutEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      throw new Error('sin red');
+    };
+
+    state.signIn = async (email) => token('uid-carla', email);
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia', { email: 'carla.ficticia@ejemplo.com' });
+    });
+    expect(entered).toBe(false);
+    expect(links).toEqual([]);
+    expect(probe.api!.message).toBe('Ese correo es de otra cuenta. No se cambió nada.');
+
+    state.signIn = async (email) => token('uid-ana', email);
+    await act(async () => {
+      await probe.api!.signInParked('uid-ana', 'clave-ficticia', { email: 'ana.ficticia@ejemplo.com' });
+    });
+    // Its own device again, so the server takes what waits as Ana's. Without network nothing changes on the phone.
+    expect(links).toHaveLength(1);
+    expect(links[0]![2]).toMatchObject({ relinkDeviceId: ANA_DEVICE, installId: 'instalacion-ficticia' });
+    expect(probe.api!.parked).toHaveLength(1);
+    await settle();
     await unmount();
   });
 });

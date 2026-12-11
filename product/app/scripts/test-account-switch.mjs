@@ -1,6 +1,6 @@
 // Edge walkthrough of «Tu cuenta y este teléfono» for #262 (E-064, E-070): «Se perdió al restaurar tu cuenta» with its
 // «Deshacer», the decision when another account signs in (P-13 C), reached by typing the e-mail and password as in the
-// app, what is left of it after leaving the screen, and the work kept aside, at 360 × 800 and at 320 and 360 with every
+// app, what is left of it after leaving the screen, and the work kept aside, with and without its e-mail, at 360 × 800 and at 320 and 360 with every
 // text at 200 %. Fictitious data only (D-031). Written in the cloud, where there is no browser: run it
 // locally with node --test scripts/test-account-switch.mjs; MACA_ACCOUNT_SWITCH_CAPTURE_DIR keeps the captures.
 import assert from 'node:assert/strict';
@@ -181,6 +181,27 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await shot('borrar-apartado');
         await button('Borrar de este teléfono').click();
         await text('Esa contraseña es de otra cuenta. No se borró nada.').waitFor();
+        assert.equal((await state()).parked.length, 1);
+      });
+
+      // Revisión nube 262b (M1): a phone linked before #262 kept no e-mail; the row asks for it instead of switching off.
+      await step('Lo apartado sin correo pide el correo de esa cuenta antes de entrar o borrar', async () => {
+        await account('?apartado=sin-correo');
+        await text(/^De otra cuenta, desde/).waitFor();
+        assert.ok(await button('Entrar con esa cuenta').isEnabled(), '«Entrar con esa cuenta» está activo');
+        await button('Entrar con esa cuenta').click();
+        const email = field('Correo de esa cuenta');
+        await email.waitFor();
+        assert.ok(await email.evaluate((node) => node === document.activeElement), 'el foco va al correo');
+        await secret('Contraseña de esa cuenta').fill('otra-cuenta');
+        assert.ok(await button('Entrar y enviarlo').isDisabled(), 'entrar espera el correo');
+        assert.ok(await button('Borrar sin enviarlo').isDisabled(), 'borrar espera el correo');
+        await email.fill('carla.ficticia@ejemplo.com');
+        await fits('apartado sin correo');
+        await shot('apartado-sin-correo');
+        await button('Borrar sin enviarlo').click();
+        await button('Borrar de este teléfono').click();
+        await text('Ese correo es de otra cuenta. No se borró nada.').waitFor();
         assert.equal((await state()).parked.length, 1);
       });
 
