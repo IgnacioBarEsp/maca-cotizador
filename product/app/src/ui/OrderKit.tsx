@@ -228,10 +228,10 @@ export function OrderPaymentMethods({ value, onChange, onClose, disabled }: {
   </View>;
 }
 
-export function TitleFilter<T extends string>({ label, accessibilityLabel, groupLabel, open, onToggle, options, value, names, onSelect, titleStyle, iconSize = 18 }: {
+export function TitleFilter<T extends string>({ label, accessibilityLabel, groupLabel, open, onToggle, options, value, names, onSelect, titleStyle, titleMaxScale, iconSize = 18 }: {
   label: string; accessibilityLabel: string; groupLabel: string; open: boolean; onToggle: () => void;
   options: readonly T[]; value: T; names: Record<T, string>; onSelect: (option: T) => void;
-  titleStyle: TextStyle; iconSize?: number;
+  titleStyle: TextStyle; titleMaxScale?: number; iconSize?: number;
 }) {
   const trigger = useRef<View | null>(null);
   const items = useRef<(View | null)[]>([]);
@@ -263,7 +263,7 @@ export function TitleFilter<T extends string>({ label, accessibilityLabel, group
   }, [open, active, options, value]);
   return <>
     <Tap ref={trigger} wide instant expanded={open} accessibilityLabel={accessibilityLabel} style={styles.filterTrigger} onPress={onToggle}>
-      <Text accessibilityRole="header" style={titleStyle}>{label}</Text>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={titleMaxScale} style={titleStyle}>{label}</Text>
       <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
         <Icon name="chevron" size={iconSize} tint={color.ink} />
       </View>

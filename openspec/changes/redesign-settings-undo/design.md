@@ -18,6 +18,9 @@ Objetivo: que nada de Ajustes se pierda por un toque y que las fechas se vean de
 | «Deshacer» sin reloj, hasta salir | Aquí nada apura, y una cuenta de segundos castiga a quien lee despacio o usa TalkBack. |
 | Quitar una fecha propia se escribe al momento; quitar un aviso, al salir | La fecha debe dejar de avisar ya, y son dos datos que se vuelven a escribir. Un aviso puede llevarse una ficha entera. |
 | El aviso dice «Borrar» con el nombre solo si borra | La etiqueta sale de la misma función que decide en el motor, `discardErases`. |
+| Precios y reglas nunca se borran | Son un solo ajuste que MACA siempre tiene; su aviso dice «Quitar aviso» aunque nunca hayan llegado a la cuenta (r2-5). |
+| Todos los títulos de pantalla crecen hasta 130 % | A 320 px un título de 28 px más grande parte palabras. Es la alternativa A de #190 aplicada a los títulos: el resto del texto sí llega al 200 % (r2-1, r2-2). |
+| «Deshacer» una fecha solo con lugar para ella | Con la lista llena otra vez, «Deshacer» se iría sin devolver la fecha; por eso ya no se ofrece (r2-3). |
 
 ### Dos claves para las fechas
 
@@ -28,7 +31,7 @@ Objetivo: que nada de Ajustes se pierda por un toque y que las fechas se vean de
 - **Lo ya guardado:** se lee igual. Una fecha de México que no está en ninguna clave fue quitada antes; vuelve apagada.
 - **Escritura cortada:** primero se escriben las apagadas, junto con las que se vuelven a encender, y después las que avisan. Al leer, la que avisa gana. En cualquier corte la fecha está al menos en una clave. Con las dos escritas, la copia de la que volvió a avisar se quita; si esa tercera escritura falla, la quita el siguiente guardado.
 - **Límite:** las 30 son las propias; las de México no cuentan. Con 30 la pantalla dice por qué no cabe otra. «Deshacer» respeta el mismo límite.
-- **Versión anterior con más de 30 fechas:** lee solo las primeras 30. Por eso las propias se escriben primero: las que quedarían fuera son de México, que siempre vuelven, apagadas.
+- **Versión anterior con más de 30 fechas:** lee solo las primeras 30 y, al guardar, escribe solo esas. Por eso las propias se escriben primero: las que quedarían fuera son de México. Una tercera clave, `maca-special-dates-overflow-v1`, anota cuáles de México que avisan quedaron después del lugar 30, y se escribe antes que la de avisos. Al volver a esta versión, una de México que falta en las dos claves y está en esa nota sigue encendida, porque la versión anterior nunca la vio (r2-4).
 - **Clave dañada:** si no se puede leer la de avisos, las de México que apagó siguen apagadas. Sus fechas propias encendidas de esa clave se pierden; nada en el teléfono permite recuperarlas.
 
 ### Qué pasa con un aviso mientras «Deshacer» está abierto
@@ -45,7 +48,7 @@ Objetivo: que nada de Ajustes se pierda por un toque y que las fechas se vean de
 | Una cotización, un pedido o un ramo nombra la ficha | Nunca se borra: la acción dice «Quitar aviso» |
 | La escritura al salir falla | El aviso sigue en la lista y el mensaje dice «No pude quitar ese aviso.»; si todo va bien, no toca el mensaje de la pantalla nueva |
 
-Precios y reglas son un solo ajuste que siempre existe. Si nunca llegó a la cuenta, quitarlo hace que MACA use los iniciales. Por eso la acción dice «Volver a precios y reglas iniciales» y no «Borrar».
+Precios y reglas son un solo ajuste que siempre existe. `discardErases` nunca lo borra: su aviso dice «Quitar aviso» y el ajuste se queda en el teléfono, aunque nunca haya llegado a la cuenta (r2-5).
 
 ### Ajustes respecto de la maqueta
 
@@ -98,14 +101,14 @@ Las dos revisaron `7072592` desde un contexto limpio. Primera: 0 Blocker, 2 Majo
 
 ### Para #222: cerrar la cuenta no borra las fechas
 
-Cuando la cuenta desconecta el teléfono, `useSession.ts` borra los registros y la credencial, pero no `maca-special-dates-v1` ni `maca-special-dates-off-v1`. «Borrar lo de este navegador» (`forgetLocalData`) tampoco. Los nombres de las fechas propias pueden ser personales y el aviso dice que «se borró lo guardado en él». La limpieza vive en [#222](https://github.com/IgnacioBarEsp/maca-cotizador/issues/222), rama `sdd/issue-222-device-retention`: debe vaciar las dos claves, el estado en memoria y los recordatorios `maca-fechas-`. La primera clave ya se quedaba antes de este change.
+Cuando la cuenta desconecta el teléfono, `useSession.ts` borra los registros y la credencial, pero no `maca-special-dates-v1` ni `maca-special-dates-off-v1`. «Borrar lo de este navegador» (`forgetLocalData`) tampoco. Los nombres de las fechas propias pueden ser personales y el aviso dice que «se borró lo guardado en él». La limpieza vive en [#222](https://github.com/IgnacioBarEsp/maca-cotizador/issues/222), rama `sdd/issue-222-device-retention`: debe vaciar las tres claves, el estado en memoria y los recordatorios `maca-fechas-`. La primera clave ya se quedaba antes de este change.
 
 ## Risks / Trade-offs
 
 - Quitar una fecha propia y cerrar la app pierde el «Deshacer». Se acepta: son un nombre y un día.
 - Si guardar falla al salir de la cuenta, el aviso sigue en la lista y hay que volver a tocarlo.
 - En la web, Precios y Tu cuenta conservan casi todo su texto en tamaño fijo; el tablero, las fechas, la hoja y los títulos sí crecen con el navegador. En el teléfono crece todo, con los topes anotados.
-- El tope del título de pantalla es del componente compartido y se ve en todas las pantallas cuando el texto pasa de 130 %.
+- El tope del título de pantalla es del componente compartido y se ve en todas las pantallas cuando el texto pasa de 130 %. Desde r2-1 también lo llevan Bienvenida, Cotizaciones, la ficha del ramo, la del insumo y Catálogo; una prueba revisa que ningún texto de 28 px quede sin él.
 
 ## Dependencia con P-06
 

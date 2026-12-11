@@ -898,8 +898,8 @@ export const editableLine = {
 export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };
 
 /** A value edited in place, read as text: the house underline and the fine pencil at the end of its last line. */
-export function EditableUnderline({ children, style, accessibilityRole, onLayout }: {
-  children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header';
+export function EditableUnderline({ children, style, accessibilityRole, onLayout, maxFontSizeMultiplier }: {
+  children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header'; maxFontSizeMultiplier?: number;
   onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
 }) {
   // On the web a scalable line is written in rem; the pencil needs it in pixels.
@@ -909,7 +909,7 @@ export function EditableUnderline({ children, style, accessibilityRole, onLayout
   return (
     <View style={styles.editable}>
       <View style={styles.editableText}>
-        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} style={[style, native ? null : editableLine]}
+        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style, native ? null : editableLine]}
           onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}>{children}</Text>
         {lines.map((line, index) => (
           <View key={index} pointerEvents="none" style={[styles.editableNativeLine, { left: line.x, top: line.top, width: line.width }]} />
@@ -1258,3 +1258,9 @@ export const styles = StyleSheet.create({
   plainSearchFocused: { borderBottomWidth: 2, borderBottomColor: color.ink, paddingBottom: 0 },
   plainSearchInput: { minWidth: 0, fontSize: scalableSize(13.5) },
 });
+
+/**
+ * The 28 px title of a screen with its cap (#256, r2-1): every one grows to 1.3× and no further, so at 320 px no word is cut.
+ * On the phone the same cap goes on the Text as `maxFontSizeMultiplier={TITLE_MAX_SCALE}`.
+ */
+export const displayTitle = styles.displayTitle;

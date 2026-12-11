@@ -9,10 +9,10 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { CatalogRamoCard, catalogColumns } from './CatalogScreen';
 import { authorLabel, basePriceOf, recipeSummary, unreadableText } from './labels';
-import { BackBar, Body, BouquetGrid, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack, useGridWidth } from './kit';
+import { BackBar, Body, BouquetGrid, displayTitle, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack, useGridWidth } from './kit';
 import { TitleFilter } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
-import { useTextScale } from './textScale';
+import { TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 const FILTER_TITLES: Record<HistoryFilter, string> = {
   todas: 'Todas las cotizaciones',
@@ -135,7 +135,8 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter 
           value={filter}
           names={FILTER_TITLES}
           onSelect={(option) => { setFilter(option); setMenuOpen(false); }}
-          titleStyle={type.display}
+          titleStyle={displayTitle}
+          titleMaxScale={TITLE_MAX_SCALE}
         />
         <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
         {(api.quoteData?.unreadable ?? 0) > 0 && <Notice tone="warn">{unreadableText(api.quoteData?.unreadable ?? 0)}</Notice>}
