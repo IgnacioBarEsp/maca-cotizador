@@ -246,6 +246,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   if (!fonts || !data) return null;
   const api = {
+    busy: false, report: null, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
@@ -258,7 +259,6 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     erasingFailed: new Map(),
     lastPull,
     // Every session field «Tu cuenta y este teléfono» reads (DeviceScreen), so its walkthrough draws what the app draws.
-    busy: false, report: null, web: null,
     sync: async () => true,
     link: async () => { setMessage('En esta prueba no se entra a ninguna cuenta.'); return false; },
     recovered,
