@@ -30,6 +30,7 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 - shared: `tsc` sin errores; 12 archivos y 116 pruebas.
 - server: `tsc` sin errores; `npm test` 18 archivos y 169 pruebas, más 7 de `node --test`.
 - `quote_not_accepted` y `engine.ts` sin tocar.
+- Tras fusionar `main` (`465f043`) el 11 de diciembre: app 64 archivos y 736 pruebas, shared 116, server 169, los mismos `node --test`, `export:web:local`, y los gates de project-os (sync, opsx, doctor, deuda) y `openspec:validate` en verde.
 
 ## Límites
 
