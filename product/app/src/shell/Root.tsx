@@ -18,7 +18,8 @@ import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
-import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, Title, type NavItem } from '../ui/kit';
+import { failedGroups } from '../ui/deviceNotices';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
@@ -49,7 +50,8 @@ export default function Root() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-        <StatusBar style="light" />
+        {/* Every screen, the lock and the welcome included, leaves cream behind the clock: its icons are dark (P-07). */}
+        <StatusBar style="dark" />
         {/* Until the fonts load (or fail), the brand splash shows; a font error falls back to the system fonts. */}
         {fontsReady || fontError ? <Gate api={api} /> : <Loading label="Abriendo MACA…" />}
       </SafeAreaView>
@@ -93,7 +95,7 @@ function Welcome({ title, body, children }: { title: string; body: string; child
         <Image source={WORDMARK} style={styles.welcomeMark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
       <Screen>
-        <Text style={type.display} accessibilityRole="header">{title}</Text>
+        <Title>{title}</Title>
         <Text style={type.body}>{body}</Text>
         {children}
       </Screen>
@@ -178,7 +180,7 @@ function Shell({ api }: { api: SessionApi }) {
     setKeepPricesScope(null);
   }, [settingsScope]);
   const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
-  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
+  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: failedGroups(api.failed).length + api.conflicts.length });
   const changeTab = (next: Tab) => {
     api.setMessage('');
     setTab(next);

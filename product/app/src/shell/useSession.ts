@@ -4,9 +4,10 @@
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
-import { LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
+import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
 import type { RecordStore } from '../../../shared/src/protocol/store';
+import type { Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type CatalogDeps } from '../catalog/repository';
 import { readOrders, STORE_SALE_META } from '../order/repository';
@@ -17,7 +18,7 @@ import { orderNotificationPlatform, specialDateNotificationPlatform } from '../p
 import { phonePreferences } from '../platform/preferences';
 import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
-import { DEFAULT_SPECIAL_DATES, MAX_SPECIAL_DATES, type SpecialDate } from '../specialDates/dates';
+import { saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
@@ -25,7 +26,7 @@ import { clearCredential, readCredential, saveCredential } from '../platform/vau
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
-import { runSessionAction } from './session-action';
+import { messageAfter, REFRESH_FAILED, runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 import { localDate } from '../../../shared/src/domain/quote';
 import { createLastPullStore, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
@@ -38,11 +39,11 @@ export const LOCAL_AUTHOR = 'local';
 const UID_META = 'uid';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
+const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Tu cuenta y este teléfono».';
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
 const CHANGE_DEBOUNCE_MS = 400;
-const REFRESH_FAILED = 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.';
 
 export interface Session {
   /** Identity of these local data. A lock or credential renewal keeps the same scope. */
@@ -92,8 +93,11 @@ async function readSessionSnapshot(session: Session) {
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
     rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
+    erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
   };
 }
+
+const NOTHING_ERASED: ReadonlyMap<string, Fields> = new Map();
 
 export function useSession() {
   const [phase, setPhase] = useState<Phase>('cargando');
@@ -375,7 +379,7 @@ export function useSession() {
   const run = useCallback(
     async (
       work: (current: Session) => Promise<void>,
-      { background = false, dataScope, redraw }: { background?: boolean; dataScope?: string; redraw?: () => boolean } = {},
+      { background = false, dataScope, failure, redraw }: { background?: boolean; dataScope?: string; failure?: string; redraw?: () => boolean } = {},
     ): Promise<boolean> => {
       const current = sessionRef.current;
       if (dataScope !== undefined && dataScope !== current?.dataScope) throw new LocalWriteScopeError();
@@ -392,10 +396,10 @@ export function useSession() {
           if (dataScope !== undefined) throw result.error;
           return false;
         }
-        setMessage(floristError(result.error));
-      } else if (!result.refreshed) {
-        refreshFailedShown.current = true;
-        setMessage((message) => message || REFRESH_FAILED);
+      }
+      if (!result.ok || !result.refreshed) {
+        if (result.ok) refreshFailedShown.current = true;
+        setMessage((message) => messageAfter(result, message, failure));
       } else if (refreshFailedShown.current && !refreshPending.current) {
         // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
         // still doesn't redraw.
@@ -595,8 +599,12 @@ export function useSession() {
     [run, adopt, syncSoon],
   );
 
-  const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
-  const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
+  // A notice taken away is written when its screen closes (P-07): `dataScope` is the account it was read in, and
+  // `erases` is what its label said, so nothing is deleted from another account or without having been named.
+  // Both are written when she is already in another screen, so they leave its message alone.
+  const discardFailed = useCallback((opId: string | readonly string[], { dataScope, erases }: { dataScope?: string; erases?: boolean } = {}) =>
+    run((current) => current.engine.discardFailed(opId, erases), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
+  const dismissConflict = useCallback((opId: string, dataScope?: string) => run((current) => current.store.clearConflict(opId), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
   const savePhonePreferences = useCallback((patch: Partial<DevicePreferences>) => saveSessionPreferences(
     patch, phonePreferences, sessionRef.current, orderNotificationPlatform.supported, async (current, enabled) => {
       if (sessionRef.current !== current) return;
@@ -613,44 +621,19 @@ export function useSession() {
     }
   }, [refreshSpecialDateReminders]);
 
-  const saveSpecialDate = useCallback(async (input: { id?: string; name: string; month: number; day: number }) => {
-    await phoneSpecialDates.save((current) => {
-      const existing = input.id ? current.dates.find((item) => item.id === input.id) : undefined;
-      if (existing) {
-        return {
-          ...current,
-          dates: current.dates.map((item) => item.id === input.id
-            ? { ...item, name: input.name, month: input.month, day: input.day }
-            : item),
-        };
-      }
-      const nextDate: SpecialDate = {
-        id: input.id ?? Crypto.randomUUID(),
-        name: input.name,
-        month: input.month,
-        day: input.day,
-        custom: true,
-      };
-      return { ...current, dates: [...current.dates, nextDate].slice(0, MAX_SPECIAL_DATES) };
-    });
+  // Each change is a small update of the saved dates and then of this phone's reminders.
+  const updateSpecialDates = useCallback(async (update: Parameters<typeof phoneSpecialDates.save>[0]) => {
+    await phoneSpecialDates.save(update);
     await refreshSpecialDateReminders();
   }, [refreshSpecialDateReminders]);
-
-  const removeSpecialDate = useCallback(async (id: string) => {
-    await phoneSpecialDates.save((current) => ({
-      ...current,
-      dates: current.dates.filter((item) => item.id !== id),
-    }));
-    await refreshSpecialDateReminders();
-  }, [refreshSpecialDateReminders]);
-
-  const restoreSpecialDates = useCallback(async () => {
-    await phoneSpecialDates.save((current) => {
-      const custom = current.dates.filter((item) => item.custom && !DEFAULT_SPECIAL_DATES.some((base) => base.id === item.id));
-      return { ...current, dates: [...DEFAULT_SPECIAL_DATES, ...custom].slice(0, MAX_SPECIAL_DATES) };
-    });
-    await refreshSpecialDateReminders();
-  }, [refreshSpecialDateReminders]);
+  const saveSpecialDate = useCallback((date: SpecialDate) =>
+    updateSpecialDates((current) => withSpecialDate(current, date)), [updateSpecialDates]);
+  const turnSpecialDate = useCallback((id: string, on: boolean) =>
+    updateSpecialDates((current) => withDateOff(current, id, !on)), [updateSpecialDates]);
+  const removeSpecialDate = useCallback((id: string) =>
+    updateSpecialDates((current) => withoutSpecialDate(current, id)), [updateSpecialDates]);
+  const bringBackSpecialDate = useCallback((date: SpecialDate) =>
+    saveSpecialDateBack(updateSpecialDates, date), [updateSpecialDates]);
 
   return {
     phase,
@@ -673,11 +656,14 @@ export function useSession() {
     toggleSpecialDates,
     saveSpecialDate,
     removeSpecialDate,
-    restoreSpecialDates,
+    turnSpecialDate,
+    bringBackSpecialDate,
     pending: snapshot?.pending ?? 0,
     rejectedPhotoKeys: snapshot?.rejectedPhotoKeys ?? new Set<string>(),
     failed: snapshot?.failed ?? [],
     conflicts: snapshot?.conflicts ?? [],
+    /** The rejected changes whose record goes when all its notices do, because it never reached the account, with its fields. */
+    erasingFailed: snapshot?.erasingFailed ?? NOTHING_ERASED,
     report,
     web,
     message,

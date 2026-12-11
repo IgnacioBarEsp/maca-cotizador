@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LocalWriteScopeError, META, SyncEngine, type Transport } from '../src/protocol/engine';
+import { discardErases, erasingNotices, LocalWriteScopeError, META, SyncEngine, type Transport } from '../src/protocol/engine';
 import { MemoryRecordStore } from '../src/protocol/memory-store';
 import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type RemoteRecord } from '../src/protocol/types';
 
@@ -7,7 +7,8 @@ const revoked = { status: 401, body: { error: 'device_revoked' } } as const;
 
 function linkedEngine(store: MemoryRecordStore, pull: Transport['pull']) {
   const transport = { push: async () => revoked, pull };
-  const engine = new SyncEngine(store, transport, { deviceId: 'linked-fixture', deviceCode: 'A1' }, () => 'fixture-op');
+  let ops = 0;
+  const engine = new SyncEngine(store, transport, { deviceId: 'linked-fixture', deviceCode: 'A1' }, () => 'fixture-op' + (ops++ || ''));
   return { engine, transport };
 }
 
@@ -161,5 +162,135 @@ describe('vigencia de las escrituras del motor', () => {
     expect(buildFields).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledTimes(1);
     expect(await store.listPending()).toEqual([]);
+  });
+});
+
+describe('quitar un cambio rechazado (#256)', () => {
+  const name = { name: 'Ramo Luna' };
+  async function rejected() {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    await engine.create('model', 'ramo-luna', name);
+    const [entry] = await store.listPending();
+    return { store, engine, entry: entry! };
+  }
+  const failed = (entry: { localSeq: number; op: Operation }, reason = 'bad_fields:name:texto', record: RemoteRecord | null = null) => ({ ...entry, reason, record });
+
+  it('anuncia que borra la ficha solo si la cuenta no la tiene y nada suyo sigue en camino', async () => {
+    const { store, entry } = await rejected();
+    const local = (await store.getRecord('model', 'ramo-luna'))!;
+    const rest = { records: [local], pending: [], failed: [], conflicts: [] };
+    const later = { ...entry, op: { ...entry.op, opId: 'later' } };
+    const conflict = { opId: 'later', op: later.op, current: { ...local, seq: 4 } };
+    expect(discardErases([failed(entry)], local, rest)).toBe(true);
+    expect(discardErases([failed(entry)], local, { ...rest, pending: [later] })).toBe(false);
+    expect(discardErases([failed(entry)], local, { ...rest, failed: [failed(entry), failed(later)] })).toBe(false);
+    expect(discardErases([failed(entry)], local, { ...rest, conflicts: [conflict] })).toBe(false);
+    expect(discardErases([failed(entry), failed(later)], local, { ...rest, failed: [failed(entry), failed(later)] })).toBe(true);
+    expect(discardErases([failed(entry)], { ...local, seq: 4 }, rest)).toBe(false);
+    expect(discardErases([failed(entry, 'unknown_record')], { ...local, seq: 4 }, rest)).toBe(true);
+    expect(discardErases([failed(entry)], null, rest)).toBe(false);
+    expect(discardErases([failed(entry)], { ...local, deleted: true }, rest)).toBe(false);
+  });
+  it('no borra la ficha si el aviso no lo decía, y la borra solo con ese aviso', async () => {
+    const { store, engine, entry } = await rejected();
+    await store.applyPushResults({ records: [], removeOpIds: [], failed: [failed(entry)], conflicts: [] });
+    await engine.discardFailed(entry.op.opId, false);
+    expect(await store.listFailed()).toHaveLength(1);
+    expect(await store.getRecord('model', 'ramo-luna')).toMatchObject({ deleted: false, fields: name });
+    await engine.discardFailed(entry.op.opId, true);
+    expect(await store.listFailed()).toEqual([]);
+    expect(await store.getRecord('model', 'ramo-luna')).toMatchObject({ deleted: true });
+  });
+
+  it('nunca borra los precios y las reglas: quitar su aviso solo quita el aviso (r2-5)', async () => {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    await engine.create('setting', 'global', { pricingMode: 'factor' } as never);
+    const [entry] = await store.listPending();
+    await store.applyPushResults({ records: [], removeOpIds: [], failed: [failed(entry!)], conflicts: [] });
+    const traces = { records: await store.listRecords(), pending: [], failed: await store.listFailed(), conflicts: [] };
+    expect(discardErases(traces.failed, traces.records[0]!, traces)).toBe(false);
+    expect(erasingNotices(traces).size).toBe(0);
+    await engine.discardFailed(entry!.op.opId, true);
+    expect(await store.listFailed()).toEqual([]);
+    expect(await store.getRecord('setting', 'global')).toMatchObject({ deleted: false });
+  });
+
+  it('nunca borra una clienta o un ramo que una cotización o un pedido todavía nombra', async () => {
+    const rest = { pending: [], conflicts: [] };
+    for (const [entity, user, fields] of [
+      ['client', 'quote', { title: 'Cotización ficticia', clientId: 'ficha-1' }],
+      ['client', 'order', { clientId: 'ficha-1' }],
+      ['material', 'model', { name: 'Ramo ficticio', lines: JSON.stringify([{ materialId: 'ficha-1', quantity: 2 }]) }],
+    ] as const) {
+      const store = new MemoryRecordStore();
+      const { engine } = linkedEngine(store, async () => revoked);
+      await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
+      await engine.create(entity, 'ficha-1', { name: 'Ficha ficticia' });
+      const [entry] = await store.listPending();
+      await engine.create(user, 'la-usa', fields as never);
+      await store.applyPushResults({ records: [], removeOpIds: [], failed: [failed(entry!)], conflicts: [] });
+      const traces = { ...rest, records: await store.listRecords(), failed: await store.listFailed() };
+      expect(erasingNotices(traces).size).toBe(0);
+      await engine.discardFailed(entry!.op.opId, true);
+      expect(await store.listFailed()).toEqual([]);
+      expect(await store.getRecord(entity, 'ficha-1')).toMatchObject({ deleted: false });
+      // Without the record that names it, it can go.
+      const alone = { ...traces, records: traces.records.filter(({ id }) => id === 'ficha-1') };
+      expect(erasingNotices(alone).size).toBe(1);
+    }
+  });
+
+  describe('con dos avisos de la misma ficha', () => {
+    // The create and a later edit, both refused: the florist saved the bouquet again before the first answer came.
+    async function twice() {
+      const { store, engine } = await rejected();
+      await engine.update('model', 'ramo-luna', { name: 'Ramo Luna grande' });
+      const [create, edit] = await store.listPending();
+      await store.applyPushResults({ records: [], removeOpIds: [], conflicts: [],
+        failed: [failed(create!), failed(edit!, 'unknown_record')] });
+      const kept = async () => (await store.getRecord('model', 'ramo-luna'))?.deleted === false;
+      const left = async () => (await store.listFailed()).map(({ op }) => op.opId);
+      return { store, engine, create: create!.op.opId, edit: edit!.op.opId, kept, left };
+    }
+
+    it('quitar uno conserva la ficha y el otro aviso, en cualquier orden', async () => {
+      for (const first of ['create', 'edit'] as const) {
+        const setup = await twice();
+        await setup.engine.discardFailed(setup[first]);
+        expect(await setup.kept()).toBe(true);
+        expect(await setup.left()).toEqual([setup[first === 'create' ? 'edit' : 'create']]);
+      }
+    });
+    it('quitar los dos juntos borra la ficha una sola vez', async () => {
+      const { engine, create, edit, kept, left } = await twice();
+      await engine.discardFailed([create, edit], true);
+      expect(await kept()).toBe(false);
+      expect(await left()).toEqual([]);
+    });
+    it('si se volvió a guardar, quitar los dos conserva la ficha y lo que va en camino', async () => {
+      const { store, engine, create, edit, kept, left } = await twice();
+      await engine.update('model', 'ramo-luna', { name: 'Ramo Luna nuevo' });
+      await engine.discardFailed([create, edit], true);
+      expect(await kept()).toBe(true);
+      expect(await left()).toEqual([]);
+      expect(await store.listPending()).toHaveLength(1);
+    });
+    it('un aviso que llegó después del toque impide borrar la ficha', async () => {
+      const { store, engine, create, edit, kept, left } = await twice();
+      await engine.update('model', 'ramo-luna', { name: 'Ramo Luna nuevo' });
+      const [later] = await store.listPending();
+      await store.applyPushResults({ records: [], removeOpIds: [], conflicts: [], failed: [failed(later!, 'unknown_record')] });
+      await engine.discardFailed([create, edit], true);
+      expect(await kept()).toBe(true);
+      expect(await left()).toEqual([later!.op.opId]);
+    });
+    it('sin haberlo dicho, quitar los dos no borra nada', async () => {
+      const { engine, create, edit, kept, left } = await twice();
+      await engine.discardFailed([create, edit], false);
+      expect(await kept()).toBe(true);
+      expect(await left()).toHaveLength(2);
+    });
   });
 });
