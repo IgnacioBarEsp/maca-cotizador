@@ -230,8 +230,14 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
     }
     await deps.store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null, [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
     if (applied.length) {
-      const again = await saveDeliveryOps(deps, applied, today);
-      if (again.op) rebased += 1;
+      try {
+        const again = await saveDeliveryOps(deps, applied, today);
+        if (again.op) rebased += 1;
+      } catch {
+        // Refused here (the validator, or the list moved under the lock): it stays an ordinary conflict notice, and the
+        // writes saved after it are still applied again (second re-review of #95, m-N2).
+        continue;
+      }
     }
     await deps.store.clearConflict(conflict.opId);
   }

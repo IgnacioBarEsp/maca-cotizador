@@ -12,7 +12,9 @@
 export const MAX_SHIFTS = 10;
 /**
  * Every stored row, hidden earlier rows included: only bounds the storage, nothing is removed to stay under it (D-057).
- * 30 rows keep the `shifts` field under its 16 KB even with 64-character ids and 120-character names.
+ * 30 rows keep the `shifts` field under its 16 KB with 64-character ids and 120-character names in letters of up to 2
+ * bytes (accents, «ñ»). Names of 120 characters of 3 bytes («…», «€») in every row pass 16 KB: that save is refused by
+ * the validator, never stored (second re-review of #95, m-N3).
  */
 export const MAX_STORED_SHIFTS = 30;
 export const MAX_ZONES = 30;
@@ -274,6 +276,12 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
       if (!shift) return { kind: 'removed', op, id: op.id, label: op.id };
       if (shift.replacedBy !== op.replacementId) return null;
       const replacement = rules.shifts.find((entry) => entry.id === op.replacementId);
+      // The old row comes back to view. With no shown row going hidden or out in exchange (the other phone removed the
+      // new one, or it is hidden behind a later one), it is one more shift shown: with the 10 shown it does not fit and
+      // asks, like a shift that does not fit (second re-review of #95, m-N2; D-057).
+      if ((!replacement || replacement.replacedBy) && shownShifts(rules.shifts).length >= MAX_SHIFTS) {
+        return { kind: 'full', op, list: 'shifts' };
+      }
       delete shift.replacedBy;
       if (replacement?.off) {
         shift.lastWeekdays = [...(replacement.lastWeekdays ?? shift.lastWeekdays ?? [])];

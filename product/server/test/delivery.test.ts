@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SETTING_ID } from '../../shared/src/domain/seed';
-import { planShiftEdit, planZoneRemove, readDeliveryRules, type DeliveryOp } from '../../shared/src/domain/delivery';
+import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
+import {
+  MAX_SHIFTS, planShiftAdd, planShiftEdit, planShiftRemove, planShiftUnreplace, planZoneRemove, readDeliveryRules, type DeliveryOp,
+} from '../../shared/src/domain/delivery';
 import {
   answerDeliveryQuestion,
   DELIVERY_OPS_META,
@@ -256,5 +258,85 @@ describe('D-057: el Worker cuenta 10 turnos a la vista; las filas anteriores esc
     expect(await pushShifts(client, [...shown(3), ...hidden(27)])).toMatchObject({ status: 'applied' });
     expect(await pushShifts(client, [...shown(3), ...hidden(28)])).toMatchObject({ status: 'invalid' });
     expect(readDeliveryRules((await readLocal(client))!.fields).shifts).toHaveLength(30);
+  });
+});
+
+describe('segunda re-revisión en la nube de #95: un «Deshacer» reaplicado que ya no cabe no corta el reintento', () => {
+  const shownOf = async (client: TestClient) => (await rulesOf(client)).shifts.filter((shift) => !shift.replacedBy).length;
+
+  /** The Worker's store is shared by the file: the tests above leave other shifts. Starts again from the seeded ones. */
+  async function seededDevice(): Promise<TestClient> {
+    const client = await device();
+    const op: Operation = {
+      opId: crypto.randomUUID(), deviceId: client.link.deviceId, entity: 'setting', entityId: SETTING_ID, kind: 'update',
+      protocolVersion: PROTOCOL_VERSION, baseRevision: (await readLocal(client))!.revision,
+      fields: { shifts: SEED_SETTINGS.shifts as string, zones: JSON.stringify([]) },
+    };
+    const response = await client.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [op] });
+    expect((response.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
+    await client.engine.sync();
+    return client;
+  }
+
+  it('m-N2: el otro teléfono quitó la fila nueva y volvió a 10 turnos; el «Deshacer» se pregunta y la zona guardada después sí entra', async () => {
+    const first = await seededDevice();
+    // Diez turnos a la vista: los tres del seed y siete ficticios.
+    const adds: DeliveryOp[] = [];
+    let view = await rulesOf(first);
+    for (let index = 0; index < MAX_SHIFTS - 3; index += 1) {
+      const op = planShiftAdd(view, 1, { label: `Ficticio ${index}`, start: `0${index}:00`, end: '09:30' }, `f${index}`);
+      adds.push(op);
+      view = { ...view, shifts: [...view.shifts, (op as Extract<DeliveryOp, { kind: 'shift-add' }>).shift] };
+    }
+    await saveDeliveryOps(first, adds, today);
+    // «Turno 2» tiene pedidos apartados y cambia de horas: la fila anterior queda escondida detrás de «t2-nueva».
+    const plan = planShiftEdit(await rulesOf(first), 't2', { label: 'Turno 2', start: '15:00', end: '20:00' }, 2, () => 't2-nueva', 0);
+    await saveDeliveryOps(first, plan.ops, today);
+    await first.engine.sync();
+    expect(await shownOf(first)).toBe(MAX_SHIFTS);
+    const second = await device();
+    // Este teléfono, sin red: «Deshacer» de las horas (nadie tomó las nuevas) y luego una zona.
+    await saveDeliveryOps(first, [planShiftUnreplace('t2', 't2-nueva', 0)], today);
+    await saveDeliveryOps(first, [{ kind: 'zone-add', zone: { id: 'oriente', name: 'Zona Oriente', suggestedCents: 7000 }, index: 0 }], today);
+    // El otro teléfono quita «t2-nueva», que no tiene pedidos, y agrega otro turno: vuelve a 10 a la vista.
+    const removed = planShiftRemove(await rulesOf(second), 't2-nueva', 0).op;
+    await saveDeliveryOps(second, [removed], today);
+    await saveDeliveryOps(second, [planShiftAdd(await rulesOf(second), 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo')], today);
+    await second.engine.sync();
+    const { report, rebase } = await syncAndRebase(first);
+    expect(report.conflicts).toBe(2);
+    expect(rebase).toEqual({ rebased: 1, questions: 1 });
+    expect((await readDeliveryQuestions(first.store)).map(({ conflict }) => conflict))
+      .toMatchObject([{ kind: 'full', list: 'shifts', op: { kind: 'shift-unreplace' } }]);
+    await second.engine.sync();
+    for (const client of [first, second]) {
+      expect(await shownOf(client)).toBe(MAX_SHIFTS);
+      expect((await rulesOf(client)).zones.map(({ id }) => id)).toContain('oriente');
+    }
+    expect(await first.store.listConflicts()).toEqual([]);
+    expect(await first.store.listPending()).toEqual([]);
+  });
+
+  it('una escritura reaplicada que el validador rechaza queda como aviso común y las siguientes sí se reaplican', async () => {
+    const first = await seededDevice();
+    const second = await device();
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2026-12-30' }], today);
+    await first.engine.sync();
+    // Una escritura cuyas operaciones guardadas dan un turno imposible al reaplicarse (escritas por otra versión).
+    const t2 = (await rulesOf(second)).shifts.find(({ id }) => id === 't2')!;
+    const was = { label: t2.label, start: t2.start, end: t2.end };
+    const bad = (await saveDeliveryOps(second, [{ kind: 'shift-edit', id: 't2', to: { ...was, label: 'Tarde de entregas' }, was }], today)).op!;
+    const saved = JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as { opId: string; ops: DeliveryOp[] }[];
+    saved.find(({ opId }) => opId === bad.opId)!.ops = [{ kind: 'shift-edit', id: 't2', to: { ...was, start: '20:00', end: '10:00' }, was }];
+    await second.store.setMeta({ [DELIVERY_OPS_META]: JSON.stringify(saved) });
+    await saveDeliveryOps(second, [{ kind: 'zone-add', zone: { id: 'norte', name: 'Zona Norte', suggestedCents: 6500 }, index: 0 }], today);
+    const { report, rebase } = await syncAndRebase(second);
+    expect(report.conflicts).toBe(2);
+    expect(rebase).toEqual({ rebased: 1, questions: 0 });
+    await first.engine.sync();
+    expect((await rulesOf(first)).zones.map(({ id }) => id)).toContain('norte');
+    expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')).toMatchObject({ start: '15:00', end: '18:00' });
+    // La que no se pudo reaplicar sigue como aviso de conflicto común; no se pierde en silencio.
+    expect((await second.store.listConflicts()).map(({ opId }) => opId)).toEqual([bad.opId]);
   });
 });
