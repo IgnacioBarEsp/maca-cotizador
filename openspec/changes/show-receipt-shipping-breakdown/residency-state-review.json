@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "change": "show-receipt-shipping-breakdown",
-  "issue": null,
+  "issue": 281,
   "reviewedOn": "2026-12-11",
   "evidenceRef": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md",
   "reviews": [
