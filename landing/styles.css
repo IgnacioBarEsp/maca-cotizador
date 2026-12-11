@@ -661,6 +661,10 @@ html[data-intro] body.has-wa-cta-visible .wa-fab {
   font-weight: 600;
   cursor: pointer;
   transition: transform 90ms ease-out, border-color 110ms ease;
+  /* Auditoría a11y (#230): con texto ampliado el filtro se parte en dos líneas en vez de salirse. */
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .filter-pill:active {
@@ -1089,6 +1093,14 @@ body[data-atmosphere] .showcase-card {
   background-color: transparent;
 }
 
+/* Auditoría a11y (#230): el contenedor recorta lo que sale de él, así que el foco del visor se dibuja hacia adentro
+   y solo con teclado (app.js marca html[data-teclado]). */
+html[data-teclado] :is(.showcase-model-slot, .dialog-3d-slot) model-viewer:focus {
+  outline: 3px solid var(--color-ink);
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+
 .showcase-model-slot model-viewer {
   width: 100%;
   height: 100%;
@@ -1456,6 +1468,14 @@ body[data-atmosphere] .showcase-card {
 /* Auditoría de craft (CR-14): un dato del pie (dirección, teléfono, horario) no se parte entre dos líneas. */
 .footer-notice .dato {
   white-space: nowrap;
+}
+
+/* Auditoría a11y (#230): con texto ampliado, un dato más ancho que la línea sí puede partirse; a tamaño normal
+   sigue entero (inline-block lo pasa completo a la línea siguiente). */
+.footer-notice .dato {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
 }
 
 /* Modal / detalle de ramo + visor 3D (columna llena todo el alto) */

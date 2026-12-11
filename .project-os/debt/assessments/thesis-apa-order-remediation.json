@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "flow": "thesis-apa-order-remediation",
+  "date": "2026-12-10",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-552e8b45b41d",
+      "evidence": "docs/residencia/evidence/E-047-thesis-adversarial-review.md (orden APA, 10 dic 2026): Barboza Espinoza 2026 con fecha específica pasa al final de su grupo (2026x) e INEGI 2025 se ordena por fecha; aplicar el mismo remapeo a 8de24b5, la versión verificada por la revisión independiente, reproduce línea por línea capítulos y referencias (0 discrepancias); cada sufijo citado tiene entrada; exportador 9/9. Fusionado en el PR #236."
+    }
+  ],
+  "notes": "Rehace por el flujo de remediación la resolución que el orquestador había escrito a mano en el registro durante #205; el estado y la evidencia no cambian."
+}

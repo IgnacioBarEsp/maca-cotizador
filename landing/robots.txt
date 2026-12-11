@@ -1,0 +1,9 @@
+# robots.txt de MACA D'tallitos florales
+# Dominio de publicación (provisional).
+# DOMINIO: https://maca-floreria.pages.dev
+# Al conectar el dominio oficial, cambia la línea de Sitemap y el <loc> de sitemap.xml.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://maca-floreria.pages.dev/sitemap.xml
