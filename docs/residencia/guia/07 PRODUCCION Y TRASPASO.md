@@ -5,6 +5,8 @@ Los secretos aparecen solo por nombre. No ejecuta el traspaso: lo describe.
 
 **Actualización del 11 de diciembre:** alineada con la rama `nube/65-deploy-prod` (commit `17af3da`, todavía sin fusionar en main), que agrega `.github/workflows/deploy-produccion.yml`, `.github/workflows/vigilar-respaldo-produccion.yml`, `.github/workflows/apk-produccion.yml` y `product/server/scripts/produccion.mjs`, y permite que `product.yml` se llame desde otro flujo. Incluye las correcciones de la revisión del Orquestador. Lo que depende de esa rama dice **(nube/65)**: deja de ser propuesta cuando se fusione. La separación de paquetes de QA está en la rama `nube/65-paquete-qa` (commit `6f71c69`, sobre `17af3da`) y dice **(nube/65-paquete-qa)**.
 
+**Actualización del 11 de diciembre, segunda revisión:** `nube/65-deploy-prod` ya incluye el paquete de pruebas y las correcciones de la segunda revisión del Orquestador, en un solo change de OpenSpec (`prepare-production-deployment`, evidencia E-069). Lo marcado **(nube/65-paquete-qa)** también está en esa rama. Cambios para quien opera: la primera versión de producción es **v0.6.0**; el vigilante usa un token que **solo lee KV** (2.3); todas las referencias de QA son **obligatorias**, también la del proyecto de Firebase (2.3 y 2.4); la baja revoca y quita en una sola operación y el alta se niega si encuentra una baja a medias (3.5 y 7).
+
 **Fuentes en main:** [`deploy-qa.yml`](../../../.github/workflows/deploy-qa.yml), [`release-apk.yml`](../../../.github/workflows/release-apk.yml), [`wrangler.jsonc`](../../../product/server/wrangler.jsonc), [`wrangler.app.jsonc`](../../../product/server/wrangler.app.jsonc), [`backup.ts`](../../../product/server/src/backup.ts), [`env.ts`](../../../product/server/src/env.ts), [`respaldo.mjs`](../../../product/server/scripts/respaldo.mjs), [06 Respaldo y restauración](06%20RESPALDO%20Y%20RESTAURACION.md), [Activar el despliegue y las Releases](../../engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md), [README de la landing](../../../landing/README.md), [ADR-001 §13](../08-architecture-decision.md), [decisiones](../03-decisions.md) D-019, D-023, D-036, D-039, D-041 y D-051, issues #65 y #234.
 
 **Marcas:**
@@ -95,6 +97,7 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
 
    ```sh
    gh secret set --env produccion PROD_CLOUDFLARE_API_TOKEN
+   gh secret set --env produccion PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV
    gh secret set --env produccion PROD_CLOUDFLARE_ACCOUNT_ID
    gh secret set --env produccion PROD_WORKER_NAME
    gh secret set --env produccion PROD_D1_DATABASE_NAME
@@ -111,9 +114,11 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
    ```
 
    `PROD_BACKUP_PUBLIC_JWK` es la línea que imprimió `verificar-llave` (1.5). Ya no se usa la variable de entorno del mismo nombre: si existe de una prueba anterior, borrarla.
+
+   **(nube/65)** `PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV` es un token aparte para el vigilante del respaldo (4.4): en Cloudflare, **My Profile → API Tokens → Create Token → Custom token**, con un solo permiso, **Account → Workers KV Storage → Read**, limitado a la cuenta de MACA. Con él, una corrida del vigilante no puede desplegar, migrar ni borrar. El token de despliegue (`PROD_CLOUDFLARE_API_TOKEN`) solo lo usan los flujos de despliegue.
 4. Variable del **repositorio** `PRODUCCION_ACTIVA`: crearla con `true` **solo después** del primer `respaldo/estado = ok` (sección 4.4). Antes, el vigilante avisaría cada día. Mientras no exista, el despliegue deja un aviso en el resumen. (Que se ponga después del primer `ok` es recomendación de esta guía.)
 5. `PROD_EXPO_PUBLIC_API_URL` es el origen HTTPS del Worker de producción en `workers.dev`, sin ruta (2.1, paso 5).
-6. **(nube/65)** El flujo de despliegue lee los secretos de QA en un job del entorno `qa` solo para sacar su SHA-256. El entorno `qa` tiene que permitir `main` (hoy permite `main` y `v*`).
+6. **(nube/65)** El flujo de despliegue lee los secretos de QA en un job del entorno `qa` solo para sacar su SHA-256. El entorno `qa` tiene que permitir `main` (hoy permite `main` y `v*`). **Todas las referencias de QA son obligatorias:** `CLOUDFLARE_ACCOUNT_ID`, `QA_WORKER_NAME`, `QA_D1_DATABASE_NAME`, `QA_D1_DATABASE_ID`, `QA_KV_NAMESPACE_ID`, `QA_FIREBASE_PROJECT_ID` y `EXPO_PUBLIC_API_URL`; para el APK, también `EXPO_PUBLIC_FIREBASE_API_KEY` y `ANDROID_KEYSTORE_*`. Si falta una, el flujo falla y nombra la variable: sin ella no se puede saber si producción apunta a QA. IDs y nombres se comparan sin distinguir mayúsculas, el origen como origen, y la llave web de Firebase tal cual.
 7. **Sin GitHub Pro o Team (repositorio privado en cuenta gratuita).** Los entornos no están disponibles (0.6). Alternativas sin pago, de menos a más trabajo:
    - **a) Secretos de repositorio con los mismos nombres `PROD_*`** y quitar las líneas `environment: produccion` y `environment: qa` de `deploy-produccion.yml`, `vigilar-respaldo-produccion.yml` y `apk-produccion.yml` (cambio por PR; no está hecho). Los flujos siguen exigiendo `main` y las pruebas verdes. **Riesgo:** sin la regla de ramas del entorno, cualquier persona con permiso de escritura puede leer esos secretos desde otra rama con un flujo modificado. Aceptable solo mientras escriban en el repositorio Ignacio y MACA. Las huellas de QA dejan de compararse si QA también queda en secretos de repositorio con los mismos nombres; revisar ese caso al hacer el cambio.
    - **b) Desplegar desde la computadora**, sin GitHub: un archivo `produccion.env` fuera del repositorio con los `PROD_*`, `node --env-file=produccion.env scripts/produccion.mjs configurar --salida wrangler.deploy.jsonc`, y los comandos de las secciones 3 a 7 a mano (`version-anterior`, `revisar-migraciones`, `wrangler d1 migrations apply`, `wrangler deploy`, `confirmar-version`). El vigilante diario no corre; queda la revisión manual de 4.4.
@@ -127,7 +132,8 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
 - `release-apk.yml` («Publicar APK de vista previa») no cambia: compila con los `EXPO_PUBLIC_*` del **repositorio** (QA) y firma en el entorno `qa`.
 - **(nube/65)** «Publicar APK de PRODUCCIÓN (MACA)», `apk-produccion.yml`, es otro flujo con otro nombre:
   - Solo a mano, desde `main`, con `confirmar=produccion` y una etiqueta `vX.Y.Z` que coincide con `expo.version` y apunta al **mismo commit de main** que se acaba de probar en esa corrida.
-  - Compila con `PROD_EXPO_PUBLIC_FIREBASE_API_KEY` y `PROD_EXPO_PUBLIC_API_URL` y firma con `PROD_ANDROID_*`, todos del entorno `produccion`. Si falta uno, es **error**. También falla si el origen o la llave de firma son los de QA.
+  - **Primera versión: v0.6.0.** La app estaba en 0.5.0 y la etiqueta `v0.5.0` ya existe en otro commit, así que la rama sube `app.json`, `package.json` y `package-lock.json` a 0.6.0. Después de fusionar, crear la etiqueta `v0.6.0` en ese commit de main. Si la etiqueta `produccion-vX.Y.Z` ya existe en otro commit, el flujo falla antes de compilar y otra vez antes de publicar.
+  - Compila con `PROD_EXPO_PUBLIC_FIREBASE_API_KEY` y `PROD_EXPO_PUBLIC_API_URL` y firma con `PROD_ANDROID_*`, todos del entorno `produccion`. Si falta uno, es **error**. También falla si el origen o la llave web de Firebase son los de QA, o si el **certificado** de firma es el de QA: compara la huella SHA-256 del certificado, no el texto del almacén, así que el mismo certificado en otro archivo o con otra contraseña también se detecta. Las huellas de QA salen de un job del entorno `qa`.
   - Publica la Release privada `produccion-vX.Y.Z` (no vista previa) con `MACA-produccion-vX.Y.Z-arm64.apk` y su SHA-256.
 
   ```sh
@@ -138,6 +144,7 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
   - El APK de QA ya instalado (`com.residencia.maca` con firma de QA) no se actualiza solo. La app de pruebas nueva aparece aparte y empieza vacía: hay que vincularla con la cuenta de QA.
   - Ese APK viejo bloquea el de producción, porque tiene el mismo paquete con otra firma. Antes de instalar producción, sincronizarlo y desinstalarlo. Desinstalar borra lo local (inferido del comportamiento de Android).
   - Firebase no depende del paquete: la app usa la API REST con la llave web y no trae `google-services.json`. No hay que registrar nada en Firebase. Solo fallaría si en Google Cloud la llave tuviera restricción «Apps de Android» (inferido: hoy QA entra sin enviar paquete ni huella, así que no la tiene).
+  - **Comprobación [Ignacio], la primera vez:** instalar «MACA pruebas» y entrar con la cuenta de QA. Si inicia sesión, queda confirmado que la llave no está restringida por paquete. Si el inicio de sesión falla con un error de llave o de aplicación bloqueada, la llave sí tiene restricción: en Google Cloud (**APIs y servicios → Credenciales**, la llave de QA) agregar `com.residencia.maca.qa` con la huella SHA-1 del certificado de QA, o quitar la restricción, y probar otra vez. Anotar el resultado en el guion del S21 (#254).
   - La firma de QA sirve igual para el paquete nuevo: no hace falta otro keystore.
   - Las dos apps declaran el esquema `exp+maca` del cliente de desarrollo. Si se abre un enlace así, Android pregunta con cuál (inferido; no afecta el uso normal).
 
@@ -152,7 +159,7 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
 ## 3. Despliegue a producción, paso a paso
 
 1. **[agente]** Confirmar que el último despliegue de QA dice **PASS** en Actions → Desplegar QA. **(nube/65)** Las pruebas de producto corren dentro del propio flujo de producción, sobre el commit que se publica.
-2. **[Ignacio]** Revisar las migraciones pendientes (`product/server/migrations`: hoy 0001 a 0003). Política expand/contract. **(nube/65)** `produccion.mjs revisar-migraciones` ignora comentarios y textos y bloquea `DROP TABLE/VIEW/INDEX/TRIGGER/COLUMN`, `ALTER TABLE ... DROP/RENAME`, `DELETE FROM`, `UPDATE ... SET`, `REPLACE` y `TRUNCATE` sin la primera línea `-- destructiva-aprobada: <motivo>`. Si no entiende la salida de Wrangler o falta el archivo de una pendiente, se detiene.
+2. **[Ignacio]** Revisar las migraciones pendientes (`product/server/migrations`: hoy 0001 a 0003). Política expand/contract. **(nube/65)** `produccion.mjs revisar-migraciones` ignora comentarios y textos y bloquea `DROP TABLE/VIEW/INDEX/TRIGGER/COLUMN`, `ALTER TABLE ... DROP/RENAME`, `DELETE FROM`, `UPDATE ... SET` (también `UPDATE main . tabla`, con alias o con el nombre entre comillas), `INSERT ... ON CONFLICT ... DO UPDATE`, `REPLACE` y `TRUNCATE` sin la primera línea `-- destructiva-aprobada: <motivo>`. Si no entiende la salida de Wrangler o falta el archivo de una pendiente, se detiene.
 3. **[Ignacio] Desplegar con Actions → «Desplegar producción»** **(nube/65)**. Solo se inicia a mano y solo desde `main`:
 
    ```sh
@@ -161,7 +168,7 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
 
    - `confirmar` tiene que decir `produccion`; con otro texto el job no corre.
    - `primer_despliegue=true` **solo la primera vez**. Además, el flujo solo acepta «Worker nuevo» si Cloudflare responde exactamente que el Worker no existe (`[code: 10007]`). Cualquier otro error al leer las versiones (credenciales, red) o dos versiones repartiendo tráfico detiene el flujo **antes de migrar**. Si se marca y el Worker ya tiene versión activa, también falla. En los siguientes despliegues se omite y el job exige una versión activa única al 100 % para poder hacer rollback.
-   - Qué hace: corre las pruebas de producto del commit; saca las huellas de QA; comprueba credenciales y configuración (error, nunca SKIP); avisa si `PRODUCCION_ACTIVA` no es `true`; exporta la web con `PROD_EXPO_PUBLIC_*`; arma la configuración; revisa y aplica migraciones; publica; confirma con `confirmar-version` que la versión recién publicada es la única activa al 100 %; sondea `/health` (`ok`) y `/` (`id="root"` **y** el paquete de JavaScript de esta exportación, para no aceptar la página de la versión anterior); y lee `respaldo/estado`.
+   - Qué hace: corre las pruebas de producto del commit; saca las huellas de QA; comprueba credenciales y configuración (error, nunca SKIP); avisa si `PRODUCCION_ACTIVA` no es `true`; exporta la web con `PROD_EXPO_PUBLIC_*`; **revisa la exportación** (raíz de la app, paquete de JavaScript enlazado y su archivo) antes de tocar D1; arma la configuración; revisa y aplica migraciones; publica; confirma con `confirmar-version` que la versión recién publicada es la única activa al 100 %; sondea `/health` (`ok`) y `/` (`id="root"` **y** el paquete de JavaScript de esta exportación, para no aceptar la página de la versión anterior); y lee `respaldo/estado`.
    - Si la publicación o la sonda fallan: regresa a la versión anterior; en el primer despliegue no hay a cuál y el resumen lo dice.
    - Tras el primer despliegue, `respaldo/estado` no existe todavía (el cron no ha corrido): es un aviso, no un fallo.
 4. **[Ignacio]** Anotar la versión activa: el resumen del flujo la imprime (`PASS versión publicada activa al 100 %: <id>`); también `node scripts/produccion.mjs version-anterior --config wrangler.deploy.jsonc` con la copia de 2.2. Es la versión a la que se regresa (sección 6).
@@ -171,7 +178,7 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
    node scripts/produccion.mjs alta-cuenta --config wrangler.deploy.jsonc --uid <uid-de-Firebase>
    ```
 
-   Luego con `--ejecutar si`: inserta sin duplicar y comprueba que quedó una fila (`PASS alta`). Solo acepta letras, números, `-` y `_` (hasta 128), y rechaza opciones que no conoce. Una vez por cada cuenta de MACA; ninguna cuenta de prueba en producción. Para revisar quién está: `node scripts/produccion.mjs lista-cuentas --config wrangler.deploy.jsonc` (uid y dispositivos activos).
+   Luego con `--ejecutar si`: inserta sin duplicar y comprueba que quedó una fila (`PASS alta`). Si la cuenta no está en el allowlist pero todavía tiene dispositivos activos (una baja anterior quedó a medias), se niega y no inserta nada: darla de alta revivía esos dispositivos. Primero se termina la baja (sección 7). Solo acepta letras, números, `-` y `_` (hasta 128), y rechaza opciones que no conoce. Una vez por cada cuenta de MACA; ninguna cuenta de prueba en producción. Para revisar quién está: `node scripts/produccion.mjs lista-cuentas --config wrangler.deploy.jsonc` (uid y dispositivos activos).
 6. **[Ignacio + MACA]** Vincular un dispositivo de cada persona y comprobar que una cuenta fuera del allowlist recibe `not_allowed` (gate D-041).
 7. **[Ignacio]** Publicar el APK de producción con `apk-produccion.yml` (2.4) e instalarlo; comprobar el SHA-256 contra el archivo `.sha256` de la Release `produccion-vX.Y.Z`.
 8. **No cargar datos todavía.** El catálogo real espera el ensayo de restauración (sección 5). Los datos personales esperan la confirmación de retención de MACA.
@@ -192,7 +199,7 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
    | `{"estado":"sin_llave",...}` | Falta `BACKUP_PUBLIC_JWK` en el Worker desplegado, o es inválida (privada, corta, mal pegada) | Revisar la llave con `verificar-llave`, corregir el secreto `PROD_BACKUP_PUBLIC_JWK` del entorno `produccion` y desplegar otra vez |
    | `{"estado":"error",...}` | Falló el Workflow | Revisar el Workflow `maca-respaldo` en el panel de Cloudflare |
    | `Value not found` (local) o error `404: Not Found` (remoto) | La llave no existe: el cron no ha corrido o no arrancó | Esperar a las 09:00 UTC; revisar el cron del Worker |
-   | Otro error | No se pudo leer (token, cuenta o red) | Revisar `PROD_CLOUDFLARE_API_TOKEN` y la configuración; no se sabe si hay respaldo |
+   | Otro error | No se pudo leer (token, cuenta o red) | Revisar el token (`PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV` en el vigilante, `PROD_CLOUDFLARE_API_TOKEN` en el despliegue) y la configuración; no se sabe si hay respaldo |
 
 2. **Comprobar que la copia usa la llave de MACA, sin la llave privada.** El manifiesto se guarda en claro y trae `keyThumbprint` (`backup.ts`):
 
@@ -212,8 +219,8 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
 
 4. **Vigilante diario [Ignacio lo enciende]** **(nube/65)**: `vigilar-respaldo-produccion.yml` corre cada día a las 14:17 UTC (08:17 en la Ciudad de México), cinco horas después del cron del respaldo, en el entorno `produccion`.
    - Está **apagado** hasta que exista la variable de repositorio `PRODUCCION_ACTIVA = true` (2.3, paso 4).
-   - Lee `respaldo/estado` con `produccion.mjs estado-respaldo --max-horas 48`. Avisa si dice `sin_llave` o `error`; si la llave no existe; si no se pudo leer; si no es JSON; si la última copia buena tiene más de 48 horas (se cuenta por minutos: 48 h 1 min ya avisa); o si su fecha está en el futuro. También avisa si la configuración o la llave pública dejaron de estar en GitHub, porque el siguiente despliegue fallaría.
-   - **Cómo se entera alguien:** el job falla (corrida roja) y otro job, con permiso solo para issues, abre **un** issue «Respaldo de producción necesita atención», o le agrega un comentario si ya está abierto. Cuando el respaldo vuelve a estar bien, comenta y lo cierra. El texto lleva solo estado, fecha, edad y el enlace a la corrida.
+   - Lee `respaldo/estado` con `produccion.mjs estado-respaldo --max-horas 48`. Avisa si dice `sin_llave` o `error`; si la llave no existe; si no se pudo leer; si no es JSON; si la última copia buena tiene más de 48 horas (se cuenta por minutos: 48 h 1 min ya avisa); o si su fecha está en el futuro. También avisa si la configuración o la llave pública dejaron de estar en GitHub, porque el siguiente despliegue fallaría. Para leer KV arma una copia mínima (nombre, cuenta y KV) y usa `PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV`, que solo lee KV (2.3).
+   - **Cómo se entera alguien:** el job falla (corrida roja) y otro job, con permiso solo para issues, abre **un** issue «Respaldo de producción necesita atención», o le agrega un comentario si ya está abierto. Cuando el respaldo vuelve a estar bien, comenta y lo cierra. Busca el issue en todas las páginas. El texto lleva solo un mensaje fijo de `produccion.mjs` (estado, identificador de copia validado, edad calculada de una fecha validada) y el enlace a la corrida; si `respaldo/estado` trae otra cosa, el issue dice un texto fijo y no lo copia.
    - **Quién lo recibe:** quien **vigila** el repositorio (**Watch → All Activity**, o **Custom → Issues**) recibe el aviso por correo y en la app de GitHub, según su configuración de notificaciones. **[Ignacio + MACA]** Mayra o Stephanie (o quien MACA designe) necesitan una cuenta de GitHub con acceso al repositorio privado y activar ese Watch; Ignacio también mientras dure la entrega. Probarlo una vez: correr el vigilante a mano antes del primer `ok` (abre el issue) y después (lo cierra).
    - **Qué token usa:** el `GITHUB_TOKEN` automático de cada corrida, no un token personal. Sigue funcionando después del traspaso y aunque Ignacio salga del repositorio, mientras el repositorio y Actions sigan activos.
    - Se puede correr a mano: `gh workflow run vigilar-respaldo-produccion.yml --ref main`. El resumen muestra solo estado, fecha y edad.
@@ -296,7 +303,7 @@ Para cuando una persona deja de usar la app (o se da de alta un `uid` por error)
    node scripts/produccion.mjs baja-cuenta --config wrangler.deploy.jsonc --uid <uid>
    ```
 
-   El segundo, sin más opciones, imprime el destino, cuántos dispositivos activos tiene la cuenta y los comandos, y no ejecuta nada.
+   El segundo, sin más opciones, imprime el destino, cuántos dispositivos activos tiene la cuenta y el comando, y no ejecuta nada. Si la cuenta ya no está en el allowlist pero tiene dispositivos activos, dice que **una baja anterior quedó a medias**: repetir la baja (paso 3) los revoca.
 2. **Sincronizar primero.** Al salir del allowlist, el Worker responde `device_revoked` a sus dispositivos y la app **borra lo local, incluido lo no sincronizado** (runbook 06, tabla de accesos; `useSession.ts`). Abrir la app en cada dispositivo de esa persona, con red, y esperar a que no quede el aviso de cambios pendientes.
 3. **Dar de baja**, con las dos confirmaciones:
 
@@ -304,7 +311,8 @@ Para cuando una persona deja de usar la app (o se da de alta un `uid` por error)
    node scripts/produccion.mjs baja-cuenta --config wrangler.deploy.jsonc --uid <uid> --ejecutar si --dispositivos-sincronizados si
    ```
 
-   - Quita el `uid` del allowlist y revoca sus dispositivos activos (`revoked_at` con la hora actual, mismo formato que el Worker). Si la cuenta vuelve a darse de alta, sus dispositivos viejos no vuelven a entrar.
+   - Revoca sus dispositivos activos (`revoked_at` con la hora actual, mismo formato que el Worker) y quita el `uid` del allowlist **en una sola operación, primero la revocación**. Si se cortara a la mitad, la cuenta sigue en el allowlist con sus dispositivos ya revocados y la baja se puede repetir; nunca queda fuera del allowlist con dispositivos vivos. Si la cuenta vuelve a darse de alta, sus dispositivos viejos no vuelven a entrar.
+   - Revisa las dos cosas aunque la cuenta ya no esté en el allowlist.
    - No borra filas de `devices`: el código del dispositivo es la autoría de cada cambio en `change_log` (D-014).
    - Comprueba que quedan 0 filas en el allowlist y 0 dispositivos activos (`PASS baja`); si no, falla.
    - Desde ese momento ningún dispositivo de esa cuenta sincroniza y no puede vincular otro (`not_allowed`).
@@ -318,7 +326,7 @@ Con la app, sin comandos, solo se revoca **un dispositivo**: `POST /api/v1/devic
 ## 8. Traspaso y salida de Ignacio (#234)
 
 1. **[Ignacio + MACA]** Comprobar con MACA, en su cuenta: un respaldo `ok` con la huella correcta, un ensayo de restauración hecho y las dos cuentas vinculadas.
-2. **[Ignacio]** Rotar lo que tocó durante la entrega: revocar el token de API que usó y crear uno nuevo solo si MACA lo necesita (`PROD_CLOUDFLARE_API_TOKEN` en el entorno `produccion`).
+2. **[Ignacio]** Rotar lo que tocó durante la entrega: revocar el token de API que usó y crear uno nuevo solo si MACA lo necesita (`PROD_CLOUDFLARE_API_TOKEN` en el entorno `produccion`). El token de solo lectura del vigilante (`PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV`) se queda si el vigilante sigue; si lo creó Ignacio con su usuario, MACA crea otro igual y lo reemplaza.
 3. **[MACA]** Quitar a Ignacio de la cuenta de Cloudflare y del proyecto de Firebase (tabla de accesos del runbook 06).
 4. **[Ignacio + MACA]** Decidir quién conserva el repositorio, las Releases y la llave de firma de Android de producción (#65). Si la llave pasa a MACA, va a su gestor; los secretos de GitHub son `PROD_ANDROID_KEYSTORE_BASE64`, `PROD_ANDROID_KEYSTORE_PASSWORD`, `PROD_ANDROID_KEY_ALIAS` y `PROD_ANDROID_KEY_PASSWORD` **(nube/65)**. Si el repositorio pasa a una cuenta gratuita, ver 2.3, paso 7. Quien reciba los avisos del respaldo tiene que seguir con acceso y Watch activo (4.4).
 5. **[agente]** Dejar en la evidencia los nombres (nunca valores) y las fechas de cada paso.
@@ -336,6 +344,8 @@ Con la app, sin comandos, solo se revoca **un dispositivo**: `POST /api/v1/devic
 - [ ] Dos cuentas dadas de alta con `alta-cuenta` (`PASS alta`).
 - [ ] `PRODUCCION_ACTIVA = true` después del primer `ok`; el vigilante corrió en verde; quien recibe los avisos vigila el repositorio y vio abrirse y cerrarse el issue de prueba.
 - [ ] Registro y borrado de cuentas deshabilitados en Firebase; cuenta fuera del allowlist rechazada.
-- [ ] APK de producción publicado con `apk-produccion.yml` (Release `produccion-vX.Y.Z`); apunta al origen de producción y su SHA-256 coincide.
+- [ ] APK de producción publicado con `apk-produccion.yml` (primera Release `produccion-v0.6.0`); apunta al origen de producción, su certificado no es el de QA y su SHA-256 coincide.
+- [ ] Vigilante con `PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV` (solo lectura de KV), no con el token de despliegue.
+- [ ] «MACA pruebas» inicia sesión con la cuenta de QA (llave de Firebase sin restricción por paquete).
 - [ ] Ignacio fuera de Cloudflare y Firebase; token de entrega revocado.
 - [ ] Ningún dato personal real antes de la confirmación de retención de MACA.
