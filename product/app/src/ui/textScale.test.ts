@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 const platform = vi.hoisted(() => ({ OS: 'web' }));
@@ -27,5 +29,26 @@ describe('escala de texto compartida (#190)', () => {
     expect(readRootScale({ fontSize: '' })).toBe(1);
     expect(readRootScale({ fontSize: '0px' })).toBe(1);
     expect(readRootScale(null)).toBe(1);
+  });
+});
+
+describe('tope de los títulos de pantalla (#256, r2-1)', () => {
+  it('ningún texto de 28 px usa el estilo sin tope fuera de kit.tsx', () => {
+    const root = join(__dirname, '..');
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => statSync(join(dir, name)).isDirectory()
+      ? files(join(dir, name)) : /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [join(dir, name)] : []);
+    const uncapped = files(root).filter((file) => !file.endsWith(join('ui', 'kit.tsx')) && !file.endsWith(join('ui', 'theme.ts'))
+      && /\btype\.display\b/.test(readFileSync(file, 'utf8'))).map((file) => file.slice(root.length + 1));
+    expect(uncapped).toEqual([]);
+  });
+
+  it('cada título con filtro (Agenda, Cotizaciones) lleva su tope (#256, r3)', () => {
+    const root = join(__dirname, '..');
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => statSync(join(dir, name)).isDirectory()
+      ? files(join(dir, name)) : /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name) ? [join(dir, name)] : []);
+    const uses = files(root).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/<TitleFilter\b[\s\S]*?\/>/g)]
+      .map((match) => ({ file: file.slice(root.length + 1), capped: /\btitleMaxScale=\{/.test(match[0]) })));
+    expect(uses.length).toBeGreaterThanOrEqual(2);
+    expect(uses.filter((use) => !use.capped)).toEqual([]);
   });
 });

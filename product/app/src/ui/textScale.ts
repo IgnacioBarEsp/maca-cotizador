@@ -8,6 +8,8 @@ export const LARGE_TEXT = 1.5;
 // Text that must stay on one line and can be long, the tab names and the quote price, grows at most to 1.2× (#190,
 // alternative A). At 320 px a five-digit price still fits inside the gold total.
 export const ONE_LINE_MAX_SCALE = 1.2;
+// The title of a screen, the largest text of all (28 px), grows to 36 px: more would cut its words at 320 px (#256).
+export const TITLE_MAX_SCALE = 1.3;
 
 // Text that must stay on one line grows with the system or browser text only up to maxScale. Native pairs it with
 // maxFontSizeMultiplier on the Text; on the web, CSS min() applies the same cap to the rem size.

@@ -4,7 +4,7 @@ import { priceFromCosts, PricingRangeError } from '../../../shared/src/domain/pr
 import { factorFromPercent, initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice } from './pricingPreview';
+import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice, withPriceBack } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -168,4 +168,13 @@ describe('vista previa de precios', () => {
     expect(invalidPricingPriceNames({ ...overflow, prices: overflow.prices.map((p) => p.isBase ? { ...p, multiplier: '9999999' } : p) }))
       .toEqual(['San Valentín']);
   });
+});
+
+it('un precio quitado vuelve a su lugar aunque el precio completo no sea el primero de la lista guardada (#256)', () => {
+  const row = (id: string, isBase = false) => ({ id, label: id, multiplier: '2', percent: '100', isBase, isPromo: false });
+  const [a, b, base, c] = [row('a'), row('b'), row('base', true), row('c')];
+  // Saved as a, b, base, c; on screen: base, a, b, c.
+  expect(withPriceBack([a, base, c], { price: b, index: 1 })).toEqual({ prices: [a, b, base, c], row: 2 });
+  expect(withPriceBack([b, base, c], { price: a, index: 0 })).toEqual({ prices: [a, b, base, c], row: 1 });
+  expect(withPriceBack([a, b, base], { price: c, index: 3 })).toEqual({ prices: [a, b, base, c], row: 3 });
 });

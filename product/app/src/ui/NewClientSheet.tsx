@@ -155,7 +155,8 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
   );
 }
 
-function SheetField({ label, inputRef, textStyle, ...props }: Omit<TextInputProps, 'style' | 'onFocus' | 'onBlur'> & {
+/** A field of a short sheet: its name over the line it is written on, at least 48 px tall. */
+export function SheetField({ label, inputRef, textStyle, ...props }: Omit<TextInputProps, 'style' | 'onFocus' | 'onBlur'> & {
   label: string; inputRef: Ref<TextInput>; textStyle: TextStyle;
 }) {
   const [focused, setFocused] = useState(false);
