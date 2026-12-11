@@ -1723,6 +1723,7 @@
           igEmbedScriptPromise = null;
           resolve(false);
         }, { once: true });
+        // Sin respuesta de Meta no hay evento de error: el plazo de cada tarjeta (L-03) cubre ese caso.
       });
     }
 
@@ -1738,7 +1739,122 @@
           // Conserva tarjetas de respaldo intactas
         }
       }
+      // L-03: si embed.js no cargó, las tarjetas de Instagram pasan de una vez a su estado de error.
+      if (!ok) failFeedStages("instagram");
     });
+  }
+
+  /* ---------------- Esqueleto de carga de las publicaciones (L-03) ----------------
+     Mientras Meta responde, cada tarjeta muestra un esqueleto con la forma de la publicación y la vista previa espera
+     invisible debajo. La tarjeta pasa a «lista» cuando Instagram mide su iframe (mensaje MEASURE) o cuando el iframe
+     terminó de cargar; pasa a «error» si embed.js falla o si no hay respuesta 12 s después de que la tarjeta entra en
+     pantalla. Una respuesta tardía gana sobre el error. */
+  const FEED_EMBED_TIMEOUT_MS = 12000;
+  const FEED_EMBED_LOAD_GRACE_MS = 800;
+  const feedStageState = new WeakMap();
+  let feedMessageListenerBound = false;
+  let feedStageObserver = null;
+
+  function feedStages(root = document) {
+    return Array.from(root.querySelectorAll(".ig-embed-stage[data-embed-state]"));
+  }
+
+  function updateFeedBusy(grid) {
+    if (!grid) return;
+    const pending = grid.querySelectorAll('.ig-embed-stage[data-embed-state="cargando"]').length;
+    grid.setAttribute("aria-busy", pending > 0 ? "true" : "false");
+    const statusEl = grid.closest("section")?.querySelector("#feed-status");
+    if (statusEl && pending === 0 && grid.dataset.feedAnnounced !== "1") {
+      grid.dataset.feedAnnounced = "1";
+      const shown = grid.querySelectorAll(".ig-embed-card:not([hidden])").length;
+      statusEl.textContent = `Mostrando ${shown} publicaciones.`;
+    }
+  }
+
+  function setFeedStageState(stage, next) {
+    const info = feedStageState.get(stage);
+    const current = stage.getAttribute("data-embed-state");
+    if (current === next || current === "lista") return;
+    stage.setAttribute("data-embed-state", next);
+    if (next === "lista" || next === "error") {
+      stage.removeAttribute("aria-busy");
+      if (info?.timer) window.clearTimeout(info.timer);
+      if (info?.grace) window.clearTimeout(info.grace);
+      feedStageObserver?.unobserve(stage);
+    }
+    const errorEl = stage.querySelector(".ig-stage-error");
+    if (errorEl) errorEl.hidden = next !== "error";
+    updateFeedBusy(stage.closest("#feed-grid"));
+  }
+
+  function failFeedStages(red) {
+    for (const stage of feedStages()) {
+      if (stage.getAttribute("data-embed-state") !== "cargando") continue;
+      if (red && stage.getAttribute("data-embed-red") !== red) continue;
+      setFeedStageState(stage, "error");
+    }
+  }
+
+  function watchFeedIframe(stage, iframe) {
+    const info = feedStageState.get(stage);
+    if (!info || info.iframe === iframe) return;
+    info.iframe = iframe;
+    iframe.addEventListener("load", () => {
+      // Facebook no avisa cuando pinta; Instagram suele mandar MEASURE antes de este plazo.
+      if (info.grace) window.clearTimeout(info.grace);
+      info.grace = window.setTimeout(() => setFeedStageState(stage, "lista"), stage.getAttribute("data-embed-red") === "facebook" ? 0 : FEED_EMBED_LOAD_GRACE_MS);
+    });
+  }
+
+  function onFeedEmbedMessage(event) {
+    if (!/^https:\/\/(www\.)?instagram\.com$/.test(String(event.origin || ""))) return;
+    let data = event.data;
+    if (typeof data === "string") {
+      try { data = JSON.parse(data); } catch (_err) { return; }
+    }
+    if (!data || data.type !== "MEASURE") return;
+    for (const stage of feedStages()) {
+      const iframe = stage.querySelector("iframe");
+      if (iframe && iframe.contentWindow === event.source) {
+        setFeedStageState(stage, "lista");
+        return;
+      }
+    }
+  }
+
+  function startFeedStageTimer(stage) {
+    const info = feedStageState.get(stage);
+    if (!info || info.timer || stage.getAttribute("data-embed-state") !== "cargando") return;
+    info.timer = window.setTimeout(() => {
+      if (stage.getAttribute("data-embed-state") === "cargando") setFeedStageState(stage, "error");
+    }, FEED_EMBED_TIMEOUT_MS);
+  }
+
+  function initFeedLoading(root) {
+    if (!feedMessageListenerBound) {
+      window.addEventListener("message", onFeedEmbedMessage);
+      feedMessageListenerBound = true;
+    }
+    if (!feedStageObserver && "IntersectionObserver" in window) {
+      feedStageObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) if (entry.isIntersecting) startFeedStageTimer(entry.target);
+      }, { rootMargin: "0px 0px 120px 0px" });
+    }
+    for (const stage of feedStages(root)) {
+      if (feedStageState.has(stage)) continue;
+      const info = { iframe: null, timer: 0, grace: 0 };
+      feedStageState.set(stage, info);
+      const existing = stage.querySelector("iframe");
+      if (existing) watchFeedIframe(stage, existing);
+      // embed.js cambia el blockquote por su iframe: se vigila ese reemplazo.
+      new MutationObserver(() => {
+        const iframe = stage.querySelector("iframe");
+        if (iframe) watchFeedIframe(stage, iframe);
+      }).observe(stage, { childList: true, subtree: true });
+      if (feedStageObserver) feedStageObserver.observe(stage);
+      else startFeedStageTimer(stage);
+    }
+    updateFeedBusy(root.querySelector?.("#feed-grid") || root.closest?.("#feed-grid"));
   }
 
   const POST_DATE_FORMATTER = (() => {
@@ -1795,6 +1911,30 @@
     return shown;
   }
 
+  // L-03 B: el esqueleto copia la forma de una publicación (encabezado, foto 4:5 y dos renglones) para que nada
+  // brinque cuando llega la vista previa. Es decorativo: el estado se anuncia en #feed-status y con aria-busy.
+  function feedSkeletonHtml() {
+    return `
+      <div class="ig-stage-underlay feed-skeleton" aria-hidden="true">
+        <span class="sk-head"><span class="sk sk-avatar"></span><span class="sk-head-lines"><span class="sk sk-line sk-w55"></span><span class="sk sk-line sk-w30"></span></span></span>
+        <span class="sk sk-media"></span>
+        <span class="sk sk-line sk-w80"></span>
+        <span class="sk sk-line sk-w45"></span>
+      </div>
+    `;
+  }
+
+  // Si Meta falla o tarda demasiado, la tarjeta deja de esperar y lleva al perfil (indicación de Orquestador, L-03).
+  function feedErrorHtml(red, networkLabel) {
+    const perfil = red === "facebook" ? LINKS.facebook : "https://www.instagram.com/maca_dtallitos/";
+    return `
+      <div class="ig-stage-error" hidden>
+        <p>La vista previa no cargó.</p>
+        <a href="${escapeHtml(perfil)}" target="_blank" rel="noopener noreferrer">Ver el perfil en ${escapeHtml(networkLabel)} ${flecha("fuera")}</a>
+      </div>
+    `;
+  }
+
   function buildInstagramEmbedCardsHtml(posts) {
     return posts.map((post, idx) => {
       const isFb = post.red === "facebook";
@@ -1809,10 +1949,9 @@
 
       const stageMarkup = isFb
         ? `
-          <div class="ig-embed-stage">
-            <div class="ig-stage-underlay" aria-hidden="true">
-              <p>Cargando publicación de Facebook…</p>
-            </div>
+          <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="facebook" aria-busy="true">
+            ${feedSkeletonHtml()}
+            ${feedErrorHtml("facebook", "Facebook")}
             <iframe
               class="fb-embed-frame"
               src="${escapeHtml(fbPluginSrc)}"
@@ -1827,10 +1966,9 @@
           </div>
         `
         : `
-          <div class="ig-embed-stage">
-            <div class="ig-stage-underlay" aria-hidden="true">
-              <p>Cargando vista previa de Instagram…</p>
-            </div>
+          <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="instagram" aria-busy="true">
+            ${feedSkeletonHtml()}
+            ${feedErrorHtml("instagram", "Instagram")}
             <blockquote
               class="instagram-media"
               data-instgrm-permalink="${escapeHtml(permalink)}?utm_source=ig_embed&amp;utm_campaign=loading"
@@ -1919,9 +2057,9 @@
             <button type="button" class="tab-underline" data-feed-filter="fotos" aria-pressed="false">Fotos</button>
             <button type="button" class="tab-underline" data-feed-filter="videos" aria-pressed="false">Videos</button>
           </div>
-          <p id="feed-status" class="sr-only" aria-live="polite">Mostrando ${posts.length} publicaciones recientes.</p>
+          <p id="feed-status" class="sr-only" aria-live="polite">Cargando publicaciones…</p>
 
-          <div id="feed-grid" class="ig-embeds-grid">${buildInstagramEmbedCardsHtml(posts)}</div>
+          <div id="feed-grid" class="ig-embeds-grid" aria-busy="true">${buildInstagramEmbedCardsHtml(posts)}</div>
 
           <div class="redes-more-bar">
             <p class="redes-sigue">Síguenos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
@@ -1966,6 +2104,8 @@
         const grid = container.querySelector("#feed-grid");
         if (grid) {
           grid.innerHTML = buildInstagramEmbedCardsHtml(posts);
+          delete grid.dataset.feedAnnounced;
+          initFeedLoading(grid);
           const counts = countFeedPosts(posts);
           for (const key of ["todas", "instagram", "facebook", "reels"]) {
             const el = container.querySelector(`[data-feed-count="${key}"]`);
@@ -2673,6 +2813,7 @@
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
       renderRedesView(container, FEED_FALLBACK);
+      initFeedLoading(container);
       refreshFeedCardCache(container);
       hydrateFeedFromJson(container);
     }

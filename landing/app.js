@@ -1278,6 +1278,7 @@
     });
 
     gridEl.replaceChildren(fragment);
+    gridEl.setAttribute("aria-busy", "false");
     document.querySelectorAll("#home-nosotras img[data-src]").forEach(observeLazyImage);
     if (statusEl) statusEl.textContent = `Mostrando ${catalog.length} ramos.`;
     setupRevealObserver(created);
