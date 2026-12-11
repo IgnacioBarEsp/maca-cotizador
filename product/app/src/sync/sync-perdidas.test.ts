@@ -96,6 +96,8 @@ describe('pérdidas al sincronizar en la app', () => {
         { label: 'Pago de $350.00', action: 'Ya lo volví a capturar' },
       ],
     });
+    // Como cualquier aviso de esa pantalla, se quita con «Deshacer» hasta salir de ella (P-07).
+    expect(section?.rows[0]).toMatchObject({ text: 'Quitaste el aviso de pedido D1-0007.', spoken: 'volver a poner el aviso de pedido D1-0007' });
     // La ficha que la copia sí tenía no aparece; nada personal sale en las etiquetas.
     expect(JSON.stringify(section)).not.toMatch(/Clienta ficticia|DOMICILIO_FICTICIO|DESTINATARIO_FICTICIO/);
 
@@ -108,6 +110,8 @@ describe('pérdidas al sincronizar en la app', () => {
     // La pantalla dibuja esa sección y la sesión la llena con lo que el motor guardó.
     const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
     expect(screen).toContain('recoveredSection(api.recovered)');
+    expect(screen).toContain('lost.rows.map((row) => undoLine(row.key) ??');
+    expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id)');
     expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('readRecovered(store)');
   });
 });

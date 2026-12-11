@@ -44,7 +44,9 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
     const opIds = entries.map(({ op }) => op.opId);
     return { key, entries, erased, opIds, about: [erased ? 'borra' : 'quita', ...opIds].join() };
   });
-  const { notices, take, undo } = useDeferredNotices({ active, locked: api.phase !== 'lista', shown: new Map(failed.map(({ key, about }) => [key, about])) });
+  // #262 (M3): its rows go away like any other notice here, with «Deshacer» until she leaves the screen (P-07).
+  const shown = new Map([...failed.map(({ key, about }): [string, string] => [key, about]), ...(lost?.rows ?? []).map(({ key }): [string, string] => [key, key])]);
+  const { notices, take, undo } = useDeferredNotices({ active, locked: api.phase !== 'lista', shown });
   const { control, focus } = useControlFocus();
   const takeAway = (key: string, notice: NonNullable<Parameters<typeof take>[1]>) => { take(key, notice); focus(key); };
   const undoLine = (key: string) => {
@@ -92,11 +94,12 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           <View style={styles.section}>
             <Heading>{lost.heading}</Heading>
             <Body muted>{lost.intro}</Body>
-            {lost.rows.map((row) => (
+            {lost.rows.map((row) => undoLine(row.key) ?? (
               <View key={row.key} style={styles.entry}>
                 <Body>{row.label}</Body>
                 <ActionRows>
-                  <ActionRow label={row.action} disabled={api.busy} onPress={() => void api.dismissRecovered(row.entity, row.id)} />
+                  <ActionRow ref={control(row.key)} label={row.action}
+                    onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id) })} />
                 </ActionRows>
               </View>
             ))}
