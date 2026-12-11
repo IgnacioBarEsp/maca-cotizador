@@ -114,4 +114,4 @@ Ayuda, Preferencias, Calcular porcentaje, Precios y descuentos, Clientes, la fic
 
 Una nota local vale solo para su pantalla. Si un caso se repite en 3 pantallas, entra como regla y sale otra.
 
-- **Ficha de la clienta:** la nota que escribió la florista va en sans, aunque hoy sale en serif (#216, decisión 5; el cambio de código va en #127).
+- **Ficha de la clienta:** la nota que escribió la florista va en sans (#216, decisión 5; en la app desde #250).

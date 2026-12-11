@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 250,
+  "change": "redesign-clients-flow",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate redesign-clients-flow --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, deltas, tareas, revisión de residencia, E-056 y galería P-05.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-clients-flow/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-056, la galería, 10 Flujos y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-clients-flow/design.md#evidencia-local · README del repositorio → residencia → protocolo 08, flujos 10 y galería 11 con la fila P-05.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-clients-flow/design.md#evidencia-local · El diseño distingue lo medido de lo pendiente; E-056 separa PASS, SKIP y lo aceptado, y los recorridos usan personas ficticias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-clients-flow/design.md#evidencia-local · App con 675 pruebas en 60 archivos, contrato de flujos incluido; Shared 116; TypeScript sin errores; 18 recorridos en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-056-clients-flow-p05-archive.md · Edge. El lector de pantalla y el texto al 200 % en Android quedan en SKIP en #254.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-056-clients-flow-p05-archive.md · Revisión visual de P-05 B a 360 × 800 y 320 × 640 frente a la estructura B, los tokens y los patrones de 08.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Recorrido P-05 en Edge a 360 × 800 y 320 × 640 con texto al 200 % y teclado abierto, sin desplazamiento lateral.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "package.json y lockfiles sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido local del diff y archivos nuevos por firmas de credenciales y claves privadas, sin coincidencias. Capturas fuera del repositorio.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-clients-flow/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #250.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-clients-flow/proposal.md",
+      "justification": "Interfaz, lógica cliente de presentación y documentación; repositorio, esquema y Worker vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-clients-flow/design.md#evidencia-local",
+      "justification": "El protocolo 08, la galería 11, el mapa 10 y los deltas conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-clients-flow/design.md",
+      "justification": "Ajustes respecto de la maqueta B y recorridos desfasados de #249 documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-056-clients-flow-p05-archive.md",
+      "justification": "La estructura B se cotejó con las capturas de implementación tomadas tras las correcciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-056-clients-flow-p05-archive.md",
+      "justification": "Edge verificó foco, nombres hablados, regiones vivas, Escape y objetivos de 48 px. El teclado real de Android y el lector de pantalla quedan en SKIP, sin medir, en #254.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-clients-flow/design.md#evidencia-local",
+      "justification": "El recorrido cubre hoja vacía, guardando, guardado fallido, teléfono a medias, repetido o con un «+» de más, y dueña que llega antes de guardar. El alta escribe en local, sin red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-056-clients-flow-p05-archive.md",
+      "justification": "Dos lecturas en contexto limpio, código y diseño. Primera: 0 Blocker, 3 Major, 6 Minor, 3 Question; Major corregidos en 0f24bf6. Segunda: 0 Blocker, 0 Major, 5 Minor, 1 Question; corregidos en d5ccc5a los que no dependen del teléfono.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit de la interfaz; las clientas guardadas no cambian de forma y la ficha en blanco vuelve.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-clients-flow/design.md#evidencia-local",
+    "justification": "Copia aislada de 5e0e175 con 643 pruebas en 57 archivos. El cambio no añade campos guardados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-056-clients-flow-p05-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

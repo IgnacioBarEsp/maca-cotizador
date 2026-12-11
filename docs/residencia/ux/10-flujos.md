@@ -27,7 +27,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
 | F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 8 | Entregado |
 | F-09b Cancelar un pedido | Pedidos | Detalle → Pedidos | 3 · 5 | Cancelado |
-| F-10 Clientas | Clientes | Clientes → Ficha | 4 · 15 | Ficha al día |
+| F-10 Clientas | Clientes | Clientes → Ficha | 4 · 13 | Ficha al día |
 | F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 3 · 9 | Lo cargado marcado «Nuevo», o ramo o insumo guardado |
 | F-11b Cotizar desde la ficha del ramo | Catálogo | Catálogo → Ficha del ramo → Ajustar la cotización | 3 | Borrador de cotización |
 | F-12 Precios y Calcular porcentaje | Ajustes | Ajustes → Precios y descuentos → Calcular porcentaje | 3 | Precios guardados |
@@ -106,7 +106,7 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
 
-**F-10 Clientas.** En Clientes se busca, se abre o se usa «Agregar clienta». En la ficha, nombre, canal, teléfono y nota se editan en su lugar. Si el teléfono ya está en otra ficha, aparece «Usar esa ficha». «Cotizar» lleva a F-01.
+**F-10 Clientas.** En Clientes se busca por nombre o teléfono y se abre a quien ya está. Si no está, la fila «+» con lo buscado (o el «+» junto al título) abre una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta»; «Cancelar» no deja una ficha a medias. Si el teléfono ya está en otra ficha, la hoja dice de quién es y su botón pasa a «Usar esa ficha». Un nombre igual, o un teléfono que sin su «+» es de alguien, avisa y deja guardar. En la ficha, nombre, canal, teléfono y nota se editan en su lugar. El caso usual son 4 toques (pestaña, ficha, teléfono, escribir), el largo 13 y una clienta nueva, 7 hasta cotizar. «Cotizar» lleva a F-01.
 
 **F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
 
@@ -170,6 +170,6 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 4. **F-06, apartar.** La auditoría encontró que se podía confirmar con el día de hoy precargado. P-02 conserva 6 toques para el caso usual y exige escribir la fecha.
 5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final. P-03 deja los precios de la regla a la vista bajo el precio final y «Quitar» en cada línea, con 6 toques en el caso usual y 15 en el largo.
 
-Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo.
+Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo. P-05 (#250) lleva F-10 a 4 · 13 y ya no deja una ficha a medias: buscar encuentra o crea, y la ficha nace solo con «Guardar clienta».
 
 **Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).

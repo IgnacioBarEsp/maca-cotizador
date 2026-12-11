@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: Clientas, rediseñada por su flujo
+
+- **Clientas P-05 (#250).** El buscador muestra primero a quien ya existe y, si no está, la agrega en una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta», y un teléfono repetido lleva a la ficha que ya hay, así que no quedan fichas a medias ni repetidas. El caso usual son 4 toques y el largo baja de 15 a 13. Además, ninguna ventana de la app queda sobre la pantalla de bloqueo, y lo escrito se borra si la cuenta sale del teléfono. Falta probar el teclado y el lector de pantalla en el teléfono ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). La variante B se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-056](../evidence/E-056-clients-flow-p05-archive.md).
+
 ## 10 de diciembre de 2026: las pruebas de Cotizar, al día
 
 - **Recorridos y spec (#249).** Siete recorridos automáticos y la descripción de Cotizar vuelven a coincidir con la app. Un pago pendiente de revisar ya escribe su fecha como «30 de noviembre». Los campos de la ficha de la clienta miden menos de 48 px al escribir: queda anotado como fallo conocido y se sigue en #250. La evidencia está en [E-055](../evidence/E-055-quote-entry-checks-archive.md).

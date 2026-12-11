@@ -24,6 +24,14 @@ describe('rutas de las cinco pestañas', () => {
     expect(ajustes).toContain('status.needsAction');
   });
 
+  it('lo escrito en una hoja no pasa a otra cuenta: cada pantalla con datos de personas va atada al dataScope (#250)', () => {
+    for (const bound of ['<ClientsScreen key={settingsScope} ', '<OrdersScreen key={`${settingsScope}:${agendaKey}`} ',
+      '<OrderDetail key={`${settingsScope}:${openOrder.id}`} ', '<QuoteHistoryScreen key={settingsScope} ',
+      'openedConversion?.dataScope === dataScope ? openedConversion : null', 'openedQuote?.dataScope === dataScope ? openedQuote?.value ?? null : null']) {
+      expect(root).toContain(bound);
+    }
+  });
+
   it('una cotización vuelve a la ficha sin sacar a la florista de Clientes', () => {
     expect(root).toMatch(/tab === 'clientes'.*onOpenQuote=\{openQuote\}/);
     expect(root).toMatch(/<BackScope active=\{!hideTabs\}>[\s\S]+?<ClientsScreen[\s\S]+?<\/BackScope>/);
@@ -35,7 +43,7 @@ describe('rutas de las cinco pestañas', () => {
   it('Atrás cierra la vista de la pestaña antes de volver a Cotizar', () => {
     expect(root.indexOf('<TabRootBack tab=')).toBeLessThan(root.indexOf('<BackScope active='));
     expect(root).toContain("active={api.phase === 'lista' && !hideTabs} onSelect={setTab}");
-    expect(clients).toContain("api.phase === 'lista' && view.kind === 'profile' && !client");
+    expect(clients).toContain("api.phase === 'lista' && openId !== null && !client");
     expect(clients).toContain("useBack(back, api.phase === 'lista')");
     expect(clients.split('export function ClientsScreen')[1]?.split('const styles')[0]).toMatch(/<Screen>\s*<ClientList title="Clientes"/);
   });

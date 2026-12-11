@@ -9,6 +9,7 @@ import { cancelOrder, deliverOrder, shopTime } from '../order/state';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, Body, Button, Heading, Notice } from './kit';
 import { OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
+import { useSheetState } from './sheet';
 import { color, space, type } from './theme';
 
 const OUTCOMES = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
@@ -30,12 +31,12 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
   deliveryContext?: string; pickupName?: string; amountDue?: string; onCollect?: () => void;
 }) {
   const [today] = useState(() => new Date());
-  const [date, setDate] = useState(() => localDate(today));
-  const [time, setTime] = useState(() => formatShopClockTime(shopTime(today)));
-  const [name, setName] = useState(pickupName ?? '');
-  const [relation, setRelation] = useState('');
-  const [note, setNote] = useState('');
-  const [outcome, setOutcome] = useState<CancelOutcome | ''>('');
+  const [date, setDate] = useSheetState(`${mode}.date`, () => localDate(today));
+  const [time, setTime] = useSheetState(`${mode}.time`, () => formatShopClockTime(shopTime(today)));
+  const [name, setName] = useSheetState(`${mode}.name`, pickupName ?? '');
+  const [relation, setRelation] = useSheetState(`${mode}.relation`, '');
+  const [note, setNote] = useSheetState(`${mode}.note`, '');
+  const [outcome, setOutcome] = useSheetState<CancelOutcome | ''>(`${mode}.outcome`, '');
   const shipping = order.modality === 'envio';
   const receiverRequired = shipping || order.fields.pickupByOther === true;
   const locked = busy || !api.ordersEnabled;

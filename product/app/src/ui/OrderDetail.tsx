@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { correctionStates, deliveriesOf, nextOrderState, orderLabel, type OrderState } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
@@ -18,6 +18,7 @@ import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
+import { KeyboardRoom, Modal } from './sheet';
 import { color, fontAssets, radius, space, type } from './theme';
 import { useImage } from './useImage';
 
@@ -238,7 +239,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       {sheetOpen && (
         <Modal transparent visible animationType="none" onRequestClose={back} onShow={focusSheet}
           aria-label={Platform.OS === 'web' ? sheetLabel : undefined}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.veil}>
+          <KeyboardRoom style={styles.veil}>
             <SafeAreaView ref={sheet} edges={['bottom']} style={styles.sheet}
               accessibilityViewIsModal={Platform.OS !== 'web'}>
               {keepDeliveryDraft && (
@@ -258,7 +259,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
                   <View testID="active-order-sheet" style={styles.sheetFields}>
                     <OrderPayments key={mode} api={api} order={order} payments={payments} advance={mode === 'deposit'}
-                      historyFirst={mode === 'payment-history'}
+                      historyFirst={mode === 'payment-history'} saving={busy}
                       settleBalance={mode === 'delivery-payment'}
                       onBack={back} onPaymentSaved={finishPayment} onSavingChange={setSaving} />
                   </View>
@@ -272,7 +273,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
                 </ScrollView>
               )}
             </SafeAreaView>
-          </KeyboardAvoidingView>
+          </KeyboardRoom>
         </Modal>
       )}
     </View>

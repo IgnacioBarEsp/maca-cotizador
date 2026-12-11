@@ -14,5 +14,7 @@ it('no intenta contactar cuando falta un E.164', async () => {
   openURL.mockClear();
   await openClientContact('write', null);
   await openClientContact('call', '555 000 0001');
+  // Files saved before #250 can keep half a Mexican number.
+  await openClientContact('write', '+5255000001');
   expect(openURL).not.toHaveBeenCalled();
 });

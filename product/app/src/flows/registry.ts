@@ -151,12 +151,13 @@ export const FLOWS: FlowRegistry = {
       id: 'F-10', name: 'Clientas', tab: 'clientes',
       trigger: 'La pestaña Clientes',
       steps: [
-        { screen: 'ClientsScreen', action: 'Buscar, abrir o «Agregar clienta»', result: 'La ficha', place: 'pantalla' },
+        { screen: 'ClientsScreen', action: 'Buscar por nombre o teléfono y abrir a quien ya está; si no está, «+ «nombre»»', result: 'La ficha, o la hoja con lo buscado ya escrito', place: 'pantalla' },
+        { screen: 'ClientsScreen', action: 'Nombre, teléfono y «Guardar clienta»; si el teléfono ya tiene ficha, «Usar esa ficha»', result: 'La ficha nueva o la que ya existía', place: 'hoja' },
         { screen: 'ClientProfileScreen', action: 'Editar nombre, canal, teléfono y nota en su lugar; «Cotizar»', result: 'La ficha al día o una cotización nueva', place: 'dato' },
       ],
-      taps: { usual: 4, long: 15, source: 'recorrido' },
-      remember: 'La clienta abierta; un teléfono repetido ofrece «Usar esa ficha»',
-      exit: '‹ Atrás; cada dato se guarda al salir de su campo',
+      taps: { usual: 4, long: 13, source: 'recorrido' },
+      remember: 'La búsqueda; y lo escrito en la hoja sin guardar, para esa misma búsqueda',
+      exit: '«Cancelar» en la hoja no guarda nada; en la ficha, ‹ Atrás y cada dato se guarda al salir de su campo',
       endState: 'La ficha al día',
     },
     {

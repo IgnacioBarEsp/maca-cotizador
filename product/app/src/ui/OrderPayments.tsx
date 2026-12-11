@@ -11,23 +11,26 @@ import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
+import { useSheetState } from './sheet';
 import { space, type } from './theme';
 
-export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, onBack, onPaymentSaved, onSavingChange }: {
+export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, saving = false, onBack, onPaymentSaved, onSavingChange }: {
   api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
-  settleBalance?: boolean; historyFirst?: boolean; onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
+  settleBalance?: boolean; historyFirst?: boolean; saving?: boolean; onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
 }) {
   const { balance } = paymentSummary(order.totalCents, payments);
   const reversed = new Set(payments.map((payment) => payment.reverses));
   const suggestMethod = () => payments.reduce<Payment | undefined>((latest, item) =>
     !item.reverses && !reversed.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? 'efectivo';
-  const [draft, setDraft] = useState<{ amount: string; balance: bigint } | null>(null);
-  const [method, setMethod] = useState<PaymentMethod | null>(() => historyFirst ? null : suggestMethod());
+  const [draft, setDraft] = useSheetState<{ amount: string; balance: bigint } | null>('payment.draft', null);
+  const [method, setMethod] = useSheetState<PaymentMethod | null>('payment.method', () => historyFirst ? null : suggestMethod());
   const [today] = useState(() => new Date());
-  const [date, setDate] = useState(() => localDate(today));
-  const [note, setNote] = useState('');
-  const [reversing, setReversing] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [date, setDate] = useSheetState('payment.date', () => localDate(today));
+  const [note, setNote] = useSheetState('payment.note', '');
+  const [reversing, setReversing] = useSheetState<string | null>('payment.reversing', null);
+  // `saving` is the order's: a write that started before the lock still blocks the buttons when the sheet opens again.
+  const [writingHere, setBusy] = useState(false);
+  const busy = writingHere || saving;
   const [saved, setSaved] = useState('');
   const writing = useRef(false);
   const suggested = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
@@ -40,7 +43,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
   const locked = busy || !api.ordersEnabled;
   const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
-    if (writing.current || !api.ordersEnabled) return;
+    if (writing.current || saving || !api.ordersEnabled) return;
     writing.current = true;
     onSavingChange(true);
     setBusy(true);
@@ -53,6 +56,9 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
           setSaved('Pago anulado.');
           setReversing(null);
         } else {
+          // If MACA locked while it was being saved, the sheet must not open again with a payment already written.
+          setDraft(null);
+          setNote('');
           onPaymentSaved();
         }
       }

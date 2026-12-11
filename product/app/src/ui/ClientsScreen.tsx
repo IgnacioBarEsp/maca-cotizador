@@ -2,13 +2,14 @@ import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import type { ClientChannel } from '../../../shared/src/domain/quote';
-import { normalizePhone } from '../../../shared/src/protocol/types';
 import { openClientContact } from '../platform/clientContact';
 import { readClientRelationships, type ClientRelationship } from '../quote/clientRelationship';
-import { clientInputOf, createClientFromPicker, newClientName, saveClient, saveClientField, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
+import { clientToAdd, phoneProblem, startNewClient, type NewClientDraft } from '../quote/newClient';
+import { clientInputOf, createClientFromPicker, newClientName, saveClientField, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { ClientList, ClientProfile, type ClientEditField } from './ClientRelationships';
-import { BackBar, Empty, Notice, Screen, Tap, Title, useBack } from './kit';
+import { BackBar, Empty, Notice, Screen, Tap, useBack } from './kit';
+import { NewClientSheet } from './NewClientSheet';
 import { color, TARGET, type } from './theme';
 
 function useClientRelationships({ quoteData, orderData }: SessionApi) {
@@ -58,14 +59,14 @@ export function ClientPicker({ api, onPick, onWriting }: { api: SessionApi; onPi
 type Edit = { field: ClientEditField; value: string; base: ClientInput; conflictBase?: ClientInput };
 type Feedback = { field: keyof ClientInput; message: string } | { field: 'phone'; duplicate: ClientRecord };
 
-function editOf(field: ClientEditField, client?: ClientRecord | null): Edit {
-  const base = clientInputOf(client ?? undefined);
+function editOf(field: ClientEditField, client: ClientRecord): Edit {
+  const base = clientInputOf(client);
   return { field, base, value: base[field] };
 }
 
 function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onOpenQuote, onOpenOrder, onNewQuote }: {
   api: SessionApi;
-  client: ClientRecord | null;
+  client: ClientRecord;
   relationship: ClientRelationship;
   onBack: () => void;
   onProfile: (id: string) => void;
@@ -73,7 +74,7 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
   onOpenOrder: (id: string) => void;
   onNewQuote: (id: string) => void;
 }) {
-  const [edit, setEdit] = useState<Edit | null>(() => client ? null : editOf('name'));
+  const [edit, setEdit] = useState<Edit | null>(null);
   const currentEdit = useRef(edit);
   const currentClient = useRef(client);
   currentClient.current = client;
@@ -121,11 +122,9 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
   function begin(field: ClientEditField) {
     if (currentEdit.current?.field === field) return;
     afterDraft(() => {
-      const latest = currentClient.current;
-      if (!latest) return;
       closeChannel(false);
       setFeedback(null);
-      showEdit(editOf(field, latest));
+      showEdit(editOf(field, currentClient.current));
     });
   }
 
@@ -139,16 +138,11 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
   async function storeField<K extends keyof ClientInput>(field: K, value: ClientInput[K], base: ClientInput) {
     writing.current = true;
     setSaving(true);
-    const editingClient = currentClient.current;
     let saved = false;
     try {
-      const result = await api.change((deps) => editingClient
-        ? saveClientField(deps, editingClient.id, base, field, value)
-        : saveClient(deps, null, { ...base, [field]: value }));
-      if (result?.status === 'saved') {
-        saved = true;
-        if (!editingClient) onProfile(result.id);
-      } else if (result?.status === 'duplicate') {
+      const result = await api.change((deps) => saveClientField(deps, client.id, base, field, value));
+      if (result?.status === 'saved') saved = true;
+      else if (result?.status === 'duplicate') {
         setFeedback({ field: 'phone', duplicate: result.client });
       } else if (result?.status === 'conflict') {
         setFeedback({ field: result.field, message: 'La ficha cambió mientras la editabas. Revisa los datos actuales.' });
@@ -194,7 +188,7 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
     }
     const error = field === 'name' && value.length > SHORT_TEXT_MAX ? 'Escribe un nombre más corto.'
       : field === 'notes' && value.length > NOTE_MAX ? 'Escribe una nota más corta.'
-      : field === 'phone' && value && !/^\+[1-9]\d{7,14}$/.test(normalizePhone(value)) ? 'Revisa el número o deja el campo vacío.' : null;
+      : field === 'phone' ? phoneProblem(value) : null;
     if (error) {
       failedDraft.current = true;
       afterWrite.current = null;
@@ -208,11 +202,6 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
 
   function cancel(field: ClientEditField) {
     if (writing.current || currentEdit.current?.field !== field) return;
-    if (!currentClient.current) {
-      showEdit(null);
-      onBack();
-      return;
-    }
     setFeedback(null);
     returnToValue.current = true;
     closeText(field);
@@ -221,11 +210,9 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
   function toggleChannel() {
     if (seenChannel && writing.current) return;
     afterDraft(() => {
-      const latest = currentClient.current;
-      if (!latest) return;
       setFeedback(null);
       if (seenChannel) closeChannel();
-      else setSeenChannel(clientInputOf(latest));
+      else setSeenChannel(clientInputOf(currentClient.current));
     });
   }
 
@@ -261,47 +248,61 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
       <Screen>
         <ClientProfile client={client} relationship={relationship} editing={edit} saving={saving} channelOpen={seenChannel !== null} feedback={notice} focusValue={focusValue}
           onEdit={begin} onChange={change} onFinish={finish} onCancel={cancel} onToggleChannel={toggleChannel} onChannel={chooseChannel}
-          onContact={(action) => { void openClientContact(action, client?.phone ?? null).catch(() => {}); }}
+          onContact={(action) => { void openClientContact(action, client.phone).catch(() => {}); }}
           onOpenQuote={(id) => {
             const quote = api.quoteData?.quotes.find((item) => item.id === id);
             if (quote) onOpenQuote(quote);
           }}
-          onOpenOrder={onOpenOrder} onNewQuote={() => { if (client) afterDraft(() => onNewQuote(client.id)); }} />
+          onOpenOrder={onOpenOrder} onNewQuote={() => afterDraft(() => onNewQuote(client.id))} />
       </Screen>
     </View>
   );
 }
 
-type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile'; id: string; createdHere: boolean };
-
 export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
   api: SessionApi; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void; onNewQuote: (clientId: string) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<ClientView>({ kind: 'list' });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  // What was written in «Clienta nueva» and not saved stays while the florist is in Clientes (P-05, round 2).
+  const [draft, setDraft] = useState<NewClientDraft | null>(null);
   const clients = api.quoteData?.clients ?? [];
   const relationship = useClientRelationships(api);
-  const client = view.kind === 'profile' ? clients.find((item) => item.id === view.id) : null;
-  const showList = () => setView({ kind: 'list' });
-  const showProfile = (id: string) => setView({ kind: 'profile', id, createdHere: view.kind === 'new' });
-  useBack(showList, api.phase === 'lista' && view.kind === 'profile' && !client);
+  const client = clients.find((item) => item.id === openId);
+  const showList = () => setOpenId(null);
+  useBack(showList, api.phase === 'lista' && openId !== null && !client);
 
-  if (view.kind === 'profile' && !client) {
+  if (openId !== null && !client) {
     return <View style={styles.flex}>
       <BackBar label="Clientes" onPress={showList} />
       <Screen><Empty title="Esta ficha ya no está disponible" art={null} /></Screen>
     </View>;
   }
 
-  if (view.kind !== 'list') {
-    return <ClientProfileScreen key={view.kind === 'profile' && !view.createdHere ? view.id : 'new'} api={api} client={client ?? null} relationship={relationship}
-      onBack={showList} onProfile={showProfile} onOpenQuote={onOpenQuote} onOpenOrder={onOpenOrder} onNewQuote={onNewQuote} />;
+  if (client) {
+    return <ClientProfileScreen key={client.id} api={api} client={client} relationship={relationship}
+      onBack={showList} onProfile={setOpenId} onOpenQuote={onOpenQuote} onOpenOrder={onOpenOrder} onNewQuote={onNewQuote} />;
   }
 
   return (
-    <Screen>
-      <ClientList title="Clientes" clients={clients} relationship={relationship} query={query} onSearch={setQuery} onOpen={showProfile} onNew={() => setView({ kind: 'new' })} />
-    </Screen>
+    <>
+      <Screen>
+        <ClientList title="Clientes" clients={clients} relationship={relationship} query={query} onSearch={setQuery} onOpen={setOpenId}
+          createName={clientToAdd(clients, query)} onNew={() => { setDraft((kept) => startNewClient(query, kept)); setAdding(true); }} />
+      </Screen>
+      {adding && draft && <NewClientSheet api={api} clients={clients} relationship={relationship} draft={draft} onDraft={setDraft}
+        onClose={() => {
+          setAdding(false);
+          // Without a search nothing says whose draft it is: «Cancelar» must not leave it for the next person.
+          if (draft.from === '') setDraft(null);
+        }}
+        onOpen={(id, unfinished) => {
+          setAdding(false);
+          if (!unfinished) setDraft(null);
+          setOpenId(id);
+        }} />}
+    </>
   );
 }
 

@@ -29,6 +29,7 @@ import { OrderWizard } from '../ui/OrderWizard';
 import { StoreSale } from '../ui/StoreSale';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import { OrderDetail } from '../ui/OrderDetail';
+import { AppLock } from '../ui/sheet';
 import { color, fontAssets, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
 
@@ -77,12 +78,12 @@ function Gate({ api }: { api: SessionApi }) {
     </Welcome>
   );
   // Once the store is open the screens stay mounted under the lock, hidden and out of the accessibility tree, so an
-  // edit in progress survives the inactivity lock (review M2).
+  // edit in progress survives the inactivity lock (review M2). Windows live outside that view: `AppLock` closes them.
   if (api.session && api.catalog) {
     return (
       <>
         <View style={[styles.root, locked && styles.hidden]} aria-hidden={Platform.OS !== 'web' && locked} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
-          <Shell api={api} />
+          <AppLock locked={locked}><Shell api={api} /></AppLock>
         </View>
         {locked && lockView}
       </>
@@ -162,13 +163,17 @@ function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
   const [pickingBouquet, setPickingBouquet] = useState<{ clientId: string | null } | null>(null);
   const [history, setHistory] = useState(false);
+  // Whose data is open. When the account leaves this phone or another one enters, what was being written goes with its
+  // data: every screen that holds names, phones, notes or payments is tied to it (#250, second review).
   const dataScope = api.session?.dataScope;
   const settingsScope = api.session ? (dataScope ?? 'default') : 'none';
   const [openedQuote, setOpenedQuote] = useState<{ value: QuoteDraft | QuoteRecord; dataScope: typeof dataScope } | null>(null);
   const quote = openedQuote?.dataScope === dataScope ? openedQuote?.value ?? null : null;
   const setQuote = (value: QuoteDraft | QuoteRecord | null) => setOpenedQuote(value ? { value, dataScope } : null);
   const [counterPicker, setCounterPicker] = useState(false);
-  const [conversion, setConversion] = useState<{ source: OrderSource; orderId: string } | null>(null);
+  const [openedConversion, setOpenedConversion] = useState<{ source: OrderSource; orderId: string; dataScope: typeof dataScope } | null>(null);
+  const conversion = openedConversion?.dataScope === dataScope ? openedConversion : null;
+  const setConversion = (value: { source: OrderSource; orderId: string } | null) => setOpenedConversion(value ? { ...value, dataScope } : null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
@@ -282,8 +287,8 @@ function Shell({ api }: { api: SessionApi }) {
         <BackScope active={!hideTabs}>
           {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); setPickingBouquet({ clientId: null }); }}
             onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-          {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
-          {tab === 'clientes' && <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
+          {tab === 'pedidos' && <OrdersScreen key={`${settingsScope}:${agendaKey}`} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
+          {tab === 'clientes' && <ClientsScreen key={settingsScope} api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
           {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} onQuote={begin}
             onGuardChange={onCatalogGuard} />}
@@ -298,10 +303,10 @@ function Shell({ api }: { api: SessionApi }) {
         </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={Platform.OS !== 'web' && innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
-        <QuoteHistoryScreen api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote} initialFilter="todas" />
+        <QuoteHistoryScreen key={settingsScope} api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote} initialFilter="todas" />
       </View>}
       {openOrderId ? (openOrder ? (
-        <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)}
+        <OrderDetail key={`${settingsScope}:${openOrder.id}`} api={api} order={openOrder} recovered={Boolean(conflict)}
           savedNotice={orderNotice?.id === openOrder.id ? orderNotice.text : undefined}
           backLabel={quote ? 'Cotización aceptada' : history ? 'Tus cotizaciones' : tabLabel}
           onBack={() => { setOpenOrderId(null); setOrderNotice(null); }}
