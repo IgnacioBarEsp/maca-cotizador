@@ -1,6 +1,6 @@
 # COMPETENCIAS DESARROLLADAS O APLICADAS
 
-Las competencias se presentan mediante hechos documentados durante la residencia. El entorno indicado delimita la evidencia. No se incluyen competencias asociadas a la medición con las usuarias, porque no se completó.
+Las competencias se presentan mediante hechos documentados durante la residencia. El entorno indicado delimita la evidencia. No se incluyen competencias asociadas a la medición con las usuarias, que se canceló (D-052), ni a la capacitación, que seguía pendiente al cierre de este documento.
 
 ## Análisis de procesos y requisitos
 

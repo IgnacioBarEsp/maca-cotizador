@@ -56,7 +56,7 @@ El [backlog y la asignación de horas](../05-backlog-and-hours.md) reúnen el al
 4. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales.
 
 A MACA solo le tocan sesiones que ya estaban planeadas:
-- **La sesión del 2 o 3 de diciembre (#35), con el cotizador funcionando:** revisan lo precargado y se mide la línea base. En esa misma sesión:
+- **La sesión del 2 o 3 de diciembre (#35), con el cotizador funcionando:** revisan lo precargado. La línea base del tiempo se pidió después por formulario, y el cronometraje se canceló el 11 de diciembre de 2026 ([D-052](../03-decisions.md#cierre-sin-cronometraje-11-de-diciembre-de-2026)). En esa misma sesión:
   - confirman los plazos de retención (D-029, D-039);
   - deciden si pagan la cuenta Apple;
   - hacen la sesión de cuentas;
