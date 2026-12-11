@@ -1,6 +1,6 @@
 # E-067 — Teléfono de quien recibe y costo de envío en el pedido, P-12 A
 
-El 11 de diciembre de 2026 se revisó y cerró el [cambio #260](../../../openspec/changes/show-order-recipient-contact/design.md#evidencia-local). En un envío, «Datos del envío» muestra el teléfono de quien recibe, con «Llamar» y «Escribir», y el costo del envío. Va en una columna: la etiqueta arriba y el número en su propia línea. Datos ficticios.
+El 11 de diciembre de 2026 se revisó y cerró el [cambio #260](../../../openspec/changes/archive/2026-12-11-show-order-recipient-contact/design.md#evidencia-local). En un envío, «Datos del envío» muestra el teléfono de quien recibe, con «Llamar» y «Escribir», y el costo del envío. Va en una columna: la etiqueta arriba y el número en su propia línea. Datos ficticios.
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
@@ -21,6 +21,6 @@ El 11 de diciembre de 2026 se revisó y cerró el [cambio #260](../../../openspe
 
 | Revisión | Hallazgos | Cierre |
 |---|---|---|
-| Código y diseño, contexto limpio (Claude nube), sobre `8bf6752` | 0 Blocker, 1 Major, 3 Minor, 2 Question | El Major, el número en la línea de su etiqueta que se partía con letra grande, se corrigió con P-12 A. Se corrigieron 2 Minor (nombres accesibles y documentación de F-08) y se aceptó 1 (el error silencioso al abrir el marcador, igual que en la ficha de la clienta). El detalle está en el [diseño](../../../openspec/changes/show-order-recipient-contact/design.md#revisión-adversarial). |
+| Código y diseño, contexto limpio (Claude nube), sobre `8bf6752` | 0 Blocker, 1 Major, 3 Minor, 2 Question | El Major, el número en la línea de su etiqueta que se partía con letra grande, se corrigió con P-12 A. Se corrigieron 2 Minor (nombres accesibles y documentación de F-08) y se aceptó 1 (el error silencioso al abrir el marcador, igual que en la ficha de la clienta). El detalle está en el [diseño](../../../openspec/changes/archive/2026-12-11-show-order-recipient-contact/design.md#revisión-adversarial). |
 
 La corrección nació de esa revisión y es posterior a ella. La comprobó después el orquestador, que no la programó: leyó la diferencia, corrió el recorrido de Edge y miró las capturas, sin Blockers ni Majors.
