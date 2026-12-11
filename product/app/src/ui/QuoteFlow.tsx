@@ -22,7 +22,7 @@ import { referenceName, theUnit, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
-import { useImage } from './useImage';
+import { useImageSource } from './useImage';
 
 type ViewState = { kind: 'draft'; quote: QuoteDraft } | { kind: 'preview'; quote: QuoteRecord };
 const REASONS = ['', ...FINAL_REASONS, 'Otro'] as const;
@@ -132,7 +132,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   removedRef.current = removedLines;
   const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>()).current;
   const removalId = useRef(0);
-  const image = useImage(api, model?.photoKey);
+  const { uri: image, pending: imagePending } = useImageSource(api, model?.photoKey);
   const materials = api.catalog?.materials ?? [];
   const client = api.quoteData?.clients.find((item) => item.id === draft.clientId);
   const dataScope = useRef(api.session?.dataScope).current;
@@ -458,7 +458,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
             </Tap>
           )}
           {invalidTitle && <Text style={styles.error}>Escribe un nombre de hasta {SHORT_TEXT_MAX} caracteres.</Text>}
-          <Photo uri={image} fallback={bouquetFor(draft.modelId ?? draft.title)} height={84} />
+          <Photo uri={image} pending={imagePending} fallback={bouquetFor(draft.modelId ?? draft.title)} height={84} />
           <FinalPrice draft={draft} amount={amount} invalid={showChecks && invalidPrice} busy={editorDisabled}
             onChangeAmount={(text) => {
               if (busyRef.current || clientWriting.current || confirmOpen.current) return;

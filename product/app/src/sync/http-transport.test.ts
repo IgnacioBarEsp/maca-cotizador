@@ -80,3 +80,37 @@ describe('el servidor rechaza un envío', () => {
     expect(await transport.putImage('a'.repeat(32), 'image/jpeg', new Uint8Array(1))).toBe('rejected');
   });
 });
+
+describe('descarga de una foto', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('el plazo de 30 s cubre la descarga completa: un cuerpo que se queda a medias se corta (#269)', async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    vi.stubGlobal('fetch', vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      const signal = init?.signal;
+      // Las cabeceras llegan enseguida; el cuerpo nunca termina hasta que se aborta.
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2, 3]));
+          signal?.addEventListener('abort', () => { aborted = true; controller.error(new DOMException('aborted', 'AbortError')); });
+        },
+      });
+      return new Response(body, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    }));
+    const transport = new HttpTransport('https://app.example', () => 'credencial-ficticia');
+    const download = transport.getImage('foto-ficticia');
+    const outcome = download.then(() => 'terminó', () => 'cortada');
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(aborted).toBe(true);
+    expect(await outcome).toBe('cortada');
+  });
+
+  it('una foto completa llega como siempre', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array([104, 105]), { status: 200, headers: { 'content-type': 'image/png' } })));
+    const transport = new HttpTransport('https://app.example', () => 'credencial-ficticia');
+    expect(await transport.getImage('foto-ficticia')).toEqual({ type: 'image/png', base64: 'aGk=' });
+  });
+});
