@@ -7,8 +7,11 @@
   <meta name="robots" content="noindex">
   <title>Página no encontrada - MACA D'tallitos florales</title>
   <meta name="description" content="La página que buscabas no existe. Vuelve al inicio para ver los ramos de MACA D'tallitos florales en Zamora y Jacona, Michoacán.">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237998B5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='34' fill='%23F3D27A'%3EM%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261208t3">
+  <link rel="stylesheet" href="/fuentes.css">
+  <link rel="stylesheet" href="/styles.css?v=20261211l02">
   <style>
     .error-404 {
       display: grid;
@@ -16,9 +19,20 @@
       min-height: 100svh;
       padding-block: 48px;
     }
-    .error-404__wordmark {
+    /* El dorado casi no se ve sobre crema: el logotipo va en tinta, como en el encabezado de Nosotras (#259). */
+    .error-404__home {
+      display: block;
       width: min(240px, 70%);
       margin-bottom: 28px;
+      background: #2E4A63;
+      -webkit-mask: url("/assets/maca-wordmark-440.webp") center / contain no-repeat;
+      mask: url("/assets/maca-wordmark-440.webp") center / contain no-repeat;
+    }
+    .error-404__wordmark {
+      display: block;
+      width: 100%;
+      height: auto;
+      opacity: 0;
     }
     .error-404__code {
       margin: 0 0 4px;
@@ -55,7 +69,7 @@
 <body>
   <main class="container error-404">
     <a href="/" class="error-404__home">
-      <img class="error-404__wordmark" src="assets/maca-wordmark-440.webp" width="184" height="191" alt="MACA D'tallitos florales" loading="eager" decoding="async">
+      <img class="error-404__wordmark" src="/assets/maca-wordmark-440.webp" width="440" height="191" alt="MACA D'tallitos florales" loading="eager" decoding="async">
     </a>
     <p class="error-404__code">Error 404</p>
     <h1>Esta página no existe</h1>
