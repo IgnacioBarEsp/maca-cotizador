@@ -10,8 +10,8 @@ El editor conserva el cálculo, las referencias, el autoguardado, la confirmaci�
 
 | Tramo | Acción y lugar (regla 9) | Resultado y salida |
 |---|---|---|
-| Precio | Tocar un precio de la regla, sobre el dato | 1 toque. El check pasa al elegido y el precio final cambia. Otro precio lo reemplaza. |
-| Precio | Escribir el precio final, sobre el dato | Ningún precio queda marcado. «Tu costo ×… · Entre …» explica dónde queda. |
+| Precio | Tocar un precio de la regla, sobre el dato | 1 toque. El check pasa al elegido y el precio final cambia. Otro precio lo reemplaza. El elegido queda unido a su regla: − + , tamaño o temporada lo recalculan. |
+| Precio | Escribir el precio final, sobre el dato | Ningún precio queda marcado. «Tu costo ×… · Entre …» explica dónde queda. Es el único precio fijo: al cambiar la receta se ofrece «Usar $…». |
 | Motivo | Fila «Motivo» bajo los precios | Aparece al dejar el precio de lista sin mover los precios bajo el dedo (regla 10). |
 | Temporada | Interruptor «Precios de temporada» | 1 toque. Se revierte con otro toque. |
 | Receta | «Quitar» en la línea | «Quitaste X. Deshacer» ocupa el lugar de la línea durante 5 segundos y recibe el foco. «Deshacer» devuelve la línea a su posición y el foco a su nombre. |
@@ -46,11 +46,26 @@ La medida oculta del precio (`priceMeasure`) se dibujaba sobre el campo y en web
 
 ## Risks / Trade-offs
 
-El check se calcula con la elección explícita guardada (`selected`). Un borrador antiguo sin elección marca el primer precio regular igual al precio final; un precio promocional solo se marca si se eligió. Así el check nunca promete una promoción que la tarjeta no mostrará.
+El check se calcula con la elección explícita guardada (`selected`). Un borrador antiguo sin elección marca el primer precio regular igual al precio final o, si no hay, la promoción que la tarjeta mostrará. Así el check nunca promete una promoción que la tarjeta no mostrará, ni la calla.
 
 La receta baja de la primera pantalla: el recorrido anterior exigía «Agregar flor o insumo» sin desplazar y ahora exige los precios de la regla. Cada línea pasa a dos renglones (nombre y «Quitar»; precio y − +). Con 5 líneas la receta sigue plegada a 3.
 
 El contrato de flujos falla hasta aplicar la edición del registro: el código ya no tiene «Quitar … de esta cotización» y tiene «Quitar» y «Quitar …» sin declarar.
+
+## Revisión adversarial y respuestas
+
+La revisión desde un contexto limpio (Blocker 0 · Major 1 · Minor 7 · Question 3) se corrigió así:
+
+- **M1, corregido.** Elegir un precio de la regla, incluido el que ya tiene el check, ya no fija el precio final: queda unido a su regla con `selected` y `manualPriceReferenceCents` nulo, y `editDraft` y `repriceDraft` lo recalculan con esa misma regla. Al reabrir un borrador, una elección guardada sin monto escrito sigue unida. Solo el precio escrito es fijo y pide Motivo cuando corresponde. Los borradores guardados antes de este cambio con un precio de la regla elegido conservan su precio fijo, como estaban.
+- **Minor 1 a 3, 6 y 7, corregidos.** Varios «Deshacer» devuelven cada línea a su lugar (`trackRemoval` y `untrackRemoval`); al vencer «Deshacer» con el foco, el foco pasa a la línea que quedó en su lugar; con la receta plegada, el foco va a «Ver las … flores e insumos»; se quitó el foco muerto `'season'`; «la varita» y «la pieza» (regla 8).
+- **Minor 4, sin cambio.** Las flechas mueven el foco y Espacio elige, igual que en Motivo y Tamaño. Elegir al moverse cambiaría el precio con solo recorrer el grupo y, en Motivo y Tamaño, cerraría el panel. Si se cambia, se cambia en los tres grupos a la vez como decisión de diseño.
+- **Minor 5, sin cambio.** El peso del rótulo del interruptor viene del `Toggle` compacto compartido con Catálogo; igualarlo es una decisión de familia para toda la app, no de P-03.
+
+Preguntas:
+
+1. **Borrador antiguo con promoción activa.** La tarjeta sí la mostraba: sin `selected`, `activeQuotePromo` toma la única promoción igual al precio final, mientras el editor no marcaba nada y decía «Tu costo ×…». Corregido: sin elección explícita, el check cae en el primer precio regular igual al final o, si no hay, en la promoción que mostrará la tarjeta. El check y la tarjeta siempre coinciden.
+2. **Gates del change.** Siguen abiertos como tareas 1.4 (registro, 10 Flujos y galería después de P-02) y 2.4. El contrato de flujos falla hasta 1.4 y se registra como FAIL esperado, nunca como SKIP; el archive gate no debe pasar antes.
+3. **Texto al 200 % en Android.** Sigue en SKIP y en la tarea 2.5, con el lote de APK del S21.
 
 ## Ediciones compartidas pendientes
 
@@ -67,9 +82,9 @@ Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-241-price-flow`,
 
 | Validación | Resultado |
 |---|---|
-| Vitest y TypeScript | App: 609 de 610 pruebas en 56 archivos. La que falla es el contrato de flujos, pendiente de la edición 1. Con la edición aplicada en una copia local, 610 de 610. TypeScript sin errores. |
+| Vitest y TypeScript | Tras la revisión, 613 de 614 en 56 archivos (antes 609 de 610). La que falla es el contrato de flujos, pendiente de la edición 1. Con la edición 1 aplicada, pasan todas. TypeScript sin errores. |
 | Recorrido del editor en Edge | PASS. `test-quote-editor.mjs`, 12 de 12 a 360 × 800, sin errores ni avisos de consola. |
-| Recorrido P-03 en Edge | PASS. `test-price-flow.mjs`, 5 de 5. Los precios de la regla caben en la primera pantalla, sin bordes entre ellos, con un solo check. Elegir otro precio no los mueve. «Deshacer» queda entre la línea anterior y la siguiente y recibe el foco. Objetivos de 48 px. Sin desplazamiento lateral a 360 y a 320. Sin palabras partidas a 320 × 640 con el texto al 200 % del navegador. Cero errores y avisos de consola. |
+| Recorrido P-03 en Edge | PASS. `test-price-flow.mjs`, 6 de 6 tras la revisión (antes 5 de 5). Los precios de la regla caben en la primera pantalla, sin bordes entre ellos, con un solo check. Elegir otro precio no los mueve. «Deshacer» queda entre la línea anterior y la siguiente y recibe el foco. Objetivos de 48 px. Sin desplazamiento lateral a 360 y a 320. Sin palabras partidas a 320 × 640 con el texto al 200 % del navegador. Cero errores y avisos de consola. |
 | Toques medidos | Caso usual 6: + tres veces, «Quitar», un precio de la regla y «Ver tarjeta». Caso largo 15: el usual sin elegir precio, temporada, cambiar una flor, agregar un insumo con búsqueda, precio escrito, motivo y «Ver tarjeta». La clienta se asigna antes de medir. La estimación de la ronda 1 era 7 · 16 y el registro vigente dice 10. |
 | Texto al 200 % en Android | SKIP. En web solo crece el texto en rem; la prueba con TalkBack y el Galaxy S21 queda para el lote de APK. |
 | Revisión adversarial | Pendiente, desde un contexto limpio, con sus dos mitades. |

@@ -190,6 +190,45 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       assert.equal(quote.useSeasonPrices, true);
     });
 
+    await suite.test('un precio de la regla sigue a la receta; varios Deshacer y el foco (revisión P-03)', async () => {
+      await enter();
+      const plus = button('Agregar uno de Rosas rojas');
+      const finalPrice = async () => Number(await price.inputValue());
+      // M1: tocar el 100 % que ya tiene el ✓ y luego + sigue a la regla, sin sugerencia ni Motivo.
+      const main = rulePrices.nth(0);
+      await main.click();
+      await plus.click();
+      assert.equal(await main.getAttribute('aria-checked'), 'true');
+      assert.equal(await finalPrice(), await amountOf(main));
+      assert.equal(await page.getByRole('button', { name: /^Usar \$/ }).count(), 0);
+      // Un precio más bajo de la regla también sigue a su regla.
+      const second = rulePrices.nth(1);
+      await second.click();
+      const before = await amountOf(second);
+      await plus.click();
+      await page.waitForFunction(([node, old]) => node.getAttribute('aria-label') !== old, [await second.elementHandle(), await second.getAttribute('aria-label')]).catch(() => {});
+      assert.ok(await amountOf(second) > before);
+      assert.equal(await second.getAttribute('aria-checked'), 'true');
+      assert.equal(await finalPrice(), await amountOf(second));
+      assert.equal(await page.getByRole('button', { name: /^Usar \$/ }).count(), 0);
+      // Minor 1: quitar dos líneas seguidas y deshacer en el mismo orden las deja como estaban.
+      await button('Quitar Eucalipto').click();
+      await button('Quitar Ruscus').click();
+      await button('Deshacer: volver a poner Eucalipto').click();
+      await button('Deshacer: volver a poner Ruscus').click();
+      await button('Quitar Ruscus').waitFor();
+      const order = await page.getByTestId('quote-editor').evaluate((node) => {
+        const text = node.innerText;
+        return [text.indexOf('Rosas rojas'), text.indexOf('Eucalipto'), text.indexOf('Ruscus')];
+      });
+      assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], JSON.stringify(order));
+      // Minor 2: al vencer «Deshacer» con el foco, el foco pasa a la línea que quedó en su lugar.
+      await button('Quitar Eucalipto').click();
+      await focused(button('Deshacer: volver a poner Eucalipto'));
+      await button('Deshacer: volver a poner Eucalipto').waitFor({ state: 'detached', timeout: 8000 });
+      await focused(button('Cambiar Ruscus'));
+    });
+
     await suite.test('320 px con el texto al 200 %: nada se sale ni se parte', async () => {
       await page.setViewportSize({ width: 320, height: 640 });
       await enter();

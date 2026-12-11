@@ -3,11 +3,13 @@ import { AccessibilityInfo, AppState, findNodeHandle, Platform, StyleSheet, Text
 import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
+import { activeQuotePromo, FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
 import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import { formatMoney, moneyInput, parseMoney, parseQuoteQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
-import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
+import {
+  QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, trackRemoval, untrackRemoval, type RemovedQuoteLine,
+} from '../quote/actions';
 import {
   changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
@@ -16,7 +18,7 @@ import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import { ClientPicker } from './ClientsScreen';
 import { BackBar, Button, editableInputLine, editableLine, Notice, Photo, RecipeAddRow, RecipeRow, Screen, SearchBox, Stepper, Tap, TextAction, Title, Toggle, useBack, styles as kit } from './kit';
-import { referenceName, unitPriceCents, unitWord } from './labels';
+import { referenceName, theUnit, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
@@ -27,7 +29,7 @@ const REASONS = ['', ...FINAL_REASONS, 'Otro'] as const;
 const QUOTE_CALCULATION_PROBLEM = 'No pude preparar esta cotización. Revisa el aviso y vuelve a intentar.';
 type Reason = (typeof REASONS)[number];
 type EditorPanel = 'title' | 'reason' | 'size' | 'client' | 'add' | number;
-type EditorFocus = EditorPanel | 'back' | 'keepEditing' | 'send' | 'reasonInput' | 'season' | `quantity-${number}` | `undo-${number}`;
+type EditorFocus = EditorPanel | 'back' | 'keepEditing' | 'send' | 'reasonInput' | 'more' | `quantity-${number}` | `undo-${number}`;
 const REASON_NAMES: Record<Reason, string> = {
   '': 'Sin motivo',
   'Cliente recurrente': 'Cliente recurrente',
@@ -91,6 +93,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const busyRef = useRef(false);
   const [panel, setPanel] = useState<EditorPanel | null>(null);
   const [showRecipe, setShowRecipe] = useState(false);
+  const showRecipeRef = useRef(showRecipe);
+  showRecipeRef.current = showRecipe;
   const [creatingClient, setCreatingClient] = useState(false);
   const clientWriting = useRef(false);
   const continueAfterClient = useRef(false);
@@ -116,6 +120,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     }
   }, [controls, focusRequest]);
   const [removedLines, setRemovedLines] = useState<(RemovedQuoteLine & { id: number })[]>([]);
+  const removedRef = useRef(removedLines);
+  removedRef.current = removedLines;
   const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>()).current;
   const removalId = useRef(0);
   const image = useImage(api, model?.photoKey);
@@ -327,10 +333,23 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   };
   const replaceAt = (index: number, replacement: QuoteDraft['lines'][number]) =>
     update((current) => editDraft(current, { lines: current.lines.map((line, i) => i === index ? replacement : line) }));
-  const clearRemoval = (id: number) => {
+  const clearRemoval = (id: number, restored = false) => {
     clearTimeout(undoTimers.get(id));
     undoTimers.delete(id);
-    setRemovedLines((items) => items.filter((item) => item.id !== id));
+    setRemovedLines((items) => untrackRemoval(items, id, restored));
+  };
+  /** The control of the line at a recipe position, or «Ver las N…» when the folded recipe hides it. */
+  const lineFocus = (index: number, lines = draftRef.current.lines.length): EditorFocus =>
+    lines > 4 && !showRecipeRef.current && index >= 3 ? 'more' : index;
+  const expireRemoval = (id: number) => {
+    const entry = removedRef.current.find((item) => item.id === id);
+    if (!entry) return;
+    // The «Deshacer» row is about to leave: if it had the focus, hand it to the line now in its place.
+    const node = controls.get(`undo-${entry.id}`) as unknown;
+    const focused = Platform.OS === 'web' && node != null && typeof document !== 'undefined' && document.activeElement === node;
+    clearRemoval(entry.id);
+    const lines = draftRef.current.lines.length;
+    if (focused && lines > 0) focus(lineFocus(Math.min(entry.index, lines - 1), lines));
   };
   const removeLine = (index: number) => {
     if (clientWriting.current || busyRef.current || confirmOpen.current) return;
@@ -339,21 +358,22 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (!removed || !update(() => editDraft(current, { lines: current.lines.filter((_, i) => i !== index) }))) return;
     const id = ++removalId.current;
     if (panel !== null) closePanel(null);
-    setRemovedLines((items) => [...items, { ...removed, id }]);
-    undoTimers.set(id, setTimeout(() => clearRemoval(id), QUOTE_LINE_UNDO_MS));
+    setRemovedLines((items) => trackRemoval(items, { ...removed, id }));
+    undoTimers.set(id, setTimeout(() => expireRemoval(id), QUOTE_LINE_UNDO_MS));
     setQuantities({});
     // «Deshacer» takes the place of the line, so focus lands where the florist's finger already is (P-03).
     focus(`undo-${id}`);
   };
-  const undoRemoval = (entry: RemovedQuoteLine & { id: number }) => {
-    if (!undoTimers.has(entry.id)) return;
+  const undoRemoval = (shown: RemovedQuoteLine & { id: number }) => {
+    const entry = removedRef.current.find((item) => item.id === shown.id);
+    if (!entry || !undoTimers.has(entry.id)) return;
     const current = draftRef.current;
     const lines = restoreQuoteLine(current.lines, entry);
     if (lines === current.lines || !update(() => editDraft(current, { lines }))) return;
-    clearRemoval(entry.id);
+    clearRemoval(entry.id, true);
     if (typeof panel === 'number') closePanel(null);
     setQuantities({});
-    focus(Math.min(entry.index, lines.length - 1));
+    focus(lineFocus(Math.min(entry.index, lines.length - 1), lines.length));
   };
   const canAddLine = draft.lines.length + removedLines.length < LIST_MAX_ITEMS;
   const pickMaterial = (item: MaterialRecord) => {
@@ -475,10 +495,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
                 {showChecks && invalidReason && <Text style={styles.error}>Elige un motivo para continuar.</Text>}
               </>
             )}
-            <View ref={control('season')}>
-              <Toggle compact label="Precios de temporada" value={draft.useSeasonPrices} disabled={editorDisabled}
-                onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />
-            </View>
+            <Toggle compact label="Precios de temporada" value={draft.useSeasonPrices} disabled={editorDisabled}
+              onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />
           </View>
           {staleNotice && (
             <View style={styles.feedbackRow}>
@@ -539,7 +557,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
             )])}
             {removedLines.filter((entry) => Math.min(entry.index, draft.lines.length) >= visibleLines.length).map((entry) => undoRow(entry, visibleLines.length === 0))}
             {longRecipe && (
-              <Tap wide instant style={styles.more} disabled={editorDisabled} expanded={showRecipe}
+              <Tap ref={control('more')} wide instant style={styles.more} disabled={editorDisabled} expanded={showRecipe}
                 onPress={() => { if (typeof panel === 'number' && panel >= 3) closePanel(null); setShowRecipe(!showRecipe); }}>
                 <Text style={styles.actionText}>{showRecipe ? 'Ver menos' : `Ver las ${draft.lines.length} flores e insumos`}</Text>
                 <View style={{ transform: [{ rotate: showRecipe ? '-90deg' : '90deg' }] }}>
@@ -580,7 +598,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
 
 /** What one unit of the line costs, in the words of «Ramo»: «$8.00 el tallo» or «$120.00 el paquete» (A-18). */
 function lineDetail(line: Extract<QuoteDraft['lines'][number], { type: 'material' }>): string {
-  const price = line.measure === 'paquete' ? `${formatMoney(line.packagePriceCents)} el paquete` : `${formatMoney(unitPriceCents(line))} el ${line.recipeUnit}`;
+  const price = line.measure === 'paquete' ? `${formatMoney(line.packagePriceCents)} el paquete` : `${formatMoney(unitPriceCents(line))} ${theUnit(line.recipeUnit)}`;
   return line.seasonApplied ? `${price} · temporada` : price;
 }
 
@@ -658,13 +676,16 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
 
 /**
  * The rule price the final price stands on, or null when the florist wrote her own amount (P-03). An explicit choice
- * wins; an older draft without one shows the check on the first regular price that equals the final price.
+ * wins; an older draft without one shows the check on the first regular price that equals the final price, or on the
+ * promotion the card will show, so the check and the card always agree.
  */
 function chosenReference(draft: QuoteDraft): QuoteDraft['references'][number] | null {
   if (draft.finalPriceCents === null) return null;
   const explicit = draft.references.find((reference) => reference.selected === true);
   if (explicit) return explicit.priceCents === draft.finalPriceCents ? explicit : null;
-  return draft.references.find((reference) => !reference.isPromo && reference.priceCents === draft.finalPriceCents) ?? null;
+  const regular = draft.references.find((reference) => !reference.isPromo && reference.priceCents === draft.finalPriceCents);
+  const promo = activeQuotePromo(draft);
+  return regular ?? (promo && draft.references.find((reference) => reference.isPromo && reference.factorId === promo.factorId)) ?? null;
 }
 
 /** «Tu costo ×2.10 · Entre al 69 % y al 100 %» under the rule prices, only for an amount the florist wrote. */

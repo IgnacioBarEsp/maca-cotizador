@@ -239,7 +239,11 @@ export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' 
 export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
   if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
   const reference = quote.references[0]?.priceCents ?? null;
-  const manualPriceReferenceCents = quote.manualPriceReferenceCents ?? (quote.finalPriceCents !== reference ? reference : null);
+  // A rule price the florist chose stays linked to its rule (P-03): it is not a typed amount, even below the 100 %.
+  const linked = quote.manualPriceReferenceCents === null
+    && quote.references.some((item) => item.selected === true && item.priceCents === quote.finalPriceCents);
+  const manualPriceReferenceCents = linked ? null
+    : quote.manualPriceReferenceCents ?? (quote.finalPriceCents !== reference ? reference : null);
   return { ...quote, manualPriceReferenceCents, status: 'borrador', base: editableFields(quote) };
 }
 
@@ -261,7 +265,33 @@ function recordReferenceChoice(references: QuoteReference[], selected: QuoteRefe
   return references.map((reference, index) => index === 0 ? { ...reference, selected: false } : reference);
 }
 
+/**
+ * The rule price the final price follows (P-03): a price chosen from the rule, never a typed amount. While it holds,
+ * changing the recipe recalculates the final price with that rule instead of freezing it.
+ */
+function linkedReference(draft: QuoteDraft): QuoteReference | undefined {
+  if (draft.manualPriceReferenceCents !== null) return undefined;
+  const explicit = draft.references.find((reference) => reference.selected === true);
+  return explicit && explicit.priceCents === draft.finalPriceCents ? explicit : undefined;
+}
+
+function followLink(draft: QuoteDraft, link: QuoteReference | undefined): QuoteDraft {
+  if (!link || draft.manualPriceReferenceCents !== null) return draft;
+  const target = draft.references.find((reference) => reference.factorId === link.factorId
+    && Boolean(reference.isPromo) === Boolean(link.isPromo));
+  if (!target) return draft;
+  const numbers = storedNumbers(draft.lines, factorsOf(draft.references), target.priceCents, draft.references[0]?.pricingMode);
+  return {
+    ...draft, ...numbers, finalPriceCents: target.priceCents,
+    references: recordReferenceChoice(numbers.references, target, target.priceCents),
+  };
+}
+
 export function editDraft(draft: QuoteDraft, changes: Partial<QuoteEdits>): QuoteDraft {
+  return followLink(applyEdits(draft, changes), 'finalPriceCents' in changes ? undefined : linkedReference(draft));
+}
+
+function applyEdits(draft: QuoteDraft, changes: Partial<QuoteEdits>): QuoteDraft {
   const next = { ...draft, ...changes };
   const factors = factorsOf(draft.references);
   const mode = draft.references[0]?.pricingMode;
@@ -284,13 +314,8 @@ export function selectQuoteReference(draft: QuoteDraft, factorId: string): Quote
   const mode = draft.references[0]?.pricingMode;
   const numbers = storedNumbers(draft.lines, factors, chosen.priceCents, mode);
   const references = recordReferenceChoice(numbers.references, chosen, chosen.priceCents);
-  return {
-    ...draft,
-    ...numbers,
-    references,
-    finalPriceCents: chosen.priceCents,
-    manualPriceReferenceCents: numbers.references[0]?.priceCents ?? chosen.priceCents,
-  };
+  // Choosing a rule price links the final price to that rule; only a typed amount is a fixed override (P-03).
+  return { ...draft, ...numbers, references, finalPriceCents: chosen.priceCents, manualPriceReferenceCents: null };
 }
 
 export function useSuggestedPrice(draft: QuoteDraft): QuoteDraft {
@@ -379,7 +404,7 @@ export function repriceDraft(
   });
   const numbers = storedNumbers(lines, orderedQuoteFactors(factors), draft.finalPriceCents, mode);
   const references = recordReferenceChoice(numbers.references, chosenReference(draft), draft.finalPriceCents);
-  return editDraft({ ...draft, references }, { lines, useSeasonPrices });
+  return followLink(editDraft({ ...draft, references }, { lines, useSeasonPrices }), linkedReference(draft));
 }
 
 /**

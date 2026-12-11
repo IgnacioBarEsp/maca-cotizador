@@ -92,6 +92,26 @@ describe('render del editor de cotización', () => {
     expect(markup).toContain('Tu costo ×2.20 · Entre Mayoreo y al 100 %');
   });
 
+  it('P-03: un borrador antiguo con promoción marca la promoción que mostrará la tarjeta', () => {
+    const promo = { id: 'promo', label: 'Promoción de prueba', multiplier: '1.5', isBase: false, isPromo: true };
+    const fresh = recoverQuoteDraft({
+      entry: 'modelo', modelId: null, variantId: null, clientId: null, title: 'Ramo de prueba', finalPriceCents: null,
+      lines: [{ type: 'material', materialId: 'flor', name: 'Flor de muestra', kind: 'flor', recipeUnit: 'tallo', measure: 'unidad',
+        qty: '1', packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, seasonApplied: false, note: null }],
+    }, [...FACTORS, promo], 'independent');
+    const promoPrice = fresh.references.find((reference) => reference.isPromo)!.priceCents;
+    // Older drafts stored no choice: no `selected` on any reference.
+    const legacy = { ...fresh, finalPriceCents: promoPrice, manualPriceReferenceCents: fresh.references[0]!.priceCents,
+      references: fresh.references.map(({ selected, ...reference }) => reference) };
+    const api = { phase: 'lista', catalog: null, quoteData: null, message: '', change: vi.fn() } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(QuoteFlow, {
+      api, initial: legacy, backLabel: 'Cotizar', onBack() {}, onConvert() {}, onCounter() {}, onOrder() {},
+    }));
+    expect(markup).toMatch(/aria-label="[^"]*Promoción de prueba[^"]*" aria-checked="true"/);
+    expect(markup.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(markup).not.toContain('Tu costo ×');
+  });
+
   it('P-03: «Quitar» vive en cada línea, salvo cuando queda una sola', () => {
     const markup = renderEditor(3);
     for (const index of [1, 2, 3]) expect(markup).toContain(`aria-label="Quitar Flor de muestra ${index}">Quitar</button>`);
