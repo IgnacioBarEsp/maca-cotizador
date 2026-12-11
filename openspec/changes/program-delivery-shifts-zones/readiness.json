@@ -12,7 +12,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec validate --all --strict: 21 de 21, incluido program-delivery-shifts-zones (parte 2).",
+      "evidence": "openspec validate --all --strict: 21 de 21, incluido program-delivery-shifts-zones (tercera re-revisión).",
       "justification": null,
       "profileCondition": null
     },
@@ -96,14 +96,14 @@
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve. Re-revisión N1: se reaplica en el orden de guardado aunque la tienda liste los conflictos por opId o al revés. Segunda re-revisión m-N2: un «Deshacer» reaplicado que no cabe se pregunta y la zona guardada después sí entra; una escritura que el validador rechaza queda como aviso y no corta el reintento.",
+      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve. Re-revisión N1: se reaplica en el orden de guardado aunque la tienda liste los conflictos por opId o al revés. Segunda re-revisión m-N2: un «Deshacer» reaplicado que no cabe se pregunta y la zona guardada después sí entra; una escritura que el validador rechaza queda como aviso y no corta el reintento. Tercera re-revisión m-C: un motor retirado (cambio de cuenta) a media pasada no consume las operaciones guardadas; la entrada vuelve al meta sin sus preguntas y la siguiente pasada reaplica fecha y zona (3 pruebas en product/server/test/delivery.test.ts).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (12, con m-N1) y App 932 pruebas en 75 archivos con flowContract en verde (F-18 registrado; desde la segunda re-revisión también compara los conteos de 10-flujos con el registro).",
+      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (12, con m-N1) y App 965 pruebas en 76 archivos con flowContract en verde (F-18 registrado; desde la segunda re-revisión también compara los conteos de 10-flujos con el registro). Tercera re-revisión m-B: product/app/src/sync/recovered.test.ts muestra turnos, días sin envío y zonas de un ajuste perdido al restaurar y manda a su pantalla.",
       "justification": null,
       "profileCondition": null
     },
