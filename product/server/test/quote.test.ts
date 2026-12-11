@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { storedNumbers } from '../../shared/src/domain/quote';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type OperationKind } from '../../shared/src/protocol/types';
@@ -129,6 +130,14 @@ describe('cotizaciones y clientes en el Worker', () => {
 
     expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2))
       .toMatchObject({ status: 'applied', record: { revision: 3, fields: { ...draft.fields, ...unsent } } });
+    // The partner's phone receives the draft, and the log says who took it back.
+    const partner = await newClient();
+    const pulled = await partner.transport.pull(0, partner.link.epoch);
+    expect(pulled).toMatchObject({ status: 200, body: { records: expect.arrayContaining([expect.objectContaining({ id: draft.id, revision: 3, fields: expect.objectContaining(unsent) })]) } });
+    const log = await env.DB.prepare("SELECT kind, actor FROM change_log WHERE entity = 'quote' AND entity_id = ? ORDER BY seq").bind(draft.id).all<{ kind: string; actor: string }>();
+    expect(log.results.map(({ kind }) => kind)).toEqual(['create', 'update', 'update']);
+    expect(log.results[2]?.actor).toBe(log.results[0]?.actor);
+    expect(log.results[2]?.actor).toBeTruthy();
     // It is an ordinary draft again: it can be edited and sent with a new validity.
     expect(await pushOne(client, 'quote', draft.id, 'update', { title: 'Ramo corregido' }, 3)).toMatchObject({ status: 'applied', record: { revision: 4 } });
     expect(await pushOne(client, 'quote', draft.id, 'update', sent, 4)).toMatchObject({ status: 'applied', record: { revision: 5, fields: { title: 'Ramo corregido', ...sent } } });

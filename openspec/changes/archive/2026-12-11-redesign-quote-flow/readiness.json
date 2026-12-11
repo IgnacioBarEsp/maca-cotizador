@@ -1,0 +1,220 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 253,
+  "change": "redesign-quote-flow",
+  "surfaces": [
+    "backend-api",
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate redesign-quote-flow --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, deltas, tareas, revisión de residencia, E-057 y galería P-06.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-057, la galería, 10 Flujos y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local · README del repositorio → residencia → protocolo 08, flujos 10 y galería 11 con la fila P-06.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local · El diseño distingue lo medido, lo simulado y lo pendiente; E-057 separa PASS, SKIP y lo aceptado, y los recorridos usan personas ficticias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local · App 691 pruebas en 61 archivos, Worker 157 y Shared 116; TypeScript sin errores; recorridos de la app en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · Edge. El lector de pantalla y el texto al 200 % en Android quedan en SKIP en #254.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · Revisión visual de P-06 A a 360 × 800 y 320 × 640 frente a la maqueta A, los tokens y los patrones de 08.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Recorrido P-06 en Edge a 360 × 800 y 320 × 640 con texto al 200 %, sin desplazamiento lateral.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sale expo-clipboard, sin uso: una línea de package.json y su entrada del lockfile. npm ci --dry-run acepta el lockfile y no entra ninguna dependencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido local del diff y archivos nuevos por firmas de credenciales y claves privadas, sin coincidencias. Capturas fuera del repositorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · product/server/test/quote.test.ts: «enviada» → «borrador» limpia solo lo que escribió el envío y llega al segundo teléfono. Worker, 157 de 157.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · product/server/test/quote.test.ts: ocho operaciones que cuelan otro cambio se rechazan con su motivo y dejan el registro intacto; una revisión vieja recibe conflicto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · Ensayo con `3afb488`: la app y el Worker anteriores leen, editan y reenvían la cotización regresada; el Worker anterior rechaza «No la mandé» sin tocar el registro.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · En workerd, change_log anota la corrección con su autor y sin contenido, y cada rechazo devuelve su motivo. La lectura en Cloudflare queda en SKIP hasta publicar.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-flow/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #253.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-flow/proposal.md",
+      "justification": "Interfaz, una transición del dominio compartido y su validación en el Worker; esquema y protocolo vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-flow/design.md#evidencia-local",
+      "justification": "El protocolo 08, la galería 11, el mapa 10 y los deltas conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-flow/design.md",
+      "justification": "Ajustes respecto de la maqueta A documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md",
+      "justification": "La maqueta A se cotejó con las capturas de implementación tomadas tras las correcciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md",
+      "justification": "Edge verificó foco, nombres hablados, regiones vivas y objetivos de 48 px. El lector de pantalla en el teléfono queda en SKIP, sin medir, en #254.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-flow/design.md#evidencia-local",
+      "justification": "El recorrido cubre hoja cerrada, hoja que no abre, regreso después de medianoche, fallo al guardar y cambio de la socia; la vista previa, el fallo de la imagen. El estado se escribe en local, sin red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md",
+      "justification": "Dos lecturas en contexto limpio, código y diseño. Primera: 1 Blocker, 1 Major, 9 Minor, 2 Question; corregidos en b31ffd4. Segunda: 0 Blocker, 0 Major, 4 Minor, 1 Question; corregidos el doble toque, el sonido y el texto de la spec, y aceptados los otros dos Minor con su razón.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-flow/specs/product-quoting/spec.md",
+      "justification": "Una transición nueva con la misma operación update. Protocolo, esquema y endpoints sin cambios.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md",
+      "justification": "Worker en workerd con dos teléfonos ficticios: enviar, regresar, recibirla en el otro, editar y enviar otra vez. El Worker desplegado queda en SKIP hasta publicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-flow/design.md",
+      "justification": "El Worker y la web se publican juntos y el APK, después; al retroceder, el APK antes. Los teléfonos con la app anterior ven un borrador normal.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit. `deploy-qa.yml` publica y regresa el Worker y la web juntos. Un APK de este change instalado debe regresarse antes: con el Worker anterior, «No la mandé» se rechaza y queda como aviso por revisar. Las cotizaciones guardadas conservan su forma.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local",
+    "justification": "Copia aislada de 3afb488: App 675, Worker 155 y Shared 116 pruebas, más dos ensayos con cotizaciones ya regresadas con «No la mandé». El cambio no añade campos guardados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

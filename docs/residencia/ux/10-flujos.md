@@ -70,7 +70,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 
 **F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro:
 - «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
-- «Ya la mandé» la anota cuando salió por otro medio;
+- «Ya la mandé» la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta antes de anotarla;
 - «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció;
 - «Ya aceptó» y «No le interesó» ofrecen «Deshacer»; la respuesta se guarda al salir, al seguir o al pasar la app a segundo plano;
 - «Cancelar cotización» pide confirmar en su lugar;
@@ -174,6 +174,6 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 4. **F-06, apartar.** La auditoría encontró que se podía confirmar con el día de hoy precargado. P-02 conserva 6 toques para el caso usual y exige escribir la fecha.
 5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final. P-03 deja los precios de la regla a la vista bajo el precio final y «Quitar» en cada línea, con 6 toques en el caso usual y 15 en el largo.
 
-Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo. P-05 (#250) lleva F-10 a 4 · 13 y ya no deja una ficha a medias: buscar encuentra o crea, y la ficha nace solo con «Guardar clienta».
+Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo. P-05 (#250) lleva F-10 a 4 · 13 y ya no deja una ficha a medias: buscar encuentra o crea, y la ficha nace solo con «Guardar clienta». P-06 (#253) lleva F-01 a 9 y F-05 a 3 · 10: el botón de la tarjeta es siempre el siguiente paso y nada afirma un envío que el teléfono no puede confirmar.
 
 **Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).
