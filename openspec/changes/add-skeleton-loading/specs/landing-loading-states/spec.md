@@ -11,9 +11,13 @@ Cada tarjeta de Redes SHALL mostrar un esqueleto con la forma de la publicación
 - **WHEN** `embed.js` no carga o la tarjeta lleva 12 s en pantalla, con la pestaña a la vista, sin respuesta
 - **THEN** el esqueleto se quita y la tarjeta dice que la vista previa no cargó, en el mismo espacio reservado
 
-#### Scenario: Salida al perfil siempre visible
+#### Scenario: Una sola salida por tarjeta
 - **WHEN** la tarjeta carga, muestra la vista previa (aunque esté vacía) o falla
-- **THEN** debajo de la silueta se ve el enlace al perfil de MACA en esa red, y la altura reservada no cambia
+- **THEN** su única salida, el botón «Abrir en Instagram» o «Abrir en Facebook» que lleva a esa publicación, sigue visible, el aviso de error remite a él sin repetirlo y la altura reservada no cambia
+
+#### Scenario: Tarjetas que la visitante no ha alcanzado
+- **WHEN** las tarjetas a la vista ya cargaron o fallaron y una de abajo todavía no se ve
+- **THEN** la cuadrícula deja de estar ocupada y el lector oye una vez cuántas publicaciones hay, o que las vistas previas no cargaron si todas fallaron
 
 #### Scenario: Teclado mientras espera
 - **WHEN** la vista previa todavía no está lista o falló

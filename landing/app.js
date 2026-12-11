@@ -3217,7 +3217,15 @@
     buildInitialCatalog();
     modelos3dMap = await modelosPromise;
     aplicarModelos(catalog, modelos3dMap);
+    refrescarDialogo3D();
     initShowcase3D();
+  }
+
+  // Si alguien abrió un ramo antes de que llegara modelos3d.json, su botón de 3D aparece al llegar (#269).
+  function refrescarDialogo3D() {
+    if (!currentRamo || !dialogEl.open) return;
+    dialog3dToggle.hidden = !currentRamo.modelo3d;
+    if (currentRamo.modelo3d) prefetchRamoModel(currentRamo);
   }
 
   window.MacaApp = {

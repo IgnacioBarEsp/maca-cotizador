@@ -15,27 +15,33 @@ landing y [P-14](../../../docs/residencia/ux/11-galeria.md#pantallas) para la ap
 navegador para capturar a 360 × 800 desde la nube (ver «Pendientes»).
 
 1. **L-03 · B, esqueleto con la forma de la publicación.** A (la casa): texto «Cargando vista previa…»; es lo que hoy se
-   encima con el enlace de respaldo. C: esqueleto genérico de un solo bloque; no anticipa la forma y el salto al llegar es
-   mayor. B dibuja encabezado (avatar y dos renglones), foto 4:5 y dos renglones, y la vista previa espera invisible
-   debajo. Debajo de la silueta, visible desde el inicio y sin quitarse nunca, va «Ver el perfil en Instagram/Facebook»:
-   así hay salida aunque Instagram cargue una vista vacía y se marque como lista. Error: el esqueleto se quita y, en el
-   mismo espacio, aparece «La vista previa no cargó». Cada formato reserva una altura fija (Instagram: foto 4:5 al ancho
-   de la tarjeta, tope 540 px, más 230 px de marco; Facebook: 585 px) que se conserva al cargar, al llegar y al fallar;
-   si la vista previa de Instagram es más alta, se recorta abajo. Mientras espera o si falló, el iframe queda fuera del
-   teclado (`tabindex="-1"` e `inert`).
+   encima con el enlace de respaldo. C: esqueleto genérico de un solo bloque; no anticipa la forma y el salto al llegar
+   es mayor. B dibuja encabezado (avatar y dos renglones), foto 4:5 y dos renglones, y la vista previa espera invisible
+   debajo. Cada tarjeta tiene una sola salida, el botón «Abrir en Instagram» (o «Abrir en Facebook») del resumen, que
+   lleva a esa publicación y está siempre visible: así hay salida aunque Instagram cargue una vista vacía y se marque
+   como lista (Ignacio: «Deja solo una»; los enlaces al perfil ya están arriba de la página). Error: el esqueleto se
+   quita y, en el mismo espacio, aparece «La vista previa no cargó. Puedes verla con «Abrir en Instagram», aquí abajo.»,
+   sin repetir el enlace. Cada formato reserva una altura fija (Instagram: foto 4:5 al ancho de la tarjeta, tope 540 px,
+   más 230 px de marco; Facebook: 585 px) que se conserva al cargar, al llegar y al fallar; si la vista previa de
+   Instagram es más alta, se recorta abajo (unos 6 px en las capturas de Orquestador, aceptado). Mientras espera o si
+   falló, el iframe queda fuera del teclado (`tabindex="-1"` e `inert`).
 2. **Cuándo está lista una tarjeta.** Instagram manda `MEASURE` desde su iframe cuando lo mide; se toma ese mensaje,
    comprobando el origen y que venga del iframe de esa tarjeta. Respaldo: el `load` del iframe más 800 ms (Facebook, al
    `load`). El plazo de 12 s corre desde que la tarjeta entra en pantalla, para no marcar como error las de abajo que
-   cargan perezosas, y se pausa con la pestaña oculta. Una respuesta tardía gana sobre el error.
+   cargan perezosas, y se pausa con la pestaña oculta. Una respuesta tardía gana sobre el error. `embed.js` se pide en
+   cuanto se pinta Redes, sin esperar `publicaciones.json` (que tiene tope de 8 s), y si falla se quita su `<script>`
+   para que el siguiente intento cree uno nuevo.
 3. **300 ms antes de mostrar.** El esqueleto entra con un fundido que empieza a los 300 ms; si los datos llegan antes no
    se ve nada (indicación de Orquestador).
 4. **Pulso de opacidad, no brillo que se desplace.** Con `prefers-reduced-motion` (landing) o menos movimiento del
    teléfono o de Preferencias (app) queda quieto.
 5. **Lector de pantalla.** Los bloques son decorativos (`aria-hidden`). En Redes la cuadrícula lleva `aria-busy` y el
    estado `#feed-status` dice «Cargando publicaciones…» y una sola vez «Mostrando N publicaciones.» al terminar, aunque
-   `publicaciones.json` vuelva a pintar la cuadrícula. En el catálogo, `aria-busy` hasta pintar. El catálogo se pinta al
+   `publicaciones.json` vuelva a pintar la cuadrícula; si todas fallaron, «…; las vistas previas no cargaron.». Solo
+   cuentan las tarjetas a la vista cuyo plazo ya arrancó: una que la visitante no ha alcanzado no deja la cuadrícula
+   ocupada. En el catálogo, `aria-busy` hasta pintar. El catálogo se pinta al
    llegar `ramos.json`, sin esperar `modelos3d.json`, y cada archivo tiene un tope de 8 s (respaldo: los ramos de
-   siempre y ningún modelo). En la app la foto vive dentro de una tarjeta con nombre, así que no se anuncia.
+   siempre y ningún modelo). Si un ramo ya estaba abierto cuando llegan los modelos, su botón de 3D aparece entonces. En la app la foto vive dentro de una tarjeta con nombre, así que no se anuncia.
 6. **P-14 · B, bloque de esqueleto en el marco de la foto.** A (la casa): el dibujo de respaldo mientras se lee, que
    después cambia por la foto y parece otro ramo. C: spinner en el marco; es ruido en una cuadrícula de 20 tarjetas.
    B: hasta 300 ms el marco queda en su color; después, un bloque sólido `color.skeleton` quieto, que solo pulsa si la

@@ -2,12 +2,12 @@
 Ignacio pidió (11 dic 2026, chat) que la landing deje de mostrar «texto raro» los 1 a 4 s que tardan las publicaciones
 de Instagram, y llevar la idea de skeleton loading a toda la landing y a la app de cotizaciones. Orquestador fijó
 la galería (L-03 landing, P-14 app), la evidencia E-068 y las condiciones: buscar primero de dónde sale el texto, no tapar
-un error, reservar el espacio, llevar al perfil si Meta falla, medir antes en la app, no destellar por debajo de unos
+un error, reservar el espacio, no cargar sin fin si Meta falla, medir antes en la app, no destellar por debajo de unos
 300 ms, no usarlo para guardar ni sincronizar, sin pulso con menos movimiento y un solo «Cargando» para el lector.
 
 ## What Changes
 - Landing, Redes: esqueleto por tarjeta con la forma de la publicación; la vista previa espera invisible debajo y entra
-  al estar lista; estado de error con enlace al perfil si `embed.js` falla o no hay respuesta en 12 s.
+  al estar lista; estado de error que remite al botón «Abrir en …» de la tarjeta, su única salida, si `embed.js` falla o no hay respuesta en 12 s.
 - Landing, catálogo: seis tarjetas de esqueleto en el HTML hasta que `app.js` pinta los ramos.
 - App: `Photo` y `PhotoPicker` reciben `pending`; el componente `SkeletonBlock` y el gancho `useSkeletonDelay` son
   reutilizables. Catálogo, «Desde un ramo», cotización, detalle del pedido y fichas de ramo e insumo pasan la espera.

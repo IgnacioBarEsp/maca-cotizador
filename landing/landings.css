@@ -39,8 +39,6 @@ body[data-atmosphere] .ig-card-summary {
   color: var(--cielo-card-ink) !important;
 }
 body[data-atmosphere] .ig-card-summary { border-top-color: var(--cielo-card-line) !important; }
-body[data-atmosphere] .ig-stage-perfil { border-top-color: var(--cielo-card-line) !important; }
-body[data-atmosphere] .ig-stage-perfil a { color: var(--cielo-card-ink) !important; }
 body[data-atmosphere] .ig-card-summary :is(h3, p),
 body[data-atmosphere] .ig-fallback-kicker { color: var(--cielo-card-ink) !important; }
 body[data-atmosphere] :is(.marquee-item, .marquee-item.is-gold, .spotlight-meta,
@@ -3322,7 +3320,8 @@ body[data-atmosphere] .ig-embed-stage .ig-stage-underlay.feed-skeleton {
   to { opacity: 1; }
 }
 
-/* #269 · el aviso de error ocupa el mismo espacio reservado, centrado; el enlace al perfil va fuera, siempre visible. */
+/* #269 · el aviso de error ocupa el mismo espacio reservado, centrado, y remite al botón «Abrir en …» del resumen, la
+   única salida de cada tarjeta. */
 .ig-stage-error {
   position: absolute;
   inset: 0;
@@ -3342,26 +3341,10 @@ body[data-atmosphere] .ig-embed-stage .ig-stage-underlay.feed-skeleton {
 
 body[data-atmosphere] .ig-stage-error { color: var(--cielo-card-ink, #DCE6EE); }
 
-.ig-stage-perfil {
-  margin: 0;
-  padding: 0 18px;
-  border-top: 1px solid rgba(255, 253, 249, 0.1);
-}
-
-.ig-stage-perfil a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 48px;
-  color: #F3D27A;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 /* #269 · altura fija por formato, igual al cargar, al llegar la vista previa y al fallar, para que nada brinque.
    Instagram: encabezado, foto 4:5 y pie al ancho de la tarjeta (tope de 540 px, como su vista previa). Facebook: el
-   plugin mide 585 px. Si la vista previa de Instagram es más alta, se recorta abajo: la tarjeta trae su propio enlace. */
+   plugin mide 585 px. Si la vista previa de Instagram es más alta, se recorta abajo (unos 6 px en las capturas de
+   Orquestador, aceptado): la tarjeta trae su botón «Abrir en Instagram». */
 .ig-embed-card { container-type: inline-size; }
 
 .ig-embed-stage[data-embed-formato] {

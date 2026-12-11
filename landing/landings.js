@@ -1720,6 +1720,8 @@
           resolve(true);
         }, { once: true });
         script.addEventListener("error", () => {
+          // Se quita el script fallido para que el siguiente intento cree uno nuevo y no espere un evento que ya pasó (#269).
+          script.remove();
           igEmbedScriptPromise = null;
           resolve(false);
         }, { once: true });
@@ -1728,10 +1730,6 @@
     }
 
     igEmbedScriptPromise.then((ok) => {
-      if (!ok) {
-        // Sin el script de Instagram la tarjeta conserva su resumen y su enlace (#259).
-        document.querySelectorAll('[data-feed-network="instagram"] .ig-stage-underlay p').forEach((p) => { p.textContent = "La vista previa no cargó."; });
-      }
       if (ok && typeof window.instgrm?.Embeds?.process === "function") {
         try {
           window.instgrm.Embeds.process();
@@ -1762,15 +1760,29 @@
     return Array.from(root.querySelectorAll(".ig-embed-stage[data-embed-state]"));
   }
 
+  // Solo cuentan las tarjetas a la vista cuyo plazo ya arrancó: una tarjeta que la visitante no ha alcanzado (o que el
+  // filtro oculta) no deja la cuadrícula ocupada ni retrasa el anuncio (M-1 de la revisión de #269).
   function updateFeedBusy(grid) {
     if (!grid) return;
-    const pending = grid.querySelectorAll('.ig-embed-stage[data-embed-state="cargando"]').length;
+    let started = 0;
+    let pending = 0;
+    let failed = 0;
+    for (const stage of feedStages(grid)) {
+      if (stage.closest(".ig-embed-card")?.hidden) continue;
+      if (!feedStageState.get(stage)?.started) continue;
+      started += 1;
+      const state = stage.getAttribute("data-embed-state");
+      if (state === "cargando") pending += 1;
+      else if (state === "error") failed += 1;
+    }
     grid.setAttribute("aria-busy", pending > 0 ? "true" : "false");
     const statusEl = grid.closest("section")?.querySelector("#feed-status");
-    if (statusEl && pending === 0 && !feedStatusAnnounced.has(statusEl)) {
+    if (statusEl && started > 0 && pending === 0 && !feedStatusAnnounced.has(statusEl)) {
       feedStatusAnnounced.add(statusEl);
       const shown = grid.querySelectorAll(".ig-embed-card:not([hidden])").length;
-      const text = `Mostrando ${shown} publicaciones.`;
+      const text = failed === started
+        ? `Mostrando ${shown} publicaciones; las vistas previas no cargaron.`
+        : `Mostrando ${shown} publicaciones.`;
       if (statusEl.textContent !== text) statusEl.textContent = text;
     }
   }
@@ -1849,6 +1861,7 @@
     info.started = true;
     info.remaining = FEED_EMBED_TIMEOUT_MS;
     armFeedStageTimer(stage);
+    updateFeedBusy(stage.closest("#feed-grid"));
   }
 
   function armFeedStageTimer(stage) {
@@ -1874,6 +1887,17 @@
       } else {
         armFeedStageTimer(stage);
       }
+    }
+  }
+
+  // Antes de repintar la cuadrícula se sueltan las tarjetas viejas: sin observador ni plazos vivos.
+  function releaseFeedStages(root) {
+    for (const stage of feedStages(root)) {
+      const info = feedStageState.get(stage);
+      if (info?.timer) window.clearTimeout(info.timer);
+      if (info?.grace) window.clearTimeout(info.grace);
+      feedStageObserver?.unobserve(stage);
+      feedStageState.delete(stage);
     }
   }
 
@@ -1956,6 +1980,7 @@
     });
     const feedStatusEl = rootEl.querySelector("#feed-status");
     if (feedStatusEl && anunciar) feedStatusEl.textContent = `Mostrando ${shown} publicaciones.`;
+    updateFeedBusy(rootEl.querySelector("#feed-grid"));
     return shown;
   }
 
@@ -1972,16 +1997,10 @@
     `;
   }
 
-  // Si Meta falla o tarda demasiado, la tarjeta deja de esperar y lo dice; el espacio reservado se conserva (#269).
-  function feedAvisoHtml() {
-    return `<p class="ig-stage-error" hidden>La vista previa no cargó.</p>`;
-  }
-
-  // El enlace al perfil está visible desde el inicio, debajo de la silueta, y no se quita cuando llega la vista previa:
-  // aunque Instagram cargue una vista vacía, siempre hay salida (revisión de #269).
-  function feedPerfilHtml(red, networkLabel) {
-    const perfil = red === "facebook" ? LINKS.facebook : "https://www.instagram.com/maca_dtallitos/";
-    return `<p class="ig-stage-perfil"><a href="${escapeHtml(perfil)}" target="_blank" rel="noopener noreferrer">Ver el perfil en ${escapeHtml(networkLabel)} ${flecha("fuera")}</a></p>`;
+  // Si Meta falla o tarda demasiado, la tarjeta lo dice en el mismo espacio reservado y remite al botón «Abrir en …» del
+  // resumen, que es la única salida de cada tarjeta (Ignacio, revisión de #269: «Deja solo una»).
+  function feedAvisoHtml(networkLabel) {
+    return `<p class="ig-stage-error" hidden>La vista previa no cargó. Puedes verla con «Abrir en ${escapeHtml(networkLabel)}», aquí abajo.</p>`;
   }
 
   function buildInstagramEmbedCardsHtml(posts) {
@@ -2000,7 +2019,7 @@
         ? `
           <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="facebook" data-embed-formato="facebook" aria-busy="true">
             ${feedSkeletonHtml()}
-            ${feedAvisoHtml()}
+            ${feedAvisoHtml("Facebook")}
             <iframe
               class="fb-embed-frame"
               src="${escapeHtml(fbPluginSrc)}"
@@ -2017,7 +2036,7 @@
         : `
           <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="instagram" data-embed-formato="${tipoLabel.toLowerCase() === "reel" ? "reel" : "post"}" aria-busy="true">
             ${feedSkeletonHtml()}
-            ${feedAvisoHtml()}
+            ${feedAvisoHtml("Instagram")}
             <blockquote
               class="instagram-media"
               data-instgrm-permalink="${escapeHtml(permalink)}?utm_source=ig_embed&amp;utm_campaign=loading"
@@ -2036,7 +2055,6 @@
             </div>
           </div>
           ${stageMarkup}
-          ${feedPerfilHtml(red, networkLabel)}
           <div class="ig-card-summary">
             <span class="ig-fallback-kicker">${escapeHtml(fechaLabel)} · ${escapeHtml(networkLabel)} · ${escapeHtml(tipoLabel)}</span>
             <h3>${escapeHtml(post.titulo)}</h3>
@@ -2139,9 +2157,14 @@
     `;
   }
 
+  // Tope de la lista de publicaciones (#269): si no responde, se quedan las de respaldo, que ya están pidiendo su vista.
+  const FEED_LIST_TIMEOUT_MS = 8000;
+
   async function hydrateFeedFromJson(container) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), FEED_LIST_TIMEOUT_MS) : 0;
     try {
-      const res = await fetch("publicaciones.json", { cache: "default" });
+      const res = await fetch("publicaciones.json", controller ? { cache: "default", signal: controller.signal } : { cache: "default" });
       if (!res.ok) return;
       const data = await res.json();
       if (!data || !Array.isArray(data.publicaciones) || data.publicaciones.length === 0) return;
@@ -2153,8 +2176,10 @@
       if (fetchedUrls !== fallbackUrls) {
         const grid = container.querySelector("#feed-grid");
         if (grid) {
+          releaseFeedStages(grid);
           grid.innerHTML = buildInstagramEmbedCardsHtml(posts);
           initFeedLoading(grid);
+          ensureInstagramEmbeds();
           const counts = countFeedPosts(posts);
           for (const key of ["todas", "instagram", "facebook", "reels"]) {
             const el = container.querySelector(`[data-feed-count="${key}"]`);
@@ -2170,7 +2195,7 @@
     } catch (_err) {
       // Mantiene FEED_FALLBACK intacto
     } finally {
-      ensureInstagramEmbeds();
+      window.clearTimeout(timer);
     }
   }
 
@@ -2864,6 +2889,8 @@
       renderRedesView(container, FEED_FALLBACK);
       initFeedLoading(container);
       refreshFeedCardCache(container);
+      // embed.js se pide ya, sin esperar publicaciones.json: el plazo de cada tarjeta no corre en vacío (#269).
+      ensureInstagramEmbeds();
       hydrateFeedFromJson(container);
     }
 
