@@ -8,6 +8,7 @@ import type { RecordStore } from '../../../shared/src/protocol/store';
 import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/types';
 import { keepImage, readImage } from '../catalog/images';
 import { UnlinkedTransport } from '../sync/http-transport';
+import { readRecovered, recoveredSection } from '../sync/recovered';
 import {
   COPY_FAILED, countUnsent, describeUnsent, EMAIL_META, finishSwitch, maskEmail, readLocalLink, readParked, summarizeUnsent, switchAccount,
   UID_META, type SwitchDeps, type SwitchInput,
@@ -220,6 +221,8 @@ async function expectWayBack(store: MemoryRecordStore, vault: Vault, betyWork: b
   expect(await store.getMeta(META.folioLocalHigh)).toBe('13');
   // Ana sees what the restore took from her again; Bety's lost record went aside with Bety, even with nothing unsent (D-056).
   expect(await store.getMeta(META.recovered)).toBe(LOST);
+  // The wiped store has read nothing of her account yet: her list waits for it, in the same write (m-A).
+  expect(await store.getMeta(META.restorePull)).toBe('1');
   expect(parked.map((entry) => entry.uid)).toEqual([BETY]);
   expect(parked[0]!.ops.map((entry) => entry.opId)).toEqual(betyWork ? ['op-bety'] : []);
   expect(parked[0]!.recovered).toBe(BETY_LOST);
@@ -397,5 +400,50 @@ describe('#262 (Codex): what is unsent counts conflicts, and the decision shows 
     expect(maskEmail('ana.ficticia@ejemplo.com')).toBe('a•••@​ejemplo.​com');
     expect(maskEmail(null)).toBeNull();
     expect(maskEmail('sin-arroba')).toBeNull();
+  });
+});
+
+describe('#262 rerevisión 3 nube, m-A: lo perdido que vuelve con su dueña (D-056) espera a leer la cuenta (m3)', () => {
+  // restoreParked writes the lost list into a store that finishSwitch just wiped: it has read nothing of the account yet,
+  // so a lost record missing here may still be in the account (N2). Until a pull reaches its last page, no row may say
+  // «Solo está en este teléfono.» nor offer «Borrar …» (m3), as recoveredMeta already marks it across a wipe.
+  const fresh = (uid: string, deviceId: string, code: string) => ({
+    installId: 'instalacion-rr3', deviceId, deviceCode: code, [UID_META]: uid, [META.epoch]: 'e1', [EMAIL_META]: `${code}@ejemplo.com`,
+  });
+
+  it('back with Ana, before the first full pull, her list neither says it is only on this phone nor offers to erase it', async () => {
+    const store = new MemoryRecordStore();
+    // Ana had read the whole account after the restore: no mark pending.
+    await store.setMeta({ ...fresh(ANA, ANA_DEVICE, 'D7'), [META.recovered]: LOST });
+    const vault: Vault = { credential: 'credencial-ana' };
+    await switchAccount(store, { park: true, enteringUid: BETY, restore: false, credential: 'credencial-bety', deviceMeta: fresh(BETY, BETY_DEVICE, 'E2') }, opened(vault));
+    expect(await store.getMeta(META.recovered)).toBeNull();
+    await switchAccount(store, { park: false, enteringUid: ANA, restore: true, credential: 'credencial-ana-2', deviceMeta: fresh(ANA, ANA_DEVICE, 'D7') }, opened(vault));
+    expect(await store.getMeta(META.recovered)).toBe(LOST);
+    const row = recoveredSection(await readRecovered(store))!.rows[0]!;
+    expect(row.datum).not.toBe('Solo está en este teléfono.');
+    expect(row.action).toBeNull();
+    expect(await store.getMeta(META.restorePull)).toBe('1');
+
+    // The first pull that reaches its last page clears the mark: then the account was read and the row can say so.
+    const transport = {
+      push: async () => ({ status: 200, body: { epoch: 'e1', results: [] } }),
+      pull: async () => ({ status: 200, body: { epoch: 'e1', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0, capabilities: [] } }),
+    };
+    await new SyncEngine(store, transport as never, { deviceId: ANA_DEVICE, deviceCode: 'D7' }, () => 'op-nueva').sync();
+    expect(await store.getMeta(META.restorePull)).toBeNull();
+    const read = recoveredSection(await readRecovered(store))!.rows[0]!;
+    expect(read.datum).toBe('Solo está en este teléfono.');
+    expect(read.action).toBe('Borrar pedido D7-0001');
+  });
+
+  it('her work comes back without a lost list: no mark, the list stays empty', async () => {
+    const { store, vault } = await anaPhone();
+    await store.setMeta({ [META.recovered]: null });
+    await switchAccount(store, toBety, { ...opened(vault), newId: () => 'cambio-a-bety' });
+    await switchAccount(store, toAna(false), opened(vault));
+    expect((await store.listPending()).map((entry) => entry.op.opId).sort()).toEqual(['op-clienta', 'op-pago', 'op-pedido']);
+    expect(await store.getMeta(META.recovered)).toBeNull();
+    expect(await store.getMeta(META.restorePull)).toBeNull();
   });
 });

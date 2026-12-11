@@ -241,6 +241,43 @@ Se corrieron contra `e7de49cb` (worktree aparte, código sin arreglar y las prue
 - Hueco de prueba de la rerevisión que no se cerró: quitar lo apartado de la cuenta que sale del allowlist (`useSession.ts`, manejador de revocación) no tiene prueba que falle sin la línea. Es defensiva: con la cuenta dentro, lo suyo ya no está apartado.
 - Minor 3 y Minor 6 de la primera revisión siguen como estaban.
 
+## Re-revisión 3 nube de 262b: m-A
+
+La re-revisión 3 en la nube (sobre `786c9dcd`) encontró m-A, Minor: lo perdido que vuelve con su dueña por D-056 se saltaba la marca de m3.
+
+| Hallazgo | Antes | Ahora |
+|---|---|---|
+| m-A: lo perdido que vuelve con su dueña (D-056) | `restoreParked` escribía `META.recovered` en un almacén recién borrado por `finishSwitch`, sin `META.restorePull`. Hasta el primer pull con `hasMore:false` (que no llega sin red), cada fila decía «Solo está en este teléfono.» y ofrecía «Borrar …», aunque la cuenta pudiera tenerlo (N2) | `restoreParked` pone `META.restorePull = '1'` en la misma escritura (`setMeta`) que devuelve la lista, solo si vuelve una lista. La fila queda sin acción y con el dato de m3 hasta que un pull llegue a su última página, como en el camino de `recoveredMeta` |
+
+Variante: la A ya elegida para m3; no hay variante nueva ([galería, P-13 C ronda 5](../ux/11-galeria.md#pantallas)). F-13b en [10-flujos.md](../ux/10-flujos.md) lo dice en una frase; los toques y `flows/registry.ts` no cambian. D-054 a D-057 no cambian. No se tocó `recovered.ts`.
+
+### Pruebas que fallaban antes del arreglo
+
+Se corrieron con las pruebas nuevas y `accountLink.ts` sin arreglar (el arreglo quitado con `git apply -R` y vuelto a poner): **3 fallan** de 941 en `product/app` (1 archivo de 74).
+
+- `accountSwitch.test.ts › #262 rerevisión 3 nube, m-A › back with Ana, before the first full pull…`: es la prueba de la re-revisión metida en la suite. Falla con `expected 'Solo está en este teléfono.' not to be 'Solo está en este teléfono.'`. Después del arreglo comprueba además que un pull con `hasMore:false` quita la marca y la fila vuelve a decir «Solo está en este teléfono.» y «Borrar pedido D7-0001».
+- `accountSwitch.test.ts`, los dos arneses de cortes «de vuelta» (con y sin trabajo de Bety): `expectWayBack` ahora exige `META.restorePull = '1'` cuando Ana vuelve con su lista. Fallan con `expected null to be '1'`. Así cada corte y cada reintento comprueban que la marca llega con la lista.
+- Guarda que pasa antes y después: «her work comes back without a lost list: no mark…». Sin lista que volver no se pone la marca.
+- La prueba original de la re-revisión (`zz-rr3-262b-restorepull.test.ts`), copiada un momento a `src/shell/` y borrada después, pasa con el arreglo: 1 de 1.
+
+### Comprobaciones tras el arreglo
+
+| Paquete | Comando | Resultado |
+|---|---|---|
+| `product/app` | `npx tsc --noEmit` | PASS (exit 0) |
+| `product/app` | `npx vitest run --maxWorkers=2` | PASS: 74 archivos y 941 pruebas |
+| `product/app` | `node --test` (3 guiones de `npm test`) | PASS: 15 de 15 |
+| `product/shared` y `product/server` | — | No se tocaron |
+| raíz | `npm run openspec:validate` | PASS: 20 de 20 |
+| raíz | `npm run residency:state:check` | **FAIL** «sin change», igual que antes: #262 no tiene change de OpenSpec activo, así que no hay `tasks.md` ni `readiness.json` que actualizar |
+
+- Recorrido en Edge: **SKIP, pendiente.** Aquí no hay navegador. Falta ver la fila sin acción tras volver a la cuenta dueña, a 360 × 800 y a 320 × 640 con el texto al 200 %.
+
+### Sigue abierto
+
+- El nit de la re-revisión 3 sobre m3: el dato dice «toca «Guardar todo ahora»», pero esa fila no existe sin cuenta ni con `needs_password`. Vive en `recovered.ts`, que otra sesión cambia en paralelo; no se tocó.
+- Lo abierto de la rerevisión 2 (m3 de 262b, Qa y Qb) sigue como estaba.
+
 ## Límites
 
 - Revocar sigue sin botón en la app: se hace con el endpoint o en D1 (guía 06). La advertencia de D-053 está en el procedimiento, no en una confirmación en pantalla.
