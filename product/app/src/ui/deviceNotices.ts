@@ -14,6 +14,11 @@ function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
     if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de tus cotizaciones';
     return entityNames.setting;
   }
+  // #262 (M1): an order has no name; its folio says which one it is.
+  if (entity === 'order') {
+    const folio = saved?.folio ?? proposed.folio;
+    if (typeof folio === 'string' && folio.trim()) return `${entityNames.order} ${folio.trim()}`;
+  }
   const key = entity === 'quote' ? 'title' : 'name';
   const name = saved?.[key] ?? proposed[key];
   return typeof name === 'string' && name.trim() ? `${entityNames[entity]} «${name.trim()}»` : entityNames[entity];

@@ -65,6 +65,22 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
           </Body>
         </View>
 
+{/* #262 (M3): what a restore of the account took away, kept here to capture again. */}
+        {api.recovered.length > 0 && (
+          <View style={styles.section}>
+            <Heading>Se perdió al restaurar tu cuenta</Heading>
+            <Body muted>Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono para que lo vuelvas a capturar.</Body>
+            {api.recovered.map((entry) => (
+              <View key={`${entry.entity}:${entry.id}`} style={styles.entry}>
+                <Body>{entry.label}</Body>
+                <ActionRows>
+                  <ActionRow label="Ya lo volví a capturar" disabled={api.busy} onPress={() => void api.dismissRecovered(entry.entity, entry.id)} />
+                </ActionRows>
+              </View>
+            ))}
+          </View>
+        )}
+
         {/* #204, alternative A: the sections sit on the cream like «Tu cuenta»; their title and rows order them. */}
         {api.failed.length > 0 && (
           <View style={styles.section}>

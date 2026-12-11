@@ -25,6 +25,8 @@ import { clearCredential, readCredential, saveCredential } from '../platform/vau
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
+import type { EntityName } from '../../../shared/src/protocol/types';
+import { dismissRecovered, readRecovered, recoveredMeta } from '../sync/recovered';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
@@ -86,9 +88,10 @@ async function readSessionSnapshot(session: Session) {
     store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
   ]);
+  const recovered = await readRecovered(store);
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
-    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, recovered,
   };
 }
 
@@ -469,7 +472,10 @@ export function useSession() {
           await current.engine.retire();
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
+            // What a server restore took from the account belongs to the business, not to one account (M3).
+            const lostInRestore = await recoveredMeta(current.store);
             await current.store.wipe();
+            await current.store.setMeta(lostInRestore);
             dataScope = Crypto.randomUUID();
             await saveCredential(current.store, linked.credential);
             await current.store.setMeta({
@@ -584,6 +590,8 @@ export function useSession() {
     message,
     lockNote,
     busy,
+    recovered: snapshot?.recovered ?? [],
+    dismissRecovered: (entity: EntityName, id: string) => run((current) => dismissRecovered(current.store, entity, id)),
     setMessage,
     submitPassphrase,
     forgetPassphrase,

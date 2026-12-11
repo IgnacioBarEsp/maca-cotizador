@@ -161,7 +161,8 @@ export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], p
           ...(rejected && { rejectedOrder: { folio: String(op.fields.folio ?? ''), description: String(op.fields.description ?? '') } }),
         }];
       }
-      if (op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order' || reason === 'id_in_use')) {
+      // #262 (M2): any payment the account refused waits here, invalid ones included: the engine already buried it.
+      if (op.entity === 'payment') {
         const paymentId = op.entityId;
         const recoveredPayment = resolveRecoveredPayment(record, [paymentId, op.opId], payments);
         return [{
