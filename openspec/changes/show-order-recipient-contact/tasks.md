@@ -11,8 +11,8 @@
 - [x] 2.1 Revisión adversarial de las dos mitades desde un contexto limpio, con el Major y los Minor corregidos o aceptados ([diseño](design.md#revisión-adversarial)).
 - [x] 2.2 TypeScript, Vitest en 3 corridas, `flowContract` y OpenSpec estricto ([diseño](design.md#evidencia-local)).
 - [x] 2.3 Ensayar el rollback, completar [E-067](../../../docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md), la fila P-12 de la galería y las guías de residencia.
-- [ ] 2.4 Recorrido de Edge a 360 y 320 px con el texto al 200 %, con capturas de datos ficticios (orquestador).
+- [x] 2.4 Recorrido de Edge a 360 y 320 px con el texto al 200 %, con capturas de datos ficticios (orquestador).
 
 ## 3. Archivo
 
-- [ ] 3.1 Gate de archivo y archivo con el OpenSpec local.
+- [x] 3.1 Gate de archivo y archivo con el OpenSpec local.

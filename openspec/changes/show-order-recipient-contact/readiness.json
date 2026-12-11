@@ -58,15 +58,15 @@
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": "Recorrido de Edge del orquestador a 360 × 800 con las cuatro preguntas de 08. Esta sesión no tiene navegador.",
+      "status": "passed",
+      "evidence": "Edge a 360 × 800 con datos ficticios, capturas revisadas con las cuatro preguntas de 08 (E-067).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": "Recorrido de Edge del orquestador a 320 px con el texto al 200 %.",
+      "status": "passed",
+      "evidence": "Edge a 320 × 640 con el texto duplicado: número en una línea, acciones de 48 px y sin desborde (E-067).",
       "justification": null,
       "profileCondition": null
     },
