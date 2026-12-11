@@ -67,6 +67,28 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
         if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${width}-${percent}.png`), fullPage: true });
       };
       const step = (name, run) => suite.test(`${name} (${size})`, run);
+      // «Deshacer» has to be in the window when the line appears, under the row that caused it (Orquestador).
+      const inView = async (locator, name) => {
+        const box = await locator.boundingBox();
+        assert.ok(box && box.y >= 0 && box.y + box.height <= height, `${name}: «Deshacer» fuera de la ventana (${JSON.stringify(box)})`);
+      };
+      // A switch slides: a capture waits until nothing in it moves for 5 frames.
+      const still = (locator) => locator.evaluate((node) => new Promise((done) => {
+        let last = '';
+        let same = 0;
+        const tick = () => {
+          const now = [node, ...node.querySelectorAll('*')].map((child) => {
+            const box = child.getBoundingClientRect();
+            const style = getComputedStyle(child);
+            return [box.x, box.y, box.width, style.backgroundColor, style.opacity, style.transform].join();
+          }).join('|');
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if (same >= 5) done();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }));
 
       await step('Reglas muestra el resumen de días y de zonas', async () => {
         await open();
@@ -86,8 +108,9 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
         await fits('hoja del domingo');
         await sunday.click();
         // The sheet says it at once, in words, and the switch stays as a way back.
-        await text('El domingo queda sin envío. Ese día solo se recoge en el taller.').waitFor();
+        await text('El domingo queda sin envío. Ese día solo se recoge en tienda.').waitFor();
         assert.equal(await sunday.getAttribute('aria-checked'), 'false');
+        await still(sunday);
         assert.deepEqual((await shift('domingo')).weekdays, [], 'el turno ya no sale el domingo');
         await fits('domingo sin turnos');
         await shot('domingo-sin-turnos');
@@ -112,6 +135,8 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
         assert.equal((await shift('tarde')).off, true);
         await button('Ver pedidos').waitFor();
         await button(`Deshacer: ${done}`).waitFor();
+        await inView(button(`Deshacer: ${done}`), 'Tarde apagado');
+        await inView(button('Ver pedidos'), 'Tarde apagado, «Ver pedidos»');
         await fits('Tarde apagado');
         await shot('tarde-apagado');
         await button(`Deshacer: ${done}`).click();
@@ -133,7 +158,24 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
         await shot('copiar');
         await button('Igualar 1 día').click();
         await button(/^Lunes: Mañana ·.*Noche/).waitFor();
+        await inView(button(/^Deshacer: /), 'semana igualada');
         await fits('semana igualada');
+      });
+
+      await step('Horas nuevas con pedidos: «Deshacer» deja la lista como estaba', async () => {
+        await days();
+        const before = (await state()).shifts;
+        await button(/^Tarde, /).click();
+        await page.getByRole('textbox', { name: 'Termina', exact: true }).fill('8:00 p. m.');
+        await button('Guardar turno').click();
+        const kept = button(/^Deshacer: 3 pedidos ya apartados en Tarde conservan/);
+        await kept.waitFor();
+        await inView(kept, 'horas nuevas');
+        assert.equal((await state()).shifts.length, before.length + 1, 'un turno nuevo con las horas nuevas');
+        await shot('horas-nuevas');
+        await kept.click();
+        await page.waitForFunction((count) => globalThis.deliveryFixture().then((state) => state.shifts.length === count), before.length);
+        assert.deepEqual((await state()).shifts, before, 'la lista vuelve como estaba');
       });
 
       await step('La pregunta cuando el otro teléfono cambió el mismo turno', async () => {
@@ -143,6 +185,7 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
         await button('Guardar turno').click();
         const asked = await page.evaluate(() => globalThis.deliveryFromOtherPhone('noche', '19:00', '22:00'));
         assert.equal(asked.questions, 1, 'solo se pregunta por el mismo dato');
+        await text(/^En el otro teléfono dejaron Noche en 7:00 a 10:00\sp\.\sm\. Tú pusiste 7:00 a 9:30\sp\.\sm\.$/).waitFor();
         await button('Conservar la otra').waitFor();
         await button('Usar la mía').waitFor();
         await fits('pregunta');

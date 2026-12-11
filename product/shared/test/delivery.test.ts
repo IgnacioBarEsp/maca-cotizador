@@ -10,6 +10,7 @@ import {
   planShiftAdd,
   planShiftEdit,
   planShiftRemove,
+  planShiftUnreplace,
   planZoneRemove,
   readDeliveryRules,
   shiftOverlaps,
@@ -63,6 +64,23 @@ describe('turnos, días sin envío y zonas (P-11, #95)', () => {
     expect(after.shifts[1]).toMatchObject({ id: 'tarde-2', start: '16:00', end: '20:00', weekdays: [1, 2, 3, 4, 5, 6] });
     expect(after.shifts[2]).toEqual({ ...tarde, weekdays: [], off: true, replacedBy: 'tarde-2', lastWeekdays: [1, 2, 3, 4, 5, 6] });
     expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(after, today) })).toBeNull();
+  });
+
+  it('«Deshacer» de horas nuevas deja la lista como estaba; si un pedido ya usa el turno nuevo, solo lo apaga (Orquestador)', () => {
+    const replaced = applyDeliveryOps(rules(), planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 4, () => 'tarde-2').ops).rules;
+    const undone = applyDeliveryOps(replaced, [planShiftUnreplace('tarde', 'tarde-2', 0)]);
+    expect(undone.conflicts).toEqual([]);
+    expect(undone.rules.shifts).toEqual(rules().shifts);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(undone.rules, today) })).toBeNull();
+    // An order already chose the new hours: the new shift stays, off, so that order keeps them.
+    const kept = applyDeliveryOps(replaced, [planShiftUnreplace('tarde', 'tarde-2', 1)]).rules;
+    expect(kept.shifts.map(({ id }) => id)).toEqual(['manana', 'tarde-2', 'tarde']);
+    expect(kept.shifts[1]).toMatchObject({ id: 'tarde-2', weekdays: [], off: true, lastWeekdays: [1, 2, 3, 4, 5, 6] });
+    expect(kept.shifts[2]).toEqual(tarde);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(kept, today) })).toBeNull();
+    // A day changed after the new hours is kept when going back.
+    const lessDays = applyDeliveryOps(replaced, [{ kind: 'shift-day', id: 'tarde-2', day: 1, on: false }]).rules;
+    expect(applyDeliveryOps(lessDays, [planShiftUnreplace('tarde', 'tarde-2', 0)]).rules.shifts[1]!.weekdays).toEqual([2, 3, 4, 5, 6]);
   });
 
   it('un turno con pedidos solo se apaga y vuelve con sus días; uno sin pedidos se quita y «Deshacer» lo devuelve en su lugar', () => {

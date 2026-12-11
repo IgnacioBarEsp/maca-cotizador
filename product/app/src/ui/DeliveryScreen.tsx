@@ -2,15 +2,15 @@
 // answers «¿qué sale el sábado?»; a day is changed only in its own sheet, where each shift is a switch. Below, the
 // dates without delivery and the shifts, each opening its sheet.
 import { randomUUID } from 'expo-crypto';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { planShiftRemove, type DeliveryShift } from '../../../shared/src/domain/delivery';
+import { planShiftRemove, planShiftUnreplace, type DeliveryShift } from '../../../shared/src/domain/delivery';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { DaySheet, NoDeliveryDateSheet, QuestionLine, ShiftSheet, useDeliveryWrites, type Done } from './DeliverySheets';
 import {
   capital, dateOrdersText, dayLines, dayName, futureOrdersOnDate, hoursText, isZoneQuestion, noDeliveryDateText, ordersUsing,
-  rulesOf, upcomingDates, WEEK, weekdaysText,
+  rulesOf, unreplaceKeptText, upcomingDates, WEEK, weekdaysText,
 } from './deliveryRules';
 import { BackBar, Heading, Notice, scalableSize, Screen, Tap, TextAction, Title, useBack } from './kit';
 import { BowRule } from './OrderKit';
@@ -27,6 +27,8 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
   const [open, setOpen] = useState<Open>(null);
   // The last change that left a line with «Deshacer»: copying a day, new hours that orders keep, a shift turned off.
   const [done, setDone] = useState<Done | null>(null);
+  // Where focus goes when a sheet closes: the new line's «Deshacer», so it is read and scrolled into view.
+  const afterSheet = useRef<string | null>(null);
   // Rows taken away in this visit, each with «Deshacer» in its place until she leaves.
   const [goneShifts, setGoneShifts] = useState<{ shift: DeliveryShift; index: number }[]>([]);
   const [goneDates, setGoneDates] = useState<string[]>([]);
@@ -41,10 +43,46 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
   const dates = upcomingDates([...rules.noDeliveryDates, ...goneDates], writes.today);
   const openShift = open?.kind === 'shift' ? rules.shifts.find((shift) => shift.id === open.id) : undefined;
 
+  function show(next: Done | null) {
+    setDone(next);
+    afterSheet.current = next && !next.note ? 'done-undo' : null;
+  }
+
+  function closeSheet(row: string | null) {
+    setOpen(null);
+    const target = afterSheet.current ?? row;
+    afterSheet.current = null;
+    if (target) focus(target);
+  }
+
   async function undo() {
     if (!done) return;
-    if (await writes.save(done.undo)) setDone(null);
+    const back = done.unreplace;
+    if (back) {
+      // Counted now: an order may have taken the new hours since (Orquestador).
+      const used = ordersUsing(orders, back.replacementId);
+      if (!await writes.save([planShiftUnreplace(back.oldId, back.replacementId, used)])) return;
+      setDone(used > 0 ? { text: unreplaceKeptText(back.label, back.was, back.now, used), undo: [], orders: true, at: `shift-${back.oldId}`, note: true } : null);
+      focus(`shift-${back.oldId}`);
+      return;
+    }
+    if (await writes.save(done.undo)) {
+      setDone(null);
+      focus(done.at);
+    }
   }
+
+  // The line goes under the row that caused it, like the question from the other phone; with that row gone, on top.
+  const doneLine = (at: string | null) => done && (at === null ? !anchors.has(done.at) : done.at === at) && (
+    <View style={styles.done} testID="delivery-done">
+      <Text accessibilityLiveRegion="polite" style={styles.small}>{done.text}</Text>
+      <View style={styles.answers}>
+        {done.orders && onOpenOrders && <TextAction label="Ver pedidos" onPress={onOpenOrders} />}
+        {!done.note && <TextAction label="Deshacer" accessibilityLabel={`Deshacer: ${done.text}`} controlRef={control('done-undo')}
+          disabled={writes.busy} onPress={() => void undo()} />}
+      </View>
+    </View>
+  );
 
   async function removeShift(shift: DeliveryShift) {
     setOpen(null);
@@ -78,6 +116,11 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
     ...goneShifts.filter(({ shift }) => !rules.shifts.some((entry) => entry.id === shift.id))
       .map(({ shift, index }) => ({ shift, gone: true, index, at: index - 0.5 })),
   ].sort((a, b) => a.at - b.at);
+  const anchors = new Set([
+    ...(editable ? WEEK.map((day) => `day-${day}`) : []),
+    ...dates.filter((date) => rules.noDeliveryDates.includes(date)).map((date) => `date-${date}`),
+    ...shown.map((shift) => `shift-${shift.id}`),
+  ]);
 
   return (
     <View style={styles.flex}>
@@ -86,15 +129,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
         <Title>Días y horas de envío</Title>
         <BowRule />
         {api.message !== '' && open === null && <Notice tone="error">{api.message}</Notice>}
-        {done && (
-          <View style={styles.done} testID="delivery-done">
-            <Text accessibilityLiveRegion="polite" style={styles.small}>{done.text}</Text>
-            <View style={styles.answers}>
-              {done.orders && onOpenOrders && <TextAction label="Ver pedidos" onPress={onOpenOrders} />}
-              <TextAction label="Deshacer" accessibilityLabel={`Deshacer: ${done.text}`} disabled={writes.busy} onPress={() => void undo()} />
-            </View>
-          </View>
-        )}
+        {doneLine(null)}
         {!editable && <Notice>Entra con tu cuenta en «Tu cuenta y este teléfono» para cambiar los días y horas de envío.</Notice>}
         {loose.map(({ question, index }) => <QuestionLine key={index} question={question} index={index} busy={writes.busy} onAnswer={answer} />)}
 
@@ -111,8 +146,11 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
               {editable && <Icon name="chevron" size={14} tint={color.muted} />}
             </>;
             return editable ? (
-              <Tap key={day} wide instant style={styles.row} ref={control(`day-${day}`)} accessibilityLabel={`${Day}: ${lines.join(', ')}`}
-                onPress={() => { api.setMessage(''); setOpen({ kind: 'day', day }); }}>{body}</Tap>
+              <View key={day}>
+                <Tap wide instant style={styles.row} ref={control(`day-${day}`)} accessibilityLabel={`${Day}: ${lines.join(', ')}`}
+                  onPress={() => { api.setMessage(''); setOpen({ kind: 'day', day }); }}>{body}</Tap>
+                {doneLine(`day-${day}`)}
+              </View>
             ) : <View key={day} style={styles.row} testID={`delivery-day-${day}`}>{body}</View>;
           })}
         </View>
@@ -127,15 +165,18 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
                 onUndo={() => void bringDateBack(date)} />;
             }
             return (
-              <View key={date} style={styles.dateRow}>
-                <Text style={[styles.name, styles.flexText]}>{text}</Text>
-                {editable && <TextAction label="Quitar" accessibilityLabel={`Quitar ${text}`} controlRef={control(`date-${date}`)} disabled={writes.busy}
-                  onPress={() => void removeDate(date)} />}
+              <View key={date}>
+                <View style={styles.dateRow}>
+                  <Text style={[styles.name, styles.flexText]}>{text}</Text>
+                  {editable && <TextAction label="Quitar" accessibilityLabel={`Quitar ${text}`} controlRef={control(`date-${date}`)} disabled={writes.busy}
+                    onPress={() => void removeDate(date)} />}
+                </View>
+                {doneLine(`date-${date}`)}
               </View>
             );
           })}
           {editable && (
-            <Tap wide instant style={styles.add} accessibilityLabel="Agregar fecha sin envío" disabled={writes.busy}
+            <Tap wide instant style={styles.add} ref={control('date-add')} accessibilityLabel="Agregar fecha sin envío" disabled={writes.busy}
               onPress={() => { api.setMessage(''); setOpen({ kind: 'date' }); }}>
               <Icon name="plus" size={18} tint={color.ink} />
               <Text style={styles.name}>Agregar fecha</Text>
@@ -160,6 +201,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
                 </View>
                 {editable && <Icon name="chevron" size={14} tint={color.muted} />}
               </Tap>
+              {doneLine(`shift-${shift.id}`)}
               {/* A question the sheet left open stays under its row (section 8 of P-11). */}
               {rowQuestion(shift.id).map(({ question, index }) => (
                 <QuestionLine key={index} question={question} index={index} busy={writes.busy} onAnswer={answer} />
@@ -172,16 +214,16 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
 
       {open?.kind === 'day' && (
         <DaySheet api={api} rules={rules} orders={orders} day={open.day} newId={randomUUID}
-          onClose={() => { setOpen(null); focus(`day-${open.day}`); }} onDone={setDone} />
+          onClose={() => closeSheet(`day-${open.day}`)} onDone={show} />
       )}
       {open?.kind === 'shift' && openShift && (
         <ShiftSheet api={api} rules={rules} orders={orders} shift={openShift} newId={randomUUID} questions={rowQuestion(openShift.id)}
-          onClose={() => setOpen(null)} onDone={setDone} onRemove={(shift) => void removeShift(shift)} />
+          onClose={() => closeSheet(`shift-${openShift.id}`)} onDone={show} onRemove={(shift) => void removeShift(shift)} />
       )}
       {open?.kind === 'date' && (
-        <NoDeliveryDateSheet api={api} rules={rules} onClose={() => setOpen(null)} onAdded={(date) => {
+        <NoDeliveryDateSheet api={api} rules={rules} onClose={() => closeSheet('date-add')} onAdded={(date) => {
           const count = futureOrdersOnDate(orders, date, writes.today);
-          setDone(count > 0 ? { text: dateOrdersText(date, writes.today, count), undo: [{ kind: 'date-remove', date }], orders: true } : null);
+          show(count > 0 ? { text: dateOrdersText(date, writes.today, count), undo: [{ kind: 'date-remove', date }], orders: true, at: `date-${date}` } : null);
         }} />
       )}
     </View>

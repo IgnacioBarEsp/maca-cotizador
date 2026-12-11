@@ -3,7 +3,7 @@ import type { DeliveryShift } from '../../../shared/src/domain/delivery';
 import type { OrderRecord } from '../order/repository';
 import {
   dayContents, dayLines, deliverySummary, equalizedText, equalizeLabel, futureOrdersIn, futureOrdersOn, hoursText,
-  keptOrdersText, lossText, noDeliveryDateText, ordersUsing, questionText, readClock, readNoDeliveryDate, weekdaysText, zonesSummary,
+  keptOrdersText, lossText, noDeliveryDateText, ordersUsing, questionText, readClock, unreplaceKeptText, readNoDeliveryDate, weekdaysText, zonesSummary,
 } from './deliveryRules';
 
 // The screens keep «7:00 p. m.» together with no-break spaces; the tests read them as plain spaces.
@@ -100,16 +100,24 @@ describe('textos de días y horas de envío (P-11)', () => {
     expect(equalizeLabel(4)).toBe('Igualar 4 días');
     expect(equalizeLabel(1)).toBe('Igualar 1 día');
     expect(flat(keptOrdersText(4, shifts[1]!))).toBe(`4 pedidos ya apartados en Tarde conservan 4:00 a 7:00 ${pm}`);
+    expect(unreplaceKeptText('Tarde', '4:00 a 7:00 p. m.', '4:00 a 8:00 p. m.', 1))
+      .toBe('Tarde volvió a 4:00 a 7:00 p. m. El turno de 4:00 a 8:00 p. m. queda apagado: 1 pedido ya lo usa.');
   });
 
   it('pone en palabras la pregunta entre dos teléfonos', () => {
     const op = { kind: 'shift-edit' as const, id: 't', to: { label: 'Tarde', start: '16:00', end: '20:00' }, was: { label: 'Tarde', start: '16:00', end: '19:00' } };
-    expect(flat(questionText({ kind: 'changed', op, id: 't', label: 'Tarde', theirs: { label: 'Tarde', start: '16:00', end: '20:00' }, mine: op.to })))
-      .toEqual({ text: `En el otro teléfono dejaron Tarde en 4:00 a 8:00 ${pm}`, theirs: 'Conservar la otra', mine: 'Usar la mía' });
+    // Both values, as Orquestador asked: what stayed on the other phone and what she wrote.
+    expect(flat(questionText({ kind: 'changed', op, id: 'n', label: 'Noche', theirs: { label: 'Noche', start: '19:00', end: '22:00' },
+      mine: { label: 'Noche', start: '19:00', end: '21:00' } })))
+      .toEqual({ text: 'En el otro teléfono dejaron Noche en 7:00 a 10:00 p. m. Tú pusiste 7:00 a 9:00 p. m.', theirs: 'Conservar la otra', mine: 'Usar la mía' });
     expect(questionText({ kind: 'removed', op, id: 't', label: 'Tarde' }))
       .toEqual({ text: 'En el otro teléfono quitaron Tarde.', theirs: 'Dejarlo quitado', mine: 'Volver a ponerlo' });
     const zoneOp = { kind: 'zone-edit' as const, id: 'z', to: { name: 'Centro', suggestedCents: 9000 }, was: { name: 'Centro', suggestedCents: 8000 } };
     expect(questionText({ kind: 'removed', op: zoneOp, id: 'z', label: 'Centro' }).mine).toBe('Volver a ponerla');
+    expect(flat(questionText({ kind: 'changed', op: zoneOp, id: 'z', label: 'Centro', theirs: { name: 'Centro', suggestedCents: 12000 }, mine: zoneOp.to })))
+      .toMatchObject({ text: 'En el otro teléfono dejaron Centro en $120. Tú pusiste $90.' });
+    expect(flat(questionText({ kind: 'changed', op: zoneOp, id: 'z', label: 'Centro', theirs: { name: 'Centro histórico', suggestedCents: 9000 }, mine: zoneOp.to })))
+      .toMatchObject({ text: 'En el otro teléfono dejaron Centro como Centro histórico, $90. Tú pusiste Centro, $90.' });
   });
 });
 
@@ -118,7 +126,7 @@ describe('avisos de lo que se conserva (P-11)', () => {
     const rules = await import('./deliveryRules');
     expect(rules.offOrdersText('Tarde', 3)).toBe('Apagaste Tarde. Sus 3 pedidos apartados lo conservan; ya no se ofrece en pedidos nuevos.');
     expect(rules.offOrdersText('Tarde', 0)).toBe('Apagaste Tarde. Ya no se ofrece en pedidos nuevos.');
-    expect(rules.dayWithoutShiftsText(0)).toBe('El domingo queda sin envío. Ese día solo se recoge en el taller.');
+    expect(rules.dayWithoutShiftsText(0)).toBe('El domingo queda sin envío. Ese día solo se recoge en tienda.');
     expect(rules.waitingText(1)).toBe('1 pedido apartado lo usa.');
     expect(rules.dateOrdersText('2026-12-25', '2026-12-11', 2)).toBe('El 25 de diciembre ya tiene 2 pedidos: conservan lo que se les prometió.');
     expect(rules.futureOrdersOnDate([order('a', 't', '2026-12-25'), order('b', 't', '2026-12-25', 'entregado')], '2026-12-25', '2026-12-11')).toBe(1);

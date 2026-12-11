@@ -52,6 +52,9 @@ export type DeliveryOp =
   | { kind: 'shift-edit'; id: string; to: ShiftHours; was: ShiftHours }
   /** New hours while orders wait in the shift: a new shift takes its place, the old one is turned off. */
   | { kind: 'shift-replace'; id: string; replacement: DeliveryShift; was: ShiftHours }
+  /** «Deshacer» of a replace: the old shift goes back on in its days; the new one is removed, or only turned off when
+   * an order already uses it (`drop` false). */
+  | { kind: 'shift-unreplace'; id: string; replacementId: string; drop: boolean }
   /** A shift goes out, or not, one day. */
   | { kind: 'shift-day'; id: string; day: number; on: boolean }
   | { kind: 'shift-off'; id: string }
@@ -239,6 +242,31 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
       insertAt(rules.shifts, index, replacement);
       return null;
     }
+    case 'shift-unreplace': {
+      // The old row itself, not its successor: findShift would follow `replacedBy`.
+      const shift = rules.shifts.find((entry) => entry.id === op.id);
+      if (!shift) return { kind: 'removed', op, id: op.id, label: op.id };
+      if (shift.replacedBy !== op.replacementId) return null;
+      const replacement = rules.shifts.find((entry) => entry.id === op.replacementId);
+      delete shift.replacedBy;
+      if (replacement?.off) {
+        shift.lastWeekdays = [...(replacement.lastWeekdays ?? shift.lastWeekdays ?? [])];
+      } else {
+        // The days the new shift has now, so a day changed after the new hours is kept.
+        shift.weekdays = sortedDays(replacement ? replacement.weekdays : shift.lastWeekdays ?? []);
+        delete shift.off;
+        delete shift.lastWeekdays;
+      }
+      if (!replacement) return null;
+      if (op.drop && !replacement.replacedBy) {
+        rules.shifts.splice(rules.shifts.indexOf(replacement), 1);
+      } else if (!replacement.off) {
+        replacement.lastWeekdays = [...replacement.weekdays];
+        replacement.weekdays = [];
+        replacement.off = true;
+      }
+      return null;
+    }
     case 'shift-day': {
       const shift = findShift(rules, op.id);
       if (!shift) return op.on ? { kind: 'removed', op, id: op.id, label: op.id } : null;
@@ -385,6 +413,12 @@ export function planShiftEdit(rules: DeliveryRules, id: string, to: ShiftHours, 
     };
   }
   return { ops: [{ kind: 'shift-edit', id: shift.id, to: next, was }], keptOrders: 0, replacementId: null };
+}
+
+/** «Deshacer» of new hours that orders keep: the list goes back as it was. The new shift is removed when no order uses it,
+ * and only turned off when one already does, so that order keeps what it was promised. */
+export function planShiftUnreplace(oldId: string, replacementId: string, usedByOrders: number): DeliveryOp {
+  return { kind: 'shift-unreplace', id: oldId, replacementId, drop: usedByOrders === 0 };
 }
 
 /** A new shift that goes out on one day: «Agregar turno» at the end of the day's sheet. */
