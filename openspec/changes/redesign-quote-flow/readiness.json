@@ -45,9 +45,9 @@
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
+      "status": "passed",
       "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local",
-      "justification": "App 643 de 644 en la rama; la restante espera la edición de designContract.test.ts, compartida con #250.",
+      "justification": null,
       "profileCondition": null
     },
     {

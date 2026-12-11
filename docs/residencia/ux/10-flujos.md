@@ -18,9 +18,9 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 
 | Flujo | Pestaña | Pantallas, en orden | Toques usual · largo | Termina en |
 |---|---|---|---|---|
-| F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 10 | Cotización aceptada |
+| F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 9 | Cotización aceptada |
 | F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 6 · 15 | Precio final escrito |
-| F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 11 | Aceptada, rechazada, cancelada o versión nueva |
+| F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 10 | Aceptada, rechazada, cancelada o versión nueva |
 | F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 · 22 | Pedido apartado con fecha elegida |
 | F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
 | F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
@@ -56,10 +56,10 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Cotizar | Desde un ramo | pantalla | La lista de ramos |
 | Desde un ramo | Elegir el ramo | pantalla | El editor |
 | Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta |
-| Lista para enviar | «Compartir» o «Ya la envié», luego «Ya aceptó» | dato | Aceptada |
+| Lista para enviar | «Enviar» y, al volver de la app elegida, «Ya aceptó» | dato | Aceptada, con «Deshacer» y «Apartar el pedido» |
 
 - Viaja: el ramo y la clienta.
-- Salida: ‹ Atrás en cada paso; el borrador se guarda solo y «Descartar» pide confirmar.
+- Salida: ‹ Atrás en cada paso y, ya enviada, a Cotizar; el borrador se guarda solo y «Descartar» pide confirmar.
 
 **F-02 Ajustar la receta y fijar el precio.** Todo ocurre en el editor, sobre el dato:
 - − y + por flor;
@@ -68,13 +68,17 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - «Precios de temporada», un interruptor;
 - el precio final escrito y su motivo, bajo los precios.
 
-**F-05 Enviar y dar seguimiento.** En la tarjeta, «Ya la envié» o «Compartir». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro. Cada cambio de estado se confirma en su lugar:
-- «Ya aceptó»;
-- «No le interesó»;
-- «Cancelar cotización»;
-- «Hacer otra versión».
+**F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro:
+- «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Si el teléfono avisa que se cerró sin elegir una app, sigue «Lista para enviar»;
+- «Ya la mandé» la anota cuando salió por otro medio;
+- «No la mandé» la regresa a borrador mientras no se salga de la pantalla, sin temporizador;
+- «Ya aceptó» y «No le interesó» ofrecen «Deshacer»; la respuesta se guarda al salir, al seguir o al pasar la app a segundo plano;
+- «Cancelar cotización» pide confirmar en su lugar;
+- «Hacer otra versión» crea un borrador y es el botón principal cuando ya venció.
 
-**F-06 Apartar el pedido.** «Convertir en pedido» abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
+El caso usual cuenta 3 toques: «Ver tarjeta», la clienta y «Enviar». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.
+
+**F-06 Apartar el pedido.** «Apartar el pedido», en la cotización aceptada, abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
 
 El caso usual cuenta 6 toques desde la cotización aceptada, incluida la fecha y un anticipo con forma de pago. El largo cuenta 22 con hora, envío, turno, domicilio, referencias, costo, teléfono, destinataria, tarjeta y anticipo.
 

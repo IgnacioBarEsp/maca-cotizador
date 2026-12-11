@@ -57,12 +57,11 @@ Reglas que se rompen: ninguna intencional.
 - **Respuesta sin escribir.** Si el teléfono se apaga antes de pasar a segundo plano, la respuesta se pierde y la cotización sigue «Por responder». Después de escribirse ya no hay «Deshacer».
 - **Enviar texto en Android.** Nunca avisa del cierre: «No la mandé» es la única corrección en ese camino.
 - **Pendiente en el S21:** que la hoja con imagen avise el cierre, que Android cierre la app con la hoja abierta y TalkBack.
-- **Registro compartido.** `registry.ts`, `10-flujos.md`, `11-galeria.md` y una línea de `designContract.test.ts` se editan al integrar P-05 (#250), que los tiene abiertos. Hasta entonces esa línea del contrato falla en esta rama.
 
 ## Evidencia local
 
-- Vitest App: 643 de 644 pruebas en esta rama; la que falla busca el nombre anterior del botón en `designContract.test.ts`. Con las ediciones compartidas aplicadas, 644 de 644. Shared: 116 de 116. Worker: 156 de 156, con el aviso de `workerd` ya clasificado en E-054. TypeScript sin errores en los tres.
+- Vitest App: 676 de 676 pruebas en 60 archivos, ya con P-05 (#250) integrado. Shared: 116 de 116. Worker: 156 de 156, con el aviso de `workerd` ya clasificado en E-054. TypeScript sin errores en los tres.
 - Recorrido nuevo `product/app/scripts/test-quote-flow.mjs` en Edge, con datos ficticios: F-01 en 9 toques, F-05 en 3 · 10 y, cuando la clienta contesta, 3 de Cotizar a «Apartar el pedido». Antes: 10 y 3 · 11. Cubre hoja cerrada, «No la mandé», «Ya la mandé», «Deshacer», doble toque, salida, segundo plano, fallo al guardar y regreso del pedido, a 360 × 800 y a 320 × 640 con todo el texto al 200 %. Cero errores y avisos de consola.
-- Recorridos actualizados a las palabras nuevas y en verde: vista previa, entrada, editor, fechas especiales, conversión y relaciones de clienta. También en verde, sin cambios: precio, comprobante y filtros.
+- Recorridos actualizados a las palabras nuevas y en verde: vista previa, entrada, editor, fechas especiales, conversión y relaciones de clienta. También en verde, sin cambios: los demás recorridos de `product/app/scripts/`.
 - OpenSpec estricto válido.
 - Capturas y hoja de contacto en la carpeta privada de la galería, fuera del repositorio.
