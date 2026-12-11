@@ -39,11 +39,10 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
     expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
   });
 
-  it('«‹ Catálogo» dentro de la carga desde Excel también pregunta si hay avance, y sale sin preguntar si no lo hay', () => {
+  it('«‹ Catálogo» dentro de la carga desde Excel decide con importBack antes de salir', () => {
     const screen = source('ImportScreen.tsx');
     const back = screen.slice(screen.indexOf('const back = () => {'), screen.indexOf('useBack(back,'));
-    expect(back).toMatch(/if \(progressRef\.current\) \{\s*leaveTo\.current = null;\s*setLeaving\(true\);\s*return;\s*\}/);
-    expect(back.indexOf('if (progressRef.current)')).toBeLessThan(back.indexOf("onDone('')"));
+    expect(back).toMatch(/importBack\(\{ writing: writing\.current, leaving, progress: progressRef\.current \}\)/);
   });
 
   it('decide entre salir, quedarse quieta mientras guarda o preguntar', async () => {
@@ -54,14 +53,35 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
     expect(tabLeave(true, false)).toBe('quedarse');
   });
 
-  it('la carga desde Excel tiene avance cuando hay archivo leído, lista pegada o catálogo revisado', async () => {
+  it('la carga desde Excel tiene avance solo cuando hay algo que cargar o una lista pegada en curso', async () => {
     const { importHasProgress } = await import('./ImportScreen');
-    expect(importHasProgress({ source: { kind: 'none' }, pasteText: '', packageReview: false })).toBe(false);
-    expect(importHasProgress({ source: { kind: 'none' }, pasteText: '   ', packageReview: false })).toBe(false);
-    expect(importHasProgress({ source: { kind: 'none' }, pasteText: 'nombre,tipo\nRosa ficticia,flor', packageReview: false })).toBe(true);
-    expect(importHasProgress({ source: { kind: 'file', name: 'precios-ficticios.csv', text: 'x' }, pasteText: '', packageReview: false })).toBe(true);
-    expect(importHasProgress({ source: { kind: 'paste', text: 'x' }, pasteText: '', packageReview: false })).toBe(true);
-    expect(importHasProgress({ source: { kind: 'none' }, pasteText: '', packageReview: true })).toBe(true);
+    const base = { canLoad: false, failed: false, pasting: false, pasteText: '' };
+    expect(importHasProgress(base)).toBe(false);
+    // A read list, a pasted list or a reviewed catalog with rows ready to load.
+    expect(importHasProgress({ ...base, canLoad: true })).toBe(true);
+    // Writing the list by hand counts while the paste field is open, not blank.
+    expect(importHasProgress({ ...base, pasting: true, pasteText: 'nombre,tipo\nRosa ficticia,flor' })).toBe(true);
+    expect(importHasProgress({ ...base, pasting: true, pasteText: '   ' })).toBe(false);
+    // Review M1: after a failed load «Volver a Catálogo» leaves without asking, so the tab and «‹ Catálogo» do too.
+    expect(importHasProgress({ ...base, canLoad: true, failed: true })).toBe(false);
+    // Review m1: «Corrige el archivo en Excel» or a rejected catalog has nothing to load.
+    expect(importHasProgress({ ...base, canLoad: false })).toBe(false);
+    // Review m2: text left behind after «Elegir archivo o pegar celdas» is not on screen any more.
+    expect(importHasProgress({ ...base, pasting: false, pasteText: 'nombre,tipo\nRosa ficticia,flor' })).toBe(false);
+  });
+
+  it('«‹ Catálogo» en la carga: quieta mientras carga, cierra la ventana abierta, pregunta con avance y si no, sale', async () => {
+    const { importBack } = await import('./ImportScreen');
+    expect(importBack({ writing: true, leaving: false, progress: true })).toBe('quedarse');
+    expect(importBack({ writing: false, leaving: true, progress: true })).toBe('cerrar');
+    expect(importBack({ writing: false, leaving: false, progress: true })).toBe('preguntar');
+    expect(importBack({ writing: false, leaving: false, progress: false })).toBe('salir');
+  });
+
+  it('al cerrar la ventana de la carga el foco vuelve a «‹ Catálogo», como en el ramo y el insumo (revisión M2)', () => {
+    const screen = source('ImportScreen.tsx');
+    expect(screen).toMatch(/onClose=\{\(\) => \{\s*setLeaving\(false\);\s*focusBack\(\);\s*\}\}/);
+    expect(screen).toMatch(/const focusBack = \(\) => \{[\s\S]*?backControl\.current[\s\S]*?setAccessibilityFocus/);
   });
 
   it('Root sigue preguntando a la guarda de Catálogo antes de cambiar de pestaña, sin cambios propios', () => {
