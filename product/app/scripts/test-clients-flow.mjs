@@ -259,6 +259,31 @@ test('F-10 Clientas (P-05) en Edge', { timeout: 300_000 }, async (suite) => {
       assert.deepEqual(await people(), before);
     });
 
+    await suite.test('un «+» de más ofrece a quien ya tiene ese teléfono y deja guardar un número de otro país', async () => {
+      await enter();
+      const before = await people();
+      await search.fill('+55 5000 0001');
+      await lia.waitFor();
+      await button('Agregar «+55 5000 0001»').click();
+      const hers = button('Sin el «+», es el teléfono de Lía Ficticia, abrir su ficha');
+      await hers.waitFor();
+      await target(hers);
+      await field('Nombre').fill('Alma Ficticia');
+      assert.equal(await button('Guardar clienta').isEnabled(), true);
+      await capture('p05-con-mas-de-sobra');
+      await hers.click();
+      await button('Editar nombre, Lía Ficticia').waitFor();
+      assert.deepEqual(await people(), before);
+      await button('Regresar a Clientes').click();
+      await button('Agregar clienta').click();
+      await field('Nombre').fill('Alma Ficticia');
+      await field('Teléfono').fill('+55 5000 0001');
+      await hers.waitFor();
+      await button('Guardar clienta').click();
+      await button('Editar nombre, Alma Ficticia').waitFor();
+      assert.equal((await people()).length, before.length + 1);
+    });
+
     await suite.test('un teléfono que nadie tiene también se agrega, ya en su campo', async () => {
       await enter();
       await search.fill('55 5000 0077');
@@ -373,6 +398,13 @@ test('F-10 Clientas (P-05) en Edge', { timeout: 300_000 }, async (suite) => {
       assert.deepEqual(await brokenWords(page, inSheet), []);
       for (const control of [field('Nombre'), field('Teléfono'), button('Cancelar'), button('Usar esa ficha')]) await target(control);
       await capture('p05-texto-200-repetido');
+      await field('Teléfono').fill('+55 5000 0001');
+      await text('Sin el «+», es el teléfono de').waitFor();
+      await noSideScroll();
+      assert.deepEqual(await brokenWords(page, inSheet), []);
+      await capture('p05-texto-200-con-mas');
+      await field('Teléfono').fill('55 5000 0001');
+      await button('Usar esa ficha').waitFor();
       await page.setViewportSize({ width: 320, height: 640 - KEYBOARD });
       // The sheet shrinks and shows by itself what was just said about the phone, with its button.
       await page.waitForFunction((bottom) => {

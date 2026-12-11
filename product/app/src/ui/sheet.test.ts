@@ -20,10 +20,11 @@ const files = readdirSync(src, { recursive: true }).filter((file) => /\.tsx?$/.t
 function overTheLock(text: string): string[] {
   const native = [...text.matchAll(/(?:import|export)\s*(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*['"]react-native['"]/g)].map((match) => match[1]!).join(',');
   return [
-    ...['Modal', 'KeyboardAvoidingView', 'Alert', 'ActionSheetIOS'].filter((name) => new RegExp(`\\b${name}\\b`).test(native)),
-    ...(/\*\s*as\s+[\w$]+\s*from\s*['"]react-native['"]|require\(['"]react-native['"]\)|import\(['"]react-native['"]\)/.test(text) ? ['react-native entero'] : []),
+    ...['Modal', 'KeyboardAvoidingView', 'Alert', 'ActionSheetIOS', 'ToastAndroid'].filter((name) => new RegExp(`\\b${name}\\b`).test(native)),
+    ...(/(?:import\s+(?!type\b)[\w$]+\s*(?:,[^;'"]*)?|\*\s*(?:as\s+[\w$]+\s*)?)from\s*['"]react-native['"]|require\(['"]react-native['"]\)|import\(['"]react-native['"]\)/.test(text) ? ['react-native entero'] : []),
     ...(/\bcreatePortal\b/.test(text) ? ['createPortal'] : []),
-    ...(/react-native\/Libraries|react-native-web\/|react-native-modal|FullWindowOverlay/.test(text) ? ['ventana de otra librería'] : []),
+    ...(/\b(?:window|globalThis)\.(?:alert|confirm|prompt)\b/.test(text) ? ['ventana del navegador'] : []),
+    ...(/react-native\/Libraries|['"]react-native-web\b|react-native-modal|FullWindowOverlay/.test(text) ? ['ventana de otra librería'] : []),
   ];
 }
 
@@ -40,7 +41,8 @@ describe('ventanas sobre la app (#250, M1 y M3)', () => {
     expect(files.filter(({ file, text }) => file !== 'ui/sheet.tsx' && overTheLock(text).length > 0)
       .map(({ file, text }) => `${file}: ${overTheLock(text).join(', ')}`)).toEqual([]);
     for (const bypass of ["import { Modal } from 'react-native';", "import {\n  View,\n  Modal as Window,\n} from 'react-native';", "import * as RN from 'react-native';",
-      "import { Alert } from 'react-native';", "import { createPortal } from 'react-dom';"]) expect(overTheLock(bypass), bypass).not.toEqual([]);
+      "import RN from 'react-native';", "import RN, { View } from 'react-native';", "export * from 'react-native';", "import { Modal } from 'react-native-web';",
+      "import { ToastAndroid } from 'react-native';", "window.confirm('¿Borrar?');", "import { Alert } from 'react-native';", "import { createPortal } from 'react-dom';"]) expect(overTheLock(bypass), bypass).not.toEqual([]);
   });
 
   it('la raíz pasa el bloqueo a toda la app', () => {

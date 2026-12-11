@@ -2,14 +2,17 @@
 // that form can belong to somebody, so a half-written number never identifies, creates or calls anyone.
 import { normalizePhone } from '../../../shared/src/protocol/types';
 
-/** Direction marks and empty characters that come with a number copied from WhatsApp or a contact card. */
+/**
+ * Without the direction marks and empty characters that come with a number copied from WhatsApp or a contact card. A
+ * country code between parentheses, «(+1) 415…», loses them: the «+» has to be what starts the number.
+ */
 export function visibleText(value: string): string {
-  return value.replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '').trim();
+  return value.replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '').trim().replace(/^\(\s*(\+\d{1,4})\s*\)/, '$1 ');
 }
 
-/** Only digits and the signs people write between them. */
+/** Only digits and the signs people write between them, with any dash that a paste can bring. */
 export function looksLikePhone(value: string): boolean {
-  return /^[+\d().\s-]+$/.test(visibleText(value));
+  return /^[+\d().\s\u2010-\u2015\u2212-]+$/.test(visibleText(value));
 }
 
 /**

@@ -149,12 +149,18 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [message, setMessage] = useState('');
   const [phase, setPhase] = useState('lista');
+  const [dataScope, setDataScope] = useState('taller-ficticio-A');
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   if (!fonts || !data) return null;
   browser.quoteState = async () => (await loadQuotes(store)).quotes.map(({ id, status, clientId }) => ({ id, status, clientId }));
   browser.clientState = async () => (await loadQuotes(store)).clients;
   browser.liaId = data.liaId;
   browser.lockFixture = (next = 'bloqueada') => setPhase(next);
+  // As `adopt` does when the server revokes this phone: another identity and no data, published together.
+  browser.disconnectFixture = () => {
+    setDataScope('taller-ficticio-B');
+    setData((current) => current && { ...current, quoteData: readQuotes([]), orderData: { ...current.orderData, orders: [], payments: [] } });
+  };
   browser.clientFromOtherPhone = async (field: 'name' | 'notes' | 'channel', value: string) => {
     const record = (await store.getRecord('client', data.liaId))!;
     await store.applyPullPage([{ ...record, revision: record.revision + 1, seq: record.seq + 1,
@@ -163,7 +169,7 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
     setData((current) => current && { ...current, quoteData });
   };
   const api = {
-    ...data, phase, requestUnlock: async () => setPhase('lista'), session, message, setMessage, pending: 0, ordersEnabled: true,
+    ...data, phase, requestUnlock: async () => setPhase('lista'), session: { ...session, dataScope }, message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: false,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {

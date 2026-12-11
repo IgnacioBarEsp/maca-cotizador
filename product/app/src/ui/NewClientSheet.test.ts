@@ -108,6 +108,18 @@ describe('P-05 · hoja «Clienta nueva»', () => {
     expect(await sheet.people()).toHaveLength(1);
   });
 
+  it('un teléfono que sin el «+» es de alguien ofrece su ficha, y aún deja guardar un número de otro país', async () => {
+    const sheet = await open({ name: 'Rosa Linda', phone: '+55 0000 0142' });
+    expect(sheet.markup).toContain('Sin el «+», es el teléfono de');
+    expect(sheet.markup).not.toMatch(/\+52|Nota ficticia/);
+    await sheet.press('Sin el «+», es el teléfono de Rosa Linda Peña, abrir su ficha');
+    expect(sheet.onOpen).toHaveBeenCalledWith(sheet.rosaId);
+    expect(sheet.change).not.toHaveBeenCalled();
+    expect(await sheet.people()).toHaveLength(1);
+    await sheet.press('Guardar clienta');
+    expect((await sheet.people()).map(({ phone }) => phone).sort()).toEqual(['+525500000142', '+5500000142']);
+  });
+
   it('si la dueña del teléfono llega justo antes de guardar, tampoco se crea la repetida', async () => {
     const sheet = await open({ name: 'Rosa Linda', phone: '55 0000 0142' }, false);
     await sheet.press('Guardar clienta');

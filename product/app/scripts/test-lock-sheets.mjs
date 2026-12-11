@@ -100,6 +100,43 @@ test('Clientas: la hoja y el canal no quedan sobre el bloqueo', { timeout: 300_0
     assert.deepEqual(await page.evaluate(() => globalThis.clientState()), before);
   }));
 
+test('Si la cuenta se desconecta con una hoja abierta, lo escrito no vuelve', { timeout: 300_000 }, async () => {
+  await walk({ fixture: 'client-relationships', wrapper: 'ClientRelationshipsFixture' }, async ({ page, url, button, field, dialog }) => {
+    await page.goto(url);
+    await page.getByRole('tab', { name: 'Clientes', exact: true }).click();
+    await page.getByLabel('Buscar por nombre o teléfono', { exact: true }).fill('Alma Ficticia');
+    await button('Agregar «Alma Ficticia»').click();
+    await field('Teléfono').fill('55 5000 0049');
+    await page.evaluate(() => globalThis.lockFixture('frase'));
+    await dialog.waitFor({ state: 'detached' });
+    await page.evaluate(() => { globalThis.disconnectFixture(); globalThis.lockFixture('lista'); });
+    await button('Agregar clienta').waitFor();
+    assert.equal(await dialog.count(), 0);
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('input')].map((input) => input.value).join(' ')), /Alma|5000 0049/);
+    await button('Agregar clienta').click();
+    assert.deepEqual([await field('Nombre').inputValue(), await field('Teléfono').inputValue()], ['', '']);
+  });
+  await walk({ fixture: 'settings-routes', wrapper: 'SettingsFixture', customize: ordersToDeliver }, async ({ page, url, button, field, dialog }) => {
+    await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
+    await page.goto(url);
+    await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
+    await page.getByRole('button', { name: /^Ver pedido D1-0002, / }).click();
+    await button('Anotar pago').click();
+    await field('Importe del pago').fill('123');
+    await button('Fecha y nota del pago').click();
+    await field('Nota del pago').fill('Alma Ficticia');
+    await page.evaluate(() => globalThis.lockFixture('frase'));
+    await dialog.waitFor({ state: 'detached' });
+    // The worst case: the same order is also in the data of the next account.
+    await page.evaluate(() => { globalThis.changeScopeFixture(); globalThis.lockFixture('lista'); });
+    await button('Anotar pago').waitFor();
+    assert.equal(await dialog.count(), 0);
+    await button('Anotar pago').click();
+    await button('Fecha y nota del pago').click();
+    assert.deepEqual([await field('Importe del pago').inputValue(), await field('Nota del pago').inputValue()], ['', '']);
+  });
+});
+
 test('Pedido, ramo y venta: ninguna hoja, menú o confirmación queda sobre el bloqueo', { timeout: 300_000 }, () =>
   walk({ fixture: 'settings-routes', wrapper: 'SettingsFixture', customize: ordersToDeliver }, async ({ page, url, button, field, dialog, lock }) => {
     await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));

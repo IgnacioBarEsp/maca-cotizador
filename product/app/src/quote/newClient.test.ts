@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientToAdd, phoneOwner, phoneProblem, sameNameClients, searchedPhone, startNewClient } from './newClient';
+import { clientToAdd, ownerWithoutPlus, phoneOwner, phoneProblem, sameNameClients, searchedPhone, startNewClient } from './newClient';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { searchClients, type ClientRecord } from './repository';
 
@@ -53,6 +53,29 @@ describe('P-05 · clienta nueva', () => {
     expect(searchClients(clients, pasted).map(({ id }) => id)).toEqual(['rosa']);
     expect(clientToAdd(clients, pasted)).toBeNull();
     expect(startNewClient('\u202A+52 55 0000 0199\u202C', null)).toEqual({ from: '+52 55 0000 0199', name: '', phone: '+52 55 0000 0199' });
+  });
+
+  it('un «+» de más ofrece a quien ya tiene ese teléfono, sin confundir un número de otro país', () => {
+    for (const phone of ['+55 0000 0142', '+5500000142', '(+55) 0000-0142']) {
+      expect(phoneOwner(clients, phone), phone).toBeNull();
+      expect(ownerWithoutPlus(clients, phone)?.id, phone).toBe('rosa');
+      expect(searchClients(clients, '+55 0000 0142').map(({ id }) => id)).toEqual(['rosa']);
+      // It can still be a real number of another country: it warns and lets her save.
+      expect(phoneProblem(phone), phone).toBeNull();
+    }
+    for (const phone of ['+55 0000 0199', '+47 22 00 00 00', '+1 415 555 0000', '+55 11 0000 0142', '55 0000 0142', '+52 55 0000 0142', '+55 0000 014', '']) {
+      expect(ownerWithoutPlus(clients, phone), phone).toBeNull();
+    }
+  });
+
+  it('reconoce un número pegado con guiones largos o con la lada del país entre paréntesis', () => {
+    for (const phone of ['55 0000–0142', '55 0000‑0142', '55—0000—0142', '(+52) 55 0000 0142', '(+521) 55 0000 0142']) {
+      expect(phoneOwner(clients, phone)?.id, phone).toBe('rosa');
+      expect(clientToAdd(clients, phone), phone).toBeNull();
+    }
+    expect(searchClients(clients, '55 0000–0142').map(({ id }) => id)).toEqual(['rosa']);
+    expect(phoneProblem('(+1) 415 555 0000')).toBeNull();
+    expect(searchedPhone('(+47) 22 00 00 00')).toBe('+47  22 00 00 00');
   });
 
   it('una búsqueda larguísima llega al nombre ya recortada', () => {

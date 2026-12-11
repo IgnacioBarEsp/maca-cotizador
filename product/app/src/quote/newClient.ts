@@ -35,6 +35,15 @@ export function phoneOwner(clients: readonly ClientRecord[], phone: string): Cli
   return clients.find((client) => client.phone !== null && normalizePhone(client.phone) === wanted) ?? null;
 }
 
+/**
+ * Whose phone it would be without its «+». «+55 5000 0001» can be a Brazilian number or a Mexican one with a stray sign,
+ * and only the florist knows: the sheet offers that client and still lets her save (#250, second review).
+ */
+export function ownerWithoutPlus(clients: readonly ClientRecord[], phone: string): ClientRecord | null {
+  const written = completePhone(phone);
+  return written && !written.startsWith('+52') && /^\+\d{10}$/.test(written) ? phoneOwner(clients, written.slice(1)) : null;
+}
+
 export function sameNameClients(clients: readonly ClientRecord[], name: string): ClientRecord[] {
   const wanted = normalizeName(name);
   return wanted ? clients.filter((client) => normalizeName(client.name) === wanted) : [];

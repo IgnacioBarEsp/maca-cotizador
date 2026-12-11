@@ -24,6 +24,14 @@ describe('rutas de las cinco pestañas', () => {
     expect(ajustes).toContain('status.needsAction');
   });
 
+  it('lo escrito en una hoja no pasa a otra cuenta: cada pantalla con datos de personas va atada al dataScope (#250)', () => {
+    for (const bound of ['<ClientsScreen key={settingsScope} ', '<OrdersScreen key={`${settingsScope}:${agendaKey}`} ',
+      '<OrderDetail key={`${settingsScope}:${openOrder.id}`} ', '<QuoteHistoryScreen key={settingsScope} ',
+      'openedConversion?.dataScope === dataScope ? openedConversion : null', 'openedQuote?.dataScope === dataScope ? openedQuote?.value ?? null : null']) {
+      expect(root).toContain(bound);
+    }
+  });
+
   it('una cotización vuelve a la ficha sin sacar a la florista de Clientes', () => {
     expect(root).toMatch(/tab === 'clientes'.*onOpenQuote=\{openQuote\}/);
     expect(root).toMatch(/<BackScope active=\{!hideTabs\}>[\s\S]+?<ClientsScreen[\s\S]+?<\/BackScope>/);

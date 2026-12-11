@@ -185,6 +185,7 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
   const { channel: channelLabel, since } = clientContactLine(client);
   const atHome = level === 'Clienta de casa';
   // A file can keep half a number from before #250: it is shown to be corrected, not dialled.
+  // One kept as another country's, «+55000000», reads like a real number and stays active (design.md, M2).
   const reachable = client.phone !== null && completePhone(client.phone) !== null;
   const inline = { editing, saving, focusValue, onEdit, onChange, onFinish, onCancel };
   const name = <InlineClientValue field="name" value={client.name} typography={styles.profileName} {...inline} />;

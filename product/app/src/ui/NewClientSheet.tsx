@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInput
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import type { ClientRelationship } from '../quote/clientRelationship';
-import { phoneOwner, phoneProblem, sameNameClients, type NewClientDraft } from '../quote/newClient';
+import { ownerWithoutPlus, phoneOwner, phoneProblem, sameNameClients, type NewClientDraft } from '../quote/newClient';
 import { saveClient, clientInputOf, type ClientRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { Button, editableInputLine, Notice, scalableSize, Tap, TextAction } from './kit';
@@ -14,7 +14,8 @@ import { color, fontAssets, radius, space, TARGET, textInputTarget, type } from 
 
 /**
  * P-05 B (#250): a new client in a short sheet of two facts. Nothing is written until «Guardar clienta»; a phone that is
- * already someone's turns the only button into «Usar esa ficha», and an equal name only warns.
+ * already someone's turns the only button into «Usar esa ficha»; an equal name, or a phone that is someone's without its
+ * «+», only warns and offers her file.
  */
 export function NewClientSheet({ api, clients, relationship, draft, onDraft, onClose, onOpen }: {
   api: SessionApi;
@@ -38,9 +39,10 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
   // Someone with this phone can arrive from the other account between the warning and the save: the repository finds her.
   const [late, setLate] = useState<ClientRecord | null>(null);
   const owner = phoneOwner(clients, draft.phone) ?? (late && phoneOwner([late], draft.phone));
+  const withoutPlus = owner ? null : ownerWithoutPlus(clients, draft.phone);
   const sameName = owner ? [] : sameNameClients(clients, draft.name);
 
-  const ownerId = owner?.id;
+  const ownerId = (owner ?? withoutPlus)?.id;
   const told = Boolean(ownerId || problem || failed);
   // The keyboard opens after the focus, so the sheet shrinks under the field: what was just said, or else the field being
   // written, comes back into what is left of it.
@@ -128,6 +130,13 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
                 {owner && <View style={styles.told}>
                   <Text style={styles.small}>Ese teléfono es de</Text>
                   <View style={[styles.person, styles.owner]}>{person(owner)}</View>
+                </View>}
+                {withoutPlus && <View style={styles.told}>
+                  <Text style={styles.small}>Sin el «+», es el teléfono de</Text>
+                  <Tap wide disabled={saving} accessibilityLabel={`Sin el «+», es el teléfono de ${withoutPlus.name}, abrir su ficha`}
+                    onPress={() => onOpen(withoutPlus.id)} style={styles.person}>
+                    {person(withoutPlus)}
+                  </Tap>
                 </View>}
                 {problem && <View style={styles.told}><Notice tone="error">{problem}</Notice></View>}
                 {failed && <View style={styles.told}><Notice tone="error">{api.message || 'No se guardó la clienta.'}</Notice></View>}
