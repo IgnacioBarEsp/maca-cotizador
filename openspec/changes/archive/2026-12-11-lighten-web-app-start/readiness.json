@@ -1,0 +1,220 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 233,
+  "change": "lighten-web-app-start",
+  "surfaces": [
+    "documentation",
+    "infra-deploy",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate lighten-web-app-start --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, deltas, tareas y E-065.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · Destinos y anclas relativos comprobados en el change, E-065 y el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md · README de residencia → índice de evidencia con la fila E-065.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · PASS, FAIL, PENDIENTE y SKIP separados; datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · wrangler deploy --dry-run -c wrangler.app.jsonc sin errores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · Dry run de Wrangler y wrangler dev con la exportación de la rama.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · /health respondió 200 en wrangler dev; la parte HTTP de la prueba de QA pasó 7 de 7 aceptando .woff2.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "Ensayo en una copia aislada: git revert del merge contra main sin conflictos (E-065).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · 726 pruebas de Vitest y 14 de node --test; useSession montado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · Recorridos en Edge con teclado, foco y nombres; sin cambios de foco.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · main y rama a 360 × 800; mismas fuentes y cobertura de caracteres.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · Recorridos a 360 y 320 px con texto al 100 % y 200 %.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin dependencias nuevas: package.json solo suma la prueba de node al script test.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · Barrido del diff contra main sin hallazgos.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/233",
+      "justification": "Issue con metadata y gate de propuesta en PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-11-lighten-web-app-start/proposal.md",
+      "justification": "Fuentes web, Babel, sondeo de useSession, línea de la agenda y build del service worker. Sin cambios en datos, esquema ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Revisión adversarial de código y documentos.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md",
+      "justification": "Las seis decisiones nombran su alternativa y su prueba.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Sin costo. Son las mismas familias OFL 1.1 que la app ya usaba; se versiona su licencia.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Exportación servida en local y abierta en Edge, con y sin conexión. QA se actualiza al fusionar y se comprueba después con #231.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Revert ensayado en una copia aislada, sin conflictos.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge",
+      "justification": "Arranque en Edge de 34edca9 contra 8b8c780, 7 corridas intercaladas. El redibujo sin novedades solo tiene prueba automática.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Recorridos en Edge: foco y nombres sin cambios.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge",
+      "justification": "En Edge sin conexión la rama carga sus fuentes y main da error. La prueba de QA con navegador sigue pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Dos revisiones de Codex y lectura del último delta por el orquestador: 0 Blocker y 0 Major abiertos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos guardados nuevos ni migraciones.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+    "justification": "Ensayado en una copia aislada; no hay datos guardados nuevos ni migraciones."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

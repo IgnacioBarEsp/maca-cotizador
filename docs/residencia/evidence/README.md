@@ -69,5 +69,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-061 — Corte adversarial de la tesis y su revisión](E-061-thesis-final-cut-review.md) — #258: dos revisiones independientes, 0 Majors abiertos, capítulos coherentes entre sí y 19 marcas pendientes que esperan la medición, a Ignacio y a MACA.
 - [E-062 — Tesis sin cronometraje y agradecimientos](E-062-thesis-without-timing.md) — #266: el cronometraje se canceló (D-052), la línea base queda como la respuesta de una florista, la hipótesis sin contrastar y la capacitación pendiente.
 - [E-067 — Teléfono de quien recibe y costo de envío, P-12 A](E-067-order-recipient-contact-p12-archive.md) — #260: «Llamar» y «Escribir» en «Datos del envío», el número en su propia línea que no se parte con letra grande, costo de envío, rollback ensayado y revisión adversarial.
+- [E-065 — App web más ligera: fuentes, sondeo y arranque](E-065-web-fonts-qa.md) — #233 y #231: seis WOFF2 latinas sin conexión y sin 307 en QA, paquete web 15 % menor, sondeo de 12 s sin redibujar y recordatorios al cambiar el día; en Edge la app queda lista en 3.6 s en vez de 5.1 s; el redibujo sin novedades queda pendiente.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

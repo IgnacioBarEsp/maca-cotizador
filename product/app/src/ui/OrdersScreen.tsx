@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
@@ -112,11 +112,17 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
         <RejectedOrders api={api} onRecover={onRecover} />
         <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
           lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
-        {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
+        {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
         <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} />
       </Screen>
     </View>
   );
+}
+
+/** Only this line follows the time of the last sync, so a quiet 12 s poll redraws nothing else (#233). */
+function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
+  const lastPullAt = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return <Body muted>{lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>;
 }
 
 export function AgendaResults({ api, tab, query, now, onOpen }: {

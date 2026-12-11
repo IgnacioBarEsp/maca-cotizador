@@ -18,6 +18,7 @@ import type { SessionApi } from '../../src/shell/useSession';
 import { DEFAULT_SPECIAL_DATES, DEFAULT_SPECIAL_DATES_STATE, type SpecialDatesState } from '../../src/specialDates/dates';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
+import { createLastPullStore } from '../../src/shell/syncRefresh';
 
 const transport = new UnlinkedTransport();
 const store = new MemoryRecordStore();
@@ -104,6 +105,7 @@ async function seed() {
 }
 
 let initial: ReturnType<typeof seed> | null = null;
+const lastPull = createLastPullStore();
 const session = { store, images: transport, linkedCode: null };
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
@@ -160,6 +162,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     restoreSpecialDates: async () => setSpecialDates((current) => ({
       ...current, dates: [...DEFAULT_SPECIAL_DATES, ...current.dates.filter((date) => date.custom)],
     })),
+    lastPull,
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
