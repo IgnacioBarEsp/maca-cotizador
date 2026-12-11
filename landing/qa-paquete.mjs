@@ -84,3 +84,9 @@ else if (unhashed.length) {
   console.error(`FAIL: scripts en línea sin su hash en script-src de _headers; añade estos y quita los viejos:\n${unhashed.join('\n')}`);
   process.exitCode = 1;
 } else console.log(`PASS: ${inline} scripts en línea con su hash en la CSP, sin 'unsafe-inline' ni jsDelivr.`);
+
+// Archivo de verificación de Search Console: Google lo vuelve a leer, así que viaja siempre y sin cambios.
+const googleFile = 'googlef6e9a120f747c528.html';
+const google = await readFile(path.join(root, googleFile), 'utf8').catch(() => '');
+if (google !== `google-site-verification: ${googleFile}`) { console.error(`FAIL: falta ${googleFile} o cambió su contenido (Search Console perdería la verificación).`); process.exitCode = 1; }
+else console.log('PASS: archivo de verificación de Search Console intacto.');
