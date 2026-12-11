@@ -15,7 +15,7 @@ import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
-import { photoView } from './skeletonState';
+import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, useTextScale } from './textScale';
 
@@ -752,6 +752,7 @@ export function Photo({ uri, fallback, height, style, pending = false }: {
 }) {
   const reduced = useReducedMotion();
   const waited = useSkeletonDelay(!uri && pending);
+  const longWait = useSkeletonDelay(!uri && pending, SKELETON_PULSE_AFTER_MS);
   const view = photoView({ uri, pending, waited });
   const art = 'material' in fallback
     ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
@@ -759,7 +760,7 @@ export function Photo({ uri, fallback, height, style, pending = false }: {
   return (
     <View style={[styles.photo, { height }, style]}>
       {view === 'foto' && uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
-      {view === 'esqueleto' ? <SkeletonBlock reduced={reduced} style={StyleSheet.absoluteFill} /> : null}
+      {view === 'esqueleto' ? <SkeletonBlock reduced={reduced} pulse={longWait} style={StyleSheet.absoluteFill} /> : null}
       {view === 'dibujo' ? art : null}
     </View>
   );

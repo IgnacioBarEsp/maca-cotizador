@@ -15,5 +15,8 @@
 - [x] 3.2 `node landing/qa-paquete.mjs landing`: mismo resultado que en `main` (las tres fallas son fotos no versionadas).
 - [ ] 3.3 Capturas a 360 × 800 de L-03 y P-14 y medición de la espera de fotos en un teléfono.
 - [ ] 3.4 Crítica externa y revisión adversarial de código y diseño en contexto limpio.
+- [x] 3.7 Corregir la revisión de `ae12aaf` (0 Blocker, 5 Major, 4 Minor): enlace al perfil fijo, altura por formato,
+  iframe fuera del teclado, plazo de la foto sobre la descarga completa, catálogo sin esperar modelos y con topes, un
+  solo anuncio, sin hueco sin JavaScript, plazo en pausa con la pestaña oculta, pulso solo tras 1 s.
 - [x] 3.5 Issue [#269](https://github.com/IgnacioBarEsp/maca-cotizador/issues/269) en `readiness.json`, la revisión de residencia, la galería y E-068.
 - [ ] 3.6 `npm run sdd:ready:archive` tras capturas, crítica externa y revisión adversarial.

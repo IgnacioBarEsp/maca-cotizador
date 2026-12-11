@@ -11,6 +11,14 @@ Una foto de ramo o de insumo que todavía se está leyendo SHALL mostrar el marc
 - **WHEN** el ramo no tiene foto
 - **THEN** su tarjeta muestra el dibujo de respaldo de siempre
 
+#### Scenario: Espera larga
+- **WHEN** la foto tarda más de 1 s
+- **THEN** el bloque, que entró quieto, empieza a pulsar
+
+#### Scenario: Descarga que se queda a medias
+- **WHEN** el cuerpo de una foto deja de llegar
+- **THEN** la descarga se corta a los 30 s desde que empezó y la foto queda pendiente
+
 #### Scenario: Menos movimiento
 - **WHEN** el teléfono o Preferencias piden menos movimiento
 - **THEN** el bloque de esqueleto queda quieto, sin pulso

@@ -2,6 +2,9 @@ import { NetworkError, type Transport, type TransportResponse } from '../../../s
 import { PROTOCOL_VERSION, type PullResponse, type PushRequest, type PushResponse } from '../../../shared/src/protocol/types';
 import type { ImageTransport, StoredImage } from '../catalog/images';
 
+/** Photos are bigger than a sync batch, so they get their own limit. */
+export const IMAGE_TIMEOUT_MS = 30_000;
+
 /** Same-origin transport: the Worker serves the web app, /api/v1 and /img from one origin. */
 export class HttpTransport implements Transport, ImageTransport {
   constructor(
@@ -25,7 +28,7 @@ export class HttpTransport implements Transport, ImageTransport {
     const credential = this.credential();
     if (!credential) return 'retry';
     try {
-      const response = await this.raw(`/api/v1/images/${key}`, { method: 'PUT', body: bytes as unknown as BodyInit, headers: { authorization: `Device ${credential}`, 'content-type': type } }, 30_000);
+      const response = await this.raw(`/api/v1/images/${key}`, { method: 'PUT', body: bytes as unknown as BodyInit, headers: { authorization: `Device ${credential}`, 'content-type': type } }, IMAGE_TIMEOUT_MS);
       if (response.ok) return 'ok';
       if (response.status === 429) return 'limited';
       return response.status >= 500 || response.status === 401 ? 'retry' : 'rejected';
@@ -34,15 +37,30 @@ export class HttpTransport implements Transport, ImageTransport {
     }
   }
 
+  /** Downloads one photo. The 30 s limit covers the whole body, not only the headers: a download that stalls halfway
+   *  is cut and the photo stays pending, so its frame does not wait forever (#269). */
   async getImage(key: string): Promise<StoredImage | null> {
     const credential = this.credential();
     if (!credential) return null;
-    const response = await this.raw(`/api/v1/images/${key}`, { method: 'GET', headers: { authorization: `Device ${credential}` } }, 30_000);
-    if (!response.ok) return null;
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    let binary = '';
-    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-    return { type: response.headers.get('content-type') ?? 'image/jpeg', base64: btoa(binary) };
+    return this.withTimeout(IMAGE_TIMEOUT_MS, async (signal) => {
+      const response = await fetch(`${this.baseUrl}/api/v1/images/${key}`, { method: 'GET', headers: { authorization: `Device ${credential}` }, signal });
+      if (!response.ok) return null;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let binary = '';
+      for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+      return { type: response.headers.get('content-type') ?? 'image/jpeg', base64: btoa(binary) };
+    });
+  }
+
+  /** Runs `run` under one abort signal and clears the timer whatever happens. */
+  private async withTimeout<T>(timeoutMs: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await run(controller.signal);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private async raw(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {

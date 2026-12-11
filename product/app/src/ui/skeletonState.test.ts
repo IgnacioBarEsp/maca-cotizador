@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { photoView, SKELETON_DELAY_MS, SKELETON_PULSE, skeletonPulse } from './skeletonState';
+import { photoView, SKELETON_DELAY_MS, SKELETON_PULSE, SKELETON_PULSE_AFTER_MS, skeletonPulse } from './skeletonState';
 import { color } from './theme';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
@@ -27,6 +27,18 @@ describe('esqueleto de carga (P-14)', () => {
     expect(SKELETON_PULSE.to).toBeGreaterThan(0.4);
     const block = source('Skeleton.tsx');
     expect(block).not.toMatch(/LinearGradient|translateX|shimmer/i);
+  });
+
+  it('entra quieto y solo pulsa si la espera pasa de 1 s', () => {
+    expect(SKELETON_PULSE_AFTER_MS).toBe(1000);
+    expect(SKELETON_PULSE_AFTER_MS).toBeGreaterThan(SKELETON_DELAY_MS);
+    expect(skeletonPulse(false, false)).toBeNull();
+    expect(skeletonPulse(true, true)).toBeNull();
+    expect(skeletonPulse(false, true)).not.toBeNull();
+    const kit = source('kit.tsx');
+    expect(kit).toContain('useSkeletonDelay(!uri && pending, SKELETON_PULSE_AFTER_MS)');
+    expect(kit).toContain('pulse={longWait}');
+    expect(source('Skeleton.tsx')).toMatch(/pulse: long = false/);
   });
 
   it('el bloque es decorativo: queda fuera del lector, que no repite «Cargando» por cada foto', () => {

@@ -1754,6 +1754,9 @@
   const feedStageState = new WeakMap();
   let feedMessageListenerBound = false;
   let feedStageObserver = null;
+  // Un solo anuncio por vista: aunque publicaciones.json vuelva a pintar la cuadrícula, el lector oye «Mostrando N
+  // publicaciones.» una vez (#269).
+  const feedStatusAnnounced = new WeakSet();
 
   function feedStages(root = document) {
     return Array.from(root.querySelectorAll(".ig-embed-stage[data-embed-state]"));
@@ -1764,10 +1767,11 @@
     const pending = grid.querySelectorAll('.ig-embed-stage[data-embed-state="cargando"]').length;
     grid.setAttribute("aria-busy", pending > 0 ? "true" : "false");
     const statusEl = grid.closest("section")?.querySelector("#feed-status");
-    if (statusEl && pending === 0 && grid.dataset.feedAnnounced !== "1") {
-      grid.dataset.feedAnnounced = "1";
+    if (statusEl && pending === 0 && !feedStatusAnnounced.has(statusEl)) {
+      feedStatusAnnounced.add(statusEl);
       const shown = grid.querySelectorAll(".ig-embed-card:not([hidden])").length;
-      statusEl.textContent = `Mostrando ${shown} publicaciones.`;
+      const text = `Mostrando ${shown} publicaciones.`;
+      if (statusEl.textContent !== text) statusEl.textContent = text;
     }
   }
 
@@ -1784,7 +1788,22 @@
     }
     const errorEl = stage.querySelector(".ig-stage-error");
     if (errorEl) errorEl.hidden = next !== "error";
+    syncFeedFrameFocus(stage);
     updateFeedBusy(stage.closest("#feed-grid"));
+  }
+
+  // Mientras espera o si falló, la vista previa invisible no entra en el recorrido del teclado (#269).
+  function syncFeedFrameFocus(stage) {
+    const frame = stage.querySelector("iframe");
+    if (!frame) return;
+    const usable = stage.getAttribute("data-embed-state") === "lista";
+    if (usable) {
+      frame.removeAttribute("tabindex");
+      frame.inert = false;
+    } else {
+      frame.setAttribute("tabindex", "-1");
+      frame.inert = true;
+    }
   }
 
   function failFeedStages(red) {
@@ -1799,6 +1818,7 @@
     const info = feedStageState.get(stage);
     if (!info || info.iframe === iframe) return;
     info.iframe = iframe;
+    syncFeedFrameFocus(stage);
     iframe.addEventListener("load", () => {
       // Facebook no avisa cuando pinta; Instagram suele mandar MEASURE antes de este plazo.
       if (info.grace) window.clearTimeout(info.grace);
@@ -1822,17 +1842,45 @@
     }
   }
 
+  // El plazo cuenta solo con la pestaña a la vista: con la pestaña oculta se pausa y sigue al volver (#269).
   function startFeedStageTimer(stage) {
     const info = feedStageState.get(stage);
-    if (!info || info.timer || stage.getAttribute("data-embed-state") !== "cargando") return;
+    if (!info || info.started || stage.getAttribute("data-embed-state") !== "cargando") return;
+    info.started = true;
+    info.remaining = FEED_EMBED_TIMEOUT_MS;
+    armFeedStageTimer(stage);
+  }
+
+  function armFeedStageTimer(stage) {
+    const info = feedStageState.get(stage);
+    if (!info || !info.started || info.timer || document.hidden) return;
+    if (stage.getAttribute("data-embed-state") !== "cargando") return;
+    info.armedAt = Date.now();
     info.timer = window.setTimeout(() => {
+      info.timer = 0;
       if (stage.getAttribute("data-embed-state") === "cargando") setFeedStageState(stage, "error");
-    }, FEED_EMBED_TIMEOUT_MS);
+    }, Math.max(0, info.remaining));
+  }
+
+  function onFeedVisibilityChange() {
+    for (const stage of feedStages()) {
+      const info = feedStageState.get(stage);
+      if (!info || !info.started) continue;
+      if (document.hidden) {
+        if (!info.timer) continue;
+        window.clearTimeout(info.timer);
+        info.timer = 0;
+        info.remaining -= Date.now() - info.armedAt;
+      } else {
+        armFeedStageTimer(stage);
+      }
+    }
   }
 
   function initFeedLoading(root) {
     if (!feedMessageListenerBound) {
       window.addEventListener("message", onFeedEmbedMessage);
+      document.addEventListener("visibilitychange", onFeedVisibilityChange);
       feedMessageListenerBound = true;
     }
     if (!feedStageObserver && "IntersectionObserver" in window) {
@@ -1842,7 +1890,7 @@
     }
     for (const stage of feedStages(root)) {
       if (feedStageState.has(stage)) continue;
-      const info = { iframe: null, timer: 0, grace: 0 };
+      const info = { iframe: null, timer: 0, grace: 0, started: false, remaining: FEED_EMBED_TIMEOUT_MS, armedAt: 0 };
       feedStageState.set(stage, info);
       const existing = stage.querySelector("iframe");
       if (existing) watchFeedIframe(stage, existing);
@@ -1886,7 +1934,7 @@
     return { todas: posts.length, instagram: ig, facebook: fb, reels };
   }
 
-  function applyRedesFilter(rootEl, cat = "todas") {
+  function applyRedesFilter(rootEl, cat = "todas", { anunciar = true } = {}) {
     let shown = 0;
     rootEl.querySelectorAll(".ig-embed-card").forEach((card) => {
       const cardNet = card.getAttribute("data-feed-network") || "instagram";
@@ -1907,7 +1955,7 @@
       }
     });
     const feedStatusEl = rootEl.querySelector("#feed-status");
-    if (feedStatusEl) feedStatusEl.textContent = `Mostrando ${shown} publicaciones.`;
+    if (feedStatusEl && anunciar) feedStatusEl.textContent = `Mostrando ${shown} publicaciones.`;
     return shown;
   }
 
@@ -1924,15 +1972,16 @@
     `;
   }
 
-  // Si Meta falla o tarda demasiado, la tarjeta deja de esperar y lleva al perfil (indicación de Orquestador, L-03).
-  function feedErrorHtml(red, networkLabel) {
+  // Si Meta falla o tarda demasiado, la tarjeta deja de esperar y lo dice; el espacio reservado se conserva (#269).
+  function feedAvisoHtml() {
+    return `<p class="ig-stage-error" hidden>La vista previa no cargó.</p>`;
+  }
+
+  // El enlace al perfil está visible desde el inicio, debajo de la silueta, y no se quita cuando llega la vista previa:
+  // aunque Instagram cargue una vista vacía, siempre hay salida (revisión de #269).
+  function feedPerfilHtml(red, networkLabel) {
     const perfil = red === "facebook" ? LINKS.facebook : "https://www.instagram.com/maca_dtallitos/";
-    return `
-      <div class="ig-stage-error" hidden>
-        <p>La vista previa no cargó.</p>
-        <a href="${escapeHtml(perfil)}" target="_blank" rel="noopener noreferrer">Ver el perfil en ${escapeHtml(networkLabel)} ${flecha("fuera")}</a>
-      </div>
-    `;
+    return `<p class="ig-stage-perfil"><a href="${escapeHtml(perfil)}" target="_blank" rel="noopener noreferrer">Ver el perfil en ${escapeHtml(networkLabel)} ${flecha("fuera")}</a></p>`;
   }
 
   function buildInstagramEmbedCardsHtml(posts) {
@@ -1949,9 +1998,9 @@
 
       const stageMarkup = isFb
         ? `
-          <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="facebook" aria-busy="true">
+          <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="facebook" data-embed-formato="facebook" aria-busy="true">
             ${feedSkeletonHtml()}
-            ${feedErrorHtml("facebook", "Facebook")}
+            ${feedAvisoHtml()}
             <iframe
               class="fb-embed-frame"
               src="${escapeHtml(fbPluginSrc)}"
@@ -1966,9 +2015,9 @@
           </div>
         `
         : `
-          <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="instagram" aria-busy="true">
+          <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="instagram" data-embed-formato="${tipoLabel.toLowerCase() === "reel" ? "reel" : "post"}" aria-busy="true">
             ${feedSkeletonHtml()}
-            ${feedErrorHtml("instagram", "Instagram")}
+            ${feedAvisoHtml()}
             <blockquote
               class="instagram-media"
               data-instgrm-permalink="${escapeHtml(permalink)}?utm_source=ig_embed&amp;utm_campaign=loading"
@@ -1987,6 +2036,7 @@
             </div>
           </div>
           ${stageMarkup}
+          ${feedPerfilHtml(red, networkLabel)}
           <div class="ig-card-summary">
             <span class="ig-fallback-kicker">${escapeHtml(fechaLabel)} · ${escapeHtml(networkLabel)} · ${escapeHtml(tipoLabel)}</span>
             <h3>${escapeHtml(post.titulo)}</h3>
@@ -2104,7 +2154,6 @@
         const grid = container.querySelector("#feed-grid");
         if (grid) {
           grid.innerHTML = buildInstagramEmbedCardsHtml(posts);
-          delete grid.dataset.feedAnnounced;
           initFeedLoading(grid);
           const counts = countFeedPosts(posts);
           for (const key of ["todas", "instagram", "facebook", "reels"]) {
@@ -2112,7 +2161,7 @@
             if (el) el.textContent = String(counts[key]);
           }
           const activeFilter = container.querySelector("[data-feed-filter].is-active")?.getAttribute("data-feed-filter") || "todas";
-          applyRedesFilter(container, activeFilter);
+          applyRedesFilter(container, activeFilter, { anunciar: false });
           refreshFeedCardCache(container);
           bindLookbookTiles(container);
           requestScrubTick();

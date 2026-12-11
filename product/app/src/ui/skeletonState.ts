@@ -7,6 +7,9 @@
 /** Espera mínima antes de mostrar un esqueleto. Por debajo, un destello molesta más que un marco quieto. */
 export const SKELETON_DELAY_MS = 300;
 
+/** El bloque entra quieto y solo pulsa si la espera total pasa de este tiempo (decisión de diseño, revisión de #269). */
+export const SKELETON_PULSE_AFTER_MS = 1000;
+
 /** Pulso suave de opacidad, sin brillo que se desplace. */
 export const SKELETON_PULSE = { from: 1, to: 0.55, duration: 900 } as const;
 
@@ -25,7 +28,10 @@ export function photoView({ uri, pending, waited }: { uri?: string | null; pendi
   return 'dibujo';
 }
 
-/** El pulso del esqueleto, o null cuando la persona pidió menos movimiento: entonces el bloque queda quieto. */
-export function skeletonPulse(reduced: boolean): { from: number; to: number; duration: number } | null {
-  return reduced ? null : { ...SKELETON_PULSE };
+/**
+ * El pulso del esqueleto, o null cuando debe quedar quieto: si la persona pidió menos movimiento, o si la espera todavía
+ * no pasa de SKELETON_PULSE_AFTER_MS (`long` en false).
+ */
+export function skeletonPulse(reduced: boolean, long = true): { from: number; to: number; duration: number } | null {
+  return reduced || !long ? null : { ...SKELETON_PULSE };
 }

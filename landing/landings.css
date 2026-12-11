@@ -39,6 +39,8 @@ body[data-atmosphere] .ig-card-summary {
   color: var(--cielo-card-ink) !important;
 }
 body[data-atmosphere] .ig-card-summary { border-top-color: var(--cielo-card-line) !important; }
+body[data-atmosphere] .ig-stage-perfil { border-top-color: var(--cielo-card-line) !important; }
+body[data-atmosphere] .ig-stage-perfil a { color: var(--cielo-card-ink) !important; }
 body[data-atmosphere] .ig-card-summary :is(h3, p),
 body[data-atmosphere] .ig-fallback-kicker { color: var(--cielo-card-ink) !important; }
 body[data-atmosphere] :is(.marquee-item, .marquee-item.is-gold, .spotlight-meta,
@@ -3320,16 +3322,19 @@ body[data-atmosphere] .ig-embed-stage .ig-stage-underlay.feed-skeleton {
   to { opacity: 1; }
 }
 
+/* #269 · el aviso de error ocupa el mismo espacio reservado, centrado; el enlace al perfil va fuera, siempre visible. */
 .ig-stage-error {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 280px;
+  margin: 0;
   padding: 24px 18px;
   text-align: center;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
   color: #DCE6EE;
 }
 
@@ -3337,22 +3342,49 @@ body[data-atmosphere] .ig-embed-stage .ig-stage-underlay.feed-skeleton {
 
 body[data-atmosphere] .ig-stage-error { color: var(--cielo-card-ink, #DCE6EE); }
 
-.ig-stage-error p {
+.ig-stage-perfil {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.05rem;
+  padding: 0 18px;
+  border-top: 1px solid rgba(255, 253, 249, 0.1);
 }
 
-.ig-stage-error a {
+.ig-stage-perfil a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 48px;
-  color: inherit;
+  color: #F3D27A;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+/* #269 · altura fija por formato, igual al cargar, al llegar la vista previa y al fallar, para que nada brinque.
+   Instagram: encabezado, foto 4:5 y pie al ancho de la tarjeta (tope de 540 px, como su vista previa). Facebook: el
+   plugin mide 585 px. Si la vista previa de Instagram es más alta, se recorta abajo: la tarjeta trae su propio enlace. */
+.ig-embed-card { container-type: inline-size; }
+
+.ig-embed-stage[data-embed-formato] {
+  --feed-pad: 0px;
+  --feed-proporcion: 1.25;
+  --feed-marco: 230px;
+  min-height: 0;
+  height: 760px;
+  align-items: flex-start;
+}
+
+.ig-embed-stage[data-embed-formato="reel"] {
+  /* Mismo marco por ahora; se ajusta con las capturas a 360 × 800. */
+  --feed-proporcion: 1.25;
+}
+
+@supports (width: 1cqw) {
+  .ig-embed-stage:is([data-embed-formato="post"], [data-embed-formato="reel"]) {
+    height: calc(min(100cqw - 2 * var(--feed-pad), 540px) * var(--feed-proporcion) + var(--feed-marco) + 2 * var(--feed-pad));
+  }
+}
+
+.ig-embed-stage[data-embed-formato="facebook"] { height: calc(585px + 2 * var(--feed-pad)); }
 
 @media (prefers-reduced-motion: reduce) {
   .ig-embed-stage[data-embed-state="cargando"] .feed-skeleton { animation: sk-aparece 1ms linear 300ms both; }
@@ -3653,6 +3685,8 @@ body[data-atmosphere] .ig-stage-error { color: var(--cielo-card-ink, #DCE6EE); }
   .ig-embed-stage {
     padding: 12px;
   }
+
+  .ig-embed-stage[data-embed-formato] { --feed-pad: 12px; }
 
   .chapter-next-grid,
   .reviews-bento,

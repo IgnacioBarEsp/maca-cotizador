@@ -20,11 +20,11 @@ export function useSkeletonDelay(active: boolean, delay: number = SKELETON_DELAY
   return active && waited;
 }
 
-/** Un bloque de esqueleto con pulso de opacidad; quieto cuando `reduced` es true. */
-export function SkeletonBlock({ reduced, style }: { reduced: boolean; style?: StyleProp<ViewStyle> }) {
+/** Un bloque de esqueleto. Entra quieto; pulsa solo cuando `pulse` es true y la persona no pidió menos movimiento. */
+export function SkeletonBlock({ reduced, pulse: long = false, style }: { reduced: boolean; pulse?: boolean; style?: StyleProp<ViewStyle> }) {
   const opacity = useSharedValue(1);
   useEffect(() => {
-    const pulse = skeletonPulse(reduced);
+    const pulse = skeletonPulse(reduced, long);
     cancelAnimation(opacity);
     if (!pulse) {
       opacity.value = 1;
@@ -33,7 +33,7 @@ export function SkeletonBlock({ reduced, style }: { reduced: boolean; style?: St
     opacity.value = pulse.from;
     opacity.value = withRepeat(withTiming(pulse.to, { duration: pulse.duration, easing: Easing.inOut(Easing.ease) }), -1, true);
     return () => cancelAnimation(opacity);
-  }, [reduced, opacity]);
+  }, [reduced, long, opacity]);
   const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <Animated.View

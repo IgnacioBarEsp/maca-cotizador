@@ -7,8 +7,9 @@ navegador ni teléfono; queda como prototipo hasta las capturas, la crítica ext
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
 | Tipos de la app | PASS | `npx tsc --noEmit` en `product/app`, salida 0. |
-| Pruebas de la app | PASS | `npm test`: vitest 62 archivos y 711 pruebas, más 9 de 9 en `node --test`. `skeletonState.test.ts` agrega 8: los 300 ms, la foto gana, sin pulso con menos movimiento, bloque oculto al lector, color sólido, contrato de `Photo` y de quienes la llaman, y que no se usa en guardar ni en sincronizar. |
-| Estados de Redes | PASS | Prueba con jsdom fuera del repositorio sobre el bloque de `landings.js`, con plazos acortados: 12 de 12. Origen ajeno ignorado, `MEASURE` del iframe propio pasa a lista, Facebook al cargar, error al vencer el plazo con el enlace visible, `aria-busy` hasta la última, un solo anuncio «Mostrando 3 publicaciones.», respuesta tardía gana, lista no vuelve a error, falla de `embed.js` solo en Instagram. |
+| Pruebas de la app | PASS | `npm test`: vitest 62 archivos y 714 pruebas, más 9 de 9 en `node --test`. `skeletonState.test.ts` (9): los 300 ms, la foto gana, quieto hasta 1 s y sin pulso con menos movimiento, bloque oculto al lector, color sólido, contrato de `Photo` y de quienes la llaman, y que no se usa en guardar ni en sincronizar. `http-transport.test.ts` (2 nuevas): un cuerpo que se queda a medias se corta a los 30 s (falla con el código anterior) y una foto completa llega igual. |
+| Estados de Redes | PASS | Prueba con jsdom fuera del repositorio sobre el bloque de `landings.js`, con plazos acortados: 19 de 19. Origen ajeno ignorado, iframe fuera del teclado hasta estar lista, `MEASURE` del iframe propio pasa a lista, Facebook al cargar, error al vencer el plazo, `aria-busy` hasta la última, un solo anuncio aunque la cuadrícula se vuelva a pintar, respuesta tardía gana, enlace al perfil visible en todos los estados, plazo en pausa con la pestaña oculta, falla de `embed.js` solo en Instagram. |
+| Catálogo de la landing | PASS | Prueba en Node sobre la carga de `app.js`: 5 de 5. Los ramos llegan sin esperar `modelos3d.json`, cada archivo tiene tope (respaldo si `ramos.json` no responde) y los modelos completan el mismo ramo al llegar. Sin JavaScript la cuadrícula no reserva altura. |
 | Paquete de la landing | PASS con las mismas fallas que `main` | `node landing/qa-paquete.mjs landing`: pasan 404, CSP, Search Console y conteos (20 ramos, 17 textos sin JavaScript). Fallan referencias, archivos internos e imagen para compartir igual que en `main`, porque las fotos no están en Git. |
 | Sintaxis | PASS | `node --check` en `app.js` y `landings.js`. |
 | OpenSpec | PASS | `npm run openspec:validate`: 20 de 20. |
@@ -26,13 +27,16 @@ navegador ni teléfono; queda como prototipo hasta las capturas, la crítica ext
 
 ## Revisión adversarial
 
-Pendiente. Falta una revisión en contexto limpio del código y del diseño.
+| Revisión | Hallazgos | Cierre |
+|---|---|---|
+| Rama en `ae12aaf`, Codex por encargo del orquestador | 0 Blocker, 5 Major, 4 Minor | Corregidos en la rama: lista en falso (enlace al perfil fijo), saltos (altura por formato), foco del iframe, plazo de la foto sobre la descarga completa, catálogo sin esperar modelos y con topes; un solo anuncio, sin hueco sin JavaScript, plazo en pausa con la pestaña oculta. Diseño: B en las dos; en la app el bloque entra quieto y pulsa tras 1 s. |
+| Segunda vuelta sobre las correcciones | Pendiente | |
 
 ## Pendientes
 
 - Capturas de L-03 (cargando, lista, error) y P-14, y medir en un teléfono cuánto tarda una foto.
 - Crítica externa (Gemini, Codex o kimi).
-- La altura de Instagram cambia según la publicación; puede quedar un salto pequeño al llegar.
+- La altura fija de Instagram se ajusta con las capturas: una foto 1:1 deja aire abajo y una vista más alta se recorta.
 - El arranque de la app («Abriendo MACA…») sigue igual, por decisión.
 
 ## Rollback
