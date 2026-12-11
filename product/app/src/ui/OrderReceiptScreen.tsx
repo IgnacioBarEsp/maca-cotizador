@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { projectReceipt, receiptPhotoKey, receiptText, type PublicReceipt } from '../order/receipt';
+import { projectReceipt, receiptBreakdownLines, receiptPhotoKey, receiptText, type PublicReceipt } from '../order/receipt';
 import type { OrderRecord } from '../order/repository';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
@@ -179,6 +179,11 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
             />
           )}
           <Body center>{receipt.delivery}</Body>
+          {receiptBreakdownLines(receipt).length > 0 && (
+            <View testID="receipt-breakdown">
+              {receiptBreakdownLines(receipt).map((line) => <Body key={line}>{line.replace(/ · /g, '\u00a0·\u00a0')}</Body>)}
+            </View>
+          )}
           <AmountPanel plain label="Total" amount={receipt.total} />
           <View style={styles.paymentRow}>
             <Body>{receipt.paid}</Body>
