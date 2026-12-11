@@ -25,7 +25,7 @@
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · Destinos y anclas relativos comprobados en el change, E-065 y el índice de evidencia.",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · Destinos y anclas relativos comprobados en el change, E-065 y el índice de evidencia.",
       "justification": null,
       "profileCondition": null
     },
@@ -39,28 +39,28 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · PASS, FAIL, PENDIENTE y SKIP separados; datos ficticios.",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · PASS, FAIL, PENDIENTE y SKIP separados; datos ficticios.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "configuration-validation",
       "status": "passed",
-      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · wrangler deploy --dry-run -c wrangler.app.jsonc sin errores.",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · wrangler deploy --dry-run -c wrangler.app.jsonc sin errores.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "deployment-dry-run-or-preview",
       "status": "passed",
-      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · Dry run de Wrangler y wrangler dev con la exportación de la rama.",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · Dry run de Wrangler y wrangler dev con la exportación de la rama.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "health-check",
       "status": "passed",
-      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · /health respondió 200 en wrangler dev; la parte HTTP de la prueba de QA pasó 7 de 7 aceptando .woff2.",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · /health respondió 200 en wrangler dev; la parte HTTP de la prueba de QA pasó 7 de 7 aceptando .woff2.",
       "justification": null,
       "profileCondition": null
     },
@@ -74,7 +74,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "openspec/changes/lighten-web-app-start/design.md#evidencia-local · 726 pruebas de Vitest y 14 de node --test; useSession montado.",
+      "evidence": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md#evidencia-local · 726 pruebas de Vitest y 14 de node --test; useSession montado.",
       "justification": null,
       "profileCondition": null
     },
@@ -127,7 +127,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/lighten-web-app-start/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-11-lighten-web-app-start/proposal.md",
       "justification": "Fuentes web, Babel, sondeo de useSession, línea de la agenda y build del service worker. Sin cambios en datos, esquema ni Worker.",
       "profileCondition": null
     },
@@ -143,7 +143,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/lighten-web-app-start/design.md",
+      "ref": "openspec/changes/archive/2026-12-11-lighten-web-app-start/design.md",
       "justification": "Las seis decisiones nombran su alternativa y su prueba.",
       "profileCondition": null
     },

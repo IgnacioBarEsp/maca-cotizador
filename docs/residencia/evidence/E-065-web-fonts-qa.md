@@ -1,6 +1,6 @@
 # E-065 — App web más ligera: fuentes, sondeo y arranque (#233, #231)
 
-Fecha: 11 de diciembre de 2026. Issues: [#231](https://github.com/IgnacioBarEsp/maca-cotizador/issues/231) y [#233](https://github.com/IgnacioBarEsp/maca-cotizador/issues/233). Rama: `nube/233-web-ligera`. Change: [`lighten-web-app-start`](../../../openspec/changes/lighten-web-app-start/proposal.md).
+Fecha: 11 de diciembre de 2026. Issues: [#231](https://github.com/IgnacioBarEsp/maca-cotizador/issues/231) y [#233](https://github.com/IgnacioBarEsp/maca-cotizador/issues/233). Rama: `nube/233-web-ligera`. Change: [`lighten-web-app-start`](../../../openspec/changes/archive/2026-12-11-lighten-web-app-start/proposal.md).
 
 ## Contexto
 
