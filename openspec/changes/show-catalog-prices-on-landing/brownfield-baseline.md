@@ -1,6 +1,6 @@
 # Base del cambio
 
-Base: `ef3d05c` de `main` (merge de #272, que cerró #264), leída el 11 de diciembre de 2026; las citas se comprobaron contra ella. Solo lectura; ningún archivo de producto cambia en esta propuesta.
+Base: `465f043` de `main` (merge de #275), leída el 11 de diciembre de 2026; las citas se comprobaron contra ella. Solo lectura; ningún archivo de producto cambia en esta propuesta.
 
 | Punto | Comprobado en la base |
 |---|---|

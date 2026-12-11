@@ -9,8 +9,10 @@
 - [x] 1.7 Elección: variante 1 y P-16 A por Orquestador (#274); L-04 A por delegación.
 - [ ] 1.8 Capturas a 360 × 800 de P-16 y L-04 con datos ficticios y crítica externa (Orquestador).
 - [ ] 1.9 #222 en `main`; #256 y #268 fusionados. Hasta entonces, sin código.
+- [x] 1.10 Idea de Ignacio del 11 dic: modos «Al día» y «Fijos», «Actualizar precios», precio fijo por ramo y temporada ocultable en el diseño; P-17 A por delegación.
+- [ ] 1.11 Capturas y crítica externa de P-17 (Orquestador).
 
-## 2. Cambio (después de 1.5, 1.6, 1.8 y 1.9)
+## 2. Cambio (después de 1.5, 1.6, 1.8, 1.9 y 1.11)
 
 - [ ] 2.1 `landing-prices.ts` en `shared`: `publicBasePrice` (factor base, menor tamaño, temporada, motivos de «inseguro»), redondeo y proyección; `RamoScreen.tsx` la usa en lugar de `bouquetPriceForSize` y del cálculo en línea.
 - [ ] 2.2 Prueba de igualdad: catálogo ficticio, centavos de la app (`modelCost`) y del Worker idénticos antes de redondear, en cada ramo y tamaño, con y sin temporada.
@@ -20,6 +22,9 @@
 - [ ] 2.6 Pages: `functions/precios.json.js` con KV `LANDING_PUBLIC`, caché de 60 s, respuesta vacía ante cualquier error y ante `entorno` distinto de `produccion`.
 - [ ] 2.7 Landing: `app.js` pide `/precios.json` con `no-store`, ignora `comprobado` de más de 3 días y listas que no sean de producción, pinta L-04 con «El envío va aparte» y vuelve a pedir al regresar a la pestaña después de 5 min; prueba de que el mensaje de WhatsApp no lleva cifra.
 - [ ] 2.8 App: interruptor apagado de fábrica, hoja de confirmación del ramo (sin ligar por nombre), vista previa y aviso de ramo ya ligado en `RamoScreen.tsx` (P-16).
+- [ ] 2.10 Diccionario: `landingFixedCents` en `model`, `landingPriceMode` y `landingSeason` en `setting`; el cálculo usa el precio fijo cuando existe.
+- [ ] 2.11 Worker: modo `guardado` con congelado en `meta`, apagado que se aplica solo en los dos modos, temporada `ocultar`, y `POST /api/v1/landing/actualizar` con credencial, una vez por minuto y sin devolver cifras; pruebas de autorización y de que una falla no toca la sincronización.
+- [ ] 2.12 App: P-17 en Precios y descuentos (modo, temporada, botón, última actualización) y precio fijo con aviso si es menor que el de la ficha en la hoja de P-16.
 - [ ] 2.9 `ramos.json`, `landing/README.md`, runbook de despliegue (#234: dos namespaces y enlaces por entorno) y flujo F-11.
 
 ## 3. Comprobación

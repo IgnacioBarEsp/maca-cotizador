@@ -1,8 +1,8 @@
 # Diseño: el precio del catálogo en los ramos de la landing
 
-Issue [#274](https://github.com/IgnacioBarEsp/maca-cotizador/issues/274). Galería: [P-16 y L-04](../../../docs/residencia/ux/11-galeria.md#pantallas). Base comprobada en [brownfield-baseline.md](brownfield-baseline.md), sobre `main` `ef3d05c`.
+Issue [#274](https://github.com/IgnacioBarEsp/maca-cotizador/issues/274). Galería: [P-16, P-17 y L-04](../../../docs/residencia/ux/11-galeria.md#pantallas). Base comprobada en [brownfield-baseline.md](brownfield-baseline.md), sobre `main` `465f043`.
 
-**Estado.** Propuesta sin código. Orquestador aceptó la variante 1 y P-16 A, con el interruptor apagado de fábrica (#274). No se programa hasta que #222 esté en `main` y MACA diga que sí a publicar precios; #274 pide además #256 y #268 fusionados.
+**Estado.** Propuesta sin código. Orquestador aceptó la variante 1 y P-16 A, con el interruptor apagado de fábrica (#274). Ignacio sumó después modos de precio, el botón «Actualizar precios» y precios fijos por ramo ([abajo](#modos-actualizar-precios-y-precios-fijos)). No se programa hasta que #222 esté en `main` y MACA diga que sí a publicar precios; #274 pide además #256 y #268 fusionados.
 
 ## Antes de dibujar (08, paso 0)
 
@@ -52,7 +52,53 @@ No es «al instante» y la app no lo promete. La cifra nueva aparece **a más ta
 | KV propaga la lista nueva | 60 s. |
 | La función de Pages guarda la respuesta | 60 s (el navegador no la guarda: `app.js` pide con `cache: 'no-store'`). |
 
-Una página ya abierta vuelve a pedir la lista al regresar a la pestaña después de 5 minutos. Sockets o sondeo continuo costarían peticiones del plan gratuito para un precio que cambia unas veces por semana. La vista previa de P-16 dice «Se ve en tu página en unos minutos», no «ya».
+Una página ya abierta vuelve a pedir la lista al regresar a la pestaña después de 5 minutos. Sockets o sondeo continuo costarían peticiones del plan gratuito para un precio que cambia unas veces por semana. La vista previa de P-16 dice «Se ve en tu página en unos minutos», no «ya». Con «Actualizar precios», unos 2 minutos; en el modo `guardado`, las cifras no cambian hasta pulsarlo.
+
+## Modos, «Actualizar precios» y precios fijos
+
+Idea de Ignacio del 11 de diciembre de 2026, 07:37 UTC, pasada por Orquestador:
+
+> «También podría haber una subopcion o toggle en lo de mostrar precios reales de la landing, si está activado puede aparecer un toggle/nueva opción que te diga "mostrar precios en tiempo real, mostrar los últimos guardados y alguna opción en algún lugar que diga "actualizar precios" o algo así, también contemplando tal ve más variables como precios fijos por ellas en la landing, etc»
+
+### Decisión
+
+| Variable | Dónde vive | Valores | De fábrica |
+|---|---|---|---|
+| Modo de la página | `setting.landingPriceMode` | `vivo`: «Al día, cambian solos» · `guardado`: «Fijos hasta que actualice» | `vivo`, lo que pidió Ignacio primero |
+| «Actualizar precios» | Botón en Ajustes y en la vista previa de P-16 | Publica en ese momento en los dos modos | — |
+| Precio fijo de un ramo | `model.landingFixedCents`, en pesos enteros | Si existe, gana al cálculo en los dos modos | Vacío |
+| Temporada | `setting.landingSeason` | `temporada`: publica el precio de temporada · `ocultar`: sin precios en la ventana | `temporada`, como pidió Orquestador |
+
+Tres campos opcionales nuevos, sin migración SQL (viven en `records.fields`). El modo y la temporada son de la tienda, no de cada ramo: con un modo por ramo la florista no sabría qué ramos se mueven solos.
+
+### Cómo funciona cada modo
+
+- **Al día (`vivo`).** Lo de arriba: el cron recalcula cuando cambia el catálogo; unos 7 minutos.
+- **Fijos hasta que actualice (`guardado`).** Las cifras se quedan como estaban en la última actualización, aunque cambien insumos, recetas o factores. El cron sigue renovando `comprobado` mientras el servidor esté bien, así que la página no las oculta por viejas a los 3 días: congelar es decisión de ellas. A los 30 días, la vista previa de P-16 y Ajustes dicen «Tus precios de la página son del 3 de diciembre» sin tocar la página.
+- **Regla de los dos modos.** Apagar siempre se aplica solo: un ramo apagado, borrado o desactivado sale de la lista en unos 7 minutos aunque el modo sea `guardado`, y `LANDING_PRICES=off` y la temporada `ocultar` también. Todo lo que agrega un ramo o cambia una cifra espera a «Actualizar precios» en `guardado`.
+- **Las cifras congeladas** viven en la tabla `meta` de D1 (`landing_snapshot`: solo `slug → desde` y su fecha), que no se sincroniza a los teléfonos. Al cambiar de `guardado` a `vivo`, el siguiente cron recalcula; al cambiar de `vivo` a `guardado`, se congela la lista publicada en ese momento.
+
+### «Actualizar precios»
+
+- El botón no calcula en el teléfono (eso traería de vuelta los precios viejos de la variante 2). La app primero termina de subir lo pendiente y después llama a una ruta nueva con credencial de dispositivo, `POST /api/v1/landing/actualizar`, que recalcula en el servidor en su propia petición, guarda el congelado si el modo es `guardado` y escribe el KV.
+- No es la sincronización: si la ruta falla, la sincronización sigue igual y la app dice «No se pudo actualizar; tu página no cambió».
+- Se ve en unos 2 minutos (60 s de KV y 60 s de la función). La app dice «Se ve en tu página en unos 2 minutos», no «ya».
+- Sin conexión o con cambios sin subir, el botón no se puede pulsar y lo dice. Una vez por minuto como máximo, además del límite general (`index.ts`, `RATE_LIMITER`).
+- Cualquier teléfono con permiso puede pulsarlo, igual que cualquiera puede cambiar un precio hoy.
+
+### Precio fijo por ramo
+
+- En la hoja del ramo de la página (P-16), un campo opcional «Precio en mi página», en pesos enteros. Se publica tal cual, sin redondeo y con «Desde».
+- Gana al cálculo y no se vuelve inseguro: no depende de insumos ni de temporada. Si es menor que el precio de venta base de la ficha, la app avisa: «Es menor que el precio de la ficha ($850)». No impide guardarlo.
+- Con la temporada `temporada`, el precio fijo también gana; la vista previa lo recuerda: «En temporada se sigue viendo tu precio fijo».
+- En la lista pública no se distingue de un precio calculado: sigue siendo solo `desde`.
+
+### Otras variables que pesé
+
+- **Redondeo elegible en la app:** no. Es una decisión única de MACA (pregunta 2); no hace falta un control.
+- **Quitar el «Desde»:** no. Sin «desde», la cifra se lee como promesa y la cotización por WhatsApp manda.
+- **Mostrar tamaños o el envío:** no. Siguen fuera, como en #274.
+- **Ocultar precios en temporada:** sí, como `landingSeason: ocultar`, porque responde la pregunta 3 sin código nuevo.
 
 ## Variantes
 
@@ -63,6 +109,8 @@ App (ficha) ──push model/material/setting──▶ Worker /api/v1/sync
                                              └─ aplica las operaciones (sin cambios: nada nuevo en el push)
 Cron */5 ─▶ ¿pendiente? = MAX(seq) de model/material/setting  >  seqPublicado (metadatos de la llave KV)
             o cambió la temporada, o `comprobado` tiene más de 12 h
+            (en modo `guardado` solo quita ramos apagados y renueva `comprobado`)
+App ─POST /api/v1/landing/actualizar (credencial)─▶ Worker: el mismo recálculo, en su propia petición
             └─ sí: 3 SELECT (setting, models, materials) → publicBasePrice → lista
                    → escribe KV LANDING_PUBLIC solo si cambió el contenido o hay que renovar `comprobado`
 Landing ─GET /precios.json─▶ Función de Pages ─lee una llave─▶ KV LANDING_PUBLIC (solo el de producción)
@@ -88,8 +136,13 @@ El teléfono que guarda un ramo, un insumo o los precios arma la lista y la mand
 
 **P-16, ficha del ramo.**
 
-- **A (elegida en #274).** Bajo el precio de venta base, una fila «En mi página» con el `Toggle` de la casa (el de Ajustes), apagado de fábrica. Al encenderlo por primera vez, la hoja de confirmación del ramo de la página. Encendido, la vista previa en `small`: «Desde $850 · Lyla ›» y «Se ve en tu página en unos minutos». El nombre abre la hoja para cambiar de ramo.
+- **A (elegida en #274).** Bajo el precio de venta base, una fila «En mi página» con el `Toggle` de la casa (el de Ajustes), apagado de fábrica. Al encenderlo por primera vez, la hoja de confirmación del ramo de la página. Encendido, la vista previa en `small`: «Desde $850 · Lyla ›» y «Se ve en tu página en unos minutos» (en `guardado`: «Fijo desde el 3 dic · Actualizar precios»). El nombre abre la hoja para cambiar de ramo y escribir el precio fijo.
 - **B.** Un apartado «Mi página» en Catálogo con la lista de ramos ligados y un solo interruptor. Aleja la acción del precio que publica.
+
+**P-17, Ajustes · Precios y descuentos (P-07).**
+
+- **A (por delegación).** Un grupo «Mi página» dentro de Precios y descuentos: dos opciones de radio, «Al día, cambian solos» y «Fijos hasta que actualice»; otras dos para la temporada, «Mostrar precio de temporada» y «Ocultar precios»; el botón «Actualizar precios» y, debajo, «Última actualización: 3 dic, 10:15». Solo aparece si algún ramo tiene «En mi página» encendido. Los cambios de modo usan la vuelta atrás de P-07.
+- **B.** Todo en la hoja del ramo de P-16. Pondría una decisión de toda la tienda dentro de un ramo, y la florista no sabría si afecta a uno o a todos.
 
 **L-04, landing.**
 
@@ -100,13 +153,13 @@ El teléfono que guarda un ramo, un insumo o los precios arma la lista y la mand
 
 Sobre los bocetos en texto. Las capturas a 360 × 800 con datos ficticios y la crítica externa las hace Orquestador (#274).
 
-| Revisión visual | P-16 | L-04 |
-|---|---|---|
-| ¿Huecos muertos o acciones lejos? | A pone el interruptor bajo el precio que publica. | A deja la cifra y el envío bajo el nombre, sin abrir el detalle. |
-| ¿Patrón fuera de su alcance? | El `Toggle` hoy cambia una preferencia en Ajustes; aquí cambia un dato público. Lo revisa la crítica externa. | Ninguno: texto en la tarjeta existente. |
-| ¿Algún símbolo con dos sentidos? | No: sin dorado ni ícono nuevo. | No. |
-| ¿Misma familia que Clientes y Precios y descuentos? | A reutiliza la fila de tamaños de la ficha. | La cifra usa la serif de las cifras de la landing. |
-| Elegido por delegación | P-16 A: Orquestador, #274. | L-04 A: Claude nube, con el texto que fijó Orquestador en #274; Ignacio u Orquestador pueden cambiarla en la galería. |
+| Revisión visual | P-16 | P-17 | L-04 |
+|---|---|---|---|
+| ¿Huecos muertos o acciones lejos? | A pone el interruptor bajo el precio que publica. | A junta el modo y el botón con los demás precios de la tienda; la vista previa de P-16 lleva al mismo botón. | A deja la cifra y el envío bajo el nombre, sin abrir el detalle. |
+| ¿Patrón fuera de su alcance? | El `Toggle` hoy cambia una preferencia en Ajustes; aquí cambia un dato público. Lo revisa la crítica externa. | El radio y la vuelta atrás son los de P-07; un botón que publica es nuevo en Ajustes y lo revisa la crítica externa. | Ninguno: texto en la tarjeta existente. |
+| ¿Algún símbolo con dos sentidos? | No: sin dorado ni ícono nuevo. | No. | No. |
+| ¿Misma familia que Clientes y Precios y descuentos? | A reutiliza la fila de tamaños de la ficha. | Vive dentro de Precios y descuentos. | La cifra usa la serif de las cifras de la landing. |
+| Elegido por delegación | P-16 A: Orquestador, #274. | P-17 A: Claude nube, con la idea de Ignacio del 11 dic; Ignacio u Orquestador pueden cambiarla en la galería. | L-04 A: Claude nube, con el texto que fijó Orquestador en #274; Ignacio u Orquestador pueden cambiarla en la galería. |
 
 ## Privacidad
 
@@ -122,31 +175,37 @@ Lista cerrada. La función y el Worker solo aceptan, y la prueba de esquema solo
 }
 ```
 
-- Cada ramo es un `slug` de `ramos.json` con un solo campo, `desde`, en centavos ya redondeados.
+- Cada ramo es un `slug` de `ramos.json` con un solo campo, `desde`, en centavos ya redondeados o el precio fijo tal cual. La lista no dice el modo ni si la cifra es fija o calculada.
 - **Prueba de esquema:** falla si aparece cualquier llave distinta, en la raíz o en un ramo.
 - **Prueba centinela,** como la de CA-NOT-01 (E-015): pone valores de control en costos, factores y sus multiplicadores, receta, insumos, tamaños, ids internos de `model`, `material` y `setting`, notas y `createdBy`, y falla si alguno aparece en el JSON que sale del Worker o de la función.
 - KV propio (`LANDING_PUBLIC`): la función de Pages no recibe el namespace `KV`, que guarda fotos y respaldos.
+- El congelado del modo `guardado` vive en `meta` de D1, no en el KV público, y no lleva más que `slug → desde`.
+- La ruta `POST /api/v1/landing/actualizar` exige credencial de dispositivo y no devuelve la lista ni cifras: solo si se publicó. Pruebas de autorización: sin credencial, con credencial revocada y por encima del límite.
 - El redondeo a la decena impide sacar el costo exacto del precio.
 
 ## Cómo se apaga
 
 1. **Un ramo:** su interruptor. Desaparece de la landing a más tardar unos 7 minutos después de que el apagado llega al servidor, caché incluida.
-2. **Todos, por MACA:** apagar cada ramo, con el mismo tiempo. Si lo piden, se agrega después un interruptor general en Ajustes.
+2. **Todos, por MACA:** apagar cada ramo, con el mismo tiempo, o elegir «Ocultar precios» en temporada. Si lo piden, se agrega después un interruptor general en Ajustes.
+   Apagar se aplica solo en los dos modos; no espera a «Actualizar precios».
 3. **Todos, por Ignacio, sin publicar la app:** variable `LANDING_PRICES=off` del Worker: el siguiente cron escribe la lista sin ramos (máximo unos 7 minutos). Más rápido: borrar la llave del KV; en unos 2 minutos (60 s de KV y 60 s de la función) la landing queda sin precios.
 4. **La landing:** quitar `landing/functions/precios.json.js` o su enlace al KV; `app.js` trata cualquier error como «sin precios».
-5. **Rollback:** revertir el PR y quitar el cron `*/5`. `landingSlug` y `landingPrice` quedan como campos opcionales que nadie lee.
+5. **Rollback:** revertir el PR, quitar el cron `*/5` y la ruta de actualizar. `landingSlug`, `landingPrice`, `landingFixedCents`, `landingPriceMode` y `landingSeason` quedan como campos opcionales que nadie lee; la llave `landing_snapshot` de `meta` se puede borrar.
 
 ## Preguntas para MACA
 
 1. ¿Quieren mostrar precios en la página? `ramos.json` hoy promete lo contrario. Sin su sí, el interruptor no se programa.
 2. ¿Redondeo a la decena ($850) o a $50?
-3. Temporada: ¿cuántos días antes de cada fecha especial suben las flores? Se propone 7.
+3. Temporada: ¿cuántos días antes de cada fecha especial suben las flores? Se propone 7. ¿Prefieren mostrar el precio de temporada u ocultar los precios esos días?
+4. ¿Quieren escribir precios fijos para algunos ramos, o basta con el cálculo?
 
 ## Riesgos
 
 - Una clienta reclama un precio viejo: «desde», redondeo hacia arriba, «El envío va aparte», el mensaje de WhatsApp sin cifra; la cotización por WhatsApp manda.
 - Si el cron falla días seguidos, la lista puede quedar vieja hasta 3 días; después la landing la oculta. El cron registra cada falla en los registros del Worker.
 - Un insumo con precio mal capturado baja el precio público: se ve en la vista previa de P-16 junto al interruptor.
+- Un precio fijo olvidado queda bajo cuando suben los insumos: aviso en la ficha si es menor que el precio de venta base.
+- En `guardado`, la florista puede creer que la página ya cambió: la vista previa dice la fecha de la última actualización.
 - KV compartido entre Worker y Pages exige la misma cuenta de Cloudflare (#234).
 
 ## Dependencias
@@ -159,7 +218,7 @@ Lista cerrada. La función y el Worker solo aceptan, y la prueba de esquema solo
 
 | Comprobación | Resultado |
 |---|---|
-| `npm run openspec:validate` | PASS: 20 de 20, el cambio incluido (estricto), sobre `ef3d05c`. |
+| `npm run openspec:validate` | PASS: 20 de 20, el cambio incluido (estricto), sobre `465f043`. |
 | `npm run project-os:check` | PASS, sin líneas FAIL. |
 | `npm run residency:state:check` | PASS: revisión de residencia con issue 274 y elección registrada; fuentes privadas sin archivos rastreados. |
 | `npm run sdd:ready:propose -- --issue 274` | SKIP: necesita GraphQL de GitHub, bloqueado en esta sesión. SKIP no es PASS: se corre en la PC de Ignacio. |

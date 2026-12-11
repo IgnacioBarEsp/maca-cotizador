@@ -12,9 +12,10 @@ Issue: [#274](https://github.com/IgnacioBarEsp/maca-cotizador/issues/274). Orque
 
 - **App, ficha del ramo (P-16 A).** Junto al precio de venta base, un interruptor «En mi página», apagado de fábrica. La primera vez, la florista o Ignacio confirma a qué ramo de la página corresponde; nunca se liga solo por nombre. Encendido, muestra cómo se verá: «Desde $850 · Lyla» y «Se ve en tu página en unos minutos».
 - **Una sola cuenta.** `publicBasePrice` en `product/shared` la usan la ficha y el Worker; una prueba compara sus centavos antes de redondear.
-- **Datos.** El registro `model` suma dos campos opcionales: `landingSlug` (el `id` confirmado del ramo en `landing/ramos.json`) y `landingPrice` (booleano). Sin migración SQL: viven en `records.fields`.
+- **Datos.** El registro `model` suma `landingSlug` (el `id` confirmado del ramo en `landing/ramos.json`), `landingPrice` (booleano) y `landingFixedCents`; `setting` suma `landingPriceMode` y `landingSeason`. Todos opcionales y sin migración SQL: viven en `records.fields`. El congelado del modo «Fijos» vive en `meta` de D1.
 - **Worker, aparte de la sincronización.** Un cron cada 5 minutos ve si el catálogo cambió desde la última lista (marca pendiente derivada del `seq`), recalcula y escribe un KV propio, `LANDING_PUBLIC`, solo si cambió. La sincronización no hace nada nuevo, así que no puede fallar ni tardar por esto. Máximo unos 7 minutos desde que el cambio llega al servidor.
-- **Temporada.** Si la temporada está vigente, se publica el precio de temporada; si el cálculo no es seguro, ese ramo sale sin precio.
+- **Temporada.** Si la temporada está vigente, se publica el precio de temporada (o se ocultan los precios, si así lo eligen); si el cálculo no es seguro, ese ramo sale sin precio.
+- **Modos y precios fijos (idea de Ignacio, 11 dic, P-17 A).** En Ajustes · Precios y descuentos: «Al día, cambian solos» (de fábrica) o «Fijos hasta que actualice», y el botón «Actualizar precios», que publica en unos 2 minutos por una ruta con credencial aparte de la sincronización. Cada ramo puede llevar un precio fijo escrito por ellas, que gana al cálculo. Apagar siempre se aplica solo, en los dos modos.
 - **Landing (L-04 A).** Una función de Pages, `/precios.json`, lee el KV de producción y responde con caché de 60 s. `app.js` pinta «Desde $850» y, junto, «El envío va aparte». El mensaje de WhatsApp no lleva precio.
 - **Privacidad.** Lista cerrada `{version, entorno, generado, comprobado, ramos: {slug: {desde}}}`, con prueba de esquema y prueba centinela: nunca costo, factor, receta, insumos ni ids internos (CA-NOT-01).
 - **Entornos.** Un KV por entorno; la landing pública descarta cualquier lista que no sea de producción.
@@ -29,8 +30,8 @@ Issue: [#274](https://github.com/IgnacioBarEsp/maca-cotizador/issues/274). Orque
 
 ## Impact
 
-- `product/shared/src/domain/dictionary.ts` (campos de `model`) y un módulo nuevo `product/shared/src/domain/landing-prices.ts` (`publicBasePrice`, proyección y redondeo). `product/server/src/index.ts` (`scheduled` despacha el cron nuevo) y un módulo del recálculo; `sync.ts` no cambia. `wrangler*.jsonc`: cron `*/5 * * * *`, KV `LANDING_PUBLIC` y variables `LANDING_PRICES` y `ENTORNO`.
-- `product/app/src/ui/RamoScreen.tsx` y `product/app/src/catalog/repository.ts`.
+- `product/shared/src/domain/dictionary.ts` (campos de `model`) y un módulo nuevo `product/shared/src/domain/landing-prices.ts` (`publicBasePrice`, proyección y redondeo). `product/server/src/index.ts` (`scheduled` despacha el cron nuevo) y un módulo del recálculo; `sync.ts` no cambia. Ruta nueva `POST /api/v1/landing/actualizar` con credencial. `wrangler*.jsonc`: cron `*/5 * * * *`, KV `LANDING_PUBLIC` y variables `LANDING_PRICES` y `ENTORNO`.
+- `product/app/src/ui/RamoScreen.tsx`, `product/app/src/catalog/repository.ts` y la pantalla de Precios y descuentos de Ajustes (P-07, #256).
 - `landing/functions/precios.json.js`, `landing/app.js`, `landing/styles.css`, `landing/README.md` y `ramos.json` (la nota «sin precios» cambia).
 - Configuración manual de despliegue (superficie infra-deploy): dos namespaces `LANDING_PUBLIC` (QA y producción), cada Worker con el suyo, y el proyecto de Pages solo con el de producción, en la misma cuenta de Cloudflare (#234).
 - Decisión de negocio previa: MACA aprueba publicar precios, el redondeo y la ventana de temporada (ver [diseño](design.md#preguntas-para-maca)).
