@@ -1,6 +1,6 @@
 # CAPÍTULO VI. RESULTADOS
 
-> **Nota de lectura.** Las cifras de este capítulo corresponden al avance al 10 de diciembre de 2026 y proceden de evidencias y ejecuciones registradas. Los resultados que dependen de la medición con MACA no se estiman: el texto los señala con una marca de medición pendiente, entre corchetes, y describe cómo se obtendrán.
+> **Nota de lectura.** Las cifras de este capítulo corresponden al avance al 10 de diciembre de 2026 y proceden de evidencias y ejecuciones registradas. Los resultados que dependían de la medición con MACA no se estiman: el texto declara que no se obtuvieron y describe el método para completarlos.
 
 ## Introducción
 
@@ -77,34 +77,19 @@ La hipótesis del capítulo I compara el tiempo activo de cotizar con la hoja de
 
 *Nota.* Elaboración propia con los tiempos que una florista reportó el 6 de diciembre de 2026 (#23). Ambos se detuvieron con el mensaje para el cliente listo, como el quinto caso del protocolo.
 
-Son dos registros preliminares, todavía sin pares completos. Por eso no se reporta una mediana ni se fija todavía el umbral de la hipótesis, que será la mitad de la mediana con la hoja cuando la línea base esté completa (D-050). Debe confirmarse el número de cada caso y repetirse cualquier registro cuyo punto de cierre difiera del protocolo; solo uno puede corresponder al quinto caso de esa florista.
+Son dos registros preliminares, todavía sin pares completos. Por eso no se reporta una mediana ni se fija el umbral de la hipótesis, que sería la mitad de la mediana con la hoja con la línea base completa (D-050). Debe confirmarse el número de cada caso y repetirse cualquier registro cuyo punto de cierre difiera del protocolo; solo uno puede corresponder al quinto caso de esa florista.
 
-La misma florista estimó que, en la práctica, la florería tarda de 30 minutos a una hora y media en contestar y atribuyó esa demora a que posponen la cotización (florista de MACA, comunicación personal, 6 de diciembre de 2026). Esa cifra es una estimación autoinformada del tiempo de respuesta, no un tiempo cronometrado, y se reporta aparte como indicador complementario. El tiempo de respuesta se estimará de nuevo después del piloto, sin atribuir causalidad a esa comparación autoinformada.
+La misma florista estimó que, en la práctica, la florería tarda de 30 minutos a una hora y media en contestar y atribuyó esa demora a que posponen la cotización (florista de MACA, comunicación personal, 6 de diciembre de 2026). Esa cifra es una estimación autoinformada del tiempo de respuesta, no un tiempo cronometrado, y se reporta aparte como indicador complementario. El tiempo de respuesta podrá estimarse de nuevo después del piloto, sin atribuir causalidad a esa comparación autoinformada.
 
-**Método para completar el resultado.** Cuando ambas floristas registren sus dos tandas, los tiempos se emparejan por florista y por caso, y se descartan los pares incompletos o con extremos distintos de los del protocolo. Con los pares restantes se calculan la mediana con la hoja de cálculo y la mediana con el sistema. El umbral de la hipótesis es la mitad de la mediana con la hoja, y la reducción se expresa como la diferencia entre ambas medianas dividida entre la mediana con la hoja. La regla de decisión de la sección 1.4 se aplica sin inferencia estadística: si la mediana con el sistema es igual o menor que el umbral, se sostiene la hipótesis de investigación; si es igual o mayor que la mediana con la hoja, la nula; en otro caso, la alternativa. La Tabla 6.4 queda preparada para esos valores.
+**Método para completar el resultado.** Cuando ambas floristas registren sus dos tandas, los tiempos se emparejan por florista y por caso, y se descartan los pares incompletos o con extremos distintos de los del protocolo. Con los pares restantes se calculan la mediana con la hoja de cálculo y la mediana con el sistema. El umbral de la hipótesis es la mitad de la mediana con la hoja, y la reducción se expresa como la diferencia entre ambas medianas dividida entre la mediana con la hoja. La regla de decisión de la sección 1.4 se aplica sin inferencia estadística: si la mediana con el sistema es igual o menor que el umbral, se sostiene la hipótesis de investigación; si es igual o mayor que la mediana con la hoja, la nula; en otro caso, la alternativa.
 
-**Tabla 6.4**
-
-*Tiempo activo de cotización por método*
-
-| Indicador | Valor |
-|---|---|
-| Pares completos | [pendiente de medición: número de pares por florista y en total, máximo diez] |
-| Mediana con la hoja de cálculo | [pendiente de medición: segundos] |
-| Mediana con el sistema | [pendiente de medición: segundos] |
-| Umbral de la hipótesis (mitad de la mediana con la hoja) | [pendiente de medición: segundos] |
-| Reducción de la mediana | [pendiente de medición: porcentaje] |
-| Hipótesis que se sostiene | [pendiente de medición: investigación, nula o alternativa] |
-
-*Nota.* Elaboración propia. Los valores se llenarán con los registros del formulario de ambas tandas (D-050).
-
-**Resultado de la hipótesis:** [pendiente de medición: hipótesis que se sostiene según la Tabla 6.4, con la mediana de cada método].
+Al cierre de la residencia solo se contaba con los dos tiempos de la Tabla 6.3 y ningún par completo. Con esos datos no se puede calcular una mediana por método ni aplicar la regla de decisión de la sección 1.4. La hipótesis queda sin contrastar; no se sostiene ni se rechaza.
 
 ## 6.5 Opiniones de las floristas sobre la propuesta y las demostraciones
 
-Las floristas todavía no usan el sistema en su trabajo, por lo que esta sección no mide su aceptación. Registra, como opiniones, lo que la titular y la socia expresaron por WhatsApp al recibir la propuesta y las demostraciones (Tabla 6.5). Son un antecedente de la evaluación de usabilidad pendiente (sección 6.7), no su resultado.
+Las floristas todavía no usan el sistema en su trabajo, por lo que esta sección no mide su aceptación. Registra, como opiniones, lo que la titular y la socia expresaron por WhatsApp al recibir la propuesta y las demostraciones (Tabla 6.4). Son un antecedente de la evaluación de usabilidad pendiente (sección 6.7), no su resultado.
 
-**Tabla 6.5**
+**Tabla 6.4**
 
 *Opiniones expresadas por las floristas antes de usar el sistema*
 
@@ -117,13 +102,13 @@ Las floristas todavía no usan el sistema en su trabajo, por lo que esta secció
 
 *Nota.* Elaboración propia a partir de los mensajes del grupo de WhatsApp del proyecto. Se citan por rol y sin datos de contacto.
 
-Las opiniones coinciden en valorar el aspecto y la facilidad aparente del sistema, pero ninguna proviene de una tarea real. Una florista explicó que posponen las cotizaciones porque les resultan poco atractivas (sección 6.4). La segunda tanda comparará el tiempo activo; la estimación del tiempo de respuesta se recogerá de nuevo después del piloto, sin atribuir una causa a su variación.
+Las opiniones coinciden en valorar el aspecto y la facilidad aparente del sistema, pero ninguna proviene de una tarea real. Una florista explicó que posponen las cotizaciones porque les resultan poco atractivas (sección 6.4). La segunda tanda, que no se realizó, compararía el tiempo activo; la estimación del tiempo de respuesta podrá recogerse de nuevo después del piloto, sin atribuir una causa a su variación.
 
 ## 6.6 Costo en toques de las tareas principales
 
-El mapa de flujos de la aplicación registra cuántos toques cuesta cada tarea de las floristas (E-045). Cada toque, selección o campo llenado suma uno. Las cifras no tienen todas el mismo origen, y la Tabla 6.6 indica el de cada fila. El mapa se levantó con un recorrido automatizado de la versión web a 360 × 800, con el catálogo y una clienta ficticios, la mañana del 9 de diciembre de 2026; se repitió esa noche con los mismos toques y sin errores en la consola. El 10 de diciembre, los rediseños de apartar, de la venta en tienda, del precio de la cotización, de la carga del catálogo y de Clientes se recorrieron de nuevo en Edge (E-050, E-051, E-053 y E-056). El cobro conserva una estimación hecha con el rediseño del detalle del pedido, y armar y entregar se contó en el código, sin recorrido.
+El mapa de flujos de la aplicación registra cuántos toques cuesta cada tarea de las floristas (E-045). Cada toque, selección o campo llenado suma uno. Las cifras no tienen todas el mismo origen, y la Tabla 6.5 indica el de cada fila. El mapa se levantó con un recorrido automatizado de la versión web a 360 × 800, con el catálogo y una clienta ficticios, la mañana del 9 de diciembre de 2026; se repitió esa noche con los mismos toques y sin errores en la consola. El 10 de diciembre, los rediseños de apartar, de la venta en tienda, del precio de la cotización, de la carga del catálogo y de Clientes se recorrieron de nuevo en Edge (E-050, E-051, E-053 y E-056). El cobro conserva una estimación hecha con el rediseño del detalle del pedido, y armar y entregar se contó en el código, sin recorrido.
 
-**Tabla 6.6**
+**Tabla 6.5**
 
 *Toques por tarea en el caso usual y en el caso largo*
 
@@ -144,16 +129,16 @@ El mapa de flujos de la aplicación registra cuántos toques cuesta cada tarea d
 
 Antes de los rediseños, la suma de las tareas de una venta completa por WhatsApp, sin registrar a una clienta nueva, daba 25 toques y un dato escrito (E-045). Con el rediseño del detalle del pedido, la misma suma da 23 toques: 10 para cotizar, 6 para apartar, 3 para cobrar el resto y 4 para armar y entregar. Ambas cifras suman tareas y no provienen de un recorrido de la venta completa; incluyen una estimación y un conteo del código, y se confirmarán al repetir ese recorrido. Los toques describen el esfuerzo de la interfaz, no el tiempo de las floristas, que se mide con el protocolo de la sección 6.4.
 
-## 6.7 Resultados por obtener con MACA
+## 6.7 Resultados que no se obtuvieron en el periodo
 
-Los siguientes resultados dependen de actividades que no se habían realizado al corte. Se reportarán solo a partir de sus registros:
+Los siguientes resultados no se obtuvieron dentro del periodo de la residencia. Se enumeran con su método para que puedan completarse:
 
-- **Tiempo de cotización con el sistema y prueba de la hipótesis:** la segunda tanda del protocolo de medición, después de la entrega y una demostración breve. [pendiente de medición: Tabla 6.4 completa]
-- **Usabilidad y autonomía:** la prueba con tareas reales y la capacidad de las floristas para cotizar y registrar pedidos sin ayuda. Se reportará el número de tareas principales que cada florista completa sin ayuda, frente a la meta de todas (CA-CAP-02). [pendiente de medición: tareas completadas sin ayuda por florista]
-- **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4, que cuenta los pedidos registrados que llegan a su fecha de entrega sin haberse preparado. [pendiente de medición: pedidos registrados y pedidos olvidados durante el piloto]
-- **Tiempo de respuesta después del piloto:** la estimación de las floristas, comparada sin atribuir causalidad con la de la línea base. [pendiente de medición: estimación posterior al piloto]
-- **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones. [pendiente de medición: ahorro de tiempo por cotización, a partir de la Tabla 6.4]
+- **Tiempo de cotización con el sistema y prueba de la hipótesis:** la segunda tanda del protocolo de medición, después de la entrega y una demostración breve.
+- **Usabilidad y autonomía:** la prueba con tareas reales y la capacidad de las floristas para cotizar y registrar pedidos sin ayuda. El indicador es el número de tareas principales que cada florista completa sin ayuda, frente a la meta de todas (CA-CAP-02).
+- **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4, que cuenta los pedidos registrados que llegan a su fecha de entrega sin haberse preparado.
+- **Tiempo de respuesta después del piloto:** la estimación de las floristas, comparada sin atribuir causalidad con la de la línea base.
+- **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones.
 
 ## Conclusiones del capítulo
 
-Al 10 de diciembre de 2026, los resultados verificados son técnicos: 899 pruebas automatizadas aprobadas, la exactitud del cálculo al centavo frente a la hoja del taller en tres configuraciones, la privacidad de lo que se comparte, la creación de pedidos sin conexión, el respaldo con su restauración y la retención de datos personales en los entornos de prueba. El mapa de flujos registra el costo en toques de cada tarea: ocho de las diez filas de la Tabla 6.6 provienen de recorridos, una es una estimación y otra un conteo del código. La línea base del tiempo de cotización empezó con dos tiempos de una florista, insuficientes para calcular una mediana. La hipótesis, la usabilidad, el piloto y el impacto se evaluarán con los registros de MACA, sin sustituirlos por las pruebas técnicas.
+Al 10 de diciembre de 2026, los resultados verificados son técnicos: 899 pruebas automatizadas aprobadas, la exactitud del cálculo al centavo frente a la hoja del taller en tres configuraciones, la privacidad de lo que se comparte, la creación de pedidos sin conexión, el respaldo con su restauración y la retención de datos personales en los entornos de prueba. El mapa de flujos registra el costo en toques de cada tarea: ocho de las diez filas de la Tabla 6.5 provienen de recorridos, una es una estimación y otra un conteo del código. La línea base del tiempo de cotización empezó con dos tiempos de una florista, insuficientes para calcular una mediana. La hipótesis queda sin contrastar. La usabilidad, el piloto y el impacto podrán evaluarse con los registros de MACA; las pruebas técnicas no los sustituyen.

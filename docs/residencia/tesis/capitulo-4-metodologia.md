@@ -320,7 +320,7 @@ La bitácora registra después el editor de cotización, clientes, precios y des
 
 ### 4.8.2 Actividades programadas
 
-La medición de tiempos ya no requiere una sesión presencial: desde el 4 de diciembre de 2026 cada florista cronometra sus casos y los registra en un formulario; el 7 de diciembre D-050 fijó qué tramo se cronometra. Al 7 de diciembre se habían recibido dos tiempos de la línea base con la hoja de cálculo; faltan los demás casos y la tanda con el sistema. También permanecen programados el piloto, la capacitación, el despliegue en las cuentas de la empresa, la carga del catálogo real, los manuales y la entrega institucional. La comparación de tiempos y las mediciones de autonomía, olvidos e impacto se reportarán a partir de esos registros (D-043, D-049 y D-050).
+La medición de tiempos ya no requiere una sesión presencial: desde el 4 de diciembre de 2026 cada florista cronometra sus casos y los registra en un formulario; el 7 de diciembre D-050 fijó qué tramo se cronometra. Al 7 de diciembre se habían recibido dos tiempos de la línea base con la hoja de cálculo; los demás casos y la tanda con el sistema no se realizaron dentro del periodo. También permanecen programados el piloto, la capacitación, el despliegue en las cuentas de la empresa, la carga del catálogo real, los manuales y la entrega institucional. La comparación de tiempos y las mediciones de autonomía, olvidos e impacto no se obtuvieron; el capítulo VI describe cómo completarlas (D-043, D-049 y D-050).
 
 ## 4.9 Conclusiones del capítulo
 
