@@ -24,7 +24,7 @@ El [guion de cinco encargos desde un ramo](05-plan-de-experiencia-maca.md#plan-1
 
 ## Método
 
-- **Fuentes.** Hallazgos sanitizados de [E-007](../evidence/E-007-maca-process-reconciliation.md): videos y audios del proceso, capturas, nota a mano, políticas y testimonios de Instagram, hoja de la plataforma de afiliación y entrevista de julio.
+- **Fuentes.** Hallazgos sanitizados de [E-007](../evidence/E-007-maca-process-reconciliation.md): videos y audios del proceso, capturas, nota a mano, políticas y testimonios de Instagram, hoja de la plataforma de afiliación, y audios y video sobre el cotizador recibidos el 10 de agosto.
 - **Citas.** Cada afirmación cita su hallazgo con la forma `E-007 H<n>`. Si no tiene evidencia, se marca **[Supuesto]** y se valida en las pruebas de usabilidad (#35, #63). Por la decisión D-027 no se envían cuestionarios a MACA.
 - **Estructura.** Se adapta la de los ejercicios del curso de Interacción Humano-Computadora:
   - protopersona: cita, objetivos, historia y frustraciones;

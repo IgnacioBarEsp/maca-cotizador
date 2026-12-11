@@ -73,7 +73,7 @@ Cuando el cliente aparta, le envía la publicación de "cómo comprar", espera e
 Encuentra un ramo que le gusta y escribe para pedir cotización. Recibe el precio con una breve descripción y, a veces, una segunda opción. Elige, pide que se lo aparten para una fecha y, después de leer las reglas de compra, pide la cuenta para depositar el anticipo (E-007 H1).
 
 **Frustraciones**
-- Esperar la cotización cuando la florería está ocupada; en julio lo describieron como el típico cliente que pregunta "¿ya me lo pasas?" (E-007 H8).
+- Esperar la cotización cuando la florería está ocupada; en el material recibido el 10 de agosto lo describieron como el típico cliente que pregunta "¿ya me lo pasas?" (E-007 H8).
 - Reglas largas que debe leer antes de pagar (E-007 H6).
 - No tener constancia inmediata de que su pago llegó (E-007 H8).
 
@@ -122,7 +122,7 @@ Después de pagar el anticipo pide que le manden su nota. Durante la producción
 
 **Historia**
 
-Compra en fechas especiales y recomienda la florería. En julio, MACA explicó que los precios más bajos de su hoja existían para clientes recurrentes; hoy esa decisión depende de que alguien recuerde al cliente (E-007 H2).
+Compra en fechas especiales y recomienda la florería. En el material recibido el 10 de agosto, MACA explicó que los precios más bajos de su hoja existían para clientes recurrentes; hoy esa decisión depende de que alguien recuerde al cliente (E-007 H2).
 
 **Frustraciones**
 - **[Supuesto]** No saber si le corresponde un descuento.
