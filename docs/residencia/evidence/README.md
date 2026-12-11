@@ -65,5 +65,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-056 — Clientas P-05 B](E-056-clients-flow-p05-archive.md) — #250: buscar encuentra o crea, ficha solo con «Guardar clienta», ninguna ventana sobre el bloqueo, dos revisiones adversariales y Minor aceptados.
 - [E-057 — Cotizar y Enviar P-06 A](E-057-quote-flow-p06-archive.md) — #253: «Enviar» y el siguiente paso en un solo botón, «Por responder» sin afirmar el envío, «No la mandé», rollback ensayado, tres revisiones adversariales y Minor aceptados.
 - [E-061 — Corte adversarial de la tesis y su revisión](E-061-thesis-final-cut-review.md) — #258: dos revisiones independientes, 0 Majors abiertos, capítulos coherentes entre sí y 19 marcas pendientes que esperan la medición, a Ignacio y a MACA.
+- [E-064 — Cambio de cuenta sin perder lo pendiente, P-13 C](E-064-account-switch-p13-262.md) — #262: credencial perdida, trabajo de otra cuenta apartado y recuperado, M1 a M3 y n1, n2, q1 de P-06.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
