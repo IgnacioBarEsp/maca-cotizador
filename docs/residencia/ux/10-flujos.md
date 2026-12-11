@@ -135,11 +135,11 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido y Olvidé mi clave. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 47. Cada una tiene una vuelta atrás:
+El registro declara 48. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 20 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
+| Confirmar en su lugar | 21 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
 | «Deshacer» | 14 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Tu cuenta, y «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18) |
 | Sin guardar hasta otra acción | 8 | «Liquidar restante», «Pagó todo» y los «Quitar» de la ficha del ramo |
 | Inversa a la vista | 5 | − y +; «Deshacer la carga»; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
