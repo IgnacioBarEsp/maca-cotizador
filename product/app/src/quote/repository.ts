@@ -520,8 +520,11 @@ export function useSuggestedPrice(draft: QuoteDraft): QuoteDraft {
 
 export function changedPriceSuggestion(draft: QuoteDraft): number | null {
   const reference = draft.references[0]?.priceCents ?? null;
-  // Charging the client's budget is not an amount to correct: stay quiet while the 100 % still reaches it (#48).
-  if (draft.budgetCents !== null && draft.finalPriceCents === draft.budgetCents && reference !== null && reference >= draft.budgetCents) return null;
+  // Charging the client's budget is not an amount to correct: stay quiet while it stays inside the rule, between the
+  // lowest regular price and the 100 % (#48). Once the recipe grows past it the budget is a discount, so say why.
+  const floor = normalFloorCents(draft.references);
+  if (draft.budgetCents !== null && draft.finalPriceCents === draft.budgetCents && reference !== null && reference >= draft.budgetCents
+    && floor !== null && floor <= draft.budgetCents) return null;
   return draft.manualPriceReferenceCents !== null && draft.manualPriceReferenceCents !== reference ? reference : null;
 }
 

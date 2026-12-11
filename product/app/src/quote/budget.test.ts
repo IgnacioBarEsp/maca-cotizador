@@ -1,5 +1,7 @@
 // Por presupuesto (#48, P-09 A): el borrador que abre un ramo elegido por monto. Datos ficticios.
 import { describe, expect, it } from 'vitest';
+import { normalFloorCents } from '../../../shared/src/domain/budget';
+import { reasonRequired } from '../../../shared/src/domain/quote';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
@@ -44,10 +46,26 @@ describe('Por presupuesto (#48)', () => {
     expect(draft).toMatchObject({ entry: 'presupuesto', modelId: model.id, budgetCents: 20000, finalPriceCents: 20000 });
     expect(draft.references[0]?.priceCents).toBe(26000);
     const line = draft.lines[0]!;
-    const more = editDraft(draft, { lines: [{ ...line, qty: '2' } as typeof line] });
+    // 1.1 rosas: el 100 % sube a $286.00 y el precio más bajo normal a $192.50; el monto sigue dentro de la regla.
+    const more = editDraft(draft, { lines: [{ ...line, qty: '1.1' } as typeof line] });
     expect(more.finalPriceCents).toBe(20000);
-    // El aviso «El precio al 100 % cambió…» se calla mientras se cobra el presupuesto.
+    expect(normalFloorCents(more.references)).toBe(19250);
+    // El aviso «El precio al 100 % cambió…» se calla mientras se cobra el presupuesto y este no queda bajo la regla.
     expect(changedPriceSuggestion(more)).toBeNull();
+  });
+
+  it('avisa del 100 % cuando la receta crece hasta dejar el monto bajo el precio más bajo normal (revisión nube #48, m1)', async () => {
+    const { catalog, model } = await fixture();
+    // $200 entra: 100 % $260.00 y precio más bajo normal $175.00.
+    const draft = openBudgetQuote(model, catalog.materials, catalog.factors, null, 20000, catalog.pricing.mode);
+    const line = draft.lines[0]!;
+    // Dos rosas: 100 % $520.00 y precio más bajo normal $350.00; el monto queda $150.00 bajo la regla.
+    const grown = editDraft(draft, { lines: [{ ...line, qty: '2' } as typeof line] });
+    expect(grown.finalPriceCents).toBe(20000);
+    expect(normalFloorCents(grown.references)).toBe(35000);
+    // Ya es un descuento (D-013): pide motivo, y el aviso dice por qué y ofrece «Usar $520.00».
+    expect(reasonRequired(grown.lines, grown.references, 20000)).toBe(true);
+    expect(changedPriceSuggestion(grown)).toBe(52000);
   });
 
   it('cobra el 100 % ligado a la regla cuando queda por debajo del monto', async () => {

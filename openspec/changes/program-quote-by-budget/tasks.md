@@ -9,11 +9,12 @@
 - [x] 1.5 Pantalla «Por presupuesto», encendida en Cotizar, y «Presupuesto · te pasas» en el editor.
 - [x] 1.6 F-04 en `flows/registry.ts` y `10-flujos.md`; pantalla de prueba (`?presupuesto`) y `scripts/test-budget-flow.mjs`.
 - [x] 1.7 Corregir CA-COT-05, D-012 y HU-04.
+- [x] 1.8 Revisión nube: aviso del 100 % bajo el piso normal (m1), fila apilada y cifra con tope al 200 % (m2), E-073 sin espacio fijo (m3), 01-promise-registry y 02-requirements con la regla nueva (m4) y monto que no se entiende (m5). Q1 y Q2 anotadas en design.md.
 
 ## 2. Evidencia
 
 - [x] 2.1 Demostrar que las pruebas nuevas fallan con el código de `main`.
 - [x] 2.2 TypeScript y Vitest en App, Shared y Worker, `node --test` y OpenSpec estricto.
 - [ ] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
-- [ ] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador).
+- [ ] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador). La revisión nube ya corrió (0/0/5/2, corregidos los 5 Minor); el recorrido con Ramo Jardín y «1.250» sigue pendiente.
 - [ ] 2.5 Gate de archivo.

@@ -177,11 +177,13 @@ async function seed() {
     recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
   });
   // «Por presupuesto» (#48, F-04): ?presupuesto adds bouquets at $780, $1,040 and $1,560 al 100 % (Luna also in «Grande»),
-  // and an accepted Luna at $750.00 for «último». Fictitious data only (D-031).
+  // one of five figures, Jardín at $10,400.00, for text at 200 % at 320 dp (revisión nube #48, m2), and an accepted Luna
+  // at $750.00 for «último». Fictitious data only (D-031).
   const budgetModels: Record<string, string> = {};
   if (flags.has('presupuesto')) {
     for (const [name, qty, variants] of [
       ['Ramo Luna', '3', [{ id: 'grande', label: 'Grande', multiplier: '2' }]], ['Ramo Sol', '4', []], ['Ramo Atardecer', '6', []],
+      ['Ramo Jardín', '40', []],
     ] as const) {
       const saved = await saveModel(deps, null, {
         name, description: '', variants: [...variants], active: true, photoKey,
