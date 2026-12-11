@@ -118,8 +118,9 @@ async function readSessionSnapshot(session: Session) {
   const recovered = await readRecovered(store);
   // P-11 (#95): what the other phone left on the same shift or zone, for its sheet to ask.
   const deliveryQuestions = await readDeliveryQuestions(store);
+  // A phone linked before #262 never saved the account's e-mail: that row asks for it (revisión nube 262b, M1).
   const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({
-    uid, account: maskEmail(email), canSignIn: email !== null, parkedAt, unsent: describeUnsent(summary),
+    uid, account: maskEmail(email), needsEmail: email === null, parkedAt, unsent: describeUnsent(summary),
   }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
@@ -589,7 +590,9 @@ export function useSession() {
   }, [session, phase, sync, refreshReminders]);
 
   const link = useCallback(
-    async (email: string, password: string, { keepUnsent = false }: { keepUnsent?: boolean } = {}): Promise<boolean> => {
+    async (
+      email: string, password: string, { keepUnsent = false, expectUid }: { keepUnsent?: boolean; expectUid?: string } = {},
+    ): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
       linking.current = true;
@@ -607,6 +610,8 @@ export function useSession() {
             await current.store.setMeta({ installId });
           }
           const signedInUid = tokenUid(idToken);
+          // Parked work goes back only to its own account: an e-mail typed for it may be another one (revisión nube 262b, M1).
+          if (expectUid !== undefined && signedInUid !== expectUid) throw new Error('Ese correo es de otra cuenta. No se cambió nada.');
           const accountEmail = tokenEmail(idToken) ?? email.trim();
           const planNow = async () => planLink({
             deviceId,
@@ -696,26 +701,37 @@ export function useSession() {
     return link(email ?? typedEmail, password);
   }, [link]);
 
-  /** Signs in as the account of some parked work, which restores it to its outbox (P-13). */
-  const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean } = {}) => {
+  /**
+   * Signs in as the account of some parked work, which restores it to its outbox (P-13). A phone linked before #262 saved
+   * no e-mail, so the florist types it, and only that account's token goes on (revisión nube 262b, M1).
+   */
+  const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean; email?: string } = {}) => {
     const current = sessionRef.current;
-    const email = current ? (await readParked(current.store)).find((entry) => entry.uid === uid)?.email : null;
-    if (!email) return false;
+    if (!current) return false;
+    const email = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email ?? options.email?.trim();
+    if (!email) {
+      setMessage('Escribe el correo de esa cuenta.');
+      return false;
+    }
     // Another account's unsent work opens the switch decision here too; «Dejar pendiente y entrar» answers it (#262).
-    return link(email, password, options);
+    return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid });
   }, [link]);
 
   /**
    * Erases one account's parked work, only after that account's password proves it is the owner (#262, Codex). The
    * florist confirmed it first in the house window.
    */
-  const discardParked = useCallback(async (uid: string, password: string) => {
+  const discardParked = useCallback(async (uid: string, password: string, typedEmail = '') => {
     if (linking.current) return false;
     return run(async (current) => {
-      const email = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email;
-      if (!email) throw new Error('No pude comprobar de quién es esto. No se borró nada.');
+      // Without a saved e-mail (a phone linked before #262) the florist types it; the token still proves the owner (M1).
+      const saved = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email ?? null;
+      const email = saved ?? typedEmail.trim();
+      if (!email) throw new Error('Escribe el correo de esa cuenta. No se borró nada.');
       const idToken = await signIn(email, password);
-      if (tokenUid(idToken) !== uid) throw new Error('Esa contraseña es de otra cuenta. No se borró nada.');
+      if (tokenUid(idToken) !== uid) {
+        throw new Error(saved ? 'Esa contraseña es de otra cuenta. No se borró nada.' : 'Ese correo es de otra cuenta. No se borró nada.');
+      }
       await discardParkedWork(current.store, uid);
     });
   }, [run]);
