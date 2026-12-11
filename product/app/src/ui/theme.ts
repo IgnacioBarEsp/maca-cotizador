@@ -30,6 +30,8 @@ export const color = {
   dangerLine: '#D7A9A7',
   softDanger: '#FBEAEA',
   photo: '#EFE5D8',
+  // P-14: el bloque del esqueleto sobre el marco de la foto; sólido, un tono más hondo que photo.
+  skeleton: '#E3D6C4',
 } as const;
 
 /** Loaded once in Root; until they load, the system serif and sans are used. */
