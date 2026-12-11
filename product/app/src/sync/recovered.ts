@@ -19,7 +19,7 @@ export interface RecoveredEntry {
    * What she needs to capture it again, one idea per line (revisión nube 262a, M1 and N1; re-revisión 2, m2): this copy
    * is the only one left, so what she types in the app for that record is here. Left out: what the app fills by itself
    * (dates of each step, history, folio review), what she cannot type in this version (budget, preparation time,
-   * delivery medium, synonyms, shifts, zones and other delivery rules) and photos. It holds personal data, so it is drawn
+   * delivery medium, shifts, zones and other delivery rules) and photos. It holds personal data, so it is drawn
    * only on this phone, under its row; the label stays without it.
    */
   detail?: string[];
@@ -221,6 +221,9 @@ async function detail({ entity, fields }: RecoveredRecord, find: Lookup, now: Da
     const season = cents(fields.seasonPriceCents);
     if (season !== null) push(`Temporada: ${formatMoney(season)}`);
     if (fields.applyFactor === false) push('Se cobra a su precio');
+    // Typed in «Más» → «También le dicen» (re-revisión 3 nube 262a, m-D), with the same commas.
+    const synonyms = items(fields.synonyms).map(text).filter(Boolean).join(', ');
+    if (synonyms) push(`También le dicen: ${synonyms}`);
     if (text(fields.notes)) push(`Nota: ${text(fields.notes)}`);
   } else if (entity === 'setting') {
     // A setting always exists in the account: only what this copy changed has to be typed again.
@@ -315,7 +318,11 @@ const PLACES: Record<EntityName, string> = {
   setting: 'Precios y descuentos', order: 'Pedidos', payment: 'Pedidos',
 };
 
-export function recoveredSection(entries: readonly RecoveredEntry[]): RecoveredSection | null {
+/**
+ * `signIn`: «Tu cuenta» shows the sign-in form instead of «Guardar todo ahora» (no account, or its password expired), so a
+ * row that still has to read the account names the control that is there (re-revisión 3 nube 262a, nit).
+ */
+export function recoveredSection(entries: readonly RecoveredEntry[], { signIn = false }: { signIn?: boolean } = {}): RecoveredSection | null {
   if (entries.length === 0) return null;
   // A copy with nothing she types differently (a setting whose change is not typed in the app) asks to correct nothing.
   const changed = entries.some((entry) => entry.inAccount && (entry.detail?.length ?? 0) > 0);
@@ -334,7 +341,10 @@ export function recoveredSection(entries: readonly RecoveredEntry[]): RecoveredS
       const base = { key: `recuperado:${entity}:${id}`, entity, id, label, detail, tone: 'danger' as const };
       if (notRead) {
         // m3: «Solo está en este teléfono.» and «Borrar …» could both be false until the account is read.
-        return { ...base, action: null, datum: 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».', text: '', spoken: '' };
+        const datum = signIn
+          ? 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».'
+          : 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».';
+        return { ...base, action: null, datum, text: '', spoken: '' };
       }
       if (inAccount) {
         const datum = detail.length > 0

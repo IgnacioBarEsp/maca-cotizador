@@ -64,7 +64,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const waiting = prompt ? (fromParked ? SWITCH_COPY.waitingHere(prompt.unsent, prompt.account) : SWITCH_COPY.waiting(prompt.unsent, prompt.account)) : '';
   // When the decision appears the sign-in form folds and the focus moves to the decision (#262, Codex).
   const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
-  const lost = recoveredSection(api.recovered);
+  const lost = recoveredSection(api.recovered, { signIn: needsLink });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
   const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);

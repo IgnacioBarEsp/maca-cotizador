@@ -78,7 +78,7 @@ Las elecciones de diseño ya no esperan a Ignacio. Ahora se ven y se cambian en 
   - Cotización: su estado, su tamaño junto al ramo de origen y «Texto para la clienta: «…»».
   - Pedido: la zona del envío, y «Recoge otra persona: …» o «Recoge …» en una recolección, en vez de «recibe».
   - Ficha: por dónde la contacta.
-  - Lo que esta versión no deja escribir (presupuesto, minutos de preparación, medio de entrega, sinónimos, turnos y zonas) y lo que la app llena sola (fechas de cada paso, historial) no se muestra. Por eso los documentos ya no dicen «todo».
+  - Lo que esta versión no deja escribir (presupuesto, minutos de preparación, medio de entrega, turnos y zonas) y lo que la app llena sola (fechas de cada paso, historial) no se muestra. Por eso los documentos ya no dicen «todo». (Corregido en la ronda 4: esta lista decía también «sinónimos», pero sí se escriben, en «También le dicen».)
 - **Antes de leer la cuenta tras restaurar (m3).** Mientras ningún pull haya llegado a su última página después del cambio de copia, la fila de un registro que el teléfono no tiene dice «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción. La introducción dice «antes de volver a capturarlo, conéctate para revisar qué tiene tu cuenta», para no invitar a duplicar un pedido que la cuenta sí tiene.
 - **Variantes de la fila sin leer la cuenta.**
   - A: sin acción, con el dato que dice cómo saberlo.
@@ -86,6 +86,16 @@ Las elecciones de diseño ya no esperan a Ignacio. Ahora se ven y se cambian en 
   - C: «Borrar …» con una advertencia.
 - **Elegida: A, por delegación** (agente en la nube, arreglo de la re-revisión 2 de 262a). B y C afirman algo que el teléfono todavía no sabe, y las dos borran la que puede ser la única copia. A no borra nada, dice qué hacer y desaparece sola con la siguiente sincronización completa. No ofrece un paso de más, porque «Guardar todo ahora» ya está en la misma pantalla.
 - **Pendiente.** Sin capturas ni crítica externa: aquí no hay navegador. En Edge se debe ver la fila sin acción a 360 × 800 y a 320 × 640 con el texto al 200 %.
+
+**P-18 B · ronda 4, re-revisión 3 de 262a (11 de diciembre de 2026).** La estructura de B se conserva; se corrigen dos textos que no decían la verdad.
+- **Los sinónimos de un insumo (m-D).** Sí se escriben, en «Más» → «También le dicen» de la ficha del insumo, y «Borrar insumo …» se los llevaba sin mostrarlos. Ahora la fila los muestra en una línea propia, «También le dicen: …», con las mismas palabras y comas que ese campo. Sin sinónimos no hay línea.
+- **La fila sin leer la cuenta nombra un control que está (nit).** Sin cuenta o con la contraseña vencida, «Tu cuenta» dibuja el formulario en lugar de «Guardar todo ahora». En ese caso la fila dice «Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».». Con la cuenta abierta sigue diciendo «… conéctate y toca «Guardar todo ahora».».
+- **Variantes del dato sin leer la cuenta.**
+  - A: el texto según lo que la pantalla muestra, con el nombre del control que está.
+  - B: un texto que sirve para todos los casos, «conéctate con tu cuenta», sin nombrar ningún control.
+  - C: dibujar siempre «Guardar todo ahora», también junto al formulario.
+- **Elegida: A, por delegación** (agente en la nube, arreglo de la re-revisión 3 de 262a). Dice qué tocar y nombra lo que sí está en la pantalla. B es verdad, pero no dice qué hacer, y con la contraseña vencida «conectarse» no basta. C agrega un botón que sin cuenta no puede leer nada.
+- **Pendiente.** Sin capturas ni crítica externa: aquí no hay navegador. En Edge se debe ver, a 360 × 800 y a 320 × 640 con el texto al 200 %, la línea de los sinónimos y la fila sin leer la cuenta con el formulario a la vista.
 
 **[Local] Otras piezas visibles de #262, sin P-NN propio.** Son datos dentro de pantallas que ya tienen su fila; se resolvieron con un dato o un nombre (08, paso 0), sin variantes. En «Pagos por revisar» (P-01 F′), un pago rechazado muestra su fecha y su forma de pago. Si la fecha era futura, al revisarlo pide «Fecha en que se recibió». Una anulación rechazada dice «Esta anulación no se aplicó…» en vez de «No se sumó al pedido», y sigue con lo que de verdad quedó según el rechazo (re-revisión de 262a, N3): «el pago original sigue contando» solo si la cuenta lo tiene; «tu cuenta no tiene el pago que anulaba» o «tu cuenta no tiene ese pedido» si no; sin afirmar nada si el rechazo no lo dice. El aviso de Tu cuenta usa las mismas palabras. Un pago o un pedido igual a otro de la cuenta lleva un aviso que no bloquea. En Enviar (P-06), sin catálogo cargado, la cotización dice que los precios no se revisaron. En Tu cuenta, el aviso de un pedido y su «Deshacer» nombran el folio, y el de una anulación dice «Anulación de …».
 
