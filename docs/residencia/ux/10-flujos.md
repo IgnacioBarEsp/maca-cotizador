@@ -124,7 +124,7 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-15 Reglas, Preferencias y Ayuda.** Son filas de Ajustes que llevan a su pantalla y vuelven con ‹ Atrás.
 
-**F-16 Recuperar lo que no se guardó.** Un pedido que la cuenta no tomó, porque se borró o cambió su cotización o por otro rechazo, sigue completo en el teléfono, y su anticipo sale en «Pagos por revisar» para anotarlo en el nuevo. Se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada ficha tiene un solo aviso. Se quita con «Quitar aviso». «Borrar …» toma su lugar solo cuando la cuenta nunca tuvo ese registro, no le queda otro aviso ni cambio por enviar y nada más lo usa, como una cotización que nombra a esa clienta; entonces se borra de este teléfono. Las dos dejan «Deshacer» hasta salir de Tu cuenta. Precios y reglas nunca se borran. Si la cuenta volvió a una copia anterior, «Se perdió al restaurar tu cuenta» lista lo que solo quedó en este teléfono, cada registro con lo necesario para recapturarlo: un pedido, su descripción, clienta, entrega, envío y total; un pago, su día, forma y pedido; una cotización, su clienta y precio. Su acción dice «Borrar …» con su nombre y «Solo está en este teléfono.», porque borra la única copia, y deja «Deshacer» hasta salir de Tu cuenta ([P-18](11-galeria.md), #262). Un pedido que ya no existe muestra un aviso y «Volver».
+**F-16 Recuperar lo que no se guardó.** Un pedido que la cuenta no tomó, porque se borró o cambió su cotización o por otro rechazo, sigue completo en el teléfono, y su anticipo sale en «Pagos por revisar» para anotarlo en el nuevo. Se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada ficha tiene un solo aviso. Se quita con «Quitar aviso». «Borrar …» toma su lugar solo cuando la cuenta nunca tuvo ese registro, no le queda otro aviso ni cambio por enviar y nada más lo usa, como una cotización que nombra a esa clienta; entonces se borra de este teléfono. Las dos dejan «Deshacer» hasta salir de Tu cuenta. Precios y reglas nunca se borran. Si la cuenta volvió a una copia anterior, «Se perdió al restaurar tu cuenta» lista lo que solo quedó en este teléfono, cada registro con todo lo que solo existe en esa copia para recapturarlo: de un pedido, también la tarjeta, el teléfono de quien recibe, las referencias y la receta; de una cotización y un ramo, su receta; de un insumo, su precio y unidades; de un ajuste, lo que cambió. Su acción dice «Borrar …» con su nombre y «Solo está en este teléfono.», porque borra la única copia. Si la cuenta tiene ese registro en otra versión, la fila dice dónde compararla y su acción es «Quitar la copia de …», que borra solo la versión de este teléfono. Las dos dejan «Deshacer» hasta salir de Tu cuenta ([P-18](11-galeria.md), #262). Un pedido que ya no existe muestra un aviso y «Volver».
 
 **F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
 
@@ -132,12 +132,12 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido y Olvidé mi clave. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 38. Cada una tiene una vuelta atrás:
+El registro declara 41. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 17 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
-| «Deshacer» | 8 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso» y «Borrar …» de Tu cuenta |
+| Confirmar en su lugar | 18 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
+| «Deshacer» | 10 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Tu cuenta |
 | Sin guardar hasta otra acción | 8 | «Liquidar restante», «Pagó todo» y los «Quitar» de la ficha del ramo |
 | Inversa a la vista | 5 | − y +; «Deshacer la carga»; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
 | **Sin vuelta atrás** | 0 | — |

@@ -155,7 +155,21 @@ it('#262 (m3): una anulación rechazada no se anuncia como un pago que «no se s
   const refused = (reason: string) => failedChangeNotice({ localSeq: 1, op: reversal, record: null, reason }, now);
   expect(refused('reversal_mismatch')).toBe(
     'Anulación de $350.00, del 8 de diciembre, en efectivo. No se aplicó: el pago original sigue contando. Revísala en Pedidos.');
-  expect(refused('unknown_payment')).toBe(
-    'Anulación de $350.00, del 8 de diciembre, en efectivo. No se aplicó: el pago original sigue contando. Revísala en Pedidos.');
   expect(refused('id_in_use')).toBe('Anulación de $350.00, del 8 de diciembre, en efectivo. Esta anulación ya quedó anotada. Revísala en Pedidos.');
+});
+
+it('re-revisión nube 262a (N3): solo dice que «el pago original sigue contando» cuando la cuenta lo tiene', () => {
+  const now = new Date('2026-12-10T18:00:00Z');
+  const reversal: Operation = { ...op, entity: 'payment', entityId: 'rev-1', kind: 'append', fields: {
+    orderId: 'o1', amountCents: -35000, method: 'efectivo', effectiveDate: '2026-12-08', reverses: 'pay-1',
+  } };
+  const refused = (reason: string) => failedChangeNotice({ localSeq: 1, op: reversal, record: null, reason }, now);
+  const subject = 'Anulación de $350.00, del 8 de diciembre, en efectivo.';
+  // Pago y anulación sin internet, y el pago rechazado: la cuenta no tiene el pago que anulaba.
+  expect(refused('unknown_payment')).toBe(`${subject} No se aplicó: tu cuenta no tiene el pago que anulaba. Revísala en Pedidos.`);
+  expect(refused('gone')).toBe(`${subject} No se aplicó: tu cuenta no tiene ese pedido. Revísala en Pedidos.`);
+  expect(refused('unknown_order')).toBe(`${subject} No se aplicó: tu cuenta no tiene ese pedido. Revísala en Pedidos.`);
+  // Un rechazo que no dice qué pasó con el pago original no afirma nada de él.
+  expect(refused('bad_fields:method:valor')).toBe(`${subject} No se aplicó. Revísala en Pedidos.`);
+  for (const reason of ['unknown_payment', 'gone', 'unknown_order', 'bad_fields:method:valor']) expect(refused(reason)).not.toMatch(/sigue contando/);
 });
