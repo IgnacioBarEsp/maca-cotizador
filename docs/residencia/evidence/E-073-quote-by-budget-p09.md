@@ -14,7 +14,7 @@ El 11 de diciembre de 2026 se programó [#48](https://github.com/IgnacioBarEsp/m
 | `budgetCents` | PASS · Vitest | Se guarda y se lee con `entry: 'presupuesto'`; «Hacer otra versión» lo conserva; una cotización desde un ramo no lo escribe. |
 | Aviso del 100 % | PASS · Vitest | Calla mientras cobra el monto; vuelve si quitar flores baja el 100 % debajo del monto. |
 | Contrato de flujos | PASS | F-04 en `flows/registry.ts` y `10-flujos.md`; `BudgetScreen` registrada. |
-| Regresión | PASS | App 899 pruebas en 75 archivos y 15 de scripts; Shared 156 en 14; Worker 177 en 19 y 7 de respaldo. TypeScript sin errores en los tres. OpenSpec estricto 22 de 22; `residency:state:check --change program-quote-by-budget`, `residency:state:test` 33 y `design:test` 19. Sin `--change` falla porque la rama lleva también el change activo de P-11. |
+| Regresión | PASS | App 899 pruebas en 75 archivos y 15 de scripts; Shared 157 en 14; Worker 177 en 19 y 7 de respaldo (tras fusionar las correcciones de P-11, 8a73231e). TypeScript sin errores en los tres. OpenSpec estricto 22 de 22; `residency:state:check --change program-quote-by-budget`, `residency:state:test` 33 y `design:test` 19. Sin `--change` falla porque la rama lleva también el change activo de P-11. |
 | Recorrido en Edge | SKIP | `scripts/test-budget-flow.mjs` a 360 y 320 px, también con texto al 200 %: monto vacío con teclado, $900, editor a $900.00, vuelta con el monto, $300 y «te pasas $220.00». Escrito en la nube sin navegador; le toca a Orquestador. `test-quote-entry.mjs` ahora quita la puerta encendida para medir cada combinación. |
 | Capturas y revisión adversarial | SKIP | Orquestador. |
 | `sdd:ready:propose` | SKIP | GraphQL bloqueado en la nube. |
