@@ -2,7 +2,7 @@
 
 El 11 de diciembre de 2026 se propuso el [cambio #269 `add-skeleton-loading`](../../../openspec/changes/add-skeleton-loading/design.md)
 en la rama `nube/skeleton-loading`, desde `main` `34edca9` (la landing publicada). Lo hizo un agente en la nube, sin
-navegador ni teléfono; queda como prototipo hasta las capturas, la crítica externa y el issue.
+navegador ni teléfono. El orquestador lo comprobó en Edge y lo cerró.
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
@@ -13,13 +13,17 @@ navegador ni teléfono; queda como prototipo hasta las capturas, la crítica ext
 | Paquete de la landing | PASS con las mismas fallas que `main` | `node landing/qa-paquete.mjs landing`: pasan 404, CSP, Search Console y conteos (20 ramos, 17 textos sin JavaScript). Fallan referencias, archivos internos e imagen para compartir igual que en `main`, porque las fotos no están en Git. |
 | Sintaxis | PASS | `node --check` en `app.js` y `landings.js`. |
 | OpenSpec | PASS | `npm run openspec:validate`: 20 de 20. |
-| Capturas a 360 × 800, lector de pantalla y medición en teléfono | SKIP | Sin navegador ni teléfono desde la nube. |
+| Redes en Edge, con Instagram y Facebook reales | PASS | A 360 × 800 y 1280 × 800, el alto de la página es el mismo antes y después de que llegan las publicaciones (9,775 y 3,824 px). |
+| Redes en Edge, con las dos redes bloqueadas | PASS | Primero la silueta y, pasado el plazo, «La vista previa no cargó. Puedes verla con «Abrir en Instagram», aquí abajo.» El alto no cambia. |
+| Foto lenta en la app | PASS | Catálogo a 360 y 320 px con una foto ficticia retrasada 3.5 s: marco en su color, silueta y foto, sin mover la pantalla ni desbordar. |
+| Recorridos de la app en Edge | PASS | 20 de 20, a 360 y 320 px, con texto al 100 % y 200 %. |
+| Lector de pantalla y medición en teléfono | SKIP | Van en el lote del S21 ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). |
 
 ### Revisión visual
 
 | Revisión visual | Respuesta |
 |---|---|
-| Elegido por delegación | L-03 B y P-14 B ([galería](../ux/11-galeria.md#pantallas)). |
+| Elegido por delegación | L-03 B y P-14 B ([galería](../ux/11-galeria.md#pantallas)). Una sola salida por tarjeta: la pidió Ignacio. |
 | Huecos y distancia | El esqueleto ocupa el lugar exacto de lo que viene: publicación con foto 4:5 (Facebook, 350 × 585), tarjeta del catálogo, marco de la foto. No agrega márgenes. |
 | Alcance de los patrones | Un patrón nuevo, el bloque de esqueleto, solo mientras se espera. No se usa al guardar ni al sincronizar. |
 | Símbolos | Ninguno nuevo. El error usa texto y un enlace subrayado de 48 px de alto. |
@@ -30,14 +34,13 @@ navegador ni teléfono; queda como prototipo hasta las capturas, la crítica ext
 | Revisión | Hallazgos | Cierre |
 |---|---|---|
 | Rama en `ae12aaf`, Codex por encargo del orquestador | 0 Blocker, 5 Major, 4 Minor | Corregidos en la rama: lista en falso (enlace al perfil fijo), saltos (altura por formato), foco del iframe, plazo de la foto sobre la descarga completa, catálogo sin esperar modelos y con topes; un solo anuncio, sin hueco sin JavaScript, plazo en pausa con la pestaña oculta. Diseño: B en las dos; en la app el bloque entra quieto y pulsa tras 1 s. |
-| Rama en `e4d9d8e`, Codex en contexto limpio, solo lectura | 0 Blocker, 2 Major, 6 Minor | Corregidos tras traer `main` `5332fde` con fusión normal (3 conflictos resueltos conservando los dos lados): ocupado y anuncio solo con tarjetas cuyo plazo arrancó, aviso cuando todo falla, `embed.js` sin esperar la lista y con reintento, tope a la lista, 3D en un diálogo abierto. Diseño: una sola salida por tarjeta (Ignacio); el recorte de unos 6 px de Instagram se acepta. Quedan como detalles la doble espera de `Photo` y las pruebas por texto. |
-| Tercera vuelta y recorrido en Edge | Pendiente, orquestador | |
+| Rama en `e4d9d8e`, otro agente de Claude en contexto limpio, solo lectura | 0 Blocker, 2 Major, 6 Minor | Corregidos tras traer `main` `5332fde` con fusión normal (3 conflictos resueltos conservando los dos lados): ocupado y anuncio solo con tarjetas cuyo plazo arrancó, aviso cuando todo falla, `embed.js` sin esperar la lista y con reintento, tope a la lista, 3D en un diálogo abierto. Diseño: una sola salida por tarjeta (Ignacio); el recorte de unos 6 px de Instagram se acepta. Quedan como detalles la doble espera de `Photo` y las pruebas por texto. |
+| Rama en `cef13cb`, el orquestador | 0 Blocker, 0 Major | Lectura de las correcciones, capturas y recorridos en Edge. La segunda vuelta de Codex se interrumpió por su cuota. |
 
 ## Pendientes
 
-- Capturas de L-03 (cargando, lista, error) y P-14, y medir en un teléfono cuánto tarda una foto.
-- Crítica externa (Gemini, Codex o kimi).
-- La altura fija de Instagram se ajusta con las capturas: una foto 1:1 deja aire abajo y una vista más alta se recorta.
+- Medir en un teléfono cuánto tarda una foto y escuchar el lector de pantalla (#254).
+- Los marcos de Instagram miden 615 a 648 px y las publicaciones reales, de 594 a 643: algún pie pierde unos 6 px. Se acepta porque no tapa nada.
 - El arranque de la app («Abriendo MACA…») sigue igual, por decisión.
 
 ## Rollback

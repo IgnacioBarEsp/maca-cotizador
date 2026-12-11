@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 11 de diciembre de 2026: siluetas mientras carga
+
+- **Siluetas de carga (#269).** En Redes y en las fotos de la app se ve la forma de lo que viene, y nada brinca al llegar. Cada tarjeta de Redes tiene una sola salida a la publicación. La evidencia está en [E-068](../evidence/E-068-skeleton-loading-l03-p14.md).
+
 ## 11 de diciembre de 2026: la app web abre más rápido
 
 - **App web más ligera (#233).** En la misma medición de Edge, la app queda lista en 3.6 segundos en lugar de 5.1, y sin conexión conserva sus letras. La app de Android no cambia. La evidencia está en [E-065](../evidence/E-065-web-fonts-qa.md).
