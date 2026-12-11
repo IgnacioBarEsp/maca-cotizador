@@ -435,8 +435,8 @@ describe('Pedidos en el árbol renderizado', () => {
       order: { ...order, fields: privateFields }, onBack() {} }));
     const card = renderToStaticMarkup(createElement(QuoteShareScreen, { api: privacyApi, quote, backLabel: 'Cotizar',
       onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {} }));
-    for (const markup of [receipt, card]) {
-      expect(markup.match(/>Compartir<\/button>/g)).toHaveLength(1);
+    for (const [markup, action] of [[receipt, />Compartir<\/button>/g], [card, />Enviar<\/button>/g]] as const) {
+      expect(markup.match(action)).toHaveLength(1);
       expect(markup).not.toContain('CENTINELA');
     }
     expect(receipt).toContain('D4-0142-B');
@@ -824,28 +824,39 @@ describe('Pedidos en el árbol renderizado', () => {
     const draftHtml = renderQuote({ status: 'borrador', validUntil: future });
     expect(draftHtml).toContain('Lista para enviar');
     expect(draftHtml).toContain('Para Valeria Ficticia');
-    expect(draftHtml).toContain('Compartir</button>');
-    expect(draftHtml).toContain('Ya la envié');
+    expect(draftHtml).toContain('Enviar</button>');
+    expect(draftHtml).toContain('Ya la mandé');
+    expect(draftHtml).not.toMatch(/Ya aceptó|No la mandé|Compartir/);
     expect(draftHtml).toContain('Guardar como ramo nuevo');
     expect(draftHtml).not.toMatch(/654\.32|999\.99|NOTA_SECRETA|5550001111/);
 
     const sentHtml = renderQuote({ status: 'enviada', validUntil: future });
-    expect(sentHtml).toContain('Cotización enviada');
-    expect(sentHtml).toContain('Compartir</button>');
+    expect(sentHtml).toContain('Por responder');
+    expect(sentHtml).toContain('Ya aceptó</button>');
+    expect(sentHtml).toContain('Enviar otra vez');
+    // Opened later, or after the app restarts, «No la mandé» is still there while nobody answered, quieter than «Ya aceptó».
+    expect(sentHtml.match(/No la mandé/g)).not.toBeNull();
+    expect(sentHtml).not.toContain('No la mandé</button>');
+    const sentToday = renderQuote({ status: 'enviada', sentAt: new Date().toISOString(), validUntil: future });
+    expect(sentToday.replace(/\u00a0/g, ' ')).toContain('Valeria Ficticia · desde hoy');
+    // The app cannot know that the message went out, so it never says so.
+    for (const html of [sentHtml, sentToday]) expect(html).not.toMatch(/enviada|enviad[ao]|mandaste|se envió/i);
     expect(sentHtml).toContain('Hacer otra versión');
     expect(sentHtml).toContain('Ya aceptó');
     expect(sentHtml).toContain('No le interesó');
     expect(sentHtml).toContain('Cancelar cotización');
 
     const expiredHtml = renderQuote({ status: 'enviada', validUntil: past });
-    expect(expiredHtml).toContain('Cotización vencida');
+    expect(expiredHtml).toContain('Vencida');
     expect(expiredHtml).toContain('Hacer otra versión</button>');
-    expect(expiredHtml).not.toContain('Compartir</button>');
+    expect(expiredHtml).not.toContain('Enviar');
     expect(expiredHtml).toContain('Ya aceptó');
+    expect(expiredHtml).toContain('No la mandé');
 
     const acceptedConvertHtml = renderQuote({ status: 'aceptada', validUntil: future });
-    expect(acceptedConvertHtml).toContain('Cotización aceptada');
-    expect(acceptedConvertHtml).toContain('Convertir en pedido</button>');
+    expect(acceptedConvertHtml).toContain('Aceptada');
+    expect(acceptedConvertHtml).toContain('Apartar el pedido</button>');
+    expect(acceptedConvertHtml).not.toMatch(/Deshacer|No la mandé/);
     expect(acceptedConvertHtml).toContain('Hacer otra versión');
 
     const acceptedOrderHtml = renderQuote(
@@ -855,14 +866,14 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(acceptedOrderHtml).toContain('Ver pedido D4-0142-B</button>');
 
     const rejectedHtml = renderQuote({ status: 'rechazada', validUntil: future });
-    expect(rejectedHtml).toContain('Cotización rechazada');
+    expect(rejectedHtml).toContain('Rechazada');
     expect(rejectedHtml).toContain('Hacer otra versión');
-    expect(rejectedHtml).not.toContain('Compartir</button>');
+    expect(rejectedHtml).not.toContain('Enviar');
 
     const canceledHtml = renderQuote({ status: 'cancelada', validUntil: future });
-    expect(canceledHtml).toContain('Cotización cancelada');
+    expect(canceledHtml).toContain('Cancelada');
     expect(canceledHtml).toContain('Hacer otra versión');
-    expect(canceledHtml).not.toContain('Compartir</button>');
+    expect(canceledHtml).not.toContain('Enviar');
 
     const blockedHtml = renderQuote(
       { id: 'cot-bloqueada', status: 'aceptada', validUntil: future },

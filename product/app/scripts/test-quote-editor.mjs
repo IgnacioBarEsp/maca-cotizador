@@ -217,7 +217,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await text('Para Vera Ficticia').waitFor();
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
       await text('Rosas del patio').waitFor();
-      await page.waitForFunction(() => !document.querySelector('[aria-label="Compartir"]')?.getAttribute('aria-disabled')?.includes('true'));
+      await page.waitForFunction(() => !document.querySelector('[aria-label="Enviar"]')?.getAttribute('aria-disabled')?.includes('true'));
       await button('Guardar como ramo nuevo').scrollIntoViewIfNeeded();
       await capture('edge-vista-previa');
       await button('Guardar como ramo nuevo').click();
