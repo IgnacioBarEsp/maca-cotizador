@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "add-skeleton-loading",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Siluetas de carga en la landing y en las fotos de la app (#269). Los Major de las revisiones se corrigieron. Quedan en SKIP el lector de pantalla y la medición en teléfono (#254); no son deuda nueva."
+}

@@ -21,8 +21,10 @@
 | F8 | Hoja de pedido de la plataforma de pedidos florales a la que MACA está afiliada | 9 sep 2026 | Segundo canal de pedidos |
 | F9 | Exportación del libro "COTIZADOR" y listado de flores | 24 ago 2026 | Fórmulas, pestañas y catálogo |
 | F10 | 22 fichas técnicas de modelos | 24 ago 2026 | Estructura de recetas |
-| F11 | Audios y video de julio sobre el cotizador | jul 2026 | Antecedentes de factores y descuentos |
+| F11 | Audios y video sobre el cotizador; el audio más largo dura 4:58 y el video, 2:32 | recibidos el 10 ago 2026 (fecha de grabación desconocida) | Antecedentes de factores y descuentos; citas del capítulo VI de la tesis |
 | F12 | Spec privado aprobado: entrevista de 21 preguntas, red team de 13 hallazgos y 33 decisiones | 29 sep 2026 | Decisiones que este change versiona |
+
+**Corrección de fecha de F11 (11 de diciembre de 2026).** Hasta esta fecha F11 se registraba como material de julio de 2026. Era un error. Las capturas de la conversación en la que se recibieron los archivos muestran que llegaron el 10 de agosto de 2026, y las duraciones que muestran coinciden con las de los archivos (4:58 el audio y 2:32 el video). No se sabe cuándo se grabaron, por eso se escribe «recibidos». Se corrigieron este documento, [E-008](E-008-historical-recipe-sanitization.md), el capítulo VI de la tesis y los documentos de UX. No cambian el inicio del levantamiento ni el de la residencia. Las dos citas textuales que usa el capítulo VI se comprobaron contra el audio y el video originales. Ignacio indicó que tiene el permiso de las floristas para citar sus palabras sin identificarlas, y que lo confirmará con ellas por protocolo.
 
 **Método.** El asistente no escucha audio directamente. Se usaron las transcripciones de Ignacio (F4), se comprobó con `ffprobe` que cubren la duración completa de cada archivo y se extrajeron fotogramas de F1 y F2 para verificar lo que aparece en pantalla. Las interpretaciones se marcan como tales.
 
@@ -48,8 +50,8 @@ Estados:
 
 ### H2. Semántica de precios — Confirmado; puntos abiertos resueltos sin MACA (F1, F5, F9, F11)
 
-- **Las etiquetas "80 %", "100 %" y "75 %" son margen sobre el costo.** Los multiplicadores son ×1.8, ×2.6 y ×1.75. El "100 %" originalmente era ×2.0 (F1). En julio lo describieron como "unos 2.5 puntos" (F11) y la hoja actual usa ×2.6, sin que la etiqueta se renombrara. **Resuelto sin MACA (D-027):** la captura de la fórmula en su hoja en vivo muestra ×2.6 (F5), igual que el libro exportado (F9). El ×2.5 no cambia el diseño, porque los factores son editables.
-- **Práctica.** Casi siempre parten de la referencia base. En julio describieron las dos más bajas como descuento para clientes recurrentes; en septiembre, como opción para ramos sencillos o semanas de flor barata. La industria les recomienda ×3.5 y no lo usan.
+- **Las etiquetas "80 %", "100 %" y "75 %" son margen sobre el costo.** Los multiplicadores son ×1.8, ×2.6 y ×1.75. El "100 %" originalmente era ×2.0 (F1). En el material recibido el 10 de agosto lo describieron como "unos 2.5 puntos" (F11) y la hoja actual usa ×2.6, sin que la etiqueta se renombrara. **Resuelto sin MACA (D-027):** la captura de la fórmula en su hoja en vivo muestra ×2.6 (F5), igual que el libro exportado (F9). El ×2.5 no cambia el diseño, porque los factores son editables.
+- **Práctica.** Casi siempre parten de la referencia base. En el material recibido el 10 de agosto (F11) describieron las dos más bajas como descuento para clientes recurrentes; en septiembre, como opción para ramos sencillos o semanas de flor barata. La industria les recomienda ×3.5 y no lo usan.
 - **El precio final lo deciden ellas.** En el caso observado en F1, el precio cobrado equivalió a **≈×2.16** del costo, entre las referencias ×1.8 y ×2.6. Los montos se conservan solo en la fuente privada.
 - **Política de catálogo.** Mantienen altos los precios de flor a propósito y no los actualizan en cada compra, para no perder dinero si la flor sube. Solo los suben en temporada alta.
 - **Cantidades.** Lo que se compra por paquete variable (follaje, surtido y algunas flores) se captura como fracción del paquete (0.3, 0.5); lo demás, por pieza.
@@ -73,7 +75,7 @@ Estados:
 - **Datos incompletos.**
   - Solo una ficha tiene tiempos.
   - Hay insumos de receta que no aparecen en el cotizador.
-  - Un modelo mencionado en julio no tiene ficha.
+  - Un modelo mencionado en F11 no tiene ficha.
 - **Listado de flores.** Clasifica flores, surtidos, eucaliptos e insumos, con variantes de escritura entre fuentes.
 
 ### H5. Datos que hoy registran por pedido — Confirmado (F6, F2)
@@ -132,7 +134,7 @@ En el ejemplo, el anticipo superó el 50 %.
 - No siempre mandan comprobante.
 - Todo se lleva de memoria o en notas sueltas.
 - Hay clientes que preguntan una y otra vez por su pago y su pedido, y ellas no pueden responder mientras producen. A quien la pide le envían su nota, porque recibirla lo tranquiliza (F3).
-- En julio ya describían al cliente que insiste en recibir la cotización mientras ellas están ocupadas; cotizar a mano les lleva tiempo (F11).
+- En el material recibido el 10 de agosto ya describían al cliente que insiste en recibir la cotización mientras ellas están ocupadas; cotizar a mano les lleva tiempo y les resulta tedioso (F11; citas textuales en el capítulo VI de la tesis).
 - Les gustaría que el cliente viera el estado de su pedido. El deck no lo prometía: lo condicionado era el catálogo público.
 
 ### H9. Privacidad — Confirmado (F1–F12)

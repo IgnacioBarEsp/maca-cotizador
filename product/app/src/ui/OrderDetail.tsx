@@ -23,7 +23,7 @@ import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
 import { KeyboardRoom, Modal } from './sheet';
 import { color, fontAssets, radius, space, type } from './theme';
-import { useImage } from './useImage';
+import { useImageSource } from './useImage';
 
 type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'delivery-payment' | 'cancel' | 'payments' | 'payment-history' | 'receipt';
 const DELIVERY_STEPS = ['Armar', 'Listo', 'Entregar'];
@@ -46,7 +46,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
   const client = api.quoteData?.clients.find(({ id }) => id === order.clientId);
   const model = api.catalog?.models.find(({ id }) => id === order.modelId);
-  const photo = useImage(api, model?.photoKey);
+  const { uri: photo, pending: photoPending } = useImageSource(api, model?.photoKey);
   const payments = (api.orderData?.payments ?? []).filter(({ orderId }) => orderId === order.id);
   const { paid, balance } = paymentSummary(order.totalCents, payments);
   const needsAdvance = state === 'pendiente_anticipo' && paid <= 0n;
@@ -180,7 +180,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         <View style={styles.group}>
           <View style={styles.titleRow}>
             <View style={styles.titleCopy}><Title>{order.description}</Title></View>
-            <Photo uri={photo} fallback={bouquetFor(order.modelId ?? order.description)} height={64} style={styles.thumbnail} />
+            <Photo uri={photo} pending={photoPending} fallback={bouquetFor(order.modelId ?? order.description)} height={64} style={styles.thumbnail} />
           </View>
           {/* #204, alternative B: «Práctica» is one more word of the line, with no pill. */}
           <Body muted>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Body>
