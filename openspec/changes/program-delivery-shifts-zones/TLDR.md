@@ -1,0 +1,3 @@
+# P-11 · Turnos, días sin envío y zonas (parte 1)
+
+Turnos, zonas y fechas sin envío se escriben con `baseRevision`, como los precios, y viajan como operaciones pequeñas por fila. Si otro teléfono escribió antes, la app aplica su misma operación sobre la lista nueva y reenvía sin preguntar; solo pregunta cuando los dos cambiaron el mismo dato o el otro quitó la fila. Un turno con pedidos futuros no cambia sus horas: nace uno nuevo en su lugar y el anterior queda apagado. El asistente del pedido ya no ofrece turnos apagados ni turnos en una fecha sin envío. Las pantallas de F-18 (variante B′, ronda 2b) quedan para la parte 2, porque `flows/registry.ts` también lo cambia `nube/262b-cambio-cuenta`. Cubre [#95](https://github.com/IgnacioBarEsp/maca-cotizador/issues/95).
