@@ -235,6 +235,8 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),
     erasingFailed: new Map(),
     lastPull,
+    recovered: [],
+    async dismissRecovered() { return true; },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
