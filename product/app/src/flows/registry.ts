@@ -124,10 +124,10 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-09', name: 'Armar, entregar y el comprobante', tab: 'pedidos',
-      trigger: 'La acción siguiente del detalle: «Empezar a armar», «Marcar listo para recoger», «Marcar entregado»',
+      trigger: 'La acción siguiente del detalle: «Empezar a armar», «Marcar listo para recoger» o, en un envío, «Marcar en espera de envío» y «Salió a envío»; luego «Marcar entregado»',
       steps: [
-        { screen: 'OrderDetail', action: 'La acción siguiente, una por estado', result: 'En preparación y luego listo', place: 'dato' },
-        { screen: 'OrderDetail', action: '«Marcar entregado» y elegir «Cobrar ahora», «Entregar con saldo pendiente» o «Volver» si falta cobrar', result: 'El pago vuelve a la hoja de entrega. La acción explícita registra la entrega.', place: 'hoja' },
+        { screen: 'OrderDetail', action: 'La acción siguiente, una por estado', result: 'En preparación y luego listo; un envío pasa por «Listo, falta enviarlo» y «En camino»', place: 'dato' },
+        { screen: 'OrderDetail', action: '«Marcar entregado», fecha y hora, quién recibió y, en un envío, su relación con la destinataria; «Confirmar entrega», o «Cobrar ahora», «Entregar con saldo pendiente» o «Volver» si falta cobrar', result: 'El pago vuelve a la hoja de entrega. La acción explícita registra la entrega.', place: 'hoja' },
         { screen: 'OrderReceiptScreen', action: '«Ver comprobante» y «Compartir»', result: 'El comprobante en la app elegida', place: 'pantalla' },
       ],
       taps: { usual: 4, long: 8, source: 'codigo' },
