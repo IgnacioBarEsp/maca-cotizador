@@ -108,10 +108,9 @@ it('dos rechazos de la misma ficha son un solo aviso; los de otra, de Pedidos y 
   expect(failedNoticeAction([create, edit], undefined).text).toBe('Quitaste el aviso de Ramo Luna.');
 });
 
-it('un ajuste no se borra: dice que vuelven los precios y las reglas iniciales (#256)', () => {
+it('un ajuste nunca se borra: su aviso solo se quita, aunque no haya llegado a la cuenta (#256, r2-5)', () => {
   const entry = { localSeq: 1, op: { ...op, entity: 'setting' as const, entityId: 'global', fields: { factors: '[]' } }, record: null, reason: 'bad_fields:factors:lista' };
-  expect(failedNoticeAction([entry], { factors: '[]' })).toEqual({
-    label: 'Volver a precios y reglas iniciales', datum: 'Estos solo están en este teléfono.',
-    text: 'Al salir de aquí vuelven los precios y las reglas iniciales.', spoken: 'conservar estos precios y reglas',
-  });
+  const action = failedNoticeAction([entry], { factors: '[]' });
+  expect(action.label).toBe('Quitar aviso');
+  expect(action.text).toMatch(/^Quitaste el aviso de /);
 });

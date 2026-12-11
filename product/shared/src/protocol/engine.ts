@@ -109,6 +109,7 @@ export const META = {
 /**
  * Whether dismissing these rejected ops of one record also deletes it: the server does not have it, nothing later is
  * pending, no other notice of the record stays and nothing else names it: a quote or an order never points at an erased client.
+ * Prices and quote rules are never erased.
  * The store drops every notice of a deleted record, so a notice the
  * florist kept or has not answered keeps the only copy of it alive (P-07, M1).
  */
@@ -116,6 +117,8 @@ export function discardErases(taken: readonly FailedOp[], local: LocalRecord | n
   records: readonly LocalRecord[]; pending: readonly PendingOp[]; failed: readonly FailedOp[]; conflicts: readonly Conflict[];
 }): boolean {
   if (local === null || local.deleted || taken.length === 0) return false;
+  // Prices and quote rules are one record MACA always has; taking its notice away never erases them (P-07, r2-5).
+  if (local.entity === 'setting') return false;
   const key = recordKey(local.entity, local.id);
   const ids = new Set(taken.map(({ op }) => op.opId));
   // Ids are unique, so any field that carries this one refers to the record, also inside the lines of a recipe.

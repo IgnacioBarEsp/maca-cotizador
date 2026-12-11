@@ -12,6 +12,7 @@ import {
   SPECIAL_DATES_KEY,
   SPECIAL_DATES_OFF_KEY,
   sortUpcomingSpecialDates,
+  undoableSpecialDates,
   withDateOff,
   withoutSpecialDate,
   withSpecialDate,
@@ -309,6 +310,46 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
   it('«Deshacer» tampoco pasa de 30 propias', () => {
     const thirty = { ...DEFAULT_SPECIAL_DATES_STATE, dates: Array.from({ length: 30 }, (_, index) => ({ ...own, id: `propia-${index}` })) };
     expect(withSpecialDateBack(thirty, { ...own, id: 'otra' }).dates).toHaveLength(30);
+  });
+
+  it('con 30 propias, la versión anterior no apaga las de México al guardar (r2-4)', async () => {
+    const thirty = Array.from({ length: 30 }, (_, index) => ({ ...own, id: `propia-${index}` }));
+    const phone = memory();
+    const store = createSpecialDatesStore(phone);
+    await store.save((state) => ({ ...state, enabled: true, dates: [...state.dates, ...thirty] }));
+    const mexOn = (state: { dates: readonly { id: string; off?: boolean }[] }) =>
+      DEFAULT_SPECIAL_DATES.filter(({ id }) => find(state, id) && !find(state, id)!.off).length;
+    expect(mexOn(store.getSnapshot())).toBe(7);
+    // The version before P-07 reads only the first 30 dates and writes back what it read.
+    const old = phone.saved(SPECIAL_DATES_KEY);
+    await phone.write(SPECIAL_DATES_KEY, JSON.stringify({ enabled: old.enabled, dates: old.dates.slice(0, 30) }));
+    const back = createSpecialDatesStore(phone);
+    await back.load();
+    expect(back.getSnapshot().dates.filter(({ id }) => id.startsWith('propia-'))).toHaveLength(30);
+    expect(mexOn(back.getSnapshot())).toBe(7);
+  });
+
+  it('una de México que la versión anterior sí veía y quitó sigue apagada', async () => {
+    const phone = memory();
+    const store = createSpecialDatesStore(phone);
+    await store.save((state) => ({ ...withSpecialDate(state, own), enabled: true }));
+    const old = phone.saved(SPECIAL_DATES_KEY);
+    await phone.write(SPECIAL_DATES_KEY, JSON.stringify({ ...old, dates: old.dates.filter(({ id }: { id: string }) => id !== 'navidad') }));
+    const back = createSpecialDatesStore(phone);
+    await back.load();
+    expect(find(back.getSnapshot(), 'navidad')?.off).toBe(true);
+  });
+
+  it('«Deshacer» solo se ofrece mientras hay lugar para la fecha (r2-3)', () => {
+    const own29 = { ...DEFAULT_SPECIAL_DATES_STATE, dates: Array.from({ length: 29 }, (_, index) => ({ ...own, id: `propia-${index}` })) };
+    const a = { ...own, id: 'quitada-a' };
+    const b = { ...own, id: 'quitada-b' };
+    expect(undoableSpecialDates(own29, [a, b]).map(({ id }) => id)).toEqual(['quitada-a', 'quitada-b']);
+    // «Deshacer» on the first fills the list: the second has no room, so it is not offered at all.
+    const full = withSpecialDateBack(own29, a);
+    expect(full.dates).toHaveLength(30);
+    expect(undoableSpecialDates(full, [a, b])).toEqual([]);
+    expect(undoableSpecialDates(own29, [{ ...own, id: 'propia-0' }])).toEqual([]);
   });
 
   it('con la clave de avisos dañada, lo que apagó sigue apagado', async () => {

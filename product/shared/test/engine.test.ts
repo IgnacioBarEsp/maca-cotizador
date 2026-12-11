@@ -203,6 +203,20 @@ describe('quitar un cambio rechazado (#256)', () => {
     expect(await store.getRecord('model', 'ramo-luna')).toMatchObject({ deleted: true });
   });
 
+  it('nunca borra los precios y las reglas: quitar su aviso solo quita el aviso (r2-5)', async () => {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    await engine.create('setting', 'global', { pricingMode: 'factor' } as never);
+    const [entry] = await store.listPending();
+    await store.applyPushResults({ records: [], removeOpIds: [], failed: [failed(entry!)], conflicts: [] });
+    const traces = { records: await store.listRecords(), pending: [], failed: await store.listFailed(), conflicts: [] };
+    expect(discardErases(traces.failed, traces.records[0]!, traces)).toBe(false);
+    expect(erasingNotices(traces).size).toBe(0);
+    await engine.discardFailed(entry!.op.opId, true);
+    expect(await store.listFailed()).toEqual([]);
+    expect(await store.getRecord('setting', 'global')).toMatchObject({ deleted: false });
+  });
+
   it('nunca borra una clienta o un ramo que una cotización o un pedido todavía nombra', async () => {
     const rest = { pending: [], conflicts: [] };
     for (const [entity, user, fields] of [

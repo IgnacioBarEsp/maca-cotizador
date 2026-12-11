@@ -24,6 +24,12 @@ export const SPECIAL_DATES_KEY = 'maca-special-dates-v1';
  * is not in the list, so it sends nothing, and it is still here when the new version opens again.
  */
 export const SPECIAL_DATES_OFF_KEY = 'maca-special-dates-off-v1';
+/**
+ * The Mexican dates that send a reminder and were written past the 30th place of the first key. A version before P-07
+ * reads only 30 and writes back what it read, so they leave that key without her touching them; this one brings them back
+ * on (r2-4). Whatever clears the phone's dates (#222) clears this key too.
+ */
+export const SPECIAL_DATES_OVERFLOW_KEY = 'maca-special-dates-overflow-v1';
 export const MAX_SPECIAL_DATES = 30;
 
 const MONTHS_ES = [
@@ -127,6 +133,12 @@ export function withoutSpecialDate(state: SpecialDatesState, id: string): Specia
   return mexicanDate(id) ? state : { ...state, dates: state.dates.filter((entry) => entry.id !== id) };
 }
 
+/** The dates she removed in this visit that can still come back: none once the list is full again (r2-3). */
+export function undoableSpecialDates(state: SpecialDatesState, removed: readonly SpecialDate[]): SpecialDate[] {
+  if (!canAddSpecialDate(state)) return [];
+  return removed.filter(({ id }) => !state.dates.some((entry) => entry.id === id));
+}
+
 /** «Deshacer»: the same date comes back, with its day and its switch as they were, while there is room for it. */
 export function withSpecialDateBack(state: SpecialDatesState, date: SpecialDate): SpecialDatesState {
   return state.dates.some((entry) => entry.id === date.id) || !canAddSpecialDate(state) ? state : { ...state, dates: [...state.dates, date] };
@@ -167,12 +179,16 @@ function sanitizeDates(raw: readonly unknown[]): SpecialDate[] {
 /**
  * Joins both keys. A date that sends a reminder wins over its copy in the other key, so a write cut in the middle never
  * loses a date. A Mexican date in neither was removed by a version before P-07: it comes back turned off, so the florist
- * can turn it on again and gets no reminder she had taken away. If the key of the reminders is damaged, what she turned off
- * stays off.
+ * can turn it on again and gets no reminder she had taken away, unless it was past the 30th place, where that version never
+ * saw it: then it stays on. If the key of the reminders is damaged, what she turned off stays off.
  */
-function joinDates(active: unknown, off: unknown): SpecialDate[] {
+function joinDates(active: unknown, off: unknown, overflow: unknown = []): SpecialDate[] {
   const turnedOff = sanitizeDates(Array.isArray(off) ? off : []);
-  const on = Array.isArray(active) ? sanitizeDates(active) : DEFAULT_SPECIAL_DATES.filter(({ id }) => !turnedOff.some((entry) => entry.id === id));
+  const past = new Set(Array.isArray(overflow) ? overflow.filter((id): id is string => typeof id === 'string') : []);
+  const unseen = (entries: SpecialDate[]) => DEFAULT_SPECIAL_DATES.filter(({ id }) => past.has(id)
+    && !entries.some((entry) => entry.id === id) && !turnedOff.some((entry) => entry.id === id));
+  const read = Array.isArray(active) ? sanitizeDates(active) : null;
+  const on = read ? [...read, ...unseen(read)] : DEFAULT_SPECIAL_DATES.filter(({ id }) => !turnedOff.some((entry) => entry.id === id));
   const known = new Set(on.map(({ id }) => id));
   const rest = sanitizeDates([...turnedOff, ...DEFAULT_SPECIAL_DATES]).filter(({ id }) => !known.has(id));
   return [...on, ...rest.map((entry) => ({ ...entry, off: true }))];
@@ -196,6 +212,7 @@ export function createSpecialDatesStore(storage: {
 }) {
   let snapshot = DEFAULT_SPECIAL_DATES_STATE;
   let offSaved: string | null = null;
+  let overflowSaved: string | null = null;
   let loading: Promise<boolean> | undefined;
   let loaded = false;
   let writes: Promise<unknown> = Promise.resolve();
@@ -209,11 +226,13 @@ export function createSpecialDatesStore(storage: {
   function load(): Promise<boolean> {
     if (loaded) return Promise.resolve(true);
     loading ??= (async () => {
-      const [raw, rawOff] = [await storage.read(SPECIAL_DATES_KEY), await storage.read(SPECIAL_DATES_OFF_KEY)];
+      const [raw, rawOff, rawOverflow] = [await storage.read(SPECIAL_DATES_KEY), await storage.read(SPECIAL_DATES_OFF_KEY),
+        await storage.read(SPECIAL_DATES_OVERFLOW_KEY)];
       const parsed = parseSaved(raw) as Partial<SpecialDatesState> | null;
       loaded = true;
       offSaved = rawOff;
-      publish({ enabled: parsed?.enabled === true, dates: joinDates(parsed?.dates, parseSaved(rawOff)) });
+      overflowSaved = rawOverflow;
+      publish({ enabled: parsed?.enabled === true, dates: joinDates(parsed?.dates, parseSaved(rawOff), parseSaved(rawOverflow)) });
       return true;
     })().catch(() => false).finally(() => { loading = undefined; });
     return loading;
@@ -233,8 +252,14 @@ export function createSpecialDatesStore(storage: {
         offSaved = off;
       }
       // Her own dates go first: a version before P-07 reads only the first 30, and a Mexican one always comes back.
-      const ordered = [...on.filter(({ id }) => !mexicanDate(id)), ...on.filter(({ id }) => mexicanDate(id))];
-      await storage.write(SPECIAL_DATES_KEY, JSON.stringify({ enabled: Boolean(next.enabled), dates: saved(sanitizeDates(ordered)) }));
+      const ordered = saved(sanitizeDates([...on.filter(({ id }) => !mexicanDate(id)), ...on.filter(({ id }) => mexicanDate(id))]));
+      // What that version will not read is noted before it is written, so a cut write never turns a Mexican date off.
+      const overflow = JSON.stringify(ordered.slice(MAX_SPECIAL_DATES).map(({ id }) => id).filter((id) => mexicanDate(id)));
+      if (overflow !== (overflowSaved ?? '[]')) {
+        await storage.write(SPECIAL_DATES_OVERFLOW_KEY, overflow);
+        overflowSaved = overflow;
+      }
+      await storage.write(SPECIAL_DATES_KEY, JSON.stringify({ enabled: Boolean(next.enabled), dates: ordered }));
       publish({ enabled: Boolean(next.enabled), dates: joinDates(on, next.dates.filter((entry) => entry.off)) });
       // Both writes are done, so the copy of a date that came back on is no longer needed. If this one fails, the next
       // save takes it away.

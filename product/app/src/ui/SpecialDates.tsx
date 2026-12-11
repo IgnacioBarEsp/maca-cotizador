@@ -5,7 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SessionApi } from '../shell/useSession';
-import { canAddSpecialDate, formatSpecialDate, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, type SpecialDate } from '../specialDates/dates';
+import { canAddSpecialDate, formatSpecialDate, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, undoableSpecialDates, withSpecialDateBack, type SpecialDate } from '../specialDates/dates';
 import { specialDatesDatum } from '../specialDates/notifications';
 import { Icon } from './art';
 import { ChevronRow, Notice, scalableSize, Tap, Toggle } from './kit';
@@ -29,7 +29,8 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
   useEffect(() => { if (!active) setRemoved([]); }, [active]);
 
   const enabled = supported && state.enabled;
-  const gone = removed.filter(({ id }) => !state.dates.some((entry) => entry.id === id));
+  // With the list full again no «Deshacer» is offered: it would go away without bringing the date back (r2-3).
+  const gone = undoableSpecialDates(state, removed);
   const rows = sortUpcomingSpecialDates([...state.dates, ...gone], new Date());
   const shown = expanded ? rows : rows.slice(0, SHOWN);
 
@@ -63,7 +64,9 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
 
   async function bringBack(entry: SpecialDate) {
     if (!await write(() => api.bringBackSpecialDate(entry))) return;
-    setRemoved((entries) => entries.filter(({ id }) => id !== entry.id));
+    // The date that fills the list leaves no room for the others she took away.
+    const full = !canAddSpecialDate(withSpecialDateBack(state, entry));
+    setRemoved((entries) => full ? [] : entries.filter(({ id }) => id !== entry.id));
     focus(entry.id);
   }
 

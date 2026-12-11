@@ -55,12 +55,8 @@ export function failedNoticeAction(entries: readonly FailedOp[], erased: Fields 
     const value = fields?.[op.entity === 'quote' ? 'title' : 'name'];
     return typeof value === 'string' && value.trim() ? value.trim() : '';
   };
-  // Prices and quote rules are one record that always exists: without it, MACA uses the ones it came with.
-  if (erased && op.entity === 'setting') {
-    return { label: 'Volver a precios y reglas iniciales', datum: 'Estos solo están en este teléfono.',
-      text: 'Al salir de aquí vuelven los precios y las reglas iniciales.', spoken: 'conservar estos precios y reglas' };
-  }
-  if (erased) {
+  // Prices and quote rules are never erased (`discardErases`): their notice only goes, as «Quitar aviso» (r2-5).
+  if (erased && op.entity !== 'setting') {
     const title = name(erased);
     const what = !title ? nameless[op.entity] ?? 'este cambio' : op.entity === 'quote' ? `la cotización ${title}` : title;
     return { label: `Borrar ${what}`, datum: 'Solo está en este teléfono.', text: `${capital(what)} se borra al salir de aquí.`, spoken: `conservar ${what}` };
