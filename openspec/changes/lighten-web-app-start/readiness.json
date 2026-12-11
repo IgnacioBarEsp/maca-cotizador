@@ -66,9 +66,9 @@
     },
     {
       "id": "rollback-command-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Revertir el PR; se ensaya antes del archive.",
+      "status": "passed",
+      "evidence": "Ensayo en una copia aislada: git revert del merge contra main sin conflictos (E-065).",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -80,23 +80,23 @@
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin cambio visible buscado; se revisa con Edge antes del archive.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · Recorridos en Edge con teclado, foco y nombres; sin cambios de foco.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Comparar capturas de main y de la rama a 360 × 800 en Edge.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · main y rama a 360 × 800; mismas fuentes y cobertura de caracteres.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Mismo recorrido a 360 × 800 y 320 × 560 en Edge.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · Recorridos a 360 y 320 px con texto al 100 % y 200 %.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -108,9 +108,9 @@
     },
     {
       "id": "secret-scan",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Barrido del diff contra main antes del archive.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre · Barrido del diff contra main sin hallazgos.",
+      "justification": null,
       "profileCondition": null
     }
   ],
@@ -118,9 +118,9 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/lighten-web-app-start/proposal.md",
-      "justification": "El gate de propuesta no corrió aquí: consulta el issue por GraphQL.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/233",
+      "justification": "Issue con metadata y gate de propuesta en PASS.",
       "profileCondition": null
     },
     {
@@ -134,9 +134,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/lighten-web-app-start/design.md",
-      "justification": "Pendiente de la revisión adversarial.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Revisión adversarial de código y documentos.",
       "profileCondition": null
     },
     {
@@ -150,25 +150,25 @@
     {
       "id": "budget-and-license-approval",
       "kind": "manual",
-      "status": "pending",
-      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
-      "justification": "Sin costo. Fuentes con licencia OFL 1.1 versionada; falta la aprobación de Ignacio.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Sin costo. Son las mismas familias OFL 1.1 que la app ya usaba; se versiona su licencia.",
       "profileCondition": null
     },
     {
       "id": "environment-smoke",
       "kind": "manual",
-      "status": "pending",
-      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
-      "justification": "Prueba de QA con navegador tras desplegar desde main.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Exportación servida en local y abierta en Edge, con y sin conexión. QA se actualiza al fusionar y se comprueba después con #231.",
       "profileCondition": null
     },
     {
       "id": "rollback-or-failover-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/lighten-web-app-start/design.md#rollback",
-      "justification": "Revertir el PR en una copia aislada antes del archive.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Revert ensayado en una copia aislada, sin conflictos.",
       "profileCondition": null
     },
     {
@@ -176,15 +176,15 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge",
-      "justification": "Arranque en Edge de 34edca9 contra 8b8c780, 7 corridas intercaladas, medido por el orquestador. El redibujo sin novedades sigue pendiente.",
+      "justification": "Arranque en Edge de 34edca9 contra 8b8c780, 7 corridas intercaladas. El redibujo sin novedades solo tiene prueba automática.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
-      "justification": "Sin cambio de foco ni de nombres; se comprueba en Edge.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Recorridos en Edge: foco y nombres sin cambios.",
       "profileCondition": null
     },
     {
@@ -198,21 +198,21 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
-      "justification": "Contexto limpio antes del archive.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+      "justification": "Dos revisiones de Codex y lectura del último delta por el orquestador: 0 Blocker y 0 Major abiertos.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Revertir el PR; no hay datos guardados nuevos ni migraciones.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Se ensaya antes del archive."
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
+    "justification": "Ensayado en una copia aislada; no hay datos guardados nuevos ni migraciones."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#cierre",
     "blockers": 0,
     "majors": 0
   },

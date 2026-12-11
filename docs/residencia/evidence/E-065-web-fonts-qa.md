@@ -50,9 +50,38 @@ Medido por el orquestador el 11 de diciembre de 2026, con `main` en `34edca9` co
 | Segunda visita, app lista | 1,005 ms [972–1,038] | 686 ms [386–691] | −31.7 % |
 | Bytes de la primera visita | 683 KB | 512 KB | −25.0 % |
 | Fuentes sin conexión | Error | Cargadas | |
-| Redibujo de la agenda en un sondeo sin novedades | PENDIENTE: no se midió | PENDIENTE | |
+| Redibujo de la agenda en un sondeo sin novedades | SKIP: no se midió | SKIP | |
 
 El redibujo sin novedades solo tiene la prueba automática de `useSession` montado (0 redibujos y 0 relecturas); no hay cifra en navegador y no cuenta como PASS.
+
+## Cierre
+
+Comprobado por el orquestador el 11 de diciembre de 2026 sobre `b3e86bd` con `main` fusionado en `465f043`.
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` y `npm test` | PASS: 65 archivos y 755 pruebas; 15 de `node --test` |
+| Recorridos de la app en Edge, a 360 y 320 px, con texto al 100 % y 200 % | PASS: 19 de 19. El de pagos por revisar falló primero porque su simulador no traía la nueva hora de sincronización; se completó con el almacén real y pasó |
+| Caracteres de la interfaz en las fuentes ligeras | PASS: todo lo que tenían las TTF está en las seis WOFF2 |
+| `main` y la rama abiertas sin conexión a 360 × 800 | PASS: la rama conserva las letras de MACA; `main` cae a la letra del sistema |
+| Reversión ensayada en una copia aislada | PASS: sin conflictos y sin diferencias contra `main` |
+| Barrido de secretos en el diff | PASS: 0 hallazgos |
+| Prueba de punta a punta sobre QA | SKIP: se corre en #231 al fusionar |
+
+**Revisión adversarial.** Codex revisó la rama dos veces. La primera encontró 3 Major y 1 Minor; la segunda, sobre `9f9e32b`, 1 Major (una prueba inestable por un temporizador que seguía vivo), 2 Minor y 1 Question. `b3e86bd` los corrige y el orquestador leyó ese delta: 0 Blocker y 0 Major abiertos.
+
+**Límite.** Si el teléfono atrasa el reloj después de mostrar un recordatorio, Android podría mostrarlo otra vez. Solo se puede comprobar en el teléfono y queda para el lote del S21 (#254).
+
+## Revisión visual
+
+| Comprobación | Resultado | Detalle |
+|---|---|---|
+| Revisión visual | PASS en Edge | El orquestador comparó la bienvenida de `main` y de la rama a 360 × 800, con datos ficticios. Las letras, los pesos y las tildes son los mismos; sin conexión, `main` cae a la letra del sistema y la rama no. |
+| Elegido por delegación | Sin variante nueva | No cambia ningún diseño: mismas familias, tamaños y textos. |
+| Huecos, patrones y familia | PASS | Sin cambios: los 19 recorridos miden lo mismo que antes. |
+| Símbolos | PASS | Las seis WOFF2 tienen todos los caracteres de la interfaz que tenían las TTF, incluidos «·», «‹», «›», «½» y «−». |
+| Ancho de 320 px y texto al 200 % | PASS | Recorridos en Edge. |
+| Lector de pantalla y Galaxy S21 | SKIP | La app de Android conserva sus fuentes; lo demás va en el lote del S21 (#254). |
 
 ## Pendiente
 

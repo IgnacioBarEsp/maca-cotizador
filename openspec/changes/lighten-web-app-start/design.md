@@ -37,9 +37,9 @@ Bajar bytes y trabajo al abrir la app web sin cambiar lo que se ve. Quedan fuera
 | `wrangler deploy --dry-run -c wrangler.app.jsonc` | PASS |
 | Pruebas de `useSession` montado | PASS 8 de 8; cada una, salvo la del sondeo sin novedades, falla si se quita su corrección |
 | Arranque en Edge, `34edca9` contra `8b8c780` (CPU 4×, 1.6 Mbps, 7 corridas) | PASS: app lista en 3,580 ms contra 5,143 ms, primera visita de 512 KB contra 683 KB y fuentes cargadas sin conexión; ver [E-065](../../../docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge) |
-| Redibujo en un sondeo sin novedades, en Edge | PENDIENTE: no se midió; solo la prueba de `useSession` montado |
-| Prueba de QA con navegador y sin conexión | PENDIENTE: requiere Edge y QA desplegado desde `main` |
-| Gate de propuesta | SKIP: `project-os readiness-check` consulta el issue por GraphQL, que esta sesión no puede usar |
+| Redibujo en un sondeo sin novedades, en Edge | SKIP: no se midió; solo la prueba de `useSession` montado |
+| Prueba de QA con navegador y sin conexión | SKIP: se corre en #231, después de fusionar, porque QA se despliega desde `main` |
+| Gate de propuesta | PASS con `gh` autenticado |
 
 ## Rollback
 
