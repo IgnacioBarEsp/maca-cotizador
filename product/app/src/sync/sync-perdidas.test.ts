@@ -8,7 +8,7 @@ import type { FailedOp } from '../../../shared/src/protocol/store';
 import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/types';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
-import { failedChangeNotice } from '../ui/deviceNotices';
+import { failedChangeNotice, readRecovered, recoveredNotice } from '../ui/deviceNotices';
 
 const orderFields = {
   quoteId: 'quote', folio: 'D1-0007', origin: 'propio', description: 'Ramo de prueba',
@@ -64,5 +64,17 @@ describe('pérdidas al sincronizar en la app (deben fallar hasta corregir)', () 
     };
     walk(root);
     expect(files.filter((path) => readFileSync(path, 'utf8').includes('META.recovered'))).not.toEqual([]);
+  });
+
+  it('M3: cada pedido y pago recuperado tiene una línea que la florista puede reconocer', () => {
+    const recovered = readRecovered(JSON.stringify([
+      { entity: 'order', id: 'o5', deleted: false, fields: orderFields },
+      { entity: 'payment', id: 'pay-5', deleted: false, fields: { amountCents: 125050, effectiveDate: '2026-12-11' } },
+      { entity: 'order', id: 'o6', deleted: true, fields: {} },
+    ]));
+    expect(recovered.map(recoveredNotice)).toEqual([
+      'Pedido D1-0007, «Ramo de prueba», entrega 2026-12-12', 'Pago de $1,250.50 del 2026-12-11', null,
+    ]);
+    expect(readRecovered('no es json')).toEqual([]);
   });
 });

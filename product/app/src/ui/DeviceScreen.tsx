@@ -6,7 +6,7 @@ import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
-import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
+import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction, recoveredNotice } from './deviceNotices';
 import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
@@ -31,6 +31,10 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const needsLink = !linked || api.report?.state === 'needs_password';
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
+  const recovered = api.recovered.flatMap((entry) => {
+    const line = recoveredNotice(entry);
+    return line ? [{ key: `${entry.entity}:${entry.id}`, line }] : [];
+  });
 
   const dataScope = api.session?.dataScope;
   const inOrders = (entry: (typeof api.failed)[number]) => !!rejectedOrderCapture(entry) || paymentsToReview.has(entry.op.opId);
@@ -127,6 +131,15 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                 </View>
               );
             })}
+          </View>
+        )}
+
+        {/* sync-perdidas M3: what a restore of the account took away stays visible until it is captured again. */}
+        {recovered.length > 0 && (
+          <View style={styles.section}>
+            <Heading>Por volver a capturar</Heading>
+            <Body muted>Tu cuenta se restauró a un punto anterior y esto ya no está en ella. Sigue guardado en este teléfono: vuelve a capturarlo si sigue vigente.</Body>
+            {recovered.map(({ key, line }) => <Body key={key}>{line}</Body>)}
           </View>
         )}
 

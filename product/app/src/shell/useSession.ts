@@ -13,6 +13,7 @@ import { readCatalog, type CatalogDeps } from '../catalog/repository';
 import { readOrders, STORE_SALE_META } from '../order/repository';
 import { createReminderController, planReminders, type ReminderStatus } from '../order/notifications';
 import { readQuotes } from '../quote/repository';
+import { readRecovered } from '../ui/deviceNotices';
 import { lockSupported, unlock } from '../platform/lock';
 import { orderNotificationPlatform, specialDateNotificationPlatform } from '../platform/notifications';
 import { phonePreferences } from '../platform/preferences';
@@ -86,14 +87,16 @@ async function startSession(store: RecordStore, dataScope = Crypto.randomUUID())
 
 async function readSessionSnapshot(session: Session) {
   const { store, engine } = session;
-  const [records, rejectedPhotoKeys, lastPullAt, ordersEnabled, outbox, photos, failed, conflicts, storeSales] = await Promise.all([
+  const [records, rejectedPhotoKeys, lastPullAt, ordersEnabled, outbox, photos, failed, conflicts, storeSales, recovered] = await Promise.all([
     store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
+    store.getMeta(META.recovered),
   ]);
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
     rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
     erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
+    recovered: readRecovered(recovered),
   };
 }
 
@@ -664,6 +667,8 @@ export function useSession() {
     conflicts: snapshot?.conflicts ?? [],
     /** The rejected changes whose record goes when all its notices do, because it never reached the account, with its fields. */
     erasingFailed: snapshot?.erasingFailed ?? NOTHING_ERASED,
+    /** What a restore of the account took away and the florist has to capture again (D-019, sync-perdidas M3). */
+    recovered: snapshot?.recovered ?? [],
     report,
     web,
     message,
