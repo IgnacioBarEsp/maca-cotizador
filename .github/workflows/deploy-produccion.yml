@@ -1,15 +1,18 @@
 name: Desplegar producción
 
-# Producción de MACA (#65). Solo se inicia a mano, desde main o una etiqueta v*, en el entorno «produccion».
-# A diferencia de QA, la configuración faltante es un ERROR, nunca un SKIP: un despliegue verde sin
-# BACKUP_PUBLIC_JWK deja a producción sin respaldos (guía de producción, sección 0).
+# Producción de MACA (#65). Solo se inicia a mano, solo desde main, después de que las pruebas de producto
+# pasan en ese mismo commit, y en el entorno «produccion». A diferencia de QA, la configuración faltante es un
+# ERROR, nunca un SKIP: un despliegue verde sin BACKUP_PUBLIC_JWK deja a producción sin respaldos.
 #
-# Configuración del entorno «produccion» (solo nombres; los valores viven en GitHub y en el gestor de MACA):
-#   secretos: PROD_CLOUDFLARE_API_TOKEN, PROD_CLOUDFLARE_ACCOUNT_ID, PROD_WORKER_NAME, PROD_D1_DATABASE_NAME,
-#             PROD_D1_DATABASE_ID, PROD_KV_NAMESPACE_ID, PROD_FIREBASE_PROJECT_ID,
-#             PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL
-#   variable: PROD_BACKUP_PUBLIC_JWK (llave pública de MACA, sin la parte privada; no es secreta)
+# Secretos del entorno «produccion» (solo nombres; los valores viven en GitHub y en el gestor de MACA):
+#   PROD_CLOUDFLARE_API_TOKEN, PROD_CLOUDFLARE_ACCOUNT_ID, PROD_WORKER_NAME, PROD_D1_DATABASE_NAME,
+#   PROD_D1_DATABASE_ID, PROD_KV_NAMESPACE_ID, PROD_FIREBASE_PROJECT_ID, PROD_BACKUP_PUBLIC_JWK,
+#   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL
+# La llave pública de respaldo también es secreto: las variables se imprimen en el registro, y una llave
+# privada pegada por error se vería antes de que el validador la rechace. Antes de subirla:
+#   node scripts/produccion.mjs verificar-llave --archivo <llave-publica.jwk>
 # Los nombres llevan PROD_ a propósito: si faltara uno en el entorno, GitHub no cae en el valor de QA del repositorio.
+# Variable de repositorio PRODUCCION_ACTIVA = true: enciende «Vigilar respaldo de producción».
 
 on:
   workflow_dispatch:
@@ -32,17 +35,76 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: Pruebas de producto del commit a desplegar
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/product.yml
+
+  qa-huellas:
+    name: Huellas de QA para no publicar producción encima
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Lee los valores de QA solo para sacar su SHA-256; producción nunca ve los valores.
+    environment: qa
+    outputs:
+      account: ${{ steps.hash.outputs.account }}
+      worker: ${{ steps.hash.outputs.worker }}
+      d1_name: ${{ steps.hash.outputs.d1_name }}
+      d1_id: ${{ steps.hash.outputs.d1_id }}
+      kv: ${{ steps.hash.outputs.kv }}
+      url: ${{ steps.hash.outputs.url }}
+    steps:
+      - id: hash
+        shell: bash
+        env:
+          QA_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QA_WORKER_NAME: ${{ secrets.QA_WORKER_NAME }}
+          QA_D1_DATABASE_NAME: ${{ secrets.QA_D1_DATABASE_NAME }}
+          QA_D1_DATABASE_ID: ${{ secrets.QA_D1_DATABASE_ID }}
+          QA_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
+          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+        run: |
+          set -euo pipefail
+          trim() { local value=$1; value=${value#"${value%%[![:space:]]*}"}; printf '%s' "${value%"${value##*[![:space:]]}"}"; }
+          digest() {
+            local value
+            value=$(trim "$2")
+            if [[ -z "$value" ]]; then
+              echo "::warning::QA no tiene $3; no se puede comparar con producción."
+              echo "$1=" >> "$GITHUB_OUTPUT"
+              return
+            fi
+            echo "$1=$(printf '%s' "$value" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          }
+          digest account "$QA_CLOUDFLARE_ACCOUNT_ID" CLOUDFLARE_ACCOUNT_ID
+          digest worker "$QA_WORKER_NAME" QA_WORKER_NAME
+          digest d1_name "$QA_D1_DATABASE_NAME" QA_D1_DATABASE_NAME
+          digest d1_id "$QA_D1_DATABASE_ID" QA_D1_DATABASE_ID
+          digest kv "$QA_KV_NAMESPACE_ID" QA_KV_NAMESPACE_ID
+          url=$(trim "$QA_EXPO_PUBLIC_API_URL")
+          digest url "${url%/}" EXPO_PUBLIC_API_URL
+
   deploy:
     name: Publicar Worker y web de producción
-    if: inputs.confirmar == 'produccion' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [ci, qa-huellas]
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: produccion
+    defaults:
+      run:
+        shell: bash
     env:
       CI: 'true'
       WRANGLER_SEND_METRICS: 'false'
       EXPO_NO_TELEMETRY: '1'
     steps:
+      - name: Avisar si la vigilancia del respaldo está apagada
+        if: vars.PRODUCCION_ACTIVA != 'true'
+        run: |
+          echo "::warning::La variable de repositorio PRODUCCION_ACTIVA no es true: nadie revisará cada día el respaldo de producción. Créala al terminar el primer despliegue (guía 07)."
+          echo "AVISO: PRODUCCION_ACTIVA no es true; la vigilancia diaria del respaldo está apagada." >> "$GITHUB_STEP_SUMMARY"
       - name: Comprobar credenciales (error si faltan)
         env:
           PROD_CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN }}
@@ -69,9 +131,10 @@ jobs:
             product/server/package-lock.json
       - name: Instalar dependencias fijadas
         run: |
+          set -euo pipefail
           npm --prefix product/app ci
           npm --prefix product/server ci
-      - name: Validar configuración y llave pública de respaldo (error si falta o trae la parte privada)
+      - name: Validar configuración y llave pública de respaldo (error si falta, trae otros campos o repite QA)
         working-directory: product/server
         env:
           PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
@@ -80,15 +143,20 @@ jobs:
           PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
           PROD_KV_NAMESPACE_ID: ${{ secrets.PROD_KV_NAMESPACE_ID }}
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
-          PROD_BACKUP_PUBLIC_JWK: ${{ vars.PROD_BACKUP_PUBLIC_JWK }}
+          PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
-          # El origen de QA del repositorio, solo para negarse a publicar producción sobre él.
-          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
+          QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
+          QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
+          QA_SHA256_D1_DATABASE_ID: ${{ needs.qa-huellas.outputs.d1_id }}
+          QA_SHA256_KV_NAMESPACE_ID: ${{ needs.qa-huellas.outputs.kv }}
+          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.url }}
         run: |
+          set -euo pipefail
           umask 077
           # Solo comprueba; el archivo se vuelve a armar en el paso de publicación y se borra al terminar.
+          trap 'rm -f -- "$RUNNER_TEMP/validacion.jsonc"' EXIT
           node scripts/produccion.mjs configurar --salida "$RUNNER_TEMP/validacion.jsonc" | tee -a "$GITHUB_STEP_SUMMARY"
-          rm -f -- "$RUNNER_TEMP/validacion.jsonc"
       - name: Exportar web para producción
         working-directory: product/app
         env:
@@ -106,92 +174,82 @@ jobs:
           PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
           PROD_KV_NAMESPACE_ID: ${{ secrets.PROD_KV_NAMESPACE_ID }}
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
-          PROD_BACKUP_PUBLIC_JWK: ${{ vars.PROD_BACKUP_PUBLIC_JWK }}
+          PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
-          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           FIRST_DEPLOY: ${{ inputs.primer_despliegue }}
-        shell: bash
         run: |
+          set -uo pipefail
           umask 077
           temporary=$(mktemp -d)
           config=wrangler.deploy.jsonc
           trap 'rm -f -- "$config"; rm -rf -- "$temporary"' EXIT
-          node scripts/produccion.mjs configurar --salida "$config" >/dev/null
-
+          node scripts/produccion.mjs configurar --salida "$config" >/dev/null || exit 1
+          produccion() { node scripts/produccion.mjs "$@" --config "$config"; }
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
+
           if ! wrangler deploy --dry-run >"$temporary/dry-run" 2>&1; then
             echo "::error::Wrangler no pudo empaquetar el Worker y la web."
             exit 1
           fi
+          # Solo el error exacto de Worker inexistente cuenta como «nuevo»; cualquier otro error se detiene aquí.
+          if ! decision=$(produccion version-anterior); then
+            echo "::error::$decision"
+            exit 1
+          fi
           previous=''
-          if wrangler deployments list --json >"$temporary/versions" 2>"$temporary/list-errors"; then
-            previous=$(node --input-type=module - "$temporary/versions" <<'NODE'
-          import { readFileSync } from 'node:fs';
-          const deployments = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-          const active = deployments.sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on))[0]?.versions;
-          if (active?.length !== 1 || active[0].percentage !== 100 || !/^[0-9a-f-]{36}$/i.test(active[0].version_id)) process.exit(1);
-          process.stdout.write(active[0].version_id);
-          NODE
-            ) || previous=''
+          if [[ "$decision" == anterior=* ]]; then previous=${decision#anterior=}; fi
+          if [[ "$FIRST_DEPLOY" == 'true' && -n "$previous" ]]; then
+            echo "::error::Se marcó primer despliegue, pero el Worker ya tiene una versión activa. Vuelve a correr sin esa casilla. No se migró nada."
+            exit 1
           fi
-          if [[ "$FIRST_DEPLOY" == 'true' ]]; then
-            if [[ -n "$previous" ]]; then
-              echo "::error::Se marcó primer despliegue, pero el Worker ya tiene una versión activa. Vuelve a correr sin esa casilla."
-              exit 1
-            fi
+          if [[ "$FIRST_DEPLOY" != 'true' && -z "$previous" ]]; then
+            echo "::error::Cloudflare dice que el Worker no existe. Si es el primer despliegue, marca esa casilla. No se migró nada."
+            exit 1
+          fi
+          if [[ -z "$previous" ]]; then
             echo "::warning::Primer despliegue: no hay versión anterior; si falla, no hay rollback automático."
-          elif [[ -z "$previous" ]]; then
-            echo "::error::Producción debe tener una única versión activa para permitir rollback. Si el Worker es nuevo, marca primer despliegue. No se aplicaron migraciones."
-            exit 1
           fi
-          if ! wrangler d1 migrations list DB --remote >"$temporary/migrations" 2>&1; then
-            echo "::error::No se pudieron listar las migraciones remotas pendientes. No se aplicó ninguna migración."
+
+          if ! produccion revisar-migraciones | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::La revisión de migraciones pendientes no pasó. No se aplicó ninguna migración."
             exit 1
-          fi
-          if grep -q 'Migrations to be applied:' "$temporary/migrations"; then
-            pending=$(sed -n '/Migrations to be applied:/,$p' "$temporary/migrations" | grep -oE '[[:alnum:]_.-]+\.sql' || true)
-            if [[ -z "$pending" ]]; then
-              echo "::error::Wrangler indicó migraciones pendientes, pero no se pudieron identificar. No se aplicó ninguna migración."
-              exit 1
-            fi
-            while IFS= read -r migration; do
-              migration_file="migrations/$migration"
-              if [[ ! -f "$migration_file" ]]; then
-                echo "::error::No se encontró la migración pendiente $migration. No se aplicó ninguna migración."
-                exit 1
-              fi
-              if tr '\n\r\t' '   ' < "$migration_file" | grep -Eiq '(^|[^[:alnum:]_])(DROP[[:space:]]+(TABLE|COLUMN)|RENAME|ALTER[[:space:]]+TABLE[^;]*DROP)([^[:alnum:]_]|$)'; then
-                IFS= read -r first_line < "$migration_file" || true
-                if [[ ! "$first_line" =~ ^--[[:space:]]destructiva-aprobada:[[:space:]].+$ ]]; then
-                  echo "::error::La migración destructiva pendiente $migration requiere en su primera línea '-- destructiva-aprobada: <motivo>'. No se aplicó ninguna migración."
-                  exit 1
-                fi
-                echo "::warning::Migración destructiva aprobada explícitamente: $migration"
-              fi
-            done <<< "$pending"
           fi
           if ! wrangler d1 migrations apply DB --remote >"$temporary/migrate" 2>&1; then
             echo "::error::Fallaron las migraciones D1 de producción. El Worker no se publicó."
             exit 1
           fi
+
           origin=${PROD_EXPO_PUBLIC_API_URL%/}
+          bundle=$(grep -oE '/_expo/static/js/web/[^"]+\.js' ../app/dist/index.html | head -n 1)
+          if [[ -z "$bundle" ]]; then
+            echo "::error::La exportación web no tiene el paquete de JavaScript esperado. No se publicó."
+            exit 1
+          fi
           probe() {
             local path=$1 output=$2
-            [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$origin$path") == 200 ]]
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$origin$path") == 200 ]]
           }
-          if wrangler deploy >"$temporary/deploy" 2>&1; then
+          verified=false
+          if wrangler deploy >"$temporary/deploy" 2>&1 \
+            && produccion confirmar-version --registro "$temporary/deploy" | tee -a "$GITHUB_STEP_SUMMARY"; then
             for attempt in 1 2 3 4 5; do
+              # La página tiene que servir el paquete de esta exportación, no el de la versión anterior.
               if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
-                && probe / "$temporary/page" && grep -q 'id="root"' "$temporary/page"; then
-                echo "PASS producción. Worker y página verificados." >> "$GITHUB_STEP_SUMMARY"
-                # El estado refleja la última corrida del cron (09:00 UTC); tras un primer despliegue sale vacío.
-                if ! node scripts/produccion.mjs estado-respaldo --config "$config" >>"$GITHUB_STEP_SUMMARY"; then
-                  echo "::warning::El respaldo de producción necesita atención; revisa el resumen. Mañana lo vigila 'Vigilar respaldo de producción'."
-                fi
-                exit 0
+                && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && grep -qF "$bundle" "$temporary/page"; then
+                verified=true
+                break
               fi
               if [[ "$attempt" != 5 ]]; then sleep 4; fi
             done
+          fi
+          if [[ "$verified" == true ]]; then
+            echo "PASS producción. Versión nueva activa al 100 %, /health y página con el paquete nuevo." >> "$GITHUB_STEP_SUMMARY"
+            # El estado refleja la última corrida del cron (09:00 UTC); tras un primer despliegue no existe todavía.
+            if ! produccion estado-respaldo >>"$GITHUB_STEP_SUMMARY"; then
+              echo "::warning::El respaldo de producción necesita atención; revisa el resumen. «Vigilar respaldo de producción» lo revisa cada día."
+            fi
+            exit 0
           fi
           echo "::error::Falló la publicación o la verificación de producción."
           if [[ -z "$previous" ]]; then
