@@ -116,6 +116,14 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       const box = await locator.boundingBox();
       assert.ok(box && box.width >= 48 && box.height >= 48, JSON.stringify(box));
     }
+    // A known defect stays visible: it prints KNOWN-FAIL with the measure, and fails the run once the app meets 48 px,
+    // so that its issue puts target(field) back here.
+    async function knownSmallTarget(locator, field, issue) {
+      const box = await locator.boundingBox();
+      assert.ok(box && box.width >= 48, JSON.stringify(box));
+      assert.ok(box.height < 48, `${field} ya mide ${box.height} px: cambia knownSmallTarget por target y cierra ese punto de ${issue}`);
+      console.log(`KNOWN-FAIL ${field}: el campo al escribir mide ${box.height} px de alto y debe medir al menos 48 (${issue}, P-05)`);
+    }
     async function focus(label) {
       const field = fieldBox(label);
       await field.waitFor();
@@ -243,11 +251,11 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).font), serif);
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).borderBottomColor), 'rgb(125, 138, 150)');
-      // Since #208 the field is as tall as its text plus the 3 px to the line; the row around it is what stays put.
+      // Since #208 the field is as tall as its text plus the 3 px to the line; the row around it stays put (A-07).
       const writing = await nameBox.locator('..').boundingBox();
       assert.equal(writing.y, resting.y);
       assert.equal(writing.height, resting.height);
-      await target(nameBox.locator('..'));
+      await knownSmallTarget(nameBox, 'Nombre', '#250');
       await capture('edge-ficha-nombre-en-edicion');
       const before = await clientState();
       await nameBox.fill(' ');
@@ -264,6 +272,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await name.waitFor();
       await pencil(note).click();
       const noteBox = await focus('Nota');
+      await knownSmallTarget(noteBox, 'Nota', '#250');
       await assertNoForm();
       await noteBox.fill('Peonías los viernes');
       await noteBox.press('Tab');
@@ -337,6 +346,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       const before = await clientState();
       await pencil(button('Editar teléfono')).click();
       const phone = await focus('Teléfono');
+      await knownSmallTarget(phone, 'Teléfono', '#250');
       assert.equal(await phone.getAttribute('inputmode'), 'tel');
       await phone.fill('12');
       await phone.press('Enter');

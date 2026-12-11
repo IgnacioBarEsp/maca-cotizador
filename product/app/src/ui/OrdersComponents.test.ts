@@ -431,6 +431,26 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(unresolvedMarkup).not.toContain('Anotar en el pedido elegido');
   });
 
+  it('escribe la fecha de un pago pendiente como «27 de noviembre», sin la forma ISO (#249)', () => {
+    const pendingApi = {
+      ...api,
+      failed: [{
+        localSeq: 1, reason: 'unknown_order', record: null,
+        op: {
+          opId: 'op-pendiente', entity: 'payment', entityId: 'abono-pendiente', kind: 'append', deviceId: 'd2', protocolVersion: 3,
+          fields: { orderId: 'otro-ficticio', amountCents: 1200, method: 'efectivo', effectiveDate: '2026-11-27', createdAt: now.toISOString(), createdBy: 'd2', reverses: null },
+        },
+      }],
+    } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(PaymentReview, {
+      api: pendingApi, orders: api.orderData!.orders, payments: [], onOpen() {},
+    }));
+    expect(markup).toContain('$12.00');
+    expect(markup).toContain('Revisar pago');
+    expect(markup).toContain('27 de noviembre');
+    expect(markup).not.toContain('2026-11-27');
+  });
+
   it('muestra casilla de foto desmarcada solo cuando hay permiso y clave válida (#173)', () => {
     const photoKey = 'a'.repeat(32);
     const quote = { id: 'cotizacion-ficticia', status: 'aceptada', clientId: 'cliente-ficticio', title: 'Ramo ficticio',

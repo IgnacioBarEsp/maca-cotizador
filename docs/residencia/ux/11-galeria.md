@@ -32,6 +32,8 @@ Las elecciones de diseño ya no esperan a Ignacio. Ahora se ven y se cambian en 
 
 **P-01 F′ · ronda 2.** El orquestador conserva la estructura elegida y, tras las críticas de Gemini y Codex, deja una sola cifra de deuda, distingue el paso actual por grosor y pone la miniatura junto al ramo. La hoja separa el cobro del registro de entrega. [Local] El cobro usa contorno y la entrega una acción de texto bajo sus campos. La excepción del botón lleno se limita al pie fijo.
 
+**[Local] P-01 F′ · fecha de un pago por revisar (#249).** En «Pagos por revisar», un pago pendiente escribe «30 de noviembre» y no «2026-11-30». Se arregló con un dato (08, paso 0), sin variantes ni cambio de estructura.
+
 **P-02 A · ajustes.** La fecha usa el campo de la casa («8 de diciembre») con objetivo de 48 dp; al confirmar se abre el detalle del pedido (P-01) con un aviso, sin pantalla intermedia. B gastaba altura en una caja y C escondía el anticipo al confirmar.
 
 **[Local] P-02 A · correcciones de revisión.** Se conserva la elección delegada. La venta interrumpida muestra el folio y el estado guardado junto a «Continuar la venta anterior» y «Venta nueva». Una pantalla de selección añadiría navegación y un aviso sin acción dejaría la recuperación lejos del pedido. Las acciones quedan junto al folio en la misma superficie crema, con texto para el estado y el check reservado a la forma de pago. En Apartar, el aviso de fecha pasada va debajo del campo y el anticipo conserva el margen al ampliar el texto. Son ajustes a A tras el triaje de diseño y la revisión de código de #238.

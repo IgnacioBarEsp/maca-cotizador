@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: las pruebas de Cotizar, al día
+
+- **Recorridos y spec (#249).** Siete recorridos automáticos y la descripción de Cotizar vuelven a coincidir con la app. Un pago pendiente de revisar ya escribe su fecha como «30 de noviembre». Los campos de la ficha de la clienta miden menos de 48 px al escribir: queda anotado como fallo conocido y se sigue en #250. La evidencia está en [E-055](../evidence/E-055-quote-entry-checks-archive.md).
+
 ## 10 de diciembre de 2026: Catálogo y la carga desde Excel, rediseñados por su flujo
 
 - **Catálogo P-04 (#245).** «Cargar desde Excel» abre el selector y llega a una sola pantalla con lo que entra y lo que falta corregir. Lo cargado queda primero y marcado «Nuevo», con «Deshacer», que respeta lo que la florista cambió después, y «Agregar» para la fila que quedó fuera. En la ficha del ramo, «Cotizar este ramo» vive junto al precio. El caso usual baja de 8 a 3 toques. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-053](../evidence/E-053-catalog-flow-p04-archive.md).

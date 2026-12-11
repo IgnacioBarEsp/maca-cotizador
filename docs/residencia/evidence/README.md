@@ -60,5 +60,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-051 — Precio P-03 A](E-051-price-flow-p03-archive.md) — #241: precios de la regla a la vista, «Quitar» en la línea con «Deshacer» en su lugar, precio elegido que sigue a la receta, revisión adversarial y Minor aceptados.
 - [E-052 — Revisión adversarial del cierre de la tesis](E-052-thesis-closing-sections-review.md) — #243: 0 Blockers y 0 Majors tras corregir 2 Majors y 8 Minors; Q2 y las marcas pendientes quedan para Ignacio y la medición.
 - [E-053 — Catálogo P-04 A](E-053-catalog-flow-p04-archive.md) — #245: carga desde Excel en una pantalla, lo nuevo marcado con «Deshacer», cotizar desde la ficha, revisión adversarial y Minor aceptados.
+- [E-055 — Recorridos y spec de entrada a cotizar](E-055-quote-entry-checks-archive.md) — #249: siete recorridos de Edge al día, fecha de un pago pendiente con la forma de la casa, campos de la ficha de la clienta como fallo conocido de #250 y revisión adversarial.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

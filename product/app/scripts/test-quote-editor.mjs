@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,10 +13,7 @@ const baseline = process.env.MACA_EDITOR_BASELINE;
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.MACA_PLAYWRIGHT_MODULE)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const landingPhoto = resolve(root, 'landing/assets/fotos/demo-rosas-rojas.webp');
-// The landing photo is not versioned in every checkout; a synthetic 16 × 16 WebP keeps the walkthrough independent of it.
-const photo = await access(landingPhoto).then(() => landingPhoto, () => undefined);
-const syntheticPhoto = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ9Y/+ByKi/wEA', 'base64');
+const photo = resolve(root, 'docs/residencia/landing-archivo/assets/fotos/demo-rosas-rojas.webp');
 
 test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-quote-editor-'));
@@ -26,7 +23,6 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
     server = await serveRouteFixture(await buildRouteFixture(folder, {
       fixture: 'quote-editor', wrapper: 'QuoteEditorFixture', photo,
       customize: async (project) => {
-        if (!photo) await writeFile(join(project, 'public/fixture-bouquet.webp'), syntheticPhoto);
         if (!baseline) return;
         const previous = execFileSync('git', ['show', '5fb02cd:product/app/src/quote/repository.ts'], { cwd: root });
         await writeFile(join(project, 'src/quote/repository.ts'), previous);

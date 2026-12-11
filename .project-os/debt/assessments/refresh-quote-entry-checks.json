@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "refresh-quote-entry-checks",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Recorridos de Edge y spec de Cotizar al día (#249). El Major y los 5 Minor de la revisión adversarial se corrigieron. Los campos de la ficha de la clienta miden menos de 48 px al escribir; es un defecto previo, visible como KNOWN-FAIL en test-client-relationships.mjs y seguido en #250, no deuda nueva de este cambio. Llevar los recorridos a CI sigue en #224. TalkBack y el S21 siguen en SKIP para el lote de APK, como en E-037 y E-039."
+}

@@ -167,6 +167,11 @@ try {
   assert((await button('Entendido').first().boundingBox())?.height >= 48);
   await capture('pago-ya-anotado');
 
+  // El pago pendiente lleva la misma forma de fecha que el recuperado; ninguna fecha ISO queda a la vista (#249).
+  await text('$200.00').waitFor();
+  await text('30 de noviembre').waitFor();
+  assert.doesNotMatch(await page.locator('body').innerText(), /\d{4}-\d{2}-\d{2}/);
+
   // Revisar el segundo pago (genuinamente pendiente) y verificar selector PaperRow >= 48 px y reinicio de confirmación.
   const revisarBtn = button('Revisar pago');
   assert((await revisarBtn.boundingBox())?.height >= 48);
