@@ -350,7 +350,12 @@ Chapter VI SHALL distinguish the active quoting time, which is short, from the t
 #### Scenario: A reviewer checks who said what about the delay
 - **WHEN** a reviewer reads the explanation of why the shop takes long to answer
 - **THEN** the estimate of 30 to 90 minutes and the reason that they postpone quoting are cited to a florist with the date 6 December 2026
-- **AND** the statement that the task is short but weighs on them to start is attributed to the author, with D-052 and the date 11 December 2026.
+- **AND** the statement that the task is short but weighs on them to start is attributed to the author, with D-052 and the date 11 December 2026, and supported only by the florists' own descriptions recorded in the process evidence.
+
+#### Scenario: A reader looks for the effect of the system on the burden of quoting
+- **WHEN** a reader looks for whether quoting with the app weighs less than with the spreadsheet
+- **THEN** chapter VI describes the design choices aimed at that burden, each with its evidence, and states that the effect in real use is evaluated in the usability test of the training
+- **AND** it carries a `[pendiente: …]` mark for the florists' opinion until it is recorded, without claiming the effect.
 
 ### Requirement: The acknowledgements thank the florists and the internal advisor
 
