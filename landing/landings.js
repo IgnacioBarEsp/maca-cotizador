@@ -1499,7 +1499,7 @@
       native: [1035, 1035],
       oneX: [518, 518],
       crop: "M.05 0H.40C.46 0 .46 .17 .51 .19C.57 .23 .91 .18 1 .21V1H0V.07Q0 0 .05 0Z",
-      alt: "Mayra Daniela sonríe con un ramo de girasoles entre los brazos",
+      alt: "Daniela sonríe con un ramo de girasoles entre los brazos",
       quote: "Detrás de cada ramo hay un pedacito de mis sueños.",
       notes: [
         ["Formación", "Ingeniera industrial"],
@@ -1934,7 +1934,7 @@
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="nosotras">
             <span>
-              <span class="chapter-next-kicker">Mayra y Stephanie</span>
+              <span class="chapter-next-kicker">Daniela y Stephanie</span>
               <span class="chapter-next-title">Conoce quiénes hacen MACA</span>
             </span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
