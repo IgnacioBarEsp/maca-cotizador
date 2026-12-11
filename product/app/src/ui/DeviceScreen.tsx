@@ -98,7 +98,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             {lost.rows.map((row) => undoLine(row.key) ?? (
               <View key={row.key} style={styles.entry}>
                 <Body>{row.label}</Body>
-                {row.detail.map((line) => <Body key={line} muted>{line}</Body>)}
+                {row.detail.map((line, index) => <Body key={`${index}:${line}`} muted>{line}</Body>)}
                 <Text style={type.small}>{row.datum}</Text>
                 <ActionRows>
                   <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}

@@ -255,7 +255,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'OrdersScreen', action: '«Recuperar en una cotización» o «Descartar captura»', result: 'La captura recuperada o descartada tras «Sí, descartar»', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Revisar el aviso y «Quitar aviso»; «Borrar …» en su lugar solo si la cuenta nunca lo tuvo, no tiene otro aviso ni cambio por enviar, nada lo usa y no es Precios ni reglas', result: 'El aviso resuelto, o el registro borrado de este teléfono', place: 'dato' },
-        { screen: 'DeviceScreen', action: 'Leer en «Se perdió al restaurar tu cuenta» con qué recapturar cada registro y, ya capturado, «Borrar …» su copia', result: 'La copia borrada de este teléfono al salir de Tu cuenta', place: 'dato' },
+        { screen: 'DeviceScreen', action: 'Leer en «Se perdió al restaurar tu cuenta» todo lo de cada registro para recapturarlo y, ya capturado, «Borrar …» su copia; si la cuenta tiene otra versión, compararla donde la fila dice y «Quitar la copia de …»', result: 'La copia borrada de este teléfono al salir de Tu cuenta', place: 'dato' },
         { screen: 'Shell', action: 'Abrir un pedido que ya no existe', result: 'El aviso y «Volver»', place: 'pantalla' },
       ],
       taps: { usual: 2, long: null, source: 'codigo' },
@@ -283,6 +283,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Quitar fecha', file: 'src/ui/SpecialDateSheet.tsx', kind: 'borra', guard: 'deshacer', how: 'Solo en las fechas que ella agregó; «Deshacer» ocupa su línea hasta salir de Ajustes, mientras haya lugar para la fecha. Las de México se apagan con su interruptor' },
     { label: 'Borrar …', file: 'src/ui/deviceNotices.ts', kind: 'borra', guard: 'deshacer', how: 'Solo cuando la ficha nunca llegó a la cuenta y nada más la nombra; «Deshacer» ocupa el lugar del aviso y nada se borra hasta salir de Tu cuenta' },
     { label: 'Borrar …', file: 'src/sync/recovered.ts', kind: 'borra', guard: 'deshacer', how: 'Lo que la cuenta perdió al restaurar: la copia de este teléfono es la única. Dice «Solo está en este teléfono.» y muestra con qué recapturarlo; «Deshacer» ocupa su lugar y nada se borra hasta salir de Tu cuenta (P-18)' },
+    { label: 'Quitar la copia de …', file: 'src/sync/recovered.ts', kind: 'borra', guard: 'deshacer', how: 'Lo perdido al restaurar que la cuenta tiene en otra versión: dice dónde compararla y borra solo la versión de este teléfono; «Deshacer» ocupa su lugar y nada se borra hasta salir de Tu cuenta (P-18)' },
     { label: 'Quitar aviso', file: 'src/ui/deviceNotices.ts', kind: 'borra', guard: 'deshacer', how: 'La cuenta conserva lo ya guardado; «Deshacer» devuelve el aviso hasta salir de Tu cuenta. Precios y reglas nunca se borran' },
     { label: 'Deshacer la carga de …', file: 'src/ui/CatalogScreen.tsx', kind: 'borra', guard: 'inverso', how: 'Quita solo lo que entró en esa carga y sigue igual a la hoja; lo que cambiaste después o ya usa un ramo se queda como está y el aviso lo nombra. Lo quitado es idéntico a su fila: cargar el mismo archivo otra vez lo devuelve' },
     { label: 'Borrar', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Ventana de la casa con la confirmación' },
