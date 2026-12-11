@@ -1,6 +1,6 @@
 ## Why
 
-La auditoría de F-11 en [10 Flujos](../../../docs/residencia/ux/10-flujos.md) encontró que cargar el Excel son tres pasos para una decisión y que el resultado no se ve. [#245](https://github.com/IgnacioBarEsp/maca-cotizador/issues/245) lleva P-04 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127). Se eligió por delegación la variante A con los ajustes de la ronda 2.
+La auditoría de F-11 en [10 Flujos](../../../../docs/residencia/ux/10-flujos.md) encontró que cargar el Excel son tres pasos para una decisión y que el resultado no se ve. [#245](https://github.com/IgnacioBarEsp/maca-cotizador/issues/245) lleva P-04 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127). Se eligió por delegación la variante A con los ajustes de la ronda 2.
 
 ## What Changes
 

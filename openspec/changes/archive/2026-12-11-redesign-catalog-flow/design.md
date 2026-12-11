@@ -1,6 +1,6 @@
 ## Context
 
-P-04 rediseña Catálogo por sus flujos F-11 (cargar desde Excel) y F-11b (cotizar desde la ficha del ramo) de [10 Flujos](../../../docs/residencia/ux/10-flujos.md). La variante A de la ronda 1 se eligió por delegación con los ajustes de la ronda 2 y queda en la [galería](../../../docs/residencia/ux/11-galeria.md). La línea base está en [brownfield-baseline.md](brownfield-baseline.md).
+P-04 rediseña Catálogo por sus flujos F-11 (cargar desde Excel) y F-11b (cotizar desde la ficha del ramo) de [10 Flujos](../../../../docs/residencia/ux/10-flujos.md). La variante A de la ronda 1 se eligió por delegación con los ajustes de la ronda 2 y queda en la [galería](../../../../docs/residencia/ux/11-galeria.md). La línea base está en [brownfield-baseline.md](brownfield-baseline.md).
 
 ## Goals / Non-Goals
 
@@ -50,12 +50,20 @@ Reglas que se rompen: ninguna intencional. El nombre del archivo ya no se parte 
 
 ## Evidencia local
 
-- Vitest App: 633 de 633 pruebas en 56 archivos. Shared: 116 de 116. TypeScript sin errores.
-- Recorrido nuevo `product/app/scripts/test-catalog-flow.mjs` en Edge con un CSV ficticio de 12 filas: caso usual 3 toques (Cargar desde Excel, elegir archivo, Cargar 11), largo 9 (más Agregar, precio, Guardar insumo, Ramos, ramo, Cotizar este ramo). Antes: 8 · 21. «Deshacer», «Guardar y cotizar» y 320 × 640 con texto al 200 %. Cero errores y avisos de consola.
-- Recorridos `test-excel-import-recovery.mjs` (reescrito para una pantalla), `test-bouquet-sheet.mjs` y `test-catalog-tabs.mjs` en verde.
-- OpenSpec estricto válido.
-- Tras la revisión: App 636 de 636 en 56 archivos, Shared 116 de 116, TypeScript sin errores. `test-catalog-flow.mjs` 8 de 8 (suma «Deshacer» con un insumo editado y el selector cerrado sin aviso; el nombre del archivo entero a 360 px), 3 · 9 toques; `test-excel-import-recovery`, `test-bouquet-sheet`, `test-catalog-tabs` y `test-price-flow` en verde. `test-quote-entry.mjs` no arranca por una ruta previa a este cambio (`landing/assets/fotos`, hoy en `docs/residencia/landing-archivo`): SKIP, no PASS.
-- Capturas y hoja de contacto en la carpeta privada de la galería, fuera del repositorio.
+Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-245-catalog-flow`, con `main` integrado y datos ficticios.
+
+| Validación | Resultado |
+|---|---|
+| Vitest y TypeScript | App 636 de 636 en 56 archivos (antes de la revisión, 633), contrato de flujos incluido. Shared 116 de 116. TypeScript sin errores. |
+| Recorrido P-04 en Edge | PASS. `test-catalog-flow.mjs`, 8 de 8 con un CSV ficticio de 12 filas a 360 × 800 y a 320 × 640 con el texto al 200 %. Incluye «Deshacer» con un insumo editado y el selector cerrado sin aviso. Cero errores y avisos de consola. |
+| Toques medidos | Caso usual 3: Cargar desde Excel, elegir archivo y Cargar 11. Caso largo 9: suma Agregar, precio, Guardar insumo, Ramos, ramo y Cotizar este ramo. Antes 8 · 21. |
+| Otros recorridos en Edge | PASS. `test-excel-import-recovery.mjs` (reescrito para una pantalla), `test-bouquet-sheet.mjs`, `test-catalog-tabs.mjs` y `test-price-flow.mjs`. |
+| `test-quote-entry.mjs` | FAIL ajeno a este cambio. En `main` no arranca por la ruta previa `landing/assets/fotos`; aquí se apunta a `docs/residencia/landing-archivo`, solo en la prueba. Con la ruta corregida se detiene igual en `main` y en esta rama: espera «¿Qué vamos a cotizar hoy?», que #208 quitó de Cotizar. |
+| Texto al 200 % en Android y TalkBack | SKIP. Quedan para el lote de APK con el Galaxy S21, con el selector de archivos del teléfono. |
+| Revisión adversarial | PASS. Contexto limpio, código y diseño: 0 Blocker, 1 Major, 8 Minor y 2 Question. M1 y Minor 1 a 5 corregidos en `be6b5af`; Minor 6 a 8 aceptados con su razón abajo y en [E-053](../../../../docs/residencia/evidence/E-053-catalog-flow-p04-archive.md). |
+| Rollback | PASS. Copia aislada de la base `1213419` con 629 pruebas en 56 archivos. El cambio no añade campos guardados. |
+| Documentación | PASS. Enlaces y anclas relativos del cambio, E-053, la galería, 10 Flujos y el registro de actualizaciones; protocolo 08, flujos 10 y galería 11 a dos saltos del README; revisión de las seis guías. |
+| Secretos y dependencias | PASS. Barrido del diff contra `main` sin firmas de credenciales ni claves privadas. `package.json` y los lockfiles no cambian. |
 
 ## Revisión adversarial: correcciones y preguntas
 

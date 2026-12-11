@@ -3,12 +3,12 @@
   "change": "redesign-catalog-flow",
   "issue": 245,
   "reviewedOn": "2026-12-10",
-  "evidenceRef": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local",
+  "evidenceRef": "docs/residencia/evidence/E-053-catalog-flow-p04-archive.md",
   "reviews": [
     {
       "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
       "status": "reviewed-no-change",
-      "rationale": "La guÃ­a ya lleva a la app y a la galerÃ­a de diseÃ±o; el punto de entrada no cambia.",
+      "rationale": "La guía ya lleva a la app y a la galería de diseño; el punto de entrada no cambia.",
       "canonicalSources": [
         "docs/residencia/tesis/README.md"
       ]
@@ -16,7 +16,7 @@
     {
       "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
       "status": "reviewed-no-change",
-      "rationale": "Alcance, fases y horas no cambian; el rediseÃ±o por flujos ya estaba en el plan (#141).",
+      "rationale": "Alcance, fases y horas no cambian; el rediseño por flujos ya estaba en el plan (#141).",
       "canonicalSources": [
         "docs/residencia/05-backlog-and-hours.md"
       ]
@@ -24,7 +24,7 @@
     {
       "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
       "status": "reviewed-no-change",
-      "rationale": "El rediseÃ±o de Catálogo no abre preguntas nuevas para MACA; la prueba con las floristas sigue en #63.",
+      "rationale": "El rediseño de Catálogo no abre preguntas nuevas para MACA; la prueba con las floristas sigue en #63.",
       "canonicalSources": [
         "docs/residencia/03-decisions.md"
       ]
@@ -32,23 +32,24 @@
     {
       "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
       "status": "reviewed-no-change",
-      "rationale": "El plan de acciÃ³n ya prevÃ© el rediseÃ±o por flujos; P-04 es la pantalla siguiente del orden.",
+      "rationale": "El plan de acción ya prevé el rediseño por flujos; P-04 es la pantalla siguiente del orden.",
       "canonicalSources": [
         "docs/residencia/tesis/README.md"
       ]
     },
     {
       "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
-      "status": "reviewed-no-change",
-      "rationale": "El hito de Catálogo P-04 (#245) se agrega al archivar, con su evidencia.",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 10 de diciembre: Catálogo P-04 (#245).",
       "canonicalSources": [
-        "docs/residencia/04-history.md"
+        "docs/residencia/04-history.md",
+        "docs/residencia/ux/11-galeria.md"
       ]
     },
     {
       "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
       "status": "reviewed-no-change",
-      "rationale": "La hipÃ³tesis y el tÃ­tulo no cambian con el rediseÃ±o de Catálogo.",
+      "rationale": "La hipótesis y el título no cambian con el rediseño de una pantalla.",
       "canonicalSources": [
         "docs/residencia/tesis/README.md"
       ]
