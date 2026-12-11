@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 260,
+  "change": "show-order-recipient-contact",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate show-order-recipient-contact --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta de product-orders, tareas, revisión de residencia y E-067.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/show-order-recipient-contact/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-067, la galería, 10-flujos y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/show-order-recipient-contact/design.md#evidencia-local · README del repositorio → residencia → índice de evidencia con la fila E-067.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/show-order-recipient-contact/design.md#evidencia-local · El diseño y E-067 separan PASS, WARN y SKIP; las pruebas usan datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/show-order-recipient-contact/design.md#evidencia-local · App con 713 pruebas en 3 corridas; TypeScript sin errores; 2 pruebas nuevas que fallan sin el arreglo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md · Acciones de texto de 48 px con nombre accesible «… a quien recibe»; el número no se parte con espacios de no separación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge a 360 × 800 con datos ficticios, capturas revisadas con las cuatro preguntas de 08 (E-067).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge a 320 × 640 con el texto duplicado: número en una línea, acciones de 48 px y sin desborde (E-067).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin cambios en package.json ni en los lockfiles respecto de 8bf6752 y main.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/show-order-recipient-contact/design.md#evidencia-local · Barrido local del diff contra 8bf6752 por firmas de credenciales y claves privadas, sin coincidencias.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/show-order-recipient-contact/proposal.md",
+      "justification": "Issue #260 abierto con su sección enriquecida, leído por la API REST. El gate de propuesta no corre aquí: usa GraphQL, que esta sesión no tiene.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/show-order-recipient-contact/proposal.md",
+      "justification": "OrderDetail.tsx, sus pruebas y la documentación de flujos. Sin cambios en datos, esquema, sincronización ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/show-order-recipient-contact/design.md",
+      "justification": "La spec viva, la galería 11, 10-flujos y el registro de flujos conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/show-order-recipient-contact/design.md",
+      "justification": "El orden «Llamar» antes que «Escribir» queda como nota [Local] de P-12.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md",
+      "justification": "El número se escribe con phoneForDisplay y las reglas de completePhone, igual que la ficha de la clienta (#250).",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md",
+      "justification": "Nombres accesibles comprobados en las pruebas; TalkBack y el S21 quedan en SKIP para el lote de APK (#254).",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md",
+      "justification": "OrdersComponents.test.ts cubre sin teléfono, en blanco, incompleto, internacional, envío gratis, recolección y anonimizado. El detalle no consulta la red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md",
+      "justification": "Contexto limpio, código y diseño: 0 Blocker, 1 Major, 3 Minor, 2 Question. El Major y 2 Minor corregidos; 1 Minor aceptado.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos ni pantallas que recuperar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md",
+    "justification": "Copia aislada de main en 34edca9: TypeScript sin errores y 701 pruebas. El cambio no añade campos guardados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

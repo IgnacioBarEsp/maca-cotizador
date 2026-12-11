@@ -24,6 +24,12 @@ describe('rutas de las cinco pestañas', () => {
     expect(ajustes).toContain('status.needsAction');
   });
 
+  it('la hora y los íconos del teléfono se leen sobre la crema de todas las pantallas, también el bloqueo (#256)', () => {
+    expect(root.match(/<StatusBar\b[^>]*>/g)).toEqual(['<StatusBar style="dark" />']);
+    expect(root).toContain("root: { flex: 1, backgroundColor: color.cream }");
+    expect(root).toContain("<SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>");
+  });
+
   it('lo escrito en una hoja no pasa a otra cuenta: cada pantalla con datos de personas va atada al dataScope (#250)', () => {
     for (const bound of ['<ClientsScreen key={settingsScope} ', '<OrdersScreen key={`${settingsScope}:${agendaKey}`} ',
       '<OrderDetail key={`${settingsScope}:${openOrder.id}`} ', '<QuoteHistoryScreen key={settingsScope} ',

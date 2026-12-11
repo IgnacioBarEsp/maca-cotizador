@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "show-order-recipient-contact",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Teléfono de quien recibe y costo de envío en el detalle del pedido, P-12 A (#260). La revisión adversarial halló 1 Major (el número se partía con letra grande), corregido. El error silencioso de «Llamar» sin app para tel: es el mismo de la ficha de la clienta y se acepta. TalkBack y el S21 siguen en SKIP para el lote de APK (#254)."
+}

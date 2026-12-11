@@ -19,6 +19,9 @@ vi.mock('react-native', () => ({
   View: ({ children, style }: { children?: ReactNode; style?: unknown }) => createElement('div', { 'data-style': JSON.stringify(style ?? null) }, children),
 }));
 vi.mock('./art', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
+vi.mock('expo-crypto', () => ({ randomUUID: () => 'fecha' }));
+vi.mock('./SpecialDateSheet', () => ({ SpecialDateSheet: () => null }));
+vi.mock('./UndoLine', () => ({ UndoLine: () => null, useControlFocus: () => ({ control: () => undefined, focus: () => {} }) }));
 vi.mock('./OrderKit', () => ({ BowRule: () => createElement('hr') }));
 vi.mock('./DeviceScreen', () => ({ DeviceScreen: () => null }));
 vi.mock('./HelpScreen', () => ({ HelpScreen: () => null }));

@@ -40,6 +40,15 @@ for (const file of (await readdir(root)).filter(name => name.endsWith('.js'))) {
     await check(ref, path.join(root, 'index.html'));
   }
 }
+// La 404 se sirve en cualquier ruta (/ramos/lyla), así que sus referencias van desde la raíz (#259).
+const page404 = path.join(root, '404.html');
+const relativas404 = [];
+for (const m of (await readFile(page404, 'utf8')).matchAll(/\b(?:src|href)\s*=\s*["']([^"']*)["']/gi)) {
+  if (!/^(?:\/|#|[a-z][\w+.-]*:)/i.test(m[1])) relativas404.push(m[1]);
+  else await check(m[1], page404);
+}
+if (relativas404.length) { console.error(`FAIL: 404.html usa rutas relativas, que se rompen en rutas anidadas: ${relativas404.join(', ')}`); process.exitCode = 1; }
+else console.log('PASS: 404.html con rutas desde la raíz.');
 if (missing.length) { console.error(`FAIL: ${missing.length} referencias ausentes:\n${missing.join('\n')}`); process.exitCode = 1; }
 else console.log(`PASS: ${checked} referencias locales en HTML, ${visited.size} CSS y vendor/ de los JS; incluye srcset y preload.`);
 
@@ -90,3 +99,30 @@ const googleFile = 'googlef6e9a120f747c528.html';
 const google = await readFile(path.join(root, googleFile), 'utf8').catch(() => '');
 if (google !== `google-site-verification: ${googleFile}`) { console.error(`FAIL: falta ${googleFile} o cambió su contenido (Search Console perdería la verificación).`); process.exitCode = 1; }
 else console.log('PASS: archivo de verificación de Search Console intacto.');
+
+// Vista previa al compartir (#259): JPEG opaco de 1200 × 630 que crea 3d-fuente/imagen_compartir.py, y medidas declaradas.
+const og = (name) => content.match(new RegExp(`property="og:${name}" content="([^"]+)"`))?.[1] ?? '';
+const imagen = await readFile(path.join(root, new URL(og('image')).pathname)).catch(() => null);
+let medidas = '';
+for (let i = 2; imagen && i < imagen.length - 9;) { // busca el marco SOF del JPEG
+  if (imagen[i] !== 0xff) break;
+  const marca = imagen[i + 1];
+  if (marca >= 0xc0 && marca <= 0xc3) { medidas = `${imagen.readUInt16BE(i + 7)}x${imagen.readUInt16BE(i + 5)}`; break; }
+  i += 2 + imagen.readUInt16BE(i + 2);
+}
+if (medidas !== '1200x630' || `${og('image:width')}x${og('image:height')}` !== medidas) {
+  console.error(`FAIL: la imagen para compartir (${og('image') || 'sin og:image'}) mide «${medidas || 'no está'}» y debe medir 1200x630. Ejecuta: python landing/3d-fuente/imagen_compartir.py <paquete>`);
+  process.exitCode = 1;
+} else console.log(`PASS: imagen para compartir de ${medidas}, ${(imagen.length / 1024).toFixed(0)} kB.`);
+
+// Textos que viven dos veces (#259): los conteos del HTML siguen a ramos.json y lo estático repite a landings.js.
+const ramos = JSON.parse(await readFile(path.join(root, 'ramos.json'), 'utf8')).ramos.filter(r => r.habilitado !== false);
+const estilo = ramos.map(r => r.tecnica.toLowerCase()).map(t => (t.includes('bouquet') ? 'bouquet' : t.includes('redondo') ? 'redondo' : 'especial'));
+const esperado = { todos: ramos.length, redondo: estilo.filter(e => e === 'redondo').length, bouquet: estilo.filter(e => e === 'bouquet').length };
+const viejos = [...content.matchAll(/data-count="(\w+)">\((\d+)\)/g)].filter(m => Number(m[2]) !== esperado[m[1]]).map(m => `${m[1]}: dice ${m[2]} y son ${esperado[m[1]]}`);
+if (!content.includes(`Mostrando ${ramos.length} ramos.`)) viejos.push(`#catalog-status no dice ${ramos.length}`);
+const vistas = await readFile(path.join(root, 'landings.js'), 'utf8');
+const copias = [...content.matchAll(/data-copia>([^<]+)</g)].map(m => m[1]);
+viejos.push(...copias.filter(texto => !vistas.includes(texto)).map(texto => `ya no está en landings.js: «${texto.slice(0, 60)}…»`));
+if (viejos.length || !copias.length) { console.error(`FAIL: textos fijos de index.html fuera de fecha:\n${viejos.join('\n') || 'no hay ningún [data-copia]'}`); process.exitCode = 1; }
+else console.log(`PASS: conteos iguales a ramos.json (${ramos.length} ramos) y ${copias.length} textos sin JavaScript iguales a landings.js.`);

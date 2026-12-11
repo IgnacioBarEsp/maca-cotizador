@@ -244,6 +244,67 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await page.setViewportSize({ width: 360, height: 800 });
     });
 
+    // #264: con avance en la carga o en un insumo, otra pestaña y «‹ Catálogo» preguntan antes de perderlo.
+    await suite.test('#264: cambiar de pestaña no pierde una carga ni un insumo sin guardar', async () => {
+      const leaveLoad = page.getByRole('dialog', { name: '¿Salir sin cargar la lista?', exact: true });
+      const leaveSupply = page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?', exact: true });
+      const fits = async (dialog, names) => {
+        await page.waitForTimeout(300);
+        const { width, height } = page.viewportSize();
+        const box = await dialog.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height, JSON.stringify(box));
+        for (const name of names) await target(button(name));
+        await noSideScroll();
+        assert.deepEqual(await brokenExceptFileName(page), []);
+      };
+      const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+      const clientes = tab('Clientes');
+
+      await enter();
+      await load();
+      await clientes.click();
+      await leaveLoad.waitFor();
+      await fits(leaveLoad, ['Descartar la carga', 'Seguir con la carga']);
+      await capture('264-carga-360');
+      await button('Seguir con la carga').click();
+      await leaveLoad.waitFor({ state: 'detached' });
+      await button('Cargar 11 flores e insumos').waitFor();
+      assert.equal(await focused(), 'Clientes', 'el foco vuelve al control que abrió la ventana');
+      await button('Regresar a Catálogo').click();
+      await leaveLoad.waitFor();
+      await page.keyboard.press('Escape');
+      await leaveLoad.waitFor({ state: 'detached' });
+      assert.equal(await focused(), 'Regresar a Catálogo');
+      await page.setViewportSize({ width: 320, height: 640 });
+      await setTextSize(page, 200);
+      await clientes.click();
+      await leaveLoad.waitFor();
+      await fits(leaveLoad, ['Descartar la carga', 'Seguir con la carga']);
+      await capture('264-carga-320-texto-200');
+      await button('Descartar la carga').click();
+      await leaveLoad.waitFor({ state: 'detached' });
+      assert.equal(await clientes.getAttribute('aria-selected'), 'true');
+      await setTextSize(page, 100);
+      await page.setViewportSize({ width: 360, height: 800 });
+
+      await enter();
+      await tab('Insumos').click();
+      await page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /^Eucalipto, / }).click();
+      const profit = page.getByRole('switch', { name: 'Se cobra con ganancia', exact: true });
+      const before = await profit.getAttribute('aria-checked');
+      await profit.click();
+      await clientes.click();
+      await leaveSupply.waitFor();
+      await fits(leaveSupply, ['Descartar cambios', 'Seguir editando']);
+      await capture('264-insumo-360');
+      await button('Seguir editando').click();
+      await leaveSupply.waitFor({ state: 'detached' });
+      assert.notEqual(await profit.getAttribute('aria-checked'), before);
+      await profit.click();
+      await clientes.click();
+      assert.equal(await clientes.getAttribute('aria-selected'), 'true', 'sin cambios no pregunta');
+    });
+
     suite.diagnostic('toques ' + JSON.stringify(counts));
     if (captureDir) await writeFile(join(captureDir, 'toques.json'), JSON.stringify(counts, null, 2) + '\n');
     assert.deepEqual([...new Set(warnings)], []);

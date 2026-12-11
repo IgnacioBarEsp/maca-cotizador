@@ -15,12 +15,13 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
-  BackBar, Body, Button, ConfirmWindow, EditableUnderline, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
+  BackBar, Body, Button, ConfirmWindow, displayTitle, EditableUnderline, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
   scalableSize, useBack, styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
-import { rememberImage, useImage } from './useImage';
+import { TITLE_MAX_SCALE } from './textScale';
+import { rememberImage, useImageSource } from './useImage';
 
 const MAX_ALTERNATIVES = 10;
 const MAX_SIZES = 10;
@@ -238,7 +239,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     }
   }, [controls, focusRequest]);
 
-  const storedPhotoUri = useImage(api, photoKey);
+  const { uri: storedPhotoUri, pending: storedPhotoPending } = useImageSource(api, photoKey);
   const photoUri = pendingPhoto && pendingPhoto.key === photoKey ? pendingPhoto.uri : storedPhotoUri;
 
   const materials = useMemo(() => catalog?.materials ?? [], [catalog]);
@@ -545,6 +546,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
           <PhotoPicker
             ref={control('photoButton')}
             uri={photoUri}
+            pending={!photoUri && storedPhotoPending}
             fallback={look}
             height={172}
             open={panel === 'photo'}
@@ -576,6 +578,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
               <View style={styles.nameRow}>
                 <TextInput
                   ref={control('nameInput')}
+                  maxFontSizeMultiplier={TITLE_MAX_SCALE}
                   autoFocus={panel === 'name'}
                   accessibilityLabel="Nombre del ramo"
                   value={name}
@@ -597,12 +600,13 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
             ) : (
               <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre del ramo, ${name}`}
                 onPress={() => setPanel('name')} style={styles.nameRow}>
-                <EditableUnderline style={styles.nameText}>{name}</EditableUnderline>
+                <EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>
               </Tap>
             )}
           </View>
           <Text
             accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
+            maxFontSizeMultiplier={TITLE_MAX_SCALE}
             style={styles.titlePrice}
           >
             {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
@@ -928,9 +932,10 @@ const styles = StyleSheet.create({
   titleRow: { gap: space.xs },
   nameColumn: { minWidth: 0 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  nameText: { ...type.display },
-  nameInput: { ...type.display, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
-  titlePrice: { ...type.display, fontVariant: ['tabular-nums'] },
+  // The name and the price are the title of the screen, with its cap (r2-1).
+  nameText: { ...displayTitle },
+  nameInput: { ...displayTitle, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
+  titlePrice: { ...displayTitle, fontVariant: ['tabular-nums'] },
   quoteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
   quoteTap: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   quoteText: { fontFamily: fontAssets.sansSemibold, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.blue },

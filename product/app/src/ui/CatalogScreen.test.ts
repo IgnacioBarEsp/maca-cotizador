@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'web' }, StyleSheet: { create: (styles: unknown) => styles } }));
 vi.mock('expo-crypto', () => ({}));
-vi.mock('./kit', () => ({ scalableSize: (size: number) => size }));
+vi.mock('./kit', () => ({ displayTitle: {}, scalableSize: (size: number) => size }));
 vi.mock('./art', () => ({}));
 vi.mock('./ImportScreen', () => ({}));
 vi.mock('./InsumoScreen', () => ({}));
