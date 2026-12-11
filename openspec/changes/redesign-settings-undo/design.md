@@ -118,7 +118,7 @@ Verificación del 11 de diciembre de 2026 en `sdd/issue-256-settings-undo`, desp
 | Validación | Resultado |
 |---|---|
 | TypeScript | PASS. App, Shared y Worker sin errores. |
-| Vitest | App: 716 PASS y 1 FAIL, `flowContract.test.ts`, por el registro pendiente. Shared 124 PASS. Worker 155 PASS, con un aviso de workerd por una petición cancelada; este change no toca el Worker. |
+| Vitest | App: 716 PASS y 1 FAIL, `flowContract.test.ts`, por el registro pendiente. En una copia con P-06 (`45d5a33`) integrado y el parche aplicado: 733 de 733 en 61 archivos. Shared 124 PASS. Worker 155 PASS, con un aviso de workerd por una petición cancelada; este change no toca el Worker. |
 | Recorrido P-07 en Edge | PASS. `test-settings-undo.mjs`, 20 pasos en cada tamaño: 360 × 800 al 100 %, 320 × 640 al 200 % y 360 × 800 al 200 %. Cero errores de consola, ninguna palabra ni cifra partida, ningún texto sobre el margen. |
 | Qué se simuló en el texto al 200 % | Edge no tiene el `fontScale` de Android. `scaleEveryText` multiplica los tamaños en `rem` y también los escritos en px, y respeta los topes. Precios se midió además al 115, 130 y 145 % y con precios de miles. No se midió en un teléfono. La evidencia anterior solo escalaba `rem` y no medía Precios ni Tu cuenta. |
 | Dos avisos de una ficha | PASS en Vitest y Edge: quitar uno, los dos, salir, bloquear, cambiar de cuenta, volver a guardar y otro rechazo con «Deshacer» abierto. |
