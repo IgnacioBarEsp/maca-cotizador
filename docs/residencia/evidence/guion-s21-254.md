@@ -9,6 +9,9 @@ Lo marcado como **Extra** viene de las revisiones y no es parte del #254. Hazlo 
 ## Antes de empezar (no cuenta en los 30 minutos)
 
 1. Instala el APK de prueba (app de QA, por ejemplo `com.residencia.maca.…qa`). Anota de qué commit o rama salió. Si no trae P-06, el paso 8 queda en SKIP.
+   - Desde la rama `nube/65-paquete-qa`, el APK de prueba es `com.residencia.maca.qa` y aparece como «MACA pruebas», con un ícono oscuro y la banda PRUEBAS. El APK de QA que ya está instalado (`com.residencia.maca`) **no se actualiza solo**: la app nueva aparece aparte, empieza vacía y hay que entrar con la cuenta de QA. Recorre el guion en «MACA pruebas», no en el ícono de antes.
+   - **Antes de quitar la app vieja, sincronízala.** Como «MACA pruebas» empieza vacía, lo que no haya subido la app vieja se pierde al desinstalarla. Abre la app vieja con internet, espera a que diga que no hay cambios pendientes (o entra a cada pantalla con datos) y anota **PASS** o **FAIL**. Si no puedes confirmar que subió todo, no la desinstales y anótalo. Antes de instalar producción sí hay que desinstalarla, porque tiene el mismo paquete con otra firma (guía 07, sección 2.4).
+   - Al entrar con la cuenta de QA en «MACA pruebas», anota si inició sesión. Si entra, queda confirmado que la llave de Firebase no está restringida por paquete. Si falla con un error de llave o de aplicación bloqueada, anota el mensaje y sigue la guía 07, sección 2.4.
 2. Anota la versión de Android del S21 (Ajustes › Acerca del teléfono › Información de software).
 3. Solo datos inventados: clienta «Ana Prueba», teléfono 55 0000 0000, montos de $100 a $500. Nada de clientas ni precios reales de MACA.
 4. En WhatsApp, ten a la mano el chat contigo mismo («Tú» o «Enviarme mensaje»). Ahí van los envíos de prueba.
