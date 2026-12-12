@@ -49,9 +49,11 @@ describe('re-revisión 4 nube (m-1): el monto va junto al precio y solo cuando h
 
 describe('re-revisión de #49 m-1, Q1: «Precios de temporada» en la cotización perdida', () => {
   it('dice «Con precios de temporada» cuando ella eligió esos precios, justo después de la receta', async () => {
-    const row = await lostQuote({ title: 'Ramo ficticio', entry: 'modelo', useSeasonPrices: true, finalPriceCents: 26000 });
+    const lines = JSON.stringify([{ type: 'ajuste', label: 'Envoltura ficticia', amountCents: 1500, applyFactor: false }]);
+    const row = await lostQuote({ title: 'Ramo ficticio', entry: 'modelo', useSeasonPrices: true, lines, finalPriceCents: 26000 });
     const detail = row.detail;
     expect(detail).toContain('Con precios de temporada');
+    expect(detail.indexOf('Con precios de temporada')).toBe(detail.findIndex((line) => line.startsWith('Receta: ')) + 1);
     expect(detail.indexOf('Con precios de temporada')).toBeLessThan(detail.findIndex((line) => line.startsWith('Precio ')));
   });
 
