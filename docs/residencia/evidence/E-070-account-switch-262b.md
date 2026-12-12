@@ -275,8 +275,20 @@ Se corrieron con las pruebas nuevas y `accountLink.ts` sin arreglar (el arreglo 
 
 ### Sigue abierto
 
-- El nit de la re-revisión 3 sobre m3: el dato dice «toca «Guardar todo ahora»», pero esa fila no existe sin cuenta ni con `needs_password`. Vive en `recovered.ts`, que otra sesión cambia en paralelo; no se tocó.
+- El nit de la re-revisión 3 sobre m3: el dato dice «toca «Guardar todo ahora»», pero esa fila no existe sin cuenta ni con `needs_password`. Vive en `recovered.ts`, que otra sesión cambia en paralelo; no se tocó. (Corrección del 12 de diciembre: ya resuelto por la fusión `759bfbdf`, que trae `signIn: needsLink` de 262a.)
 - Lo abierto de la rerevisión 2 (m3 de 262b, Qa y Qb) sigue como estaba.
+
+## Re-revisión 4 en la nube: nits 1 a 3 (12 de diciembre de 2026)
+
+Decididos por Claude en la nube; Ignacio puede corregir.
+
+| Nit | Qué cambió | Prueba |
+|---|---|---|
+| 1 | `recoveredSection(…, { deciding })`: con «Esta cuenta es otra» a la vista, la fila sin leer la cuenta dice «Falta revisar si tu cuenta lo tiene: primero contesta «Esta cuenta es otra», arriba.», sin nombrar el formulario ni «Guardar todo ahora», que no se dibujan. `DeviceScreen.tsx` pasa `deciding: prompt !== null`. Galería P-13 C ronda 6. | `recovered.test.ts`, 1 nueva y 1 ajustada; con el código de `759bfbd` fallan las 2. |
+| 2 | Esta evidencia y la galería P-13 C ronda 5 llevan nota de corrección: el nit de «Guardar todo ahora» ya lo resolvió la fusión `759bfbdf`. | — |
+| 3 | `10-flujos.md`: «El registro declara 44» y «Confirmar en su lugar» 21, contados en `flows/registry.ts` de esta rama (21, 10, 8 y 5). El comentario de `recoveredMeta` ya no dice «the business's data, not one account's»: dice que lo perdido es de la cuenta cuya restauración lo tomó (D-056). | `recovered.test.ts`, 1 nueva (falla con el comentario viejo). |
+
+- Recorrido en Edge: **SKIP**, la nube no tiene navegador. Falta ver la fila con la pregunta del cambio de cuenta a la vista, a 360 × 800 y a 320 × 640 con texto al 200 %.
 
 ## Límites
 

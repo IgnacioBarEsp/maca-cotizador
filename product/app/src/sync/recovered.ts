@@ -10,6 +10,7 @@ import type { MaterialRecord } from '../catalog/repository';
 import { isReversal, paymentAttempt } from '../order/payments';
 import { clientContactLine } from '../quote/clientRelationship';
 import { KIND_NAMES, phoneForDisplay, priceLine, theUnit, unitWord, type Kind } from '../ui/labels';
+import { SWITCH_COPY } from '../ui/switchCopy';
 
 export interface RecoveredEntry {
   entity: EntityName;
@@ -277,8 +278,9 @@ export async function dismissRecovered(store: RecordStore, entity: EntityName, i
 }
 
 /**
- * The raw list, to carry it across a wipe of the store (P-13): it is the business's data, not one account's. The wiped
- * store has read nothing of the account yet, so it goes with the mark that the account is still to be read (m3).
+ * The raw list, to carry it across a wipe of the store (P-13). It belongs to the account whose restore took it (D-056):
+ * the caller carries it only for that account, and another account never sees it. The wiped store has read nothing of
+ * the account yet, so it goes with the mark that the account is still to be read (m3).
  */
 export async function recoveredMeta(store: RecordStore): Promise<Record<string, string>> {
   const raw = await readRaw(store);
@@ -322,7 +324,10 @@ const PLACES: Record<EntityName, string> = {
  * `signIn`: «Tu cuenta» shows the sign-in form instead of «Guardar todo ahora» (no account, or its password expired), so a
  * row that still has to read the account names the control that is there (re-revisión 3 nube 262a, nit).
  */
-export function recoveredSection(entries: readonly RecoveredEntry[], { signIn = false }: { signIn?: boolean } = {}): RecoveredSection | null {
+export function recoveredSection(
+  entries: readonly RecoveredEntry[],
+  { signIn = false, deciding = false }: { signIn?: boolean; deciding?: boolean } = {},
+): RecoveredSection | null {
   if (entries.length === 0) return null;
   // A copy with nothing she types differently (a setting whose change is not typed in the app) asks to correct nothing.
   const changed = entries.some((entry) => entry.inAccount && (entry.detail?.length ?? 0) > 0);
@@ -341,9 +346,13 @@ export function recoveredSection(entries: readonly RecoveredEntry[], { signIn = 
       const base = { key: `recuperado:${entity}:${id}`, entity, id, label, detail, tone: 'danger' as const };
       if (notRead) {
         // m3: «Solo está en este teléfono.» and «Borrar …» could both be false until the account is read.
-        const datum = signIn
-          ? 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».'
-          : 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».';
+        // While «Esta cuenta es otra» waits for her answer, «Tu cuenta» draws neither the form nor «Guardar todo ahora»:
+        // the row names the question she sees instead (fourth re-review, nit 1).
+        const datum = deciding
+          ? `Falta revisar si tu cuenta lo tiene: primero contesta «${SWITCH_COPY.heading}», arriba.`
+          : signIn
+            ? 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».'
+            : 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».';
         return { ...base, action: null, datum, text: '', spoken: '' };
       }
       if (inAccount) {

@@ -416,9 +416,26 @@ describe('re-revisión 3 nube 262a: lo que «Borrar …» se lleva y cómo leer 
     expect(recoveredSection([entry])!.rows[0]!.datum).toBe('Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».');
   });
 
+  // Nit 1 de la re-revisión 4: con «Esta cuenta es otra» a la vista no se dibuja ni el formulario ni «Guardar todo ahora».
+  it('mientras espera la pregunta del cambio de cuenta, la fila sin leer la cuenta nombra esa pregunta y ningún control', () => {
+    const entry = { entity: 'order' as const, id: 'o1', label: 'Pedido D1-0007', unchecked: true };
+    for (const signIn of [true, false]) {
+      const datum = recoveredSection([entry], { signIn, deciding: true })!.rows[0]!.datum;
+      expect(datum).toBe('Falta revisar si tu cuenta lo tiene: primero contesta «Esta cuenta es otra», arriba.');
+      expect(datum).not.toMatch(/Guardar todo ahora|Entrar con mi cuenta/);
+    }
+  });
+
+  it('el comentario de recoveredMeta dice que lo perdido es de la cuenta que lo perdió (D-056)', () => {
+    const source = readFileSync(join(__dirname, 'recovered.ts'), 'utf8');
+    const comment = source.slice(source.indexOf('* The raw list, to carry it'), source.indexOf('export async function recoveredMeta'));
+    expect(comment).not.toMatch(/business's data, not one account's/);
+    expect(comment).toContain('D-056');
+  });
+
   it('«Tu cuenta» le dice a la sección cuándo dibuja el formulario en vez de «Guardar todo ahora»', () => {
     const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
-    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink })');
+    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null })');
     expect(screen).toMatch(/\{needsLink \? \(/);
   });
 });
