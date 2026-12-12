@@ -37,6 +37,18 @@ export function syncChangedView({ report, shown, ordersBefore, ordersAfter, phot
     || shown.pending !== report.pending;
 }
 
+/**
+ * Whether this pass applies delivery writes again (P-11, #95): a new conflict always asks for it, and so does a write
+ * left by an earlier pass that stopped (the list moved under the lock, the engine retired), even when this pass brings
+ * no conflict (fourth re-review of #95, Q1). The second case is also a change for the screens (m-2). A store that
+ * cannot answer counts as nothing pending: the next pass asks again.
+ */
+export async function deliveryRetryDue(conflicts: number, pending: () => Promise<boolean>): Promise<{ due: boolean; fromEarlierPass: boolean }> {
+  if (conflicts > 0) return { due: true, fromEarlierPass: false };
+  const fromEarlierPass = await pending().catch(() => false);
+  return { due: fromEarlierPass, fromEarlierPass };
+}
+
 /** The shop day and the time (ms) of the last order reminder plan. */
 export interface ReminderPlan {
   day: string;
