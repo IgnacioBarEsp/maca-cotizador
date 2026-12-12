@@ -46,8 +46,11 @@ export function budgetOptionDetail(option: BudgetOption, fits: boolean): string 
  */
 export function budgetOverTop(text: string): boolean {
   const clean = text.replace(/[\s$]/g, '');
-  if (!/^\d+(?:\.\d{1,2})?$/.test(clean) && !/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(clean)) return false;
-  return clean.split('.')[0]!.replace(/,/g, '').replace(/^0+(?=\d)/, '').length > 7;
+  // The same three forms parseMoney reads: plain, grouped by thousands and with a decimal comma («12345678,50»).
+  const whole = /^\d+(?:\.\d{0,2})?$/.test(clean) || /^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(clean)
+    ? clean.split('.')[0]!.replace(/,/g, '')
+    : /^\d+,\d{1,2}$/.test(clean) ? clean.split(',')[0]! : null;
+  return whole !== null && whole.replace(/^0+(?=\d)/, '').length > 7;
 }
 
 export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, onScratch, backLabel = 'Cotizar' }: {
