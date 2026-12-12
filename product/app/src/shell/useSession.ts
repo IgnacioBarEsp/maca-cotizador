@@ -479,7 +479,8 @@ export function useSession() {
         // more, without asking. Only the same datum changed to another value, or a removed row, becomes a question.
         // A pass that stopped early (the list moved under the lock, the engine retired) is tried again on the next sync,
         // even one that brings no new conflict (fourth re-review of #95, Q1).
-        if (result.conflicts > 0 || await hasDeliveryRetries(current.store).catch(() => false)) {
+        let retriedDelivery = false;
+        if (result.conflicts > 0 || (retriedDelivery = await hasDeliveryRetries(current.store).catch(() => false))) {
           const rebase = await rebaseDeliveryConflicts(current, localDate(new Date())).catch(() => ({ rebased: 0, questions: 0 }));
           if (sessionRef.current !== current) return;
           if (rebase.rebased > 0) result = await current.engine.sync();
@@ -491,7 +492,7 @@ export function useSession() {
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
         // A read that failed or was overtaken still owes the screens their data, so that pass is never quiet.
-        if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
+        if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos, retriedDelivery })) {
           // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are
           // planned again once the shop day changes or the clock goes back, because they cover today and tomorrow.
           const lastPullAt = await current.store.getMeta(META.lastPullAt);

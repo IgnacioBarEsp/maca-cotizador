@@ -179,6 +179,11 @@ export async function saveDeliveryOps(
   deps: DeliveryDeps,
   ops: readonly DeliveryOp[],
   today: string,
+  /**
+   * Where the entry goes in the meta. A save on screen goes last; a write applied again takes the place of the one it
+   * replaces, so a pass that stops later still leaves the meta in the order the florist saved (re-review of Q1, m-1).
+   */
+  { at }: { at?: number } = {},
 ): Promise<{ op: Operation | null; rules: DeliveryRules }> {
   const existing = await currentSetting(deps.store);
   const { rules, conflicts } = applyDeliveryOps(readDeliveryRules(existing.fields), ops);
@@ -192,7 +197,9 @@ export async function saveDeliveryOps(
   const key = patchKey(patch);
   const ref = newRef();
   // Stored before the write is queued, so a sync that answers `stale_revision` right away still finds them.
-  await writeSavedOps(deps.store, [...await keepWaiting(deps.store, await readSavedOps(deps.store)), { ref, opId: null, key, ops: [...ops] }]);
+  const entries = await keepWaiting(deps.store, await readSavedOps(deps.store));
+  entries.splice(Math.min(at ?? entries.length, entries.length), 0, { ref, opId: null, key, ops: [...ops] });
+  await writeSavedOps(deps.store, entries);
   let op: Operation;
   try {
     op = await deps.engine.update('setting', SETTING_ID, patch, (current) => {
@@ -276,7 +283,7 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
       await deps.store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null, [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
       if (applied.length) {
         try {
-          const again = await saveDeliveryOps(deps, applied, today);
+          const again = await saveDeliveryOps(deps, applied, today, { at: index });
           if (again.op) rebased += 1;
         } catch (error) {
           // Refused for what it asks: it stays an ordinary conflict notice, and the writes saved after it are still

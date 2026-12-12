@@ -489,6 +489,54 @@ describe('re-revisión 4 en la nube de #95: la lista que se mueve bajo el candad
     expect(await hasDeliveryRetries(second.store)).toBe(false);
   });
 
+  /** From call `from` on, every lock sees a list the read did not (the reviewer's helper, re-review of Q1). */
+  function alwaysMovingFrom(client: TestClient, from: number): SyncEngine {
+    let call = 0;
+    const moving = Object.create(client.engine) as SyncEngine;
+    moving.update = async (entity, id, patch, guard) => {
+      call += 1;
+      const now = call >= from;
+      return client.engine.update(entity, id, patch, (current) => {
+        if (!now || !guard) return guard?.(current);
+        const rules = readDeliveryRules(current.fields);
+        return guard({ ...current, fields: { ...current.fields, noDeliveryDates: JSON.stringify([...rules.noDeliveryDates, '2027-09-30']) } });
+      });
+    };
+    return moving;
+  }
+
+  it('m-1 de la re-revisión de Q1: si la pasada para en la segunda escritura, el meta queda en el orden en que se guardó', async () => {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: '2027-05-13' }], today);
+    await saveDeliveryOps(second, [{ kind: 'date-remove', date: '2027-05-13' }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-05-14' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(2);
+    await expect(rebaseDeliveryConflicts({ store: second.store, engine: alwaysMovingFrom(second, 2) }, today)).rejects.toThrow();
+    const meta = JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as { ops: DeliveryOp[] }[];
+    expect(meta.map(({ ops }) => ops[0]!.kind)).toEqual(['date-add', 'date-remove']);
+  });
+
+  it('m-1: si la reenviada también choca, la siguiente pasada aplica «agregar» y luego «quitar», y la fecha no vuelve', async () => {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: '2027-05-15' }], today);
+    await saveDeliveryOps(second, [{ kind: 'date-remove', date: '2027-05-15' }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-05-16' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(2);
+    await expect(rebaseDeliveryConflicts({ store: second.store, engine: alwaysMovingFrom(second, 2) }, today)).rejects.toThrow();
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-05-17' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    await rebaseDeliveryConflicts(second, today);
+    await second.engine.sync();
+    await first.engine.sync();
+    expect((await rulesOf(first)).noDeliveryDates).not.toContain('2027-05-15');
+    expect((await rulesOf(first)).noDeliveryDates).toEqual(expect.arrayContaining(['2027-05-16', '2027-05-17']));
+  });
+
   it('en pantalla, la lista que se mueve bajo el candado sigue siendo un rechazo con su texto, y no deja entrada en el meta', async () => {
     const client = await device();
     const moving = movingUnderLock(client, 1, '2027-03-31');
