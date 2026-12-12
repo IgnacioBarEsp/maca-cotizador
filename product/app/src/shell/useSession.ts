@@ -37,7 +37,7 @@ import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentW
 import { messageAfter, REFRESH_FAILED, runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 import { localDate } from '../../../shared/src/domain/quote';
-import { createLastPullStore, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
+import { createLastPullStore, deliveryRetryDue, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -479,8 +479,9 @@ export function useSession() {
         // more, without asking. Only the same datum changed to another value, or a removed row, becomes a question.
         // A pass that stopped early (the list moved under the lock, the engine retired) is tried again on the next sync,
         // even one that brings no new conflict (fourth re-review of #95, Q1).
-        let retriedDelivery = false;
-        if (result.conflicts > 0 || (retriedDelivery = await hasDeliveryRetries(current.store).catch(() => false))) {
+        const retry = await deliveryRetryDue(result.conflicts, () => hasDeliveryRetries(current.store));
+        const retriedDelivery = retry.fromEarlierPass;
+        if (retry.due) {
           const rebase = await rebaseDeliveryConflicts(current, localDate(new Date())).catch(() => ({ rebased: 0, questions: 0 }));
           if (sessionRef.current !== current) return;
           if (rebase.rebased > 0) result = await current.engine.sync();
