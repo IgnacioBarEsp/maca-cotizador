@@ -14,3 +14,14 @@ export function stepperLabel(name: string, unit: string, invalid: boolean): stri
   const label = `Cantidad de ${name} en ${unit}`;
   return invalid ? `${label}, no se entiende. Escribe un número, como 2 o 1.5.` : label;
 }
+
+/**
+ * Whether the screen's mark is for an amount that really can't be read, not one on its way: empty, «.», «1.» and 0
+ * keep only the red the screen already gives them, as «Ramo especial» does with its own rule (unreadableQty). «Ramo»
+ * and the editor mark those too, and the word and the label would then say «no se entiende» of an amount being typed
+ * (re-revisión de los nits de la ronda 4, m-1).
+ */
+export function stepperUnreadable(value: string, invalid: boolean): boolean {
+  const typed = value.trim();
+  return invalid && typed !== '' && !/^\d*\.$/.test(typed) && !/^0*\.?0*$/.test(typed);
+}

@@ -15,7 +15,7 @@ import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
-import { stepperLabel, stepperUnitText } from './stepperState';
+import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
@@ -615,6 +615,7 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
     }
   };
   const canDecrease = down(value) !== null;
+  const unreadable = stepperUnreadable(value, invalid === true);
   // From 150 % text the unit leaves its fixed spot under the number: the number would cover it and a long unit
   // («pliego») would be cut. Both then sit in the flow, as wide as they need (Orquestador, Edge review of #49).
   const large = useTextScale() >= LARGE_TEXT;
@@ -630,8 +631,8 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
           ref={inputRef}
           editable={!disabled}
           tabIndex={disabled ? -1 : undefined}
-          accessibilityLabel={stepperLabel(name, unit, invalid === true)}
-          aria-invalid={invalid === true}
+          accessibilityLabel={stepperLabel(name, unit, unreadable)}
+          aria-invalid={unreadable}
           value={value === '0.5' ? '½' : value}
           onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
           keyboardType="decimal-pad"
@@ -641,7 +642,7 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
           style={[styles.stepValue, large && styles.stepValueLarge, invalid && styles.stepInvalid]}
         />
         <View pointerEvents="none" style={large ? styles.stepUnitFlow : styles.stepUnitWrap}>
-          <Text style={[styles.stepUnit, invalid && styles.stepInvalid]} numberOfLines={large ? undefined : 1}>{stepperUnitText(unit, invalid === true)}</Text>
+          <Text style={[styles.stepUnit, invalid && styles.stepInvalid]} numberOfLines={large ? undefined : 1}>{stepperUnitText(unit, unreadable)}</Text>
         </View>
       </View>
       <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled}>
