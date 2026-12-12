@@ -146,8 +146,8 @@ describe('monto que no se entiende (revisión nube #48, m5)', () => {
   });
 
   it('budgetOverTop: solo un monto bien escrito de más de siete cifras enteras', () => {
-    for (const text of ['12345678', '12,345,678', '10000000.5', '$99,999,999.99']) expect(budgetOverTop(text)).toBe(true);
-    for (const text of ['9999999.99', '9,999,999', '1.250', '12,50,0', '1,2345,678', '0012345', 'abc', '', '123456789.123']) {
+    for (const text of ['12345678', '12,345,678', '10000000.5', '$99,999,999.99', '12345678,50', '12345678.']) expect(budgetOverTop(text), text).toBe(true);
+    for (const text of ['9999999.99', '9,999,999', '1.250', '12,50,0', '1,2345,678', '0012345', '00012345', '0009999999.99', '0001234,50', 'abc', '', '123456789.123']) {
       expect(budgetOverTop(text)).toBe(false);
     }
   });
