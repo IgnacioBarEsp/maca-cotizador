@@ -25,6 +25,6 @@ describe('lo que se escribe al salir de una pantalla (#256)', () => {
 
   it('quitar un aviso se escribe en segundo plano y con su propio mensaje', () => {
     const session = readFileSync(join(__dirname, 'useSession.ts'), 'utf8');
-    expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(2);
+    expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(3); // discardFailed, dismissConflict y hideRecovered (sync-perdidas)
   });
 });

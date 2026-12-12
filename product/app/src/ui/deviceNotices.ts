@@ -1,6 +1,8 @@
-import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
+import { opRecordKey, recordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import type { RecoveredRecord } from '../../../shared/src/protocol/engine';
 import { describeProblem } from '../catalog/repository';
+import { formatMoney } from '../catalog/format';
 import { isRejectedOrder, paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 
@@ -14,6 +16,11 @@ function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
     const names = Object.keys(proposed);
     if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de tus cotizaciones';
     return entityNames.setting;
+  }
+  // An order has no name: its folio is what the florist sees in Pedidos (sync-perdidas, M1).
+  if (entity === 'order') {
+    const folio = saved?.folio ?? proposed.folio;
+    return typeof folio === 'string' && folio.trim() ? `${entityNames.order} ${folio.trim()}` : entityNames.order;
   }
   const key = entity === 'quote' ? 'title' : 'name';
   const name = saved?.[key] ?? proposed[key];
@@ -113,7 +120,7 @@ export function failedChangeNotice(entry: FailedOp): string {
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
     return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
   }
-  if ((op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order'))
+  if ((op.entity === 'payment' && op.kind === 'append')
     || (op.initialPayment && reason === 'missing_order_payment')) {
     return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
   }
@@ -147,4 +154,50 @@ export function conflictNotice({ op, current }: Conflict): string {
     ? 'Se guardó la versión que llegó primero. Ábrela para revisar qué quedó.'
     : 'Se guardó la versión que llegó primero. Vuelve a abrirla y revisa qué quedó antes de editar.';
   return `${name}. ${recovery}`;
+}
+
+/** What the engine kept in «recuperados» after the account was restored (D-019); an unreadable list counts as empty. */
+export function readRecovered(raw: string | null | undefined): RecoveredRecord[] {
+  try {
+    const list: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(list) ? list.filter((entry): entry is RecoveredRecord =>
+      typeof entry === 'object' && entry !== null && typeof entry.entity === 'string' && typeof entry.id === 'string'
+      && typeof entry.fields === 'object' && entry.fields !== null) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The «recuperados» still on the list: the ones marked «Ya lo capturé» are hidden, but stay in META.recovered (sync-perdidas).
+ * An unreadable list of hidden keys hides nothing.
+ */
+export function visibleRecovered(raw: string | null | undefined, hiddenRaw: string | null | undefined): RecoveredRecord[] {
+  let hidden: unknown = [];
+  try {
+    hidden = JSON.parse(hiddenRaw ?? '[]');
+  } catch {
+    hidden = [];
+  }
+  const keys = new Set(Array.isArray(hidden) ? hidden.filter((key): key is string => typeof key === 'string') : []);
+  return readRecovered(raw).filter(({ entity, id }) => !keys.has(recordKey(entity, id)));
+}
+
+/**
+ * One line per record the restore took from the account, so the florist can capture it again (sync-perdidas, M3).
+ * A record that was already deleted has nothing to recapture.
+ */
+export function recoveredNotice({ entity, fields, deleted }: RecoveredRecord): string | null {
+  if (deleted) return null;
+  const text = (key: string) => typeof fields[key] === 'string' && String(fields[key]).trim() ? String(fields[key]).trim() : null;
+  if (entity === 'order') {
+    const parts = [text('folio') && `Pedido ${text('folio')}`, text('description') && `«${text('description')}»`, text('deliveryDate') && `entrega ${text('deliveryDate')}`];
+    return parts.filter(Boolean).join(', ') || entityNames.order;
+  }
+  if (entity === 'payment') {
+    const amount = Number(fields.amountCents);
+    const parts = [Number.isSafeInteger(amount) ? `Pago de ${formatMoney(amount)}` : entityNames.payment, text('effectiveDate') && `del ${text('effectiveDate')}`];
+    return parts.filter(Boolean).join(' ');
+  }
+  return subject(entity, fields);
 }

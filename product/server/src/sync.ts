@@ -235,6 +235,8 @@ async function planOperation(
         if (snapshotProblem) return invalid(op, snapshotProblem, null);
         const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
         if (dateProblem) return invalid(op, dateProblem, null);
+        const clientProblem = await deletedClientProblem(env, op.fields);
+        if (clientProblem) return invalid(op, clientProblem, null);
       }
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
       const order = await prepareOrder(env, device, op, nowIso, log);
@@ -304,7 +306,8 @@ async function planOperation(
       const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
       if (op.entity === 'quote') {
-        const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso));
+        const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso))
+          ?? (merged.clientId !== before.clientId ? await deletedClientProblem(env, merged) : null);
         if (problem) return invalid(op, problem, current);
       }
       if (op.entity === 'order') {
@@ -736,6 +739,16 @@ async function readRow(env: Env, entity: EntityName, id: string): Promise<Record
   )
     .bind(entity, id)
     .first<RecordRow>();
+}
+
+/**
+ * A quote never points at a client the account erased (sync-perdidas, m5). A client the server never saw is not checked:
+ * older phones and the tests send quotes for clients that live only on the phone.
+ */
+async function deletedClientProblem(env: Env, fields: Fields): Promise<string | null> {
+  if (typeof fields.clientId !== 'string') return null;
+  const client = await readRow(env, 'client', fields.clientId);
+  return client?.deleted_at ? 'bad_fields:clientId:borrada' : null;
 }
 
 async function readRecord(env: Env, entity: EntityName, id: string): Promise<RemoteRecord | null> {
