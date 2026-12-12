@@ -120,7 +120,7 @@ describe('pérdidas al sincronizar en la app', () => {
 
     // La pantalla dibuja esa sección y la sesión la llena con lo que el motor guardó.
     const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
-    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink })');
+    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null })');
     expect(screen).toContain('lost.rows.map((row) => undoLine(row.key) ??');
     // With the account of the tap: since D-056 each account has its own list (rerevisión 2 de 262b, m1).
     expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id, dataScope)');
