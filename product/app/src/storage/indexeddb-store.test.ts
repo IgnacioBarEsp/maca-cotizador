@@ -41,6 +41,37 @@ describe('contrato de RecordStore: adaptador IndexedDB', () => {
     second.close();
   });
 
+  it('un aviso quitado mientras se limpia un registro anonimizado no vuelve (#222)', async () => {
+    let dismiss: (() => Promise<void>) | null = null;
+    const codec = {
+      open: async (value: unknown) => value,
+      // Sealing is where the florist's tap can land: after the traces were read and before they are written back.
+      seal: async (value: unknown) => {
+        const tap = dismiss;
+        dismiss = null;
+        await tap?.();
+        return value;
+      },
+    };
+    const store = await IndexedDbRecordStore.open(`aviso-${crypto.randomUUID()}`, new IDBFactory(), codec);
+    try {
+      const op = { opId: 'op-1', deviceId: 'dev', entity: 'client' as const, entityId: 'c1', kind: 'update' as const, fields: { name: 'Ficticia' }, protocolVersion: PROTOCOL_VERSION };
+      const record = { entity: 'client' as const, id: 'c1', revision: 1, lastOpId: null, updatedBy: 'D1', seq: 3, deleted: false, fields: { name: 'Ficticia' } };
+      await store.saveLocalMutation(record, op);
+      await store.applyPushResults({ removeOpIds: ['op-1'], records: [], conflicts: [{ opId: 'op-1', op, current: record }], failed: [] });
+      const read = store.listFailed.bind(store);
+      store.listFailed = async () => {
+        dismiss = () => store.clearConflict('op-1');
+        return read();
+      };
+      await store.applyPullPage([{ ...record, seq: 9, fields: { anonymizedAt: '2026-12-10T00:00:00.000Z' } }], { cursor: '9' });
+      expect(dismiss).toBeNull();
+      expect(await store.listConflicts()).toEqual([]);
+    } finally {
+      store.close();
+    }
+  });
+
   it('conserva juntos el modo, la lista y la revisión pendiente al reabrir', async () => {
     const factory = new IDBFactory();
     const name = 'precios-ficticios';

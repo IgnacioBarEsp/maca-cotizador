@@ -1,5 +1,6 @@
 import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import { ANONYMIZED } from '../../../shared/src/protocol/retention';
 import { describeProblem } from '../catalog/repository';
 import { isRejectedOrder, paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
@@ -104,6 +105,9 @@ export function rejectedOrderReason(reason: string): string {
   return 'Este pedido no se pudo guardar en tu cuenta.';
 }
 
+/** The retention cleared the record: it has no name to show and saving again is not possible (#222). */
+const expired = (entity: EntityName) => `${entityNames[entity]}. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.`;
+
 export function failedChangeNotice(entry: FailedOp): string {
   const { op, reason, record } = entry;
   if (isRejectedOrder(entry)) {
@@ -117,10 +121,13 @@ export function failedChangeNotice(entry: FailedOp): string {
     || (op.initialPayment && reason === 'missing_order_payment')) {
     return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
   }
+  if (reason === ANONYMIZED && op.kind === 'update') return expired(op.entity);
   return `${subject(op.entity, op.fields, record?.fields)}. ${failedRecovery(entry)}`;
 }
 
 function failedRecovery({ op, reason }: FailedOp): string {
+  // In a group the record's name goes first once; an expired one says why it can't be saved (#222).
+  if (reason === ANONYMIZED && op.kind === 'update') return 'Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.';
   const [, field, detail] = reason.split(':');
   let recovery = SAVE_AGAIN;
   if (reason.startsWith('frozen_quote:') || (op.entity === 'quote' && reason === 'bad_state_transition')) {
@@ -142,6 +149,8 @@ function failedRecovery({ op, reason }: FailedOp): string {
 }
 
 export function conflictNotice({ op, current }: Conflict): string {
+  // The server compares revisions before it looks at the retention, so an order edited offline ends here.
+  if (op.kind === 'update' && op.entityId === current.id && current.fields.anonymizedAt) return expired(op.entity);
   const name = subject(op.entity, op.fields, current.fields);
   const recovery = op.entity === 'quote'
     ? 'Se guardó la versión que llegó primero. Ábrela para revisar qué quedó.'

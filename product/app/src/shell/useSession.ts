@@ -252,7 +252,12 @@ export function useSession() {
       void cleanShareCache().catch(() => {});
       const opened = await openPlatformStore(passphrase);
       // A new database (fresh install, lost key or new passphrase) never reuses an old credential: link again.
-      if (opened.freshDatabase) await clearCredential(opened.store);
+      // Without a linked device nothing of an account belongs here: this also ends a disconnection that was interrupted
+      // after the local data went and before the credential and the shared images did (#222).
+      if (opened.freshDatabase || !(await opened.store.getMeta('deviceId'))) {
+        await clearCredential(opened.store);
+        await cleanShareCache(true).catch(() => {});
+      }
       if (opened.notice) setMessage(opened.notice);
       await adopt(await startSession(opened.store));
     },
