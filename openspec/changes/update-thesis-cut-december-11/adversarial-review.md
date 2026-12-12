@@ -1,6 +1,6 @@
 # Revisión adversarial — Tesis al corte del 11 de diciembre
 
-Revisión independiente en contexto limpio, 12 de diciembre de 2026, sobre el diff de la tesis en la rama `nube/tesis-corte-12dic`. Contrastó cada afirmación nueva con E-054, E-057, E-059, E-060, E-065 a E-068, el mapa de flujos y la spec.
+Revisión independiente en contexto limpio, 11 de diciembre de 2026 (hora de México), sobre el diff de la tesis en la rama `nube/tesis-corte-12dic`. Contrastó cada afirmación nueva con E-054, E-057, E-059, E-060, E-065 a E-068, el mapa de flujos y la spec.
 
 ## Hallazgos y estado
 
@@ -8,7 +8,7 @@ Revisión independiente en contexto limpio, 12 de diciembre de 2026, sobre el di
 |---|---|---|
 | Blocker | La conclusión general seguía en 899 pruebas | Corregido: 1125 |
 | Major | E-054 fechado el 11; se integró la noche del 10, después de a68ae5a | Corregido en el capítulo V, el índice y la propuesta |
-| Major | La ejecución de pruebas fechada el 11; fue el 12 | Corregido en la nota de la Tabla 6.1 y en la línea base |
+| Major | La nota de la Tabla 6.1 no fechaba la ejecución de forma coherente con la línea base | Corregido: la tarde del 11 de diciembre, hora de México, en 1bd5eb6 |
 | Major | La conclusión del capítulo V decía que faltaba la línea base | Corregido: el cronometraje se canceló (D-052) |
 | Minor | «sin publicar todavía» para E-054 | Corregido: sin comprobar en el servicio publicado |
 | Minor | Paquete 15 % menor atribuido a las fuentes | Corregido: JavaScript 15 % sin comprimir, 9 % comprimido |

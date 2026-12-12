@@ -10,7 +10,7 @@ Cada bloque nuevo cita su archivo E-0xx. Lo que se verificó solo en Edge lo dic
 
 ## D3. Cifras con fuente
 
-Los conteos de pruebas se tomaron de la ejecución de los tres conjuntos en la versión 1bd5eb6 el 12 de diciembre de 2026. Los toques vienen del mapa de flujos y de E-057. No se agregan cifras de uso con MACA.
+Los conteos de pruebas se tomaron de la ejecución de los tres conjuntos en la versión 1bd5eb6 el 11 de diciembre de 2026 (hora de México). Los toques vienen del mapa de flujos y de E-057. No se agregan cifras de uso con MACA.
 
 ## D4. Resumen dentro del límite
 

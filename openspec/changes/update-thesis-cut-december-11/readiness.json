@@ -9,7 +9,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate: 21 passed y 0 failed, con update-thesis-cut-december-11 en modo estricto (12 dic 2026, rama nube/tesis-corte-12dic sobre 1bd5eb6).",
+      "evidence": "npm run openspec:validate: 21 passed y 0 failed, con update-thesis-cut-december-11 en modo estricto (11 dic 2026, hora de México, rama nube/tesis-corte-12dic sobre 1bd5eb6).",
       "justification": null,
       "profileCondition": null
     },
@@ -23,7 +23,7 @@
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "Comprobador Markdown de solo lectura sobre los archivos Markdown cambiados o nuevos: 0 enlaces relativos rotos (12 dic 2026).",
+      "evidence": "Comprobador Markdown de solo lectura sobre los archivos Markdown cambiados o nuevos: 0 enlaces relativos rotos (11 dic 2026, hora de México).",
       "justification": null,
       "profileCondition": null
     },
@@ -37,7 +37,7 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "Búsqueda del 12 de diciembre de 2026 en la tesis y el PDF exportado: ninguna «(por revisar)», ningún correo ni teléfono; personas de MACA por su rol. Quedan 4 marcas «[pendiente: …]» intencionales.",
+      "evidence": "Búsqueda del 11 de diciembre de 2026 en la tesis y el PDF exportado: ninguna «(por revisar)», ningún correo ni teléfono; personas de MACA por su rol. Quedan 4 marcas «[pendiente: …]» intencionales.",
       "justification": null,
       "profileCondition": null
     }
@@ -72,7 +72,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/update-thesis-cut-december-11/residency-state-review.json",
-      "justification": "Seis guías revisadas el 12 de diciembre de 2026; se actualizó la guía 04.",
+      "justification": "Seis guías revisadas el 11 de diciembre de 2026; se actualizó la guía 04.",
       "profileCondition": null
     },
     {
