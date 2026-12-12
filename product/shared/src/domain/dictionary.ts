@@ -4,6 +4,7 @@
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
+import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 
 export const SHORT_TEXT_MAX = 120;
@@ -243,7 +244,9 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     pricingMode: opt(oneOf(PRICING_MODES)),
     depositPercent: req(integer(0, 100)),
     leadTimeHours: req(integer(0, 24 * 60)),
-    shifts: req(jsonList(isShift, 1, 10, uniqueIds)),
+    // D-057: 10 shown; the earlier rows hidden behind the shift that replaced them count only in the stored rows.
+    shifts: req(jsonList(isShift, 1, MAX_STORED_SHIFTS, (items) => uniqueIds(items)
+      && shownShifts(items as { replacedBy?: string }[]).length <= MAX_SHIFTS)),
     noDeliveryWeekdays: opt(jsonList((day) => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6, 0, 7)),
     noDeliveryDates: opt(jsonList((date) => typeof date === 'string' && LOCAL_DATE.test(date), 0, 60)),
     specialDates: opt(jsonList((entry) => isObject(entry) && typeof entry.date === 'string' && LOCAL_DATE.test(entry.date) && isShortText(entry.label), 0, 60)),

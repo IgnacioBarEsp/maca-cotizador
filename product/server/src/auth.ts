@@ -156,7 +156,9 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   const presented = await sha256Hex(secret);
   // The credential is checked before any state is revealed, so a wrong secret cannot probe devices.
   if (!row || !constantTimeEqual(presented, row.credential_hash)) throw new HttpError('unauthenticated');
-  if (row.revoked_at || !row.allowed) throw new HttpError('device_revoked');
+  if (row.revoked_at) throw new HttpError('device_revoked');
+  // The device is fine but its account left the allowlist: the phone erases only that account's data (D-054).
+  if (!row.allowed) throw new HttpError('device_revoked', { revoked: 'account' });
   const lastSeen = Date.parse(row.last_seen);
   if (now - lastSeen > DEVICE_EXPIRY_MS) throw new HttpError('device_expired');
   if (now - lastSeen > LAST_SEEN_WRITE_INTERVAL_MS) {

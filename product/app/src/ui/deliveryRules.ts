@@ -41,6 +41,11 @@ export function ordersUsing(orders: readonly OrderRecord[], shiftId: string): nu
   return orders.filter((order) => order.shiftId === shiftId).length;
 }
 
+/** Shifts «Quitar turno» can take away: shown in «Turnos» (not replaced) and used by no order. */
+export function removableShifts(rules: Pick<DeliveryRules, 'shifts'>, orders: readonly OrderRecord[]): number {
+  return rules.shifts.filter((shift) => !shift.replacedBy && ordersUsing(orders, shift.id) === 0).length;
+}
+
 /** Ends a sentence once: an hour already ends in «p. m.». */
 const sentence = (text: string): string => text.endsWith('.') ? text : `${text}.`;
 
@@ -186,6 +191,20 @@ export function keptOrdersText(count: number, shift: Pick<DeliveryShift, 'label'
 export function unreplaceKeptText(label: string, was: string, now: string, count: number): string {
   const used = count === 1 ? '1 pedido ya lo usa' : `${count} pedidos ya lo usan`;
   return `${sentence(`${label} volvió a ${was}`)} ${sentence(`El turno de ${now} queda apagado: ${used}`)}`;
+}
+
+/**
+ * What «Deshacer» of new hours that orders keep leaves, counted at the tap: `used` decides whether the new row can go,
+ * and the line names only the orders that took the new hours since the change. A row that came back (`reused`) already
+ * had orders, the reason it was kept; `before` is how many, so they are not counted as just taken (re-review of #95, m-N1).
+ */
+export function unreplaceOutcome(
+  orders: readonly OrderRecord[],
+  back: { replacementId: string; label: string; was: string; now: string; reused?: boolean; before?: number },
+): { used: number; text: string | null } {
+  const used = ordersUsing(orders, back.replacementId);
+  const taken = Math.max(0, used - (back.before ?? 0));
+  return { used, text: taken > 0 ? unreplaceKeptText(back.label, back.was, back.now, taken) : null };
 }
 
 /** «El sábado deja de tener Sábado temprano. Sus 2 pedidos apartados lo conservan.» */

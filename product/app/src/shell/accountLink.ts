@@ -1,7 +1,7 @@
 // Which account the local data belong to, and what signing in does with them (#262).
 // Kept apart from useSession so the decisions can be tested without React or the phone.
 import { META } from '../../../shared/src/protocol/engine';
-import type { Conflict, LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
+import type { Conflict, FailedOp, LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { recordKey } from '../../../shared/src/protocol/store';
 import type { EntityName, Operation } from '../../../shared/src/protocol/types';
 import { pendingImages } from '../catalog/images';
@@ -115,14 +115,16 @@ export interface UnsentSummary {
   quotes: number;
   catalog: number;
   photos: number;
+  /** What a server restore took from this account and only this phone keeps (D-056): it travels with its owner. */
+  recovered: number;
 }
 
 const CATALOG: readonly EntityName[] = ['setting', 'material', 'model'];
 
-function summarize(ops: Operation[], records: Map<string, LocalRecord>, photos: number, conflicts: Conflict[] = []): UnsentSummary {
+function summarize(ops: Operation[], records: Map<string, LocalRecord>, photos: number, conflicts: Conflict[] = [], recovered = 0): UnsentSummary {
   ops = [...ops, ...conflicts.map((conflict) => conflict.op)];
   const seen = new Set<string>();
-  const summary: UnsentSummary = { orders: [], payments: 0, clients: [], quotes: 0, catalog: 0, photos };
+  const summary: UnsentSummary = { orders: [], payments: 0, clients: [], quotes: 0, catalog: 0, photos, recovered };
   for (const op of ops) {
     const key = recordKey(op.entity, op.entityId);
     if (seen.has(key)) continue;
@@ -139,6 +141,12 @@ function summarize(ops: Operation[], records: Map<string, LocalRecord>, photos: 
   return summary;
 }
 
+/** True when only what a server restore took waits, with nothing to send (rerevisión 2 de 262b, m4). */
+export function onlyLost(summary: UnsentSummary): boolean {
+  return (summary.recovered ?? 0) > 0 && summary.orders.length === 0 && summary.payments === 0 && summary.clients.length === 0
+    && summary.quotes === 0 && summary.catalog === 0 && summary.photos === 0;
+}
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** «2 pedidos, 1 pago, 1 clienta y 3 fotos». */
@@ -150,16 +158,57 @@ export function describeUnsent(summary: UnsentSummary): string {
     summary.quotes > 0 ? count(summary.quotes, 'cotización', 'cotizaciones') : '',
     summary.catalog > 0 ? count(summary.catalog, 'cambio de precios', 'cambios de precios') : '',
     summary.photos > 0 ? count(summary.photos, 'foto', 'fotos') : '',
+    (summary.recovered ?? 0) > 0 ? count(summary.recovered, 'cosa perdida al restaurar', 'cosas perdidas al restaurar') : '',
   ].filter(Boolean);
   if (parts.length <= 1) return parts[0] ?? '';
   return `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
 }
 
 async function unsentOps(store: RecordStore): Promise<Operation[]> {
-  const [pending, failed] = await Promise.all([store.listPending(), store.listFailed()]);
-  const byId = new Map<string, { localSeq: number; op: Operation }>();
-  for (const entry of [...pending, ...failed]) if (!byId.has(entry.op.opId)) byId.set(entry.op.opId, entry);
-  return [...byId.values()].sort((a, b) => a.localSeq - b.localSeq).map((entry) => entry.op);
+  const { pending, failed } = await unsentWork(store);
+  return [...pending, ...failed.map((entry) => entry.op)];
+}
+
+/** The outbox and, apart, the changes the server refused with their reason (D-055), each once and in order. */
+async function unsentWork(store: RecordStore): Promise<{ pending: Operation[]; failed: FailedOp[] }> {
+  const [outbox, refused] = await Promise.all([store.listPending(), store.listFailed()]);
+  const queued = new Set(outbox.map((entry) => entry.op.opId));
+  const bySeq = <T extends { localSeq: number }>(a: T, b: T) => a.localSeq - b.localSeq;
+  const failed = new Map<string, FailedOp>();
+  for (const entry of [...refused].sort(bySeq)) if (!queued.has(entry.op.opId) && !failed.has(entry.op.opId)) failed.set(entry.op.opId, entry);
+  return { pending: [...outbox].sort(bySeq).map((entry) => entry.op), failed: [...failed.values()] };
+}
+
+/** How many records a server restore took from this account, as the account screen lists them. */
+function recoveredCount(raw: string | null): number {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((entry) => entry && typeof entry === 'object' && !(entry as { deleted?: unknown }).deleted).length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Puts a restore's lost records back, adding only the ones not already there: running it again changes nothing. */
+function mergeRecovered(current: string | null, parked: string): string | null {
+  const read = (raw: string | null): { entity?: unknown; id?: unknown }[] => {
+    try {
+      const parsed: unknown = JSON.parse(raw ?? '[]');
+      return Array.isArray(parsed) ? parsed as { entity?: unknown; id?: unknown }[] : [];
+    } catch {
+      return [];
+    }
+  };
+  const here = read(current);
+  const key = (entry: { entity?: unknown; id?: unknown }) => `${String(entry.entity)}:${String(entry.id)}`;
+  const known = new Set(here.map(key));
+  const added = read(parked).filter((entry) => !known.has(key(entry)));
+  return added.length > 0 ? JSON.stringify([...here, ...added]) : null;
+}
+
+/** True when every lost record of the copy is back in the list the account screen reads. */
+function recoveredBack(current: string | null, parked: string | null): boolean {
+  return parked === null || mergeRecovered(current, parked) === null;
 }
 
 async function opRecords(store: RecordStore, ops: Operation[]): Promise<Map<string, LocalRecord>> {
@@ -215,12 +264,22 @@ export interface ParkedWork {
   deviceCode: string;
   folioLocalHigh: string | null;
   parkedAt: string;
-  /** Changes refused by the server travel again as pending: the server answers them again on the next send. */
+  /** Changes queued to send. */
   ops: Operation[];
+  /**
+   * Changes the server refused, with its reason: they come back refused, still «por revisar», and never travel again
+   * by themselves (D-055).
+   */
+  failed: FailedOp[];
   records: LocalRecord[];
   /** Changes the server answered with a conflict: they come back as conflicts, for the florist to review. */
   conflicts: Conflict[];
   photos: { key: string; value: string }[];
+  /**
+   * What a server restore took from this account (META.recovered as it was): it belongs to the account that lost it, so
+   * another account never sees it, and it comes back when its owner signs in (D-056).
+   */
+  recovered: string | null;
   summary: UnsentSummary;
 }
 
@@ -237,6 +296,18 @@ export interface SwitchMark {
   /** The account leaving, when its work was just parked: the copy must read back whole before the wipe. */
   parkedUid: string | null;
   parkedOpIds: string[];
+  /** The account leaving took its restore's lost records aside: the copy must hold them before the wipe (D-056). */
+  parkedRecovered?: boolean;
+  /**
+   * The lost records stay in the list across the wipe only when no account can own them (an install that never saved its
+   * account) or the account entering is the one that lost them. Missing in a mark of an older build: kept, as it did.
+   */
+  keepRecovered?: boolean;
+  /**
+   * Parked work of the account entering whose device was revoked meanwhile (D-054): it can never be sent, so it goes,
+   * but only in the last write of the switch. A switch that stops before then keeps it (rerevisión 2 de 262b, m2).
+   */
+  dropUid?: string | null;
 }
 
 interface Aside {
@@ -249,7 +320,12 @@ const isParked = (entry: unknown): entry is ParkedWork => Boolean(entry) && type
 async function readAside(store: RecordStore): Promise<Aside> {
   try {
     const parsed = JSON.parse((await store.getAside()) ?? '{}') as Partial<Aside>;
-    const parked = Array.isArray(parsed.parked) ? parsed.parked.filter(isParked).map((entry) => ({ ...entry, conflicts: entry.conflicts ?? [] })) : [];
+    const parked = Array.isArray(parsed.parked)
+      ? parsed.parked.filter(isParked).map((entry) => ({
+          ...entry, conflicts: entry.conflicts ?? [], failed: entry.failed ?? [], recovered: entry.recovered ?? null,
+          summary: { ...entry.summary, recovered: entry.summary?.recovered ?? 0 },
+        }))
+      : [];
     const switching = parsed.switching && typeof parsed.switching.id === 'string' ? parsed.switching : null;
     return { parked, switching };
   } catch {
@@ -271,20 +347,29 @@ export async function discardParkedWork(store: RecordStore, uid: string): Promis
   await writeAside(store, { ...aside, parked: aside.parked.filter((entry) => entry.uid !== uid) });
 }
 
-const opIdsOf = (work: ParkedWork) => [...work.ops.map((op) => op.opId), ...work.conflicts.map((conflict) => conflict.opId)];
+const opIdsOf = (work: ParkedWork) => [
+  ...work.ops.map((op) => op.opId), ...work.failed.map((entry) => entry.op.opId), ...work.conflicts.map((conflict) => conflict.opId),
+];
 
-/** Copies the current account's unsent work so that a wipe does not lose it. Null when nothing is unsent. */
-export async function parkUnsent(store: RecordStore, parkedAt: string): Promise<ParkedWork | null> {
+/**
+ * Copies the current account's unsent work, and the records a server restore took from it, so that a wipe does not lose
+ * them. With `work: false` only those lost records go aside (D-056). Null when there is nothing to keep.
+ */
+export async function parkUnsent(store: RecordStore, parkedAt: string, { work = true }: { work?: boolean } = {}): Promise<ParkedWork | null> {
   const [uid, deviceId, deviceCode] = await Promise.all([store.getMeta(UID_META), store.getMeta('deviceId'), store.getMeta('deviceCode')]);
   if (!uid || !deviceId || !deviceCode) return null;
-  const ops = await unsentOps(store);
-  const conflicts = await store.listConflicts();
-  const photos = await queuedPhotos(store);
-  if (ops.length === 0 && conflicts.length === 0 && photos.length === 0) return null;
-  const records = await opRecords(store, ops);
+  const { pending: ops, failed } = work ? await unsentWork(store) : { pending: [], failed: [] };
+  const conflicts = work ? await store.listConflicts() : [];
+  const photos = work ? await queuedPhotos(store) : [];
+  const lost = await store.getMeta(META.recovered);
+  const recovered = recoveredCount(lost) > 0 ? lost : null;
+  if (ops.length === 0 && failed.length === 0 && conflicts.length === 0 && photos.length === 0 && recovered === null) return null;
+  const all = [...ops, ...failed.map((entry) => entry.op)];
+  const records = await opRecords(store, all);
   return {
     uid, email: await store.getMeta(EMAIL_META), deviceId, deviceCode, folioLocalHigh: await store.getMeta(META.folioLocalHigh), parkedAt,
-    ops, records: [...records.values()], conflicts, photos, summary: summarize(ops, records, photos.length, conflicts),
+    ops, failed, records: [...records.values()], conflicts, photos, recovered,
+    summary: summarize(all, records, photos.length, conflicts, recoveredCount(recovered)),
   };
 }
 
@@ -294,37 +379,56 @@ export async function parkUnsent(store: RecordStore, parkedAt: string): Promise<
  */
 export async function restoreParked(store: RecordStore, parked: ParkedWork): Promise<void> {
   const pending = new Set((await store.listPending()).map((entry) => entry.op.opId));
+  const refused = new Set((await store.listFailed()).map((entry) => entry.op.opId));
   const records = new Map(parked.records.map((record) => [recordKey(record.entity, record.id), record]));
+  const recordOf = (op: Operation): LocalRecord => records.get(recordKey(op.entity, op.entityId)) ?? {
+    entity: op.entity, id: op.entityId, revision: 0, lastOpId: op.opId, updatedBy: null, seq: 0, deleted: false, fields: op.fields,
+  };
   for (const op of parked.ops) {
     if (pending.has(op.opId)) continue;
-    const record = records.get(recordKey(op.entity, op.entityId)) ?? {
-      entity: op.entity, id: op.entityId, revision: 0, lastOpId: op.opId, updatedBy: null, seq: 0, deleted: false, fields: op.fields,
-    };
-    await store.saveLocalMutation(record, op);
+    await store.saveLocalMutation(recordOf(op), op);
+  }
+  // A refused change comes back refused, with its reason (D-055): it goes through the outbox only to reach the failed
+  // list in the store's own transaction, and leaves the outbox in the same write that lists it as refused.
+  const failed = (parked.failed ?? []).filter((entry) => !refused.has(entry.op.opId));
+  for (const entry of failed) if (!pending.has(entry.op.opId)) await store.saveLocalMutation(recordOf(entry.op), entry.op);
+  if (failed.length > 0) {
+    const seqs = new Map((await store.listPending()).map((entry) => [entry.op.opId, entry.localSeq]));
+    await store.applyPushResults({
+      removeOpIds: [], records: [], conflicts: [],
+      failed: failed.map((entry) => ({ ...entry, localSeq: seqs.get(entry.op.opId) ?? entry.localSeq })),
+    });
   }
   const known = new Set((await store.listConflicts()).map((conflict) => conflict.opId));
   const conflicts = parked.conflicts.filter((conflict) => !known.has(conflict.opId));
   if (conflicts.length > 0) await store.applyPullPage([], {}, conflicts);
+  const recovered = parked.recovered ? mergeRecovered(await store.getMeta(META.recovered), parked.recovered) : null;
   await store.setMeta({
     ...Object.fromEntries(parked.photos.map((photo) => [imageMeta(photo.key), photo.value])),
     ...(parked.photos.length > 0 ? { [IMAGE_QUEUE_META]: JSON.stringify(parked.photos.map((photo) => photo.key)) } : {}),
     ...(parked.folioLocalHigh ? { [META.folioLocalHigh]: parked.folioLocalHigh } : {}),
+    // Its owner is back: what the restore took from her shows again (D-056). The wiped store has read nothing of her
+    // account yet, so the list waits for a pull to reach its last page before it says a record is only here (m3, m-A).
+    ...(recovered ? { [META.recovered]: recovered, [META.restorePull]: '1' } : {}),
   });
 }
 
 /** True when every change and photo of the parked work is back on the phone. */
 async function isRestored(store: RecordStore, parked: ParkedWork): Promise<boolean> {
   const here = new Set([...(await store.listPending()).map((entry) => entry.op.opId), ...(await store.listConflicts()).map((conflict) => conflict.opId)]);
-  if (!opIdsOf(parked).every((opId) => here.has(opId))) return false;
+  if (!parked.ops.every((op) => here.has(op.opId)) || !parked.conflicts.every((conflict) => here.has(conflict.opId))) return false;
+  // A refused change counts as back only once it is refused again, not while it waits in the outbox (D-055).
+  const refused = new Set((await store.listFailed()).map((entry) => entry.op.opId));
+  if (!parked.failed.every((entry) => refused.has(entry.op.opId) && !here.has(entry.op.opId))) return false;
   for (const photo of parked.photos) if ((await store.getMeta(imageMeta(photo.key))) !== photo.value) return false;
-  return true;
+  return recoveredBack(await store.getMeta(META.recovered), parked.recovered);
 }
 
-/** True when the copy holds every change that was parked. */
-function holds(copy: ParkedWork | undefined, opIds: string[]): boolean {
+/** True when the copy holds every change that was parked, and the lost records when they went aside too. */
+function holds(copy: ParkedWork | undefined, opIds: string[], recovered = false): boolean {
   if (!copy) return false;
   const kept = new Set(opIdsOf(copy));
-  return opIds.every((opId) => kept.has(opId));
+  return opIds.every((opId) => kept.has(opId)) && (!recovered || recoveredCount(copy.recovered) > 0);
 }
 
 export interface SwitchDeps {
@@ -343,6 +447,8 @@ export interface SwitchInput {
   /** The device of the account entering (deviceId, deviceCode, uid, epoch, folios, e-mail, installId). */
   deviceMeta: Record<string, string>;
   credential: string;
+  /** Parked work of the account entering that belongs to a revoked device: it goes when the switch is done (D-054). */
+  dropParkedUid?: string;
 }
 
 export const COPY_FAILED = 'No pude apartar lo que no se envió. No se borró nada: vuelve a intentarlo.';
@@ -359,13 +465,21 @@ export async function switchAccount(store: RecordStore, input: SwitchInput, deps
   // A switch cut earlier is finished first, so its copy and its device are not mixed with this one's.
   await finishSwitch(store, deps);
   const aside = await readAside(store);
-  const leaving = input.park ? await parkUnsent(store, deps.now()) : null;
+  // The account leaving keeps what a restore took from it, even with nothing unsent; the same account entering keeps it
+  // in place (D-056).
+  const owner = await store.getMeta(UID_META);
+  const otherOwner = owner !== null && owner !== input.enteringUid;
+  const leaving = input.park || otherOwner ? await parkUnsent(store, deps.now(), { work: input.park }) : null;
   const waiting = input.restore ? aside.parked.find((entry) => entry.uid === input.enteringUid) : undefined;
   const parked = [...aside.parked.filter((entry) => entry.uid !== leaving?.uid), ...(leaving ? [leaving] : [])];
   const id = deps.newId();
+  const parkedRecovered = leaving !== null && leaving.recovered !== null;
   const mark: SwitchMark = {
     id, meta: { ...input.deviceMeta, [SWITCH_DONE_META]: id }, restoreUid: waiting ? waiting.uid : null,
     parkedUid: leaving?.uid ?? null, parkedOpIds: leaving ? opIdsOf(leaving) : [],
+    // Kept in place only when they did not go aside: same owner, no known owner, or a copy that could not be made.
+    parkedRecovered, keepRecovered: !parkedRecovered && (!otherOwner || leaving === null),
+    dropUid: input.dropParkedUid ?? null,
   };
   await writeAside(store, { parked, switching: mark });
   await finishSwitch(store, deps, input.credential);
@@ -382,13 +496,14 @@ export async function finishSwitch(store: RecordStore, deps: Pick<SwitchDeps, 'c
   if (!mark) return 'none';
   if ((await store.getMeta(SWITCH_DONE_META)) !== mark.id) {
     // The copy must read back whole before anything is erased.
-    if (mark.parkedUid !== null && !holds(aside.parked.find((entry) => entry.uid === mark.parkedUid), mark.parkedOpIds)) {
+    if (mark.parkedUid !== null && !holds(aside.parked.find((entry) => entry.uid === mark.parkedUid), mark.parkedOpIds, mark.parkedRecovered)) {
       await writeAside(store, { parked: aside.parked.filter((entry) => entry.uid !== mark.parkedUid), switching: null });
       throw new Error(COPY_FAILED);
     }
-    // What a server restore took belongs to the business, not to one account (M3); the install keeps its id.
+    // What a server restore took belongs to the account that lost it (D-056): it went aside with it, and stays only when
+    // no other account can own it. The install keeps its id.
     const installId = await store.getMeta('installId');
-    const keep = { ...(await recoveredMeta(store)), ...(installId ? { installId } : {}) };
+    const keep = { ...(mark.keepRecovered !== false ? await recoveredMeta(store) : {}), ...(installId ? { installId } : {}) };
     // The old credential goes first: a cut after it leaves a phone that asks for a password, never one that sends
     // as the old device with the new device's data or the other way round.
     await deps.clearCredential();
@@ -401,6 +516,7 @@ export async function finishSwitch(store: RecordStore, deps: Pick<SwitchDeps, 'c
     // The copy leaves only when the outbox holds every change again.
     if (!(await isRestored(store, waiting))) throw new Error(RESTORE_PENDING);
   }
-  await writeAside(store, { parked: aside.parked.filter((entry) => entry !== waiting), switching: null });
+  // The revoked device's parked work leaves in this same write: before it, a stopped switch has erased nothing (m2).
+  await writeAside(store, { parked: aside.parked.filter((entry) => entry !== waiting && (!mark.dropUid || entry.uid !== mark.dropUid)), switching: null });
   return 'done';
 }

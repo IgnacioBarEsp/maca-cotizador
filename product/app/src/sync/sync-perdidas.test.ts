@@ -64,13 +64,13 @@ describe('pérdidas al sincronizar en la app', () => {
     expect(paymentReviews([failed(payment, 'bad_fields:effectiveDate:futuro')]).map((review) => review.paymentId)).toEqual(['pay-3']);
   });
 
-  it('M3: tras restaurar el servidor, la pantalla de la cuenta muestra lo que se perdió y cómo quitarlo', async () => {
+  it('M3: tras restaurar el servidor, la pantalla de la cuenta muestra lo que se perdió, con qué recapturarlo y cómo borrar la copia', async () => {
     // Un motor real cambia de época: lo que la cuenta confirmó después de la copia queda en META.recovered.
     const store = new MemoryRecordStore();
     const remote = (entity: Operation['entity'], id: string, seq: number, fields: Operation['fields']) =>
       ({ entity, id, revision: 1, lastOpId: null, updatedBy: 'D1', seq, deleted: false, fields });
     await store.applyPullPage([
-      remote('order', 'o1', 5, orderFields),
+      remote('order', 'o1', 5, { ...orderFields, clientId: 'c1' }),
       remote('payment', 'pay-1', 6, { ...anticipo.fields, amountCents: 35000 }),
       remote('client', 'c1', 2, { name: 'Clienta ficticia' }),
     ], { [META.epoch]: 'copia-1', [META.cursor]: '6' });
@@ -82,26 +82,37 @@ describe('pérdidas al sincronizar en la app', () => {
           restored = true;
           return { status: 409, body: { error: 'epoch_changed', epoch: 'copia-2', restoredAtSeq: 3 } };
         }
-        return { status: 200, body: { epoch: 'copia-2', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } };
+        // La copia restaurada sí tenía la ficha: vuelve con el siguiente pull.
+        return { status: 200, body: { epoch: 'copia-2', records: [remote('client', 'c1', 2, { name: 'Clienta ficticia' })], nextCursor: 2, hasMore: false, folioHighWater: 0 } };
       },
     };
     await new SyncEngine(store, transport, { deviceId: 'dev-1', deviceCode: 'D1' }, () => crypto.randomUUID()).sync();
 
     // Lo que dibuja la pantalla «Tu cuenta y este teléfono», tal cual.
-    const section = recoveredSection(await readRecovered(store));
+    const section = recoveredSection(await readRecovered(store, new Date('2026-12-11T18:00:00Z')));
     expect(section).toMatchObject({
       heading: 'Se perdió al restaurar tu cuenta',
       rows: [
-        { label: 'Pedido D1-0007', action: 'Ya lo volví a capturar' },
-        { label: 'Pago de $350.00', action: 'Ya lo volví a capturar' },
+        { label: 'Pedido D1-0007', action: 'Borrar pedido D1-0007', datum: 'Solo está en este teléfono.', tone: 'danger' },
+        { label: 'Pago de $350.00', action: 'Borrar pago de $350.00', datum: 'Solo está en este teléfono.', tone: 'danger' },
       ],
     });
-    // Como cualquier aviso de esa pantalla, se quita con «Deshacer» hasta salir de ella (P-07).
-    expect(section?.rows[0]).toMatchObject({ text: 'Quitaste el aviso de pedido D1-0007.', spoken: 'volver a poner el aviso de pedido D1-0007' });
-    // La ficha que la copia sí tenía no aparece; nada personal sale en las etiquetas.
-    expect(JSON.stringify(section)).not.toMatch(/Clienta ficticia|DOMICILIO_FICTICIO|DESTINATARIO_FICTICIO/);
+    // Revisión nube 262a (M1): cada fila trae con qué volver a capturarlo; la copia es la única que queda.
+    expect(section?.rows[0]?.detail).toEqual([
+      '«Ramo de prueba» para Clienta ficticia',
+      'Estado: Confirmado',
+      'Entrega el 12 de diciembre, 12:15\u00a0p.\u00a0m.',
+      'Envío a DOMICILIO_FICTICIO; recibe DESTINATARIO_FICTICIO',
+      'Receta: Envoltura ficticia $15.00',
+      'Total $20.00, con envío de $5.00',
+    ]);
+    expect(section?.rows[1]?.detail).toEqual(['Del 11 de diciembre, en efectivo', 'Del pedido D1-0007 · Ramo de prueba']);
+    // La acción borra la única copia, así que lo dice, y su «Deshacer» la conserva, como en P-07 (#256).
+    expect(section?.rows[0]).toMatchObject({ text: 'Pedido D1-0007 se borra al salir de aquí.', spoken: 'conservar pedido D1-0007' });
+    // Las etiquetas siguen sin datos personales: van en el detalle, solo en este teléfono.
+    expect(JSON.stringify(section?.rows.map((row) => [row.label, row.action, row.text]))).not.toMatch(/Clienta ficticia|DOMICILIO_FICTICIO|DESTINATARIO_FICTICIO/);
 
-    // Al tocar «Ya lo volví a capturar», esa fila se va y las demás quedan.
+    // Al borrar una copia, esa fila se va y las demás quedan.
     await dismissRecovered(store, 'order', 'o1');
     expect(recoveredSection(await readRecovered(store))?.rows.map((row) => row.label)).toEqual(['Pago de $350.00']);
     await dismissRecovered(store, 'payment', 'pay-1');
@@ -109,10 +120,12 @@ describe('pérdidas al sincronizar en la app', () => {
 
     // La pantalla dibuja esa sección y la sesión la llena con lo que el motor guardó.
     const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
-    expect(screen).toContain('recoveredSection(api.recovered)');
+    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null })');
     expect(screen).toContain('lost.rows.map((row) => undoLine(row.key) ??');
-    expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id)');
+    // With the account of the tap: since D-056 each account has its own list (rerevisión 2 de 262b, m1).
+    expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id, dataScope)');
+    expect(screen).toContain('row.detail.map(');
     expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('readRecovered(store)');
-    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('dismissRecovered(current.store, entity, id), { background: true, failure: NOTICE_FAILED }');
+    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('dismissRecovered(current.store, entity, id), { dataScope, background: true, failure: NOTICE_FAILED }');
   });
 });

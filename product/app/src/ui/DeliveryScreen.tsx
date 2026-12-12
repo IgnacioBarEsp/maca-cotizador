@@ -10,7 +10,7 @@ import { Icon } from './art';
 import { DaySheet, NoDeliveryDateSheet, QuestionLine, ShiftSheet, useDeliveryWrites, type Done } from './DeliverySheets';
 import {
   capital, dateOrdersText, dayLines, dayName, futureOrdersOnDate, hoursText, isZoneQuestion, noDeliveryDateText, ordersUsing,
-  rulesOf, unreplaceKeptText, upcomingDates, WEEK, weekdaysText,
+  rulesOf, unreplaceOutcome, upcomingDates, WEEK, weekdaysText,
 } from './deliveryRules';
 import { BackBar, Heading, Notice, scalableSize, Screen, Tap, TextAction, Title, useBack, useReducedMotion } from './kit';
 import { BowRule } from './OrderKit';
@@ -88,9 +88,9 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
     const back = done.unreplace;
     if (back) {
       // Counted now: an order may have taken the new hours since (Orquestador).
-      const used = ordersUsing(orders, back.replacementId);
-      if (!await writes.save([planShiftUnreplace(back.oldId, back.replacementId, used)])) return;
-      setDone(used > 0 ? { text: unreplaceKeptText(back.label, back.was, back.now, used), undo: [], orders: true, at: `shift-${back.oldId}`, note: true } : null);
+      const { used, text } = unreplaceOutcome(orders, back);
+      if (!await writes.save([planShiftUnreplace(back.oldId, back.replacementId, used, back.reused)])) return;
+      setDone(text ? { text, undo: [], orders: true, at: `shift-${back.oldId}`, note: true } : null);
       focus(`shift-${back.oldId}`);
       return;
     }

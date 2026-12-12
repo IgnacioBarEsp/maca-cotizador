@@ -3,7 +3,7 @@ import type { DeliveryShift } from '../../../shared/src/domain/delivery';
 import type { OrderRecord } from '../order/repository';
 import {
   dayContents, dayLines, deliverySummary, equalizedText, equalizeLabel, futureOrdersIn, futureOrdersOn, hoursText,
-  keptOrdersText, lossText, noDeliveryDateText, ordersUsing, questionText, readClock, unreplaceKeptText, readNoDeliveryDate, weekdaysText, zonesSummary,
+  keptOrdersText, lossText, noDeliveryDateText, ordersUsing, questionText, readClock, removableShifts, unreplaceKeptText, readNoDeliveryDate, weekdaysText, zonesSummary,
 } from './deliveryRules';
 
 // The screens keep «7:00 p. m.» together with no-break spaces; the tests read them as plain spaces.
@@ -91,6 +91,18 @@ describe('textos de días y horas de envío (P-11)', () => {
     expect(ordersUsing(orders, 'ml')).toBe(0);
   });
 
+  it('cuenta los turnos que «Quitar turno» puede quitar: visibles y sin ningún pedido (revisión de #95, M2)', () => {
+    const orders = [order('a', 't', '2026-12-12'), order('c', 'viejo', '2026-12-01', 'entregado')];
+    const shifts = [
+      { id: 't', label: 'Tarde', start: '16:00', end: '20:00', weekdays: [1] },
+      { id: 'viejo', label: 'Tarde', start: '16:00', end: '19:00', weekdays: [], off: true, replacedBy: 't' },
+      { id: 'sin-uso', label: 'Noche', start: '20:00', end: '21:00', weekdays: [2] },
+      { id: 'escondido', label: 'Tarde', start: '16:00', end: '18:00', weekdays: [], off: true, replacedBy: 'viejo' },
+    ];
+    expect(removableShifts({ shifts }, orders)).toBe(1);
+    expect(removableShifts({ shifts: shifts.slice(0, 2) }, orders)).toBe(0);
+  });
+
   it('nombra lo que se pierde al igualar días y lo que quedó', () => {
     expect(lossText(6, 'Sábado temprano', 2)).toBe('El sábado deja de tener Sábado temprano. Sus 2 pedidos apartados lo conservan.');
     expect(lossText(6, 'Sábado temprano', 1)).toBe('El sábado deja de tener Sábado temprano. Su pedido apartado lo conserva.');
@@ -130,5 +142,24 @@ describe('avisos de lo que se conserva (P-11)', () => {
     expect(rules.waitingText(1)).toBe('1 pedido apartado lo usa.');
     expect(rules.dateOrdersText('2026-12-25', '2026-12-11', 2)).toBe('El 25 de diciembre ya tiene 2 pedidos: conservan lo que se les prometió.');
     expect(rules.futureOrdersOnDate([order('a', 't', '2026-12-25'), order('b', 't', '2026-12-25', 'entregado')], '2026-12-25', '2026-12-11')).toBe(1);
+  });
+});
+
+describe('re-revisión en la nube de #95: «Deshacer» de unas horas que trajeron de vuelta una fila anterior', () => {
+  const back = { replacementId: 'tarde', label: 'Tarde', was: '4:00 a 8:00 p. m.', now: '4:00 a 7:00 p. m.' };
+  // La fila de 4:00 a 7:00 ya tenía 12 pedidos, entregados hace meses: por ellos existía.
+  const old = Array.from({ length: 12 }, (_, index) => order(`viejo-${index}`, 'tarde', '2026-08-01', 'entregado'));
+
+  it('m-N1: no cuenta como recién tomados los pedidos que la fila ya tenía antes del cambio', async () => {
+    const { unreplaceOutcome } = await import('./deliveryRules');
+    // Nadie tomó el turno desde el cambio: vuelve a quedar escondida como estaba, sin aviso.
+    expect(unreplaceOutcome(old, { ...back, reused: true, before: 12 })).toEqual({ used: 12, text: null });
+    // Uno lo tomó desde el cambio: el aviso cuenta solo ese.
+    const taken = [...old, order('nuevo', 'tarde', '2026-12-20')];
+    expect(flat(unreplaceOutcome(taken, { ...back, reused: true, before: 12 })))
+      .toEqual({ used: 13, text: 'Tarde volvió a 4:00 a 8:00 p. m. El turno de 4:00 a 7:00 p. m. queda apagado: 1 pedido ya lo usa.' });
+    // Una fila nueva no tenía pedidos antes: todos los que la usan la tomaron desde el cambio, como hasta ahora.
+    expect(flat(unreplaceOutcome([order('a', 'tarde-2', '2026-12-20'), order('b', 'tarde-2', '2026-12-21')],
+      { ...back, replacementId: 'tarde-2', before: 0 }).text)).toBe('Tarde volvió a 4:00 a 8:00 p. m. El turno de 4:00 a 7:00 p. m. queda apagado: 2 pedidos ya lo usan.');
   });
 });

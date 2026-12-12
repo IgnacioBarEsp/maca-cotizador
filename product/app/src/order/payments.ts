@@ -98,6 +98,40 @@ export function futurePaymentDate(fields: Fields, now: Date): boolean {
 }
 
 /**
+ * A reversal cancels a payment: it has `reverses`, or a negative amount. Refused, it took nothing away, so it is never
+ * announced as a payment that «no se sumó» (revisión nube 262a, m3); `reversalOutcome` says what is left (N3).
+ */
+export function isReversal(fields: Fields): boolean {
+  return (typeof fields.reverses === 'string' && fields.reverses.trim() !== '') || Number(fields.amountCents) < 0;
+}
+
+/**
+ * What a refused reversal left behind, true for each reason (re-revisión nube 262a, N3). Only `reversal_mismatch` keeps
+ * the original payment in the account; with `unknown_payment` the account never had it, and with `gone` or
+ * `unknown_order` the order is not there. Any other reason says nothing about the original, so nothing is claimed.
+ */
+export function reversalOutcome(reason: string | undefined): string {
+  switch (reason) {
+    case 'reversal_mismatch': return 'el pago original sigue contando';
+    case 'unknown_payment': return 'tu cuenta no tiene el pago que anulaba';
+    case 'gone':
+    case 'unknown_order': return 'tu cuenta no tiene ese pedido';
+    default: return '';
+  }
+}
+
+/** The line under a payment that waits in «Pagos por revisar»: why it is there, in her words (#262). */
+export function paymentReviewLine(entry: Pick<PaymentReviewEntry, 'fields' | 'rejectedOrder' | 'reason'>, now: Date): string {
+  if (entry.rejectedOrder) return `Es el anticipo de ${entry.rejectedOrder.folio} · ${entry.rejectedOrder.description}. Recupera ese pedido y anótalo en el nuevo.`;
+  if (isReversal(entry.fields)) {
+    const outcome = reversalOutcome(entry.reason);
+    return outcome ? `Esta anulación no se aplicó: ${outcome}.` : 'Esta anulación no se aplicó. Revisa los pagos del pedido antes de anular otra vez.';
+  }
+  if (futurePaymentDate(entry.fields, now)) return 'No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.';
+  return 'No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.';
+}
+
+/**
  * Payments already in the account with the same amount, day and method (#262). When two phones got the same refusal,
  * one may have captured it again already; the review says so before she captures it, and never blocks her.
  */

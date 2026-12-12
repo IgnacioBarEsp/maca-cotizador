@@ -12,6 +12,17 @@ describe('mensajes de recuperación', () => {
   it('conserva las indicaciones que la florista puede seguir', () => {
     expect(floristError(new Error('Revisa la fecha antes de guardar.'))).toBe('Revisa la fecha antes de guardar.');
   });
+
+  it.each([
+    'Esa contraseña es de otra cuenta. No se borró nada.',
+    'Ese correo es de otra cuenta. No se borró nada.',
+    'Ese correo es de otra cuenta. No se cambió nada.',
+    // Q1 de la rerevisión 262b: con el correo guardado, la cuenta detrás ya no es la misma.
+    'Esa cuenta ya no es la que dejó esto aquí. No se cambió nada.',
+    'Esa cuenta ya no es la que dejó esto aquí. No se borró nada.',
+  ])('dice tal cual que lo apartado es de otra cuenta (#262): %s', (message) => {
+    expect(floristError(new Error(message))).toBe(message);
+  });
 });
 
 describe('lo que se escribe al salir de una pantalla (#256)', () => {
@@ -25,6 +36,7 @@ describe('lo que se escribe al salir de una pantalla (#256)', () => {
 
   it('quitar un aviso se escribe en segundo plano y con su propio mensaje', () => {
     const session = readFileSync(join(__dirname, 'useSession.ts'), 'utf8');
-    expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(2);
+    // Rejected changes, conflicts and, since the rerevisión 2 of 262b (m1), what a restore took: all with the tap's account.
+    expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(3);
   });
 });

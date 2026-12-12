@@ -1,6 +1,6 @@
 // Edge walkthrough of «Tu cuenta y este teléfono» for #262 (E-064, E-070): «Se perdió al restaurar tu cuenta» with its
 // «Deshacer», the decision when another account signs in (P-13 C), reached by typing the e-mail and password as in the
-// app, what is left of it after leaving the screen, and the work kept aside, at 360 × 800 and at 320 and 360 with every
+// app, what is left of it after leaving the screen, and the work kept aside, with and without its e-mail, at 360 × 800 and at 320 and 360 with every
 // text at 200 %. Fictitious data only (D-031). Written in the cloud, where there is no browser: run it
 // locally with node --test scripts/test-account-switch.mjs; MACA_ACCOUNT_SWITCH_CAPTURE_DIR keeps the captures.
 import assert from 'node:assert/strict';
@@ -87,18 +87,18 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
       const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
       const step = (name, run) => suite.test(`${name} (${size})`, run);
 
-      await step('M3: «Ya lo volví a capturar» deja «Deshacer» y se escribe al salir', async () => {
+      await step('M3: «Borrar pedido D1-0007» deja «Deshacer» y se escribe al salir (P-18)', async () => {
         await account('?recuperado');
         await text('Se perdió al restaurar tu cuenta').waitFor();
         await text('Pedido D1-0007').waitFor();
         await fits('se perdió al restaurar');
         await shot('recuperado');
-        await button('Ya lo volví a capturar').first().click();
-        await text('Quitaste el aviso de pedido D1-0007.').waitFor();
+        await button('Borrar pedido D1-0007').first().click();
+        await text('Pedido D1-0007 se borra al salir de aquí.').waitFor();
         assert.deepEqual((await state()).recovered, ['Pedido D1-0007', 'Pago de $350.00'], 'nada se escribe con la pantalla abierta');
         await button(/^Deshacer/).first().click();
         await text('Pedido D1-0007').waitFor();
-        await button('Ya lo volví a capturar').first().click();
+        await button('Borrar pedido D1-0007').first().click();
         await button('Regresar a Ajustes').click();
         await page.waitForFunction(() => globalThis.accountFixture().recovered.length === 1);
       });
@@ -181,6 +181,43 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await shot('borrar-apartado');
         await button('Borrar de este teléfono').click();
         await text('Esa contraseña es de otra cuenta. No se borró nada.').waitFor();
+        assert.equal((await state()).parked.length, 1);
+      });
+
+      // Revisión nube 262b (M1): a phone linked before #262 kept no e-mail; the row asks for it instead of switching off.
+      await step('Lo apartado sin correo pide el correo de esa cuenta antes de entrar o borrar', async () => {
+        await account('?apartado=sin-correo');
+        await text(/^De otra cuenta, desde/).waitFor();
+        assert.ok(await button('Entrar con esa cuenta').isEnabled(), '«Entrar con esa cuenta» está activo');
+        await button('Entrar con esa cuenta').click();
+        const email = field('Correo de esa cuenta');
+        await email.waitFor();
+        assert.ok(await email.evaluate((node) => node === document.activeElement), 'el foco va al correo');
+        await secret('Contraseña de esa cuenta').fill('otra-cuenta');
+        assert.ok(await button('Entrar y enviarlo').isDisabled(), 'entrar espera el correo');
+        assert.ok(await button('Borrar sin enviarlo').isDisabled(), 'borrar espera el correo');
+        await email.fill('carla.ficticia@ejemplo.com');
+        await fits('apartado sin correo');
+        await shot('apartado-sin-correo');
+        await button('Borrar sin enviarlo').click();
+        await button('Borrar de este teléfono').click();
+        await text('Ese correo es de otra cuenta. No se borró nada.').waitFor();
+        assert.equal((await state()).parked.length, 1);
+      });
+
+      // Rerevisión 2 de 262b (m4): a row with only what a restore took has nothing to send, so it never says «enviarlo».
+      await step('Lo apartado que solo trae lo perdido dice «verlo», no «enviarlo»', async () => {
+        await account('?apartado=perdido');
+        await text(/Solo esa cuenta puede verlo o borrarlo\.$/).waitFor();
+        await button('Entrar con esa cuenta').click();
+        await secret('Contraseña de esa cuenta').fill('otra-cuenta');
+        assert.ok(await button('Entrar y verlo').isEnabled(), '«Entrar y verlo» está activo');
+        assert.equal(await page.getByText('enviarlo', { exact: false }).count(), 0);
+        await fits('apartado solo perdido');
+        await shot('apartado-solo-perdido');
+        await button('Borrar sin verlo').click();
+        await text('¿Borrar 3 cosas perdidas al restaurar? Es la única copia que queda.').waitFor();
+        await button('Conservar').click();
         assert.equal((await state()).parked.length, 1);
       });
 

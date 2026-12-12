@@ -9,20 +9,13 @@ import { recoveredSection } from '../sync/recovered';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
-import { SWITCH_COPY } from './switchCopy';
+import { syncStateName } from './saveStatus';
+import { parkedWords, SWITCH_COPY } from './switchCopy';
 import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Title, useBack, styles as kit } from './kit';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
 import { useDeferredNotices } from './useDeferredNotices';
 
-const STATE_NAMES: Record<string, string> = {
-  synced: 'todo está guardado y al día',
-  offline: 'sin internet; se envía solo cuando vuelva',
-  backoff: 'no hubo respuesta; se vuelve a intentar solo',
-  needs_password: 'escribe otra vez tu contraseña para seguir',
-  revoked: 'este teléfono se desconectó de la cuenta',
-  update_required: 'hay que actualizar la app',
-};
 
 
 function focusOn(control: View | null) {
@@ -48,6 +41,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const [previousPassword, setPreviousPassword] = useState('');
   // P-13: the parked work whose owner is signing in, to send it or to erase it with that account's password.
   const [owner, setOwner] = useState<string | null>(null);
+  const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
   const [confirmParked, setConfirmParked] = useState<string | null>(null);
   const parkedRows = useRef(new Map<string, View>()).current;
@@ -61,10 +55,16 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const [asker, setAsker] = useState<DecisionAsker | null>(null);
   const stray = api.switchPrompt !== null && asker === null;
   const prompt = stray ? null : api.switchPrompt;
-  const keepReady = asker?.kind === 'parked' ? ownerPassword !== '' : email.trim() !== '' && password !== '';
+  // A phone linked before #262 saved no e-mail for its parked work: its owner types it too (revisión nube 262b, M1).
+  const ownerReady = (entry: { needsEmail: boolean }) => ownerPassword !== '' && (!entry.needsEmail || ownerEmail.trim() !== '');
+  const askingEntry = asker?.kind === 'parked' ? api.parked.find((entry) => entry.uid === asker.uid) : undefined;
+  const keepReady = asker?.kind === 'parked' ? askingEntry !== undefined && ownerReady(askingEntry) : email.trim() !== '' && password !== '';
+  // Asked from parked work, the account inside stays the same: there is nothing to go back to and no form to open (m4).
+  const fromParked = asker?.kind === 'parked';
+  const waiting = prompt ? (fromParked ? SWITCH_COPY.waitingHere(prompt.unsent, prompt.account) : SWITCH_COPY.waiting(prompt.unsent, prompt.account)) : '';
   // When the decision appears the sign-in form folds and the focus moves to the decision (#262, Codex).
   const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
-  const lost = recoveredSection(api.recovered);
+  const lost = recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
   const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
@@ -116,15 +116,17 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   };
   const enterParked = async (uid: string, keepUnsent = false) => {
     setAsker({ kind: 'parked', uid });
-    const ok = await api.signInParked(uid, ownerPassword, { keepUnsent });
+    const ok = await api.signInParked(uid, ownerPassword, { keepUnsent, email: ownerEmail });
     if (ok) {
+      setOwnerEmail('');
       setOwnerPassword('');
       setOwner(null);
     }
   };
   const eraseParked = async (uid: string) => {
-    const ok = await api.discardParked(uid, ownerPassword);
+    const ok = await api.discardParked(uid, ownerPassword, ownerEmail);
     if (ok) {
+      setOwnerEmail('');
       setOwnerPassword('');
       setOwner(null);
     }
@@ -160,16 +162,21 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             <View style={styles.decision}>
               {/* The focus lands on the question and what waits; the rows below stay reachable one by one. */}
               <View ref={decision} style={styles.decision} tabIndex={-1} accessible accessibilityRole="header"
-                accessibilityLabel={`${SWITCH_COPY.heading}. ${SWITCH_COPY.waiting(prompt.unsent, prompt.account)}`}>
+                accessibilityLabel={`${SWITCH_COPY.heading}. ${waiting}`}>
                 <Heading>{SWITCH_COPY.heading}</Heading>
-                <Body>{SWITCH_COPY.waiting(prompt.unsent, prompt.account)}</Body>
+                <Body>{waiting}</Body>
               </View>
               <ActionRows>
-                <ActionRow tone="blue" icon="chevron" label={SWITCH_COPY.back} disabled={api.busy} onPress={() => setReturning(true)} />
+                {/* No chevron: these rows open their field here, they do not lead to another screen (rule 6, m5). */}
+                {fromParked ? (
+                  <ActionRow tone="blue" label={SWITCH_COPY.stay} disabled={api.busy} onPress={() => { api.clearSwitchPrompt(); api.setMessage(''); }} />
+                ) : (
+                  <ActionRow tone="blue" label={SWITCH_COPY.back} disabled={api.busy} onPress={() => setReturning(true)} />
+                )}
                 <ActionRow tone="blue" label={SWITCH_COPY.keep} disabled={api.busy || !keepReady}
                   onPress={() => void (asker?.kind === 'parked' ? enterParked(asker.uid, true) : link(true))} />
               </ActionRows>
-              <Body muted>{SWITCH_COPY.keepNote}</Body>
+              <Body muted>{fromParked ? SWITCH_COPY.keepNoteHere : SWITCH_COPY.keepNote}</Body>
               {returning && (
                 <>
                   {prompt.needsEmail && <Field label="Correo de la cuenta anterior" value={previousEmail} onChangeText={setPreviousEmail} autoCapitalize="none" keyboardType="email-address" />}
@@ -179,14 +186,16 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                     disabled={api.busy || previousPassword === '' || (prompt.needsEmail && previousEmail.trim() === '')} />
                 </>
               )}
-              <ActionRows>
-                <ActionRow label={SWITCH_COPY.other} disabled={api.busy} onPress={() => { api.clearSwitchPrompt(); api.setMessage(''); }} />
-              </ActionRows>
+              {!fromParked && (
+                <ActionRows>
+                  <ActionRow label={SWITCH_COPY.other} disabled={api.busy} onPress={() => { api.clearSwitchPrompt(); api.setMessage(''); }} />
+                </ActionRows>
+              )}
             </View>
           )}
           <Body muted>
             {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
-            {api.report ? ` Estado: ${STATE_NAMES[api.report.state] ?? api.report.state}.` : ''}
+            {api.report ? ` Estado: ${syncStateName(api.report)}.` : ''}
           </Body>
         </View>
 
@@ -195,22 +204,27 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
         {api.parked.length > 0 && (
           <View style={styles.section}>
             <Heading>{SWITCH_COPY.parkedHeading}</Heading>
-            {api.parked.map((entry) => (
+            {api.parked.map((entry) => {
+              // A row with only what a restore took has nothing to send: its words say «verlo» (rerevisión 2 de 262b, m4).
+              const words = parkedWords(entry.onlyLost);
+              return (
               <View key={entry.uid} style={styles.entry}>
-                <Body>{SWITCH_COPY.parked(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>
+                <Body>{words.line(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>
                 {owner === entry.uid ? (
                   <>
-                    <Field label={SWITCH_COPY.parkedPassword} value={ownerPassword} onChangeText={setOwnerPassword} secureTextEntry autoFocus
-                      onSubmitEditing={() => void enterParked(entry.uid)} />
-                    <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.parkedEnter} onPress={() => void enterParked(entry.uid)}
-                      disabled={api.busy || ownerPassword === ''} />
+                    {entry.needsEmail && <Field label={SWITCH_COPY.parkedEmail} value={ownerEmail} onChangeText={setOwnerEmail} autoCapitalize="none"
+                      keyboardType="email-address" autoFocus />}
+                    <Field label={SWITCH_COPY.parkedPassword} value={ownerPassword} onChangeText={setOwnerPassword} secureTextEntry autoFocus={!entry.needsEmail}
+                      onSubmitEditing={() => { if (ownerReady(entry)) void enterParked(entry.uid); }} />
+                    <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : words.enter} onPress={() => void enterParked(entry.uid)}
+                      disabled={api.busy || !ownerReady(entry)} />
                     <ActionRows>
-                      <ActionRow tone="danger" label={SWITCH_COPY.erase} disabled={api.busy || ownerPassword === ''}
+                      <ActionRow tone="danger" label={words.erase} disabled={api.busy || !ownerReady(entry)}
                         ref={(row) => { if (row) parkedRows.set(entry.uid, row); }} onPress={() => setConfirmParked(entry.uid)} />
                     </ActionRows>
                     <ConfirmWindow open={confirmParked === entry.uid} anchor={() => parkedRows.get(entry.uid)} side="above" disabled={api.busy}
-                      label={SWITCH_COPY.eraseQuestion(entry.unsent)}
-                      raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>{SWITCH_COPY.erase}</Text></View>}
+                      label={words.eraseQuestion(entry.unsent)}
+                      raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>{words.erase}</Text></View>}
                       choices={[
                         { label: SWITCH_COPY.keepChoice, onPress: () => undefined },
                         { label: SWITCH_COPY.eraseChoice, danger: true, onPress: () => void eraseParked(entry.uid) },
@@ -219,16 +233,18 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                   </>
                 ) : (
                   <ActionRows>
-                    <ActionRow tone="blue" icon="chevron" label={SWITCH_COPY.parkedOpen} disabled={api.busy || !entry.canSignIn}
-                      onPress={() => { setOwner(entry.uid); setOwnerPassword(''); }} />
+                    <ActionRow tone="blue" label={SWITCH_COPY.parkedOpen} disabled={api.busy}
+                      onPress={() => { setOwner(entry.uid); setOwnerEmail(''); setOwnerPassword(''); }} />
                   </ActionRows>
                 )}
               </View>
-            ))}
+              );
+            })}
           </View>
         )}
 
-        {/* #262 (M3): what a restore of the account took away, kept here to capture again. */}
+        {/* #262 (M3): what a restore of the account took away, kept here to capture again. P-18: with what she needs for
+            it, and «Borrar …» because this copy is the only one left. */}
         {lost && (
           <View style={styles.section}>
             <Heading>{lost.heading}</Heading>
@@ -236,10 +252,15 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             {lost.rows.map((row) => undoLine(row.key) ?? (
               <View key={row.key} style={styles.entry}>
                 <Body>{row.label}</Body>
-                <ActionRows>
-                  <ActionRow ref={control(row.key)} label={row.action}
-                    onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id) })} />
-                </ActionRows>
+                {row.detail.map((line, index) => <Body key={`${index}:${line}`} muted>{line}</Body>)}
+                <Text style={type.small}>{row.datum}</Text>
+                {/* m3: no action until the account is read after the restore; the datum says how to read it. */}
+                {row.action !== null && (
+                  <ActionRows>
+                    <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
+                      onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
+                  </ActionRows>
+                )}
               </View>
             ))}
           </View>

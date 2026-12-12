@@ -1,7 +1,7 @@
 import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { describeProblem } from '../catalog/repository';
-import { futurePaymentDate, isRejectedOrder, paymentAttempt, paymentReviews } from '../order/payments';
+import { futurePaymentDate, isRejectedOrder, isReversal, paymentAttempt, paymentReviews, reversalOutcome } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
@@ -48,6 +48,8 @@ export function failedGroups(failed: FailedOp[]) {
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** «Pedido D1-0007» in the middle of a sentence: «Quitaste el aviso de pedido D1-0007.» (revisión nube 262a, m2). */
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /**
  * What taking a rejected change away really does (P-07, #256). `erased` holds the fields of the record that goes with it,
@@ -66,14 +68,15 @@ export function failedNoticeAction(entries: readonly FailedOp[], erased: Fields 
     const what = !title ? nameless[op.entity] ?? 'este cambio' : op.entity === 'quote' ? `la cotización ${title}` : title;
     return { label: `Borrar ${what}`, datum: 'Solo está en este teléfono.', text: `${capital(what)} se borra al salir de aquí.`, spoken: `conservar ${what}` };
   }
-  const about = name(record?.fields) || entries.map((entry) => name(entry.op.fields)).filter(Boolean).at(-1) || subject(op.entity, op.fields);
+  const about = name(record?.fields) || entries.map((entry) => name(entry.op.fields)).filter(Boolean).at(-1)
+    || lower(subject(op.entity, op.fields, record?.fields));
   return { label: 'Quitar aviso', datum: record ? 'Se quedó lo que ya estaba guardado.' : '',
     text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
 }
 
 export function conflictNoticeAction({ op, current }: Conflict) {
   const value = current.fields[op.entity === 'quote' ? 'title' : 'name'];
-  const about = typeof value === 'string' && value.trim() ? value.trim() : subject(op.entity, op.fields);
+  const about = typeof value === 'string' && value.trim() ? value.trim() : lower(subject(op.entity, op.fields, current.fields));
   return { text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
 }
 
@@ -112,7 +115,8 @@ export function rejectedOrderReason(reason: string): string {
 /** «Pago de $350.00, del 8 de diciembre, en efectivo»: which payment, from what she tried to save (#262). */
 function paymentSubject(fields: Fields, now: Date): string {
   const attempt = paymentAttempt(fields, now);
-  return attempt ? `Pago de ${attempt}` : 'Pago';
+  const what = isReversal(fields) ? 'Anulación' : 'Pago';
+  return attempt ? `${what} de ${attempt}` : what;
 }
 
 export function failedChangeNotice(entry: FailedOp, now = new Date()): string {
@@ -122,6 +126,12 @@ export function failedChangeNotice(entry: FailedOp, now = new Date()): string {
     return `Pedido${description}. ${rejectedOrderReason(reason)} ${op.initialPayment ? 'El pedido y su pago siguen' : 'El pedido sigue'} en este teléfono.`;
   }
   const payment = op.entity === 'payment' ? op.fields : op.initialPayment?.fields;
+  // Revisión nube 262a (m3, N3): a refused reversal took nothing away; what is left depends on why it was refused.
+  if (op.entity === 'payment' && isReversal(op.fields)) {
+    const outcome = reversalOutcome(reason);
+    const why = reason === 'id_in_use' ? 'Esta anulación ya quedó anotada.' : `No se aplicó${outcome ? `: ${outcome}` : ''}.`;
+    return `${paymentSubject(op.fields, now)}. ${why} Revísala en Pedidos.`;
+  }
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
     return `${paymentSubject(payment!, now)}. Este pago ya quedó anotado. Revísalo en Pedidos.`;
   }

@@ -22,7 +22,8 @@ function read(dirs: string[]): SourceFile[] {
 }
 
 const views = read(['src/ui', 'src/shell']);
-const labelSources = read(['src/ui', 'src/shell', 'src/quote', 'src/order']);
+// src/sync: «Borrar …» de lo perdido al restaurar borra la única copia (revisión nube 262a, M1).
+const labelSources = read(['src/ui', 'src/shell', 'src/quote', 'src/order', 'src/sync']);
 const screens = discoverScreens(views);
 const labels = discoverGuardedLabels(labelSources);
 
@@ -59,6 +60,17 @@ describe('flow contract (#219)', () => {
 
   it('has no orphan screen, no broken step and no undeclared action', () => {
     expect(checkFlowContract(FLOWS, screens, labels)).toEqual([]);
+  });
+
+  it('10-flujos.md counts the guarded actions as the registry declares them (second re-review of #95, m-N3)', () => {
+    const doc = readFileSync(join(APP, '..', '..', 'docs', 'residencia', 'ux', '10-flujos.md'), 'utf8');
+    const row = (name: string) => Number(new RegExp(`^\\| ${name} \\| (\\d+) \\|`, 'm').exec(doc)?.[1]);
+    const count = (guard: string) => FLOWS.guarded.filter((entry) => entry.guard === guard).length;
+    expect(Number(/El registro declara (\d+)\./.exec(doc)?.[1])).toBe(FLOWS.guarded.length);
+    expect({
+      confirmar: row('Confirmar en su lugar'), deshacer: row('«Deshacer»'), 'sin-guardar': row('Sin guardar hasta otra acción'),
+      inverso: row('Inversa a la vista'),
+    }).toEqual({ confirmar: count('confirmar'), deshacer: count('deshacer'), 'sin-guardar': count('sin-guardar'), inverso: count('inverso') });
   });
 
   it('every flow carries its tap count', () => {

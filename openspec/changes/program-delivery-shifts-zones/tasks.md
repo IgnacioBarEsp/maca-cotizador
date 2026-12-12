@@ -16,6 +16,22 @@
 - [x] 2.3 Mostrar el aviso de pedidos apartados con «Ver pedidos» y «Deshacer», y la pregunta bajo la fila.
 - [x] 2.4 Actualizar las pantallas de prueba (`scripts/fixtures/settings-routes.tsx`) en el mismo commit que lea campos nuevos.
 
+## 2b. Revisión en la nube (11 de diciembre)
+
+- [x] 2b.1 M1: guardar las operaciones por `opId` de cada escritura, para que dos escrituras con el mismo parche se reapliquen cada una.
+- [x] 2b.2 m1: olvidar las operaciones de escrituras que el Worker ya aceptó, y corregir E-072.
+- [x] 2b.3 M2: volver a horas que una fila anterior tenía la enciende sin agregar fila; el aviso de tope no pide quitar un turno que no existe.
+- [x] 2b.4 M2, salida general: D-057, decidida por delegación. Las filas anteriores escondidas no cuentan en los 10 turnos a la vista y se guardan hasta 30, sin borrar ni compactar; el Worker valida lo mismo.
+- [ ] 2b.5 Recorrido en Edge del aviso de tope y de la fila que vuelve (la nube no tiene navegador). Incluye los dos avisos de D-057, el «Deshacer» de m-N1, la pregunta de lista llena tras un «Deshacer» reaplicado (m-N2) y, en Tu cuenta, la fila de un ajuste perdido al restaurar con turnos, fechas o zonas (m-B) a 360 × 800 y a 320 × 640 con texto al 200 %.
+- [x] 2b.6 N1 de la re-revisión: reaplicar en el orden de guardado, aunque la tienda liste los conflictos en otro orden (IndexedDB por `opId`).
+- [x] 2b.7 m-N1 de la re-revisión: el «Deshacer» de una fila que volvió cuenta solo los pedidos tomados desde el cambio.
+- [x] 2b.8 m-N2 de la segunda re-revisión: un «Deshacer» de horas reaplicado que dejaría 11 turnos a la vista se vuelve la pregunta de lista llena, y una escritura reaplicada que el validador rechaza ya no corta el reintento de las siguientes.
+- [x] 2b.9 m-N3 de la segunda re-revisión: 10-flujos cuenta las acciones y las de confirmar como el registro (47 y 20 entonces; 48 y 21 desde que la ronda 3 de #262 sumó «Borrar sin verlo»), y una prueba lo compara; D-057 dice con la verdad cuándo 30 filas caben en 16 KB, con prueba; una prueba cubre la fila escondida que vuelve con 10 a la vista.
+- [x] 2b.10 m-C de la tercera re-revisión (regresión de m-N2): el reintento deja pasar `LocalWriteScopeError` y cualquier error que no sea un rechazo de la escritura (`DeliveryRefusedError`); la escritura que no se reaplicó vuelve a su lugar en el meta, sin sus preguntas, y la siguiente pasada la reaplica.
+- [x] 2b.11 m-B de la tercera re-revisión: un ajuste perdido al restaurar muestra sus turnos, días sin envío y zonas, y manda a «Días y horas de envío», «Zonas de envío», «Reglas de tus cotizaciones» o «Ajustes» según lo que cambió (P-18 B, ronda 4 en la galería).
+- [x] 2b.12 Q1 de la cuarta re-revisión: si la lista se mueve bajo el candado durante el reintento (un pull entre la lectura y el candado), la escritura no se consume: vuelve a planearse sobre la lista nueva hasta 3 veces en la misma pasada; si sigue moviéndose, vuelve a su lugar en el meta sin sus preguntas y la siguiente sincronización la reintenta aunque no traiga conflictos nuevos (`hasDeliveryRetries`). En pantalla sigue siendo el rechazo «Los turnos cambiaron mientras guardabas».
+- [x] 2b.13 Re-revisión del arreglo Q1 (m-1 y m-2) y nit 5 de la cuarta re-revisión: la escritura reenviada toma su lugar en el meta; la pasada que reintenta por un pendiente redibuja; el dato de un ajuste de envío perdido dice el camino «Ajustes › Reglas de tus cotizaciones › …».
+
 ## 3. Evidencia
 
 - [x] 3.1 Demostrar que las pruebas nuevas fallan con el código de `main`.

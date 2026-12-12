@@ -12,7 +12,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec validate --all --strict: 21 de 21, incluido program-delivery-shifts-zones (parte 2).",
+      "evidence": "openspec validate --all --strict: 21 de 21, incluido program-delivery-shifts-zones (tercera re-revisión).",
       "justification": null,
       "profileCondition": null
     },
@@ -61,7 +61,7 @@
     {
       "id": "compatibility-tests",
       "status": "passed",
-      "evidence": "delivery.test.ts: turno apagado con weekdays vacíos; quoteValidDays sigue sin baseRevision; sin campos nuevos de primer nivel.",
+      "evidence": "delivery.test.ts: turno apagado con weekdays vacíos; quoteValidDays sigue sin baseRevision; sin campos nuevos de primer nivel. D-057: con más de 10 filas de turnos guardadas, la app anterior a #95 no puede guardar precios hasta actualizarse y lee «Revisa shifts.»; PROTOCOL_VERSION no cambia (riesgo de despliegue Q-N2 en E-072).",
       "justification": null,
       "profileCondition": null
     },
@@ -89,21 +89,21 @@
     {
       "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "product/shared/test/delivery.test.ts: turno con pedidos conserva su id y lo prometido; Deshacer devuelve id y posición; igualar reemplaza.",
+      "evidence": "product/shared/test/delivery.test.ts: turno con pedidos conserva su id y lo prometido; Deshacer devuelve id y posición; igualar reemplaza. D-057: ninguna fila anterior se borra; 10 a la vista y 30 guardadas en Shared y en el Worker. Segunda re-revisión: la fila escondida que vuelve con 10 a la vista cabe; 30 filas con nombres de 120 con acentos caben en 16 KB y con caracteres de 3 bytes se rechazan sin guardarse.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve.",
+      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve. Re-revisión N1: se reaplica en el orden de guardado aunque la tienda liste los conflictos por opId o al revés. Segunda re-revisión m-N2: un «Deshacer» reaplicado que no cabe se pregunta y la zona guardada después sí entra; una escritura que el validador rechaza queda como aviso y no corta el reintento. Tercera re-revisión m-C: un motor retirado (cambio de cuenta) a media pasada no consume las operaciones guardadas; la entrada vuelve al meta sin sus preguntas y la siguiente pasada reaplica fecha y zona (3 pruebas en product/server/test/delivery.test.ts). Cuarta re-revisión Q1: la lista que se mueve bajo el candado no consume la escritura; se replanea hasta 3 veces y, si sigue moviéndose, vuelve al meta y la siguiente sincronización la reintenta (hasDeliveryRetries; 3 pruebas en product/server/test/delivery.test.ts y 1 en product/app/src/shell/deliveryRetry.test.ts).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (10) y App 890 pruebas en 74 archivos con flowContract en verde (F-18 registrado).",
+      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (12, con m-N1) y App 965 pruebas en 76 archivos con flowContract en verde (F-18 registrado; desde la segunda re-revisión también compara los conteos de 10-flujos con el registro). Tercera re-revisión m-B: product/app/src/sync/recovered.test.ts muestra turnos, días sin envío y zonas de un ajuste perdido al restaurar y manda a su pantalla.",
       "justification": null,
       "profileCondition": null
     },
@@ -131,7 +131,7 @@
     {
       "id": "dependency-signal-review",
       "status": "passed",
-      "evidence": "package.json y lockfiles sin cambios.",
+      "evidence": "Dependencias y lockfiles sin cambios. product/app/package.json solo suma fixture-patches.test.mjs al script test.",
       "justification": null,
       "profileCondition": null
     },
@@ -170,7 +170,7 @@
     }
   ],
   "rollback": {
-    "strategy": "Revertir los commits antes de publicar. Tras publicar, el Worker anterior vuelve a aceptar escrituras sin baseRevision y los turnos apagados siguen siendo válidos para la app anterior porque no tienen días.",
+    "strategy": "Revertir los commits antes de publicar. Tras publicar, el Worker anterior vuelve a aceptar escrituras sin baseRevision y los turnos apagados siguen siendo válidos para la app anterior porque no tienen días. Con D-057, si ya hay más de 10 filas de turnos guardadas, volver a un Worker o una app anteriores hace que cualquier guardado de ajustes falle con bad_fields:shifts:lista hasta quitar filas a mano; revertir D-057 antes de publicar no tiene ese costo.",
     "status": "pending",
     "evidence": "openspec/changes/program-delivery-shifts-zones/proposal.md",
     "justification": "Sin ensayo en un entorno publicado."

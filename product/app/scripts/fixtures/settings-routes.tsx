@@ -68,17 +68,23 @@ const deliveryOrders = (base: OrderRecord): OrderRecord[] => [
   shiftId: shiftId!, deliveryDate: deliveryDate! }));
 
 // «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
-// account kept aside, and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
+// account kept aside (?apartado=sin-correo as a phone linked before #262 keeps it: with no e-mail), and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
 // link() does; ?cambio=lento answers after LINK_DELAY, to leave the screen before it ends. Fictitious data only (D-031).
 const screenFlags = new URL(location.href).searchParams;
 const RECOVERED: RecoveredEntry[] = [
   { entity: 'order', id: 'pedido-ficticio', label: 'Pedido D1-0007' },
   { entity: 'payment', id: 'pago-ficticio', label: 'Pago de $350.00' },
 ];
-type Parked = { uid: string; account: string | null; canSignIn: boolean; parkedAt: string; unsent: string };
-const PARKED: Parked[] = [{
-  uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), canSignIn: true,
-  parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago',
+type Parked = { uid: string; account: string | null; needsEmail: boolean; parkedAt: string; unsent: string; onlyLost: boolean };
+// ?apartado=perdido: a row with only what a restore took from that account, nothing to send (rerevisión 2 de 262b, m4).
+const PARKED: Parked[] = screenFlags.get('apartado') === 'sin-correo' ? [{
+  uid: 'cuenta-ficticia-b', account: null, needsEmail: true, parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago', onlyLost: false,
+}] : screenFlags.get('apartado') === 'perdido' ? [{
+  uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false,
+  parkedAt: '2026-12-08T18:00:00Z', unsent: '3 cosas perdidas al restaurar', onlyLost: true,
+}] : [{
+  uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false,
+  parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago', onlyLost: false,
 }];
 const SWITCH_PROMPT = { account: maskEmail('ana.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false, unsent: '2 pedidos y 1 pago' };
 const LINK_DELAY = 1500;
@@ -402,14 +408,16 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       return true;
     },
     parked,
-    signInParked: async (uid: string, password: string) => {
-      if (!password) return false;
+    signInParked: async (uid: string, password: string, { email = '' }: { keepUnsent?: boolean; email?: string } = {}) => {
+      if (!password || (parked.find((entry) => entry.uid === uid)?.needsEmail && !email.trim())) return false;
       setParked((current) => current.filter((entry) => entry.uid !== uid));
       return true;
     },
-    discardParked: async (uid: string, password: string) => {
+    discardParked: async (uid: string, password: string, email = '') => {
+      const needsEmail = parked.find((entry) => entry.uid === uid)?.needsEmail ?? false;
+      if (needsEmail && !email.trim()) return false;
       if (password === OTHER_PASSWORD) {
-        setMessage('Esa contraseña es de otra cuenta. No se borró nada.');
+        setMessage(needsEmail ? 'Ese correo es de otra cuenta. No se borró nada.' : 'Esa contraseña es de otra cuenta. No se borró nada.');
         return false;
       }
       setParked((current) => current.filter((entry) => entry.uid !== uid));
