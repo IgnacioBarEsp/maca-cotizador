@@ -15,6 +15,7 @@ import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
+import { stepperLabel, stepperUnitText } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
@@ -629,7 +630,8 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
           ref={inputRef}
           editable={!disabled}
           tabIndex={disabled ? -1 : undefined}
-          accessibilityLabel={`Cantidad de ${name} en ${unit}`}
+          accessibilityLabel={stepperLabel(name, unit, invalid === true)}
+          aria-invalid={invalid === true}
           value={value === '0.5' ? '½' : value}
           onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
           keyboardType="decimal-pad"
@@ -639,7 +641,7 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
           style={[styles.stepValue, large && styles.stepValueLarge, invalid && styles.stepInvalid]}
         />
         <View pointerEvents="none" style={large ? styles.stepUnitFlow : styles.stepUnitWrap}>
-          <Text style={styles.stepUnit} numberOfLines={large ? undefined : 1}>{unit}</Text>
+          <Text style={[styles.stepUnit, invalid && styles.stepInvalid]} numberOfLines={large ? undefined : 1}>{stepperUnitText(unit, invalid === true)}</Text>
         </View>
       </View>
       <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled}>

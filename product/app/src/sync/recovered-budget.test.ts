@@ -32,7 +32,7 @@ describe('re-revisión 4 nube: lo perdido de «Por presupuesto» en la rama que 
 });
 
 describe('re-revisión 4 nube (m-1): el monto va junto al precio y solo cuando hay uno', () => {
-  it('se nombra como lo dice el editor, después del precio', async () => {
+  it('se nombra «Presupuesto de la clienta», justo después del precio', async () => {
     const row = await lostQuote({ title: 'Ramo ficticio', entry: 'presupuesto', budgetCents: 30000, finalPriceCents: 26000 });
     const detail = row.detail;
     expect(detail).toContain('Presupuesto de la clienta $300.00');
@@ -41,7 +41,7 @@ describe('re-revisión 4 nube (m-1): el monto va junto al precio y solo cuando h
 
   it('sin monto, en cero o con un valor que no es entero, no agrega la línea', async () => {
     for (const budgetCents of [undefined, 0, 'mucho', 12.5]) {
-      const row = await lostQuote({ title: 'Ramo ficticio', entry: 'ramo', budgetCents, finalPriceCents: 26000 });
+      const row = await lostQuote({ title: 'Ramo ficticio', entry: 'modelo', budgetCents, finalPriceCents: 26000 });
       expect(row.detail.join('\n')).not.toMatch(/Presupuesto/);
     }
   });
