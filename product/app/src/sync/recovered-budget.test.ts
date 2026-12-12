@@ -46,3 +46,19 @@ describe('re-revisión 4 nube (m-1): el monto va junto al precio y solo cuando h
     }
   });
 });
+
+describe('re-revisión de #49 m-1, Q1: «Precios de temporada» en la cotización perdida', () => {
+  it('dice «Con precios de temporada» cuando ella eligió esos precios, justo después de la receta', async () => {
+    const row = await lostQuote({ title: 'Ramo ficticio', entry: 'modelo', useSeasonPrices: true, finalPriceCents: 26000 });
+    const detail = row.detail;
+    expect(detail).toContain('Con precios de temporada');
+    expect(detail.indexOf('Con precios de temporada')).toBeLessThan(detail.findIndex((line) => line.startsWith('Precio ')));
+  });
+
+  it('no dice nada de la temporada cuando no la eligió o el dato no es un sí', async () => {
+    for (const useSeasonPrices of [undefined, false, 'true', 1]) {
+      const row = await lostQuote({ title: 'Ramo ficticio', entry: 'modelo', useSeasonPrices, finalPriceCents: 26000 });
+      expect(row.detail.join('\n')).not.toMatch(/temporada/i);
+    }
+  });
+});

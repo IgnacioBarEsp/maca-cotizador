@@ -233,6 +233,8 @@ async function detail({ entity, fields }: RecoveredRecord, find: Lookup, now: Da
     if (model) push(`Del ramo «${model}»${size ? `, tamaño ${size}` : ''}`);
     const recipe = recipeOfQuote(fields.lines);
     if (recipe) push(`Receta: ${recipe}`);
+    // #112: the switch «Precios de temporada» changes the suggested price of each line (re-revisión de #49 m-1, Q1).
+    if (fields.useSeasonPrices === true) push('Con precios de temporada');
     const price = cents(fields.finalPriceCents);
     if (price !== null) push(`Precio ${formatMoney(price)}`);
     // #48: «Por presupuesto» saves what the client has; this copy may be the only one (re-revisión 4 nube, m-1).
