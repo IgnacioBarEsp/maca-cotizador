@@ -17,3 +17,4 @@
 - [ ] 2.5 Registrar en la galería, al fusionar, la fila P-10 del aviso (variante A, elegida por delegación); sin eso `residency:state:check` da FAIL.
 - [x] 2.6 Completar la revisión adversarial en contexto limpio: 0 Blocker, 2 Major, 9 Minor y 2 Question. Corregir M1 con una prueba que falla antes; M2 pasa a #262.
 - [ ] 2.7 Ensayar el rollback y ejecutar el gate de archivo.
+- [x] 2.8 Segunda revisión adversarial (`informe-222-segunda-revision.md`): corregir H1 (el conflicto `order_exists` conservaba destinataria, teléfono y dirección de la venta perdedora) y H2 (un pedido rechazado que el servidor nunca guardó conservaba sus datos y su foto sin plazo), con las pruebas de esa revisión que fallaban. Rama apilada sobre #268 (`nube/222-h1h2-sobre-268`); H3 lo resuelve #268.
