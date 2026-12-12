@@ -30,5 +30,9 @@ describe('reintento de turnos y zonas que quedó pendiente (re-revisión 4 de #9
     expect(session).toContain('deliveryRetryDue(result.conflicts, () => hasDeliveryRetries(current.store))');
     expect(session).toContain('rebaseDeliveryConflicts(current, localDate(new Date()))');
     expect(session).toContain('ordersBefore, ordersAfter, photos, retriedDelivery })');
+    // Cómo se usa (m-1 de la revisión de estas pruebas): reaplicar según la decisión, no solo con un conflicto nuevo, y
+    // pasar a la vista si el reintento venía de una pasada anterior.
+    expect(session).toMatch(/if \(retry\.due\) \{\s*const rebase = await rebaseDeliveryConflicts\(current, localDate\(new Date\(\)\)\)/);
+    expect(session).toContain('const retriedDelivery = retry.fromEarlierPass;');
   });
 });
