@@ -34,31 +34,54 @@ export function opRecords(op: Operation): { key: string; fields: Fields }[] {
   ];
 }
 
-/** Keys of cleared records: a map of the records or just their keys. */
+/** Keys of anonymized records: a map of them or just their keys. */
 type ClearedKeys = { has(key: string): boolean };
 
-/**
- * Whether a trace whose own record the server never kept follows a cleared record, so its personal fields must go too
- * (segunda revisión de #222, H1 y H2). A conflict follows the record that won when that one is cleared, like the order
- * a quote already had (`order_exists`). A rejected order that the server never saved follows its quote: the expired
- * quote is the only signal this phone ever gets of that sale.
- */
-export function followsCleared(trace: FailedOp | Conflict, cleared: ClearedKeys): boolean {
-  if ('current' in trace) return cleared.has(recordKey(trace.current.entity, trace.current.id));
-  const { op, record } = trace;
-  return op.entity === 'order' && op.kind === 'create' && record === null && typeof op.fields.quoteId === 'string'
-    && cleared.has(recordKey('quote', op.fields.quoteId));
+/** Only the anonymized records among the cleared ones: a deleted record never expired (#222, tercera revisión). */
+function anonymizedKeys(cleared: ReadonlyMap<string, LocalRecord>): ClearedKeys {
+  return { has: (key) => isAnonymized(cleared.get(key)) };
 }
 
-/** The op without the personal fields of the cleared records it carries, or of all of its own when it follows one. */
-function redactOp(op: Operation, cleared: ReadonlyMap<string, LocalRecord>, follows = false): Operation {
-  const own = follows || cleared.has(opRecordKey(op));
+/** The record a trace whose own record the server never kept depends on: the winner of a conflict or, for a rejected
+ * order the server never saved, its quote. */
+function followedKey(trace: FailedOp | Conflict): string | null {
+  if ('current' in trace) return recordKey(trace.current.entity, trace.current.id);
+  const { op, record } = trace;
+  return op.entity === 'order' && op.kind === 'create' && record === null && typeof op.fields.quoteId === 'string'
+    ? recordKey('quote', op.fields.quoteId) : null;
+}
+
+/**
+ * Whether a trace follows an anonymized record, so its personal fields must go too (segunda revisión de #222, H1 y H2).
+ * A conflict follows the record that won when that one expired, like the order a quote already had (`order_exists`).
+ * A rejected order that the server never saved follows its quote: the expired quote is the only signal this phone ever
+ * gets of that sale. A deleted record is no such signal: the partner deleted it and the time limit never passed, so
+ * the capture keeps its data for «Recuperar en una cotización» (tercera revisión, A1, A2 y A4).
+ */
+export function followsCleared(trace: FailedOp | Conflict, anonymized: ClearedKeys): boolean {
+  const key = followedKey(trace);
+  return key !== null && anonymized.has(key);
+}
+
+/**
+ * The op without the personal fields of the cleared records it carries, or of all of its own when it follows an
+ * anonymized record. Then it takes that record's `anonymizedAt`, as the server would have written it: a capture with
+ * delivery keeps validating without its address and stays in «Pedidos por revisar» (tercera revisión, A3).
+ */
+function redactOp(op: Operation, cleared: ReadonlyMap<string, LocalRecord>, followed: LocalRecord | null = null): Operation {
+  const self = cleared.has(opRecordKey(op));
   const quote = op.counterQuote && cleared.has(recordKey('quote', String(op.fields.quoteId)));
+  const fields = self || followed ? withoutPersonalFields(op.entity, op.fields) : null;
   return {
     ...op,
-    ...(own && { fields: withoutPersonalFields(op.entity, op.fields) }),
+    ...(fields && { fields: !self && followed && !fields.anonymizedAt ? { ...fields, anonymizedAt: String(followed.fields.anonymizedAt) } : fields }),
     ...(op.counterQuote && quote && { counterQuote: { ...op.counterQuote, fields: withoutPersonalFields('quote', op.counterQuote.fields) } }),
   };
+}
+
+/** The anonymized record a trace follows, if any. */
+function followed(trace: FailedOp | Conflict, cleared: ReadonlyMap<string, LocalRecord>): LocalRecord | null {
+  return followsCleared(trace, anonymizedKeys(cleared)) ? cleared.get(followedKey(trace)!) ?? null : null;
 }
 
 /**
@@ -68,7 +91,7 @@ function redactOp(op: Operation, cleared: ReadonlyMap<string, LocalRecord>, foll
  * amount because the florist still reviews it in Pedidos.
  */
 export function redactFailed(entry: FailedOp, cleared: ReadonlyMap<string, LocalRecord>): FailedOp | null {
-  const follows = followsCleared(entry, cleared);
+  const follows = followed(entry, cleared);
   if (!follows && !opRecords(entry.op).some(({ key }) => cleared.has(key))) return null;
   const op = redactOp(entry.op, cleared, follows);
   const server = cleared.get(opRecordKey(entry.op));
@@ -86,7 +109,7 @@ export function redactFailed(entry: FailedOp, cleared: ReadonlyMap<string, Local
 export function redactConflict(conflict: Conflict, cleared: ReadonlyMap<string, LocalRecord>): Conflict | null {
   const { op, current } = conflict;
   if (!cleared.has(recordKey(current.entity, current.id)) && !opRecords(op).some(({ key }) => cleared.has(key))) return null;
-  return { ...conflict, op: redactOp(op, cleared, followsCleared(conflict, cleared)), current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } };
+  return { ...conflict, op: redactOp(op, cleared, followed(conflict, cleared)), current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } };
 }
 
 /** Whether the server already cleared the record of a rejected op: what waits behind it has nothing to wait for. */

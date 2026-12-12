@@ -570,7 +570,8 @@ export class SyncEngine {
     const conflicts = await this.store.listConflicts();
     const failedOps = await this.store.listFailed();
     // A trace that follows a cleared record loses its own personal fields too, its images among them (#222, H1 y H2).
-    for (const trace of [...failedOps, ...conflicts]) if (followsCleared(trace, cleared)) cleared.add(opRecordKey(trace.op));
+    // Only an expired record takes them with it: a deleted one leaves the capture whole (tercera revisión, A1, A2 y A4).
+    for (const trace of [...failedOps, ...conflicts]) if (followsCleared(trace, anonymizedAt)) cleared.add(opRecordKey(trace.op));
     const traces = [
       ...answered,
       ...failedOps.map(({ op }) => op),

@@ -68,6 +68,30 @@ describe('segunda revisión de #222: datos personales que quedan', () => {
     expect(await device.kept()).not.toMatch(/Alma|Calle Ficticia|\+523510000009/);
   });
 
+  it('H1 (tercera revisión): la foto que solo lista la venta perdedora se borra cuando el ganador se anonimiza', async () => {
+    const device = await phone([remote('order', 'p1', 1, { folio: 'D2-0001', quoteId: 'q1', ...person, imageKeys: listed('b') })], ['b']);
+    const op = createOp('perdedora', 'p2', { quoteId: 'q1', description: 'Ramo', imageKeys: listed('b'), ...person });
+    await device.store.saveLocalMutation({ ...remote('order', 'p2', 0, op.fields) }, op);
+    device.answer((ops) => ops.map(({ opId }) => ({ opId, status: 'conflict', reason: 'order_exists', record: remote('order', 'p1', 1, { folio: 'D2-0001', quoteId: 'q1', ...person, imageKeys: listed('b') }) }) as OpResult));
+    await device.receive([]);
+    expect(await device.has('b')).toBe(true);
+    await device.receive([remote('order', 'p1', 9, { folio: 'D2-0001', quoteId: 'q1', anonymizedAt: AT })]);
+    expect(await device.store.listConflicts()).toHaveLength(1);
+    expect(await device.has('b')).toBe(false);
+  });
+
+  it('H1 (tercera revisión): si el ganador se borra, sin plazo vencido, la venta perdedora conserva sus datos', async () => {
+    const device = await phone([remote('order', 'p1', 1, { folio: 'D2-0001', quoteId: 'q1', ...person })]);
+    const op = createOp('perdedora', 'p2', { quoteId: 'q1', description: 'Ramo', ...person });
+    await device.store.saveLocalMutation({ ...remote('order', 'p2', 0, op.fields) }, op);
+    device.answer((ops) => ops.map(({ opId }) => ({ opId, status: 'conflict', reason: 'order_exists', record: remote('order', 'p1', 1, { folio: 'D2-0001', quoteId: 'q1', ...person }) }) as OpResult));
+    await device.receive([]);
+    await device.receive([remote('order', 'p1', 9, {}, true)]);
+    const [conflict] = await device.store.listConflicts();
+    expect(conflict?.op.fields.recipientName).toBe('Alma Ficticia');
+    expect(conflict?.op.fields.address).toBe('Calle Ficticia 9');
+  });
+
   it('H2: un pedido rechazado que el servidor nunca guardó conserva sus datos personales aunque su cotización ya se anonimizó', async () => {
     const device = await phone([remote('quote', 'q1', 1, { title: 'Ramo', status: 'aceptada', imageKeys: listed('a') })], ['a']);
     const op = createOp('nunca-guardado', 'p1', { quoteId: 'q1', description: 'Ramo', imageKeys: listed('a'), ...person });
