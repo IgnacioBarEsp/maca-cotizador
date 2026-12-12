@@ -6,6 +6,9 @@ import {
 import {
   answerDeliveryQuestion,
   DELIVERY_OPS_META,
+  DeliveryLockMovedError,
+  DeliveryRefusedError,
+  hasDeliveryRetries,
   readDeliveryQuestions,
   rebaseDeliveryConflicts,
   saveDeliveryOps,
@@ -338,6 +341,8 @@ describe('segunda re-revisión en la nube de #95: un «Deshacer» reaplicado que
     expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')).toMatchObject({ start: '15:00', end: '18:00' });
     // La que no se pudo reaplicar sigue como aviso de conflicto común; no se pierde en silencio.
     expect((await second.store.listConflicts()).map(({ opId }) => opId)).toEqual([bad.opId]);
+    // Y no queda como reintento pendiente: la siguiente sincronización no la vuelve a mandar (re-revisión 4, Q1).
+    expect(await hasDeliveryRetries(second.store)).toBe(false);
   });
 });
 
@@ -420,5 +425,124 @@ describe('re-revisión 3 en la nube de #95: el reintento no se come las operacio
     await first.engine.sync();
     expect((await rulesOf(first)).noDeliveryDates).toContain('2027-02-12');
     expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')).toMatchObject({ end: '20:00' });
+  });
+});
+
+describe('re-revisión 4 en la nube de #95: la lista que se mueve bajo el candado no se come la escritura (Q1)', () => {
+  /** Two writes of the second phone (a date, then a zone) answered `stale_revision` because the first phone won. */
+  async function twoStaleWrites(zoneId: string, mine: string, theirs: string) {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: mine }], today);
+    await saveDeliveryOps(second, [{ kind: 'zone-add', zone: { id: zoneId, name: 'Zona Sur ficticia', suggestedCents: 4500 }, index: 0 }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: theirs }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(2);
+    return { first, second, dates: [mine, theirs] };
+  }
+
+  /**
+   * A pull that lands between the read and the lock: the first `times` locks see one more date without delivery than the
+   * read did, as if the other phone's next write had just come in.
+   */
+  function movingUnderLock(client: TestClient, times: number, extraDate: string): SyncEngine {
+    let left = times;
+    const moving = Object.create(client.engine) as SyncEngine;
+    moving.update = async (entity, id, patch, guard) => client.engine.update(entity, id, patch, (current) => {
+      if (left > 0 && guard) {
+        left -= 1;
+        const rules = readDeliveryRules(current.fields);
+        return guard({ ...current, fields: { ...current.fields, noDeliveryDates: JSON.stringify([...rules.noDeliveryDates, extraDate]) } });
+      }
+      return guard?.(current);
+    });
+    return moving;
+  }
+
+  it('si la lista se mueve una vez bajo el candado, la misma pasada vuelve a planear la escritura y entran la fecha y la zona', async () => {
+    const { first, second, dates } = await twoStaleWrites('rr4-sur', '2027-03-08', '2027-03-09');
+    const moving = movingUnderLock(second, 1, '2027-03-31');
+    expect(await rebaseDeliveryConflicts({ store: second.store, engine: moving }, today)).toEqual({ rebased: 2, questions: 0 });
+    await second.engine.sync();
+    await first.engine.sync();
+    expect((await rulesOf(first)).noDeliveryDates).toEqual(expect.arrayContaining(dates));
+    expect((await rulesOf(first)).zones.map(({ id }) => id)).toContain('rr4-sur');
+    expect(await second.store.listConflicts()).toEqual([]);
+    expect(await hasDeliveryRetries(second.store)).toBe(false);
+  });
+
+  it('si la lista no deja de moverse, la pasada para sin consumir nada y la siguiente sincronización lo reintenta', async () => {
+    const { first, second, dates } = await twoStaleWrites('rr4-sur-2', '2027-03-10', '2027-03-11');
+    const moving = movingUnderLock(second, 99, '2027-03-31');
+    await expect(rebaseDeliveryConflicts({ store: second.store, engine: moving }, today)).rejects.toBeInstanceOf(DeliveryLockMovedError);
+    expect(JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as unknown[]).toHaveLength(2);
+    expect(await second.store.listConflicts()).toHaveLength(2);
+    expect(await readDeliveryQuestions(second.store)).toEqual([]);
+    // Ningún conflicto nuevo llega, pero la app sabe que hay un reintento pendiente.
+    expect((await second.engine.sync()).conflicts).toBe(0);
+    expect(await hasDeliveryRetries(second.store)).toBe(true);
+    expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 2, questions: 0 });
+    await second.engine.sync();
+    await first.engine.sync();
+    expect((await rulesOf(first)).noDeliveryDates).toEqual(expect.arrayContaining(dates));
+    expect((await rulesOf(first)).zones.map(({ id }) => id)).toContain('rr4-sur-2');
+    expect(await hasDeliveryRetries(second.store)).toBe(false);
+  });
+
+  /** From call `from` on, every lock sees a list the read did not (the reviewer's helper, re-review of Q1). */
+  function alwaysMovingFrom(client: TestClient, from: number): SyncEngine {
+    let call = 0;
+    const moving = Object.create(client.engine) as SyncEngine;
+    moving.update = async (entity, id, patch, guard) => {
+      call += 1;
+      const now = call >= from;
+      return client.engine.update(entity, id, patch, (current) => {
+        if (!now || !guard) return guard?.(current);
+        const rules = readDeliveryRules(current.fields);
+        return guard({ ...current, fields: { ...current.fields, noDeliveryDates: JSON.stringify([...rules.noDeliveryDates, '2027-09-30']) } });
+      });
+    };
+    return moving;
+  }
+
+  it('m-1 de la re-revisión de Q1: si la pasada para en la segunda escritura, el meta queda en el orden en que se guardó', async () => {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: '2027-05-13' }], today);
+    await saveDeliveryOps(second, [{ kind: 'date-remove', date: '2027-05-13' }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-05-14' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(2);
+    await expect(rebaseDeliveryConflicts({ store: second.store, engine: alwaysMovingFrom(second, 2) }, today)).rejects.toThrow();
+    const meta = JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as { ops: DeliveryOp[] }[];
+    expect(meta.map(({ ops }) => ops[0]!.kind)).toEqual(['date-add', 'date-remove']);
+  });
+
+  it('m-1: si la reenviada también choca, la siguiente pasada aplica «agregar» y luego «quitar», y la fecha no vuelve', async () => {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: '2027-05-15' }], today);
+    await saveDeliveryOps(second, [{ kind: 'date-remove', date: '2027-05-15' }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-05-16' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(2);
+    await expect(rebaseDeliveryConflicts({ store: second.store, engine: alwaysMovingFrom(second, 2) }, today)).rejects.toThrow();
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-05-17' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    await rebaseDeliveryConflicts(second, today);
+    await second.engine.sync();
+    await first.engine.sync();
+    expect((await rulesOf(first)).noDeliveryDates).not.toContain('2027-05-15');
+    expect((await rulesOf(first)).noDeliveryDates).toEqual(expect.arrayContaining(['2027-05-16', '2027-05-17']));
+  });
+
+  it('en pantalla, la lista que se mueve bajo el candado sigue siendo un rechazo con su texto, y no deja entrada en el meta', async () => {
+    const client = await device();
+    const moving = movingUnderLock(client, 1, '2027-03-31');
+    const save = saveDeliveryOps({ store: client.store, engine: moving }, [{ kind: 'date-add', date: '2027-03-12' }], today);
+    await expect(save).rejects.toBeInstanceOf(DeliveryRefusedError);
+    await expect(save).rejects.toThrow('Los turnos cambiaron mientras guardabas. Vuelve a intentarlo.');
+    expect(await client.store.getMeta(DELIVERY_OPS_META)).toBeNull();
   });
 });

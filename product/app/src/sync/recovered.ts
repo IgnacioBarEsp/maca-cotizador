@@ -14,6 +14,7 @@ import { clientContactLine } from '../quote/clientRelationship';
 import { hoursText, noDeliveryDateText, upcomingDates, weekdaysText } from '../ui/deliveryRules';
 import { KIND_NAMES, phoneForDisplay, priceLine, theUnit, unitWord, type Kind } from '../ui/labels';
 import { pricingMoney } from '../ui/pricingPreview';
+import { SWITCH_COPY } from '../ui/switchCopy';
 
 export interface RecoveredEntry {
   entity: EntityName;
@@ -163,6 +164,13 @@ const SETTING_PLACES: Record<string, string> = {
   shifts: 'Días y horas de envío', noDeliveryDates: 'Días y horas de envío', zones: 'Zonas de envío',
 };
 const RULES_PLACE = 'Reglas de tus cotizaciones';
+/**
+ * The way to a screen that does not open from Ajustes itself (re-revisión 4, nit 5): «Días y horas de envío» and «Zonas
+ * de envío» open from «Reglas de tus cotizaciones». Prices and the quote rules are rows of Ajustes, named as they are.
+ */
+function placePath(place: string): string {
+  return place === SETTING_PLACES.shifts || place === SETTING_PLACES.zones ? `Ajustes › ${RULES_PLACE} › ${place}` : place;
+}
 function settingPlace(changes: readonly [string, string[]][]): string {
   const places = new Set(changes.map(([key]) => SETTING_PLACES[key] ?? 'Ajustes'));
   // Nothing she types changed: the row names no screen of its own (re-revisión 3, nit of the setting with no lines).
@@ -312,8 +320,9 @@ export async function dismissRecovered(store: RecordStore, entity: EntityName, i
 }
 
 /**
- * The raw list, to carry it across a wipe of the store (P-13): it is the business's data, not one account's. The wiped
- * store has read nothing of the account yet, so it goes with the mark that the account is still to be read (m3).
+ * The raw list, to carry it across a wipe of the store (P-13). It belongs to the account whose restore took it (D-056):
+ * the caller carries it only for that account, and another account never sees it. The wiped store has read nothing of
+ * the account yet, so it goes with the mark that the account is still to be read (m3).
  */
 export async function recoveredMeta(store: RecordStore): Promise<Record<string, string>> {
   const raw = await readRaw(store);
@@ -357,7 +366,10 @@ const PLACES: Record<EntityName, string> = {
  * `signIn`: «Tu cuenta» shows the sign-in form instead of «Guardar todo ahora» (no account, or its password expired), so a
  * row that still has to read the account names the control that is there (re-revisión 3 nube 262a, nit).
  */
-export function recoveredSection(entries: readonly RecoveredEntry[], { signIn = false }: { signIn?: boolean } = {}): RecoveredSection | null {
+export function recoveredSection(
+  entries: readonly RecoveredEntry[],
+  { signIn = false, deciding = false }: { signIn?: boolean; deciding?: boolean } = {},
+): RecoveredSection | null {
   if (entries.length === 0) return null;
   // A copy with nothing she types differently (a setting whose change is not typed in the app) asks to correct nothing.
   const changed = entries.some((entry) => entry.inAccount && (entry.detail?.length ?? 0) > 0);
@@ -376,14 +388,18 @@ export function recoveredSection(entries: readonly RecoveredEntry[], { signIn = 
       const base = { key: `recuperado:${entity}:${id}`, entity, id, label, detail, tone: 'danger' as const };
       if (notRead) {
         // m3: «Solo está en este teléfono.» and «Borrar …» could both be false until the account is read.
-        const datum = signIn
-          ? 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».'
-          : 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».';
+        // While «Esta cuenta es otra» waits for her answer, «Tu cuenta» draws neither the form nor «Guardar todo ahora»:
+        // the row names the question she sees instead (fourth re-review, nit 1).
+        const datum = deciding
+          ? `Falta revisar si tu cuenta lo tiene: primero contesta «${SWITCH_COPY.heading}», arriba.`
+          : signIn
+            ? 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».'
+            : 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».';
         return { ...base, action: null, datum, text: '', spoken: '' };
       }
       if (inAccount) {
         const datum = detail.length > 0
-          ? `Tu cuenta tiene otra versión, en ${place ?? PLACES[entity]}: compárala y corrige lo que falte.`
+          ? `Tu cuenta tiene otra versión, en ${placePath(place ?? PLACES[entity])}: compárala y corrige lo que falte.`
           : 'Tu cuenta tiene otra versión; lo que cambió no se escribe en la app, así que no hay nada que corregir.';
         return { ...base, action: `Quitar la copia de ${about}`, datum,
           text: `La copia de ${about} se borra al salir de aquí.`, spoken: `conservar la copia de ${about}` };

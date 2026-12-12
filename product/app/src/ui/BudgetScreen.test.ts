@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { BudgetOption } from '../../../shared/src/domain/budget';
 import type { SessionApi } from '../shell/useSession';
-import { BudgetScreen, budgetOptionDetail, budgetOptionFigure, budgetOptionName } from './BudgetScreen';
+import { BudgetScreen, budgetOptionDetail, budgetOptionFigure, budgetOptionName, budgetOverTop } from './BudgetScreen';
 
 const textScale = vi.hoisted(() => ({ value: 1 }));
 const choices = vi.hoisted(() => ({ fits: [] as unknown[], closest: [] as unknown[] }));
@@ -123,11 +123,32 @@ describe('fila de «Por presupuesto» con texto grande (revisión nube #48, m2)'
 describe('monto que no se entiende (revisión nube #48, m5)', () => {
   it('«1.250» y ocho cifras dicen que el monto no se entiende y el subrayado se pone rojo', () => {
     choices.fits = [];
-    for (const amount of ['1.250', '12345678', '12,50,0']) {
+    for (const amount of ['1.250', '12,50,0']) {
       const markup = screen(amount);
       expect(markup).toContain('No entiendo ese monto. Escríbelo así: 1250 o 1,250.50.');
       expect(markup).not.toContain('Escribe cuánto tiene la clienta');
       expect(markup).toContain('"borderBottomColor":"#9B2C2C"');
+    }
+  });
+
+  it('un monto de ocho cifras o más dice el tope, $9,999,999.99, y no que no se entiende (re-revisión 4, nit 4)', () => {
+    choices.fits = [];
+    for (const amount of ['12345678', '12,345,678', '10000000.50', '$ 99999999']) {
+      const markup = screen(amount);
+      expect(markup).toContain('Ese monto pasa del tope. El más alto es $9,999,999.99.');
+      expect(markup).not.toContain('No entiendo ese monto');
+      expect(markup).not.toContain('Escribe cuánto tiene la clienta');
+      expect(markup).toContain('"borderBottomColor":"#9B2C2C"');
+    }
+    const top = screen('9999999.99');
+    expect(top).not.toContain('Ese monto pasa del tope');
+    expect(top).not.toContain('No entiendo ese monto');
+  });
+
+  it('budgetOverTop: solo un monto bien escrito de más de siete cifras enteras', () => {
+    for (const text of ['12345678', '12,345,678', '10000000.5', '$99,999,999.99']) expect(budgetOverTop(text)).toBe(true);
+    for (const text of ['9999999.99', '9,999,999', '1.250', '12,50,0', '1,2345,678', '0012345', 'abc', '', '123456789.123']) {
+      expect(budgetOverTop(text)).toBe(false);
     }
   });
 

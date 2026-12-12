@@ -29,6 +29,8 @@
 - [x] 2b.9 m-N3 de la segunda re-revisión: 10-flujos cuenta las acciones y las de confirmar como el registro (47 y 20 entonces; 48 y 21 desde que la ronda 3 de #262 sumó «Borrar sin verlo»), y una prueba lo compara; D-057 dice con la verdad cuándo 30 filas caben en 16 KB, con prueba; una prueba cubre la fila escondida que vuelve con 10 a la vista.
 - [x] 2b.10 m-C de la tercera re-revisión (regresión de m-N2): el reintento deja pasar `LocalWriteScopeError` y cualquier error que no sea un rechazo de la escritura (`DeliveryRefusedError`); la escritura que no se reaplicó vuelve a su lugar en el meta, sin sus preguntas, y la siguiente pasada la reaplica.
 - [x] 2b.11 m-B de la tercera re-revisión: un ajuste perdido al restaurar muestra sus turnos, días sin envío y zonas, y manda a «Días y horas de envío», «Zonas de envío», «Reglas de tus cotizaciones» o «Ajustes» según lo que cambió (P-18 B, ronda 4 en la galería).
+- [x] 2b.12 Q1 de la cuarta re-revisión: si la lista se mueve bajo el candado durante el reintento (un pull entre la lectura y el candado), la escritura no se consume: vuelve a planearse sobre la lista nueva hasta 3 veces en la misma pasada; si sigue moviéndose, vuelve a su lugar en el meta sin sus preguntas y la siguiente sincronización la reintenta aunque no traiga conflictos nuevos (`hasDeliveryRetries`). En pantalla sigue siendo el rechazo «Los turnos cambiaron mientras guardabas».
+- [x] 2b.13 Re-revisión del arreglo Q1 (m-1 y m-2) y nit 5 de la cuarta re-revisión: la escritura reenviada toma su lugar en el meta; la pasada que reintenta por un pendiente redibuja; el dato de un ajuste de envío perdido dice el camino «Ajustes › Reglas de tus cotizaciones › …».
 
 ## 3. Evidencia
 

@@ -40,6 +40,16 @@ export function budgetOptionDetail(option: BudgetOption, fits: boolean): string 
   return parts.join(' · ');
 }
 
+/**
+ * True when the text is a well-written amount that only fails for being over the top, $9,999,999.99 (eight or more
+ * figures before the point): the screen says the top instead of «No entiendo ese monto» (re-revisión 4 de #48, nit 4).
+ */
+export function budgetOverTop(text: string): boolean {
+  const clean = text.replace(/[\s$]/g, '');
+  if (!/^\d+(?:\.\d{1,2})?$/.test(clean) && !/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(clean)) return false;
+  return clean.split('.')[0]!.replace(/,/g, '').replace(/^0+(?=\d)/, '').length > 7;
+}
+
 export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, onScratch, backLabel = 'Cotizar' }: {
   api: SessionApi; amount: string; onChangeAmount: (text: string) => void; onBack: () => void;
   onPick: (option: BudgetOption, budgetCents: number) => void;
@@ -81,7 +91,9 @@ export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, onSc
             <Body muted center>Agrega un ramo con su receta en «Catálogo» para cotizarlo aquí.</Body>
           </Empty>
         ) : unreadable ? (
-          <Text accessibilityLiveRegion="polite" style={styles.error}>No entiendo ese monto. Escríbelo así: 1250 o 1,250.50.</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.error}>{budgetOverTop(amount)
+            ? 'Ese monto pasa del tope. El más alto es $9,999,999.99.'
+            : 'No entiendo ese monto. Escríbelo así: 1250 o 1,250.50.'}</Text>
         ) : !written ? (
           <Body muted>Escribe cuánto tiene la clienta. Debajo salen los ramos que entran, del más cercano al más lejano.</Body>
         ) : fits.length > 0 ? (

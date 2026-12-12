@@ -9,16 +9,22 @@ export interface SyncPass {
   ordersBefore: boolean;
   ordersAfter: boolean;
   photos: { uploaded: number; rejected: number } | null;
+  /**
+   * A delivery write left by a pass that stopped was tried again in this pass (fourth re-review of #95, Q1): it may have
+   * added a question or cleared a conflict notice without any send or download, so the screens read again.
+   */
+  retriedDelivery?: boolean;
 }
 
 /**
  * Whether a sync pass changed what the screens show. Only then are the records read again and the screens redrawn:
  * with 150 orders a full read and redraw took about 200 ms every 12 s. Sends, downloads, conflicts, failures, records
  * gone, a new epoch, a change of orders permission, an uploaded or rejected photo, a new sync state or a new count of
- * pending changes all count as a change.
+ * pending changes all count as a change, and so does a delivery write tried again from an earlier pass.
  */
-export function syncChangedView({ report, shown, ordersBefore, ordersAfter, photos }: SyncPass): boolean {
-  return report.pushed > 0
+export function syncChangedView({ report, shown, ordersBefore, ordersAfter, photos, retriedDelivery = false }: SyncPass): boolean {
+  return retriedDelivery
+    || report.pushed > 0
     || report.pulled > 0
     || report.conflicts > 0
     || report.failed > 0
