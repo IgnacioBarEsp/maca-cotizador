@@ -34,9 +34,25 @@ export function opRecords(op: Operation): { key: string; fields: Fields }[] {
   ];
 }
 
-/** The op without the personal fields of the cleared records it carries. */
-function redactOp(op: Operation, cleared: ReadonlyMap<string, LocalRecord>): Operation {
-  const own = cleared.has(opRecordKey(op));
+/** Keys of cleared records: a map of the records or just their keys. */
+type ClearedKeys = { has(key: string): boolean };
+
+/**
+ * Whether a trace whose own record the server never kept follows a cleared record, so its personal fields must go too
+ * (segunda revisión de #222, H1 y H2). A conflict follows the record that won when that one is cleared, like the order
+ * a quote already had (`order_exists`). A rejected order that the server never saved follows its quote: the expired
+ * quote is the only signal this phone ever gets of that sale.
+ */
+export function followsCleared(trace: FailedOp | Conflict, cleared: ClearedKeys): boolean {
+  if ('current' in trace) return cleared.has(recordKey(trace.current.entity, trace.current.id));
+  const { op, record } = trace;
+  return op.entity === 'order' && op.kind === 'create' && record === null && typeof op.fields.quoteId === 'string'
+    && cleared.has(recordKey('quote', op.fields.quoteId));
+}
+
+/** The op without the personal fields of the cleared records it carries, or of all of its own when it follows one. */
+function redactOp(op: Operation, cleared: ReadonlyMap<string, LocalRecord>, follows = false): Operation {
+  const own = follows || cleared.has(opRecordKey(op));
   const quote = op.counterQuote && cleared.has(recordKey('quote', String(op.fields.quoteId)));
   return {
     ...op,
@@ -52,10 +68,12 @@ function redactOp(op: Operation, cleared: ReadonlyMap<string, LocalRecord>): Ope
  * amount because the florist still reviews it in Pedidos.
  */
 export function redactFailed(entry: FailedOp, cleared: ReadonlyMap<string, LocalRecord>): FailedOp | null {
-  if (!opRecords(entry.op).some(({ key }) => cleared.has(key))) return null;
-  const op = redactOp(entry.op, cleared);
+  const follows = followsCleared(entry, cleared);
+  if (!follows && !opRecords(entry.op).some(({ key }) => cleared.has(key))) return null;
+  const op = redactOp(entry.op, cleared, follows);
   const server = cleared.get(opRecordKey(entry.op));
-  const personal = JSON.stringify(op.fields) !== JSON.stringify(entry.op.fields);
+  // A rejected order that only follows its quote keeps its own reason: the server never saw a personal field there.
+  const personal = cleared.has(opRecordKey(entry.op)) && JSON.stringify(op.fields) !== JSON.stringify(entry.op.fields);
   return {
     ...entry,
     op,
@@ -68,7 +86,7 @@ export function redactFailed(entry: FailedOp, cleared: ReadonlyMap<string, Local
 export function redactConflict(conflict: Conflict, cleared: ReadonlyMap<string, LocalRecord>): Conflict | null {
   const { op, current } = conflict;
   if (!cleared.has(recordKey(current.entity, current.id)) && !opRecords(op).some(({ key }) => cleared.has(key))) return null;
-  return { ...conflict, op: redactOp(op, cleared), current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } };
+  return { ...conflict, op: redactOp(op, cleared, followsCleared(conflict, cleared)), current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } };
 }
 
 /** Whether the server already cleared the record of a rejected op: what waits behind it has nothing to wait for. */

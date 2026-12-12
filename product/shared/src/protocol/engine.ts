@@ -34,6 +34,7 @@ import {
   imagesInUse,
   isAnonymized,
   isSettled,
+  followsCleared,
   opRecords,
   redactConflict,
   redactFailed,
@@ -567,9 +568,12 @@ export class SyncEngine {
 
     const before = await this.store.listRecords();
     const conflicts = await this.store.listConflicts();
+    const failedOps = await this.store.listFailed();
+    // A trace that follows a cleared record loses its own personal fields too, its images among them (#222, H1 y H2).
+    for (const trace of [...failedOps, ...conflicts]) if (followsCleared(trace, cleared)) cleared.add(opRecordKey(trace.op));
     const traces = [
       ...answered,
-      ...(await this.store.listFailed()).map(({ op }) => op),
+      ...failedOps.map(({ op }) => op),
       ...conflicts.map(({ op }) => op),
     ].flatMap(opRecords);
     const shown = before.map((record) => ({ key: recordKey(record.entity, record.id), fields: record.fields }));
