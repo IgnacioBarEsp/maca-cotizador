@@ -98,4 +98,22 @@ describe('reintento de turnos y zonas con una carrera real (#95, Q1)', () => {
     expect((await rulesOf(first)).noDeliveryDates).toContain('2027-05-06');
     expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')).toMatchObject({ end: '20:00' });
   });
+
+  it('T3 la primera vuelta ya pregunta y la lista se mueve bajo el candado: pregunta y cuenta una sola vez', async () => {
+    const first = await seededDevice();
+    const second = await device();
+    await saveDeliveryOps(second, [...await endOfTurno2(second, '19:00'), { kind: 'date-add', date: '2027-05-09' }], today);
+    await saveDeliveryOps(first, await endOfTurno2(first, '18:30'), today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    const engine = realPullBeforeLock(second, async () => {
+      await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-05-10' }], today);
+      await first.engine.sync();
+    });
+    expect(await rebaseDeliveryConflicts({ store: second.store, engine }, today)).toEqual({ rebased: 1, questions: 1 });
+    expect((await readDeliveryQuestions(second.store)).map(({ conflict }) => conflict.kind)).toEqual(['changed']);
+    await second.engine.sync();
+    await first.engine.sync();
+    expect((await rulesOf(first)).noDeliveryDates).toEqual(expect.arrayContaining(['2027-05-09', '2027-05-10']));
+  });
 });
