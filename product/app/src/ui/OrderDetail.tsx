@@ -8,11 +8,14 @@ import { agendaDateTime, agendaDayLabel } from '../order/agenda';
 import { PAYMENT_NAMES, paymentSummary, type Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { moveOrder, NEXT_ACTION } from '../order/state';
+import { openClientContact } from '../platform/clientContact';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
+import { completePhone, looksLikePhone, visibleText } from '../quote/phone';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, Title, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, TextAction, Title, useBack } from './kit';
+import { phoneForDisplay } from './labels';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
@@ -20,7 +23,7 @@ import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
 import { KeyboardRoom, Modal } from './sheet';
 import { color, fontAssets, radius, space, type } from './theme';
-import { useImage } from './useImage';
+import { useImageSource } from './useImage';
 
 type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'delivery-payment' | 'cancel' | 'payments' | 'payment-history' | 'receipt';
 const DELIVERY_STEPS = ['Armar', 'Listo', 'Entregar'];
@@ -43,7 +46,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
   const client = api.quoteData?.clients.find(({ id }) => id === order.clientId);
   const model = api.catalog?.models.find(({ id }) => id === order.modelId);
-  const photo = useImage(api, model?.photoKey);
+  const { uri: photo, pending: photoPending } = useImageSource(api, model?.photoKey);
   const payments = (api.orderData?.payments ?? []).filter(({ orderId }) => orderId === order.id);
   const { paid, balance } = paymentSummary(order.totalCents, payments);
   const needsAdvance = state === 'pendiente_anticipo' && paid <= 0n;
@@ -58,6 +61,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const pickup = order.fields.pickupByOther === true ? 'Recoge otra persona' : 'Recolección';
   const handoff = shipping ? (recipient ? 'Recibe ' + recipient : 'Envío') : (pickupName ? 'Recoge ' + pickupName : pickup);
   const address = shipping && typeof order.fields.address === 'string' && order.fields.address !== '' ? order.fields.address : null;
+  const recipientPhone = shipping && !order.fields.anonymizedAt && typeof order.fields.recipientPhone === 'string'
+    ? visibleText(order.fields.recipientPhone) : '';
+  const contactPhone = looksLikePhone(recipientPhone) ? completePhone(recipientPhone) : null;
   const step = state === 'entregado' ? 3 : state === 'en_camino' ? 2 : state === 'listo' ? 1 : 0;
   const correctable = api.ordersEnabled && earlier.length > 0;
   const cancelable = api.ordersEnabled && state !== 'entregado' && state !== 'cancelado';
@@ -144,6 +150,19 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     <OrderDisclosure inkSign label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
       {address && <Body muted>{address}</Body>}
       {typeof order.fields.addressRefs === 'string' && order.fields.addressRefs !== '' && <Body muted>{order.fields.addressRefs}</Body>}
+      {/* #260, P-12 A: one column. The label goes above and the number gets its own line, so with large text it keeps
+          the whole width and never splits between two lines; the actions sit right under the number they dial. */}
+      {recipientPhone && <View>
+        <Body muted>Teléfono de quien recibe</Body>
+        <Text selectable style={type.body}>{contactPhone ? phoneForDisplay(contactPhone).replace(/ /g, ' ') : recipientPhone}</Text>
+        {contactPhone && <View style={styles.contactActions}>
+          <TextAction label="Llamar" accessibilityLabel="Llamar a quien recibe" disabled={busy}
+            onPress={() => { void openClientContact('call', contactPhone).catch(() => {}); }} />
+          <TextAction label="Escribir" accessibilityLabel="Escribir a quien recibe" disabled={busy}
+            onPress={() => { void openClientContact('write', contactPhone).catch(() => {}); }} />
+        </View>}
+      </View>}
+      {shipping && order.shippingCents > 0 && <Body>{`Costo de envío\u00a0·\u00a0${formatMoney(order.shippingCents)}`}</Body>}
       {typeof order.fields.cardMessage === 'string' && order.fields.cardMessage !== '' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
       <Button compact variant="quiet" label="Ver en agenda" disabled={busy} onPress={() => { if (!writing.current) onAgenda(); }} />
     </OrderDisclosure>
@@ -161,7 +180,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         <View style={styles.group}>
           <View style={styles.titleRow}>
             <View style={styles.titleCopy}><Title>{order.description}</Title></View>
-            <Photo uri={photo} fallback={bouquetFor(order.modelId ?? order.description)} height={64} style={styles.thumbnail} />
+            <Photo uri={photo} pending={photoPending} fallback={bouquetFor(order.modelId ?? order.description)} height={64} style={styles.thumbnail} />
           </View>
           {/* #204, alternative B: «Práctica» is one more word of the line, with no pill. */}
           <Body muted>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Body>
@@ -321,6 +340,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.sm, paddingBottom: space.xxl },
   group: { gap: space.xs },
+  contactActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   titleCopy: { flex: 1, minWidth: 0 },
   thumbnail: { width: 64 },

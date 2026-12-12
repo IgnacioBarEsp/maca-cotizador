@@ -250,12 +250,20 @@ The post-pilot configurable-rules feature SHALL require explicit scope approval.
 
 ### Requirement: Local reminders, daily summary and web alerts
 
-Pilot mobile local reminders SHALL be generic and scheduled after successful sync and foreground resume, capped below OS limits. Visible text SHALL use generic counts and shifts. Hidden local data SHALL contain only counts, shifts and opaque order IDs. Reprogramming SHALL dismiss obsolete presented reminders. The expanded daily summary and equivalent web alerts are post-pilot and require approved scope. If permission is denied, the app SHALL explain calmly and keep the agenda usable. Sign-out or permission revocation SHALL clear scheduled and presented reminders.
+Pilot mobile local reminders SHALL be generic and scheduled after successful sync and foreground resume, capped below OS limits. Because they cover today and tomorrow in the shop's time zone, a successful sync that brings nothing new SHALL still plan them again once the shop's day has changed since the last plan or the device clock reads earlier than the time of the last plan, and a failed plan SHALL be tried again on the next sync. Visible text SHALL use generic counts and shifts. Hidden local data SHALL contain only counts, shifts and opaque order IDs. Reprogramming SHALL dismiss obsolete presented reminders. The expanded daily summary and equivalent web alerts are post-pilot and require approved scope. If permission is denied, the app SHALL explain calmly and keep the agenda usable. Sign-out or permission revocation SHALL clear scheduled and presented reminders.
 
 #### Scenario: Recalculating generic reminders after sync
 - **WHEN** a mobile device finishes syncing new confirmed orders for today and tomorrow
 - **THEN** it reconciles scheduled and presented reminders with the current order IDs.
 - **AND** no client name, address or phone appears in any notification payload.
+
+#### Scenario: The shop's day changes with nothing new to sync
+- **WHEN** an order is due the day after tomorrow and, after the shop's midnight, a sync brings nothing new
+- **THEN** the device plans the reminders again and the order now due tomorrow gets its reminder.
+
+#### Scenario: The device clock goes back the same day
+- **WHEN** a reminder was left out because its time had passed and the device clock is then set back before that time on the same shop day
+- **THEN** the next sync that brings nothing new plans the reminders again and that reminder is scheduled.
 
 #### Scenario: Opening the order named in a reminder
 - **WHEN** the florist opens a reminder with exactly one order ID that still belongs to an active order
@@ -385,4 +393,25 @@ The app SHALL render quote conversion and counter sale on one screen each, with 
 #### Scenario: Correct a completed counter sale
 - **WHEN** the florist corrects a delivered counter sale from its detail
 - **THEN** the detail requires a reason to return to an earlier state and offers payment reversal through payment history with confirmation.
+
+### Requirement: Shipment contact and cost in the order detail
+
+For a shipment, the order detail SHALL show, inside «Datos del envío», the recipient's phone saved with the order and the shipping cost. The label SHALL go on its own line and the number on the next one, so that with text at 200 % the number keeps the whole width and does not split between lines. A complete phone, by the rules of the client file, SHALL offer «Llamar», which opens the phone dialer, and «Escribir», which opens WhatsApp, each named for the recipient to assistive technology. An incomplete phone SHALL be shown as written, without actions. A missing value SHALL leave no label. A pickup or an anonymized order SHALL NOT show a stored recipient phone.
+
+#### Scenario: Call the recipient of a shipment
+- **WHEN** a shipment has the recipient phone «(55) 5000 0001» and charges shipping
+- **THEN** «Datos del envío» shows «Teléfono de quien recibe», the number «55 5000 0001» on its own line, «Llamar» and «Escribir», and «Costo de envío · $…»
+- **AND** «Llamar» opens the dialer and «Escribir» opens WhatsApp with +525550000001.
+
+#### Scenario: An incomplete phone
+- **WHEN** the recipient phone has fewer digits than a complete phone
+- **THEN** the detail shows the text as written and offers neither «Llamar» nor «Escribir».
+
+#### Scenario: Missing data
+- **WHEN** a shipment has no recipient phone, or charges no shipping
+- **THEN** the detail shows no label for the missing value.
+
+#### Scenario: Pickup or anonymized order
+- **WHEN** the order is a pickup, or it was anonymized by the retention
+- **THEN** no stored recipient phone is shown, and an anonymized shipment still shows its shipping cost.
 

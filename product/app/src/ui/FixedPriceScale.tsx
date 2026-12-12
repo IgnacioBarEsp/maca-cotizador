@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, PanResponder, Platform, StyleSheet, Text, View, type DimensionValue, type ViewStyle } from 'react-native';
 import { selectionTick } from '../platform/haptics';
 import { fixedPriceScaleAccessibilityValue, fixedPriceScaleArrowDirection } from './fixedPriceScaleAccessibility';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 import { color, space, TARGET, type } from './theme';
 
 const webDragStyle = { touchAction: 'none', cursor: 'ew-resize', userSelect: 'none' } as unknown as ViewStyle;
@@ -118,11 +119,11 @@ export function FixedPriceScale({ min, max, step, majorEvery, labelEvery, value,
           const tick = min + index * step;
           return <View key={tick} style={[styles.tick, index % majorEvery === 0 && styles.major, { left: left(tick) }]}>
             {index % labelEvery === 0 && Math.abs(tick - value) >= (max - min) * .065 &&
-              <Text style={styles.caption}>{format(tick)}</Text>}
+              <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.caption}>{format(tick)}</Text>}
           </View>;
         })}
         <View style={[styles.needle, { left: left(value) }]}>
-          <Text style={[styles.caption, styles.current]}>{format(value)}</Text>
+          <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.caption, styles.current]}>{format(value)}</Text>
         </View>
       </View>
     </View>
@@ -135,6 +136,7 @@ const styles = StyleSheet.create({
   tick: { position: 'absolute', bottom: 21, width: 1.5, height: 8, backgroundColor: color.lineStrong },
   major: { height: 14, backgroundColor: color.priceEditable },
   needle: { position: 'absolute', bottom: 21, width: 2, height: 26, marginLeft: -1, backgroundColor: color.ink },
-  caption: { ...type.small, position: 'absolute', bottom: -21, left: -19, width: 40, textAlign: 'center', fontSize: 11 },
+  // The scale keeps its height, so its figures grow a little and never over the marks; the value is large above it.
+  caption: { ...type.small, position: 'absolute', bottom: -21, left: -19, width: 40, textAlign: 'center', fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.small.lineHeight, ONE_LINE_MAX_SCALE) },
   current: { color: color.ink, fontFamily: type.strong.fontFamily },
 });

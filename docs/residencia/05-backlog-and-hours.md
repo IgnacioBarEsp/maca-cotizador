@@ -86,10 +86,10 @@ El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Se manti
 | 17 a 24 nov | Base de la app, catálogo y recetas, herramienta de importación y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
 | 26 nov | Dirección B, catálogo con fotos y receta con − y + | #110, #42 |
 | 27 nov a 1 dic | Cotizar desde un ramo con precio final, ficha mínima, compartir e historial. Preparar catálogo ficticio, entorno de prueba y verificación en dos dispositivos con el Galaxy S21 | #112, #45 a #47, #50, #51, #53, #54, #91 |
-| 2 o 3 dic | Sesión con MACA. Medir los mismos cinco encargos desde un ramo con la hoja y con la app, y revisar los valores precargados. Si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
+| 2 o 3 dic | Sesión con MACA. Medir los mismos cinco encargos desde un ramo con la hoja y con la app, y revisar los valores precargados. Si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre. No se realizó: la sustituyeron D-049 y D-050, y D-052 canceló el cronometraje | #35, #23, #37, #34 |
 | 3 a 8 dic | Piloto de Pedidos con conversión, pagos, comprobante, agenda Hoy y Mañana y avisos locales. Canal externo, resumen ampliado y reglas completas quedan después del piloto con aprobación fechada. | #123, #56 a #60, #93 a #96 |
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
-| 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
+| 11 a 18 dic | Piloto, manuales, capacitación con la prueba de tareas reales, reporte final y entrega; la medición posterior se canceló el 11 de diciembre (D-052) | #63, #66, #68 a #72 |
 
 - El modelo de datos ([10-data-model](10-data-model.md)) y los criterios ([11-acceptance-criteria](11-acceptance-criteria.md)) son el primer bloque.
 - La app funcional en incrementos sustituye al prototipo separado; #34 conserva sus horas y se cierra en la sesión con MACA.

@@ -14,8 +14,10 @@ import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersR
 import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
+import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
+import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
-import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, useTextScale } from './textScale';
+import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -213,7 +215,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 
 export function Title({ children, size = 'display' }: { children: ReactNode; size?: 'display' | 'title' }) {
   return (
-    <Text style={size === 'display' ? type.display : type.title} accessibilityRole="header">
+    <Text style={size === 'display' ? styles.displayTitle : type.title} maxFontSizeMultiplier={size === 'display' ? TITLE_MAX_SCALE : undefined} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -528,18 +530,22 @@ export function scalableSize(size: number): number {
   return Platform.OS === 'web' ? (`${size / 16}rem` as unknown as number) : size;
 }
 
-export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact }: {
+export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact, heading, bare }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
   compact?: boolean;
+  /** The switch is a row of the Ajustes board: its name in the serif of the other rows. */
+  heading?: boolean;
+  /** Only the switch, for a row whose name opens something else; the label is spoken. */
+  bare?: boolean;
 }) {
   return (
-    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
+    <Pressable style={({ pressed }) => [styles.toggle, heading && styles.toggleHeading, bare && styles.toggleBare, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
       onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
-      <View style={styles.flexText}>
-        <Text style={[type.strong, compact && styles.toggleCompact]}>{label}</Text>
-        {hint ? <Text style={type.small}>{hint}</Text> : null}
-      </View>
+      {!bare && <View style={styles.flexText}>
+        <Text style={heading ? styles.toggleTitle : [type.strong, compact && styles.toggleCompact]}>{label}</Text>
+        {hint ? <Text style={heading ? styles.toggleDatum : type.small}>{hint}</Text> : null}
+      </View>}
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
         <Switch value={value} trackColor={{ true: compact ? color.ink : color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
@@ -740,15 +746,26 @@ export function BouquetGrid({ children, columnsFor }: { children: ReactNode; col
  * A catalog picture: the stored photo or, until there is one, a bouquet's illustrated bouquet or a flower or supply
  * drawn loose by its kind (#120, D-06).
  */
-export function Photo({ uri, fallback, height, style }: {
-  uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>;
+/**
+ * The photo of a bouquet or supply. While the photo is being read (`pending`) the frame stays plain and, past
+ * SKELETON_DELAY_MS, shows the skeleton block instead of the fallback drawing, so the drawing never flashes before the
+ * real photo (P-14).
+ */
+export function Photo({ uri, fallback, height, style, pending = false }: {
+  uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>; pending?: boolean;
 }) {
+  const reduced = useReducedMotion();
+  const waited = useSkeletonDelay(!uri && pending);
+  const longWait = useSkeletonDelay(!uri && pending, SKELETON_PULSE_AFTER_MS);
+  const view = photoView({ uri, pending, waited });
   const art = 'material' in fallback
     ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
     : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />;
   return (
     <View style={[styles.photo, { height }, style]}>
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : art}
+      {view === 'foto' && uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+      {view === 'esqueleto' ? <SkeletonBlock reduced={reduced} pulse={longWait} style={StyleSheet.absoluteFill} /> : null}
+      {view === 'dibujo' ? art : null}
     </View>
   );
 }
@@ -776,7 +793,8 @@ const photoMenuEasing = Easing.bezier(...motion.pressCurve);
 export const PhotoPicker = forwardRef<View, {
   uri?: string | null; fallback: PhotoFallback; height: number; open: boolean; hasPhoto: boolean; rejected: boolean;
   disabled?: boolean; onOpen: () => void; onClose: () => void; onTake: () => void; onPick: () => void; onRemove: () => void;
-}>(function PhotoPicker({ uri, fallback, height, open, hasPhoto, rejected, disabled, onOpen, onClose, onTake, onPick, onRemove }, ref) {
+  pending?: boolean;
+}>(function PhotoPicker({ uri, fallback, height, open, hasPhoto, rejected, disabled, onOpen, onClose, onTake, onPick, onRemove, pending = false }, ref) {
   const reduced = useReducedMotion();
   const screen = useWindowDimensions();
   const camera = useRef<View>(null);
@@ -841,7 +859,7 @@ export const PhotoPicker = forwardRef<View, {
     <>
       <Tap ref={ref} instant disabled={disabled} expanded={open} accessibilityLabel={hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'}
         onPress={onOpen} style={[styles.photoTap, { height }]}>
-        <Photo uri={uri} fallback={fallback} height={height} />
+        <Photo uri={uri} fallback={fallback} height={height} pending={pending} />
         <View ref={camera} collapsable={false} pointerEvents="none" style={styles.photoCamera}>
           <Icon name="camera" size={22} />
         </View>
@@ -894,8 +912,8 @@ export const editableLine = {
 export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };
 
 /** A value edited in place, read as text: the house underline and the fine pencil at the end of its last line. */
-export function EditableUnderline({ children, style, accessibilityRole, onLayout }: {
-  children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header';
+export function EditableUnderline({ children, style, accessibilityRole, onLayout, maxFontSizeMultiplier }: {
+  children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header'; maxFontSizeMultiplier?: number;
   onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
 }) {
   // On the web a scalable line is written in rem; the pencil needs it in pixels.
@@ -905,7 +923,7 @@ export function EditableUnderline({ children, style, accessibilityRole, onLayout
   return (
     <View style={styles.editable}>
       <View style={styles.editableText}>
-        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} style={[style, native ? null : editableLine]}
+        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style, native ? null : editableLine]}
           onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}>{children}</Text>
         {lines.map((line, index) => (
           <View key={index} pointerEvents="none" style={[styles.editableNativeLine, { left: line.x, top: line.top, width: line.width }]} />
@@ -1186,6 +1204,12 @@ export const styles = StyleSheet.create({
   segmentTextOn: { color: color.paper },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
   // Approved Catálogo B footer size: 14/20, the same step as «Cargar desde Excel» just above (D-08).
+  toggleHeading: { minHeight: 68 },
+  // The largest text of a screen grows up to 130 %: at 320 px «cotizamos hoy?» does not fit in one line beyond that (P-07, M2).
+  displayTitle: { ...type.display, fontSize: cappedSize(type.display.fontSize, TITLE_MAX_SCALE), lineHeight: cappedSize(type.display.lineHeight, TITLE_MAX_SCALE) },
+  toggleTitle: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
+  toggleDatum: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
+  toggleBare: { minWidth: 56, justifyContent: 'flex-end' },
   toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
@@ -1248,3 +1272,9 @@ export const styles = StyleSheet.create({
   plainSearchFocused: { borderBottomWidth: 2, borderBottomColor: color.ink, paddingBottom: 0 },
   plainSearchInput: { minWidth: 0, fontSize: scalableSize(13.5) },
 });
+
+/**
+ * The 28 px title of a screen with its cap (#256, r2-1): every one grows to 1.3× and no further, so at 320 px no word is cut.
+ * On the phone the same cap goes on the Text as `maxFontSizeMultiplier={TITLE_MAX_SCALE}`.
+ */
+export const displayTitle = styles.displayTitle;

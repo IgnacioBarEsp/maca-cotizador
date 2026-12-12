@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 266,
+  "change": "close-thesis-without-timing",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 19 passed y 0 failed, con close-thesis-without-timing en modo estricto (11 dic 2026, rama nube/266-tesis-sin-cronometraje sobre 19cc08f).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Los capítulos I, IV, V y VI, la introducción, las conclusiones, las competencias, los anexos, los preliminares, 03-decisions.md, 11-acceptance-criteria.md, las guías 00, 02, 03 y 04, 04-history.md y E-062 existen y se actualizaron. node scripts/thesis/exportar.mjs sin portada generó dist/tesis.pdf de 165 páginas, ignorado por Git. node --test scripts/thesis/exportar.test.mjs: 9 pass y 1 fail; la falla, sobre rutas .exe de Windows, ocurre igual en 19cc08f en este entorno Linux.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 27 archivos Markdown cambiados o nuevos: 412 enlaces relativos y anclas, 0 rotos salvo el de tasks.md a E-062, que resuelve desde la carpeta de archivo (11 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md (2 saltos), que enlaza los capítulos y E-062. D-052 se llega desde 03-decisions.md y la guía 04.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Búsqueda del 11 de diciembre de 2026 en la tesis y el PDF exportado: ninguna «(por revisar)», ningún apellido, teléfono, correo ni dato de clientas; los nombres de pila de las floristas solo en los agradecimientos, como permite la spec modificada. Quedan 3 marcas «[pendiente: …]» intencionales, declaradas en tasks.md.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/266",
+      "justification": "Issue leído por la API REST el 11 dic 2026. npm run sdd:ready:propose -- --issue 266 dio FAIL en este entorno: no puede leer el issue por GraphQL y #266 no tiene bloque pre-propose. Registrado como límite en E-062.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-062-thesis-without-timing.md",
+      "justification": "Cuatro revisiones en contexto limpio: la adversarial (5 Majors), la de las correcciones (1 Major) y la del giro (3 Majors), todos corregidos, más la comprobación final. Quedan 0 Majors; el objetivo 8 quedó no cumplido (D-052).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/close-thesis-without-timing/proposal.md",
+      "justification": "Change de documentación: la tesis y los documentos de la residencia; no toca producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/close-thesis-without-timing/residency-state-review.json",
+      "justification": "Seis guías revisadas el 11 de diciembre de 2026; se actualizaron las guías 00, 02, 03 y 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/close-thesis-without-timing/brownfield-baseline.md",
+      "justification": "Tres derivas registradas: respuesta frente a medición, titular frente a florista y el minuto y medio que recordaba Ignacio frente a los 60 y 87 segundos del registro.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits del change; solo hay documentación.",
+    "status": "verified",
+    "evidence": "Revertir el commit restaura la tesis, las decisiones, los criterios, las guías, la historia y el índice de evidencias; la portada y el PDF privados no están en Git.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-062-thesis-without-timing.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

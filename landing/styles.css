@@ -698,8 +698,55 @@ html[data-intro] body.has-wa-cta-visible .wa-fab {
   gap: 12px;
 }
 
-.bouquet-grid:empty {
+.bouquet-grid:empty,
+.bouquet-grid[aria-busy="true"] {
   min-height: 1100px;
+}
+
+/* L-03 B · esqueleto del catálogo. Mismas tarjetas, sin foto ni texto; entra solo si la espera pasa de 300 ms para no
+   destellar cuando ramos.json llega al instante, y sin pulso con movimiento reducido. */
+.bouquet-skeleton { display: contents; }
+
+.bouquet-card.is-skeleton {
+  cursor: default;
+  pointer-events: none;
+  animation: sk-aparece 200ms ease-out 300ms both;
+}
+
+.bouquet-card.is-skeleton .bouquet-frame::after { display: none; }
+
+.bouquet-card.is-skeleton .sk {
+  display: block;
+  background-color: var(--cielo-card-ink, var(--color-ink, #2E4A63));
+  opacity: 0.1;
+  border-radius: 6px;
+  animation: sk-pulso-catalogo 1400ms ease-in-out 500ms infinite alternate;
+}
+
+.bouquet-card.is-skeleton .sk-foto {
+  width: 72%;
+  height: 82%;
+  margin: auto auto 0;
+  border-radius: 40% 40% 12px 12px;
+}
+
+.bouquet-card.is-skeleton .sk-linea { height: 14px; }
+.bouquet-card.is-skeleton .sk-w70 { width: 70%; height: 18px; }
+.bouquet-card.is-skeleton .sk-w45 { width: 45%; }
+
+@keyframes sk-aparece {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sk-pulso-catalogo {
+  from { opacity: 0.08; }
+  to { opacity: 0.16; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bouquet-card.is-skeleton { animation: sk-aparece 1ms linear 300ms both; }
+  .bouquet-card.is-skeleton .sk { animation: none; opacity: 0.12; }
 }
 
 .bouquet-card {

@@ -63,9 +63,9 @@
   <link rel="preload" as="font" type="font/woff2" href="assets/fuentes/tipografia-web/DdT878IGsGw1aF1JU10PUbTvNNaDMfq41-JJHRO0.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fuentes/tipografia-web/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yygg_vb.woff2" crossorigin>
   <link rel="stylesheet" href="fuentes.css" media="print" id="fuentes-diferidas">
-  <noscript><link rel="stylesheet" href="fuentes.css"><style>.landing-view[hidden] { display: block !important; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261211l02">
-  <link rel="stylesheet" href="landings.css?v=20261211l02">
+  <noscript><link rel="stylesheet" href="fuentes.css"><style>.landing-view[hidden] { display: block !important; } .bouquet-skeleton { display: none !important; } .bouquet-grid { min-height: 0 !important; }</style></noscript>
+  <link rel="stylesheet" href="styles.css?v=20261211l03">
+  <link rel="stylesheet" href="landings.css?v=20261211l03">
   <link rel="stylesheet" href="audio-controls.css?v=20261208b">
   <link rel="stylesheet" href="luz-de-tarde.css?v=20261210vt2">
   <link rel="stylesheet" href="luz-cielo.css?v=20261209a">
@@ -458,7 +458,18 @@
 
           <p id="catalog-status" class="sr-only" aria-live="polite">Mostrando 20 ramos.</p>
 
-          <div id="bouquet-grid" class="bouquet-grid"></div>
+          <!-- L-03 B: esqueleto del catálogo mientras llega ramos.json; app.js lo reemplaza por las tarjetas. Aparece solo si
+               la espera pasa de 300 ms. -->
+          <div id="bouquet-grid" class="bouquet-grid" aria-busy="true">
+            <div class="bouquet-skeleton" aria-hidden="true">
+              <div class="bouquet-card is-skeleton"><div class="bouquet-frame"><span class="sk sk-foto"></span></div><div class="bouquet-body"><span class="sk sk-linea sk-w70"></span><span class="sk sk-linea sk-w45"></span></div></div>
+              <div class="bouquet-card is-skeleton"><div class="bouquet-frame"><span class="sk sk-foto"></span></div><div class="bouquet-body"><span class="sk sk-linea sk-w70"></span><span class="sk sk-linea sk-w45"></span></div></div>
+              <div class="bouquet-card is-skeleton"><div class="bouquet-frame"><span class="sk sk-foto"></span></div><div class="bouquet-body"><span class="sk sk-linea sk-w70"></span><span class="sk sk-linea sk-w45"></span></div></div>
+              <div class="bouquet-card is-skeleton"><div class="bouquet-frame"><span class="sk sk-foto"></span></div><div class="bouquet-body"><span class="sk sk-linea sk-w70"></span><span class="sk sk-linea sk-w45"></span></div></div>
+              <div class="bouquet-card is-skeleton"><div class="bouquet-frame"><span class="sk sk-foto"></span></div><div class="bouquet-body"><span class="sk sk-linea sk-w70"></span><span class="sk sk-linea sk-w45"></span></div></div>
+              <div class="bouquet-card is-skeleton"><div class="bouquet-frame"><span class="sk sk-foto"></span></div><div class="bouquet-body"><span class="sk sk-linea sk-w70"></span><span class="sk sk-linea sk-w45"></span></div></div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -798,8 +809,8 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=20261211l02" defer></script>
-  <script src="landings.js?v=20261211l02" defer></script>
+  <script src="app.js?v=20261211l03" defer></script>
+  <script src="landings.js?v=20261211l03" defer></script>
   <script src="luz-de-tarde.js?v=20261210l01p" defer></script>
   <script src="luz-cielo.js?v=20261210l01p" defer></script>
   <script src="luz-interacciones.js?v=20261210l01p" defer></script>
