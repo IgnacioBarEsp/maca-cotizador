@@ -68,7 +68,7 @@ THESISFRONTSTART
 AGRADECIMIENTOS
 :::
 
-Agradezco a Daniela y a Stephanie, floristas de MACA D’tallitos, por mostrarme su forma de trabajar, por responder mis preguntas con paciencia y por revisar las propuestas y demostraciones del sistema. Este proyecto se construyó a partir de su proceso y de su tiempo.
+Agradezco a Mayra y a Stephanie, floristas de MACA D’tallitos, por mostrarme su forma de trabajar, por responder mis preguntas con paciencia y por revisar las propuestas y demostraciones del sistema. Este proyecto se construyó a partir de su proceso y de su tiempo.
 
 Agradezco a mi asesor interno, {{asesorInterno}}, por su guía y sus revisiones durante la residencia.
 

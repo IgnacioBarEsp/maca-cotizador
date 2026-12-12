@@ -13,6 +13,7 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] Capítulo V al corte del 11 de diciembre. Evidencia: diff.
 - [x] Capítulo VI: Tabla 6.1, abuso del servicio, QA web, accesibilidad y Tabla 6.5. Evidencia: diff.
 - [x] Conclusiones, Tabla E.1, introducción y resumen de 247 palabras. Evidencia: diff.
+- [x] Agradecimientos con «Mayra», como respondió Ignacio el 11 de diciembre. Evidencia: `scripts/thesis/preliminares.md`.
 - [x] Índice de la tesis, historia y guía 04. Evidencia: diff y `residency-state-review.json`.
 
 ## Calidad y cierre

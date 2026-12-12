@@ -10,5 +10,5 @@ Estado en la rama principal, versión 1bd5eb6, el 11 de diciembre de 2026 (hora 
 ## Derivas registradas
 
 - El conteo de pruebas cambia por pruebas nuevas de los cambios integrados el 10 y 11 de diciembre, no por pruebas retiradas.
-- El issue #70 nombra a dos floristas de una forma y los agradecimientos de la tesis de otra; no se corrige aquí, se deja para la lectura de Ignacio.
+- El issue #70 nombraba a una florista «Mayra» y los agradecimientos «Daniela» (su segundo nombre, como pidió Ignacio en #266). El 11 de diciembre, hora de México, Ignacio respondió que el correcto es «Mayra»; los agradecimientos ya lo usan.
 - La protección del servicio (E-054) se integró la noche del 10 de diciembre, hora de México, después de la versión a68ae5a; el primer borrador de este change la fechó el 11 y la revisión adversarial lo corrigió.
