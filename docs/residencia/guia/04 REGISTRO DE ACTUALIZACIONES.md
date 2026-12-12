@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 12 de diciembre de 2026: la tesis al corte del 11 de diciembre
+
+- **Corte del 11 de diciembre (#71).** La [tesis](../tesis/README.md) describe el sistema en la versión 1bd5eb6 de la rama principal: suma los rediseños de Cotizar y Enviar, las confirmaciones con «Deshacer», el teléfono de quien recibe, la protección del servicio y la app web más ligera; el capítulo VI cuenta 1125 pruebas. Siguen las cuatro marcas «[pendiente: …]». Borrador en una rama de trabajo, sin integrar.
+
 ## 11 de diciembre de 2026: siluetas mientras carga
 
 - **Siluetas de carga (#269).** En Redes y en las fotos de la app se ve la forma de lo que viene, y nada brinca al llegar. Cada tarjeta de Redes tiene una sola salida a la publicación. La evidencia está en [E-068](../evidence/E-068-skeleton-loading-l03-p14.md).

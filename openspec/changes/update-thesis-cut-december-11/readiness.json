@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 71,
+  "change": "update-thesis-cut-december-11",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 21 passed y 0 failed, con update-thesis-cut-december-11 en modo estricto (12 dic 2026, rama nube/tesis-corte-12dic sobre 1bd5eb6).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Los capítulos V y VI, las conclusiones, los anexos, la introducción, los preliminares, tesis/README.md, 04-history.md, la guía 04 y ux/10-flujos.md existen y se actualizaron. node scripts/thesis/exportar.mjs sin portada generó dist/tesis.pdf, ignorado por Git. node --test scripts/thesis/exportar.test.mjs: 9 pass y 1 fail; la falla, sobre rutas .exe de Windows, ocurre igual en 1bd5eb6 en este entorno Linux.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los archivos Markdown cambiados o nuevos: 0 enlaces relativos rotos (12 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md (2 saltos), que nombra el corte del 11 de diciembre.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Búsqueda del 12 de diciembre de 2026 en la tesis y el PDF exportado: ninguna «(por revisar)», ningún correo ni teléfono; personas de MACA por su rol. Quedan 4 marcas «[pendiente: …]» intencionales.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/71",
+      "justification": "npm run sdd:ready:propose no corre en la nube (GraphQL bloqueado); queda para el Orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/update-thesis-cut-december-11/adversarial-review.md",
+      "justification": "Una revisión en contexto limpio: 1 Blocker, 3 Majors y 11 Minors, todos corregidos.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/update-thesis-cut-december-11/proposal.md",
+      "justification": "Change de documentación; no toca producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/update-thesis-cut-december-11/residency-state-review.json",
+      "justification": "Seis guías revisadas el 12 de diciembre de 2026; se actualizó la guía 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/update-thesis-cut-december-11/brownfield-baseline.md",
+      "justification": "Derivas registradas: conteo de pruebas, nombres en #70 y la fecha de E-054.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits del change; solo hay documentación.",
+    "status": "verified",
+    "evidence": "Revertir el commit restaura la tesis, la historia, la guía 04 y el mapa de flujos; el PDF no está en Git.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/update-thesis-cut-december-11/adversarial-review.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
