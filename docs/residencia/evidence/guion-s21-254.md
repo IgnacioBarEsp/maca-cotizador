@@ -1,12 +1,12 @@
-# Guion de 30 minutos en el Galaxy S21 (#254)
+# Guion de unos 35 minutos en el Galaxy S21 (#254)
 
-Para Ignacio. Sale del issue #254 (P-01 a P-05), de su comentario sobre P-06 (#253) y de dos revisiones de esta noche (#255 bloqueo y #253 envío). Leído sobre `main` en 715a1b0 y la rama `sdd/issue-253-quote-flow`. P-07 (#256) no está en el #254, así que no entra.
+Para Ignacio. Sale del issue #254 (P-01 a P-05), de su comentario sobre P-06 (#253) y de dos revisiones de esta noche (#255 bloqueo y #253 envío). Leído sobre `main` en 715a1b0 y la rama `sdd/issue-253-quote-flow`. Los pasos 11 (teléfono de quien recibe y costo de envío, #260) y 12 (P-07, #256) se leyeron sobre `main` en 1bd5eb6.
 
 Cada paso dice qué hacer, qué debes ver y qué anotar. Anota **PASS**, **FAIL** o **SKIP** (SKIP no cuenta como PASS). Si algo falla, toma una captura y escribe en una línea qué viste. Las capturas se quedan en tu teléfono o en tu PC, nunca en el repositorio.
 
 Lo marcado como **Extra** viene de las revisiones y no es parte del #254. Hazlo solo si te sobra tiempo.
 
-## Antes de empezar (no cuenta en los 30 minutos)
+## Antes de empezar (no cuenta en el tiempo)
 
 1. Instala el APK de prueba (app de QA, por ejemplo `com.residencia.maca.…qa`). Anota de qué commit o rama salió. Si no trae P-06, el paso 8 queda en SKIP.
    - Desde la rama `nube/65-paquete-qa`, el APK de prueba es `com.residencia.maca.qa` y aparece como «MACA pruebas», con un ícono oscuro y la banda PRUEBAS. El APK de QA que ya está instalado (`com.residencia.maca`) **no se actualiza solo**: la app nueva aparece aparte, empieza vacía y hay que entrar con la cuenta de QA. Recorre el guion en «MACA pruebas», no en el ícono de antes.
@@ -26,7 +26,7 @@ Lo marcado como **Extra** viene de las revisiones y no es parte del #254. Hazlo 
 - **Anota:** PASS/FAIL. Si la hoja queda tapada, captura.
 - Toca «Guardar clienta».
 
-### 2. Escribir y Llamar (P-05) · 2 min
+### 2. Escribir y Llamar (P-05) · 1.5 min
 - **Haz:** en la ficha de Ana Prueba, toca «Escribir». Regresa a MACA. Toca «Llamar». Regresa.
 - **Debes ver:** «Escribir» abre WhatsApp con ese número y no manda nada. «Llamar» abre el marcador con el número y no marca. Si WhatsApp dice que el número no tiene cuenta, cuenta como PASS.
 - **Anota:** PASS/FAIL de cada uno. No toques enviar ni llamar.
@@ -45,7 +45,7 @@ Lo marcado como **Extra** viene de las revisiones y no es parte del #254. Hazlo 
 - **Anota:** PASS/FAIL.
 
 ### 5. Apartar y Venta en tienda con una mano (P-02) · 3 min
-- **Haz:** con el teléfono en una sola mano: convierte la cotización en pedido, «Apartar el pedido» con fecha de entrega y anticipo de $100. Luego Pedidos → «Venta en tienda» con $200.
+- **Haz:** con el teléfono en una sola mano: convierte la cotización en pedido, «Apartar el pedido» con fecha de entrega y anticipo de $100. En «Entrega» elige envío y llena «Teléfono de quien recibe» con 55 0000 0000 y «Costo del envío» con 50 (el paso 11 usa este pedido). Luego Pedidos → «Venta en tienda» con $200.
 - **Debes ver:** con el teclado abierto alcanzas con el pulgar el campo de fecha o importe y el botón para guardar, sin cerrar el teclado.
 - **Anota:** PASS/FAIL de cada uno y qué botón no alcanzaste.
 
@@ -59,7 +59,7 @@ Lo marcado como **Extra** viene de las revisiones y no es parte del #254. Hazlo 
 - **Debes ver:** se abre el selector de archivos del teléfono. Al cancelar vuelves al catálogo sin error. Con el CSV, aparecen las flores inventadas.
 - **Anota:** PASS/FAIL de cancelar y de cargar.
 
-### 8. Envío de la cotización (P-06, comentario del #254) · 5 min
+### 8. Envío de la cotización (P-06, comentario del #254) · 4 min
 Solo si el APK trae P-06; si no, SKIP.
 - **Haz A:** cotización de Ana Prueba → «Enviar» → WhatsApp → chat contigo mismo → manda → regresa a MACA.
 - **Debes ver A:** «Por responder», «desde hoy», nunca «No se envió». La imagen y su texto llegan completos al chat. El sonido y la vibración llegan cuando ya regresaste, no con la hoja abierta.
@@ -79,6 +79,16 @@ Solo si el APK trae P-06; si no, SKIP.
 - **Debes ver:** cada control dice nombre, papel (botón, campo) y estado. El orden de lectura sigue la pantalla de arriba abajo. Al abrir la entrega o fallar algo, lo anuncia. En P-06 dice «Quedó por responder.» y lee «No la mandé» después de «Ya aceptó».
 - **Anota:** PASS/FAIL y el control que lea mal o se salte. Apaga TalkBack.
 
+### 11. Teléfono de quien recibe y costo de envío (#260) · 1.5 min
+- **Haz:** Pedidos → abre el pedido del paso 5 → abre «Datos del envío». Toca «Llamar» y regresa; toca «Escribir» y regresa.
+- **Debes ver:** el teléfono 55 0000 0000 con «Llamar» y «Escribir» debajo, y la línea «Costo de envío · $50.00». «Llamar» abre el marcador sin marcar y «Escribir» abre WhatsApp sin mandar nada. No hay etiquetas vacías ni huecos.
+- **Anota:** PASS/FAIL del teléfono, de cada botón y del costo.
+
+### 12. Fechas especiales con Deshacer (P-07) · 2 min
+- **Haz:** Ajustes → baja hasta «Fechas especiales» (enciéndela si está apagada) → «Agregar fecha» → Nombre «Prueba MACA», Día «15 de mayo» → «Guardar fecha». Apaga su interruptor y vuelve a encenderlo. Abre la fecha → «Quitar fecha» → toca «Deshacer».
+- **Debes ver:** al apagarla, la fecha sigue en la lista. Al quitarla, «Deshacer» aparece en su lugar y al tocarlo la fecha regresa con su día. En esta pantalla y en la de bloqueo del paso 3, la hora y los íconos de la barra de estado se leen oscuros sobre el fondo crema.
+- **Anota:** PASS/FAIL de apagar, de Deshacer y de la barra de estado. Si sale una línea diciendo que el teléfono bloquea los avisos de MACA, anótala.
+
 ## Extras si sobra tiempo
 
 - **E1. Hoja de compartir sobre el bloqueo (#255) · 6 min:** abre «Enviar» o «Compartir», deja la hoja del sistema abierta, inicio, espera más de 5 minutos, vuelve y cancela la huella. Anota si la hoja de compartir sigue encima del bloqueo mostrando la vista previa y si deja mandar.
@@ -86,7 +96,7 @@ Solo si el APK trae P-06; si no, SKIP.
 - **E3. MACA cerrada con la hoja abierta (P-06) · 2 min:** «Enviar», con la hoja a la vista ve a Ajustes › Aplicaciones › MACA QA › Forzar detención. Abre MACA. Debes ver «Por responder» con la fecha del toque y «No la mandé» abajo.
 - **E4. Instagram o Messenger (revisión #253) · 1 min:** comparte una cotización a una de esas apps sin mandar. Anota si llega el texto o solo la imagen.
 
-## Lo que no cabe en estos 30 minutos
+## Lo que no cabe en estos 35 minutos
 
 - Teclado en Android 15 en emulador (no es el S21).
 - P-06: «Con imagen, otra app» (Gmail o Drive y el portapapeles), «Sin imagen» (solo sale si falla la imagen), «Reinicio» y «Corregir y reenviar» en dos teléfonos.
@@ -114,6 +124,8 @@ Solo si el APK trae P-06; si no, SKIP.
 | 8C Comprobante | | | |
 | 9 Texto al 200 % | | | |
 | 10 TalkBack | | | |
+| 11 Datos del envío: teléfono, Llamar, Escribir y costo | | | |
+| 12 Fechas especiales: apagar, Deshacer y barra de estado | | | |
 | E1 a E4 | | | |
 
 Versión de Android: ______ · APK de: ______ · Fecha: ______
