@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { AppState, Platform } from 'react-native';
 import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
-import { readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
+import { hasDeliveryRetries, readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
@@ -477,7 +477,9 @@ export function useSession() {
         if (sessionRef.current !== current) return;
         // P-11 (#95): a delivery write the other phone overtook is applied again on the list that won and sent once
         // more, without asking. Only the same datum changed to another value, or a removed row, becomes a question.
-        if (result.conflicts > 0) {
+        // A pass that stopped early (the list moved under the lock, the engine retired) is tried again on the next sync,
+        // even one that brings no new conflict (fourth re-review of #95, Q1).
+        if (result.conflicts > 0 || await hasDeliveryRetries(current.store).catch(() => false)) {
           const rebase = await rebaseDeliveryConflicts(current, localDate(new Date())).catch(() => ({ rebased: 0, questions: 0 }));
           if (sessionRef.current !== current) return;
           if (rebase.rebased > 0) result = await current.engine.sync();
