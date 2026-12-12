@@ -164,6 +164,13 @@ const SETTING_PLACES: Record<string, string> = {
   shifts: 'Días y horas de envío', noDeliveryDates: 'Días y horas de envío', zones: 'Zonas de envío',
 };
 const RULES_PLACE = 'Reglas de tus cotizaciones';
+/**
+ * The way to a screen that does not open from Ajustes itself (re-revisión 4, nit 5): «Días y horas de envío» and «Zonas
+ * de envío» open from «Reglas de tus cotizaciones». Prices and the quote rules are rows of Ajustes, named as they are.
+ */
+function placePath(place: string): string {
+  return place === SETTING_PLACES.shifts || place === SETTING_PLACES.zones ? `Ajustes › ${RULES_PLACE} › ${place}` : place;
+}
 function settingPlace(changes: readonly [string, string[]][]): string {
   const places = new Set(changes.map(([key]) => SETTING_PLACES[key] ?? 'Ajustes'));
   // Nothing she types changed: the row names no screen of its own (re-revisión 3, nit of the setting with no lines).
@@ -389,7 +396,7 @@ export function recoveredSection(
       }
       if (inAccount) {
         const datum = detail.length > 0
-          ? `Tu cuenta tiene otra versión, en ${place ?? PLACES[entity]}: compárala y corrige lo que falte.`
+          ? `Tu cuenta tiene otra versión, en ${placePath(place ?? PLACES[entity])}: compárala y corrige lo que falte.`
           : 'Tu cuenta tiene otra versión; lo que cambió no se escribe en la app, así que no hay nada que corregir.';
         return { ...base, action: `Quitar la copia de ${about}`, datum,
           text: `La copia de ${about} se borra al salir de aquí.`, spoken: `conservar la copia de ${about}` };

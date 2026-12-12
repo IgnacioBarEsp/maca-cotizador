@@ -410,7 +410,7 @@ describe('re-revisión 3 nube de #95: lo perdido de Días y horas de envío y de
     const row = await lostDelivery({ zones: zone });
     expect(shown(row.detail)).toBe('Zona «Zona Poniente ficticia»: $55');
     expect(row).toMatchObject({ label: 'Zonas de envío', action: 'Quitar la copia de este ajuste',
-      datum: 'Tu cuenta tiene otra versión, en Zonas de envío: compárala y corrige lo que falte.' });
+      datum: 'Tu cuenta tiene otra versión, en Ajustes › Reglas de tus cotizaciones › Zonas de envío: compárala y corrige lo que falte.' });
   });
 
   it('un turno se nombra con sus horas y sus días, y un día sin envío con su fecha: la fila manda a Días y horas de envío', async () => {
@@ -419,7 +419,7 @@ describe('re-revisión 3 nube de #95: lo perdido de Días y horas de envío y de
       'Turno «Mañana»: 10:00 a. m. a 2:00 p. m., sale de lunes a viernes',
       'Turno «Tarde»: 4:00 a 7:00 p. m., apagado: no se ofrece ningún día',
     ].join('\n'));
-    expect(hours).toMatchObject({ label: 'Días y horas de envío', datum: 'Tu cuenta tiene otra versión, en Días y horas de envío: compárala y corrige lo que falte.' });
+    expect(hours).toMatchObject({ label: 'Días y horas de envío', datum: 'Tu cuenta tiene otra versión, en Ajustes › Reglas de tus cotizaciones › Días y horas de envío: compárala y corrige lo que falte.' });
     const dates = await lostDelivery({ noDeliveryDates: JSON.stringify(['2026-12-31', '2026-12-24', '2027-01-01']) });
     expect(shown(dates.detail)).toBe('Días sin envío: 24 de diciembre, 31 de diciembre, 1 de enero de 2027');
     expect(dates.label).toBe('Días y horas de envío');
