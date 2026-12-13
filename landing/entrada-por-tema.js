@@ -1,4 +1,4 @@
-// Entrada por tema (L-04, 13 dic 2026). Ignacio: «me gusta como en la vista móvil lo primero que ves al entrar a la
+// Entrada por tema (L-06, 13 dic 2026). Ignacio: «me gusta como en la vista móvil lo primero que ves al entrar a la
 // landing en la tarde es el efecto de ramas que crecen sobre el arco, hacer variación especial en todos los modos para
 // que los clientes tengan un momento especial la primera vez que entren dependiendo del modo».
 // - Atardecer: ya lo tiene (ramas-tarde.js, la rama abraza el arco). No se toca.

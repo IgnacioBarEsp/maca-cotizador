@@ -92,7 +92,7 @@ Lo que eligió Ignacio el 8 de diciembre de 2026 (#195, grupo 9) vive en tres ar
   mecen con el viento al hacer scroll y, al dejar Atardecer, las hojas caen. En el celular, arriba, la rama abraza el
   arco de la portada y, cuando el arco ya no se ve, crecen las ramas de las orillas. Lo genera el mismo generador de la
   tanda 2 y usa GSAP 3.15.1 de [`vendor/gsap/`](vendor/gsap/LICENCIA.md), con licencia estándar «no charge».
-- [`entrada-por-tema.js`](entrada-por-tema.js) (L-04) da una entrada la primera vez en cada luz, sobre el arco de la
+- [`entrada-por-tema.js`](entrada-por-tema.js) (L-06) da una entrada la primera vez en cada luz, sobre el arco de la
   portada: Día «destello» y Noche «constelación». Atardecer conserva sus ramas. En Madrugada el «Shhh…» sale en cada
   carga. Se guarda por luz en `maca_landing_entrada_v1`. `?entrada=otra-vez` la repite, `?entrada=no` la apaga, y
   `data-entrada-dia` / `data-entrada-noche` en `<html>` eligen otra variante (`amanecer`, `fugaz`).
