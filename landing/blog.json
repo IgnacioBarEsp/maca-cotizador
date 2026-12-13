@@ -1,0 +1,95 @@
+{
+  "como_se_usa": [
+    "Cada entrada es un bloque { } dentro de \"entradas\". Cópienlo, cambien el texto y guarden. No hace falta cambiar nada más: blog.json se lee sin caché.",
+    "tipo: \"aviso\" (algo que deben saber), \"promo\" (promoción; lleva \"hasta\" obligatorio), \"cartel\" (una imagen; lleva \"imagen\" y \"alt\") o \"destacada\" (una publicación de Instagram, Facebook o TikTok; lleva \"url\").",
+    "id: único, en minúsculas y con guiones, por ejemplo \"cierre-navidad\". titulo: hasta 90 letras. texto: hasta 400 letras.",
+    "fecha: el día de la publicación, AAAA-MM-DD. desde: no se ve antes de ese día. hasta: deja de verse después de ese día (se quita sola).",
+    "fijado: true lo pone hasta arriba con la marca «Importante». Úsenlo poco.",
+    "imagen: una foto suya guardada en landing/assets/fotos/maca-ig/blog/ (por ejemplo \"assets/fotos/maca-ig/blog/cartel-navidad.webp\") y alt: qué se ve en la foto, para quien no la ve. Esas fotos no se suben a GitHub.",
+    "Si cambian una foto, guárdenla con otro nombre (por ejemplo cartel-navidad-2.webp): la página guarda las fotos en caché hasta un año.",
+    "enlace (opcional en aviso y cartel): { \"url\": \"https://...\", \"texto\": \"Ver más\" }. Las promociones ya traen «Pedir por WhatsApp».",
+    "ejemplo: true solo se ve con ?vista-blog=ejemplos en la dirección; nadie más lo ve. Bórrenlos cuando ya tengan los suyos.",
+    "Para revisar otra fecha sin esperar: ?vista-blog-hoy=2026-12-24 en la dirección."
+  ],
+  "entradas": [
+    {
+      "id": "ejemplo-aviso-horario",
+      "tipo": "aviso",
+      "ejemplo": true,
+      "fijado": true,
+      "titulo": "Ejemplo de aviso: horario especial",
+      "texto": "Aquí va un aviso corto, por ejemplo un cambio de horario o un día que no abren. Este texto es de muestra, no es de MACA.",
+      "fecha": "2026-12-13",
+      "hasta": "2026-12-31"
+    },
+    {
+      "id": "ejemplo-promo",
+      "tipo": "promo",
+      "ejemplo": true,
+      "titulo": "Ejemplo de promoción",
+      "texto": "Aquí va qué incluye la promoción y para quién es. Texto de muestra, sin precio inventado.",
+      "fecha": "2026-12-13",
+      "desde": "2026-12-13",
+      "hasta": "2026-12-24"
+    },
+    {
+      "id": "ejemplo-cartel",
+      "tipo": "cartel",
+      "ejemplo": true,
+      "titulo": "Ejemplo de cartel",
+      "texto": "Un cartel es una imagen: el diseño que ya publicaron en sus redes o pegaron en la tienda.",
+      "fecha": "2026-12-12",
+      "hasta": "2026-12-31",
+      "imagen": "assets/blog-ejemplos/cartel-ejemplo.svg",
+      "alt": "Cartel de muestra con un ramo dibujado y la palabra «Ejemplo»."
+    },
+    {
+      "id": "ig-dia-hombre",
+      "tipo": "destacada",
+      "titulo": "Ramo Día del Hombre y caja de regalo",
+      "texto": "Rosas rojas, crisantemos y eucalipto en papel azul rey acompañados de caja de regalo.",
+      "fecha": "2026-11-19",
+      "url": "https://www.instagram.com/p/Df8n7FHmehS/"
+    },
+    {
+      "id": "fb-hortensias-azules",
+      "tipo": "destacada",
+      "titulo": "Ramo de hortensias azules y rosas blancas",
+      "texto": "Combinación de hortensias azules, rosas blancas y claveles durazno en papel kraft y blanco.",
+      "fecha": "2026-11-16",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=pfbid02oY2H7etpKVyJdQzksYQjjLjoWcNcKZGdu1Hms8Uh4mm9Nem16T8gQJPmLsGdfPS4l&id=61556287291037"
+    },
+    {
+      "id": "ig-ramo-carla",
+      "tipo": "destacada",
+      "titulo": "Versión especial del ramo Carla",
+      "texto": "Gerberas, rosas y claveles en papel salvia y crema con listón personalizado de cumpleaños.",
+      "fecha": "2026-11-07",
+      "url": "https://www.instagram.com/p/DfdOkveGVAp/"
+    },
+    {
+      "id": "fb-lilis-delirio",
+      "tipo": "destacada",
+      "titulo": "Lirios para mi delirio",
+      "texto": "Lirios blancos y rosados con claveles en papel rosa pastel y beige con listón dorado de Feliz cumpleaños.",
+      "fecha": "2026-11-06",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=pfbid036EAqgJctK9ngJHuvnirrabEixim1V7yzes9hCgzK7eRzz84qrh2GU6T5RVA63wK4l&id=61556287291037"
+    },
+    {
+      "id": "ig-reel-equipo",
+      "tipo": "destacada",
+      "titulo": "Detrás de cámaras con el equipo de MACA",
+      "texto": "Un momento de humor del equipo entre pedidos y jornadas en la florería.",
+      "fecha": "2026-11-02",
+      "url": "https://www.instagram.com/reel/DfQ6_WQudjs/"
+    },
+    {
+      "id": "ig-semana-lilis",
+      "tipo": "destacada",
+      "titulo": "Semana de lilis blancas y eucalipto",
+      "texto": "Lilis frescas con eucalipto en papel rosa rubor hechas bajo pedido.",
+      "fecha": "2026-10-31",
+      "url": "https://www.instagram.com/p/DfK-cY9GaJW/"
+    }
+  ]
+}

@@ -70,6 +70,7 @@
   <link rel="stylesheet" href="luz-de-tarde.css?v=20261210vt2">
   <link rel="stylesheet" href="luz-cielo.css?v=20261209a">
   <link rel="stylesheet" href="tanda-2.css?v=20261210p10">
+  <link rel="stylesheet" href="blog.css?v=20261213blog">
   <script>
     (() => {
       // Fuentes sin bloquear el primer pintado: antes era onload="this.media='all'", ahora aquí para que la CSP no
@@ -238,7 +239,7 @@
         <button type="button" class="view-nav-pill is-active" data-switch-view="home" aria-current="page">Ramos</button>
         <button type="button" class="view-nav-pill" data-switch-view="como-pedir">Cómo pedir</button>
         <button type="button" class="view-nav-pill" data-switch-view="resenas">Reseñas</button>
-        <button type="button" class="view-nav-pill" data-switch-view="redes">Redes</button>
+        <button type="button" class="view-nav-pill" data-switch-view="redes">Blog</button>
         <button type="button" class="view-nav-pill" data-switch-view="nosotras">Nosotras</button>
       </nav>
 
@@ -571,7 +572,7 @@
               <span aria-hidden="true"><svg class="flecha flecha-derecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span>
             </button>
             <button type="button" class="portal-pill" data-switch-view="redes">
-              <span>Día a día en Instagram</span>
+              <span>Avisos y promociones</span>
               <span aria-hidden="true"><svg class="flecha flecha-derecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span>
             </button>
           </div>
@@ -663,7 +664,7 @@
     <button type="button" class="dock-btn is-active" data-switch-view="home" aria-current="page">Ramos</button>
     <button type="button" class="dock-btn" data-switch-view="como-pedir">Cómo pedir</button>
     <button type="button" class="dock-btn" data-switch-view="resenas">Reseñas</button>
-    <button type="button" class="dock-btn" data-switch-view="redes">Redes</button>
+    <button type="button" class="dock-btn" data-switch-view="redes">Blog</button>
     <button type="button" class="dock-btn" data-switch-view="nosotras">Nosotras</button>
   </nav>
 
@@ -702,7 +703,7 @@
         <button type="button" class="footer-view-link" data-switch-view="como-pedir">Cómo pedir</button>
         <button type="button" class="footer-view-link" data-switch-view="como-pedir" data-focus-target="#politicas-oficiales">Políticas</button>
         <button type="button" class="footer-view-link" data-switch-view="resenas">Reseñas</button>
-        <button type="button" class="footer-view-link" data-switch-view="redes">Redes</button>
+        <button type="button" class="footer-view-link" data-switch-view="redes">Blog</button>
         <button type="button" class="footer-view-link" data-switch-view="nosotras">Nosotras</button>
       </nav>
     </div>
@@ -810,7 +811,9 @@
   </dialog>
 
   <script src="app.js?v=20261211l03" defer></script>
-  <script src="landings.js?v=20261211l03" defer></script>
+  <!-- L-06 (nube, 13 dic): Blog en lugar del feed de Redes; quitar esta línea devuelve Redes. -->
+  <script src="blog.js?v=20261213blog" defer></script>
+  <script src="landings.js?v=20261213blog" defer></script>
   <script src="luz-de-tarde.js?v=20261210l01p" defer></script>
   <script src="luz-cielo.js?v=20261210l01p" defer></script>
   <script src="luz-interacciones.js?v=20261210l01p" defer></script>

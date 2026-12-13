@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000" role="img" aria-label="Cartel de ejemplo">
+  <rect width="800" height="1000" fill="#F5F1EA"/>
+  <rect x="40" y="40" width="720" height="920" fill="none" stroke="#C9A227" stroke-width="4" stroke-dasharray="14 12"/>
+  <g fill="none" stroke="#2E4A63" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 760 L330 470 M400 760 L400 440 M400 760 L470 470"/>
+    <circle cx="330" cy="430" r="52"/><circle cx="400" cy="395" r="58"/><circle cx="470" cy="430" r="52"/>
+    <path d="M300 640 L400 760 L500 640 Z" fill="#EFE5D8"/>
+  </g>
+  <text x="400" y="220" text-anchor="middle" font-family="Georgia, serif" font-size="88" fill="#2E4A63">Ejemplo</text>
+  <text x="400" y="290" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" fill="#755B00">Aquí va el cartel de MACA</text>
+</svg>

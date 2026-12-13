@@ -51,13 +51,14 @@
       chroma: "blush",
       pageTitle: "Reseñas de clientes — MACA D'tallitos florales"
     },
+    // Blog (L-06, nube 13 dic): la vista conserva su nombre interno «redes»; su dirección es #blog y #redes sigue abriéndola.
     redes: {
-      hash: "#redes",
-      eyebrow: "Instagram y Facebook",
-      title: "Nuestro día a día",
+      hash: "#blog",
+      eyebrow: "Avisos y novedades",
+      title: "Blog",
       story: "hero",
       chroma: "midnight",
-      pageTitle: "Redes y publicaciones recientes — MACA D'tallitos florales"
+      pageTitle: "Blog: avisos y promociones — MACA D'tallitos florales"
     },
     nosotras: {
       hash: "#nosotras",
@@ -1474,8 +1475,8 @@
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="redes">
             <span>
-              <span class="chapter-next-kicker is-handle">@maca_dtallitos</span>
-              <span class="chapter-next-title">Ver día a día en Redes</span>
+              <span class="chapter-next-kicker">Avisos y promociones</span>
+              <span class="chapter-next-title">Ver lo nuevo en el Blog</span>
             </span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
@@ -1635,7 +1636,7 @@
       <section class="chapter-next" aria-label="Siguiente apartado">
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="redes">
-            <span class="chapter-next-title">Ver nuestro día a día</span>
+            <span class="chapter-next-title">Ver lo nuevo en el Blog</span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
           <button type="button" class="chapter-next-link" data-switch-view="home">
@@ -2885,7 +2886,15 @@
     if (viewId === "como-pedir") renderComoPedirView(container);
     if (viewId === "resenas") renderResenasView(container);
     if (viewId === "nosotras") renderNosotrasView(container);
-    if (viewId === "redes") {
+    if (viewId === "redes" && window.MacaBlog) {
+      // L-06: el Blog (blog.js + blog.json) ocupa la vista; sin blog.js vuelve el feed de Redes de abajo.
+      window.MacaBlog.montar(container, {
+        redes: REDES_MACA,
+        flecha,
+        waUrl,
+        sonido: (nombre) => appApi().playSound(nombre),
+      });
+    } else if (viewId === "redes") {
       renderRedesView(container, FEED_FALLBACK);
       initFeedLoading(container);
       refreshFeedCardCache(container);
@@ -4865,7 +4874,7 @@
     if (Object.hasOwn(CP_FOCUS_POINTS, h)) return { view: "como-pedir", focus: h };
     if (h === "#resenas") return { view: "resenas", focus: "" };
     if (h === "#nosotras") return { view: "nosotras", focus: "" };
-    if (h === "#redes") return { view: "redes", focus: "" };
+    if (h === "#blog" || h === "#redes") return { view: "redes", focus: "" };
     return { view: "home", focus: "" };
   }
 

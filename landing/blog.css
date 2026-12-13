@@ -1,0 +1,173 @@
+/* Blog de MACA (L-06, prototipo nube 13 dic): avisos, promociones, carteles y publicaciones destacadas.
+   Toma los colores de la vista (chroma «midnight») y, con una luz activa, los de --cielo-card-* como las
+   tarjetas de Redes. Una columna en el celular; dos desde 680 px y tres desde 1024 px. */
+
+#view-redes .blog-seccion { padding-top: 8px; }
+
+.blog-filtros {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+}
+.blog-filtros::-webkit-scrollbar { display: none; }
+.blog-filtros .tab-underline { flex: 0 0 auto; }
+
+.blog-bloque { margin-top: 28px; }
+.blog-bloque[hidden] { display: none; }
+.blog-bloque-titulo {
+  margin: 0 0 14px;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  color: var(--chroma-ink, var(--color-ink));
+}
+
+.blog-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.blog-item[hidden] { display: none; }
+
+.blog-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background-color: #142330;
+  border: 1px solid rgba(243, 210, 122, 0.24);
+  color: #FFFDF9;
+}
+/* Un aviso importante se distingue con una palabra («Importante») y un borde más grueso, no solo con color. */
+.blog-card.is-fijado { border-width: 2px; border-color: rgba(243, 210, 122, 0.72); }
+
+.blog-foto {
+  margin: 0;
+  aspect-ratio: 4 / 5;
+  background-color: rgba(255, 253, 249, 0.06);
+}
+.blog-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.blog-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 18px 20px;
+  flex: 1 1 auto;
+}
+
+.blog-kicker {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #F3D27A;
+}
+.blog-ico { flex: 0 0 auto; }
+.blog-fijado,
+.blog-ejemplo {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+}
+.blog-ejemplo { color: #D4E0EB; border-style: dashed; }
+
+.blog-titulo {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.3;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.blog-texto {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #DCE6EE;
+  overflow-wrap: anywhere;
+}
+.blog-vigencia {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #F3D27A;
+}
+
+.blog-accion {
+  margin-top: auto;
+  align-self: flex-start;
+  width: auto;
+  min-height: 48px;
+  gap: 8px;
+  background-color: rgba(243, 210, 122, 0.1);
+  border: 1.5px solid rgba(243, 210, 122, 0.72);
+  color: #F3D27A;
+}
+.blog-accion .flecha { width: 18px; height: 18px; }
+
+.blog-cargando,
+.blog-vacio-titulo {
+  margin: 24px 0 8px;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  color: var(--chroma-ink, var(--color-ink));
+}
+.blog-sigue {
+  margin: 28px 0 0;
+  text-align: center;
+  color: var(--chroma-muted, var(--color-text));
+}
+.blog-sigue a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 4px;
+  color: var(--chroma-accent, var(--color-gold-text));
+  font-weight: 700;
+}
+
+@media (min-width: 680px) {
+  .blog-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+}
+@media (min-width: 1024px) {
+  .blog-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Con una luz activa (Día, Atardecer, Noche, Madrugada) las tarjetas siguen al cielo, como las de Redes. */
+body[data-atmosphere] .blog-card {
+  background-color: transparent;
+  border-color: var(--cielo-card-line);
+  box-shadow: 0 2px 8px var(--cielo-card-shadow);
+  color: var(--cielo-card-ink);
+}
+body[data-atmosphere] .blog-card.is-fijado { border-color: var(--cielo-card-ink); }
+body[data-atmosphere] :is(.blog-texto, .blog-kicker, .blog-vigencia, .blog-ejemplo) { color: var(--cielo-card-ink); }
+body[data-atmosphere] .blog-accion {
+  background-color: transparent;
+  border-color: var(--cielo-card-ink);
+  color: var(--cielo-card-ink);
+}
+
+@media (forced-colors: active) {
+  .blog-card { border: 1px solid CanvasText; }
+  .blog-card.is-fijado { border-width: 3px; }
+}
