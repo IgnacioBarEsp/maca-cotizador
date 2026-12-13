@@ -1622,7 +1622,7 @@ body[data-active-view="como-pedir"] :is(.header-bg, .petals-layer) {
   .cp-policies-faq-wrap { margin-top: 0; }
 }
 
-/* Cómo pedir ligera en celular (L-04, Ignacio, 13 dic: «un swipe muy agresivo llega hasta las políticas»).
+/* Cómo pedir ligera en celular (L-07, Ignacio, 13 dic: «un swipe muy agresivo llega hasta las políticas»).
    En teléfono (data-cp-mode="lite", lo pone landings.js) la guía deja la pista de 10 pantallas y va en flujo normal:
    portada corta, cuatro pasos en lista, «Dónde y cuándo» compacto y las preguntas. «Seis tiempos clave» no se muestra:
    sus seis cifras (48 h, 50 %, 10 min, 1 hora, 3 h y 15 min) ya están en las respuestas de las preguntas.

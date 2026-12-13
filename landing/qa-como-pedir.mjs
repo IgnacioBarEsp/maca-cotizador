@@ -100,7 +100,7 @@ const displayState = `(() => {
   };
 })()`;
 
-// Cómo pedir ligera (L-04, 13 dic): en teléfono no hay pista; la guía va en flujo y sin «Seis tiempos clave».
+// Cómo pedir ligera (L-07, 13 dic): en teléfono no hay pista; la guía va en flujo y sin «Seis tiempos clave».
 const liteState = `(() => {
   const top = selector => Math.round(scrollY + document.querySelector(selector).getBoundingClientRect().top);
   return {
@@ -299,7 +299,7 @@ async function keyboardAndMotion() {
   frames.sort((a,b) => a - b);
   console.log(`Cadencia · mediana ${frames[Math.floor(frames.length / 2)].toFixed(1)} ms, p95 ${frames[Math.floor(frames.length * .95)].toFixed(1)} ms`);
 
-  // Teléfono (L-04): un deslizamiento fuerte con inercia se queda antes de las preguntas.
+  // Teléfono (L-07): un deslizamiento fuerte con inercia se queda antes de las preguntas.
   await viewport(390, 844);
   await route('#como-pedir');
   assert.equal(await evaluate(`MacaLandingsDebug.getFluidState().mode`), 'lite');

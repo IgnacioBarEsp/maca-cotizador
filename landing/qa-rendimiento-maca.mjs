@@ -332,7 +332,7 @@ async function visualCheck() {
     await screenshot(folder, 'inicio-dtallito');
 
     await visit('#como-pedir');
-    // Teléfono (L-04, 13 dic): Cómo pedir va en flujo, sin pista ni capas inertes; se fotografía cada sección.
+    // Teléfono (L-07, 13 dic): Cómo pedir va en flujo, sin pista ni capas inertes; se fotografía cada sección.
     if (width < 640) {
       assert.equal(await evaluate('MacaLandingsDebug.getFluidState().mode'), 'lite');
       for (const [selector, title] of [['.cp-layer-s1','azul'],['#pasos-reserva','pasos'],['.cp-s3-m1','ruta'],['.cp-s3-m4','tienda'],['#politicas-preguntas','politicas']]) {
