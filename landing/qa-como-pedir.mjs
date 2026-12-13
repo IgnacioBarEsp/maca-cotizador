@@ -303,14 +303,23 @@ async function keyboardAndMotion() {
   await viewport(390, 844);
   await route('#como-pedir');
   assert.equal(await evaluate(`MacaLandingsDebug.getFluidState().mode`), 'lite');
-  await send('Input.synthesizeScrollGesture', { x: 195, y: 700, yDistance: -620, speed: 5200, gestureSourceType: 'touch', preventFling: false });
-  await delay(1600);
+  // Deslizamiento rápido con el dedo (300 px en ~20 ms) y inercia; synthesizeScrollGesture táctil no mueve
+  // la página en Chrome sin pantalla, así que se mandan los toques a mano.
+  const fling = async () => {
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 700 }] });
+    for (const y of [550, 400]) {
+      await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y }] });
+      await delay(10);
+    }
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await delay(2200);
+  };
+  await fling();
   const flick = await evaluate(liteState);
   const afterFlick = await evaluate('scrollY');
   assert(afterFlick > 0, 'Móvil · el deslizamiento no movió la página');
   assert(afterFlick <= flick.steps + 2, `Móvil · el primer deslizamiento fuerte pasó de los pasos (${afterFlick} > ${flick.steps})`);
-  await send('Input.synthesizeScrollGesture', { x: 195, y: 700, yDistance: -620, speed: 5200, gestureSourceType: 'touch', preventFling: false });
-  await delay(1600);
+  await fling();
   assert(await evaluate('scrollY') <= flick.where + 2, 'Móvil · el segundo deslizamiento fuerte pasó de «Dónde y cuándo»');
   console.log(`Móvil · deslizamiento fuerte: se detuvo en ${afterFlick} px (pasos ${flick.steps}, dónde y cuándo ${flick.where})`);
   await evaluate(`scrollTo({top:0,behavior:'instant'}); true`);
