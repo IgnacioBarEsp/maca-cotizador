@@ -170,7 +170,7 @@ Abre `http://127.0.0.1:8090/#como-pedir` para revisar la guía o `http://127.0.0
 ### Opción 2: abrir el archivo directamente
 Puedes hacer doble clic en `index.html`; el catálogo cargará con el respaldo integrado (para cargar `modelos3d.json`, `publicaciones.json` y los `.glb` de `assets/3d-web/`, usa servidor local).
 
-## Blog en lugar de Redes (L-06, prototipo de Claude en la nube, 13 de diciembre)
+## Blog en lugar de Redes (L-08, prototipo de Claude en la nube, 13 de diciembre)
 
 La pestaña **Redes** se llama **Blog** y abre en `#blog` (`#redes` sigue funcionando). En lugar de incrustar Instagram y Facebook, muestra lo que MACA escribe en [`blog.json`](blog.json):
 
@@ -184,7 +184,7 @@ La pestaña **Redes** se llama **Blog** y abre en `#blog` (`#redes` sigue funcio
 
 ## Cómo agregar o cambiar una publicación real en 1 minuto
 
-> Con el Blog (L-06) esta sección solo vale para el feed de respaldo de `publicaciones.json`, que se ve si `blog.js` no carga. Las publicaciones destacadas del Blog se agregan en `blog.json`.
+> Con el Blog (L-08) esta sección solo vale para el feed de respaldo de `publicaciones.json`, que se ve si `blog.js` no carga. Las publicaciones destacadas del Blog se agregan en `blog.json`.
 
 Todo el apartado de **Redes** (`#redes`) funciona 100 % en local sin tokens ni servidores propios; el script oficial de embeds de Instagram y los plugins públicos de Facebook se cargan de forma perezosa solo al abrir **Redes** (sin afectar el Home). Para cambiar o agregar una publicación del día a día en Instagram o Facebook (máximo 9 tarjetas):
 

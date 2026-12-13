@@ -333,7 +333,7 @@ async function regression() {
   await key('Escape');
   await until(`!document.querySelector('#proof-dialog').open`);
 
-  // L-06: la vista de Redes ahora es el Blog (blog.json). Sin ejemplos se ven solo las destacadas, sin filtros.
+  // L-08: la vista de Redes ahora es el Blog (blog.json). Sin ejemplos se ven solo las destacadas, sin filtros.
   await click('.view-nav [data-switch-view="redes"]');
   await until(`document.body.dataset.activeView === 'redes' && document.querySelectorAll('#view-redes .blog-card').length >= 1 && document.querySelector('[data-blog-cuerpo]').getAttribute('aria-busy') === 'false'`);
   assert.equal(await evaluate(`document.querySelectorAll('#view-redes iframe, script[src*="instagram.com"]').length`), 0);

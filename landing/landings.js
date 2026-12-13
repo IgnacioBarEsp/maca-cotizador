@@ -51,7 +51,7 @@
       chroma: "blush",
       pageTitle: "Reseñas de clientes — MACA D'tallitos florales"
     },
-    // Blog (L-06, nube 13 dic): la vista conserva su nombre interno «redes»; su dirección es #blog y #redes sigue abriéndola.
+    // Blog (L-08, nube 13 dic): la vista conserva su nombre interno «redes»; su dirección es #blog y #redes sigue abriéndola.
     redes: {
       hash: "#blog",
       eyebrow: "Avisos y novedades",
@@ -2887,7 +2887,7 @@
     if (viewId === "resenas") renderResenasView(container);
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes" && window.MacaBlog) {
-      // L-06: el Blog (blog.js + blog.json) ocupa la vista; sin blog.js vuelve el feed de Redes de abajo.
+      // L-08: el Blog (blog.js + blog.json) ocupa la vista; sin blog.js vuelve el feed de Redes de abajo.
       window.MacaBlog.montar(container, {
         redes: REDES_MACA,
         mapa: LINKS.maps,

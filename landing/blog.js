@@ -1,5 +1,5 @@
 /*
- * Blog de MACA (L-06, prototipo de Claude en la nube, 13 dic 2026).
+ * Blog de MACA (L-08, prototipo de Claude en la nube, 13 dic 2026).
  * Reemplaza el contenido de «Redes» por avisos, carteles, promociones y publicaciones destacadas que MACA
  * escribe en blog.json. Sin incrustaciones de Instagram ni Facebook: nada de terceros se carga al abrir la vista;
  * cada publicación destacada es un enlace normal (y una foto local, si ellas la eligen).

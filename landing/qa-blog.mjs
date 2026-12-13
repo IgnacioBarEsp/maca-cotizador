@@ -1,4 +1,4 @@
-// Pruebas del Blog (L-06): node --test landing/qa-blog.mjs
+// Pruebas del Blog (L-08): node --test landing/qa-blog.mjs
 // No abre navegador: prueba qué entradas de blog.json se ven hoy, el HTML que sale y que blog.json sea válido.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
