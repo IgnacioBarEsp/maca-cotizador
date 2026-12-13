@@ -1651,24 +1651,28 @@
       motivoEggVisto = true;
       motivoEggHideTimer = window.setTimeout(hideMotivoEgg, prefersReducedMotion() ? 2600 : 3200);
     };
+    // S21 (9 dic): en el celular, si Madrugada se eligió con la luna de Ajustes, el panel sigue abierto y tapaba el
+    // «Shhh…» (solo asomaba la frase, sobre «Ver ramos»). Entonces sale al cerrar el panel, si sigue la Madrugada.
+    let esperaSusurro = null;
+    const panelTapaSusurro = () => {
+      const p = document.getElementById("audio-settings");
+      return Boolean(p && !p.hidden && [...document.querySelectorAll(".mobile-view-dock")].some((d) => d.getBoundingClientRect().height > 0));
+    };
+    const susurrarCuandoSePueda = () => {
+      if (!panelTapaSusurro()) { showMotivoEgg(); return; }
+      if (esperaSusurro) return;
+      esperaSusurro = new MutationObserver(() => {
+        if (panelTapaSusurro()) return;
+        esperaSusurro.disconnect(); esperaSusurro = null;
+        if (document.documentElement.dataset.fase === "madrugada") window.setTimeout(showMotivoEgg, 380);
+      });
+      esperaSusurro.observe(document.getElementById("audio-settings"), { attributes: true, attributeFilter: ["hidden"] });
+    };
+    // Entrada por tema (13 dic, Ignacio: «madrugada ya lo tiene que es el Shh solo que está cuando descubres el Easter egg
+    // pero no cuando entras por primera vez de madrugada o cuando recargas la página»): entrada-por-tema.js lo pide al
+    // abrir la página en Madrugada. Sigue saliendo una vez por carga.
+    window.MacaSusurro = { susurrar: () => { if (document.documentElement.dataset.fase === "madrugada") susurrarCuandoSePueda(); }, visto: () => motivoEggVisto };
     const attachEggHook = (cielo) => {
-      // S21 (9 dic): en el celular, si Madrugada se eligió con la luna de Ajustes, el panel sigue abierto y tapaba el
-      // «Shhh…» (solo asomaba la frase, sobre «Ver ramos»). Entonces sale al cerrar el panel, si sigue la Madrugada.
-      let esperaSusurro = null;
-      const panelTapaSusurro = () => {
-        const p = document.getElementById("audio-settings");
-        return Boolean(p && !p.hidden && [...document.querySelectorAll(".mobile-view-dock")].some((d) => d.getBoundingClientRect().height > 0));
-      };
-      const susurrarCuandoSePueda = () => {
-        if (!panelTapaSusurro()) { showMotivoEgg(); return; }
-        if (esperaSusurro) return;
-        esperaSusurro = new MutationObserver(() => {
-          if (panelTapaSusurro()) return;
-          esperaSusurro.disconnect(); esperaSusurro = null;
-          if (document.documentElement.dataset.fase === "madrugada") window.setTimeout(showMotivoEgg, 380);
-        });
-        esperaSusurro.observe(document.getElementById("audio-settings"), { attributes: true, attributeFilter: ["hidden"] });
-      };
       if (cielo) cielo.alLlegar = (line) => { if (line === 3) susurrarCuandoSePueda(); };
     };
     if (window.MacaCielo) attachEggHook(window.MacaCielo);
