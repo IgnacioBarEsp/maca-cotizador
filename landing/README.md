@@ -177,11 +177,14 @@ La pestaña **Redes** se llama **Blog** y abre en `#blog` (`#redes` sigue funcio
 - **Tipos:** `aviso` (algo que deben saber), `promo` (promoción, con `hasta` obligatorio y botón «Pedir por WhatsApp»), `cartel` (una imagen, con `imagen` y `alt` obligatorios) y `destacada` (una publicación de Instagram, Facebook o TikTok, como enlace normal con «Ver en Instagram»).
 - **Vigencia:** `desde` y `hasta` (AAAA-MM-DD) con la fecha de Zamora; lo vencido se quita solo. `fijado: true` lo sube con la marca «Importante».
 - **Fotos:** en `assets/fotos/maca-ig/blog/`, carpeta privada que no se versiona (D-048). Una foto nueva lleva nombre nuevo: `/assets/*` se guarda un año en caché.
-- **Sin terceros:** al abrir el Blog no se carga `embed.js` de Instagram ni el plugin de Facebook, y la página ya no avisa de cookies de Meta. Las entradas mal escritas no se muestran y la consola dice por qué.
+- **Sin terceros:** al abrir el Blog no se carga `embed.js` de Instagram ni el plugin de Facebook, y la página ya no avisa de cookies de Meta. Las entradas mal escritas no se muestran; `?vista-blog=revisar` pone arriba un recuadro con cuáles y por qué (o el error de comas del archivo).
 - **Ejemplos:** las entradas con `ejemplo: true` solo se ven con `?vista-blog=ejemplos`; `?vista-blog-hoy=2026-12-24` finge otra fecha. Las seis destacadas de fábrica son las reales de `publicaciones.json`.
+- **Accesos rápidos:** la fila de Redes (redes, Nosotras, Pedidos, Pagos, Políticas, Clientes, Visítanos) sigue arriba del Blog.
 - **Código:** [`blog.js`](blog.js) y [`blog.css`](blog.css); `landings.js` monta el Blog si `blog.js` cargó. Quitar `<script src="blog.js">` de `index.html` devuelve el feed de Redes de antes. Pruebas: `node --test landing/qa-blog.mjs`.
 
 ## Cómo agregar o cambiar una publicación real en 1 minuto
+
+> Con el Blog (L-06) esta sección solo vale para el feed de respaldo de `publicaciones.json`, que se ve si `blog.js` no carga. Las publicaciones destacadas del Blog se agregan en `blog.json`.
 
 Todo el apartado de **Redes** (`#redes`) funciona 100 % en local sin tokens ni servidores propios; el script oficial de embeds de Instagram y los plugins públicos de Facebook se cargan de forma perezosa solo al abrir **Redes** (sin afectar el Home). Para cambiar o agregar una publicación del día a día en Instagram o Facebook (máximo 9 tarjetas):
 

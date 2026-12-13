@@ -43,8 +43,10 @@
 
   /* ---------------- Fechas (hora de Zamora, igual para todos los visitantes) ---------------- */
   function hoyZamora(ahora = new Date()) {
-    // en-CA da AAAA-MM-DD.
-    return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit" }).format(ahora);
+    // Por partes, para no depender de cómo arma la fecha cada idioma.
+    const partes = {};
+    for (const p of new Intl.DateTimeFormat("en-US", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(ahora)) partes[p.type] = p.value;
+    return `${partes.year}-${partes.month}-${partes.day}`;
   }
 
   function fechaValida(s) {
@@ -96,7 +98,11 @@
   function revisar(e, vistos) {
     if (!e || typeof e !== "object" || Array.isArray(e)) return { motivo: "no es una entrada" };
     const id = typeof e.id === "string" ? e.id.trim() : "";
-    if (!/^[a-z0-9-]{1,60}$/.test(id)) return { motivo: "falta id (minúsculas, números y guiones)" };
+    if (!/^[a-z0-9-]{1,60}$/.test(id)) {
+      // Se nombra con lo que traiga (id o título, recortado) para que en ?vista-blog=revisar sepan cuál es.
+      const nombre = String(id || (typeof e.titulo === "string" ? e.titulo : "")).slice(0, 60);
+      return { id: nombre, motivo: id ? "id con mayúsculas, espacios o acentos (solo minúsculas, números y guiones)" : "falta id (minúsculas, números y guiones)" };
+    }
     if (vistos.has(id)) return { id, motivo: "id repetido" };
     if (!Object.hasOwn(TIPOS, e.tipo)) return { id, motivo: `tipo desconocido: ${e.tipo}` };
     const titulo = typeof e.titulo === "string" ? e.titulo.trim() : "";
@@ -162,6 +168,7 @@
       vistos.add(e.id);
       if (e.ejemplo && !ejemplos) continue;
       if (e.desde && e.desde > hoy) continue; // programada
+      if (!e.desde && e.fecha > hoy) continue; // con fecha futura y sin desde: también espera a su día
       if (e.hasta && e.hasta < hoy) continue; // vencida
       (e.tipo === "destacada" ? destacadas : novedades).push(e);
     }
@@ -222,8 +229,8 @@
         <article class="blog-card blog-${esc(e.tipo)}${e.fijado ? " is-fijado" : ""}${e.imagen ? " con-foto" : ""}" aria-labelledby="blog-t-${esc(e.id)}">
           ${foto(e)}
           <div class="blog-cuerpo">
-            <p class="blog-kicker">${icono(e.tipo)}<span>${kicker}</span>${e.fijado ? '<span class="blog-fijado">Importante</span>' : ""}${sello(e)}</p>
             <h3 id="blog-t-${esc(e.id)}" class="blog-titulo">${esc(e.titulo)}</h3>
+            <p class="blog-kicker">${icono(e.tipo)}<span>${kicker}</span>${e.fijado ? '<span class="blog-fijado">Importante</span>' : ""}${sello(e)}</p>
             ${e.texto ? `<p class="blog-texto">${esc(e.texto)}</p>` : ""}
             ${vig ? `<p class="blog-vigencia">${esc(vig)}</p>` : ""}
             ${accion}
@@ -266,6 +273,35 @@
       ${sigue}`;
   }
 
+  // Los mismos accesos rápidos que tenía Redes (redes, Nosotras, Pedidos, Pagos, Políticas, Clientes, Visítanos),
+  // con el mismo marcado para que sigan valiendo sus estilos y el clic de landings.js.
+  function riel(ayudas) {
+    const redes = Array.isArray(ayudas.redes) ? ayudas.redes : [];
+    if (!redes.length) return "";
+    const boton = (vista, foco, corto, nombre) => `<button type="button" class="highlight-story" data-switch-view="${vista}"${foco ? ` data-focus-target="${foco}"` : ""}>
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">${corto}</span></span>
+                <span>${nombre}</span>
+              </button>`;
+    return `
+          <div class="elastic-viewport">
+            <nav class="highlights-rail" aria-label="Accesos rápidos de MACA">
+              ${redes.map((r) => `<a class="highlight-story red-historia" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">${r.ico || ""}</span></span>
+                <span>${esc(r.nombre)}</span>
+              </a>`).join("")}
+              ${boton("nosotras", "", "M·S", "Nosotras")}
+              ${boton("como-pedir", "#pasos-reserva", "48h", "Pedidos")}
+              ${boton("como-pedir", "#pagos-liquidacion", "50%", "Pagos")}
+              ${boton("como-pedir", "#politicas-oficiales", "04", "Políticas")}
+              ${boton("resenas", "", "15", "Clientes")}
+              ${ayudas.mapa ? `<a class="highlight-story" href="${esc(ayudas.mapa)}" target="_blank" rel="noopener noreferrer">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">Mapa</span></span>
+                <span>Visítanos</span>
+              </a>` : ""}
+            </nav>
+          </div>`;
+  }
+
   function vistaHtml(ayudas = {}) {
     const flecha = ayudas.flecha || (() => "");
     return `
@@ -275,13 +311,14 @@
           <h1 id="blog-titulo" class="chroma-display">
             <span class="reveal-mask"><span class="reveal-mask-inner">Lo nuevo en MACA</span></span>
           </h1>
+          ${riel(ayudas)}
         </div>
       </section>
-      <section class="section blog-seccion" aria-label="Entradas del blog">
+      <div class="section blog-seccion">
         <div class="container" data-blog-cuerpo aria-busy="true">
           <p class="blog-cargando">Cargando avisos…</p>
         </div>
-      </section>
+      </div>
       <section class="chapter-next" aria-label="Siguiente apartado">
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="nosotras">
@@ -339,43 +376,79 @@
   function opcionesDeUrl(busqueda) {
     const p = new URLSearchParams(busqueda || "");
     const hoy = p.get("vista-blog-hoy");
-    return { ejemplos: p.get("vista-blog") === "ejemplos", hoy: fechaValida(hoy) ? hoy : undefined };
+    const modo = p.get("vista-blog");
+    return { ejemplos: modo === "ejemplos" || modo === "revisar", revisar: modo === "revisar", hoy: fechaValida(hoy) ? hoy : undefined };
   }
 
-  async function cargar(fetcher, tope = TOPE_CARGA_MS) {
+  // Devuelve { datos, error }; error dice en español qué falló (para ?vista-blog=revisar).
+  async function traer(fetcher, tope = TOPE_CARGA_MS) {
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
     const t = ctl ? setTimeout(() => ctl.abort(), tope) : 0;
     try {
       const r = await fetcher(ARCHIVO, ctl ? { cache: "no-cache", signal: ctl.signal } : { cache: "no-cache" });
-      if (!r || !r.ok) return null;
-      return await r.json();
+      if (!r || !r.ok) return { datos: null, error: `No se pudo abrir ${ARCHIVO}${r && r.status ? ` (código ${r.status})` : ""}.` };
+      const texto = await r.text();
+      try {
+        return { datos: JSON.parse(texto), error: "" };
+      } catch (e) {
+        return { datos: null, error: `${ARCHIVO} tiene un error de escritura (una coma de más o de menos, o comillas «» en lugar de "): ${e && e.message ? e.message : e}` };
+      }
     } catch (_e) {
-      return null;
+      return { datos: null, error: "No hubo respuesta a tiempo." };
     } finally {
       clearTimeout(t);
     }
   }
 
+  async function cargar(fetcher, tope = TOPE_CARGA_MS) {
+    return (await traer(fetcher, tope)).datos;
+  }
+
+  // ?vista-blog=revisar: un recuadro arriba con lo que no se muestra y por qué. Solo para ellas al editar.
+  function revisionHtml(estado, error) {
+    const filas = estado.descartadas.map((d) => `<li><strong>${esc(d.id || "(sin id)")}</strong>: ${esc(d.motivo)}</li>`).join("");
+    const resumen = error
+      ? `<p>${esc(error)}</p>`
+      : estado.descartadas.length
+        ? `<p>${estado.descartadas.length === 1 ? "1 entrada no se muestra" : `${estado.descartadas.length} entradas no se muestran`}:</p><ul>${filas}</ul>`
+        : "<p>Todo bien: todas las entradas se pueden mostrar.</p>";
+    return `<div class="blog-revision" role="status"><p class="blog-revision-titulo">Revisión de ${ARCHIVO}</p>${resumen}</div>`;
+  }
+
+  // Una foto que falta (la carpeta de fotos no se sube a GitHub) no deja un marco vacío.
+  function ocultarFotosRotas(raizEl) {
+    raizEl.querySelectorAll(".blog-foto img").forEach((img) => {
+      const quitar = () => {
+        const fig = img.closest(".blog-foto");
+        if (fig) fig.hidden = true;
+      };
+      if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) quitar();
+      else img.addEventListener("error", quitar, { once: true });
+    });
+  }
+
   async function montar(contenedor, ayudas = {}) {
     contenedor.innerHTML = vistaHtml(ayudas);
     const cuerpo = contenedor.querySelector("[data-blog-cuerpo]");
-    const datos = await cargar(ayudas.fetch || ((...a) => fetch(...a)));
+    const { datos, error } = await traer(ayudas.fetch || ((...a) => fetch(...a)));
     const opc = opcionesDeUrl(typeof location !== "undefined" ? location.search : "");
     const estado = preparar(datos || {}, { hoy: opc.hoy || hoyZamora(), ejemplos: opc.ejemplos });
     if (estado.descartadas.length && typeof console !== "undefined") {
       console.warn("blog.json: entradas que no se muestran", estado.descartadas);
     }
     if (!cuerpo) return estado;
+    const revision = opc.revisar ? revisionHtml(estado, error) : "";
     if (!datos) {
       const redes = Array.isArray(ayudas.redes) ? ayudas.redes : [];
-      cuerpo.innerHTML = `<div class="blog-vacio"><p class="blog-vacio-titulo">No pudimos cargar los avisos.</p>${redes.length ? `<p class="blog-sigue">Lo más nuevo está en ${redes.map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.nombre)}</a>`).join(" · ")}</p>` : ""}</div>`;
+      cuerpo.innerHTML = `${revision}<div class="blog-vacio"><p class="blog-vacio-titulo">No pudimos cargar los avisos.</p>${redes.length ? `<p class="blog-sigue">Lo más nuevo está en ${redes.map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.nombre)}</a>`).join(" · ")}</p>` : ""}</div>`;
     } else {
-      cuerpo.innerHTML = cuerpoHtml(estado, ayudas);
+      cuerpo.innerHTML = revision + cuerpoHtml(estado, ayudas);
       enlazar(cuerpo, ayudas);
+      ocultarFotosRotas(cuerpo);
     }
     cuerpo.setAttribute("aria-busy", "false");
     return estado;
   }
 
-  return { hoyZamora, fechaValida, fechaLarga, vigencia, enlaceSeguro, redDeUrl, preparar, filtros, cuerpoHtml, vistaHtml, aplicarFiltro, opcionesDeUrl, cargar, montar, TIPOS, RUTA_IMAGEN };
+  return { hoyZamora, fechaValida, fechaLarga, vigencia, enlaceSeguro, redDeUrl, preparar, filtros, cuerpoHtml, vistaHtml, aplicarFiltro, opcionesDeUrl, cargar, traer, revisionHtml, montar, TIPOS, RUTA_IMAGEN };
 });

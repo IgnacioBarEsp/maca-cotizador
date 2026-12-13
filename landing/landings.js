@@ -2890,6 +2890,7 @@
       // L-06: el Blog (blog.js + blog.json) ocupa la vista; sin blog.js vuelve el feed de Redes de abajo.
       window.MacaBlog.montar(container, {
         redes: REDES_MACA,
+        mapa: LINKS.maps,
         flecha,
         waUrl,
         sonido: (nombre) => appApi().playSound(nombre),

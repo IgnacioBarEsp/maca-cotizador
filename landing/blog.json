@@ -3,13 +3,14 @@
     "Cada entrada es un bloque { } dentro de \"entradas\". Cópienlo, cambien el texto y guarden. No hace falta cambiar nada más: blog.json se lee sin caché.",
     "tipo: \"aviso\" (algo que deben saber), \"promo\" (promoción; lleva \"hasta\" obligatorio), \"cartel\" (una imagen; lleva \"imagen\" y \"alt\") o \"destacada\" (una publicación de Instagram, Facebook o TikTok; lleva \"url\").",
     "id: único, en minúsculas y con guiones, por ejemplo \"cierre-navidad\". titulo: hasta 90 letras. texto: hasta 400 letras.",
-    "fecha: el día de la publicación, AAAA-MM-DD. desde: no se ve antes de ese día. hasta: deja de verse después de ese día (se quita sola).",
+    "fecha: el día de la publicación, AAAA-MM-DD (si es un día futuro, la entrada espera a ese día). desde: no se ve antes de ese día. hasta: deja de verse después de ese día (se quita sola). Ojo: blog.json es público aunque la entrada aún no salga; no pongan nada secreto.",
     "fijado: true lo pone hasta arriba con la marca «Importante». Úsenlo poco.",
     "imagen: una foto suya guardada en landing/assets/fotos/maca-ig/blog/ (por ejemplo \"assets/fotos/maca-ig/blog/cartel-navidad.webp\") y alt: qué se ve en la foto, para quien no la ve. Esas fotos no se suben a GitHub.",
     "Si cambian una foto, guárdenla con otro nombre (por ejemplo cartel-navidad-2.webp): la página guarda las fotos en caché hasta un año.",
-    "enlace (opcional en aviso y cartel): { \"url\": \"https://...\", \"texto\": \"Ver más\" }. Las promociones ya traen «Pedir por WhatsApp».",
+    "enlace (opcional en aviso y cartel): { \"url\": \"https://...\", \"texto\": \"Ver más\" }. Las promociones llevan «Pedir por WhatsApp» en su lugar.",
     "ejemplo: true solo se ve con ?vista-blog=ejemplos en la dirección; nadie más lo ve. Bórrenlos cuando ya tengan los suyos.",
-    "Para revisar otra fecha sin esperar: ?vista-blog-hoy=2026-12-24 en la dirección."
+    "Para revisar otra fecha sin esperar: ?vista-blog-hoy=2026-12-24 en la dirección.",
+    "Antes de publicar, abran la página con ?vista-blog=revisar: arriba dice qué entradas no se muestran y por qué, o si al archivo le falta o le sobra una coma. Usen comillas rectas \" y no «» ni “”."
   ],
   "entradas": [
     {

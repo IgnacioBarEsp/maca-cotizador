@@ -333,17 +333,17 @@ async function regression() {
   await key('Escape');
   await until(`!document.querySelector('#proof-dialog').open`);
 
+  // L-06: la vista de Redes ahora es el Blog (blog.json). Sin ejemplos se ven solo las destacadas, sin filtros.
   await click('.view-nav [data-switch-view="redes"]');
-  await until(`document.body.dataset.activeView === 'redes' && document.querySelectorAll('.ig-embed-card').length === 9`);
-  await click('[data-feed-filter="videos"]');
-  assert(await evaluate(`[...document.querySelectorAll('.ig-embed-card:not([hidden])')].every(el => el.dataset.feedCat === 'reels')`));
-  await click('[data-focus-target="#pagos-liquidacion"]');
+  await until(`document.body.dataset.activeView === 'redes' && document.querySelectorAll('#view-redes .blog-card').length >= 1 && document.querySelector('[data-blog-cuerpo]').getAttribute('aria-busy') === 'false'`);
+  assert.equal(await evaluate(`document.querySelectorAll('#view-redes iframe, script[src*="instagram.com"]').length`), 0);
+  await click('#view-redes [data-focus-target="#pagos-liquidacion"]');
   await until(`document.body.dataset.activeView === 'como-pedir' && MacaLandingsDebug.getComoPedirProgress().p3 > .70`);
   await evaluate('history.back(); true');
   await until(`document.body.dataset.activeView === 'redes'`);
   await click('.view-nav [data-switch-view="nosotras"]');
   await until(`document.body.dataset.activeView === 'nosotras' && document.querySelectorAll('.founder-card').length === 2`);
-  console.log('Reseñas, Redes y Nosotras · álbum y visor, filtro y enlace a pagos, historial y dos fundadoras');
+  console.log('Reseñas, Blog y Nosotras · álbum y visor, entradas sin incrustaciones y enlace a pagos, historial y dos fundadoras');
 }
 
 try {

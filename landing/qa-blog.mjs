@@ -122,8 +122,8 @@ test('sin entradas: lo dice y deja las redes', () => {
 });
 
 test('vista previa por la dirección', () => {
-  assert.deepEqual(blog.opcionesDeUrl('?vista-blog=ejemplos&vista-blog-hoy=2026-12-24'), { ejemplos: true, hoy: '2026-12-24' });
-  assert.deepEqual(blog.opcionesDeUrl('?vista-blog-hoy=mañana'), { ejemplos: false, hoy: undefined });
+  assert.deepEqual(blog.opcionesDeUrl('?vista-blog=ejemplos&vista-blog-hoy=2026-12-24'), { ejemplos: true, revisar: false, hoy: '2026-12-24' });
+  assert.deepEqual(blog.opcionesDeUrl('?vista-blog-hoy=mañana'), { ejemplos: false, revisar: false, hoy: undefined });
 });
 
 test('cargar: sin respuesta a tiempo o con error, devuelve null sin romper', async () => {
@@ -145,4 +145,33 @@ test('blog.json: todas las entradas son válidas y lo público hoy no incluye ej
   for (const e of publico.destacadas) assert.ok(reales.has(e.url), `destacada que no está en publicaciones.json: ${e.id}`);
   // Los ejemplos se llaman ejemplo en el título, para que nadie los confunda con un aviso real.
   for (const e of todo.novedades.filter((x) => x.ejemplo)) assert.match(e.titulo, /^Ejemplo/);
+});
+
+test('una fecha futura sin "desde" espera a su día', () => {
+  assert.equal(ver([base({ fecha: '2026-12-20' })]).novedades.length, 0);
+  assert.equal(ver([base({ fecha: '2026-12-13' })]).novedades.length, 1);
+});
+
+test('?vista-blog=revisar: muestra ejemplos y dice qué no se ve y por qué, o el error del archivo', async () => {
+  assert.deepEqual(blog.opcionesDeUrl('?vista-blog=revisar'), { ejemplos: true, revisar: true, hoy: undefined });
+  const estado = ver([base({ id: 'bien' }), base({ id: 'Mal Id' })]);
+  const html = blog.revisionHtml(estado, '');
+  assert.match(html, /1 entrada no se muestra/);
+  assert.match(html, /Mal Id/);
+  assert.match(blog.revisionHtml(ver([base()]), ''), /Todo bien/);
+  const roto = await blog.traer(async () => ({ ok: true, text: async () => '{"entradas": [ {"id": "a",}, ] }' }));
+  assert.equal(roto.datos, null);
+  assert.match(roto.error, /error de escritura/);
+  assert.match(blog.revisionHtml(ver([]), '<b>x</b>'), /&lt;b&gt;x/);
+});
+
+test('el Blog conserva los accesos rápidos de Redes (pagos, políticas, mapa)', () => {
+  const html = blog.vistaHtml({ redes: [{ nombre: 'Instagram', url: 'https://www.instagram.com/x', ico: '<svg></svg>' }], mapa: 'https://maps.app.goo.gl/x' });
+  for (const sel of ['data-focus-target="#pagos-liquidacion"', 'data-focus-target="#politicas-oficiales"', 'data-switch-view="resenas"', 'Visítanos', 'red-historia']) {
+    assert.ok(html.includes(sel), sel);
+  }
+  assert.ok(!blog.vistaHtml({}).includes('highlights-rail'));
+  // El título de cada tarjeta va antes de su línea de tipo y fecha.
+  const tarjetas = blog.cuerpoHtml(ver([base({ fijado: true })]));
+  assert.ok(tarjetas.indexOf('blog-titulo') < tarjetas.indexOf('blog-kicker'));
 });
