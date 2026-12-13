@@ -290,6 +290,7 @@
   const showcaseJumbo = document.getElementById("showcase-jumbo");
   const showcaseWhatsapp = document.getElementById("showcase-whatsapp");
   const showcaseThumbs = document.getElementById("showcase-thumbs");
+  const showcaseSello = document.getElementById("showcase-sello");
 
   // Diálogo de detalle
   const dialogEl = document.getElementById("ramo-dialog");
@@ -347,6 +348,9 @@
   let catalog = [];
   let modelos3dMap = {};
   let showcaseList = [];
+  // L-05 (nube, 13 dic): modos de «Gíralo en 3D» que MACA elige en ramos.json → "vitrina3d" (ver vitrina-modos.js).
+  let vitrina3dConfig = null;
+  let showcaseModo = { destacado: "fijo", navegacion: "solo", destacadoId: "", sello: "", origen: "exhibicion" };
   let activeShowcaseId = "";
   let showcaseInView = false;
   let showcaseStageVisible = false;
@@ -999,7 +1003,8 @@
 
   async function loadRawRamos() {
     try {
-      const data = await fetchConTope("ramos.json?v=20261211l02", CATALOGO_ESPERA_MS);
+      const data = await fetchConTope("ramos.json?v=20261213v3d", CATALOGO_ESPERA_MS);
+      vitrina3dConfig = data && data.vitrina3d && typeof data.vitrina3d === "object" ? data.vitrina3d : null;
       // Un ramo con "habilitado": false no sale en el catálogo ni en «Gíralo en 3D» (Ignacio, 10 dic).
       const visibles = data && Array.isArray(data.ramos) ? data.ramos.filter((r) => r && r.habilitado !== false) : [];
       return visibles.length > 0 ? visibles : FALLBACK_RAMOS;
@@ -2262,6 +2267,8 @@
   function preloadNextShowcaseModel(currentId) {
     if (showcaseList.length < 2) return;
     if (navigator.connection && navigator.connection.saveData) return;
+    // L-05: con un solo ramo a la vista («solo») nadie llega al siguiente desde la vitrina; no se gastan datos del celular.
+    if (showcaseModo.navegacion === "solo") return;
     const target = showcaseById.get(currentId);
     const idx = target ? showcaseList.indexOf(target) : -1;
     if (idx === -1) return;
@@ -2328,9 +2335,42 @@
       btn.setAttribute("aria-pressed", String(active));
     });
 
-    if (announce && showcaseAnnounceEl) {
-      showcaseAnnounceEl.textContent = `Mostrando ramo ${ramo.nombre} en la vitrina 3D.`;
+    // L-05: el sello solo acompaña al ramo destacado; al pasar a otro con las flechas o la repisa, se quita.
+    const sello = ramo.id === showcaseModo.destacadoId ? showcaseModo.sello : "";
+    if (showcaseSello) {
+      showcaseSello.textContent = sello;
+      showcaseSello.hidden = !sello;
     }
+    actualizarFlechasVitrina();
+
+    if (announce && showcaseAnnounceEl) {
+      showcaseAnnounceEl.textContent = sello
+        ? `Mostrando ramo ${ramo.nombre}, ${sello.toLocaleLowerCase("es-MX")}, en la vitrina 3D.`
+        : `Mostrando ramo ${ramo.nombre} en la vitrina 3D.`;
+    }
+  }
+
+  function vecinoDeVitrina(d) {
+    if (showcaseList.length === 0) return null;
+    const i = showcaseList.findIndex((r) => r.id === activeShowcaseId);
+    return showcaseList[(Math.max(0, i) + d + showcaseList.length) % showcaseList.length];
+  }
+
+  // Las flechas dicen a qué ramo llevan («Ramo siguiente: Alexia»), para el lector de pantalla y el teclado.
+  function actualizarFlechasVitrina() {
+    if (!showcaseStage) return;
+    showcaseStage.querySelectorAll(".vitrina-flecha").forEach((btn) => {
+      const d = btn.classList.contains("vitrina-flecha-prev") ? -1 : 1;
+      const destino = vecinoDeVitrina(d);
+      const base = d < 0 ? "Ramo anterior" : "Ramo siguiente";
+      btn.setAttribute("aria-label", destino && destino.id !== activeShowcaseId ? `${base}: ${destino.nombre}` : base);
+    });
+  }
+
+  function resolverModoVitrina() {
+    const modos = window.MacaVitrinaModos;
+    if (!modos) return { destacado: "fijo", navegacion: "solo", destacadoId: (showcaseList.find((r) => r.vitrina === true) || showcaseList[0] || {}).id || "", sello: "", origen: "exhibicion" };
+    return modos.resolver(vitrina3dConfig, showcaseList, new Date(), modos.leerVistaPrevia(window.location.search));
   }
 
   async function mountShowcase3D(ramo) {
@@ -2531,16 +2571,20 @@
     });
     showcaseThumbs.appendChild(fragment);
 
+    // L-05: modo elegido por MACA. data-vitrina="flechas|lista" en <html> (alternativas internas de K-38) sigue valiendo.
+    showcaseModo = resolverModoVitrina();
+    const navHtml = document.documentElement.dataset.vitrina;
+    if (showcaseModo.navegacion === "solo" && (navHtml === "flechas" || navHtml === "lista")) showcaseModo.navegacion = navHtml;
+    document.documentElement.dataset.vitrinaNav = showcaseModo.navegacion;
+    showcaseSection.dataset.destacado = showcaseModo.destacado;
+
     // K-38 D (10 dic): el ramo de exhibición; el giro se detiene al arrastrar; flechas para data-vitrina="flechas".
-    updateShowcaseMeta(showcaseList.find((r) => r.vitrina === true) || showcaseList[0]);
+    updateShowcaseMeta(showcaseById.get(showcaseModo.destacadoId) || showcaseList.find((r) => r.vitrina === true) || showcaseList[0]);
     if (showcaseStage && !showcaseStage.dataset.k38) {
       showcaseStage.dataset.k38 = "1";
       // K-38 D · sigue girando (Ignacio, 10 dic): al soltarlo, el ramo vuelve a girar como siempre.
       const flechaSvg = (d) => `<svg class="flecha flecha-${d < 0 ? "izquierda" : "derecha"}" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d < 0 ? '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/>' : '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/>'}</svg>`;
-      const vecino = (d) => {
-        const i = showcaseList.findIndex((r) => r.id === activeShowcaseId);
-        return showcaseList[(Math.max(0, i) + d + showcaseList.length) % showcaseList.length];
-      };
+      const vecino = vecinoDeVitrina;
       [-1, 1].forEach((d) => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -2557,6 +2601,7 @@
         });
         showcaseStage.append(btn);
       });
+      actualizarFlechasVitrina();
     }
 
     // Carga perezosa y pausa de render cuando sale de pantalla
@@ -3262,7 +3307,8 @@
         phase: showcasePhase,
         scannedIds: Array.from(scannedRamoIds),
         inView: showcaseInView,
-        stageVisible: showcaseStageVisible
+        stageVisible: showcaseStageVisible,
+        modo: { ...showcaseModo }
       };
     },
     getIntroState() {

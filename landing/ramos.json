@@ -1,5 +1,11 @@
 {
  "nota": "Datos públicos: sin precios, costos ni recetas. MACA autorizó publicar sus fotos y reseñas (confirmado el 9 de diciembre de 2026).",
+ "vitrina3d": {
+  "destacado": "fijo",
+  "navegacion": "solo",
+  "sello": "",
+  "rotacion": []
+ },
  "ramos": [
   {
    "id": "lyla",
