@@ -230,3 +230,35 @@ export function importCatalogFlexible(text: string, existingNames: string[] = []
 
 /** The app's own words for kinds and units, for the person's choice when a column is missing. */
 export const FLEXIBLE_CHOICES = { tipo: MATERIAL_KINDS, unidad: RECIPE_UNITS } as const;
+
+/** A cell as a spreadsheet reader returns it (read-excel-file: text, number, boolean, date or empty). */
+export type SheetCell = string | number | boolean | Date | null | undefined;
+
+const two = (value: number) => String(value).padStart(2, '0');
+
+/** A cell as the text the person sees, so `parseMoney` and the other checks read it as if it were typed. */
+export function sheetCellText(value: SheetCell): string {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '';
+    return `${two(value.getUTCDate())}/${two(value.getUTCMonth() + 1)}/${value.getUTCFullYear()}`;
+  }
+  if (typeof value === 'boolean') return value ? 'sí' : 'no';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    // 12.299999999999999 is how a spreadsheet stores 12.30; anything that is not that close stays as it is and
+    // the row check decides (informe-261, guard 3).
+    const rounded = Math.round(value * 100) / 100;
+    return Math.abs(rounded - value) < 1e-9 ? String(rounded) : String(value);
+  }
+  return value;
+}
+
+/**
+ * Rows of the first sheet of a spreadsheet as tab separated text. Empty rows stay as empty lines, so line N of the
+ * text is row N of the sheet and the import's «fila N» matches what the person sees in Excel. A line break inside a
+ * cell becomes a space for the same reason.
+ */
+export function sheetRowsToText(rows: readonly (readonly SheetCell[])[]): string {
+  return `${rows.map((row) => row.map((cell) => quoteCell(sheetCellText(cell).replace(/\s*[\r\n]+\s*/g, ' '))).join('\t').replace(/\t+$/, '')).join('\n')}\n`;
+}

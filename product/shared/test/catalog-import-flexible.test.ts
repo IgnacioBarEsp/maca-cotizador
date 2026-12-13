@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importCatalog } from '../src/domain/catalog-import';
-import { headerWord, importCatalogFlexible, readSheetFlexible } from '../src/domain/catalog-import-flexible';
+import { headerWord, importCatalogFlexible, readSheetFlexible, sheetCellText, sheetRowsToText } from '../src/domain/catalog-import-flexible';
 import fixture from './fixtures/catalogo-ficticio.csv?raw';
 
 // Fictitious supply lists only (D-031): no MACA names, prices or suppliers.
@@ -123,5 +123,29 @@ describe('lectura flexible de una lista de insumos (prototipo nube/importar-flex
     expect(headerWord('  U. M. ')).toBe('u_m');
     expect(headerWord('Precio ($) por paquete')).toBe('precio_por_paquete');
     expect(headerWord('Sinónimos')).toBe('sinonimos');
+  });
+});
+
+describe('hoja de cálculo a texto (fase 2, .xlsx)', () => {
+  it('escribe cada celda como la ve la persona', () => {
+    expect(sheetCellText(12.299999999999999)).toBe('12.3');
+    expect(sheetCellText(1200.5)).toBe('1200.5');
+    expect(sheetCellText(0.125)).toBe('0.125');
+    expect(sheetCellText(true)).toBe('sí');
+    expect(sheetCellText(false)).toBe('no');
+    expect(sheetCellText(new Date(Date.UTC(2026, 1, 14)))).toBe('14/02/2026');
+    expect(sheetCellText(null)).toBe('');
+    expect(sheetCellText(Number.NaN)).toBe('');
+  });
+
+  it('conserva las filas vacías para que la línea sea la fila de Excel y aplana saltos dentro de una celda', () => {
+    const text = sheetRowsToText([
+      ['Nombre', 'Tipo', 'Unidad', 'Precio'],
+      [],
+      ['Rosa\nficticia', 'flor', 'tallo', 20],
+      ['Lirio "ficticio"', 'flor', 'tallo', 35, null, null],
+    ]);
+    expect(text).toBe('Nombre\tTipo\tUnidad\tPrecio\n\nRosa ficticia\tflor\ttallo\t20\n"Lirio ""ficticio"""\tflor\ttallo\t35\n');
+    expect(importCatalogFlexible(text).result.drafts.map((draft) => [draft.line, draft.name])).toEqual([[3, 'Rosa ficticia'], [4, 'Lirio "ficticio"']]);
   });
 });
