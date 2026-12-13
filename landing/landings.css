@@ -2864,9 +2864,19 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   right: calc(-1 * clamp(42px, 8vw, 92px));
   width: clamp(48px, 9vw, 105px);
   overflow: visible;
-  color: #C9A227;
+  /* L-04 (13 dic): la flecha toma el acento de la luz activa (--r8e-accent) en lugar del amarillo fijo #C9A227. */
+  color: var(--founder-arrow);
   pointer-events: none;
 }
+
+#view-nosotras { --founder-arrow: var(--r8e-accent, var(--founder-gold)); }
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #view-nosotras { --founder-arrow: #F6D98B; }
+
+/* L-04: crayón. Primera pasada firme, segunda más delgada y tenue, como al repasar; grano de papel por filtro. */
+.founder-ink { filter: url(#founder-crayon); }
+.founder-ink-pass { stroke-width: 2.2px; }
+.founder-ink-repass { stroke-width: 1.1px; opacity: 0.5; }
+.founder-arrow--tel { display: none; }
 
 .founder-note:nth-child(n+3) .founder-arrow {
   right: auto;
@@ -2973,9 +2983,8 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   .has-founder-motion .founder-note { opacity: var(--note-in, 1); translate: 0 calc((1 - var(--note-in, 1)) * 8px); }
   .has-founder-motion .founder-finale blockquote { opacity: var(--ink-in, 1); }
 
-  .has-founder-motion .founder-arrow path {
-    clip-path: inset(0 calc((1 - var(--ink-in, 1)) * 100%) 0 0);
-  }
+  /* L-04: la tinta ya no se recorta de izquierda a derecha; una máscara dibuja cada flecha a lo largo de su trazo
+     (paintFounderInk en landings.js). */
 }
 
 @media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
@@ -3065,6 +3074,9 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
 
   .founder-arrow-wide { display: none; }
   .founder-arrow-compact { display: inline; }
+  .founder-ink { filter: url(#founder-crayon-fino); }
+  .founder-ink-pass { stroke-width: 1.8px; }
+  .founder-ink-repass { stroke-width: 0.9px; }
 
   .founder-finale {
     grid-template-columns: 1fr;

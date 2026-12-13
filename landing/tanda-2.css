@@ -201,9 +201,8 @@ html:root .underline-tabs .glass-lens::after { left: 2px; right: 2px; bottom: 0;
   .founder-note dd { font-size: 1rem !important; max-width: none !important; }
   .founder-note .founder-arrow { display: block !important; left: -30px !important; right: auto !important; top: 10px !important;
     width: 40px !important; height: 18px; transform: scaleX(-1) !important; }
-  .founder-note .founder-arrow-compact { display: none !important; }
-  .founder-note .founder-arrow-wide { display: inline !important; }
-  .founder-note .founder-arrow path { stroke-dashoffset: 0 !important; }
+  /* L-04: la nota 3 usa en el teléfono su propia flecha de lado; la larga (94 de alto) se encogía a 19 px. */
+  .founder-note .founder-arrow.founder-arrow--varias { display: none !important; }
 }
 
 /* ===== K-17/18 B ===== */
@@ -611,10 +610,8 @@ html:not([data-redes]):root body[data-atmosphere] #view-redes .highlight-story {
 }
 /* Flechas de Nosotras (bug 2, Ignacio, 9 dic: al subir y bajar, en Stephanie dejaron de dibujarse). La tinta se recorta en
    el <svg> y no en su <path>: Chrome no siempre repinta un recorte de un hijo de SVG que cambia por una variable heredada. */
-@media (prefers-reduced-motion: no-preference) {
-  html:root .has-founder-motion .founder-arrow path { clip-path: none !important; }
-  html:root .has-founder-motion .founder-arrow { clip-path: inset(-6px calc((1 - var(--ink-in, 1)) * (100% + 12px) - 6px) -6px -6px); }
-}
+/* L-04 (13 dic): ese recorte se quitó. Ahora la tinta es una máscara dentro de cada flecha que landings.js mueve por
+   atributo (paintFounderInk), así que no depende de que Chrome repinte una variable heredada. */
 /* Letras de Atardecer en todos los apartados (Ignacio, 9 dic: «en otros lados sigue siendo azul en vez del rojizo»). La
    tinta ciruela del inicio y el catálogo (#3B2328) y su malva (#72565B) en lugar del azul; fondos, botones y fotos quedan igual. */
 html:root:root body[data-atmosphere="atardecer"] :is(#view-como-pedir, #view-resenas, #view-redes, #view-nosotras) { --chroma-ink: #3B2328; --cielo-card-ink: #3B2328; --r8e-ink: #3B2328; --color-ink: #3B2328; --color-text: #3B2328;

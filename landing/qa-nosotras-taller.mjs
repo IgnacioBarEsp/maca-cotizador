@@ -140,6 +140,40 @@ const portraitText = `(() => {
   };
 })()`;
 
+// L-04 (13 dic): flechas a mano. En cada encuadre, cada flecha que se ve apunta al retrato (su punta queda más cerca de
+// la foto que su cola), no tapa el texto de su nota, toma el color de la luz y no es amarilla fija. La tinta que se ve
+// es la de la máscara: con la nota completa, cola y punta quedan con stroke-dashoffset 0.
+const arrowAim = `(() => {
+  const card = [...document.querySelectorAll('.founder-card[data-founder-panel]')].find(el => !el.inert);
+  if (!card) return null;
+  const crop = card.querySelector('.founder-photo-crop').getBoundingClientRect();
+  const away = (x, y) => Math.hypot(Math.max(crop.left - x, 0, x - crop.right), Math.max(crop.top - y, 0, y - crop.bottom));
+  const shown = el => { for (let node = el; node && node !== card; node = node.parentElement) if (getComputedStyle(node).display === 'none') return false; return true; };
+  const bad = [];
+  let count = 0;
+  for (const note of card.querySelectorAll('.founder-note')) {
+    const text = [...note.querySelectorAll('dt, dd')].map(el => el.getBoundingClientRect());
+    for (const group of note.querySelectorAll('.founder-ink')) {
+      if (!shown(group)) continue;
+      count += 1;
+      const pass = group.querySelector('.founder-ink-pass');
+      const ctm = pass.getScreenCTM();
+      const nums = pass.getAttribute('d').match(/-?[0-9.]+/g).map(Number);
+      const tail = new DOMPoint(nums[0], nums[1]).matrixTransform(ctm);
+      const tipAt = pass.getAttribute('d').indexOf('M', 1);
+      const tailNums = pass.getAttribute('d').slice(0, tipAt).match(/-?[0-9.]+/g).map(Number);
+      const tip = new DOMPoint(tailNums.at(-2), tailNums.at(-1)).matrixTransform(ctm);
+      const box = group.getBoundingClientRect();
+      const label = note.querySelector('dt').textContent;
+      if (!(away(tip.x, tip.y) < away(tail.x, tail.y))) bad.push(label + ': no apunta al retrato');
+      if (text.some(r => box.left < r.right - 2 && box.right > r.left + 2 && box.top < r.bottom - 2 && box.bottom > r.top + 2)) bad.push(label + ': tapa el texto');
+      if (box.width < 14) bad.push(label + ': mide ' + Math.round(box.width) + ' px');
+      if (getComputedStyle(group).color === 'rgb(201, 162, 39)') bad.push(label + ': sigue amarilla');
+    }
+  }
+  return { count, bad };
+})()`;
+
 async function founders(folder, height) {
   await visit('#nosotras', 'nosotras');
   await until(`document.querySelector('.has-founder-motion') && document.querySelector('.founder-card--daniela img').complete`);
@@ -157,6 +191,11 @@ async function founders(folder, height) {
     assert(state.hiddenGood && !state.overflow);
     assert(Math.abs(state.sticky) < 2);
     const text = await evaluate(portraitText);
+    const aim = await evaluate(arrowAim);
+    if (aim && text) {
+      assert(aim.count >= 5, `${state.active} en ${y}: ${aim.count} flechas visibles`);
+      assert.deepEqual(aim.bad, [], `${state.active} en ${y}`);
+    }
     if (text) {
       assert.equal(text.texts, 10, `${state.active}: cinco notas con título y texto`);
       assert(text.ink > 0.99 && !text.hidden, `${state.active} en ${y}: las notas se leen desde el primer encuadre`);
@@ -169,12 +208,20 @@ async function founders(folder, height) {
         // K-27 C (tanda 2, 8 dic): en el teléfono las notas van al lado de la foto y usan la flecha larga reflejada,
         // así que la rama corta solo aplica si su flecha se muestra.
         const compact = note.querySelector('.founder-arrow-compact');
+        // L-04: en el teléfono la nota 3 usa su propia flecha de lado (.founder-arrow--tel), que apunta a la foto.
+        const phone = note.querySelector('.founder-arrow--tel');
+        if (getComputedStyle(phone).display !== 'none') {
+          const arrow = phone.getBoundingClientRect();
+          const tip = new DOMPoint(95, 12).matrixTransform(phone.querySelector('.founder-ink-pass').getScreenCTM());
+          const crop = document.querySelector('.founder-card--daniela .founder-photo-crop').getBoundingClientRect();
+          return arrow.width >= 30 && arrow.right <= label.left + 1 && tip.x > crop.left && tip.x < crop.right + 4;
+        }
         if (innerWidth <= 679 && getComputedStyle(compact).display !== 'none') {
           const arrow = compact.getBoundingClientRect();
           return arrow.width > 0 && arrow.right < label.left;
         }
         const arrow = note.querySelector('.founder-arrow-wide');
-        const point = new DOMPoint(95, 87).matrixTransform(arrow.getScreenCTM());
+        const point = new DOMPoint(95, 87).matrixTransform(arrow.querySelector('.founder-ink-pass').getScreenCTM());
         const crop = document.querySelector('.founder-card--daniela .founder-photo-crop').getBoundingClientRect();
         return arrow.getBoundingClientRect().right < label.left && point.x > crop.left && point.x < crop.right
           && point.y > crop.top + crop.height * .21 && point.y < crop.bottom;

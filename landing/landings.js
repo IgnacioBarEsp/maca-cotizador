@@ -1528,18 +1528,87 @@
     }
   ];
 
+  /* L-04 (Ignacio, 13 dic): flechas a mano, como crayón sobre papel, del color de la luz activa.
+     Sin librería: cada flecha son dos pasadas del mismo trazo (la segunda movida un poco, como al repasar), un grano de
+     papel con feTurbulence (filtro #founder-crayon) y una máscara que la dibuja de la cola a la punta. La máscara la
+     mueve paintFounderInk con el mismo valor de tinta que suena en updateFounderPencilSound. */
+  const FOUNDER_ARROW_SHAPES = {
+    side: { box: "0 0 100 32", tail: "M2 25C35 28 56 4 95 12", head: "M84 4L95 12L83 18" },
+    wide: { box: "0 0 100 94", tail: "M3 10C41 12 61 48 95 87", head: "M81 84L95 87L92 72" },
+    compact: { box: "0 0 100 94", tail: "M8 84C24 78 42 54 49 18", head: "M34 30L49 18L55 35" }
+  };
+  // La cola se dibuja en el 72 % de la tinta y la punta en el resto, como una mano que levanta el crayón.
+  const FOUNDER_TAIL_SHARE = 0.72;
+
+  function founderArrowSeed(text) {
+    let hash = 2166136261;
+    for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    let state = hash >>> 0;
+    return () => {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), state | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Segunda pasada: los mismos puntos movidos hasta ±amount unidades, siempre igual para la misma flecha.
+  function founderArrowRepass(d, rand, amount) {
+    return d.replace(/-?\d+(?:\.\d+)?/g, (n) => (Number(n) + (rand() * 2 - 1) * amount).toFixed(1));
+  }
+
+  function founderArrowSvg(shapes, key, extraClass = "") {
+    const box = FOUNDER_ARROW_SHAPES[shapes[0]].box;
+    const groups = shapes.map((shape) => {
+      const { tail, head } = FOUNDER_ARROW_SHAPES[shape];
+      const rand = founderArrowSeed(`${key}-${shape}`);
+      const mask = `founder-ink-${key}-${shape}`;
+      const variant = shapes.length > 1 ? ` founder-arrow-${shape}` : "";
+      return `
+          <mask id="${mask}" maskUnits="userSpaceOnUse" x="-12" y="-12" width="124" height="118">
+            <g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+              <path data-ink="tail" d="${tail}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="0"/>
+              <path data-ink="head" d="${head}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="0"/>
+            </g>
+          </mask>
+          <g class="founder-ink${variant}" mask="url(#${mask})" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path class="founder-ink-pass" d="${tail}${head}" vector-effect="non-scaling-stroke"/>
+            <path class="founder-ink-repass" d="${founderArrowRepass(tail, rand, 1.4)}${founderArrowRepass(head, rand, 1)}" vector-effect="non-scaling-stroke"/>
+          </g>`;
+    }).join("");
+    return `<svg class="founder-arrow${extraClass ? ` ${extraClass}` : ""}" viewBox="${box}" fill="none" aria-hidden="true" focusable="false">${groups}
+        </svg>`;
+  }
+
+  // Tinta 0–1 de una nota: cola primero, punta después. Con 0 la raya queda fuera del patrón (sin punto de la tapa).
+  function paintFounderInk(note, ink) {
+    const tail = Math.min(1, ink / FOUNDER_TAIL_SHARE);
+    const head = clamp01((ink - FOUNDER_TAIL_SHARE) / (1 - FOUNDER_TAIL_SHARE));
+    let paths = founderInkPaths.get(note);
+    if (!paths) {
+      paths = Array.from(note.querySelectorAll("[data-ink]"));
+      founderInkPaths.set(note, paths);
+    }
+    for (const path of paths) {
+      const share = path.dataset.ink === "tail" ? tail : head;
+      const offset = share <= 0 ? "1.01" : (1 - share).toFixed(4);
+      if (path.getAttribute("stroke-dashoffset") !== offset) path.setAttribute("stroke-dashoffset", offset);
+    }
+  }
+
+  const founderInkPaths = new WeakMap();
+
   function buildFounderProfile({ id, name, native, oneX, crop, alt, quote, notes }) {
     const photo = `assets/fotos/maca-ig/web/${id}-retrato`;
+    // L-04 (13 dic): la nota 3 lleva la flecha larga (escritorio), la corta (640–679 px) y, aparte, la de lado del
+    // teléfono, que antes se encogía a 19 px dentro del cuadro de 94 de alto.
     const noteHtml = notes.map(([label, copy], idx) => `
       <div class="founder-note">
         <dt>${label}</dt>
         <dd>${copy}</dd>
-        <svg class="founder-arrow" viewBox="0 0 100 ${idx === 2 ? 94 : 32}" fill="none" aria-hidden="true" focusable="false">
-          <g stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-            <path ${idx === 2 ? 'class="founder-arrow-wide"' : ""} d="${idx === 2 ? "M3 10C41 12 61 48 95 87M81 84L95 87L92 72" : "M2 25C35 28 56 4 95 12M84 4L95 12L83 18"}" vector-effect="non-scaling-stroke"/>
-            ${idx === 2 ? '<path class="founder-arrow-compact" d="M8 84C24 78 42 54 49 18M34 30L49 18L55 35" vector-effect="non-scaling-stroke"/>' : ""}
-          </g>
-        </svg>
+        ${idx === 2
+          ? `${founderArrowSvg(["wide", "compact"], `${id}-${idx}`, "founder-arrow--varias")}${founderArrowSvg(["side"], `${id}-${idx}-tel`, "founder-arrow--tel")}`
+          : founderArrowSvg(["side"], `${id}-${idx}`)}
       </div>
     `).join("");
 
@@ -1569,6 +1638,24 @@
 
   function renderNosotrasView(container) {
     container.innerHTML = `
+      <svg class="founder-crop-definition" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <!-- L-04: grano de crayón sobre papel. El ruido abre poros en el trazo y lo mueve un poco en el borde.
+               Las cifras van en unidades de la flecha; la versión fina es para las flechas chicas (≤ 679 px). -->
+          <filter id="founder-crayon" x="-15%" y="-30%" width="130%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="7" result="grano"/>
+            <feDisplacementMap in="SourceGraphic" in2="grano" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="borde"/>
+            <feColorMatrix in="grano" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.45" result="poros"/>
+            <feComposite in="borde" in2="poros" operator="in"/>
+          </filter>
+          <filter id="founder-crayon-fino" x="-15%" y="-30%" width="130%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.3" numOctaves="2" seed="7" result="grano"/>
+            <feDisplacementMap in="SourceGraphic" in2="grano" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="borde"/>
+            <feColorMatrix in="grano" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.45" result="poros"/>
+            <feComposite in="borde" in2="poros" operator="in"/>
+          </filter>
+        </defs>
+      </svg>
       <div class="founder-track">
         <div class="founder-sticky">
           <div class="founder-atmosphere" aria-hidden="true">
@@ -2398,6 +2485,9 @@
   let reducedScrollBeats = null;
   let pencilNextGrainAt = 0;
   const founderNoteReveals = new Float32Array(10).fill(-1);
+  // Tinta que se pinta en cada nota de Daniela (0–4) y Stephanie (5–9); la escribe paintFounderStory.
+  const founderInk = new Float32Array(10).fill(1);
+  let pencilDrawing = false;
   let activeView = "home";
   let isTransitioning = false;
   let scrubRafId = 0;
@@ -3456,6 +3546,9 @@
       story.introSettled = false;
       clearTimeout(story.snapTimer);
       if (!motion) {
+        // L-04: sin movimiento las flechas quedan dibujadas completas.
+        story.panels.forEach(({ notes }) => notes.forEach((note) => paintFounderInk(note, 1)));
+        founderInk.fill(1);
         story.panels.forEach(({ el }) => {
           el.inert = false;
           el.removeAttribute("aria-hidden");
@@ -3517,8 +3610,12 @@
         const offset = noteIdx * 0.083;
         const reveal = noteIdx === 0 ? 1 : rangeEase(local, offset - 0.145, offset + 0.15);
         const enterNote = introStep(intro, 0.36 + noteIdx * 0.09, 0.62 + noteIdx * 0.09);
+        const ink = Math.min(reveal, enterNote);
         if (!story.introSettled) note.style.setProperty("--note-in", enterNote.toFixed(3));
-        note.style.setProperty("--ink-in", Math.min(reveal, enterNote).toFixed(3));
+        note.style.setProperty("--ink-in", ink.toFixed(3));
+        paintFounderInk(note, ink);
+        // L-04: el lápiz suena con esta misma tinta (updateFounderPencilSound), no con una cuenta aparte.
+        if (idx < 2) founderInk[idx * 5 + noteIdx] = ink;
       });
       el.style.setProperty("--quote-in", rangeEase(local, 0.32, 0.60).toFixed(3));
     });
@@ -3606,43 +3703,39 @@
     scrollSoundFrame = null;
     reducedScrollBeats = null;
     pencilNextGrainAt = 0;
+    settleFounderPencil();
     founderNoteReveals.fill(-1);
     appApi().stopScrollBreeze?.();
   }
 
-  function updateFounderPencilSound(now, progress, prevProgress, distance) {
+  /* L-04 (13 dic): el lápiz suena solo mientras una flecha visible cambia de tinta, y con la misma tinta que pinta
+     paintFounderStory. Antes se recalculaba aparte y sonaba en «Formación» aunque esa flecha ya estaba completa, y
+     no esperaba la entrada de las notas. Al dejar de moverse la tinta, el grano se apaga en 40 ms. */
+  function updateFounderPencilSound(now) {
     const audio = appApi();
-    if (audio.prefersReducedMotion() || distance <= 0 || Math.abs(progress - prevProgress) < 0.0003) {
+    // Sin mirar cuánto se movió la página: la tinta sigue unos 300 ms después del scroll (suavizado) y el lápiz con ella.
+    if (audio.prefersReducedMotion()) {
+      settleFounderPencil(audio);
       return;
     }
-    // Paneles 0 (Daniela) y 1 (Stephanie): cada una de las 5 anotaciones se dibuja en su ventana local
-    const panelIdx = progress < FOUNDER_WINDOWS[1] ? 0 : progress < FOUNDER_WINDOWS[2] ? 1 : -1;
-    if (panelIdx < 0) return;
-
-    const start = FOUNDER_WINDOWS[panelIdx];
-    const end = FOUNDER_WINDOWS[panelIdx + 1];
-    const local = clamp01((progress - start) / (end - start));
-    const baseSlot = panelIdx * 5;
-
     let activeDrawingDelta = 0;
-    for (let noteIdx = 0; noteIdx < 5; noteIdx += 1) {
-      let reveal = 0;
-      if (noteIdx === 0) {
-        reveal = rangeEase(local, 0.01, 0.16);
-      } else {
-        const offset = noteIdx * 0.083;
-        reveal = rangeEase(local, offset - 0.145, offset + 0.15);
-      }
-      const slot = baseSlot + noteIdx;
-      const prevReveal = founderNoteReveals[slot] < 0 ? reveal : founderNoteReveals[slot];
-      founderNoteReveals[slot] = reveal;
-      const delta = Math.abs(reveal - prevReveal);
-      if (reveal > 0.02 && reveal < 0.98 && delta > 0.002) {
+    for (let slot = 0; slot < founderInk.length; slot += 1) {
+      const ink = founderInk[slot];
+      const prevInk = founderNoteReveals[slot] < 0 ? ink : founderNoteReveals[slot];
+      founderNoteReveals[slot] = ink;
+      const delta = Math.abs(ink - prevInk);
+      // Un salto grande es un cambio de retrato o un regreso por el índice: la flecha no se dibujó, no suena.
+      if (ink > 0.02 && ink < 0.98 && delta > 0.002 && delta < 0.35) {
         activeDrawingDelta = Math.max(activeDrawingDelta, delta);
       }
     }
 
-    if (activeDrawingDelta > 0 && now >= pencilNextGrainAt) {
+    if (activeDrawingDelta <= 0) {
+      settleFounderPencil(audio);
+      return;
+    }
+    pencilDrawing = true;
+    if (now >= pencilNextGrainAt) {
       const intervalMs = 120 + Math.random() * 60; // 120 a 180 ms
       pencilNextGrainAt = now + intervalMs;
       const intensity = Math.min(1, activeDrawingDelta * 28);
@@ -3654,10 +3747,19 @@
     }
   }
 
+  // La flecha se detuvo o terminó: corta el grano que siga sonando y deja listo el siguiente trazo para sonar en cuanto empiece.
+  function settleFounderPencil(audio = appApi()) {
+    if (!pencilDrawing) return;
+    pencilDrawing = false;
+    pencilNextGrainAt = 0;
+    audio.stopPencilGrains?.();
+  }
+
   function paintScrollSound(now, snapping = false) {
     const audio = appApi();
     if (!audio.scrollSoundsEnabled?.() || now > scrollSoundIntent) {
       scrollSoundFrame = null;
+      settleFounderPencil(audio);
       return;
     }
 
@@ -3677,10 +3779,13 @@
     } else {
       audio.stopScrollBreeze();
     }
-    if (position === previous.position) return;
+    if (position === previous.position) {
+      settleFounderPencil(audio);
+      return;
+    }
 
     if (!guide && !isStatic) {
-      updateFounderPencilSound(now, position, previous.position, distance);
+      updateFounderPencilSound(now);
     }
 
     const beats = isStatic ? getStaticScrollBeats(y) : guide ? CP_SCROLL_BEATS : FOUNDER_SCROLL_BEATS;

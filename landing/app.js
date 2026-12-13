@@ -565,12 +565,34 @@
 
     window.qaCurrentCue = opts.qaCue || momentKey;
     recordSoundEvent(momentKey, file, rateJitter, targetGain, opts.tag || "");
+    // L-04: los granos del lápiz se guardan para cortarlos cuando la flecha deja de dibujarse (stopPencilGrains).
+    const pencilVoice = opts.tag === "lapiz-granular" ? { voice, gainNode } : null;
+    if (pencilVoice) pencilVoices.add(pencilVoice);
     voice.onended = () => {
+      if (pencilVoice) pencilVoices.delete(pencilVoice);
       voice.disconnect();
       gainNode.disconnect();
     };
     voice.start(start);
     return true;
+  }
+
+  const pencilVoices = new Set();
+
+  // L-04 (13 dic): la flecha se detuvo o llegó a la punta; el grano que seguía (dura 232 ms) se apaga en 40 ms
+  // para que el sonido termine con el trazo y no después.
+  function stopPencilGrains() {
+    if (!audioCtx || !pencilVoices.size) return;
+    const now = audioCtx.currentTime;
+    pencilVoices.forEach(({ voice, gainNode }) => {
+      try {
+        gainNode.gain.cancelScheduledValues(now);
+        gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
+        gainNode.gain.linearRampToValueAtTime(0.0001, now + 0.04);
+        voice.stop(now + 0.05);
+      } catch (_err) {}
+    });
+    pencilVoices.clear();
   }
 
   function playSound(rawKey, opts = {}) {
@@ -3235,6 +3257,7 @@
     scrollSoundsEnabled: () => soundEnabled,
     playScrollCue,
     playPencilGrain,
+    stopPencilGrains,
     updateScrollBreeze,
     stopScrollBreeze,
     getSoundEventLog: () => soundEventLog.slice(),
