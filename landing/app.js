@@ -2367,6 +2367,18 @@
     });
   }
 
+  // L-05 (prueba en navegador, 13 dic): en «lista» el ramo destacado puede no ser el primero (rotación o "ramo"); en el
+  // celular la repisa corre de lado y su nombre va solo en ella, así que se recorre la repisa hasta dejarlo a la vista.
+  function mostrarRamoActivoEnRepisa() {
+    if (!showcaseThumbs || showcaseModo.navegacion !== "lista") return;
+    const activo = showcaseThumbs.querySelector(".showcase-thumb.is-active");
+    if (!activo || showcaseThumbs.scrollWidth <= showcaseThumbs.clientWidth) return;
+    const caja = showcaseThumbs.getBoundingClientRect();
+    const r = activo.getBoundingClientRect();
+    if (r.left >= caja.left && r.right <= caja.right) return;
+    showcaseThumbs.scrollLeft += r.left - caja.left - (caja.width - r.width) / 2;
+  }
+
   function resolverModoVitrina() {
     const modos = window.MacaVitrinaModos;
     if (!modos) return { destacado: "fijo", navegacion: "solo", destacadoId: (showcaseList.find((r) => r.vitrina === true) || showcaseList[0] || {}).id || "", sello: "", origen: "exhibicion" };
@@ -2615,6 +2627,7 @@
             if (entry.isIntersecting && !showcaseLoadedOnce) {
               showcaseLoadedOnce = true;
               showcaseThumbs.querySelectorAll("img[data-src]").forEach(hydrateCardImage);
+              mostrarRamoActivoEnRepisa();
               if (!dialogEl.open) {
                 const current = showcaseById.get(activeShowcaseId) || showcaseList[0];
                 mountShowcase3D(current);
