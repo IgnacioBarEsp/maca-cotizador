@@ -332,6 +332,18 @@ async function visualCheck() {
     await screenshot(folder, 'inicio-dtallito');
 
     await visit('#como-pedir');
+    // Teléfono (L-04, 13 dic): Cómo pedir va en flujo, sin pista ni capas inertes; se fotografía cada sección.
+    if (width < 640) {
+      assert.equal(await evaluate('MacaLandingsDebug.getFluidState().mode'), 'lite');
+      for (const [selector, title] of [['.cp-layer-s1','azul'],['#pasos-reserva','pasos'],['.cp-s3-m1','ruta'],['.cp-s3-m4','tienda'],['#politicas-preguntas','politicas']]) {
+        await evaluate("document.documentElement.classList.remove('cp-lite-snap'); true");
+        await scrollAt(await evaluate(`scrollY + document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().top`));
+        await evaluate("document.documentElement.classList.add('cp-lite-snap'); true");
+        assert(!await evaluate("!!document.querySelector('.cp-master-track [inert]')"));
+        await screenshot(folder, 'como-pedir-' + title);
+      }
+      continue;
+    }
     const end = (await evaluate("MacaLandingsDebug.getSceneScrollRange('s4')")).endY;
     for (const [g, title] of [[.08,'azul'],[.37,'pasos'],[.6,'ruta'],[.84,'tienda'],[.976,'politicas']]) {
       await scrollAt(end * g);

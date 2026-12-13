@@ -489,6 +489,9 @@
 
   const FALLBACK_REDUCED_MQL = window.matchMedia("(prefers-reduced-motion: reduce)");
   const FALLBACK_FINE_MQL = window.matchMedia("(hover: hover) and (pointer: fine)");
+  // Cómo pedir ligera en celular (Ignacio, 13 dic: «un swipe muy agresivo llega hasta las políticas»): en pantallas
+  // de teléfono la guía deja la pista pegajosa de 10 pantallas y va en flujo normal, con paradas suaves por sección.
+  const CP_LITE_MQL = window.matchMedia("(max-width: 639px), (max-width: 959px) and (pointer: coarse)");
   const NOOP = () => {};
   const FALLBACK_APP_API = Object.freeze({
     playSound: NOOP,
@@ -499,6 +502,11 @@
     restoreShowcaseAfterDialog: NOOP
   });
   const appApi = () => window.MacaApp || FALLBACK_APP_API;
+  const cpLite = () => CP_LITE_MQL.matches;
+  // Cómo pedir sin pista: movimiento reducido o teléfono.
+  const cpStatic = () => appApi().prefersReducedMotion() || cpLite();
+  // En teléfono no hay «Seis tiempos clave»: «Ir a políticas» llega a las preguntas, que traen las seis cifras.
+  const cpTarget = (selector) => (cpLite() && selector === "#politicas-oficiales" ? "#politicas-preguntas" : selector);
   // Cuántos ramos se ven (#259). Si el catálogo no ha cargado, app.js escribe el número al terminar.
   const totalRamosHtml = () => `<span data-total-ramos>${appApi().totalRamos?.() || ""}</span>`;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -1011,6 +1019,51 @@
     cpCache.s4Parts.faqGroups.forEach((group) => group.classList.remove("is-in-view"));
   }
 
+  // Modo de la guía: «stage» (pista con escenas) o «lite» (teléfono, flujo normal). Lo lee el CSS por data-cp-mode.
+  function syncCpMode() {
+    const lite = cpLite();
+    const container = cpCache?.container || document.getElementById("view-como-pedir");
+    if (container) container.dataset.cpMode = lite ? "lite" : "stage";
+    const on = lite && activeView === "como-pedir";
+    if (on) document.body.dataset.cpMode = "lite";
+    else delete document.body.dataset.cpMode;
+    document.documentElement.classList.toggle("cp-lite-snap", on);
+    syncCpLiteReveal(container, on);
+  }
+
+  // En teléfono toda la guía va en la banda clara de la luz (oscura en Noche y Madrugada), sin cambios de fondo.
+  function syncCpLiteTone(container) {
+    // Madrugada vive dentro de Noche (html[data-fase]), así que basta con la luz del body.
+    const dark = document.body.dataset.atmosphere === "noche";
+    const tone = dark ? "dark" : "light";
+    if (container.dataset.cpTone !== tone) container.dataset.cpTone = tone;
+    if (activeView !== "como-pedir") return;
+    const chroma = dark ? "navy" : "cream";
+    if (document.body.dataset.chroma !== chroma) document.body.dataset.chroma = chroma;
+  }
+
+  // Aparición suave de cada paso, momento y grupo de preguntas al entrar en pantalla. Sin JS o con movimiento
+  // reducido todo queda visible desde el inicio (la clase cp-lite-anim es la que oculta).
+  let cpLiteObserver = null;
+  function syncCpLiteReveal(container, on) {
+    cpLiteObserver?.disconnect();
+    cpLiteObserver = null;
+    if (!container) return;
+    const animate = on && !appApi().prefersReducedMotion() && "IntersectionObserver" in window;
+    container.classList.toggle("cp-lite-anim", animate);
+    if (!animate) return;
+    cpLiteObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-lite-in");
+        cpLiteObserver?.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.08 });
+    container.querySelectorAll(".cp-step-slide, .cp-s3-moment, .policy-group").forEach((el) => {
+      if (!el.classList.contains("is-lite-in")) cpLiteObserver.observe(el);
+    });
+  }
+
   function buildFullPolicyChaptersHtml() {
     return POLICY_CHAPTERS.map((ch) => {
       const rowsHtml = ch.rows.map((r) => `
@@ -1289,7 +1342,15 @@
       <!-- Salida continua en marfil: Preguntas frecuentes + Política completa sin corte -->
       <section id="politicas-preguntas" class="cp-policies-faq-wrap" aria-labelledby="cp-faq-title">
         <div class="container">
-          <h2 id="cp-faq-title" class="act-heading" tabindex="-1">Preguntas frecuentes</h2>
+          <h2 id="cp-faq-title" class="act-heading" tabindex="-1"><span class="cp-stage-only">Preguntas frecuentes</span><span class="cp-lite-only">Políticas y preguntas</span></h2>
+          <ul class="cp-lite-only cp-lite-keys" aria-label="Tiempos clave">
+            <li><strong>48 h</strong> para pedir o cancelar</li>
+            <li><strong>50 %</strong> de anticipo</li>
+            <li><strong>10 min</strong> de espera en domicilio</li>
+            <li><strong>1 hora</strong> de resguardo en tienda</li>
+            <li><strong>3 h</strong> de aviso para reagendar</li>
+            <li><strong>15 min</strong> para reportar al recibir</li>
+          </ul>
           <div class="policy-groups-grid">${faqGroupsHtml}</div>
 
           <details id="politica-completa" class="full-policy-drawer">
@@ -1326,6 +1387,7 @@
       </section>
     `;
     cacheComoPedirRefs(container);
+    syncCpMode();
     const fullPolicyDetails = container.querySelector("#politica-completa");
     if (fullPolicyDetails) {
       const hydratePolicy = () => {
@@ -2565,6 +2627,7 @@
   // Un solo temporizador: si la luz cambia otra vez antes de terminar, el anterior no corta el fundido nuevo.
   let cpAtmoFadeTimer = 0;
   new MutationObserver(() => {
+    if (cpCache && activeView === "como-pedir" && cpLite()) syncCpLiteTone(cpCache.container);
     if (!cpCache || cpCache.reduced || activeView !== "como-pedir") return;
     const layers = cpCache.background;
     if (!layers.length) return;
@@ -2655,7 +2718,7 @@
 
   function tryExecuteComoPedirSnap() {
     snapTimerId = 0;
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion() || !userScrollArmed || activeTouchCount > 0 || !cpCache) return;
+    if (activeView !== "como-pedir" || cpStatic() || !userScrollArmed || activeTouchCount > 0 || !cpCache) return;
     userScrollArmed = false;
     const { top, span, maxScroll } = getCpGeometry();
     const y = window.scrollY;
@@ -2682,7 +2745,7 @@
   }
 
   function onCpWheel(event) {
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion()) return;
+    if (activeView !== "como-pedir" || cpStatic()) return;
     if (Math.abs(event.deltaY) < Math.abs(event.deltaX) || event.ctrlKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
     cancelComoPedirSnap();
@@ -2698,7 +2761,7 @@
   }
 
   function onCpTouchMove() {
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion()) return;
+    if (activeView !== "como-pedir" || cpStatic()) return;
     userScrollArmed = true;
   }
 
@@ -2715,7 +2778,7 @@
   }
 
   function onCpKeyDown(event) {
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion() || !CP_SCROLL_KEYS.has(event.key)) return;
+    if (activeView !== "como-pedir" || cpStatic() || !CP_SCROLL_KEYS.has(event.key)) return;
     if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
     cancelComoPedirSnap();
     userScrollArmed = true;
@@ -3266,7 +3329,7 @@
     const cache = cpCache;
     const { layers, s1Parts, s2Parts, s3Parts, s4Parts } = cache;
 
-    if (appApi().prefersReducedMotion()) {
+    if (cpStatic()) {
       if (!cache.reduced) {
         resetComoPedirScroll();
         clearComoPedirInlineStyles();
@@ -3277,6 +3340,7 @@
         cache.lastBgRgb = "";
         container.dataset.cpTone = "dark";
       }
+      if (cpLite()) syncCpLiteTone(container);
       return false;
     }
     if (cache.reduced) {
@@ -3662,7 +3726,7 @@
     }
 
     const guide = activeView === "como-pedir";
-    const isStatic = audio.prefersReducedMotion() || (!guide && !founderStory.container.classList.contains("has-founder-motion"));
+    const isStatic = audio.prefersReducedMotion() || (guide && cpLite()) || (!guide && !founderStory.container.classList.contains("has-founder-motion"));
     const y = window.scrollY;
     const position = isStatic ? y : guide ? cpCache.drawnG : founderStory.drawn;
     const previous = scrollSoundFrame;
@@ -3857,6 +3921,38 @@
   }, { passive: true });
   FALLBACK_REDUCED_MQL.addEventListener("change", () => {
     resetScrollSound();
+    syncCpMode();
+    requestScrubTick();
+  });
+  // Al girar una tableta o cruzar 640 px la guía cambia de largo: se vuelve a la misma sección y no al mismo píxel.
+  const CP_MODE_SECTIONS = ["#pasos-reserva", "#horarios-envios", "#politicas-oficiales"];
+  function currentCpSection() {
+    if (activeView !== "como-pedir" || !cpCache) return null;
+    if (!cpCache.reduced) {
+      const G = cpCache.drawnG;
+      return G < 0.202 ? "" : G < 0.526 ? "#pasos-reserva" : G < 0.866 ? "#horarios-envios" : "#politicas-oficiales";
+    }
+    const line = innerHeight * 0.4;
+    let found = "";
+    for (const selector of CP_MODE_SECTIONS) {
+      const el = cpCache.container.querySelector(cpTarget(selector));
+      if (el && el.getBoundingClientRect().top <= line) found = selector;
+    }
+    return found;
+  }
+  CP_LITE_MQL.addEventListener("change", () => {
+    const section = currentCpSection();
+    if (cpCache) cpCache.geometry = null;
+    resetScrollSound();
+    syncCpMode();
+    if (section !== null) {
+      requestAnimationFrame(() => {
+        if (!section) window.scrollTo({ top: 0, behavior: "instant" });
+        else if (!cpStatic()) scrollToGlobalG(CP_FOCUS_POINTS[section], true);
+        else document.querySelector(cpTarget(section))?.scrollIntoView({ behavior: "instant", block: "start" });
+        requestScrubTick();
+      });
+    }
     requestScrubTick();
   });
 
@@ -3893,6 +3989,7 @@
 
     if (activeView !== targetView) resetScrollSound();
     activeView = targetView;
+    syncCpMode();
     syncViewGlobalListeners(targetView);
     const meta = VIEW_META[targetView] || VIEW_META.home;
     document.body.setAttribute("data-active-view", targetView);
@@ -3923,10 +4020,10 @@
     }
 
     if (focusSelector) {
-      if (targetView === "como-pedir" && Object.hasOwn(CP_FOCUS_POINTS, focusSelector) && !appApi().prefersReducedMotion()) {
+      if (targetView === "como-pedir" && Object.hasOwn(CP_FOCUS_POINTS, focusSelector) && !cpStatic()) {
         scrollToGlobalG(CP_FOCUS_POINTS[focusSelector], true);
       } else {
-        const targetEl = document.querySelector(focusSelector);
+        const targetEl = document.querySelector(cpTarget(focusSelector));
         if (targetEl) {
           targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
         }
@@ -3973,7 +4070,7 @@
 
     if (targetView === activeView && resolvedFocus) {
       appApi().playSound(resolvedFocus === "#politicas-oficiales" ? "politicas-folio" : "roce");
-      const targetEl = document.querySelector(resolvedFocus);
+      const targetEl = document.querySelector(cpTarget(resolvedFocus));
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
       }
@@ -4580,7 +4677,7 @@
     });
 
     root.addEventListener("focusin", (event) => {
-      if (appApi().prefersReducedMotion() || !cpCache) return;
+      if (cpStatic() || !cpCache) return;
       const el = event.target;
       if (el.closest(".cp-layer-s1") && cpCache.progress.p1 > 0.05) {
         scrollToGlobalG(0, true);
@@ -4612,7 +4709,7 @@
     ]);
 
     root.addEventListener("keydown", (event) => {
-      if (appApi().prefersReducedMotion()) return;
+      if (cpStatic()) return;
       const stops = event.target === moments[1] ? CP_MOMENT_HOLDS.slice(1, 3)
         : event.target === moments[2] ? CP_MOMENT_HOLDS.slice(3, 6) : null;
       if (stops && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
@@ -4657,7 +4754,7 @@
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
         const href = link.getAttribute("href");
         const toPolicies = isOrderGuide && href === "#politicas-oficiales";
-        if (toPolicies && !appApi().prefersReducedMotion()) {
+        if (toPolicies && !cpStatic()) {
           event.preventDefault();
           appApi().playSound("politicas-folio");
           scrollToGlobalG(CP_SEGMENTS.s4.holdG, event.detail === 0);
@@ -4666,21 +4763,21 @@
         }
         // «Ver los cuatro pasos»: recorre la escena completa hasta el primer paso, así el ramo se envuelve en el camino.
         const toSteps = isOrderGuide && href === "#pasos-reserva";
-        if (toSteps && !appApi().prefersReducedMotion()) {
+        if (toSteps && !cpStatic()) {
           event.preventDefault();
           appApi().playSound("roce");
           scrollToGlobalG(CP_FOCUS_POINTS["#pasos-reserva"], event.detail === 0);
           if (event.detail === 0) rootEl.querySelector("#guia-pasos-titulo")?.focus({ preventScroll: true });
           return;
         }
-        const dest = rootEl.querySelector(href) || document.querySelector(href);
+        const dest = rootEl.querySelector(cpTarget(href)) || document.querySelector(href);
         if (dest) {
           event.preventDefault();
           appApi().playSound(toPolicies ? "politicas-folio" : "roce");
           dest.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
           // Revisión adversarial C-02: con teclado el foco también llega al destino en movimiento reducido.
           if (event.detail === 0) {
-            const titulo = toSteps ? "#guia-pasos-titulo" : toPolicies ? "#politicas-titulo" : "";
+            const titulo = toSteps ? "#guia-pasos-titulo" : toPolicies ? (cpLite() ? "#cp-faq-title" : "#politicas-titulo") : "";
             if (titulo) rootEl.querySelector(titulo)?.focus({ preventScroll: true });
           }
         }
@@ -5122,7 +5219,8 @@
     },
     getFluidState() {
       return {
-        engine: activeView === "como-pedir" && !appApi().prefersReducedMotion() ? "native" : "none",
+        engine: activeView === "como-pedir" && !cpStatic() ? "native" : "none",
+        mode: cpLite() ? "lite" : "stage",
         progressLerp: CP_PROGRESS_LERP,
         snapActive: Boolean(cpSnap),
         lastSnap: lastSnapInfo ? { ...lastSnapInfo } : null

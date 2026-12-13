@@ -78,7 +78,7 @@ async function capture(folder, name) {
   await writeFile(`${output}/${folder}/${name}.png`, Buffer.from(data, 'base64'));
 }
 
-const sizes = [[1440, 900], [1280, 800], [390, 844]];
+const sizes = [[1440, 900], [1280, 800], [414, 896], [390, 844], [360, 740]];
 const padded = number => String(Math.round(number)).padStart(5, '0');
 const displayState = `(() => {
   const [track, sticky, faq] = ['.cp-master-track','.cp-master-sticky','.cp-policies-faq-wrap'].map(selector => document.querySelector(selector));
@@ -100,6 +100,47 @@ const displayState = `(() => {
   };
 })()`;
 
+// Cómo pedir ligera (L-04, 13 dic): en teléfono no hay pista; la guía va en flujo y sin «Seis tiempos clave».
+const liteState = `(() => {
+  const top = selector => Math.round(scrollY + document.querySelector(selector).getBoundingClientRect().top);
+  return {
+    mode: MacaLandingsDebug.getFluidState().mode,
+    wide: document.documentElement.scrollWidth > innerWidth,
+    sticky: getComputedStyle(document.querySelector('.cp-master-sticky')).position,
+    s4: getComputedStyle(document.querySelector('.cp-layer-s4')).display,
+    snap: getComputedStyle(document.documentElement).scrollSnapType,
+    hero: top('.cp-layer-s1'), steps: top('#pasos-reserva'), where: top('#horarios-envios'), faq: top('#politicas-preguntas'),
+    hidden: [...document.querySelectorAll('.cp-step-slide, .cp-s3-moment, .cp-pay-word')].filter(el => getComputedStyle(el).visibility !== 'visible').length,
+    keys: document.querySelectorAll('.cp-lite-keys li').length,
+    inert: !!document.querySelector('.cp-master-track [inert]')
+  };
+})()`;
+
+async function liteSnapshots(width, height, folder) {
+  const state = await evaluate(liteState);
+  assert.equal(state.mode, 'lite', `${folder}: debía ir en modo ligero`);
+  assert(!state.wide, `${folder}: desborde horizontal`);
+  assert.equal(state.sticky, 'static');
+  assert.equal(state.s4, 'none', `${folder}: «Seis tiempos clave» no va en teléfono`);
+  assert(state.snap.includes('y'), `${folder}: sin paradas de scroll`);
+  assert(state.hero < state.steps && state.steps < state.where && state.where < state.faq, `${folder}: secciones fuera de orden`);
+  assert(state.faq < height * 6.5, `${folder}: la guía mide ${(state.faq / height).toFixed(1)} pantallas antes de las preguntas`);
+  assert.equal(state.hidden, 0);
+  assert.equal(state.keys, 6, `${folder}: faltan las seis cifras sobre las preguntas`);
+  assert(!state.inert);
+  for (const [selector, name] of [['.cp-layer-s1', '01-portada'], ['#pasos-reserva', '02-pasos'], ['#horarios-envios', '03-donde-y-cuando'],
+    ['.cp-s3-m3', '04-pagos'], ['#politicas-preguntas', '05-preguntas']]) {
+    await evaluate(`document.documentElement.classList.remove('cp-lite-snap'); document.querySelector('${selector}').scrollIntoView({block:'start',behavior:'instant'}); document.documentElement.classList.add('cp-lite-snap'); true`);
+    await delay(420);
+    assert(await evaluate(`[...document.querySelectorAll('.cp-step-slide, .cp-s3-moment, .policy-group')].filter(el => {
+      const box = el.getBoundingClientRect();
+      return box.top < innerHeight * .8 && box.bottom > 0;
+    }).every(el => Number(getComputedStyle(el).opacity) > .99)`), `${folder} ${name}: algo visible quedó transparente`);
+    await capture(folder, `ligera-${name}`);
+  }
+  console.log(`${folder} · modo ligero: ${(state.faq / height).toFixed(1)} pantallas hasta las preguntas, cinco capturas`);
+}
+
 async function snapshots() {
   const only = Number(process.env.MACA_QA_WIDTH);
   for (const [width, height] of sizes.filter(([width]) => !only || width === only)) {
@@ -107,6 +148,10 @@ async function snapshots() {
     await mkdir(`${output}/${folder}`, { recursive: true });
     await viewport(width, height);
     await route('#como-pedir');
+    if (width < 640) {
+      await liteSnapshots(width, height, folder);
+      continue;
+    }
     await scroll(0);
     const start = await evaluate(displayState);
     const transitionPositions = [.198, .278, .363, .447, .523, .527, .532, .598, .61, .704, .72, .734, .75, .762, .781, .798, .865, .949, .978, 1];
@@ -254,21 +299,30 @@ async function keyboardAndMotion() {
   frames.sort((a,b) => a - b);
   console.log(`Cadencia · mediana ${frames[Math.floor(frames.length / 2)].toFixed(1)} ms, p95 ${frames[Math.floor(frames.length * .95)].toFixed(1)} ms`);
 
+  // Teléfono (L-04): un deslizamiento fuerte con inercia se queda antes de las preguntas.
   await viewport(390, 844);
   await route('#como-pedir');
-  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 177, y: 700 }] });
-  for (const y of [653, 574, 463, 316, 143]) {
-    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 177, y }] });
-  }
-  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await until('scrollY > 380');
-  await until('MacaLandingsDebug.getComoPedirProgress().g > .04');
-  console.log('Móvil · un deslizamiento táctil mueve la pista y revela el armado');
+  assert.equal(await evaluate(`MacaLandingsDebug.getFluidState().mode`), 'lite');
+  await send('Input.synthesizeScrollGesture', { x: 195, y: 700, yDistance: -620, speed: 5200, gestureSourceType: 'touch', preventFling: false });
+  await delay(1600);
+  const flick = await evaluate(liteState);
+  const afterFlick = await evaluate('scrollY');
+  assert(afterFlick > 0, 'Móvil · el deslizamiento no movió la página');
+  assert(afterFlick <= flick.steps + 2, `Móvil · el primer deslizamiento fuerte pasó de los pasos (${afterFlick} > ${flick.steps})`);
+  await send('Input.synthesizeScrollGesture', { x: 195, y: 700, yDistance: -620, speed: 5200, gestureSourceType: 'touch', preventFling: false });
+  await delay(1600);
+  assert(await evaluate('scrollY') <= flick.where + 2, 'Móvil · el segundo deslizamiento fuerte pasó de «Dónde y cuándo»');
+  console.log(`Móvil · deslizamiento fuerte: se detuvo en ${afterFlick} px (pasos ${flick.steps}, dónde y cuándo ${flick.where})`);
+  await evaluate(`scrollTo({top:0,behavior:'instant'}); true`);
+  await delay(300);
+  await evaluate(`document.querySelector('.cp-s1-actions a:last-child').click(); true`);
+  await until(`Math.abs(document.querySelector('#politicas-preguntas').getBoundingClientRect().top) < 4`);
+  console.log('Móvil · «Ir a políticas» llega a «Políticas y preguntas»');
 
   const motion = value => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
   await motion('reduce');
   await until(`getComputedStyle(document.querySelector('.cp-master-sticky')).position === 'static' && !document.querySelector('.cp-master-track [inert]')`);
-  await viewport(390, 844);
+  await viewport(1024, 768);
   await route('#como-pedir');
   assert(await evaluate(`(() => {
     const sections = [...document.querySelectorAll('.cp-layer')];
@@ -279,7 +333,7 @@ async function keyboardAndMotion() {
   await mkdir(`${output}/movimiento-reducido`, { recursive: true });
   for (const [selector, name] of [['.cp-layer-s1', '01-azul'], ['.cp-step-slide', '02-pasos'], ['.cp-s3-m2', '03-turnos-y-pagos'], ['.cp-layer-s4', '04-politicas']]) {
     await evaluate(`document.querySelector('${selector}').scrollIntoView({block:'start',behavior:'instant'}); true`);
-    await capture('movimiento-reducido', `390x844-${name}`);
+    await capture('movimiento-reducido', `1024x768-${name}`);
   }
   await motion('no-preference');
   console.log('Movimiento reducido · cuatro secciones en flujo y todos los pasos disponibles');

@@ -61,10 +61,10 @@ La landing vive en `MACA/landing` y su código está en Git desde #148. **El mat
 
 - El fondo ocupa toda la pantalla y cambia con el mismo avance que las escenas. La caja se centra mientras se arma, el listón lleva la cuenta de los pasos y el trazo de cobertura une la tienda con Zamora y Jacona centro.
 - El avance visual interpola el destino con un factor de `0.12` por fotograma. El ajuste asistido actúa al pasar el 70 % o quedar por debajo del 30 % entre dos paradas. Los cuatro pasos y cada forma de pago tienen paradas propias.
-- En móvil, la pista requiere menos scroll y mantiene la navegación inferior. Con movimiento reducido se muestra toda la guía en flujo normal. Con teclado, Tab y Mayús+Tab recorren las escenas y las acciones. Las flechas izquierda y derecha recorren los turnos y las formas de pago.
+- En teléfono (menos de 640 px, o menos de 960 px con pantalla táctil) la guía va ligera (L-04, 13 dic): sin pista pegajosa, en flujo normal, con paradas suaves de `scroll-snap` en los pasos y en «Dónde y cuándo», para que un deslizamiento fuerte no llegue de golpe a las políticas. «Seis tiempos clave» no se muestra; sus seis cifras van condensadas sobre «Políticas y preguntas», y «Ir a políticas» llega ahí. Cada luz pinta la guía con su banda clara (oscura en Noche y Madrugada). Con movimiento reducido se muestra toda la guía en flujo normal. Con teclado, Tab y Mayús+Tab recorren las escenas y las acciones. Las flechas izquierda y derecha recorren los turnos y las formas de pago.
 - Las preguntas empiezan a entrar antes de que se suelte el escenario. Sus columnas se escalonan 70 ms en escritorio.
 
-Las capturas de [Cómo pedir](capturas/como-pedir-codex/) incluyen el estado previo y el recorrido en `1440×900`, `1280×800` y `390×844`. El script `qa-como-pedir.mjs` usa Node.js y una sesión de Chrome con depuración local en el puerto `9229`. Con el servidor de abajo en marcha, ejecuta `node qa-como-pedir.mjs --capturas --pruebas` para reproducir las capturas y verificar el teclado, el movimiento reducido y las demás vistas.
+Las capturas de [Cómo pedir](capturas/como-pedir-codex/) incluyen el estado previo y el recorrido en `1440×900` y `1280×800`, y el modo ligero en `414×896`, `390×844` y `360×740`. El script `qa-como-pedir.mjs` usa Node.js y una sesión de Chrome con depuración local en el puerto `9229`. Con el servidor de abajo en marcha, ejecuta `node qa-como-pedir.mjs --capturas --pruebas` para reproducir las capturas y verificar el teclado, el movimiento reducido y las demás vistas.
 
 ## Luz de tarde
 

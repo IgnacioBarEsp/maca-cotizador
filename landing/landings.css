@@ -1622,6 +1622,170 @@ body[data-active-view="como-pedir"] :is(.header-bg, .petals-layer) {
   .cp-policies-faq-wrap { margin-top: 0; }
 }
 
+/* Cómo pedir ligera en celular (L-04, Ignacio, 13 dic: «un swipe muy agresivo llega hasta las políticas»).
+   En teléfono (data-cp-mode="lite", lo pone landings.js) la guía deja la pista de 10 pantallas y va en flujo normal:
+   portada corta, cuatro pasos en lista, «Dónde y cuándo» compacto y las preguntas. «Seis tiempos clave» no se muestra:
+   sus seis cifras (48 h, 50 %, 10 min, 1 hora, 3 h y 15 min) ya están en las respuestas de las preguntas.
+   Paradas suaves con scroll-snap: un deslizamiento fuerte se detiene en los pasos y en «Dónde y cuándo». */
+.cp-lite-only { display: none; }
+
+#view-como-pedir[data-cp-mode="lite"] {
+  --cp-lite-a: #F5F1EA;
+  --cp-lite-b: #FFFDF9;
+  --cp-lite-ink: #2E4A63;
+  --cp-lite-accent: #755B00;
+  background: var(--cp-lite-a);
+}
+
+body[data-atmosphere="atardecer"] #view-como-pedir[data-cp-mode="lite"] {
+  --cp-lite-a: #E9DEC9;
+  --cp-lite-b: #F1E6D3;
+  --cp-lite-ink: #3B2328;
+  --cp-lite-accent: #5C4300;
+}
+
+body[data-atmosphere="noche"] #view-como-pedir[data-cp-mode="lite"] {
+  --cp-lite-a: #162330;
+  --cp-lite-b: #1B2A39;
+  --cp-lite-ink: #F8F3E8;
+  --cp-lite-accent: #F3D27A;
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #view-como-pedir[data-cp-mode="lite"] {
+  --cp-lite-a: #1F1936;
+  --cp-lite-b: #262040;
+  --cp-lite-ink: #FFF6EC;
+  --cp-lite-accent: #F6D98B;
+}
+
+body[data-cp-mode="lite"][data-active-view="como-pedir"] { background: #F5F1EA; }
+body[data-cp-mode="lite"][data-atmosphere="atardecer"][data-active-view="como-pedir"] { background: #E9DEC9; }
+body[data-cp-mode="lite"][data-atmosphere="noche"][data-active-view="como-pedir"] { background: #162330; }
+html[data-fase="madrugada"] body[data-cp-mode="lite"][data-atmosphere="noche"][data-active-view="como-pedir"] { background: #1F1936; }
+body[data-cp-mode="lite"] .cp-ambient { display: none !important; }
+
+html.cp-lite-snap { scroll-snap-type: y proximity; }
+
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-layer-s1, #pasos-reserva, #horarios-envios, #politicas-preguntas) { scroll-snap-align: start; }
+#view-como-pedir[data-cp-mode="lite"] :is(#pasos-reserva, #horarios-envios) { scroll-snap-stop: always; }
+/* «Dónde y cuándo» mide más de una pantalla: cada momento es una parada suave, así la tienda no brinca a las preguntas. */
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-moment { scroll-snap-align: start; }
+
+#view-como-pedir[data-cp-mode="lite"] span.cp-lite-only { display: inline; }
+#view-como-pedir[data-cp-mode="lite"] :is(p, ul).cp-lite-only { display: block; }
+#view-como-pedir[data-cp-mode="lite"] .cp-stage-only { display: none; }
+
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-master-track, .cp-master-sticky) {
+  position: static;
+  height: auto;
+  overflow: visible;
+}
+
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-layer, .cp-step-slide, .cp-s3-moment) {
+  position: relative;
+  inset: auto;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+#view-como-pedir[data-cp-mode="lite"] .cp-layer { display: block; padding: 40px 0 32px; }
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-layer-s4, .cp-s1-cue, .cp-s1-wind, .cp-studio-light, .cp-step-counter,
+  .cp-steps-ribbon-wrap, .cp-step-index, .cp-step-art) { display: none; }
+
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-layer-s1, .cp-s3-m1, .cp-s3-m2, .cp-s3-m3) {
+  color: var(--cp-lite-ink);
+  --chroma-ink: var(--cp-lite-ink);
+  --chroma-muted: var(--cp-lite-ink);
+  --chroma-accent: var(--cp-lite-accent);
+  --chroma-rule: color-mix(in srgb, var(--cp-lite-ink) 20%, transparent);
+  --cp-focus: var(--cp-lite-accent);
+}
+
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-gold-stroke, .cp-art-stroke, .cp-art-ring-stroke, .cp-art-half-ribbon, #cp-sig-route-path) { stroke-dashoffset: 0; }
+
+/* Portada: título, dos enlaces y la caja de regalo quieta, en menos de una pantalla. */
+#view-como-pedir[data-cp-mode="lite"] .cp-layer-s1 {
+  padding: calc(env(safe-area-inset-top, 0px) + 7rem) 0 28px;
+  background: var(--cp-lite-a);
+}
+#view-como-pedir[data-cp-mode="lite"] .cp-s1-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: 0; }
+#view-como-pedir[data-cp-mode="lite"] #cp-hero-title { font-size: clamp(2.25rem, 11vw, 3.25rem); }
+#view-como-pedir[data-cp-mode="lite"] .cp-s1-copy .chroma-actions { gap: 0 16px; margin-top: 12px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s1-copy .cp-text-link { display: inline-flex; align-items: center; min-height: 48px; font-size: 0.9rem; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s1-stage { justify-self: center; }
+#view-como-pedir[data-cp-mode="lite"] .cp-gift-cluster { width: min(56vw, 230px); }
+
+/* Los cuatro pasos en lista: número dorado, frase y una línea. */
+#view-como-pedir[data-cp-mode="lite"] #pasos-reserva { background: var(--cp-lite-b); }
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-s2-shell, .cp-s3-shell) { display: block; height: auto; }
+#view-como-pedir[data-cp-mode="lite"] .cp-step-viewport { margin-top: 12px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-step-slide {
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  grid-template-rows: auto;
+  gap: 0 12px;
+  align-items: start;
+  padding: 16px 0;
+  border-top: 1px solid var(--chroma-rule);
+}
+#view-como-pedir[data-cp-mode="lite"] .cp-step-num-wrap { justify-self: start; font-size: 2.6rem; line-height: 1; padding-right: 0; }
+#view-como-pedir[data-cp-mode="lite"] .cp-step-num-fill { clip-path: none; }
+#view-como-pedir[data-cp-mode="lite"] .cp-step-statement { grid-row: auto; grid-column: 2; min-height: 0; padding-top: 2px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-step-statement h3 { font-size: clamp(1.35rem, 6.2vw, 1.75rem); line-height: 1.15; }
+#view-como-pedir[data-cp-mode="lite"] .cp-step-lead { margin-top: 4px; font-size: 0.95rem; }
+#view-como-pedir[data-cp-mode="lite"] .cp-step-sub .cp-text-link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* «Dónde y cuándo»: cuatro momentos cortos, uno debajo del otro. */
+#view-como-pedir[data-cp-mode="lite"] #horarios-envios { background: var(--cp-lite-a); }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-viewport { margin-top: 6px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-moment { padding: 20px 0; border-top: 1px solid var(--chroma-rule); }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-m1 { border-top: 0; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-m1-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-m1-copy { max-width: none; }
+#view-como-pedir[data-cp-mode="lite"] :is(.cp-s3-m1, .cp-s3-m4) .cp-s3-display { font-size: clamp(1.75rem, 8.4vw, 2.4rem); }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-m1-art { width: min(100%, 320px); margin-inline: auto; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-m1-art svg { display: block; width: 100%; height: auto; max-height: 180px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-kicker-serif { margin-bottom: 8px; font-size: 1.35rem; }
+#view-como-pedir[data-cp-mode="lite"] .cp-odometer-window { width: 100%; height: auto; overflow: visible; }
+#view-como-pedir[data-cp-mode="lite"] .cp-odometer-track { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 32px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-odometer-item { height: auto; }
+#view-como-pedir[data-cp-mode="lite"] .cp-odometer-digits { font-size: clamp(2.1rem, 10.5vw, 3rem); }
+#view-como-pedir[data-cp-mode="lite"] .cp-odometer-label { font-size: 1.05rem; }
+#view-como-pedir[data-cp-mode="lite"] .cp-pay-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; }
+#view-como-pedir[data-cp-mode="lite"] .cp-pay-word { grid-area: auto; overflow: visible; font-size: clamp(1.55rem, 7.6vw, 2.1rem); visibility: visible; }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-gold-line { color: var(--cp-lite-accent); }
+#view-como-pedir[data-cp-mode="lite"] .cp-s3-actions :is(.btn-primary, .cp-text-link) { min-height: 48px; display: inline-flex; align-items: center; }
+
+/* Preguntas y política completa justo después, sin el traslape de la pista. */
+#view-como-pedir[data-cp-mode="lite"] .cp-policies-faq-wrap { margin-top: 0; padding: 40px 0 44px; background: var(--cp-lite-b); }
+/* Las seis cifras de «Seis tiempos clave», condensadas en una lista corta encima de las preguntas. */
+#view-como-pedir[data-cp-mode="lite"] ul.cp-lite-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 6px 16px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 2px solid var(--cp-gold);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+#view-como-pedir[data-cp-mode="lite"] .cp-lite-keys strong { font: 400 1.2rem/1.1 var(--cp-serif); color: var(--cp-gold-text); margin-right: 4px; }
+#view-como-pedir[data-cp-mode="lite"] .chapter-next { background: var(--cp-lite-a); }
+#view-como-pedir[data-cp-mode="lite"] .cp-policies-faq-wrap .policy-group { opacity: 1; transform: none; }
+#view-como-pedir[data-cp-mode="lite"] .cp-policies-faq-wrap .policy-group-rule { transform: none; }
+
+/* Aparición suave al entrar en pantalla (solo con JS y sin movimiento reducido). */
+@media (prefers-reduced-motion: no-preference) {
+  #view-como-pedir.cp-lite-anim[data-cp-mode="lite"] :is(.cp-step-slide, .cp-s3-moment, .cp-policies-faq-wrap .policy-group) {
+    transition: opacity 260ms ease-out, transform 320ms var(--ease-enter, ease-out);
+  }
+  #view-como-pedir.cp-lite-anim[data-cp-mode="lite"] :is(.cp-step-slide, .cp-s3-moment, .cp-policies-faq-wrap .policy-group):not(.is-lite-in):not(:focus-within) {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+
 .chroma-kicker {
   display: inline-block;
   font-size: 0.9375rem;
