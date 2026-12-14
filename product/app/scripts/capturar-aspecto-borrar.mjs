@@ -59,7 +59,7 @@ export default async function borrar(env) {
   await cap(page, 'pedido-1-antes', 'Cancelar un pedido: la agenda antes');
   await cap(page, 'pedido-2-detalle', 'Cancelar un pedido: el detalle', () => go(page, /^Ver pedido D1-0002, /, 800));
   await cap(page, 'pedido-3-confirmar', 'Cancelar un pedido: la hoja «Cancelar pedido»', () => go(page, /^Cancelar pedido/));
-  await cap(page, 'pedido-4-despues', 'Cancelar un pedido: después de «Confirmar cancelación»', () => go(page, /^Confirmar cancelación/, 1000));
+  await cap(page, 'pedido-4-despues', 'Cancelar un pedido: después de «Confirmar cancelación»', async () => { await go(page, /^(Ninguno|Reembolso)/).catch(() => undefined); await go(page, /^Confirmar cancelación/, 1000); });
   await close(page);
 
   // Pago: anular desde el historial.

@@ -50,7 +50,9 @@ export default async function flujos(env) {
   await cap(page, 'f06-3-cotizacion-aceptada', 'F-06 paso 3: la cotización aceptada con «Apartar el pedido»', () => go(page, /^(Ramo Luna|Cotización)/, 800));
   await cap(page, 'f06-4-formulario', 'F-06 paso 4: el formulario de apartar, fecha vacía', () => go(page, 'Apartar el pedido', 800));
   await cap(page, 'f06-5-fecha', 'F-06 paso 5: elegir la fecha', () => go(page, /^(Elige|Fecha|Hoy)/));
-  await tab(page, 'Pedidos').catch(() => undefined);
+  await close(page);
+  page = await fresh();
+  await tab(page, 'Pedidos');
   await cap(page, 'f06b-1-venta-en-tienda', 'F-06b paso 1: Venta en tienda, los ramos', () => go(page, 'Venta en tienda'));
   await cap(page, 'f06b-2-venta', 'F-06b paso 2: la venta con total y forma de pago', () => go(page, /^Ramo /, 800));
   await close(page);
@@ -118,7 +120,7 @@ export default async function flujos(env) {
   page = await fresh();
   await cap(page, 'f19-1-resultados', 'F-19: Resultados de la temporada', async () => { await tab(page, 'Pedidos'); await go(page, /^Resultados de/, 900); });
   await close(page);
-  page = await fresh('?presupuesto&recuperado');
+  page = await fresh('?presupuesto&cuenta=admin&recuperado');
   await cap(page, 'f16-1-recuperado', 'F-16: «Se perdió al restaurar tu cuenta» (Cuenta)', async () => { await tab(page, 'Ajustes'); await go(page, /^Cuenta/, 800); });
   await close(page);
   missing.push('- F-03b Fotos de referencia: previsto, sin integración en la app (componente aislado; `ReferencePhotos`).');

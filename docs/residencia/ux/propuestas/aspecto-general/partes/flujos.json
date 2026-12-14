@@ -26,6 +26,7 @@
   "- `223-flujo-f06-3-cotizacion-aceptada.png`: F-06 paso 3: la cotización aceptada con «Apartar el pedido»",
   "- `224-flujo-f06-4-formulario.png`: F-06 paso 4: el formulario de apartar, fecha vacía",
   "- `225-flujo-f06-5-fecha.png`: F-06 paso 5: elegir la fecha",
+  "- `226-flujo-f06b-1-venta-en-tienda.png`: F-06b paso 1: Venta en tienda, los ramos",
   "- `227-flujo-f06b-2-venta.png`: F-06b paso 2: la venta con total y forma de pago",
   "- `228-flujo-f08-1-agenda.png`: F-08 paso 1: la agenda de Pedidos",
   "- `229-flujo-f08-2-dias.png`: F-08 paso 2: el título elige el día (Hoy, Mañana, Próximos, Cancelados)",
@@ -70,7 +71,6 @@
   "- F-13 y F-13b: se capturan en la parte de acceso (100-117)."
  ],
  "failures": [
-  "flujos/226-flujo-f06b-1-venta-en-tienda: locator.click: Timeout 15000ms exceeded. [Regresar a Cotización | Hora: Acordar hora | Entrega: Recoger en tienda | Recibe: Nombre (opcional) | Tarjeta: Sin tarjeta | Anticipo: Sin anticipo · Total $750.00 | Continuar sin anticipo | Confirmar pedido]",
   "flujos/235-flujo-f09-1-historial: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]",
   "flujos/241-flujo-f10-2-buscar: locator.fill: Timeout 15000ms exceeded. [Agregar clienta | Florista ficticia, 1 cotización | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]"
  ]
