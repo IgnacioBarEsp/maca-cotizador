@@ -35,10 +35,10 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
   const wide = useWindowDimensions().width >= WIDE;
   const ready = email.trim() !== '' && password !== '';
 
-  const enter = async (discardLocal = false) => {
+  const enter = async (discardLocal = false, carryLocal = false) => {
     if (api.busy || !ready) return;
     api.setMessage('');
-    const ok = await api.link(email, password, { discardLocal });
+    const ok = await api.link(email, password, { discardLocal, carryLocal });
     if (ok) {
       setPassword('');
       await api.finishWelcome();
@@ -88,6 +88,7 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
               <Button label={api.busy ? 'Entrando…' : 'Entrar'} busy={api.busy} onPress={() => void enter()} disabled={!ready} />
               {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
               {/* P-40 (#374): the session never erases work done without an account unless she chooses it here too. */}
+              {api.localPrompt?.canCarry && <Button variant="quiet" label={LOCAL_COPY.carry} onPress={() => void enter(false, true)} disabled={api.busy} />}
               {api.localPrompt && <Button variant="quiet" label={LOCAL_COPY.erase} onPress={() => void enter(true)} disabled={api.busy} />}
               {!forgot ? (
                 <Button variant="quiet" label={WELCOME_COPY.forgot} onPress={() => setForgot(true)} />

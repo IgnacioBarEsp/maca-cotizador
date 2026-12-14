@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 374,
+  "change": "carry-local-work-to-account",
+  "surfaces": [
+    "data-migration-sync",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/carry-local-work-to-account/tasks.md · openspec validate --strict (14 dic).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/carry-local-work-to-account/tasks.md · Vitest 1287/1287, src/flows 9/9, tsc; Edge carry-local, local-sign-in, first-run y account-switch en verde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/scripts/test-carry-local.mjs · Las tres opciones son botones de la ventana de la casa, encontrados por su nombre.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/P-43/p43-real-ventana-360.png · P-43 por delegación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/P-43/p43-real-ventana-360.png · A 360 × 800; reutiliza ConfirmWindow.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/374",
+      "justification": "Opción B de P-40, seguimiento anotado en #374.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/carry-local-work-to-account/proposal.md",
+      "justification": "Ventana de Cuenta y bienvenida; tabla de riesgo de datos.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Prototipo A, B y C y captura real de A.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "product/app/src/shell/carryLocal.test.ts",
+      "justification": "Corte en cada escritura y reintento tras respuesta perdida, sin duplicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-before-erase",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "product/app/src/shell/carryLocal.test.ts",
+      "justification": "La copia se escribe antes del borrado; un corte deja todo o termina desde la copia.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-idempotency",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "product/app/src/shell/carryLocal.test.ts",
+      "justification": "Llevar dos veces deja cada opId una vez y el mismo folio; el Worker aplica cada opId una vez.",
+      "profileCondition": null
+    },
+    {
+      "id": "mutation-testing",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/carry-local-work-to-account/tasks.md",
+      "justification": "Tres mutaciones de carryLocalWork detectadas.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR.",
+    "status": "verified",
+    "evidence": "openspec/changes/carry-local-work-to-account/proposal.md",
+    "justification": "Lo llevado es trabajo normal de la cuenta; sin esquema nuevo."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/carry-local-work-to-account/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo Â· Llevar lo de este teléfono a mi cuenta (P-43)</title>
+<!-- Ronda 1 de P-43 (#374, opción B de P-40): llevar lo hecho sin cuenta a la cuenta. ?v=a, ?v=b o ?v=c. Tokens de product/app/src/ui/theme.ts. -->
+<style>
+  :root { --cream:#F5F1EA; --ink:#2E4A63; --blue:#4A6D8C; --text:#4A4A4A; --muted:#5E6873; --line:#D9DAD7; --paper:#FFFDF9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--cream); color:var(--text); font:15px/22px system-ui, sans-serif; }
+  .screen { width:100%; max-width:420px; min-height:100vh; margin:0 auto; padding:16px 20px 96px; display:flex; flex-direction:column; gap:12px; }
+  .brand { display:flex; justify-content:space-between; align-items:baseline; color:var(--muted); font-size:13px; }
+  .brand b { font:600 15px/22px Georgia, serif; color:var(--ink); letter-spacing:.08em; }
+  h1 { font:400 28px/33px Georgia, serif; color:var(--ink); margin:12px 0 0; }
+  .seg { display:flex; gap:20px; }
+  .seg span { font-weight:600; padding:12px 0; color:var(--muted); }
+  .seg span.on { color:var(--ink); border-bottom:2px solid var(--ink); }
+  .muted { color:var(--muted); margin:0; }
+  .field { border-bottom:1px solid var(--line); padding:8px 0; }
+  .field small { display:block; color:var(--muted); font-size:13px; }
+  .outline { min-height:48px; padding:0 20px; border:1.5px solid var(--ink); border-radius:24px; color:var(--ink); font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .shade { position:fixed; inset:0; background:rgba(46,74,99,.28); }
+  .window { position:fixed; left:16px; right:16px; top:330px; background:var(--paper); border-radius:16px; padding:16px 20px 8px; box-shadow:0 8px 24px rgba(46,74,99,.18); }
+  .window p { margin:0 0 8px; }
+  .window .lead { font:400 18px/24px Georgia, serif; color:var(--ink); }
+  .row { min-height:48px; display:flex; align-items:center; color:var(--blue); font-weight:700; border-top:1px solid var(--line); }
+  .row.ink { color:var(--ink); }
+  .undo { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:48px; }
+  .undo a { color:var(--blue); font-weight:700; text-decoration:none; }
+  .tabs { position:fixed; left:0; right:0; bottom:0; height:64px; background:var(--paper); border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; color:var(--muted); font-size:13px; }
+  .tabs .on { color:var(--ink); font-weight:600; }
+  [data-v] { display:none !important; }
+  body[data-show="a"] [data-v~="a"], body[data-show="b"] [data-v~="b"], body[data-show="c"] [data-v~="c"] { display:block !important; }
+</style>
+</head>
+<body data-show="a">
+<div class="screen">
+  <div class="brand"><b>MACA</b><span>Guardado</span></div>
+  <h1 data-v="a b">Cuenta</h1>
+  <div class="seg" data-v="a b"><span class="on">Iniciar sesión</span> <span>Crear cuenta</span></div>
+  <p class="muted" data-v="a b">En este teléfono, sin cuenta: 2 cotizaciones, 1 clienta y 1 cambio de precios.</p>
+  <div class="field" data-v="a b"><small>Correo de tu cuenta</small>ana@ejemplo.test</div>
+  <div class="field" data-v="a b"><small>Contraseña</small>••••••••</div>
+  <div class="outline" data-v="a b">Entrar con mi cuenta</div>
+  <h1 data-v="c">Cotizar</h1>
+  <p class="muted" data-v="c">Taller Ana · administradora</p>
+  <div class="undo" data-v="c" style="display:flex"><span>Llegaron a tu cuenta 2 cotizaciones y 1 clienta. 1 cambio de precios se quedó fuera.</span><a href="#">Entendido</a></div>
+</div>
+<div class="shade" data-v="a b"></div>
+<div class="window" data-v="a">
+  <p class="lead">¿Llevar lo de este teléfono a tu cuenta?</p>
+  <p>Hecho sin cuenta: 2 cotizaciones, 1 clienta y 1 cambio de precios. Los precios no pasan: tu cuenta conserva los suyos.</p>
+  <div class="row ink">Llevarlo a mi cuenta</div>
+  <div class="row ink">Seguir sin cuenta</div>
+  <div class="row">Borrar de este teléfono y entrar</div>
+</div>
+<div class="window" data-v="b">
+  <p class="lead">Tu cuenta ya tiene datos</p>
+  <p>Solo se lleva lo de este teléfono a una cuenta vacía. Hecho sin cuenta: 2 cotizaciones y 1 clienta.</p>
+  <div class="row ink">Seguir sin cuenta</div>
+  <div class="row">Borrar de este teléfono y entrar</div>
+</div>
+<nav class="tabs"><span>Cotizar</span><span>Pedidos</span><span>Clientes</span><span>Catálogo</span><span class="on">Ajustes</span></nav>
+<script>
+  const v = new URLSearchParams(location.search).get('v');
+  if (v === 'a' || v === 'b' || v === 'c') document.body.dataset.show = v;
+</script>
+</body>
+</html>

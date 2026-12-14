@@ -52,7 +52,7 @@ describe('#262 (Orquestador): a decision the screen did not ask for', () => {
     // Only this screen's own sign-in, from the form or from parked work, shows the decision.
     expect(screen).toContain("const stray = api.switchPrompt !== null && asker === null;");
     expect(screen).toContain('const prompt = stray ? null : api.switchPrompt;');
-    expect(screen).toMatch(/const link = async \(keepUnsent = false(?:, discardLocal = false)?\) => \{\s*setAsker\(\{ kind: 'form' \}\);/);
+    expect(screen).toMatch(/const link = async \(keepUnsent = false(?:, discardLocal = false(?:, carryLocal = false)?)?\) => \{\s*setAsker\(\{ kind: 'form' \}\);/);
     expect(screen).toMatch(/const enterParked = async \(uid: string, keepUnsent = false\) => \{\s*setAsker\(\{ kind: 'parked', uid \}\);/);
     // Closing it does what «Usar otra cuenta» does: nothing is erased or linked, and its notice goes with it.
     expect(screen).toMatch(/if \(!stray\) return;\s*api\.clearSwitchPrompt\(\);\s*if \(api\.message\.startsWith\(SWITCH_COPY\.heading\)\) api\.setMessage\(''\);/);
