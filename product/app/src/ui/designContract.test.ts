@@ -159,7 +159,7 @@ function priceAncestorStyles(text: string): string {
 
 function solidColorViolations(read: (file: string) => string): string[] {
   const kit = renderedKitSource('kit.tsx', read('kit.tsx'),
-    ['Screen', 'BackBar', 'Tap', 'Title', 'Heading', 'Body', 'Button', 'Field', 'Toggle', 'Notice', 'NoticeMotion', 'BUTTON_COLORS', 'NOTICE_TONES', 'webThumb']);
+    ['Screen', 'BackBar', 'Tap', 'Title', 'Heading', 'Body', 'Button', 'Field', 'Toggle', 'Notice', 'NoticeMotion', 'BUTTON_COLORS', 'NOTICE_TONES', 'SwitchMark']);
   const ribbon = renderedKitSource('OrderKit.tsx', read('OrderKit.tsx'), ['BowRule', 'GoldRibbon', 'GoldDrawing', 'useTrace']);
   const fragments: Record<string, string> = { 'theme.ts': read('theme.ts'), 'kit.tsx': kit, 'OrderKit.tsx': ribbon };
   return Object.keys(fragments).filter((file) => alphaColor.test(fragments[file] ?? ''));
@@ -671,8 +671,12 @@ describe('contrato visual', () => {
       (read) => expect(selectedUnderline(read)).toBeLessThan(3));
   });
 
-  it('la pista apagada contrasta al menos 3 a 1 con la crema y el pulgar de papel', () => {
-    expect(source('kit.tsx')).toMatch(/trackColor=\{\{ true: compact \? color.ink : color.blue, false: color.switchOff \}\} thumbColor=\{color.paper\}/);
+  it('el interruptor apagado se ve apagado: pista vacía con contorno de 3 a 1 y pulgar lleno, no solo color', () => {
+    const kit = source('kit.tsx');
+    expect(kit).toMatch(/<SwitchMark value=\{value\} tone=\{compact \? color.ink : color.blue\} \/>/);
+    expect(kit).toMatch(/switchTrackOff: \{ borderColor: color.switchOff, alignItems: 'flex-start' \}/);
+    expect(kit).toMatch(/switchThumbOff: \{[^}]*backgroundColor: color.switchOff \}/);
+    expect(kit).not.toMatch(/<Switch\b/);
     expect(contrast(color.switchOff, color.cream)).toBeGreaterThanOrEqual(3);
     expect(contrast(color.switchOff, color.paper)).toBeGreaterThanOrEqual(3);
   });

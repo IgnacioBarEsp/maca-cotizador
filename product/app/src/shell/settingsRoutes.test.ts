@@ -15,7 +15,7 @@ describe('rutas de las cinco pestañas', () => {
 
   it('retira la barra de marca de las pestañas y conserva Cuenta y sus alertas en Ajustes acotadas al dataScope', () => {
     expect(root).not.toContain('<BrandBar');
-    expect(root).toContain('<AjustesScreen key={settingsScope} api={api} status={status}');
+    expect(root).toContain("<AjustesScreen key={`${settingsScope}:${accountKey}`} api={api} initialOpen={accountPending ? 'cuenta' : null} status={status}");
     expect(root).toContain("setKeepPricesScope(page === 'precios' ? settingsScope : null)");
     expect(root).toContain('setKeepPricesScope(null);');
     const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');

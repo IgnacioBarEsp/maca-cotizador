@@ -18,7 +18,7 @@ import { Icon, bouquetFor } from './art';
 import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
 import { ImportScreen, pickSheetFile, releaseOnReturn, type ImportStart, type SheetLoad } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
-import { displayTitle, Empty, Photo, SearchBox, Tap, TextAction, Toggle, scalableSize, useReducedMotion } from './kit';
+import { Button, displayTitle, Empty, Photo, SearchBox, Tap, TextAction, Toggle, scalableSize, useReducedMotion } from './kit';
 import { basePriceOf, recipeSummary, unitWord } from './labels';
 import { RamoScreen } from './RamoScreen';
 import { LARGE_TEXT, TITLE_MAX_SCALE, useTextScale } from './textScale';
@@ -80,9 +80,15 @@ const listWebStyle = Platform.OS === 'web'
   ? ({ overscrollBehaviorY: 'contain', scrollbarWidth: 'none' } as unknown as ViewStyle)
   : undefined;
 
-export function CatalogScreen({ api, onQuote, onGuardChange }: {
+/** P-31 B: the empty Ramos tab of a phone without an account. */
+export const NO_ACCOUNT_TITLE = 'Tu catálogo del taller está en tu cuenta';
+
+export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
   api: SessionApi; onQuote: (model: ModelRecord) => void; onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
+  /** P-31 B: without an account the empty catalog says where the workshop's one lives and opens Ajustes › Cuenta. */
+  onOpenAccount?: () => void;
 }) {
+  const withoutAccount = api.session !== null && !api.session.linkedCode;
   const [tab, setTab] = useState<CatalogTab>('ramos');
   const [open, setOpen] = useState<View_>(null);
   const [query, setQuery] = useState('');
@@ -504,7 +510,16 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
                   ListEmptyComponent={
                     trimmedQuery !== ''
                       ? <Text style={styles.empty}>Sin coincidencias en Ramos.</Text>
-                      : <Empty title="Aún no hay ramos" art="rose" />
+                      : withoutAccount && onOpenAccount
+                        ? (
+                          <Empty title={NO_ACCOUNT_TITLE} art="rose">
+                            <View style={styles.noAccountActions}>
+                              <Button label="Entrar con mi cuenta" variant="outline" onPress={onOpenAccount} />
+                              <TextAction label="Empezar uno aquí" onPress={() => openSheet({ kind: 'ramo', model: null })} />
+                            </View>
+                          </Empty>
+                        )
+                        : <Empty title="Aún no hay ramos" art="rose" />
                   }
                   ListHeaderComponent={noticeFor('ramos')}
                   ListFooterComponent={renderTools}
@@ -667,6 +682,7 @@ const styles = StyleSheet.create({
   loadText: { flex: 1, minWidth: 0, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.ink },
   loadTextStacked: { flex: 0, alignSelf: 'stretch' },
   skippedText: { flex: 1, minWidth: 0, fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.text },
+  noAccountActions: { alignItems: 'center', gap: space.sm, marginTop: space.sm },
   empty: { marginVertical: space.xl, fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.muted },
   tools: { marginTop: space.lg, borderTopWidth: 1, borderTopColor: color.line },
   toolRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: TARGET, gap: space.sm },
