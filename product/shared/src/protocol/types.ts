@@ -117,6 +117,12 @@ export interface ErrorBody {
   epoch?: string;
   restoredAtSeq?: number;
   minProtocolVersion?: number;
+  /**
+   * With `device_revoked`: 'account' when the device itself is still valid but its account left the allowlist. An app
+   * that knows it erases only that account's data and keeps other accounts' work aside (D-054); an older app ignores it
+   * and erases everything, as D-053 says for a revoked device.
+   */
+  revoked?: 'account';
 }
 
 export function isProtected(entity: EntityName): boolean {

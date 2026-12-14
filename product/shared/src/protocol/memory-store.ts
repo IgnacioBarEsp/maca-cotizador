@@ -10,6 +10,7 @@ import {
   type PendingOp,
   type PushResultsCommit,
   type RecordStore,
+  type WipeOptions,
 } from './store';
 import { clearedRecords, redactConflict, redactFailed } from './retention';
 import type { EntityName, Operation } from './types';
@@ -26,6 +27,7 @@ interface MemoryState {
 /** Reference adapter used by the simulator and as the baseline for the contract suite. */
 export class MemoryRecordStore implements RecordStore {
   private state: MemoryState = MemoryRecordStore.empty();
+  private aside: string | null = null;
 
   private static empty(): MemoryState {
     return { records: new Map(), outbox: [], failed: [], conflicts: [], meta: new Map(), nextLocalSeq: 1 };
@@ -147,8 +149,19 @@ export class MemoryRecordStore implements RecordStore {
     });
   }
 
-  async wipe(): Promise<void> {
+  async wipe(options: WipeOptions = {}): Promise<void> {
+    const aside = this.aside;
     this.state = MemoryRecordStore.empty();
+    for (const [key, value] of Object.entries(options.meta ?? {})) this.state.meta.set(key, value);
+    this.aside = options.keepAside ? aside : null;
+  }
+
+  async getAside(): Promise<string | null> {
+    return this.aside;
+  }
+
+  async setAside(value: string | null): Promise<void> {
+    this.aside = value;
   }
 }
 

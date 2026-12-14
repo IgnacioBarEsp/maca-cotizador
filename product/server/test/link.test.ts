@@ -118,6 +118,21 @@ describe('vínculo de dispositivo', () => {
       headers: { authorization: `Device ${link.credential}`, 'x-protocol-version': '1' },
     });
     expect(response.status).toBe(401);
-    expect(await response.json()).toMatchObject({ error: 'device_revoked' });
+    // D-054: the app can tell a removed account from a revoked device, and erases only that account's data.
+    expect(await response.json()).toMatchObject({ error: 'device_revoked', revoked: 'account' });
+  });
+
+  it('un dispositivo revocado no dice que fue la cuenta, aunque la cuenta también haya salido (D-054)', async () => {
+    const link = await linkDevice();
+    await env.DB.prepare("UPDATE devices SET revoked_at = '2026-12-01T00:00:00Z' WHERE id = ?").bind(link.deviceId).run();
+    const pull = () => SELF.fetch(`${BASE_URL}/api/v1/pull?cursor=0&epoch=${link.epoch}`, {
+      headers: { authorization: `Device ${link.credential}`, 'x-protocol-version': '1' },
+    });
+    const revoked = await (await pull()).json() as Record<string, unknown>;
+    expect(revoked).toMatchObject({ error: 'device_revoked' });
+    expect(revoked.revoked).toBeUndefined();
+    await env.DB.prepare('DELETE FROM allowlist WHERE uid = ?').bind(link.uid).run();
+    const both = await (await pull()).json() as Record<string, unknown>;
+    expect(both.revoked).toBeUndefined();
   });
 });

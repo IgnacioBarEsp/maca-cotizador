@@ -8,7 +8,7 @@ import {
   type AgendaTab,
 } from '../order/agenda';
 import { paymentSummary, type Payment } from '../order/payments';
-import { rejectedOrderCapture, type OrderRecord } from '../order/repository';
+import { rejectedOrderCapture, similarOrders, type OrderRecord } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { paymentReviews } from '../order/payments';
@@ -59,6 +59,9 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
     <Heading>Pedidos por revisar</Heading>
     {captures.map(({ order, op, why }) => <OrderDisclosure key={op.opId} label={order.folio + ' · ' + order.description}>
       <Body>{why} La captura quedó en este teléfono.</Body>
+      {/* #262: the other phone got the same refusal and may have recovered it already. Only a warning. */}
+      {similarOrders(order, api.orderData?.orders ?? []).map((same) =>
+        <Notice key={same.id}>Ya hay un pedido igual en tu cuenta: {same.folio} · {same.description}. Revisa que no sea el mismo antes de recuperarlo.</Notice>)}
       <Body muted>{[formatShopDate(order.deliveryDate, today), order.deliveryTime, order.fields.address, order.fields.addressRefs].filter(Boolean).join(' · ')}</Body>
       {order.fields.recipientName && <Body muted>Recibe {order.fields.recipientName}</Body>}
       {order.fields.cardMessage && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}

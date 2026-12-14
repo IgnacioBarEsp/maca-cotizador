@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "show-receipt-shipping-breakdown",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Ramo, Envío y Total en el comprobante de un envío con costo, P-15 A′ (#281). La revisión adversarial en la nube halló 0 Blocker, 0 Major y 5 Minor; los Minor 1 a 4 se corrigieron. El Minor 5 (un envío con costo en el script de navegador) va con las capturas a 360, 320 y 200 %, que siguen pendientes antes de archivar; no es deuda nueva."
+}
