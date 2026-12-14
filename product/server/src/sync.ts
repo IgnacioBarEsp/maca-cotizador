@@ -20,6 +20,7 @@ import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, l
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
+import { referenceImages } from '../../shared/src/protocol/retention';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
@@ -312,6 +313,9 @@ async function planOperation(
       // The retention cleared it: no device may write a personal datum back (D-019, #97).
       if (before.anonymizedAt && writesPersonalField(op.entity, op.fields)) return invalid(op, 'anonymized', current);
       const merged = { ...before, ...op.fields };
+      if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
+        preserveImageNotes(before, merged);
+      }
       if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.
         const event = deliveryEvent(merged);
@@ -473,7 +477,8 @@ async function prepareOrder(
     if (before?.anonymizedAt) return invalid(op, 'anonymized', null);
     const chained = quote && counter.prevOpId != null && quote.last_op_id === counter.prevOpId && quote.updated_by === device.code;
     if (counter.baseRevision !== quoteRevision && !chained) return invalid(op, 'stale_quote_revision', null);
-    accepted = counter.fields;
+    accepted = { ...counter.fields };
+    if (before && !Object.hasOwn(accepted, 'imageNotes')) preserveImageNotes(before, accepted);
     if (accepted.entry !== 'mostrador' || accepted.status !== 'aceptada' || accepted.createdBy !== device.uid) {
       return invalid(op, 'bad_quote_origin', null);
     }
@@ -507,8 +512,12 @@ async function prepareOrder(
   if (accepted.status !== 'aceptada') return invalid(op, 'quote_not_accepted', null);
   if ((accepted.entry === 'mostrador') !== (origin === 'mostrador')) return invalid(op, 'bad_quote_origin', null);
   const snapshot = orderQuoteSnapshot(accepted);
-  const mismatch = Object.keys(snapshot).find((key) => (op.fields[key] ?? null) !== snapshot[key]);
+  const { imageNotes, ...orderFields } = op.fields;
+  const mismatch = Object.keys(snapshot).find((key) => key !== 'imageNotes' && (orderFields[key] ?? null) !== snapshot[key]);
   if (mismatch) return invalid(op, `quote_snapshot:${mismatch}`, null);
+  if (imageNotes !== undefined && imageNotes !== (snapshot.imageNotes ?? null)) {
+    return invalid(op, 'quote_snapshot:imageNotes', null);
+  }
   const n = typeof requested === 'string' ? folioNumber(requested) : null;
   if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || !requested.startsWith(`${device.code}-`)) {
     return invalid(op, 'bad_folio', null);
@@ -528,7 +537,7 @@ async function prepareOrder(
     folio = `${requested}-${suffix}`;
   }
   return {
-    fields: { ...op.fields, ...snapshot, folio, folioReview: review },
+    fields: { ...orderFields, ...snapshot, folio, folioReview: review },
     quoteRevision,
     quoteWrites,
     extra: [
@@ -631,7 +640,7 @@ function orderAuditProblem(before: Fields, after: Fields, uid: string, now: numb
 }
 
 async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
-  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys'];
+  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
   const previousHistory = historyOf(before);
@@ -711,6 +720,17 @@ function acceptedBeforeUnsend(op: Operation, current: RecordRow, draft: Fields, 
   const sent: Fields = { ...draft, status: 'enviada' };
   for (const key of repeated) if (fields[key] !== undefined) sent[key] = fields[key];
   return validateRecord('quote', sent) ?? validateQuoteUpdate(draft, sent, now) ? null : sent;
+}
+
+/** Devices that only write imageKeys keep the notes for the keys they retained. */
+function preserveImageNotes(before: Fields, after: Fields): void {
+  if (typeof before.imageNotes !== 'string') return;
+  const notes: Record<string, string> = JSON.parse(before.imageNotes);
+  const keys = new Set(referenceImages(after));
+  const entries = Object.entries(notes);
+  const remaining = entries.filter(([key]) => keys.has(key));
+  if (remaining.length === 0) delete after.imageNotes;
+  else after.imageNotes = remaining.length === entries.length ? before.imageNotes : JSON.stringify(Object.fromEntries(remaining));
 }
 
 function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | null {

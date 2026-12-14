@@ -2,7 +2,7 @@ import type { OrderState } from './order';
 import { addDays, isExpired, localDate, type QuoteStatus } from './quote';
 
 export const REFERENCE_PHOTO_LIMIT = 3;
-const NOTE_LIMIT = 80;
+export const REFERENCE_PHOTO_NOTE_LIMIT = 80;
 const RETENTION_DAYS = 30;
 
 export interface ReferencePhoto {
@@ -20,7 +20,9 @@ export function canAddPhoto(photos: readonly ReferencePhoto[]) {
 export function createReferencePhoto(key: string, note?: string | null): ReferencePhoto {
   const text = note?.trim();
   if (!text) return { key };
-  if ([...text].length > NOTE_LIMIT) throw new RangeError(`La nota admite hasta ${NOTE_LIMIT} caracteres.`);
+  if ([...text].length > REFERENCE_PHOTO_NOTE_LIMIT) {
+    throw new RangeError(`La nota admite hasta ${REFERENCE_PHOTO_NOTE_LIMIT} caracteres.`);
+  }
   return { key, note: text };
 }
 

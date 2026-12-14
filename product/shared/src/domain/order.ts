@@ -110,6 +110,7 @@ export function orderQuoteSnapshot(quote: Fields): Fields {
     modelId: quote.modelId ?? null,
     variantId: quote.variantId ?? null,
     imageKeys: quote.imageKeys ?? null,
+    ...(quote.imageNotes != null && { imageNotes: quote.imageNotes }),
     itemsCents: quote.finalPriceCents ?? null,
   };
 }
