@@ -36,11 +36,11 @@ Se leen en voz alta, una por una, como las diría una clienta. **No se dice qué
 | T3 | «Mándale la cotización a la clienta (a tu chat de prueba). Cuando vuelvas, dime en qué estado quedó.» | F-05 | El mensaje y la imagen llegaron al chat de prueba, y ella dice que la cotización quedó por responder o enviada. | «Enviar» › WhatsApp › volver; «Por responder» |
 | T4 | «La clienta contestó que sí y quiere que se la lleven el viernes. Aparta el pedido.» | F-05, F-06 | Existe un pedido con la fecha elegida y la cotización figura como aceptada. | «Ya aceptó» › «Apartar el pedido» › fecha › «Confirmar pedido» |
 | T5 | «La clienta mandó su anticipo. Anótalo en el pedido y dime cuánto falta por pagar.» | F-07 | El pago quedó guardado y ella dice el saldo correcto. | Detalle del pedido › «Guardar anticipo» o «Guardar pago» › saldo |
-| T6 | «Ya es viernes y entregaste el ramo; la clienta te pagó el resto. Deja el pedido como entregado. Y por error anotaste un pago dos veces: arréglalo.» | F-07, F-09 | El pedido figura entregado con saldo en cero, y el pago repetido quedó anulado. | «Liquidar restante», «Marcar entregado», «Confirmar entrega»; «Ver pagos» › anular pago |
+| T6 | «Ya es viernes y entregaste el ramo; la clienta te pagó lo que faltaba. Deja el pedido como entregado y sin deuda. Ojo: por error anotaste dos veces el mismo anticipo; deja los pagos como debieron quedar.» | F-07, F-09 | El pedido figura entregado, el saldo está en cero y el anticipo repetido quedó anulado (en el historial se ve el pago original y su anulación; el resto de pagos sigue). | Detalle del pedido › «Ver pagos» › «Anular pago» del pago repetido › «Confirmar anulación» › «Anotar pago adicional» › «Liquidar restante» › «Guardar pago» › «Marcar entregado» › «Confirmar entrega». Si liquida antes de anular, el saldo reaparece: cuenta como error y debe liquidar de nuevo.
 
 **Opcional (solo si sobran minutos):** «¿Qué pedidos tienes hoy?» (pestaña Pedidos, F-08). Si hay un recién llegado en la sesión, esa persona hace T1 a T3 como prueba del recién llegado de [#144](https://github.com/IgnacioBarEsp/maca-cotizador/issues/144).
 
-Para T5 y T6 el pedido sale de T4. Si T4 fracasó, el facilitador abre el pedido de prueba y lo anota.
+Para T5 y T6 el pedido sale de T4. Si T4 fracasó, el facilitador abre el pedido de prueba y lo anota. **Preparación de T6 (antes de leerla):** en el pedido de prueba, con T5 hecha, el facilitador anota un segundo anticipo igual al de T5 («Anotar anticipo» › «Guardar anticipo»), de modo que el historial muestre dos pagos idénticos y quede un saldo pendiente. Si T5 no se hizo, anota él ambos anticipos. T6 no depende de que ella los haya anotado.
 
 ## 4. Guion del facilitador
 
