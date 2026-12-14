@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "change": "recover-rejected-sync-work",
   "issue": 262,
-  "reviewedOn": "2026-12-14",
+  "reviewedOn": "2026-12-13",
   "evidenceRef": "docs/residencia/evidence/E-070-account-switch-262b.md",
   "reviews": [
     {

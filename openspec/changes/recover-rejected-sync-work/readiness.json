@@ -13,7 +13,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec/changes/recover-rejected-sync-work/tasks.md · openspec:validate en modo estricto con el change abierto, en la nube el 14 de diciembre de 2026.",
+      "evidence": "openspec/changes/recover-rejected-sync-work/tasks.md · openspec:validate en modo estricto con el change abierto, en la nube el 13 de diciembre de 2026.",
       "justification": null,
       "profileCondition": null
     },

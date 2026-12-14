@@ -13,7 +13,7 @@
 - [x] 2.4 D-053 a D-056 en `03-decisions.md` y `revoked: 'account'` en `auth.ts`; guía 06 con el procedimiento de quien revoca.
 - [x] 2.5 Revisiones nube R1 a R4 y nits 1 a 3 corregidos con prueba ([E-070](../../../docs/residencia/evidence/E-070-account-switch-262b.md#re-revisión-4-en-la-nube-nits-1-a-3-12-de-diciembre-de-2026)).
 
-## 3. Change OpenSpec (nube, 14 de diciembre de 2026)
+## 3. Change OpenSpec (nube, 13 de diciembre de 2026)
 
 - [x] 3.1 Propuesta, TLDR, línea base, diseño con la revisión adversarial, deltas de `product-foundation`, `product-orders` y `product-quoting`, readiness y revisión del estado de la residencia.
 - [x] 3.2 Sobre `84041a0`: shared `tsc` y 133 pruebas; server `tsc`, 203 pruebas y 7 de `node --test`; app `tsc`, 948 pruebas y 15 de `node --test`.
