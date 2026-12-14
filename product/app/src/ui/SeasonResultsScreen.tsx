@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { seasonDates, type Season, type SeasonOrderGroup } from '../../../shared/src/domain/season-report';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import type { SessionApi } from '../shell/useSession';
+import { formatSpecialDate } from '../specialDates/dates';
 import { Icon } from './art';
 import { BackBar, Body, Button, displayTitle, editableInputLine, Heading, Notice, scalableSize, Screen, TextAction, Tap, useBack } from './kit';
 import { SheetField } from './NewClientSheet';
@@ -57,11 +58,11 @@ export function SeasonResultsScreen({ api, today, onDone, onOpen, onQuote }: {
         <Screen contentStyle={styles.content}>
           {header}
           <Body muted>{view.dates}</Body>
-          <View style={styles.rows}>
+          <View>
             {list.map((order, index) => {
               const day = formatShopDate(order.deliveryDate, today);
               return (
-                <Tap key={order.id} wide instant style={[styles.row, index > 0 && styles.rowBorder]}
+                <Tap key={order.id} wide instant style={[styles.row, list.length >= 4 && index > 0 && styles.rowBorder]}
                   accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}, ${day}, ${formatMoney(order.totalCents)}`}
                   onPress={() => onOpen(order.id, 'Resultados')}>
                   <View style={styles.rowCopy}>
@@ -95,38 +96,32 @@ export function SeasonResultsScreen({ api, today, onDone, onOpen, onQuote }: {
         {view.empty ? (
           <View style={styles.empty}>
             {/* Rule 4: the action weighs less than the data, so a text action; the dates are already in the season row. */}
-            <Text style={styles.emptyTitle} accessibilityRole="header">Sin pedidos en {view.name}</Text>
+            <Text style={styles.emptyTitle} accessibilityRole="header">Sin pedidos en estas fechas</Text>
             <TextAction label="Cotizar un ramo" onPress={onQuote} />
           </View>
         ) : <>
           <Heading>¿Cuánto vendí?</Heading>
-          <View>
-            {/* The amount stays on one line, so it grows at most 1.2× (P-07); the count wraps under it at 200 %. */}
-            <View style={styles.soldLine} accessible accessibilityLabel={view.sold}>
-              {/* The dot ends the amount's line, so at 200 % no line starts with it. */}
-              <Text style={styles.big} maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}>{view.soldAmount}<Text style={styles.soldCount}> ·</Text></Text>
-              <Text style={styles.soldCount}>{view.soldCount}</Text>
-            </View>
-            {view.toReserve && <Body muted>{view.toReserve}</Body>}
+          {/* The amount stays on one line, so it grows at most 1.2× (P-07); the count wraps under it at 200 %. */}
+          <View style={styles.soldLine} accessible accessibilityLabel={view.sold}>
+            {/* The dot ends the amount's line, so at 200 % no line starts with it. */}
+            <Text style={styles.big} maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}>{view.soldAmount}<Text style={styles.soldCount}> ·</Text></Text>
+            <Text style={styles.soldCount}>{view.soldCount}</Text>
           </View>
           <Heading>¿Cómo van los pedidos?</Heading>
-          <View style={styles.rows}>
+          <View>
             {view.rows.map((row, index) => (
-              <Tap key={row.group} wide instant style={[styles.row, index > 0 && styles.rowBorder]}
+              <Tap key={row.group} wide instant style={[styles.row, view.rows.length >= 4 && index > 0 && styles.rowBorder]}
                 accessibilityLabel={row.accessibilityLabel} onPress={() => setGroup(row.group)}>
                 <Text style={[styles.rowTitle, styles.rowCopy]}>{row.label}</Text>
-                <Text style={styles.rowAmount}>{row.count}</Text>
+                {row.count !== undefined && <Text style={styles.rowAmount}>{row.count}</Text>}
                 <Icon name="chevron" size={15} tint={color.muted} />
               </Tap>
             ))}
           </View>
           <Heading>¿Cuántas cotizaciones se aceptaron?</Heading>
-          <View style={styles.rows}>
-            <View style={styles.row} accessible accessibilityLabel={view.quotes.accessibilityLabel}>
-              <Text style={[styles.rowTitle, styles.rowCopy]}>{view.quotes.text}</Text>
-            </View>
+          <View accessible accessibilityLabel={view.quotes.accessibilityLabel}>
+            <Body>{view.quotes.text}</Body>
           </View>
-          <Body muted>Los pedidos cuentan por su fecha de entrega.</Body>
         </>}
       </Screen>
       {choosing && <SeasonSheet season={season} today={today} onClose={() => setChoosing(false)}
@@ -164,12 +159,12 @@ function SeasonSheet({ season, today, onClose, onChoose }: {
               <TextAction label="Cancelar" onPress={onClose} />
             </View>
             <View accessibilityRole="radiogroup" aria-label="Temporada">
-              {SEASON_KINDS.map((option, index) => {
-                const dates = option === 'otra' ? 'Tú eliges las fechas' : seasonDatesLine(...range(option, today));
+              {SEASON_KINDS.map((option) => {
+                const dates = option === 'otra' ? 'Tú eliges las fechas' : seasonDatesLine(...range(option, today), today);
                 return (
                   <Tap key={option} wide instant accessibilityRole="radio" checked={kind === option}
                     accessibilityLabel={`${SEASON_NAMES[option]}, ${dates}`}
-                    style={[styles.choice, index > 0 && styles.rowBorder]}
+                    style={styles.choice}
                     onPress={() => { setKind(option); setProblem(null); }}>
                     <View style={styles.check}>{kind === option && <Icon name="check" size={18} tint={color.ink} weight={2.4} />}</View>
                     <View style={styles.rowCopy}>
@@ -210,7 +205,7 @@ function range(kind: Exclude<SeasonKind, 'otra'>, today: Date): [string, string]
 }
 
 function dayWords(iso: string): string {
-  return seasonDatesLine(iso, iso).replace('Entregas del ', '');
+  return formatSpecialDate(Number(iso.slice(5, 7)), Number(iso.slice(8, 10)));
 }
 
 const styles = StyleSheet.create({
@@ -227,7 +222,6 @@ const styles = StyleSheet.create({
   soldCount: { ...type.title, flexShrink: 1, minWidth: 0 },
   empty: { gap: space.sm, paddingTop: space.md },
   emptyTitle: { ...type.title, flexShrink: 1, minWidth: 0 },
-  rows: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   row: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
   rowCopy: { flex: 1, minWidth: 0, flexShrink: 1, gap: 2 },

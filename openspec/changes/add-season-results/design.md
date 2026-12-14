@@ -5,11 +5,11 @@
 P-27 C2 (ronda 2, por delegación a partir de C), en `docs/residencia/ux/propuestas/resultados-66-ronda1.md`. Prototipo y capturas viven en la rama `ux/resultados-ronda1`; al fusionarla quedan enlazables.
 
 - Temporada como fila editable con hoja corta (check); «Otra» pide «Entregas desde» y «Hasta».
-- Cifra grande «$41,850 · 22 pedidos» bajo la temporada; «$3,200 por apartar» aparte.
+- Cifra grande «$41,850 · 22 pedidos» bajo la temporada; «Además, $3,200 en 2 por apartar» como primera fila de estado.
 - Tres `h2`: «¿Cuánto vendí?», «¿Cómo van los pedidos?», «¿Cuántas cotizaciones se aceptaron?».
-- Cinco filas de estado con «›» hacia Pedidos filtrado; lectura de pantalla: «Por apartar, 2 pedidos, ver».
+- Cinco filas de estado con «›» hacia Pedidos filtrado; lectura de pantalla: «Además, $3,200.00 en 2 por apartar, ver pedidos».
 - «19 de 31 enviadas»; porcentaje solo con 10 o más.
-- Pie: «Los pedidos cuentan por fecha de entrega.» Con texto al 200 % la temporada y sus fechas se apilan.
+- Sin pie de fechas; divisores solo con 4 filas o más; el año se muestra si la temporada es de otro año; vacío: «Sin pedidos en estas fechas». Con texto al 200 % la temporada y sus fechas se apilan.
 - Sin tiempo de cotizar (D-052).
 
 ## Dominio

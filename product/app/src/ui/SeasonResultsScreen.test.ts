@@ -16,14 +16,17 @@ vi.mock('react-native', () => ({
     children: ReactNode | ((state: { pressed: boolean }) => ReactNode); accessibilityRole?: string; accessibilityLabel?: string;
   }) => createElement('button', { role: accessibilityRole, 'aria-label': accessibilityLabel }, typeof children === 'function' ? children({ pressed: false }) : children),
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
-  View: ({ children, accessibilityRole, accessibilityLabel }: { children: ReactNode; accessibilityRole?: string; accessibilityLabel?: string }) =>
-    createElement('div', { role: accessibilityRole, 'aria-label': accessibilityLabel }, children),
+  View: ({ children, accessibilityRole, accessibilityLabel, style }: {
+    children: ReactNode; accessibilityRole?: string; accessibilityLabel?: string;
+    style?: { borderTopWidth?: number; borderBottomWidth?: number };
+  }) => createElement('div', { role: accessibilityRole, 'aria-label': accessibilityLabel,
+    'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined }, children),
   ScrollView: ({ children }: { children: ReactNode }) => createElement('div', null, children),
   TextInput: () => null,
   Modal: () => null,
 }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: ReactNode }) => children }));
-vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
+vi.mock('./art', () => ({ Icon: ({ name }: { name: string }) => createElement('span', { 'data-icon': name, 'aria-hidden': true }) }));
 vi.mock('expo-crypto', () => ({}));
 vi.mock('./sheet', () => ({ Modal: () => null, KeyboardRoom: () => null }));
 vi.mock('./NewClientSheet', () => ({ SheetField: () => null }));
@@ -34,8 +37,14 @@ vi.mock('./kit', () => {
     displayTitle: {}, editableInputLine: {}, scalableSize: (size: number) => size,
     BackBar: ({ label }: { label: string }) => createElement('nav', null, '‹ ' + label),
     TextAction: ({ label }: { label: string }) => createElement('button', null, label),
-    Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
-      createElement('div', { 'aria-label': accessibilityLabel }, children),
+    Tap: ({ children, accessibilityLabel, style }: {
+      children?: ReactNode; accessibilityLabel?: string;
+      style?: { minHeight?: number; borderTopWidth?: number } | object[];
+    }) => {
+      const { minHeight, borderTopWidth } = (Array.isArray(style) ? Object.assign({}, ...style) : style) ?? {};
+      return createElement('button', { 'aria-label': accessibilityLabel, 'data-target': minHeight,
+        'data-divider': borderTopWidth }, children);
+    },
     Screen: ({ children }: { children?: ReactNode }) => createElement('main', null, children),
     useBack: () => {},
     Button: ({ label }: { label: string }) => createElement('button', null, label),
@@ -55,6 +64,11 @@ const mayOrders = [
   order('2026-05-09', 'cancelado', 90000), order('2026-05-09', 'entregado', 999900, true), order('2026-06-01', 'entregado', 50000),
 ];
 const mayQuotes = [...Array.from({ length: 19 }, () => sent('aceptada')), ...Array.from({ length: 12 }, () => sent('rechazada')), sent('borrador')];
+const renderResults = (orders: readonly SeasonOrder[], quotes: readonly SeasonQuote[], now = today) => {
+  const records = orders.map((item, index) => ({ ...item, id: 'p' + index, folio: 'D1-' + index, description: 'Ramo ficticio' }));
+  const api = { phase: 'lista', orderData: { orders: records }, quoteData: { quotes } } as unknown as SessionApi;
+  return renderToStaticMarkup(createElement(SeasonResultsScreen, { api, today: now, onDone() {}, onOpen() {}, onQuote() {} }));
+};
 
 describe('Resultados de la temporada (P-27 C2, #66)', () => {
   it('elige la última temporada que empezó', () => {
@@ -70,8 +84,9 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     expect(view.dates).toBe('Entregas del 1 al 10 de mayo');
     expect(view.empty).toBe(false);
     expect(view.sold).toBe('$41,000.00 · 22 pedidos');
-    expect(view.toReserve).toBe('$3,200.00 por apartar');
-    expect(view.rows.map(({ label, count }) => `${label} ${count}`)).toEqual(['Por apartar 2', 'Apartados 6', 'Armando 4', 'Entregados 12', 'Cancelados 1']);
+    expect(view.rows[0]).toEqual({ group: 'porApartar', label: 'Además, $3,200.00 en 2 por apartar',
+      accessibilityLabel: 'Además, $3,200.00 en 2 por apartar, ver pedidos' });
+    expect(view.rows.slice(1).map(({ label, count }) => `${label} ${count}`)).toEqual(['Apartados 6', 'Armando 4', 'Entregados 12', 'Cancelados 1']);
     expect(view.rows[1]!.accessibilityLabel).toBe('Apartados, 6 pedidos, ver');
     expect(view.quotes.text).toBe('19 de 31 enviadas · 61 %');
   });
@@ -80,7 +95,7 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     const view = seasonResultsView([order('2026-02-14', 'entregado', 99000)], [sent('aceptada', '2026-02-10T16:00:00Z'), sent('enviada', '2026-02-11T16:00:00Z'), sent('rechazada', '2026-02-12T16:00:00Z')],
       { kind: 'san-valentin' }, today);
     expect(view.sold).toBe('$990.00 · 1 pedido');
-    expect(view.toReserve).toBeNull();
+    expect(view.rows.some(({ group }) => group === 'porApartar')).toBe(false);
     expect(view.quotes.text).toBe('1 de 3 enviadas');
     expect(view.quotes.text).not.toContain('%');
   });
@@ -105,7 +120,23 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
       .toEqual({ kind: 'otra', start: '2026-12-20', end: '2027-01-06' });
     expect(readOtherSeason('20 de diciembre', '31 de diciembre', today)).toEqual({ kind: 'otra', start: '2025-12-20', end: '2025-12-31' });
     expect(readOtherSeason('febrero', '3 de marzo', today)).toMatchObject({ at: 'from' });
-    expect(seasonDatesLine('2026-02-20', '2026-03-03')).toBe('Entregas del 20 de febrero al 3 de marzo');
+    expect(seasonDatesLine('2026-02-20', '2026-03-03', today)).toBe('Entregas del 20 de febrero al 3 de marzo');
+  });
+
+  it.each([
+    ['2026-02-01', '2026-02-16', 'Entregas del 1 al 16 de febrero'],
+    ['2025-02-01', '2025-02-16', 'Entregas del 1 al 16 de febrero de 2025'],
+    ['2025-02-14', '2025-02-14', 'Entregas del 14 de febrero de 2025'],
+    ['2025-02-20', '2025-03-03', 'Entregas del 20 de febrero al 3 de marzo de 2025'],
+    ['2025-12-20', '2026-01-06', 'Entregas del 20 de diciembre de 2025 al 6 de enero de 2026'],
+  ])('formatea el rango %s a %s', (start, end, label) => {
+    expect(seasonDatesLine(start, end, today)).toBe(label);
+  });
+
+  it('muestra en enero el año de la última temporada, incluida la etiqueta accesible', () => {
+    const html = renderResults(mayOrders, mayQuotes, new Date('2027-01-10T18:00:00Z'));
+    expect(html).toContain('>Entregas del 1 al 10 de mayo de 2026<');
+    expect(html).toContain('aria-label="Temporada: Día de las Madres. Entregas del 1 al 10 de mayo de 2026. Cambiar"');
   });
 
   it('una fila lista solo sus pedidos de la temporada, sin los de práctica', () => {
@@ -115,23 +146,31 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
   });
 
   it('la pantalla dibuja las tres preguntas, sin cronómetro ni tiempos (D-052)', () => {
-    const records = mayOrders.map((item, index) => ({ ...item, id: 'p' + index, folio: 'D1-' + index, description: 'Ramo ficticio' }));
-    const api = { phase: 'lista', orderData: { orders: records }, quoteData: { quotes: mayQuotes } } as unknown as SessionApi;
-    const html = renderToStaticMarkup(createElement(SeasonResultsScreen, { api, today, onDone() {}, onOpen() {}, onQuote() {} }));
+    const html = renderResults(mayOrders, mayQuotes);
     for (const text of ['Resultados', '¿Cuánto vendí?', '¿Cómo van los pedidos?', '¿Cuántas cotizaciones se aceptaron?',
-      '$41,000.00', '22 pedidos', 'aria-label="$41,000.00 · 22 pedidos"', '$3,200.00 por apartar', '19 de 31 enviadas · 61 %', 'Los pedidos cuentan por su fecha de entrega.']) {
+      '$41,000.00', '22 pedidos', 'aria-label="$41,000.00 · 22 pedidos"', '19 de 31 enviadas · 61 %']) {
       expect(html).toContain(text);
     }
     expect(html).toContain('aria-label="Temporada: Día de las Madres. Entregas del 1 al 10 de mayo. Cambiar"');
     expect(html).toMatch(/role="header" aria-label="Resultados"/);
-    expect(html.match(/Los pedidos cuentan por su fecha de entrega/g)).toHaveLength(1);
+    expect(html).toMatch(/<button aria-label="Además, \$3,200\.00 en 2 por apartar, ver pedidos" data-target="48"><span>Además, \$3,200\.00 en 2 por apartar<\/span><span data-icon="chevron"/);
+    expect(html.match(/>[^<>]*\$3,200\.00[^<>]*</g)).toHaveLength(1);
+    expect(html).not.toContain('Los pedidos cuentan por su fecha de entrega.');
     expect(html).not.toMatch(/minuto|segundo|cronómetro|tiempo de cotizar|\d+ ?min\b/i);
   });
 
+  it('separa solo los grupos de cuatro filas o más y muestra las cotizaciones como lectura', () => {
+    const few = renderResults(mayOrders.slice(1, 3), mayQuotes);
+    expect(few).toContain('Además, $2,000.00 en 1 por apartar, ver pedido');
+    expect(few).not.toContain('data-divider');
+    expect(few).toContain('<div aria-label="19 de 31 enviadas, 61 %"><div>19 de 31 enviadas · 61 %</div></div>');
+    const many = renderResults(mayOrders.filter(({ state }) => state !== 'cancelado'), mayQuotes);
+    expect(many.match(/data-divider="1"/g)).toHaveLength(3);
+  });
+
   it('la pantalla vacía ofrece «Cotizar un ramo»', () => {
-    const api = { phase: 'lista', orderData: { orders: [] }, quoteData: { quotes: [] } } as unknown as SessionApi;
-    const html = renderToStaticMarkup(createElement(SeasonResultsScreen, { api, today, onDone() {}, onOpen() {}, onQuote() {} }));
-    expect(html).toContain('Sin pedidos en Día de las Madres');
+    const html = renderResults([], []);
+    expect(html).toContain('Sin pedidos en estas fechas');
     expect(html).toContain('Cotizar un ramo');
     expect(html.match(/>Entregas del 1 al 10 de mayo</g)).toHaveLength(1);
     expect(html).not.toContain('¿Cuánto vendí?');
