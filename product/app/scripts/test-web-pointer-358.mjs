@@ -51,12 +51,13 @@ test('Web: cursor de mano, interruptores del teléfono y doble clic en Precios (
         await page.getByRole('heading', { name: 'Preferencias' }).waitFor();
         const rows = await page.evaluate(() => [...document.querySelectorAll('[role=switch]')].map((node) => ({
           label: node.getAttribute('aria-label'), disabled: node.getAttribute('aria-disabled') === 'true',
-          cursor: getComputedStyle(node).cursor, opacity: getComputedStyle(node).opacity, text: node.textContent })));
+          cursor: getComputedStyle(node).cursor, opacity: getComputedStyle(node).opacity, switchOpacity: Number(getComputedStyle(node.querySelector('[aria-hidden=true]') ?? node).opacity), text: node.textContent })));
         for (const row of rows.filter((item) => !item.disabled)) assert.equal(row.cursor, 'pointer', `${row.label}: sin mano`);
         const sounds = rows.find((row) => row.label === 'Sonidos');
         assert.ok(sounds?.disabled, 'Sonidos debería estar apagado en la web');
         assert.equal(sounds.cursor, 'not-allowed');
-        assert.ok(Number(sounds.opacity) < 0.7, 'Sonidos debería verse apagado');
+        assert.equal(sounds.opacity, '1', 'la razón no se atenúa');
+        assert.ok(sounds.switchOpacity < 0.7, 'el interruptor de Sonidos debería verse apagado');
         assert.match(sounds.text, /Solo en la app del teléfono/);
         const noHand = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=tab],[role=radio],[role=checkbox]')]
           .filter((node) => node.getClientRects().length && node.getAttribute('aria-disabled') !== 'true' && getComputedStyle(node).cursor !== 'pointer')

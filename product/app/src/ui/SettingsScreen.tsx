@@ -227,12 +227,12 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   }
 
   function addPrice() {
-    settledAt.current = Date.now();
     const draft = withoutEmptyPriceRows(edit ?? makeEdit(savedPrices, beforeEdit), null)!;
     if (!editable || draft.pricing.prices.length >= MAX_PRICES) return;
     if (draft.pricing.prices.length === MAX_PRICES - 1) setRemoved(null);
     const last = draft.pricing.prices.at(-1);
     if (!last) return;
+    settledAt.current = Date.now();
     const price: WorkshopPrice = { id: randomUUID(), label: '', multiplier: last.multiplier, percent: '100', isBase: false, isPromo: false };
     const prices = [...draft.pricing.prices, price];
     setEdit({ ...draft, newIds: [...draft.newIds, price.id], pricing: { ...draft.pricing, prices } });
