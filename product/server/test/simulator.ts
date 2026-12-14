@@ -143,7 +143,13 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
     const entity = pick(random, ['material', 'client', 'quote', 'order'] as const) ?? 'material';
     const target = pick(random, await live(client, entity));
     if (!target) return;
-    await client.engine.remove(entity, target.id);
+    try {
+      await client.engine.remove(entity, target.id);
+    } catch (error) {
+      // A client with quotes or orders on this phone is not erased (sync-perdidas, m5); the florist would see the refusal.
+      if (entity === 'client' && error instanceof Error && error.message.includes('no se puede borrar')) return bump(ctx, 'deleteRefused');
+      throw error;
+    }
     return bump(ctx, 'delete');
   }
   // Rare: app data restored from an old phone backup, so the local folio counter goes back.

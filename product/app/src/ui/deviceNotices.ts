@@ -81,7 +81,13 @@ export function conflictNoticeAction({ op, current }: Conflict) {
   return { text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
 }
 
+const DELETED_CLIENT = 'bad_fields:clientId:borrada';
+const CHOOSE_ANOTHER_CLIENT = 'La clienta que elegiste ya no está en Clientes. Elige otra y vuelve a guardar.';
+/** #288 (OC-ELIGE): a saved order's client can't be changed, so it says how to redo it instead of promising «Elige otra». */
+const REDO_SALE = 'La clienta de este pedido ya no está en Clientes. Un pedido guardado no se puede cambiar: hazlo de nuevo con otra clienta.';
+
 export function quoteProblem(reason: string): string | undefined {
+  if (reason === DELETED_CLIENT) return CHOOSE_ANOTHER_CLIENT;
   const [, field, detail] = reason.split(':');
   if (field === 'lines' && detail === 'tamaño') return 'La receta ocupa más de 16 KB. Quita algunas líneas o acorta las notas.';
   if (field === 'registro' && detail === 'tamaño') return 'La cotización es demasiado grande. Quita algunas líneas o acorta las notas.';
@@ -108,6 +114,7 @@ export function failedGroupNotice(entries: readonly FailedOp[]): string {
 
 /** Why the account did not take an order that stays whole in this phone (F-16). */
 export function rejectedOrderReason(reason: string): string {
+  if (reason === DELETED_CLIENT) return REDO_SALE;
   if (reason === 'gone') return 'Se borró la cotización de este pedido.';
   if (reason === 'quote_not_accepted') return 'Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta.';
   return 'Este pedido no se pudo guardar en tu cuenta.';
@@ -161,6 +168,8 @@ function failedRecovery({ op, reason }: FailedOp): string {
   let recovery = SAVE_AGAIN;
   if (reason.startsWith('frozen_quote:') || (op.entity === 'quote' && reason === 'bad_state_transition')) {
     recovery = 'La cotización ya cambió de estado. Ábrela para ver cómo quedó. Si necesitas cambiar el precio o la receta, haz otra versión.';
+  } else if (op.entity === 'order' && reason === DELETED_CLIENT) {
+    recovery = REDO_SALE;
   } else if (op.entity === 'quote' && reason.startsWith('bad_fields:')) {
     recovery = detail === 'calculo'
       ? 'Vuelve a abrir la cotización y revisa la receta y el precio final antes de guardar.'

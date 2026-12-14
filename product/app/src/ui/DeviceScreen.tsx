@@ -30,6 +30,9 @@ function focusOn(control: View | null) {
 /** Who asked for the switch decision on this screen: the sign-in form, or the owner of some parked work (#262). */
 type DecisionAsker = { kind: 'form' } | { kind: 'parked'; uid: string };
 
+/** #288 (P-10): a folio such as «D1-0007» never splits at its hyphen at 200 %; the word joiner is invisible and silent. */
+const unbrokenFolio = (text: string): string => text.replace(/([A-Z]\d+)-(\d{4})/g, '$1-\u2060$2');
+
 export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPrices }: {
   api: SessionApi; active?: boolean; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenPrices: () => void;
 }) {
@@ -257,12 +260,27 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                 {/* m3: no action until the account is read after the restore; the datum says how to read it. */}
                 {row.action !== null && (
                   <ActionRows>
-                    <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
-                      onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
+                    {/* P-19 B: «Ya lo capturé» first, because it keeps the copy; «Borrar …» stays in danger ink below it. */}
+                    {row.hide && (
+                      <ActionRow ref={control(row.key)} label={row.hide.label}
+                        onPress={() => { const hide = row.hide!; takeAway(row.key, { text: hide.text, spoken: hide.spoken, about: row.key, write: () => api.hideRecovered(row.entity, row.id, dataScope) }); }} />
+                    )}
+                    {/* Focus comes back to the row's first step after «Deshacer», never straight to «Borrar». */}
+                    <ActionRow ref={row.hide ? undefined : control(row.key)} label={unbrokenFolio(row.action)} accessibilityLabel={row.action} tone={row.tone}
+                      onPress={() => takeAway(row.key, { text: unbrokenFolio(row.text), spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
                   </ActionRows>
                 )}
               </View>
             ))}
+            {/* P-19 B: what she marked «Ya lo capturé» is never out of reach; one step brings it back to the list. */}
+            {lost.hidden && (
+              <View style={styles.entry}>
+                <Text style={type.small}>{lost.hidden.text}</Text>
+                <ActionRows>
+                  <ActionRow label={lost.hidden.action} onPress={() => { void api.showHiddenRecovered(dataScope); }} />
+                </ActionRows>
+              </View>
+            )}
           </View>
         )}
 

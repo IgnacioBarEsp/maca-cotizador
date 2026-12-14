@@ -14,6 +14,6 @@ describe('D-056: el «Borrar» diferido de lo perdido solo toca la lista de la c
   });
 
   it('la sesión no escribe en otra cuenta', () => {
-    expect(session).toMatch(/dismissRecovered: \(entity: EntityName, id: string, dataScope\?: string\) =>\s*run\(\(current\) => dismissRecovered\(current\.store, entity, id\), \{ dataScope,/);
+    expect(session).toMatch(/dismissRecovered: \(entity: EntityName, id: string, dataScope\?: string\) =>\s*run\(\(current\) => current\.engine\.withRecoveredList\(\(\) => dismissRecovered\(current\.store, entity, id\)\), \{ dataScope,/);
   });
 });

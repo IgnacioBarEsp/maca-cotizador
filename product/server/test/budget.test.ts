@@ -86,7 +86,8 @@ describe('presupuesto de consultas de D1 por petición', () => {
       'cliente: crear': 6,
       'cotización: crear': 6,
       'cotización: editar': 8,
-      'cotización: enviar': 8,
+      // Choosing the client on send reads it once, to refuse an erased one (sync-perdidas, m5).
+      'cotización: enviar': 9,
       'cotización: rechazo tras el envío': 3,
     });
   });

@@ -32,7 +32,7 @@ import {
   countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, onlyLost, planLink, readLocalLink, readParked, summarizeUnsent,
   switchAccount, switchWarning, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
-import { dismissRecovered, readRecovered } from '../sync/recovered';
+import { dismissRecovered, hideRecovered, readRecovered, showHiddenRecovered } from '../sync/recovered';
 import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
 import { messageAfter, REFRESH_FAILED, runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
@@ -862,7 +862,12 @@ export function useSession() {
     // Written when «Tu cuenta» closes, like the other notices there (P-07): it leaves the next screen's message alone.
     // `dataScope` is the account of the tap: since D-056 each account has its own list, so it never lands in another's.
     dismissRecovered: (entity: EntityName, id: string, dataScope?: string) =>
-      run((current) => dismissRecovered(current.store, entity, id), { dataScope, background: true, failure: NOTICE_FAILED }),
+      run((current) => current.engine.withRecoveredList(() => dismissRecovered(current.store, entity, id)), { dataScope, background: true, failure: NOTICE_FAILED }),
+    // P-19 B: «Ya lo capturé» hides the row and keeps the copy; written when «Tu cuenta» closes, like «Borrar …».
+    hideRecovered: (entity: EntityName, id: string, dataScope?: string) =>
+      run((current) => current.engine.withRecoveredList(() => hideRecovered(current.store, entity, id)), { dataScope, background: true, failure: NOTICE_FAILED }),
+    showHiddenRecovered: (dataScope?: string) =>
+      run((current) => current.engine.withRecoveredList(() => showHiddenRecovered(current.store)), { dataScope, failure: NOTICE_FAILED }),
     discardParked,
     setMessage,
     submitPassphrase,
