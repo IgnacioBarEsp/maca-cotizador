@@ -34,3 +34,8 @@
 - [x] 4.7 Evidencia: vitest `--pool=threads` (`src/ui`, `src/flows`, `src/shell`) 744/744 y `tsc` sin errores; Edge
   `test-tutorial-precios` 3/3 (con «Cambiar» y doble clic), `test-settings-routes` 17/17, `test-settings-undo` 64/64,
   `test-web-pointer-358` 7/7 y `test-mobile-taps` 10/10; capturas `ronda2-real-*` a 360 × 800 al 100 y 200 %.
+- [x] 4.8 Revisión de #387: la prueba del doble clic hace clic, espera a que la fila suba y hace el segundo clic sobre
+  «Calcular porcentaje»; sin la guarda falla (mutación comprobada). Lápiz al final del nombre, escalado hasta 200 %.
+- [x] 4.9 `INFORME-GEMINI-387.md`: cifras de Calcular porcentaje dentro del borde de su foco y al 200 %; lápiz en
+  Calcular porcentaje; «Entendido» y «Quitar» en tinta (7.35:1); leyenda a la izquierda; línea de Calcular porcentaje
+  sin repetir el monto. Vitest 752/752, `tsc` sin errores y las cinco pruebas de Edge en verde.

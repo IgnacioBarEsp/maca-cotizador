@@ -2,7 +2,7 @@
 
 ### Requirement: Precios y descuentos teaches where a price comes from with her own bouquet
 
-Precios y descuentos SHALL name a bouquet of hers with a cost in its legend, and «Cambiar» SHALL offer up to five of her bouquets with a cost, most recently quoted first. The first time Precios is editable, touching a price SHALL write one line inside the chosen row, between the row and its ruler, in a polite live region that SHALL NOT move the focus, saying where the price comes from. The line SHALL NOT put the row's name inside the sentence, because the name is hers and can be anything; it SHALL say «aquí» for the chosen row and «tu primer precio» for the full price. Letting go of the ruler SHALL say where the price ended and, for a discount, its real percentage, with «Entendido», which SHALL mark the tutorial as seen once. While the tutorial is on, Calcular porcentaje SHALL say in its result what she charges and how much less than the full price, under the same mark. The line SHALL repeat what she keeps only when it is a loss. The tutorial SHALL never save for her, SHALL NOT appear or be marked without an account, and SHALL wait for the Cotizar tip and for pending price reviews. Ayuda SHALL offer it again without touching the mark.
+Precios y descuentos SHALL name a bouquet of hers with a cost in its legend, and «Cambiar» SHALL offer up to five of her bouquets with a cost, most recently quoted first. The first time Precios is editable, touching a price SHALL write one line inside the chosen row, between the row and its ruler, in a polite live region that SHALL NOT move the focus, saying where the price comes from. The line SHALL NOT put the row's name inside the sentence, because the name is hers and can be anything; it SHALL say «aquí» for the chosen row and «tu primer precio» for the full price. Letting go of the ruler SHALL say where the price ended and, for a discount, its real percentage, with «Entendido», which SHALL mark the tutorial as seen once. While the tutorial is on, Calcular porcentaje SHALL say in its result how much less than the full price she charges, under the same mark. The line SHALL repeat what she keeps only when it is a loss. The tutorial SHALL never save for her, SHALL NOT appear or be marked without an account, and SHALL wait for the Cotizar tip and for pending price reviews. Ayuda SHALL offer it again without touching the mark.
 
 #### Scenario: She touches the full price for the first time
 
@@ -22,7 +22,7 @@ Precios y descuentos SHALL name a bouquet of hers with a cost in its legend, and
 #### Scenario: She calculates a percentage during the tutorial
 
 - **WHEN** the tutorial is on and Calcular porcentaje is at 80 % of a full price of $780 for a cost of $300
-- **THEN** its result says «Lo vendes en $624: 20 % menos que tu primer precio.» and the tutorial stays unmarked.
+- **THEN** its result says «Es 20 % menos que tu primer precio.», without repeating the amount written right above it, and the tutorial stays unmarked.
 
 #### Scenario: Without an account
 
@@ -45,5 +45,5 @@ The guard against a double tap in Precios SHALL ignore only the second half of a
 
 #### Scenario: She double-clicks «Descartar cambios»
 
-- **WHEN** she double-clicks «Descartar cambios» and «Calcular porcentaje» rises under the pointer
+- **WHEN** she clicks «Descartar cambios» and, within 600 ms, clicks «Calcular porcentaje» where it has risen
 - **THEN** the changes are discarded and Calcular porcentaje does not open.

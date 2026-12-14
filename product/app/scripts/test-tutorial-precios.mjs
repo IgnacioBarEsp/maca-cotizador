@@ -69,11 +69,20 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
 
         // Calcular porcentaje carries the same line inside its result, live and under the same mark (ronda1 §4).
         await button('Calcular porcentaje').click();
-        const calculated = page.locator('[aria-live="polite"]').filter({ hasText: /^Lo vendes en / });
+        const calculated = page.locator('[aria-live="polite"]').filter({ hasText: /^Es \d+ % / });
         await calculated.waitFor();
-        assert.match(await calculated.innerText(), /^Lo vendes en \$[\d,]+: 20 % menos que tu primer precio( y pierdes \$[\d,]+)?\.$/);
+        assert.match(await calculated.innerText(), /^Es 20 % menos que tu primer precio( y pierdes \$[\d,]+)?\.$/);
         await page.getByRole('slider').filter({ visible: true }).press('ArrowLeft');
-        await calculated.filter({ hasText: /: 21 % menos / }).waitFor();
+        await calculated.filter({ hasText: /^Es 21 % menos / }).waitFor();
+        // INFORME-GEMINI-387 Major 1: the figures sit inside the slider's box, so its focus ring never crosses them.
+        const inside = await page.getByRole('slider').filter({ visible: true }).evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return [...element.querySelectorAll('div')].filter((node) => !node.children.length && /^\d+$/.test(node.textContent ?? ''))
+            .filter((node) => { const range = document.createRange(); range.selectNodeContents(node); const r = range.getBoundingClientRect();
+              return !(r.left >= box.left + 2 && r.right <= box.right - 2 && r.bottom <= box.bottom); })
+            .map((node) => { const range = document.createRange(); range.selectNodeContents(node); const r = range.getBoundingClientRect(); return `${node.textContent} ${Math.round(r.left)}..${Math.round(r.right)} y${Math.round(r.top)}..${Math.round(r.bottom)} en ${Math.round(box.left)}..${Math.round(box.right)} y${Math.round(box.top)}..${Math.round(box.bottom)}`; });
+        });
+        assert.deepEqual(inside, [], 'las cifras de Calcular porcentaje quedan dentro del borde de su foco');
         assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute('role')), null, 'el foco no se pierde');
         await capture('calcular');
         assert.equal(await marks(), 0, 'Calcular porcentaje no marca el tutorial');
@@ -141,10 +150,18 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         assert.ok(await button('Guardar precios').isVisible(), 'nunca guarda por ella');
 
         // Ayuda › «Volver a ver» › «Cómo sale el precio»: from step 1, and the mark does not change.
-        // A double click on «Descartar cambios»: the second click must not open Calcular porcentaje, which rises under it.
-        await button('Descartar cambios').dblclick();
+        // A double click on «Descartar cambios» (#380 review, #387 Major): the first click discards, the block of «Guardar
+        // precios» closes and the rows below rise. A second click inside 600 ms on «Calcular porcentaje», wherever it now
+        // is, must not open the calculator. Playwright's dblclick fires both clicks before React re-renders, so the test
+        // clicks, waits for the discard to show in the DOM, and clicks again on the risen row.
+        const firstClick = Date.now();
+        await button('Descartar cambios').click();
+        await page.getByText(/^Descartaste /).waitFor({ timeout: 400 });
+        const risen = await button('Calcular porcentaje').boundingBox();
+        await page.mouse.click(risen.x + risen.width / 2, risen.y + risen.height / 2);
+        assert.ok(Date.now() - firstClick < 550, 'el segundo clic llega dentro de la ventana de 600 ms: ' + (Date.now() - firstClick));
         await page.waitForTimeout(150);
-        assert.equal(await button('Regresar a Precios y descuentos').count(), 0, 'el doble clic no abre la calculadora');
+        assert.equal(await button('Regresar a Precios y descuentos').count(), 0, 'el segundo clic no abre la calculadora');
         await button('Regresar a Ajustes').first().click();
         await button(/^Ayuda/).click();
         await page.getByRole('heading', { name: 'Volver a ver', exact: true }).waitFor();
@@ -163,6 +180,7 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         await openPrices('?tutorial&presupuesto');
         const change = button('Cambiar el ramo del ejemplo');
         await target(change);
+        await capture('con-cambiar');
         await change.click();
         const bouquets = page.getByRole('radio').filter({ visible: true });
         assert.ok(await bouquets.count() >= 2, 'la lista de sus ramos se abre en su lugar');

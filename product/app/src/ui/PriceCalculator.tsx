@@ -3,7 +3,9 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import type { Totals } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
 import { factorFromPercent, MAX_PRICES, priceNameKey, type WorkshopPrice } from '../../../shared/src/domain/workshop-pricing';
+import { Icon } from './art';
 import { BackBar, Tap, Title } from './kit';
+import { useTextScale } from './textScale';
 import { FixedPriceScale } from './FixedPriceScale';
 import { keepTogether } from '../catalog/format';
 import { calculatorAmounts, formatCalculatedFactor, priceGainLabel, pricingMoney } from './pricingPreview';
@@ -39,6 +41,7 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, tut
     : prices.length >= MAX_PRICES ? 'Ya tienes 10 precios' : null;
   const amounts = calculatorAmounts(totals, base.multiplier, multiplier);
   const { full, sale, gain } = amounts ?? {};
+  const pencil = Math.round(14 * Math.min(Math.max(useTextScale(), 1), 2));
   const disabled = !editable || invalidInput || !!unavailable || !multiplier || amounts === null;
   // On web, clicking the disabled action must not blur the field and re-enable it mid-click.
   const invalidPress = Platform.OS === 'web' && invalidInput
@@ -74,6 +77,8 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, tut
               : <Tap instant onPress={() => { setInput(String(percent)); setEditing(true); }}
                 accessibilityLabel={'Editar porcentaje ' + percent} style={styles.percentTarget}>
                 <Text style={[styles.amount, styles.underline]}>{percent} %</Text>
+                {/* Rule 7 (P-39 round 2): the pencil at the end of what she edits, as big as the text lets it be. */}
+                <Icon name="pencil" size={pencil} tint={color.priceEditableSelected} />
               </Tap>}
           </View>
           {factor && <View style={styles.percentage}>
@@ -107,7 +112,7 @@ const styles = StyleSheet.create({
   reference: { minHeight: TARGET, flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
   result: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, justifyContent: 'space-between', alignItems: 'center' },
   percentage: { flexDirection: 'row', alignItems: 'baseline' },
-  percentTarget: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
+  percentTarget: { minHeight: TARGET, minWidth: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   percentInput: { minHeight: TARGET, minWidth: 64, padding: 0 },
   amount: { ...type.title, fontSize: 24, lineHeight: 30 },
   underline: { textDecorationLine: 'underline', textDecorationColor: color.priceEditable },

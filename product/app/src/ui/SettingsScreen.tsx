@@ -525,8 +525,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.xs },
   intro: { gap: space.md },
-  caption: { ...type.small, textAlign: 'center', marginBottom: space.sm },
-  captionLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: space.sm },
+  // P-39 round 2: on the screen's left edge, with «Cambiar» or «Listo» at the right of the same line (ronda1-b1).
+  caption: { ...type.small, marginBottom: space.sm },
+  captionLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.sm },
   captionText: { marginBottom: 0, flexShrink: 1 },
   change: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'center' },
   changeLabel: { ...type.strong, color: color.blue },
@@ -538,7 +539,8 @@ const styles = StyleSheet.create({
   // With the block's own 4 px, 8 px of air before the ruler, so a tap on «Entendido» never lands on the slider (P-39 round 2).
   explain: { gap: 0, marginBottom: space.xs },
   understood: { minHeight: TARGET, minWidth: TARGET, alignSelf: 'flex-start', justifyContent: 'center' },
-  understoodLabel: { ...type.strong, color: color.blue },
+  // On priceSelected blue gives 4.34:1; ink gives 7.35:1 (INFORME-GEMINI-387, Major 3).
+  understoodLabel: { ...type.strong, color: color.ink },
   table: { marginHorizontal: -space.xl, borderTopColor: color.line, borderTopWidth: StyleSheet.hairlineWidth },
   undoPrice: { paddingHorizontal: space.xl },
   plus: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm },

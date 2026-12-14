@@ -650,7 +650,7 @@ describe('contrato visual', () => {
     const inputs = source('PriceEditor.tsx');
     // P-39 round 2 (rules 6 and 7): only the name she renames is underlined, with the pencil at its end; «Quitar» is not.
     expect(source('PriceRuler.tsx')).not.toContain('textDecorationLine');
-    expect(inputs).toMatch(/selected && editable && <View pointerEvents="none"><Icon name="pencil"/);
+    expect(inputs).toMatch(/selected && editable && <View pointerEvents="none"><Icon name="pencil" size=\{pencil\}/);
     expect(inputs.match(/placeholderTextColor=\{color.pricePlaceholder\}/g)).toHaveLength(1);
     expect(inputs).toContain('minHeight: TARGET');
     for (const token of [color.priceEditable, color.pricePlaceholder]) {

@@ -40,9 +40,9 @@ describe('línea del tutorial de precios', () => {
       .toBe('Ahora es 2.65 veces lo que te cuesta: lo vendes en $795.');
   });
 
-  it('en Calcular porcentaje dice en cuánto lo vende y cuánto menos que el primer precio', () => {
+  it('en Calcular porcentaje dice cuánto menos que el primer precio, sin repetir el monto de arriba', () => {
     expect(tutorialCalculatorLine({ percent: 80, saleCents: 62400, costCents: 30000 }))
-      .toBe('Lo vendes en $624: 20 % menos que tu primer precio.');
+      .toBe('Es 20 % menos que tu primer precio.');
     expect(tutorialCalculatorLine({ percent: 100, saleCents: 78000, costCents: 30000 })).toContain('lo mismo que tu primer precio');
     expect(tutorialCalculatorLine({ percent: 50, saleCents: 25000, costCents: 30000 })).toContain('y pierdes $50.');
   });

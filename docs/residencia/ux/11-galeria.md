@@ -267,8 +267,7 @@ diciembre), sobre [INFORME-GEMINI-380-real](propuestas/tutoriales/INFORME-GEMINI
   un catálogo de un solo ramo, donde no hay qué cambiar. Nueva evidencia: [lista abierta](propuestas/tutoriales/ronda2-real-cambiar-100.png)
   y [al 200 %](propuestas/tutoriales/ronda2-real-cambiar-200.png); `test-tutorial-precios` la abre y elige otro ramo.
 - **Major 2 (un subrayado, dos significados), aceptado.** El nombre que se renombra lleva su línea fina y el lápiz (regla 7);
-  «Quitar» pasa a acción de texto en `blue`, sin subrayado, como las demás de la casa. `[Local]` El lápiz va al final del
-  campo, no de la palabra: el campo ocupa el ancho de la fila.
+  «Quitar» pasa a acción de texto sin subrayado, como las demás de la casa (en la ronda 2b, en `ink`).
 - **Major 3 (48 px y aire), aceptado.** «Entendido» y «Quitar» miden 48 px y guardan 8 px de aire con la regla (la prueba
   lo mide). Las cifras de la regla crecen con el texto hasta el 200 % y la regla crece con ellas; al 100 % mide 48 px como antes.
 - **Major 4 (Ayuda), aceptado con otro arreglo.** La tabla 3 deja el contorno a lo ancho para la única acción de una hoja
@@ -288,3 +287,30 @@ Capturas reales a 360 × 800 al 100 y al 200 %: [entrar](propuestas/tutoriales/r
 [normal](propuestas/tutoriales/ronda2-real-normal-100.png) · [descuento 200](propuestas/tutoriales/ronda2-real-descuento-200.png) ·
 [soltar](propuestas/tutoriales/ronda2-real-soltar-100.png) · [soltar 200](propuestas/tutoriales/ronda2-real-soltar-200.png) ·
 [ayuda](propuestas/tutoriales/ronda2-real-ayuda-100.png) · [cambiar](propuestas/tutoriales/ronda2-real-cambiar-100.png).
+
+**P-39 ronda 2b · revisión de código de #387 y [INFORME-GEMINI-387](propuestas/tutoriales/INFORME-GEMINI-387.md).**
+Por delegación (Claude, 14 de diciembre):
+
+- **Major de código (prueba del doble clic), aceptado.** `dblclick` disparaba los dos clics antes de que React subiera la
+  fila. Ahora la prueba hace clic, espera «Descartaste…» y hace el segundo clic sobre «Calcular porcentaje», dentro de
+  600 ms. Sin la guarda, la prueba falla; con ella, pasa.
+- **Major 1 de Gemini (foco y cifras en Calcular porcentaje), aceptado.** Las cifras viven dentro de la caja de la
+  regla, a 20 px de cada borde, y las de los extremos se inclinan hacia dentro. El anillo de foco ya no cruza «50» ni
+  «100» (la prueba lo mide). Las cifras crecen hasta el 200 % y la caja crece con ellas. Al 200 %, las cifras
+  intermedias que tocarían el valor actual se esconden antes.
+- **Major 2 de Gemini y Minor de código (lápiz), aceptado.** El campo toma el ancho de su texto y el lápiz queda al
+  final del nombre. Crece hasta 28 px al 200 % y usa el tono del subrayado (`priceEditableSelected`). Calcular
+  porcentaje también lleva el lápiz tras «79 %». Se retira el `[Local]` de la ronda 2.
+- **Major 3 de Gemini (contraste), aceptado en parte.** Medido con los tokens sobre `priceSelected` (#F1E5C3): `blue`
+  da 4.34:1, así que «Entendido» y «Quitar» pasan a `ink` (7.35:1) sin tocar ningún token. Las cifras de la regla ya usan
+  `muted` (4.52:1). El 3.08:1 de Gemini midió píxeles suavizados de un texto de 11 px, no el color: **rechazado** como
+  falla.
+- **Minor 4 (leyenda centrada), aceptado.** La leyenda va al margen izquierdo, con «Cambiar» o «Listo» a la derecha. A
+  360 px «Cambiar» baja a la línea siguiente, alineado a la izquierda.
+- **Minor 5, aceptado en parte.** La línea de Calcular porcentaje ya no repite el monto: «Es 21 % menos que tu primer
+  precio.». **Rechazados** en este cambio, por ser anteriores a #380 y de otra pieza: el divisor sobre «Agregar…» y su
+  serif. Al 200 % el botón no queda truncado: queda bajo el pliegue de una pantalla que se desplaza.
+- **Question.** Calcular porcentaje no lleva «Entendido»: comparte la marca de Precios y no es un paso propio (ronda1 §2).
+  Se suma la captura [con «Cambiar» plegado](propuestas/tutoriales/ronda2-real-con-cambiar-100.png). Sin cuenta desde
+  Ayuda sigue sin captura: el fixture no tiene esa ruta, y lo cubren `firstRun.test.ts` y la prueba unitaria de la línea.
+

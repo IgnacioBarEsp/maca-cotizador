@@ -82,5 +82,6 @@ export function tutorialCalculatorLine({ percent, saleCents, costCents }: {
   const less = 100 - percent;
   const what = less > 0 ? `${less} % menos que tu primer precio` : less < 0 ? `${-less} % más que tu primer precio`
     : 'lo mismo que tu primer precio';
-  return `Lo vendes en ${pricingMoney(saleCents)}: ${what}${loss(saleCents, costCents)}.`;
+  // «Vendes en $X» is already right above it (INFORME-GEMINI-387, Minor 5): the line adds only how it stands.
+  return `Es ${what}${loss(saleCents, costCents)}.`;
 }

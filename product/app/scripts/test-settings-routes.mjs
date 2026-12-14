@@ -316,7 +316,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await button('Cambiar tu precio completo').count(), 0);
       assert.equal(await page.getByRole('slider').count(), 1);
 
-      const scaleBox = await percentScale.boundingBox();
+      // P-39 round 2: the slider's box reaches 20 px past its track on each side, so its figures stay inside its focus ring.
+      const outer = await percentScale.boundingBox();
+      const scaleBox = { x: outer.x + 20, y: outer.y, width: outer.width - 40, height: outer.height };
       await page.mouse.move(scaleBox.x + scaleBox.width * 0.4, scaleBox.y + 20);
       await page.mouse.down();
       assert.equal(await percentScale.getAttribute('aria-valuenow'), '70');

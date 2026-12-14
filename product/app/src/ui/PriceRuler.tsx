@@ -157,5 +157,6 @@ const styles = StyleSheet.create({
   // P-39 round 2 (rule 6): the underline is only for what she renames; «Quitar» is a plain text action, like the others.
   removeAir: { paddingTop: space.sm, alignItems: 'flex-end' },
   remove: { minHeight: TARGET, minWidth: TARGET, alignItems: 'center', justifyContent: 'center' },
-  removeLabel: { ...type.button, fontSize: 15, color: color.blue },
+  // Ink, not blue: on priceSelected blue gives 4.34:1 and ink 7.35:1 (INFORME-GEMINI-387, Major 3).
+  removeLabel: { ...type.button, fontSize: 15, color: color.ink },
 });
