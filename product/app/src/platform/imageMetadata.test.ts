@@ -34,8 +34,23 @@ describe('stripImageMetadata', () => {
     expect(latin(out)).toContain('VP8L');
   });
 
-  it('lo que no sabe leer lo devuelve igual', () => {
-    expect(stripImageMetadata(b64([1, 2, 3]))).toBe(b64([1, 2, 3]));
-    expect(stripImageMetadata(b64([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]))).toBe(b64([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]));
+  it('JPEG: quita EXIF entre los escaneos y descarta todos los bytes después de EOI', () => {
+    const scan = segment(0xda, []);
+    const pixels = [1, 0xff, 0x00, 0xd9, 0xff, 0xd0, 2];
+    const eoi = [0xff, 0xd9];
+    const input = [0xff, 0xd8, ...scan, ...pixels, ...segment(0xe1, GPS), ...scan, 3, ...eoi, ...GPS];
+    expect(bytesOf(stripImageMetadata(b64(input)))).toEqual([0xff, 0xd8, ...scan, ...pixels, ...scan, 3, ...eoi]);
+  });
+
+  it('rechaza formatos desconocidos y fotos truncadas con un mensaje para reintentar', () => {
+    for (const invalid of [
+      '!',
+      b64([1, 2, 3]),
+      b64([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]),
+      b64([0xff, 0xd8, ...segment(0xda, []), 1, 2]),
+      b64([...text('RIFF'), 13, 0, 0, 0, ...text('WEBP'), ...text('EXIF'), 1, 0, 0, 0, 0]),
+    ]) {
+      expect(() => stripImageMetadata(invalid)).toThrow('No se pudo preparar la foto. Prueba de nuevo o elige otra.');
+    }
   });
 });

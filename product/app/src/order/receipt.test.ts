@@ -36,13 +36,24 @@ describe('receipt projection', () => {
     }
   });
 
-  it('makes the photo opt-in only with consent and never publishes its key in a message', () => {
-    expect(receiptPhotoKey(order, false)).toBeNull();
-    expect(receiptPhotoKey(order, true)).toBe(ref);
+  it('offers the frozen catalog photo only with consent and keeps its key out of messages', () => {
+    const catalog = 'b'.repeat(32);
+    const quote = { id: 'quote', shareImage: true, sharePhotoKey: catalog };
+    expect(receiptPhotoKey(order)).toBeNull();
+    expect(receiptPhotoKey(order, { ...quote, id: 'other-quote' })).toBeNull();
+    expect(receiptPhotoKey(order, { ...quote, shareImage: false })).toBeNull();
+    expect(receiptPhotoKey(order, quote)).toBe(catalog);
     expect(projectReceipt(order, []).photoKey).toBeNull();
-    const selected = projectReceipt(order, [], undefined, receiptPhotoKey(order, true));
-    expect(selected.photoKey).toBe(ref);
-    expect(receiptText(selected)).not.toContain(ref);
+    const selected = projectReceipt(order, [], undefined, receiptPhotoKey(order, quote));
+    expect(selected.photoKey).toBe(catalog);
+    expect(receiptText(selected)).not.toContain(catalog);
+  });
+
+  it('excludes reference photos even with consent or a conflicting catalog key', () => {
+    const quote = { id: 'quote', shareImage: true, sharePhotoKey: null };
+    expect(receiptPhotoKey(order, quote)).toBeNull();
+    expect(receiptPhotoKey(order, { ...quote, sharePhotoKey: ref })).toBeNull();
+    expect(projectReceipt(order, [], undefined, ref).photoKey).toBeNull();
   });
 });
 

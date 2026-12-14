@@ -44,9 +44,10 @@ describe('fotos de referencia: modelo de vista', () => {
   });
 
   it('nunca entran a la tarjeta, el PDF ni el mensaje (shareablePayload)', () => {
-    const quote = { title: 'Ramo ficticio', finalPriceCents: 50000, validUntil: '2026-12-20', photos: three, imageKeys: three.map((photo) => photo.key) };
-    const shared = buildSharedQuote(quote, { depositPercent: 50, now: new Date('2026-12-14T12:00:00') });
+    const record = { title: 'Ramo ficticio', finalPriceCents: 50000, validUntil: '2026-12-20', photos: three, imageKeys: three.map((photo) => photo.key), internalNote: 'PRIVADA' };
+    const shared = buildSharedQuote({ ...record }, { depositPercent: 50, now: new Date('2026-12-14T12:00:00') });
+    expect(Object.keys(shared).sort()).toEqual(['deposit', 'description', 'finalPrice', 'shopName', 'title', 'validity']);
     const text = JSON.stringify(shared) + buildQuoteText(shared);
-    for (const secret of [k('a'), k('b'), 'así, pero en rojo', 'photos', 'imageKeys']) expect(text).not.toContain(secret);
+    for (const secret of [k('a'), k('b'), 'así, pero en rojo', 'photos', 'imageKeys', record.internalNote]) expect(text).not.toContain(secret);
   });
 });

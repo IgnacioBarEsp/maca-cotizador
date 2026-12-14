@@ -459,7 +459,7 @@ describe('Pedidos en el árbol renderizado', () => {
     }
     expect(receipt).toContain('D4-0142-B');
     expect(receipt).not.toContain('Folio del pedido');
-    expect(receipt).not.toContain('Incluir la foto de referencia');
+    expect(receipt).not.toContain('Incluir la foto del ramo');
     expect(card).toContain('Ramo ficticio');
   });
 
@@ -575,6 +575,7 @@ describe('Pedidos en el árbol renderizado', () => {
 
   it('muestra casilla de foto desmarcada solo cuando hay permiso y clave válida (#173)', () => {
     const photoKey = 'a'.repeat(32);
+    const withReference = { ...order, fields: { ...order.fields, imageKeys: JSON.stringify(['b'.repeat(32)]) } };
     const quote = { id: 'cotizacion-ficticia', status: 'aceptada', clientId: 'cliente-ficticio', title: 'Ramo ficticio',
       finalPriceCents: 800, shareImage: true, sharePhotoKey: photoKey } as unknown as QuoteRecord;
     const withConsent = {
@@ -583,24 +584,22 @@ describe('Pedidos en el árbol renderizado', () => {
     } as unknown as SessionApi;
     const markup = renderToStaticMarkup(createElement(OrderReceiptScreen, {
       api: withConsent,
-      order: { ...order, fields: { ...order.fields, imageKeys: JSON.stringify([photoKey]) } },
+      order: withReference,
       onBack() {},
     }));
     expect(markup).toContain('role="checkbox"');
     expect(markup).toContain('aria-checked="false"');
-    expect(markup).toContain('Incluir la foto de referencia');
+    expect(markup).toContain('Incluir la foto del ramo');
     expect(markup).toContain('>Compartir</button>');
 
-    const withoutConsent = {
-      ...api,
-      quoteData: { ...api.quoteData, quotes: [{ ...quote, shareImage: false }] },
-    } as unknown as SessionApi;
-    const hidden = renderToStaticMarkup(createElement(OrderReceiptScreen, {
-      api: withoutConsent,
-      order: { ...order, fields: { ...order.fields, imageKeys: JSON.stringify([photoKey]) } },
-      onBack() {},
-    }));
-    expect(hidden).not.toContain('Incluir la foto de referencia');
+    for (const unavailable of [{ ...quote, shareImage: false }, { ...quote, sharePhotoKey: null }]) {
+      const hidden = renderToStaticMarkup(createElement(OrderReceiptScreen, {
+        api: { ...withConsent, quoteData: { ...withConsent.quoteData!, quotes: [unavailable] } },
+        order: withReference,
+        onBack() {},
+      }));
+      expect(hidden).not.toContain('role="checkbox"');
+    }
   });
 
   it('ignora onError tardío de foto anterior tras alternar rápido y no pisa una captura nueva tras recaptura obsoleta (#173)', async () => {
@@ -732,11 +731,10 @@ describe('Pedidos en el árbol renderizado', () => {
       const quote = { id: 'cotizacion-ficticia', status: 'aceptada', clientId: 'cliente-ficticio', title: 'Ramo ficticio',
         finalPriceCents: 1000, shareImage: true, sharePhotoKey: photoKey } as unknown as QuoteRecord;
       const liveApi = { ...api, phase: 'lista', quoteData: { ...api.quoteData, quotes: [quote] } } as unknown as SessionApi;
-      const liveOrder = { ...order, fields: { ...order.fields, imageKeys: JSON.stringify([photoKey]) } };
       const root = createRoot(container);
 
       await React.act(async () => {
-        root.render(React.createElement(LiveScreen, { api: liveApi, order: liveOrder, onBack() {} }));
+        root.render(React.createElement(LiveScreen, { api: liveApi, order, onBack() {} }));
       });
       await React.act(async () => {
         refs.layout?.({ nativeEvent: { layout: { width: 320, height: 420 } } });
@@ -758,7 +756,7 @@ describe('Pedidos en el árbol renderizado', () => {
       await React.act(async () => {
         root.render(React.createElement(LiveScreen, {
           api: liveApi,
-          order: { ...liveOrder, description: 'Ramo actualizado' },
+          order: { ...order, description: 'Ramo actualizado' },
           onBack() {},
         }));
       });
@@ -799,7 +797,7 @@ describe('Pedidos en el árbol renderizado', () => {
       await React.act(async () => {
         root.render(React.createElement(LiveScreen, {
           api: { ...liveApi, quoteData: { ...liveApi.quoteData, quotes: [{ ...quote, sharePhotoKey: photoKeyB }] } } as unknown as SessionApi,
-          order: { ...liveOrder, fields: { ...liveOrder.fields, imageKeys: JSON.stringify([photoKeyB]) } },
+          order,
           onBack() {},
         }));
       });

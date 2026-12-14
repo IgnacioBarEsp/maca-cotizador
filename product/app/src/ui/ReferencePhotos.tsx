@@ -54,6 +54,11 @@ export function ReferencePhotos({ photos, mode, uriOf, quoteLabel, onChange, onP
   function remove(key: string) {
     if (!onChange) return;
     const next = removePhoto(photos, key);
+    setDrafts((current) => {
+      const remaining = { ...current };
+      delete remaining[key];
+      return remaining;
+    });
     setRemoved(next.removed);
     onChange(next.photos);
   }

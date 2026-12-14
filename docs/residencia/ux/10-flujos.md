@@ -21,7 +21,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 9 | Cotización aceptada |
 | F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 6 · 15 | Precio final escrito |
 | F-03 Cotizar un ramo especial | Cotizar | Cotizar → Ramo especial → Ajustar la cotización → Lista para enviar | 15 · 19 (código) | Borrador con la lista de flores en su tarjeta |
-| F-03b Fotos de referencia | Cotizar | Ajustar la cotización › Fotos de referencia → visor | 2 · 4 (recorrido) | Hasta 3 fotos con nota que pasan al pedido y no salen en lo compartido (P-26 A2, #92) |
+| F-03b Fotos de referencia (integración pendiente) | Cotizar | Previsto: Ajustar la cotización › Fotos de referencia → visor; consulta en Detalle del pedido | 2 · 4 (componente aislado) | Previsto: hasta 3 fotos con nota que pasan al pedido y quedan privadas (P-26 A2, #92) |
 | F-04 Cotizar por presupuesto | Cotizar | Cotizar → Por presupuesto → Ajustar la cotización | 8 · 10 (código) | Borrador con su presupuesto |
 | F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 10 | Aceptada, rechazada, cancelada o versión nueva |
 | F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 · 22 | Pedido apartado con fecha elegida |
@@ -43,7 +43,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-18 Turnos, días sin envío y zonas | Ajustes | Ajustes → Reglas → Días y horas de envío o Zonas de envío | 6 · 16 (código) | Cada día dice qué turnos salen |
 | F-19 Ver resultados de la temporada | Pedidos | Pedidos → «Resultados de San Valentín» o «de Día de las Madres» | 2 · 6 (código) | Sabe cuánto vendió y cuántas cotizaciones aceptaron |
 
-Falta un flujo de las historias de usuario: el pedido de la plataforma. F-04 (por presupuesto, #48) y F-03 (ramo especial, #49) entraron con P-09; la foto de referencia de F-03 es F-03b (P-26 A2, #92); su pantalla existe y el cableado al editor y al pedido sigue en la tarea 2.2 de add-reference-photo-rules.
+Falta un flujo de las historias de usuario: el pedido de la plataforma. F-04 (por presupuesto, #48) y F-03 (ramo especial, #49) entraron con P-09. F-03b (P-26 A2, #92) tiene un componente probado de forma aislada. La integración en el editor y el pedido sigue pendiente en la [tarea 2.2](../../../openspec/changes/add-reference-photo-rules/tasks.md): el contrato sincroniza claves de imagen y aún necesita admitir las notas.
 
 La medición histórica de una venta completa por WhatsApp fue de **25 toques** y 1 dato escrito, sin contar la clienta nueva. Con P-01 se estiman **23 toques** hasta repetir el recorrido completo. El cálculo suma cotizar (10), apartar (6), cobrar el resto (3, antes 5) y armar y entregar (4). Con el rediseño de Cotizar y Enviar ([E-057](../evidence/E-057-quote-flow-p06-archive.md)), cotizar baja a 9 y la suma estimada a **22 toques**. El caso largo de cobro incluye anular un pago y se estima en 6 toques (antes 7). Con P-03 (#241), ajustar la cotización (F-02) se mide en 6 toques en el caso usual y 15 en el largo, antes 10. Con P-04 (#245), cargar un Excel y ver lo que entró (F-11) se mide en 3 toques y el caso largo, que suma agregar a mano la fila que quedó fuera y cotizar un ramo desde su ficha, en 9; antes 8 · 21 sin casos descritos.
 

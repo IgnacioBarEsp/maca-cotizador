@@ -79,8 +79,9 @@ export const FLOWS: FlowRegistry = {
       endState: 'Un borrador sin ramo detrás, con la lista de flores en su tarjeta',
     },
     {
-      id: 'F-03b', name: 'Fotos de referencia de la clienta', tab: 'cotizar',
-      trigger: 'Ajustar la cotización › Fotos de referencia (P-26 A2, #92); el pedido las muestra tras Ramo y Entrega',
+      id: 'F-03b', name: 'Fotos de referencia de la clienta (integración pendiente)', tab: 'cotizar',
+      trigger: 'Entrada prevista en Ajustar la cotización (P-26 A2, #92); pendiente montar la sección en el editor y en el pedido (tarea 2.2)',
+      // Pasos previstos; los toques se midieron con el componente aislado.
       steps: [
         { screen: 'DraftEditor', action: '«+ Agregar foto»', result: 'Selector del sistema; «Guardando foto…» y la foto en la cuadrícula, comprimida y sin EXIF ni GPS', place: 'dato' },
         { screen: 'DraftEditor', action: 'Escribir la nota (opcional)', result: 'Se guarda al escribir, con «N de 80»; es el texto alternativo', place: 'dato' },
@@ -91,7 +92,7 @@ export const FLOWS: FlowRegistry = {
       taps: { usual: 2, long: 4, source: 'recorrido' },
       remember: 'Las fotos y sus notas en su orden; una foto quitada vuelve a su lugar con «Deshacer»',
       exit: '‹ Fotos de referencia cierra el visor; «Deshacer» devuelve la foto quitada; nada de esto sale en la tarjeta, el PDF ni el enlace',
-      endState: 'Hasta 3 fotos con nota en la cotización, que pasan al pedido',
+      endState: 'Previsto: hasta 3 fotos con nota en la cotización, que pasan al pedido. Persiste solo la clave en el contrato de sincronización actual.',
     },
     {
       id: 'F-04', name: 'Cotizar por presupuesto', tab: 'cotizar',
