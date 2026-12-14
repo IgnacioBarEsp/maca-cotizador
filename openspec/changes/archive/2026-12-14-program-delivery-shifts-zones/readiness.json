@@ -253,7 +253,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
-      "justification": "Claude (nube): revisión R1 CAMBIOS, R2, R3 y R4 APROBADO; re-revisión de Q1 APROBADO; revisión de pruebas APROBADO; revisión independiente de D-059 CAMBIOS → corregido; re-revisión de D-059 APROBADO con 2 arreglos. 0 Blocker y 0 Major abiertos.",
+      "justification": "Claude (nube): revisión R1 CAMBIOS, R2, R3 y R4 APROBADO; re-revisión de Q1 APROBADO; revisión de pruebas APROBADO; revisión independiente de D-059 CAMBIOS → corregido; re-revisión de D-059 APROBADO con 2 arreglos. 0 Blocker y 0 Major abiertos. PC (13 dic): Codex revisó D-059 (3 Major + 1 Minor, CX-95D); corregidos en b29160d6 con 4 pruebas; segunda revisión (subagente Sonnet, contexto limpio) 0 Blocker y 0 Major, 3 Minor (uno anotado como límite conocido en design.md). Diseño: capturas de Edge contra P-11, 49 de 49 tras el arreglo.",
       "profileCondition": null
     }
   ],

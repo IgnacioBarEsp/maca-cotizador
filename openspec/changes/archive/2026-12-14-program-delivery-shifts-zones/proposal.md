@@ -1,6 +1,6 @@
 ## Why
 
-[#95](https://github.com/IgnacioBarEsp/maca-cotizador/issues/95) pide que las reglas de entrega se puedan editar. La propuesta de diseño [P-11](../../../docs/residencia/ux/propuestas/P-11/README.md) eligió la variante B′ por delegación (rondas 1, 2 y 2b) y fijó lo que el servidor y la app deben cumplir antes de dibujar pantallas: hoy dos teléfonos que cambian los turnos se borran sin aviso, un pedido apartado pierde su horario si el turno cambia de horas, y el asistente ofrece turnos en fechas que no tienen envío.
+[#95](https://github.com/IgnacioBarEsp/maca-cotizador/issues/95) pide que las reglas de entrega se puedan editar. La propuesta de diseño [P-11](../../../../docs/residencia/ux/propuestas/P-11/README.md) eligió la variante B′ por delegación (rondas 1, 2 y 2b) y fijó lo que el servidor y la app deben cumplir antes de dibujar pantallas: hoy dos teléfonos que cambian los turnos se borran sin aviso, un pedido apartado pierde su horario si el turno cambia de horas, y el asistente ofrece turnos en fechas que no tienen envío.
 
 ## What Changes
 

@@ -1,6 +1,6 @@
 # E-072 — Turnos, días sin envío y zonas, P-11 parte 1
 
-El 11 de diciembre de 2026 se programó la base de [#95](https://github.com/IgnacioBarEsp/maca-cotizador/issues/95) según la variante B′ de [P-11](../ux/propuestas/P-11/README.md) con la ronda 2b, en el [change program-delivery-shifts-zones](../../../openspec/changes/program-delivery-shifts-zones/design.md). Esta parte cubre los datos, el Worker, el reintento entre dos teléfonos y el asistente del pedido. Las pantallas quedan para la parte 2. Todas las pruebas usan datos ficticios.
+El 11 de diciembre de 2026 se programó la base de [#95](https://github.com/IgnacioBarEsp/maca-cotizador/issues/95) según la variante B′ de [P-11](../ux/propuestas/P-11/README.md) con la ronda 2b, en el [change program-delivery-shifts-zones](../../../openspec/changes/archive/2026-12-14-program-delivery-shifts-zones/design.md). Esta parte cubre los datos, el Worker, el reintento entre dos teléfonos y el asistente del pedido. Las pantallas quedan para la parte 2. Todas las pruebas usan datos ficticios.
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
@@ -85,3 +85,15 @@ Rama `nube/p11-pantallas` (parte 1 más `sdd/issue-262-account-switch`).
 | Re-revisión de D-059 (subagente Claude en contexto limpio, sobre `ec27a6e`) | APROBADO → 2 arreglos | Sin interbloqueos, pérdidas ni conteos dobles; 29/29 en Worker y 160/160 en App. Minor (anterior a D-059): un guardado en pantalla entre la lectura del reintento y su escritura dejaba la escritura como aviso suelto, sin pregunta; ahora se vuelve a planear como la lista movida de Q1. Prueba nueva en `product/server/test/delivery.test.ts`; falla sin el arreglo. Nit: un error de la tienda al limpiar tapaba el del motor, y una escritura encolada sin `opId` anotado podía reaplicarse dos veces; ahora el error del motor llega intacto y queda a lo sumo un aviso suelto. Pregunta para la PC: «Usar la mía» elige la pregunta por posición. |
 | Recorrido en Edge (Orquestador, en la PC, punta de #49, 14 de diciembre) | PASS (según Orquestador) | `scripts/test-delivery-rules.mjs` y los 26 recorridos de la app pasaron. El script no cubre la tarea 2b.5 (avisos de D-057, m-N2, m-B): sigue en SKIP. La nube no vio la corrida ni sus capturas. |
 | Fusión de `main` (`50106f5`, #262 y #222 archivados; 14 de diciembre) | PASS | Choque solo en `11-galeria.md` (P-10 y P-11, se conservan las dos). Shared 186, Worker 240 y 7 de respaldo, App 1009 y 17 de scripts; `tsc` sin errores. |
+
+## Cierre en la PC (13 de diciembre)
+
+| Prueba | Resultado | Evidencia |
+|---|---|---|
+| Recorrido de Edge con la tarea 2b.5 (D-057, m-N1, m-N2, m-B) | PASS | `test-delivery-rules.mjs`, 49 de 49, antes y después del arreglo de D-059 |
+| Ensayo de volver atrás contra el validador de main | PASS | hasta 10 filas, main acepta los ajustes; con 11, los rechaza (D-057) |
+| Revisión de D-059 (Codex) | 3 Major y 1 Minor | corregidos en `b29160d6` con 4 pruebas |
+| Segunda revisión (subagente Sonnet, contexto limpio) | 0 Blocker y 0 Major | 3 Minor; uno anotado como límite conocido en `design.md` |
+| Vitest y TypeScript | PASS | shared 190, app 1009, `tsc --noEmit` limpio |
+| Gate de archivo | PASS | 17 de 17 |
+| Lector de pantalla en teléfono | SKIP | va con el lote del S21 (#254) |

@@ -47,5 +47,5 @@
 - [x] 3.1 Demostrar que las pruebas nuevas fallan con el código de `main`.
 - [x] 3.2 Ejecutar TypeScript y Vitest en App, Shared y Worker, `node --test` y OpenSpec estricto.
 - [x] 3.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado). Corrido en la PC el 13 de diciembre: PASS 13 de 13.
-- [ ] 3.4 Capturas a 360, 320 y 200 % y revisión adversarial de código y diseño (Orquestador).
-- [ ] 3.5 Gate de archivo.
+- [x] 3.4 Capturas a 360, 320 y 200 % y revisión adversarial de código y diseño (Orquestador).
+- [x] 3.5 Gate de archivo.
