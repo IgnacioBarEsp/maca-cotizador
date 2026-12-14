@@ -1,0 +1,65 @@
+# Capturas «antes» del pulido (#349, #348)
+
+Web local de la app en origen/main (e88d14da), Edge, datos ficticios del fixture settings-routes (con ?vacio para los vacíos). Modos: 360-claro (360 × 800) y 1280-claro (1280 × 800).
+Modo oscuro: la app actual no tiene tema oscuro (las capturas con colorScheme dark salían iguales a las claras), por eso no se incluyen.
+
+- `01-cotizar-inicio-1280-claro.png`: Cotizar, inicio con las tres entradas y las cotizaciones pendientes (1280 claro).
+- `01-cotizar-inicio-360-claro.png`: Cotizar, inicio con las tres entradas y las cotizaciones pendientes (360 claro).
+- `02-cotizar-desde-ramo-1280-claro.png`: Cotizar, lista «Desde un ramo» (1280 claro).
+- `02-cotizar-desde-ramo-360-claro.png`: Cotizar, lista «Desde un ramo» (360 claro).
+- `03-cotizar-editor-ramo-1280-claro.png`: Cotizar, editor de la cotización de un ramo (1280 claro).
+- `03-cotizar-editor-ramo-360-claro.png`: Cotizar, editor de la cotización de un ramo (360 claro).
+- `04-cotizar-por-presupuesto-1280-claro.png`: Cotizar, pantalla «Por presupuesto» (1280 claro).
+- `04-cotizar-por-presupuesto-360-claro.png`: Cotizar, pantalla «Por presupuesto» (360 claro).
+- `05-cotizar-ramo-especial-1280-claro.png`: Cotizar, pantalla «Ramo especial» (1280 claro).
+- `05-cotizar-ramo-especial-360-claro.png`: Cotizar, pantalla «Ramo especial» (360 claro).
+- `06-cotizar-todas-las-cotizaciones-1280-claro.png`: Cotizar, lista de todas las cotizaciones (1280 claro).
+- `06-cotizar-todas-las-cotizaciones-360-claro.png`: Cotizar, lista de todas las cotizaciones (360 claro).
+- `07-cotizar-cotizacion-pendiente-1280-claro.png`: Cotizar, una cotización pendiente abierta (1280 claro).
+- `07-cotizar-cotizacion-pendiente-360-claro.png`: Cotizar, una cotización pendiente abierta (360 claro).
+- `08-pedidos-hoy-1280-claro.png`: Pedidos, vista «Hoy» con dos pedidos (1280 claro).
+- `08-pedidos-hoy-360-claro.png`: Pedidos, vista «Hoy» con dos pedidos (360 claro).
+- `09-pedidos-hoja-filtro-1280-claro.png`: Pedidos, tras tocar el filtro de día (cabecera «Hoy») (1280 claro).
+- `09-pedidos-hoja-filtro-360-claro.png`: Pedidos, tras tocar el filtro de día (cabecera «Hoy») (360 claro).
+- `10-pedidos-agenda-1280-claro.png`: Pedidos, agenda «Próximos días» sin entregas programadas (1280 claro).
+- `10-pedidos-agenda-360-claro.png`: Pedidos, agenda «Próximos días» sin entregas programadas (360 claro).
+- `11-pedidos-detalle-1280-claro.png`: Pedidos, detalle de un pedido (1280 claro).
+- `11-pedidos-detalle-360-claro.png`: Pedidos, detalle de un pedido (360 claro).
+- `12-pedidos-venta-en-tienda-1280-claro.png`: Pedidos, «Venta en tienda» (elegir ramo) (1280 claro).
+- `12-pedidos-venta-en-tienda-360-claro.png`: Pedidos, «Venta en tienda» (elegir ramo) (360 claro).
+- `13-clientes-lista-1280-claro.png`: Clientes, lista (1280 claro).
+- `13-clientes-lista-360-claro.png`: Clientes, lista (360 claro).
+- `14-clientes-ficha-1280-claro.png`: Clientes, ficha de una clienta con Club Florece y cotización (1280 claro).
+- `14-clientes-ficha-360-claro.png`: Clientes, ficha de una clienta con Club Florece y cotización (360 claro).
+- `15-catalogo-ramos-1280-claro.png`: Catálogo, pestaña Ramos (1280 claro).
+- `15-catalogo-ramos-360-claro.png`: Catálogo, pestaña Ramos (360 claro).
+- `16-catalogo-ficha-ramo-1280-claro.png`: Catálogo, ficha de un ramo (1280 claro).
+- `16-catalogo-ficha-ramo-360-claro.png`: Catálogo, ficha de un ramo (360 claro).
+- `17-catalogo-insumos-1280-claro.png`: Catálogo, pestaña Insumos (1280 claro).
+- `17-catalogo-insumos-360-claro.png`: Catálogo, pestaña Insumos (360 claro).
+- `18-catalogo-hoja-agregar-ramo-1280-claro.png`: Catálogo, «Agregar un ramo» abierto (1280 claro).
+- `18-catalogo-hoja-agregar-ramo-360-claro.png`: Catálogo, «Agregar un ramo» abierto (360 claro).
+- `19-ajustes-inicio-1280-claro.png`: Ajustes, lista principal (1280 claro).
+- `19-ajustes-inicio-360-claro.png`: Ajustes, lista principal (360 claro).
+- `20-ajustes-precios-1280-claro.png`: Ajustes, Precios y descuentos (1280 claro).
+- `20-ajustes-precios-360-claro.png`: Ajustes, Precios y descuentos (360 claro).
+- `21-ajustes-reglas-1280-claro.png`: Ajustes, Reglas de tus cotizaciones (1280 claro).
+- `21-ajustes-reglas-360-claro.png`: Ajustes, Reglas de tus cotizaciones (360 claro).
+- `22-ajustes-preferencias-1280-claro.png`: Ajustes, Preferencias (1280 claro).
+- `22-ajustes-preferencias-360-claro.png`: Ajustes, Preferencias (360 claro).
+- `23-ajustes-cuenta-1280-claro.png`: Ajustes, Cuenta (sin cuenta) (1280 claro).
+- `23-ajustes-cuenta-360-claro.png`: Ajustes, Cuenta (sin cuenta) (360 claro).
+- `24-ajustes-guardado-y-avisos-1280-claro.png`: Ajustes, Guardado y avisos (1280 claro).
+- `24-ajustes-guardado-y-avisos-360-claro.png`: Ajustes, Guardado y avisos (360 claro).
+- `25-ajustes-ayuda-1280-claro.png`: Ajustes, Ayuda (1280 claro).
+- `25-ajustes-ayuda-360-claro.png`: Ajustes, Ayuda (360 claro).
+- `26-vacio-cotizar-1280-claro.png`: Vacío: Cotizar sin catálogo ni cotizaciones (1280 claro).
+- `26-vacio-cotizar-360-claro.png`: Vacío: Cotizar sin catálogo ni cotizaciones (360 claro).
+- `27-vacio-pedidos-1280-claro.png`: Vacío: Pedidos sin pedidos (1280 claro).
+- `27-vacio-pedidos-360-claro.png`: Vacío: Pedidos sin pedidos (360 claro).
+- `28-vacio-clientes-1280-claro.png`: Vacío: Clientes sin fichas (1280 claro).
+- `28-vacio-clientes-360-claro.png`: Vacío: Clientes sin fichas (360 claro).
+- `29-vacio-catalogo-ramos-1280-claro.png`: Vacío: Catálogo, Ramos sin ramos (1280 claro).
+- `29-vacio-catalogo-ramos-360-claro.png`: Vacío: Catálogo, Ramos sin ramos (360 claro).
+- `30-vacio-catalogo-insumos-1280-claro.png`: Vacío: Catálogo, Insumos sin insumos (1280 claro).
+- `30-vacio-catalogo-insumos-360-claro.png`: Vacío: Catálogo, Insumos sin insumos (360 claro).
