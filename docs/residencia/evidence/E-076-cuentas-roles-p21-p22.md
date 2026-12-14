@@ -1,6 +1,6 @@
 # E-076 — Cuentas y roles, P-21 y P-22 (#292)
 
-El 14 de diciembre de 2026 se cerró la ronda 3 de [#292](https://github.com/IgnacioBarEsp/maca-cotizador/issues/292) en el [change add-account-roles](../../../openspec/changes/add-account-roles/design.md) (rama `sdd/cuentas-roles`, 88da98f). Todas las pruebas usan datos ficticios.
+El 14 de diciembre de 2026 se cerró la ronda 3 de [#292](https://github.com/IgnacioBarEsp/maca-cotizador/issues/292) en el [change add-account-roles](../../../openspec/changes/archive/2026-12-14-add-account-roles/design.md) (rama `sdd/cuentas-roles`, 88da98f). Todas las pruebas usan datos ficticios.
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
