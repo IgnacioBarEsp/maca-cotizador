@@ -1,0 +1,989 @@
+# Cobertura de los criterios de aceptación
+
+**134 de 736 escenarios con cobertura** en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+
+Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título, o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
+
+## Criterios por módulo de #36
+
+Las tablas que siguen conservan el cruce del WIP con los [62 criterios por módulo](11-acceptance-criteria.md). Sus estados y totales se leen por separado del inventario de OpenSpec. Los hallazgos de ese corte se conservan como antecedente y se actualizan cuando hay evidencia comprobable en `main`.
+
+## Estados
+
+| Estado | Significado |
+|---|---|
+| Automatizada | Las pruebas citadas cubren el criterio completo. |
+| Parcial | Las pruebas citadas cubren una parte; «Falta» dice cuál no. |
+| Manual | El criterio pide una prueba con un dispositivo o con material privado; las pruebas citadas cubren la lógica y «Falta» dice dónde va o está el registro. |
+| Pendiente | La función todavía no existe en `main`; «Falta» nombra su issue o dice que no tiene. |
+| Fuera de la suite | Se verifica con una sesión, un formulario, un despliegue o un documento, no con pruebas. |
+
+Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-criteria.md, «Cómo se usan»).
+
+## Resumen por módulo
+
+| Módulo | Criterios | Automatizada | Parcial | Manual | Pendiente | Fuera de la suite |
+|---|---|---|---|---|---|---|
+| Catálogo y recetas | 7 | 7 | 0 | 0 | 0 | 0 |
+| Cotizador | 12 | 7 | 3 | 1 | 1 | 0 |
+| Nota al cliente | 5 | 3 | 0 | 1 | 1 | 0 |
+| Pedidos | 10 | 8 | 1 | 0 | 1 | 0 |
+| Seguimiento y reglas | 5 | 1 | 2 | 0 | 2 | 0 |
+| Sesión con Mayra y Stephanie | 2 | 0 | 0 | 0 | 0 | 2 |
+| Calidad, seguridad y despliegue | 14 | 1 | 8 | 1 | 2 | 2 |
+| Capacitación y medición posterior | 2 | 0 | 0 | 0 | 0 | 2 |
+| Documentación y entrega | 5 | 0 | 0 | 0 | 0 | 5 |
+| Total | 62 | 27 | 14 | 3 | 7 | 11 |
+
+## Hallazgos del corte
+
+1. **CA-CAL-09, exportar el negocio desde la app:** D-036 la promete, pero no hay función ni issue abierto; #64 la dejó entre sus no objetivos.
+2. **CA-NOT-02, varias opciones en un mensaje:** solo existe el campo `optionGroupId` en el diccionario. Ninguna pantalla agrupa opciones y #54 está cerrado.
+3. **CA-COT-10, propuesta de fusión de fichas:** el protocolo y el Worker fusionan fichas, pero la app no propone la fusión ni permite fusionar a mano. #91 está cerrado.
+4. **CA-CAL-03, aviso permanente en la web:** `saveStatus` distingue los cambios pendientes, pero desde #171 ([E-032](evidence/E-032-quote-entry-without-brand-banner.md)) el estado solo se ve en la fila de Ajustes; `BrandBar`, que lo mostraba siempre, ya no se usa.
+5. **CA-COT-11 nombra «Al 80 %»:** desde #121 ([E-020](evidence/E-020-prices-and-discounts.md)) la fila de × 1.80 se llama «Al 69 %» y da $360 con el costo de $200; los $416 salen de la calculadora con el 80 % de la base. El criterio conserva su texto; este mapa registra la diferencia.
+
+## Catálogo y recetas
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-CAT-01 | Automatizada | `product/shared/test/catalog.test.ts` “CA-CAT-01: busca por nombre o sinónimo sin distinguir mayúsculas ni acentos” · “CA-CAT-01: advierte un nombre repetido entre los activos, sin contar el mismo registro”<br>`product/app/src/catalog/repository.test.ts` “guarda el autor y el instante de creación y valida antes de escribir” · “avisa de un nombre repetido sin bloquearlo (CA-CAT-01)” · “encuentra un material por sinónimo sin distinguir acentos” · “edita y desactiva un modelo enviando solo lo que cambió” | — |
+| CA-CAT-02 | Automatizada | `product/shared/test/pricing.test.ts` “CA-CAT-02: fracción de paquete y unidades sueltas” · “CA-CAT-02: una división que no es decimal finito no pierde precisión” | — |
+| CA-CAT-03 | Automatizada | `product/shared/test/catalog.test.ts` “CA-CAT-03: una variante ×2 duplica todas las cantidades”<br>`product/shared/test/dictionary.test.ts` “valida recetas: entre 1 y 60 líneas, cantidades positivas y medidas conocidas”<br>`product/app/src/catalog/repository.test.ts` “una variante jumbo ×2 duplica las cantidades y un adicional suma su precio (CA-CAT-03, CA-CAT-05)” | — |
+| CA-CAT-04 | Automatizada | `product/shared/test/catalog.test.ts` “CA-CAT-04: el costo del modelo sale siempre de los precios del catálogo”<br>`product/app/src/catalog/repository.test.ts` “el costo de los modelos sigue al precio del material sin editarlos (CA-CAT-04)” · “cuenta los tres ramos cuyo precio cambia y distingue el precio de temporada” | — |
+| CA-CAT-05 | Automatizada | `product/shared/test/pricing.test.ts` “CA-CAT-05: un adicional sin factor suma su propio precio a cada referencia”<br>`product/shared/test/catalog.test.ts` “CA-CAT-05: un adicional sin factor dentro de la receta suma su precio a las referencias” | — |
+| CA-CAT-06 | Automatizada | `product/shared/test/catalog.test.ts` “CA-CAT-06: un material usado en una receta o como alternativa no se puede borrar”<br>`product/app/src/catalog/repository.test.ts` “un material en una receta solo se desactiva (CA-CAT-06)” | — |
+| CA-CAT-07 | Automatizada | `product/shared/test/catalog-import.test.ts` “produce un material por fila válida y reporta la inválida y el duplicado con su línea” · “reporta como duplicado un nombre que ya está en el catálogo” · “reporta las filas que pasan de ${IMPORT_MAX_ROWS} en lugar de perderlas”<br>`product/app/src/catalog/repository.test.ts` “importa una lista pegada: crea los materiales válidos con su autor y reporta lo demás (CA-CAT-07)” | — |
+
+## Cotizador
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-COT-01 | Automatizada | `product/shared/test/pricing.test.ts` “CA-COT-01: referencias y factor efectivo del ejemplo de HU-02”<br>`product/shared/test/quote.test.ts` “CA-COT-01: referencias 260.00, 180.00 y 175.00, y ×2.1000 con 210.00” | — |
+| CA-COT-02 | Automatizada | `product/shared/test/pricing.test.ts` “CA-COT-02: sin costo con factor, el factor efectivo queda vacío”<br>`product/shared/test/quote.test.ts` “CA-COT-02: un descuento debajo de la referencia más baja pide motivo” · “CA-COT-02: solo líneas a su propio precio no tienen factor; debajo de su costo pide motivo”<br>`product/app/src/quote/repository.test.ts` “guarda un borrador con descuento mientras falta el motivo y lo exige antes de enviar” | — |
+| CA-COT-03 | Manual | — | Usa material privado de MACA. El resultado, sin montos, está en [E-013](evidence/E-013-calculation-validation-cases.md); se repite desde la carpeta privada si cambia el cálculo. |
+| CA-COT-04 | Automatizada | `product/shared/test/quote.test.ts` “copia nombre, tipo, unidad y nota de cada línea y nunca cambia el ramo”<br>`product/app/src/quote/repository.test.ts` “CA-COT-04: ajustar, cambiar de tamaño o guardar como ramo nuevo conserva la receta original” | — |
+| CA-COT-05 | Pendiente | — | La búsqueda por presupuesto (#48). Inicio ya muestra la entrada «Por presupuesto». |
+| CA-COT-06 | Automatizada | `product/shared/test/quote.test.ts` “CA-COT-06: un borrador detecta precios viejos y «Usar los precios de hoy» no toca el precio final” · “CA-COT-06: detecta el cambio de un precio que no se usó y conserva los snapshots previos”<br>`product/app/src/quote/repository.test.ts` “CA-COT-06: avisa en borrador y conserva el precio final. Después de enviar congela la cotización” · “avisa aunque los dos modos den el mismo importe y preserva la procedencia hasta actualizar”<br>`product/server/test/quote.test.ts` “congela el precio y la vigencia de una cotización incluso después de su aceptación” | — |
+| CA-COT-07 | Parcial | `product/shared/test/pricing.test.ts` “CA-COT-07: un ajuste especial de monto libre con o sin factor”<br>`product/app/src/quote/repository.test.ts` “CA-COT-04: ajustar, cambiar de tamaño o guardar como ramo nuevo conserva la receta original” | El cálculo del ajuste especial y guardar como ramo nuevo están probados; faltan la cotización desde cero (#49) y el ajuste especial en el editor (#48). |
+| CA-COT-08 | Automatizada | `product/shared/test/quote.test.ts` “CA-COT-08: con precios de temporada, solo las flores que lo tienen cambian”<br>`product/app/src/quote/repository.test.ts` “CA-COT-08: la temporada solo cambia las flores que la tienen y no borra el aviso de precios” | — |
+| CA-COT-09 | Parcial | `product/server/test/quote.test.ts` “solo fija la foto pública al enviar y excluye las imágenes de referencia del cliente”<br>`product/server/test/images.test.ts` “rechaza una foto de más de 400 KB, vacía o de otro tipo”<br>`product/app/src/quote/share.test.ts` “nunca toma la imagen de referencia del cliente ni cambia el permiso de compartirla”<br>`product/app/src/order/receipt.test.ts` “makes the photo opt-in only with consent and never publishes its key in a message” | Está probado que la imagen de referencia no sale en lo compartido. Faltan agregarla en la cotización, pasarla al pedido y su revisión manual (#92). |
+| CA-COT-10 | Parcial | `product/app/src/quote/repository.test.ts` “normaliza, busca por nombre o teléfono y advierte un teléfono repetido en el mismo equipo”<br>`product/app/src/quote/clientRelationship.test.ts` “cuenta cinco de ocho por quoteId aunque el pedido sea pendiente o de otra ficha”<br>`product/server/test/sync.test.ts` “fusiona clientes en sentidos opuestos hacia el más antiguo y registra el borrado sin datos”<br>`product/server/test/guard.test.ts` “una fusión de clientes que pierde la carrera no deja el alias sin el tombstone”<br>`product/server/test/simulator.test.ts` “las semillas ejercitan conflictos, borrados, fusiones, fallas de red y folios repetidos” | La app no propone la fusión de dos fichas con el mismo teléfono ni fusiona a mano dos fichas sin teléfono; el protocolo sí fusiona. Sin issue abierto (#91 está cerrado). |
+| CA-COT-11 | Automatizada | `product/app/src/ui/pricingPreview.test.ts` “muestra $200 de costo, $360 para Al 69 % y $520 para la base” · “la calculadora usa la valoración de la lista y cuantiza antes de mostrar”<br>`product/shared/test/workshop-pricing.test.ts` “renombra 80/75 como 69/67 y conserva los factores y el orden del Excel”<br>`product/server/test/pricing.test.ts` “hace converger dos cuentas y guarda una cadena propia y reglas sin perder el par después de perder el ACK” | El criterio dice «Al 80 %»: desde #121 la fila de × 1.80 se llama «Al 69 %» ($360) y los $416 son el 80 % de la base en la calculadora. |
+| CA-COT-12 | Automatizada | `product/app/src/ui/pricingPreview.test.ts` “cotiza el ramo ficticio de E-020 con los factores %j” | La tabla de la comparación va en la tesis, con [E-020](evidence/E-020-prices-and-discounts.md). |
+
+## Nota al cliente
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-NOT-01 | Automatizada | `product/app/src/quote/share.test.ts` “comparte solo los campos públicos (CA-NOT-01)” | — |
+| CA-NOT-02 | Pendiente | — | Solo existe `optionGroupId` en el diccionario; ninguna pantalla agrupa opciones ni las comparte juntas. Sin issue abierto (#54 está cerrado). |
+| CA-NOT-03 | Manual | `product/app/src/platform/share.test.ts` “copia el texto cuando no existe la hoja de compartir” · “si se cierra la hoja, no copia el texto en el portapapeles”<br>`product/app/src/platform/share.native.test.ts` “adjunta PNG y texto en la misma intención de WhatsApp y libera el archivo después del plazo” | El registro en Android y en la web, con fecha y dispositivo, va en el lote del S21. |
+| CA-NOT-04 | Automatizada | `product/app/src/order/receipt.test.ts` “shares only allowlisted fields and recomputes the new state on re-share” · “makes the photo opt-in only with consent and never publishes its key in a message”<br>`product/app/src/ui/OrdersComponents.test.ts` “renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen” | — |
+| CA-NOT-05 | Automatizada | `product/app/src/order/receipt.test.ts` “shares only allowlisted fields and recomputes the new state on re-share”<br>`product/app/src/platform/share.native.test.ts` “distingue fallo de recaptura al volver a compartir para habilitar Compartir texto (#173)” | — |
+
+## Pedidos
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-PED-01 | Automatizada | `product/server/test/sync.test.ts` “respeta UNIQUE(order.quote_id): la segunda conversión recibe el pedido existente como conflicto”<br>`product/server/test/orders.test.ts` “allows only one of two conversions whose batches are prepared before either commits”<br>`product/app/src/order/repository.test.ts` “rejects two local order IDs for the same accepted quote before enqueueing a second write”<br>`product/server/test/simulator.test.ts` “semilla ${seed}: converge sin violar invariantes con fallas de red” | — |
+| CA-PED-02 | Automatizada | `product/server/test/sync.test.ts` “acepta un folio repetido con sufijo y lo marca para revisión” · “rechaza un folio fuera del formato sin romper el push (N4)”<br>`product/server/test/simulator.test.ts` “las semillas ejercitan conflictos, borrados, fusiones, fallas de red y folios repetidos” | — |
+| CA-PED-03 | Automatizada | `product/app/src/ui/OrdersComponents.test.ts` “muestra la conversión y la venta en tienda en una sola pantalla sin pasos ni segmentos”<br>`product/app/src/order/repository.test.ts` “keeps counter acceptance, folio and one intent together through interruption and reopen”<br>`product/server/test/quote.test.ts` “exige comenzar como borrador y rechaza saltar a aceptada salvo en mostrador”<br>`product/server/test/orders.test.ts` “rolls back a failed counter batch and repeats the same canonical order on retry” | — |
+| CA-PED-04 | Pendiente | `product/shared/test/order-dictionary.test.ts` “checks snapshot limits, totals, origin and real local calendar dates” | El diccionario ya admite el origen «plataforma» sin cotización, pero la app no crea esos pedidos (#94). |
+| CA-PED-05 | Automatizada | `product/app/src/order/state.test.ts` “uses the authenticated author, retains history and requires a reason for corrections” · “keeps a cancellation terminal and records the selected agreement” · “appends a second shipping delivery and preserves the recipient and author of the first”<br>`product/shared/test/order-dictionary.test.ts` “requires delivery audit and recipient information, and a reason for corrections”<br>`product/shared/test/order.test.ts` “separates shipping from pickup and keeps cancellation terminal” | — |
+| CA-PED-06 | Automatizada | `product/app/src/order/payments.test.ts` “tracks overpayment, effective date, author and one reversal despite parallel taps”<br>`product/shared/test/order.test.ts` “derives the remaining balance and keeps positive, zero and excess payments”<br>`product/shared/test/order-dictionary.test.ts` “protects ownership fields and requires only exact negative reversals”<br>`product/server/test/orders.test.ts` “allows only one of two reversals whose batches are prepared before either commits” | — |
+| CA-PED-07 | Automatizada | `product/server/test/sync.test.ts` “conserva dos anticipos registrados sin conexión en cuentas distintas y bloquea una doble reversa”<br>`product/server/test/simulator.test.ts` “detecta un cliente defectuoso que duplica pagos con ids nuevos (caso negativo)” | — |
+| CA-PED-08 | Automatizada | `product/server/test/sync.test.ts` “el borrado gana: una edición o un pago posterior sobre lo borrado se rechaza”<br>`product/server/test/orders.test.ts` “commits a payment only if the order is active in the batch (reversal %s)”<br>`product/app/src/ui/deviceNotices.test.ts` “dirige los rechazos de pago a Pedidos sin pedir volver a guardar” | — |
+| CA-PED-09 | Automatizada | `product/app/src/ui/OrdersComponents.test.ts` “filtra los pedidos por %s y muestra zona y saldo en tinta sin domicilio completo”<br>`product/app/src/order/agenda.test.ts` “matches folio, suffix, customer and bouquet globally across days and cancelled orders” | — |
+| CA-PED-10 | Parcial | `product/shared/test/order.test.ts` “orders dates, configured shifts and local times”<br>`product/app/src/ui/OrdersComponents.test.ts` “valida fechas reales de calendario y sanea campos ocultos al preparar la conversión” | Ninguna prueba comprueba que la zona solo propone el costo de envío y que se conserva el que se escribe a mano (`OrderWizard.tsx`). |
+
+## Seguimiento y reglas
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-SEG-01 | Automatizada | `product/app/src/order/agenda.test.ts` “uses Monday–Sunday and separates today, tomorrow and upcoming days strictly while keeping dates on cancelled orders”<br>`product/app/src/ui/OrdersComponents.test.ts` “filtra los pedidos por %s y muestra zona y saldo en tinta sin domicilio completo” · “muestra la modalidad de recolección en su fila” · “trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada” | — |
+| CA-SEG-02 | Pendiente | — | El resumen de materiales por comprar (#60). |
+| CA-SEG-03 | Parcial | `product/app/src/order/notifications.test.ts` “computes only today and tomorrow with bounded generic payloads, including identifiers” · “reuses schedules after restart, recomputes counts, and clears them on revocation or sign-out”<br>`product/app/src/platform/notifications.native.test.ts` “programa sólo conteo y ordinal en el canal privado y limpia sólo los avisos propios”<br>`product/app/src/shell/syncRefresh.test.ts` “el segundo sondeo sin novedades no redibuja, pero la hora avanza” | Queda por vincular la evidencia de alertas dentro de la web (#96) y la comprobación física de Android. |
+| CA-SEG-04 | Pendiente | — | El resumen diario de la jornada (#96). |
+| CA-SEG-05 | Parcial | `product/app/src/order/state.test.ts` “uses the authenticated author, retains history and requires a reason for corrections”<br>`product/app/src/order/offeredShifts.test.ts` “una fecha sin envío no ofrece turnos, igual que un día sin turnos” | [E-072](evidence/E-072-delivery-rules-p11-part1.md) documenta la edición de turnos, zonas y fechas sin envío de #95. Falta vincular la prueba de advertencia con motivo para cada regla del criterio. |
+
+## Sesión con Mayra y Stephanie
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-SES-01 | Fuera de la suite | — | Respuestas del formulario de la línea base (#23). |
+| CA-SES-02 | Fuera de la suite | — | Minuta de la revisión de lo precargado y de los plazos de retención (#37). |
+
+## Calidad, seguridad y despliegue
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-CAL-01 | Parcial | `product/server/test/simulator.test.ts` “semilla ${seed}: converge sin violar invariantes con fallas de red”<br>`product/server/test/sync.test.ts` “acepta varias ediciones sin conexión de la misma cotización sin conflicto consigo misma”<br>`product/server/test/session.test.ts` “un dispositivo caducado conserva su outbox, pide la contraseña y sincroniza al volver a vincularse”<br>`product/app/src/storage/indexeddb-store.test.ts` “los datos sobreviven a cerrar y volver a abrir la base (recarga de la página)” | La sincronización sin conexión está probada en el simulador. [E-009](evidence/E-009-production-architecture-spikes.md) lo comprobó en el S21 con el spike; falta el registro con la app de producto en Android y en la web, en el lote del S21. |
+| CA-CAL-02 | Manual | — | Medir con dos dispositivos contra el despliegue (#65). El sondeo de 12 s se midió en el spike ([E-009](evidence/E-009-production-architecture-spikes.md)). |
+| CA-CAL-03 | Parcial | `product/app/src/ui/saveStatus.test.ts` “distingue «sin internet» de «guardando» cuando hay pendientes” · “sin cuenta dice que se guarda solo aquí, también en una computadora” | El estado distingue los pendientes, pero solo se ve en Ajustes desde #171; falta un aviso permanente en la web mientras haya cambios sin sincronizar. |
+| CA-CAL-04 | Parcial | `product/app/src/storage/web-crypto.test.ts` “no deja texto legible de campos, operaciones ni metadatos en IndexedDB” · “la misma frase vuelve a abrir los datos y una equivocada no” · “un almacén abierto con otra llave no puede leer los datos” | La web está probada. SQLCipher se revisa por configuración (`useSQLCipher` en `product/app/app.json`), porque el adaptador SQLite se prueba en Node sin cifrado; el HTTPS se confirma en el despliegue (#65). |
+| CA-CAL-05 | Parcial | `product/server/test/session.test.ts` “un dispositivo revocado recibe device_revoked y borra sus datos locales” · “revocar exige una contraseña reciente” · “un dispositivo caducado conserva su outbox, pide la contraseña y sincroniza al volver a vincularse”<br>`product/shared/test/engine.test.ts` “rechaza escrituras en cola al revocar y deja vacío el almacén” | El bloqueo con PIN o biometría (`lock.native.ts`) no tiene prueba automatizada; E-009 lo comprobó en el spike y falta su registro con la app de producto en el lote del S21. |
+| CA-CAL-06 | Parcial | `product/server/test/link.test.ts` “rechaza una cuenta autorregistrada que no está en el allowlist, sin crear dispositivo” · “rechaza un token ${name}” · “rechaza un token mal formado” · “una cuenta que sale del allowlist deja de sincronizar” | Las pruebas corren en workerd; falta repetirlas contra el despliegue en las cuentas de MACA (#65). |
+| CA-CAL-07 | Parcial | `product/app/src/catalog/repository.test.ts` “guarda el autor y el instante de creación y valida antes de escribir”<br>`product/server/test/quote.test.ts` “una ficha o cotización nueva pertenece a su creadora autenticada”<br>`product/server/test/orders.test.ts` “binds transitions and payments to the signed-in author and preserves earlier audit” · “allows six hours of skew only in capture instants and validates delivery authorship”<br>`product/app/src/ui/OrdersComponents.test.ts` “muestra tres movimientos recientes y permite abrir el historial completo” | Autor y fechas se guardan y se validan, y los movimientos del pedido se muestran. Ninguna prueba revisa que el catálogo y las cotizaciones muestren quién capturó y cuándo. |
+| CA-CAL-08 | Parcial | `product/server/test/backup.test.ts` “restaura una base perdida con dos dispositivos sin revivir borrados ni perder ediciones en silencio” · “tras un Time Travel de D1 vuelve a borrar a la clienta y cambia la época” | El ensayo está registrado en [E-038](evidence/E-038-encrypted-backup-and-restore-drill.md) con workerd; falta repetirlo en las cuentas de MACA antes de cargar datos reales (#65). |
+| CA-CAL-09 | Pendiente | — | Exportar el negocio desde la app (D-036). Sin función ni issue: #64 la dejó entre sus no objetivos. |
+| CA-CAL-10 | Parcial | `product/server/test/retention.test.ts` “anonimiza el pedido entregado vencido, purga sus imágenes y el dispositivo no puede devolver el dato” | [E-041](evidence/E-041-retention-anonymization.md) y [E-063](evidence/E-063-retention-server-receipt-time.md) registran la anonimización y el reloj del servidor. La validación sobre dispositivos y datos reales queda pendiente. |
+| CA-CAL-11 | Pendiente | — | Los reportes de temporada (#66). |
+| CA-CAL-13 | Automatizada | `.github/workflows/product.yml` | — |
+| CA-CAL-16 | Fuera de la suite | `product/shared/test/catalog-package.test.ts` “una segunda carga no duplica: lo que ya existe se deja como está” | La herramienta de carga está probada; el registro de la carga en las cuentas de MACA, sin montos, va con #65. |
+| CA-CAL-15 | Fuera de la suite | — | Evidencia del despliegue en las cuentas de MACA, con costo y rollback, y los gates de D-041 (#65). |
+
+## Capacitación y medición posterior
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-CAP-01 | Fuera de la suite | — | Respuestas del formulario de la segunda tanda (#23, #66, #70). |
+| CA-CAP-02 | Fuera de la suite | — | Registro de la prueba de usabilidad en la capacitación (#63, #70). |
+
+## Documentación y entrega
+
+| ID | Estado | Pruebas | Falta |
+|---|---|---|---|
+| CA-ENT-01 | Fuera de la suite | — | Sesión de capacitación registrada (#70). |
+| CA-ENT-02 | Fuera de la suite | — | Revisión del manual de usuario (#68). |
+| CA-ENT-03 | Fuera de la suite | — | Revisión del manual técnico (#69). |
+| CA-ENT-04 | Fuera de la suite | — | Revisión del reporte final (#71). |
+| CA-ENT-05 | Fuera de la suite | — | Documentos firmados en la carpeta privada (#72). |
+
+## Escenarios de las specs activas
+
+### [isolated-universal-sync-spike](../../openspec/specs/isolated-universal-sync-spike/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| The Expo spike remains isolated and fictional | The proof of concept starts | sin cobertura |
+| Local mutations are durable before synchronization | A recipe is created while offline | sin cobertura |
+| Local mutations are durable before synchronization | Pull cannot be completed | sin cobertura |
+| Reconnection follows an idempotent local-first protocol | Pending operations reconnect | sin cobertura |
+| Concurrent fictional changes preserve the agreed safeguards | Two accounts change a recipe while disconnected | sin cobertura |
+| Concurrent fictional changes preserve the agreed safeguards | A stale quote or order is submitted | sin cobertura |
+| Concurrent fictional changes preserve the agreed safeguards | Two payments are synchronized or one is retried | sin cobertura |
+| Platform evidence is precise and reproducible | The web smoke passes | sin cobertura |
+| Platform evidence is precise and reproducible | A physical device is unavailable | sin cobertura |
+
+### [landing-loading-states](../../openspec/specs/landing-loading-states/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Publicaciones con esqueleto mientras Meta responde | Meta tarda unos segundos | sin cobertura |
+| Publicaciones con esqueleto mientras Meta responde | Meta falla o no responde | Edge `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “Primero la silueta y, pasado el plazo,” |
+| Publicaciones con esqueleto mientras Meta responde | Una sola salida por tarjeta | Manual `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “una sola salida por tarjeta fuera del espacio de la vista previa” |
+| Publicaciones con esqueleto mientras Meta responde | Tarjetas que la visitante no ha alcanzado | Manual `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “la tarjeta no alcanzada no retrasa el anuncio” |
+| Publicaciones con esqueleto mientras Meta responde | Teclado mientras espera | Manual `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “iframe fuera del teclado hasta estar lista” |
+| Catálogo con esqueleto hasta pintar los ramos | Los ramos tardan | sin cobertura |
+| Catálogo con esqueleto hasta pintar los ramos | Los modelos 3D tardan o no responden | Manual `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “Los ramos llegan sin esperar `modelos3d.json`, cada archivo tiene tope” |
+| Esqueletos sin destello y con menos movimiento | Menos movimiento | sin cobertura |
+
+### [landing-public-discovery](../../openspec/specs/landing-public-discovery/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Vista previa legible al compartir | Compartir el enlace en un chat | sin cobertura |
+| Vista previa legible al compartir | Paquete sin la imagen | sin cobertura |
+| Página no encontrada en cualquier ruta | Ruta anidada inexistente | Edge `docs/residencia/evidence/E-060-landing-share-seo-l02-archive.md` “320, 360, 768 y 1280 px, Día y Atardecer, texto normal y al 200 %, cinco vistas y la 404 anidada” |
+| Información esencial sin JavaScript | Lectura sin JavaScript | Manual `docs/residencia/evidence/E-060-landing-share-seo-l02-archive.md` “los conteos iguales a `ramos.json`, los 17 textos `[data-copia]` iguales a `landings.js`” |
+| Información esencial sin JavaScript | Un texto cambia en un solo lugar | sin cobertura |
+| Datos del negocio comprobables | Horario contradictorio | sin cobertura |
+| Movimiento que se puede pausar | Pausar la franja | sin cobertura |
+| Movimiento que se puede pausar | Movimiento reducido | sin cobertura |
+| Publicaciones con origen claro | Recorrer las tarjetas con lector de pantalla | sin cobertura |
+
+### [landing-sound-cues](../../openspec/specs/landing-sound-cues/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Alternancia de sonidos del taller | Aperturas de ramo y reseña | sin cobertura |
+| Alternancia de sonidos del taller | Cortina y firma | sin cobertura |
+| Señales propias de Cómo pedir | Recorrido | sin cobertura |
+| Señales propias de Cómo pedir | Movimiento reducido | sin cobertura |
+| Consentimiento del visitante | Primera visita y silencio | sin cobertura |
+| Luz de tarde | Primera visita según el sol | sin cobertura |
+| Luz de tarde | Primera música según la hora | sin cobertura |
+| Luz de tarde | Hora solar en diciembre | sin cobertura |
+| Luz de tarde | El enlace manda | sin cobertura |
+| Luz de tarde | Cambio manual | sin cobertura |
+| Luz de tarde | Noche | sin cobertura |
+| Luz de tarde | Cómo pedir sigue la luz | sin cobertura |
+| Luz de tarde | Luz en el engrane del celular | sin cobertura |
+| Luz de tarde | Movimiento reducido en Luz de tarde | sin cobertura |
+| Música ambiental de MACA | Activación voluntaria | sin cobertura |
+| Música ambiental de MACA | Primera reproducción y navegación | sin cobertura |
+| Música ambiental de MACA | Publicación de Redes | sin cobertura |
+| Música ambiental de MACA | Ajuste independiente | sin cobertura |
+| Primer vistazo en celular | Portada a menos de 960 px | sin cobertura |
+| Cada luz en toda la página | Pétalos de Día | sin cobertura |
+| Cada luz en toda la página | Regreso a Día después de navegar | sin cobertura |
+| Cada luz en toda la página | Sin pétalos fuera de Día | sin cobertura |
+| Cada luz en toda la página | Nosotras sin pétalos | sin cobertura |
+| Cada luz en toda la página | Ramas de Atardecer en Cómo pedir | sin cobertura |
+| Cada luz en toda la página | Paleta propia de Atardecer | sin cobertura |
+| Viaje de la luz | Contraste durante el viaje | sin cobertura |
+| Viaje de la luz | Contraste en reposo | sin cobertura |
+| Viaje de la luz | Regreso de la luna | sin cobertura |
+| Viaje de la luz | Interrupción a medio viaje | sin cobertura |
+| Viaje de la luz | Pestaña oculta | sin cobertura |
+| Madrugada en Noche | Llegar a Madrugada | sin cobertura |
+| Madrugada en Noche | Un solo radio marcado | sin cobertura |
+| Madrugada en Noche | Guiño de Madrugada | sin cobertura |
+| Madrugada en Noche | Descubrimiento lunar sin espera excesiva | sin cobertura |
+| Toques en el cielo | Toque en espacio vacío | sin cobertura |
+| Toques en el cielo | Aire junto a texto o dentro de una superficie transparente | sin cobertura |
+| Toques en el cielo | Toque sobre un control o medio físico | sin cobertura |
+| Primera pintura y modo ligero | Abrir de noche | sin cobertura |
+| Primera pintura y modo ligero | Modo ligero | sin cobertura |
+| Primera pintura y modo ligero | Rendimiento del viaje | sin cobertura |
+| Interacciones móviles sin ocultar el pedido | Controles 3D móviles | sin cobertura |
+| Interacciones móviles sin ocultar el pedido | Visor de reseñas móvil | sin cobertura |
+| Letras de Madrugada acotadas | Silencio instrumental largo | sin cobertura |
+| Letras de Madrugada acotadas | Salida y regreso rápidos | sin cobertura |
+| Letras de Madrugada acotadas | Madrugada en el celular | sin cobertura |
+| Letras de Madrugada acotadas | Huecos útiles | sin cobertura |
+| Pulido de craft en las cuatro luces | Cómo pedir con movimiento reducido | sin cobertura |
+| Pulido de craft en las cuatro luces | Noche en el teléfono de referencia | sin cobertura |
+| Pulido de craft en las cuatro luces | Un solo WhatsApp por cuadro | sin cobertura |
+| Pulido de craft en las cuatro luces | Superficies flotantes | sin cobertura |
+| Detalle fino de la tanda 2 | Filtros en una fila en el teléfono | sin cobertura |
+| Detalle fino de la tanda 2 | Control de luz en línea | sin cobertura |
+| Detalle fino de la tanda 2 | Ramas sin microsalto | sin cobertura |
+| Detalle fino de la tanda 2 | Catálogo y resumen sin cajas | sin cobertura |
+| Pasada de producción para el celular | Cambio de luz en el celular | sin cobertura |
+| Pasada de producción para el celular | Copias ligeras | sin cobertura |
+| Pasada de producción para el celular | Ramas apagadas | sin cobertura |
+| Distribución recuperable de medios | Solicitud parcial válida | sin cobertura |
+| Distribución recuperable de medios | Recuperación de audio | sin cobertura |
+| Distribución recuperable de medios | Solicitud fuera del archivo | sin cobertura |
+| Scripts propios y paquete sin archivos internos | Ramo en 3D con la CSP cerrada | sin cobertura |
+| Scripts propios y paquete sin archivos internos | Paquete con un archivo interno | sin cobertura |
+| Scripts propios y paquete sin archivos internos | Script en línea sin hash | sin cobertura |
+
+### [maca-process-reconciliation](../../openspec/specs/maca-process-reconciliation/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Sanitised evidence of the observed MACA process | A reviewer audits the evidence for private data | sin cobertura |
+| Sanitised evidence of the observed MACA process | A finding cannot be explained without a private value | sin cobertura |
+| Sanitised evidence of the observed MACA process | Private sources contradict each other | sin cobertura |
+| Traceable reconciliation of scope decisions | The minimal client record supersedes D-004 | sin cobertura |
+| Traceable reconciliation of scope decisions | A requested need is conditional rather than promised | sin cobertura |
+| Traceable reconciliation of scope decisions | Scope appears without a recorded decision | sin cobertura |
+| MACA-dependent values have an explicit resolution | A question is resolved without asking MACA | sin cobertura |
+| MACA-dependent values have an explicit resolution | Only MACA can decide | sin cobertura |
+| MACA-dependent values have an explicit resolution | A resolved or pending value is confirmed later | sin cobertura |
+| Evidence-based UX deliverables including the florist's clients | A reviewer traces a persona statement | sin cobertura |
+| Evidence-based UX deliverables including the florist's clients | A deliverable represents real people | sin cobertura |
+| Evidence-based UX deliverables including the florist's clients | An archetype is derived from an identifiable client | sin cobertura |
+| Evidence-based UX deliverables including the florist's clients | A UX statement has no supporting evidence | sin cobertura |
+| Backlog restructuring preserves traceability | A live issue is rewritten | sin cobertura |
+| Backlog restructuring preserves traceability | An obsolete issue is closed | sin cobertura |
+| Backlog restructuring preserves traceability | Official hours are redistributed | sin cobertura |
+| Backlog restructuring preserves traceability | A restructuring action lacks approval | sin cobertura |
+
+### [physical-universal-platform-validation](../../openspec/specs/physical-universal-platform-validation/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Execution is traceable by physical surface | Native Android execution is recorded | Manual `docs/residencia/evidence/E-006-physical-expo-platform-validation.md` “Expo Go Android &#124; Samsung Galaxy S21; Android 15” |
+| Execution is traceable by physical surface | Native iPhone execution is recorded | Manual `docs/residencia/evidence/E-006-physical-expo-platform-validation.md` “Expo Go iPhone &#124; iPhone 16 Pro; iOS 26.6.1” |
+| Execution is traceable by physical surface | Mobile browser execution is recorded | Manual `docs/residencia/evidence/E-006-physical-expo-platform-validation.md` “Safari iPhone &#124; iPhone 16 Pro; iOS 26.6.1” |
+| Each attempted surface exercises the same minimum local-first flow | An execution completes the full flow | Manual `docs/residencia/evidence/E-006-physical-expo-platform-validation.md` “Anotar dos pagos ficticios, sincronizarlos y limpiar datos ficticios” |
+| Each attempted surface exercises the same minimum local-first flow | A surface cannot reach the full flow | sin cobertura |
+| Evidence preserves privacy and decision limits | Results are documented after manual execution | sin cobertura |
+| Evidence preserves privacy and decision limits | No physical execution occurs for a surface | sin cobertura |
+
+### [product-acceptance-criteria](../../openspec/specs/product-acceptance-criteria/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Measurable acceptance criteria per module | A user story without a criterion | sin cobertura |
+| Product changes prove their criteria | A criterion that depends on a device | sin cobertura |
+| Product changes prove their criteria | Validation cases that use private material | sin cobertura |
+
+### [product-catalog](../../openspec/specs/product-catalog/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Catalog of materials, add-ons and models | Searching a material by a synonym | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-01: busca por nombre o sinónimo sin distinguir mayúsculas ni acentos” |
+| Catalog of materials, add-ons and models | A repeated name | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-01: advierte un nombre repetido entre los activos, sin contar el mismo registro” |
+| Exact unit prices and recipe costs | Units and fractions of a package | sin cobertura |
+| Exact unit prices and recipe costs | A package that does not divide evenly | sin cobertura |
+| Recipes with alternatives and variants | A jumbo variant | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-03: una variante ×2 duplica todas las cantidades” |
+| Recipes with alternatives and variants | A material price changes | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-04: el costo del modelo sale siempre de los precios del catálogo” |
+| Recipes with alternatives and variants | In-place recipe search and editing | sin cobertura |
+| Recipes with alternatives and variants | Editable size multipliers with calculated price | Vitest `product/app/src/ui/RamoScreen.test.ts` “muestra 3 filas de receta con Ver N más, tamaños con multiplicador editable y precio calculado al centavo” |
+| Add-ons at their own price | An add-on without factor | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-05: un adicional sin factor dentro de la receta suma su precio a las referencias” |
+| Materials in use are only deactivated | Deleting a material in use | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-06: un material usado en una receta o como alternativa no se puede borrar” |
+| Catalog import | A file with an invalid row and a duplicate | Vitest `product/shared/test/catalog-import.test.ts` “produce un material por fila válida y reporta la inválida y el duplicado con su línea” |
+| Catalog import | An ambiguous price | Vitest `product/shared/test/catalog-import.test.ts` “acepta la coma solo como separador de miles o como decimal final, nunca adivina” |
+| Catalog import | A row without a price | Vitest `product/shared/test/catalog-import.test.ts` “una fila sin precio dice «falta el precio» (P-04, #245)” |
+| Catalog import | Loading a sheet in one screen | sin cobertura |
+| Catalog import | Cancelling or failing to read a replacement source protects the active import | Edge `docs/residencia/evidence/E-029-protect-excel-import-source.md` “segundo selector tardío, regreso y pegado durante lectura lenta” |
+| Catalog import | Readable file or pasted list with zero valid rows shows Corrige el archivo en Excel | Edge `docs/residencia/evidence/E-029-protect-excel-import-source.md` “Corrige el archivo en Excel” |
+| Bouquet photos | The other device shows the photo | sin cobertura |
+| Bouquet photos | No connection when the photo is taken | sin cobertura |
+| Bouquet photos | A key already holds another photo | sin cobertura |
+| Bouquet photos | A photo is taken while others upload | sin cobertura |
+| Bouquet photos | The florist removes the photo | sin cobertura |
+| Bouquet photos | The florist sets a supply photo | sin cobertura |
+| Bouquet photos | The florist removes a supply photo | sin cobertura |
+| Bouquet photos | Using a stored supply photo | sin cobertura |
+| Bouquet photos | A browser that cannot encode WebP | sin cobertura |
+| Bouquet photos | A bouquet without photo | sin cobertura |
+| Bouquet photos | A flower or supply without photo | sin cobertura |
+| Price change notice | A flower used by three bouquets | sin cobertura |
+| Price change notice | A flower that no bouquet uses | sin cobertura |
+| Load a whole catalog | Loading a catalog file | Vitest `product/shared/test/catalog-package.test.ts` “planea flores, insumos y ramos con receta, tamaños y foto” |
+| Load a whole catalog | Loading the same file again | Vitest `product/shared/test/catalog-package.test.ts` “una segunda carga no duplica: lo que ya existe se deja como está” |
+| Load a whole catalog | A bouquet with an unknown flower | Vitest `product/shared/test/catalog-package.test.ts` “un ramo con una flor que no existe no se planea a medias y se reporta” |
+| Load a whole catalog | A photo that is not valid | Vitest `product/shared/test/catalog-package.test.ts` “una foto que no es imagen o pesa más de 400 KB deja el ramo sin foto, con aviso” |
+| Unified photo grid for bouquets and supplies | Searching a supply by synonym in the grid | sin cobertura |
+| Unified photo grid for bouquets and supplies | Reaching the end of a long catalog view | sin cobertura |
+| A sheet load stays in sight | What entered is first and marked | sin cobertura |
+| A sheet load stays in sight | Adding by hand the row that stayed out | sin cobertura |
+| A sheet load stays in sight | Undoing a load | sin cobertura |
+| A sheet load stays in sight | A load that stops half way | sin cobertura |
+| A sheet load stays in sight | Leaving the catalog ends the marks | sin cobertura |
+| Quote from the bouquet sheet beside its price | Quoting a bouquet without changes | sin cobertura |
+| Quote from the bouquet sheet beside its price | Quoting after changing the recipe | sin cobertura |
+| Import supplies from an Excel workbook | Import a workbook with flexible headers | Vitest `product/app/src/catalog/xlsx.test.ts` “lee la primera hoja con títulos, columnas en otro orden, fila vacía, fecha y decimal flotante” |
+| Import supplies from an Excel workbook | Reject an unsupported workbook format | Vitest `product/app/src/catalog/xlsx.test.ts` “identifica un libro binario .xlsb como formato no compatible” |
+| Import supplies from an Excel workbook | Reject a damaged or protected workbook | Vitest `product/app/src/catalog/xlsx.test.ts` “un archivo de Excel antiguo o con contraseña da un solo mensaje claro”<br>Vitest `product/app/src/catalog/xlsx.test.ts` “un archivo cortado a la mitad dice que puede estar dañado” |
+| Import supplies from an Excel workbook | Reject a workbook above the size or row limits | Vitest `product/app/src/catalog/xlsx.test.ts` “rechaza sin leer un archivo pequeño con XML inflado (el que congelaba la biblioteca)”<br>Vitest `product/app/src/catalog/xlsx.test.ts` “aplica el límite a una primera hoja con %i filas”<br>Vitest `product/app/src/catalog/xlsx.test.ts` “limita las entradas del ZIP aunque su tamaño declarado sea mínimo” |
+| Import supplies from an Excel workbook | Review and confirm an Excel import | Edge `docs/residencia/evidence/E-077-excel-xlsx-p23.md` “Vista previa XLSX en Edge” |
+
+### [product-data-model](../../openspec/specs/product-data-model/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Versioned product data dictionary | A product change needs a field that is not in the dictionary | sin cobertura |
+| Versioned product data dictionary | An operation carries a field outside the dictionary | sin cobertura |
+| Declared deltas over the spike protocol | A platform order without a quote | sin cobertura |
+| Exact money and quantity representation | A fractional package | sin cobertura |
+| Exact money and quantity representation | A division that is not a finite decimal | sin cobertura |
+| Exact money and quantity representation | Reference prices from the configured factors | sin cobertura |
+| Exact money and quantity representation | A quote with no factor-bearing cost | sin cobertura |
+| Quote snapshot and freeze | The catalog changes while a quote is a draft | sin cobertura |
+| Quote snapshot and freeze | A sent quote | sin cobertura |
+| Quote snapshot and freeze | A snapshot predates the two modes | sin cobertura |
+| Unique order identity and own lines | Two devices convert the same quote offline | Vitest `product/server/test/orders.test.ts` “allows only one of two conversions whose batches are prepared before either commits” |
+| Unique order identity and own lines | The materials summary includes platform orders | sin cobertura |
+| Capture audit | A payment received by another person | sin cobertura |
+| Append-only payments and derived balance | A payment is corrected | sin cobertura |
+| Retention of personal fields | A delivered order passes its retention period | Vitest `product/server/test/retention.test.ts` “anonimiza el pedido entregado vencido, purga sus imágenes y el dispositivo no puede devolver el dato” |
+| Retention of personal fields | A cancelled order passes its retention period | sin cobertura |
+| Retention of personal fields | A client with recent activity | Vitest `product/server/test/retention.test.ts` “cuenta la actividad de las fichas fusionadas y respeta un pedido abierto” |
+| Retention of personal fields | Devices receive the change and cannot undo it | Vitest `product/server/test/retention.test.ts` “el teléfono se queda sin el dato: ni en el registro, ni en la edición rechazada, ni en la imagen descargada (#222)” |
+| Retention of personal fields | Running twice | sin cobertura |
+| Retention of personal fields | A phone with a slow clock | Vitest `product/server/test/retention-clock.test.ts` “reloj atrasado: una clienta registrada hoy con fecha de hace 800 días no se borra y conserva su fecha”<br>Vitest `product/server/test/retention-clock.test.ts` “reloj atrasado: un pedido entregado hoy con fecha de hace 40 días conserva a la destinataria”<br>Vitest `product/server/test/retention-clock.test.ts` “reloj atrasado: una cotización de hoy con fecha vieja mantiene ocupada a su clienta y la clienta no se borra” |
+| Retention of personal fields | A record that arrives weeks late | Vitest `product/server/test/retention-clock.test.ts` “sin internet semanas: el borrador conserva su fecha real y su plazo cuenta desde que llegó” |
+| Retention of personal fields | A period that really ran out | Vitest `product/server/test/retention-clock.test.ts` “plazo vencido de verdad: se borra igual que hoy, aunque se haya editado algo que no es personal” |
+| Retention of personal fields | A phone with a fast clock | Vitest `product/server/test/retention-clock.test.ts` “reloj adelantado: el plazo cuenta desde la fecha del teléfono cuando es la más reciente” |
+| Retention of personal fields | Data written before the change | Vitest `product/server/test/retention-clock.test.ts` “datos de antes del cambio: sin hora de llegada se vencen por su fecha, como hoy, y editar no les agrega una” |
+| Retention of personal fields | A second delivery with the same date | Vitest `product/server/test/retention-clock.test.ts` “segunda entrega el mismo día: corregir a «En camino» y volver a entregar con la misma fecha renueva la hora” |
+| Retention of personal fields | Activity that arrives during the cleanup | Vitest `product/server/test/retention-clock.test.ts` “una cotización que llega mientras corre la limpieza conserva a su clienta: se revisa en la misma escritura” |
+| Retention of personal fields | The photo of a quote that changed during the cleanup | Vitest `product/server/test/retention-clock.test.ts` “la foto de una cotización que cambió durante la limpieza no se borra; una falla de KV se reintenta en la siguiente” |
+| Retention of personal fields | Data written while the change was reverted | Vitest `product/server/test/retention-clock.test.ts` “reversa y vuelta a publicar: lo que entró con el código viejo cuenta desde su escritura en change_log” |
+| Retention of personal fields | A date that cannot be read | Vitest `product/server/test/retention-clock.test.ts` “una fecha ilegible guardada antes de la validación cuenta desde la hora del servidor y se vence una vez”<br>Vitest `product/server/test/retention-clock.test.ts` “una fecha ilegible de antes no traba la sincronización: editar otro campo se aplica y fija la hora una sola vez” |
+| Retention of personal fields | Anonymizing is not activity | Vitest `product/server/test/retention-clock.test.ts` “anonimizar no es actividad: un pedido de antes de 0004 no deja ocupada a su clienta vencida, y otra corrida no mueve nada” |
+| Retention of personal fields | A date that does not exist | Vitest `product/server/test/retention-clock.test.ts` “una fecha que no existe ya no entra: el alta, la edición y el pago la rechazan” |
+| Retention of personal fields | A stored date that SQLite moves to another day | Vitest `product/server/test/retention-clock.test.ts` “una fecha legada que SQLite mueve de día cuenta desde la hora del servidor: ni se borra antes ni se queda para siempre” |
+| Retention of personal fields | A photo that a live record still holds | Vitest `product/server/test/retention-clock.test.ts` “una foto que un borrador nuevo reutiliza no se borra aunque se anonimice la cotización vencida que la tenía” |
+| Retention of personal fields | Migration 0004 without its mark | Vitest `product/server/test/retention-clock.test.ts` “sin el marcador de 0004 la retención se pausa y lo dice, en vez de borrar por la fecha del teléfono” |
+| Retention of personal fields | A record skipped during the run | Vitest `product/server/test/retention-clock.test.ts` “si una corrida salta un registro vencido porque cambió a medio camino, el estado dice incompleto y la siguiente lo borra” |
+| Retention of personal fields | The phone keeps copies outside the record | sin cobertura |
+| Retention of personal fields | An unsent change meets the retention | sin cobertura |
+| Retention of personal fields | An unresolved rejection has another change behind it | sin cobertura |
+| Retention of personal fields | The cleanup is interrupted | sin cobertura |
+| Workshop pricing stores both calculation inputs | Starting from the historical seed | sin cobertura |
+| Workshop pricing stores both calculation inputs | Starting from a named reference | sin cobertura |
+| Workshop pricing stores both calculation inputs | Reading an existing v3 price pair | sin cobertura |
+| Workshop pricing stores both calculation inputs | An existing v3 pair still has seed names | sin cobertura |
+| Workshop pricing stores both calculation inputs | A derived value cannot be stored | sin cobertura |
+| Versioned and atomic pricing synchronization | An old app has a saved price edit | sin cobertura |
+| Versioned and atomic pricing synchronization | An old app tries to save after a new app | sin cobertura |
+| Versioned and atomic pricing synchronization | Two phones edit at the same revision | sin cobertura |
+| Versioned and atomic pricing synchronization | A malformed pricing patch comes in a v3 envelope | sin cobertura |
+| Delivery rules synchronize by row operations | Write without baseRevision | Vitest `product/server/test/delivery.test.ts` “el Worker exige baseRevision para turnos, zonas y fechas sin envío, como para los precios” |
+| Delivery rules synchronize by row operations | Two phones change different rows | Vitest `product/server/test/delivery.test.ts` “dos teléfonos cambian filas distintas: el segundo reaplica su operación sobre la lista nueva y entran las dos, sin preguntar” |
+| Delivery rules synchronize by row operations | Two phones change the same hours | Vitest `product/server/test/delivery.test.ts` “los dos cambian las horas del mismo turno: queda la del otro teléfono y se pregunta; «Usar la mía» la escribe encima”<br>Vitest `product/server/test/delivery.test.ts` “«Conservar la otra» no escribe nada” |
+| Delivery rules synchronize by row operations | Shift with future orders gets new hours | sin cobertura |
+| Delivery rules synchronize by row operations | Back to hours an earlier row has | sin cobertura |
+| Delivery rules synchronize by row operations | Same patch written twice while offline | Vitest `product/server/test/delivery.test.ts` “M1: apagar, encender y volver a apagar el lunes sin red deja el lunes apagado en los dos teléfonos y ningún conflicto suelto” |
+| Delivery rules synchronize by row operations | The phone's storage lists conflicts in another order | Vitest `product/server/test/delivery.test.ts` “N1: apagar, encender y volver a apagar el sábado deja el sábado apagado aunque la tienda liste los conflictos por opId, como IndexedDB”<br>Vitest `product/server/test/delivery.test.ts` “N1: renombrar A a B y luego B a C con la tienda listando al revés deja C, sin pregunta falsa” |
+| Delivery rules synchronize by row operations | Earlier rows do not fill the shown shifts | Vitest `product/server/test/delivery.test.ts` “acepta 10 a la vista con filas anteriores escondidas, y rechaza 11 a la vista o más filas que el tope técnico” |
+| Delivery rules synchronize by row operations | Stored rows reach their limit | Vitest `product/server/test/delivery.test.ts` “acepta 10 a la vista con filas anteriores escondidas, y rechaza 11 a la vista o más filas que el tope técnico” |
+
+### [product-experience](../../openspec/specs/product-experience/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Visual ground truth | A change adds a screen | sin cobertura |
+| Visual ground truth | A variant is chosen by delegation | sin cobertura |
+| Florist language | A screen uses a system word | sin cobertura |
+| Florist language | A code token looks like a banned word | sin cobertura |
+| Quoting first | The app opens | sin cobertura |
+| Quoting first | More than three quotes are pending | sin cobertura |
+| Quoting first | The catalog has no bouquets yet | sin cobertura |
+| Quoting first | A way that does not exist yet | sin cobertura |
+| Quoting first | Quoting by budget is available | sin cobertura |
+| Quoting first | A special bouquet is available | sin cobertura |
+| Quoting first | Opening the quote history from Cotizar | sin cobertura |
+| Quoting first | No empty tabs | sin cobertura |
+| Brand identity | The phone has no internet | sin cobertura |
+| Accessible and calm interaction | Reduced motion is on | sin cobertura |
+| Accessible and calm interaction | Pressing while the app is busy | sin cobertura |
+| Accessible and calm interaction | Haptics are off or silent | sin cobertura |
+| Accessible and calm interaction | Saving state in plain words | sin cobertura |
+| Accessible and calm interaction | Something needs the florist | sin cobertura |
+| Accessible and calm interaction | A feature that does not exist yet | sin cobertura |
+| Screens follow the client card | Opening a bouquet to quote it | sin cobertura |
+| Screens follow the client card | A screen drifts back to generic pieces | sin cobertura |
+| Web that feels installed | Searching on an iPhone | sin cobertura |
+| Web that feels installed | Tapping a button on Android | sin cobertura |
+| Web that feels installed | The status bar | sin cobertura |
+| Order screens follow the visual contract and the pilot boundary | Order screens match the visual contract | sin cobertura |
+| Order screens follow the visual contract and the pilot boundary | Pilot scope gate | sin cobertura |
+| One place per destination | Looking for the Excel import | sin cobertura |
+| One place per destination | Opening clients | sin cobertura |
+| Ajustes explains itself with real data | Reading what prices do | sin cobertura |
+| Ajustes explains itself with real data | Catalog without a priced bouquet | sin cobertura |
+| Ajustes explains itself with real data | Changing the deposit | sin cobertura |
+| Preferences stay on this phone | Turning vibration off | sin cobertura |
+| Preferences stay on this phone | Turning order reminders off | sin cobertura |
+| Preferences stay on this phone | Preferences never leave the phone | sin cobertura |
+| Reorganized screens avoid generic AI patterns | A reorganized screen drifts back to generic patterns | sin cobertura |
+| Reorganized screens avoid generic AI patterns | Catálogo drifts back to chips, eyebrows or white cards | sin cobertura |
+| Reorganized screens avoid generic AI patterns | Clientes drifts back to quoting or order data | sin cobertura |
+| Reorganized screens avoid generic AI patterns | Comparing with the approved prototype | sin cobertura |
+| Reorganized screens avoid generic AI patterns | Comparing Clientes with its approved design | sin cobertura |
+| Reorganized screens avoid generic AI patterns | A newcomer reads the client file | sin cobertura |
+| Precios y descuentos muestra los precios del taller | Pricing the demonstration bouquet | sin cobertura |
+| Precios y descuentos muestra los precios del taller | A bouquet includes an add-on charged at its own price | sin cobertura |
+| Precios y descuentos muestra los precios del taller | No calculable example is available | sin cobertura |
+| The price editor keeps one principal price and previews edits | Live adjustment | sin cobertura |
+| The price editor keeps one principal price and previews edits | Adding an incomplete price or reaching the limit | sin cobertura |
+| The price editor keeps one principal price and previews edits | Discarding a change | sin cobertura |
+| The price editor keeps one principal price and previews edits | Closing a review without an overwrite | sin cobertura |
+| The price editor keeps one principal price and previews edits | An old label is a percentage | sin cobertura |
+| The florist can calculate and add a percentage of the complete price | Calculating 80 percent | sin cobertura |
+| The florist can calculate and add a percentage of the complete price | The candidate is already represented or the list is full | sin cobertura |
+| The florist can calculate and add a percentage of the complete price | The complete factor is read-only | sin cobertura |
+| The florist can calculate and add a percentage of the complete price | Invalid direct input | sin cobertura |
+| The florist can calculate and add a percentage of the complete price | Adding the calculated reference | sin cobertura |
+| Long lists keep their action in view | A long client history | sin cobertura |
+| Long lists keep their action in view | Many workshop prices | sin cobertura |
+| Long lists keep their action in view | A calculated price lands beyond the visible rows | sin cobertura |
+| Long lists keep their action in view | Four rows or fewer | sin cobertura |
+| Long lists keep their action in view | Adding a client from a long list | sin cobertura |
+| The quote editor follows alternative B | A long recipe | sin cobertura |
+| The quote editor follows alternative B | Selecting size or reason | sin cobertura |
+| Special date reminders | Ajustes displays Fechas especiales switch and upcoming dates inline | sin cobertura |
+| Special date reminders | Turning one date off | sin cobertura |
+| Special date reminders | Turning every reminder off | sin cobertura |
+| Special date reminders | Removing her own date | sin cobertura |
+| Special date reminders | Opening dates saved by an earlier version | sin cobertura |
+| Special date reminders | Damaged saved dates | sin cobertura |
+| Special date reminders | Tapping a special date reminder opens Precios y descuentos without saving automatically | sin cobertura |
+| Catalog B navigation, independent scroll and direct add | Switching views by tap, keyboard or horizontal gesture | sin cobertura |
+| Catalog B navigation, independent scroll and direct add | Independent vertical scroll position | sin cobertura |
+| Catalog B navigation, independent scroll and direct add | Using Catálogo with enlarged text | sin cobertura |
+| Catalog B navigation, independent scroll and direct add | Tabbing through Catálogo on the web | sin cobertura |
+| Catalog B navigation, independent scroll and direct add | Direct add for the active side | sin cobertura |
+| Catalog B navigation, independent scroll and direct add | Returning from a supply file keeps the side | sin cobertura |
+| Supply file edited in place with a tappable photo | Adding a flower | sin cobertura |
+| Supply file edited in place with a tappable photo | Buying by package | sin cobertura |
+| Supply file edited in place with a tappable photo | Leaving with changes | sin cobertura |
+| Supply file edited in place with a tappable photo | Changing the photo | sin cobertura |
+| Supply file edited in place with a tappable photo | The supply file drifts back to a form | sin cobertura |
+| Enlarged text keeps every word whole | 200 % text on a small phone | sin cobertura |
+| Enlarged text keeps every word whole | Standard text | sin cobertura |
+| Enlarged text keeps every word whole | A screen drifts back to breaking words | sin cobertura |
+| Confirmations, secondary actions and warnings keep the house look | Leaving the bouquet file with changes | sin cobertura |
+| Confirmations, secondary actions and warnings keep the house look | Deleting a bouquet | sin cobertura |
+| Confirmations, secondary actions and warnings keep the house look | Cancelling an order | sin cobertura |
+| Confirmations, secondary actions and warnings keep the house look | A warning on an order | sin cobertura |
+| Confirmations, secondary actions and warnings keep the house look | A white box comes back | sin cobertura |
+| Florist sounds mark the shop's achievements | Registering the payment that settles an order | Vitest `product/app/src/platform/sounds.native.test.ts` “suenan las monedas solo cuando el pago cubre el saldo que quedaba”<br>Vitest `product/app/src/ui/soundMoments.test.ts` “el pago elige moneda o monedas y la anulación no suena” |
+| Florist sounds mark the shop's achievements | Turning sounds off | Vitest `product/app/src/platform/sounds.native.test.ts` “con «Sonidos» apagado no carga el audio ni toca nada, y al encender vuelve a sonar” |
+| Florist sounds mark the shop's achievements | Phone in silent mode | Vitest `product/app/src/platform/sounds.native.test.ts` “fija una vez el modo que calla en silencio y no pausa otras apps, y toca la toma de cada momento” |
+| Florist sounds mark the shop's achievements | Cancelling a payment | sin cobertura |
+| Florist sounds mark the shop's achievements | Web app | Vitest `product/app/src/platform/sounds.native.test.ts` “no hay sonidos y el ajuste no se ofrece” |
+| Florist sounds mark the shop's achievements | Returning from the share sheet | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Leaving the supply file with changes | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Touching another tab with changes in a supply | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Leaving the load from Excel with a list ready | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Leaving the load from Excel with nothing to lose | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Leaving a counter sale without saving | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | A payment cannot be saved | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | The order footer | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | A payment is saved | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Picking a bouquet to quote | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | A practice order | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | A card or pill comes back | sin cobertura |
+| The app keeps the house details on every screen | Twin rows in Precios | sin cobertura |
+| The app keeps the house details on every screen | Dates in an order | sin cobertura |
+| The app keeps the house details on every screen | A screen drifts back | sin cobertura |
+| The gold bow reads as a bow | The bow beside a new order | sin cobertura |
+| Every screen belongs to a declared flow | A screen is added without a flow | Vitest `product/app/src/flows/flowContract.test.ts` “fails when a screen is added without a flow, also as an arrow function” |
+| Every screen belongs to a declared flow | A step points to a removed screen | Vitest `product/app/src/flows/flowContract.test.ts` “fails when a step points to a screen that no longer exists” |
+| Every screen belongs to a declared flow | An action deletes something or moves money | Vitest `product/app/src/flows/flowContract.test.ts` “fails when an action that deletes or moves money declares no way back” |
+| Every screen belongs to a declared flow | A designer starts a screen | sin cobertura |
+| Ajustes takes nothing away without a way back | Discarding price changes by mistake | sin cobertura |
+| Ajustes takes nothing away without a way back | Taking away the notice of a bouquet that never reached the account | sin cobertura |
+| Ajustes takes nothing away without a way back | Two rejected changes of the same bouquet | sin cobertura |
+| Ajustes takes nothing away without a way back | A client that a quote still names | sin cobertura |
+| Ajustes takes nothing away without a way back | Taking away the notice of a bouquet the account has | sin cobertura |
+| Ajustes takes nothing away without a way back | The phone locks or another account enters | sin cobertura |
+| The phone's status bar is readable | Opening a cream screen | sin cobertura |
+| Light web start with its fonts offline | Opening without a connection | sin cobertura |
+| Light web start with its fonts offline | A path the host would redirect | sin cobertura |
+| Light web start with its fonts offline | A font left out of the offline copy | sin cobertura |
+| Light web start with its fonts offline | A quiet poll | Vitest `product/app/src/shell/syncRefresh.test.ts` “el segundo sondeo sin novedades no redibuja, pero la hora avanza” |
+| Light web start with its fonts offline | A poll with news | Vitest `product/app/src/shell/syncRefresh.test.ts` “redibuja con una descarga, un envío o un cambio de permiso de pedidos” |
+| Light web start with its fonts offline | The read for the screens fails | sin cobertura |
+| Light web start with its fonts offline | An older read ends last | sin cobertura |
+| Light web start with its fonts offline | Phones keep their fonts | sin cobertura |
+| Foto en espera con esqueleto | Foto que baja del servidor | Edge `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “una foto ficticia retrasada 3.5 s: marco en su color, silueta y foto” |
+| Foto en espera con esqueleto | Ramo sin foto | Vitest `product/app/src/ui/skeletonState.test.ts` “la foto gana en cuanto llega y el dibujo solo sale cuando de verdad no hay foto” |
+| Foto en espera con esqueleto | Espera larga | Vitest `product/app/src/ui/skeletonState.test.ts` “entra quieto y solo pulsa si la espera pasa de 1 s” |
+| Foto en espera con esqueleto | Descarga que se queda a medias | sin cobertura |
+| Foto en espera con esqueleto | Menos movimiento | Vitest `product/app/src/ui/skeletonState.test.ts` “sin pulso cuando la persona pidió menos movimiento; con pulso de opacidad, sin brillo, si no” |
+| Foto en espera con esqueleto | Lector de pantalla | Vitest `product/app/src/ui/skeletonState.test.ts` “el bloque es decorativo: queda fuera del lector, que no repite «Cargando» por cada foto” |
+
+### [product-foundation](../../openspec/specs/product-foundation/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Shared dictionary validation | An immutable field changes | sin cobertura |
+| Shared dictionary validation | A device tries to delete the settings | sin cobertura |
+| Seeded settings | A fresh database | sin cobertura |
+| Bounded pull pages | Large records | sin cobertura |
+| Encrypted, locked and linked app | A non-allowlisted account | Vitest `product/server/test/link.test.ts` “rechaza una cuenta autorregistrada que no está en el allowlist, sin crear dispositivo” |
+| Product CI | A failing test | sin cobertura |
+| Local writes respect the session data scope | Revocation while a local write is queued | sin cobertura |
+| Local writes respect the session data scope | The editor remains in its data scope | sin cobertura |
+| Local writes respect the session data scope | A persisted revocation is already known | sin cobertura |
+| Local writes respect the session data scope | An expired credential is renewed | sin cobertura |
+| Compatible promotional quote references | Promotional reference round-trip across devices | sin cobertura |
+| Encrypted daily backup | A daily backup | Vitest `product/server/test/backup.test.ts` “el cron arranca una sola instancia del Workflow por día y la copia queda completa” |
+| Encrypted daily backup | No public key | Vitest `product/server/test/backup.test.ts` “sin llave pública no escribe trozos y deja el estado sin_llave” |
+| Encrypted daily backup | Retention | Vitest `product/server/test/backup.test.ts` “conserva las 30 copias completas más recientes y borra las incompletas viejas” |
+| Encrypted daily backup | Monthly backup without personal data | Vitest `product/server/test/retention.test.ts` “la primera corrida del mes deja una copia mensual sin datos personales y se conservan 12” |
+| Restore into a new database with an epoch change | Restore drill with two devices | Vitest `product/server/test/backup.test.ts` “restaura una base perdida con dos dispositivos sin revivir borrados ni perder ediciones en silencio” |
+| Restore into a new database with an epoch change | Wrong key or altered chunk | Vitest `product/server/test/backup.test.ts` “rechaza otra llave privada y un trozo alterado” |
+| Restore into a new database with an epoch change | Live target database | sin cobertura |
+| Bounded and rate-limited API requests | Oversized body without a credential | sin cobertura |
+| Bounded and rate-limited API requests | Spent IP | sin cobertura |
+| Bounded and rate-limited API requests | Client keeps its outbox | sin cobertura |
+| Bounded and rate-limited API requests | Photo queue meets the limit | sin cobertura |
+| Diagnostics headers off by default | Production answer | sin cobertura |
+| Rejected and restore-lost work stays visible and recoverable | A rejected order change names its order | sin cobertura |
+| Rejected and restore-lost work stays visible and recoverable | A record lost in a server restore | sin cobertura |
+| Rejected and restore-lost work stays visible and recoverable | The account was not read yet after the restore | sin cobertura |
+| Rejected and restore-lost work stays visible and recoverable | The account has another version | sin cobertura |
+| Switching account keeps unsent work | The switch is interrupted at any write | Vitest `product/app/src/shell/accountSwitch.test.ts` “on the way out, a cut at each write and a second cut while it resumes keep Ana\'s work whole”<br>Vitest `product/app/src/shell/accountSwitch.test.ts` “on the way back${betyWork ? ', with Bety\'s own work to keep aside,' : ''} a cut at each write never loses nor doubles a change”<br>Vitest `product/app/src/shell/accountSwitch.test.ts` “a cut at each write, and a second one while it resumes, keeps Ana\'s copy until the switch is done” |
+| Switching account keeps unsent work | The copy is incomplete | Vitest `product/app/src/shell/accountSwitch.test.ts` “the copy is read back before the wipe: a copy that does not hold everything stops the switch and erases nothing”<br>Vitest `product/app/src/shell/accountSwitch.test.ts` “a copy that lost what the restore took stops the switch too, and erases nothing”<br>Vitest `product/app/src/shell/accountSwitch.test.ts` “a copy of Bety\'s work that does not read back stops the switch, and Ana\'s copy is not erased either” |
+| Switching account keeps unsent work | The owner account comes back | sin cobertura |
+| Revocation clears the right scope | The device is revoked | sin cobertura |
+| Revocation clears the right scope | Only the account leaves the allowlist | sin cobertura |
+| Interrupted disconnection | The app closes while it is being disconnected | sin cobertura |
+| Interrupted disconnection | Forgetting the key on the web | sin cobertura |
+| A restore-lost record can be hidden without erasing it | The florist already captured a lost order | sin cobertura |
+| A restore-lost record can be hidden without erasing it | Every row is hidden | sin cobertura |
+| A restore-lost record can be hidden without erasing it | The record is lost again | sin cobertura |
+| Accounts are requested in the app and approved by an administrator | Someone with the link creates an account | Vitest `product/server/test/accounts.test.ts` “quien se registra queda pendiente y no entra hasta que una administradora la aprueba” |
+| Accounts are requested in the app and approved by an administrator | An administrator approves a request | Vitest `product/server/test/accounts.test.ts` “quien se registra queda pendiente y no entra hasta que una administradora la aprueba” |
+| Roles and permissions limit what an account changes | A collaborator without catalog permission edits a price | Vitest `product/server/test/accounts.test.ts` “una colaboradora sin permisos cotiza y registra clientas, pero no toca catálogo ni pedidos”<br>Vitest `product/server/test/accounts.test.ts` “con el permiso de catálogo sí guarda insumos” |
+| The last administrator stays | The only administrator tries to delete her account | Vitest `product/server/test/accounts.test.ts` “no puede volverse colaboradora, ni quitarse, ni borrar su cuenta” |
+| Signing out and deleting the account | An administrator removes a helper | sin cobertura |
+
+### [product-maintenance](../../openspec/specs/product-maintenance/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Avisos de mantenimiento | Cambian las referencias | sin cobertura |
+| Avisos de mantenimiento | Se reemplaza el contenido de un aviso | sin cobertura |
+| Avisos de mantenimiento | Se quita un aviso durante la entrada | sin cobertura |
+| Avisos de mantenimiento | Una foto queda solo en el dispositivo | sin cobertura |
+
+### [product-orders](../../openspec/specs/product-orders/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Convert accepted quote to order and counter sale | Converting an accepted quote | sin cobertura |
+| Convert accepted quote to order and counter sale | Counter sale in one action | sin cobertura |
+| Convert accepted quote to order and counter sale | The account does not take an offline order | sin cobertura |
+| Convert accepted quote to order and counter sale | Conversion batch fails and retries | Vitest `product/server/test/orders.test.ts` “rolls back a failed counter batch and repeats the same canonical order on retry” |
+| Convert accepted quote to order and counter sale | Quote snapshot is forged | Vitest `product/server/test/orders.test.ts` “rejects forged inherited fields and keeps the quote reserved after deletion” |
+| Convert accepted quote to order and counter sale | Offline duplicate conversion of the same quote | Vitest `product/server/test/orders.test.ts` “allows only one of two conversions whose batches are prepared before either commits” |
+| Convert accepted quote to order and counter sale | Duplicate conversion after soft deletion | Vitest `product/server/test/orders.test.ts` “rejects forged inherited fields and keeps the quote reserved after deletion” |
+| Unique offline folio and suffix review | Offline folio generation | sin cobertura |
+| Unique offline folio and suffix review | Repeated folio after device restore | Vitest `product/server/test/sync.test.ts` “acepta un folio repetido con sufijo y lo marca para revisión” |
+| Unique offline folio and suffix review | Practice-only folio | sin cobertura |
+| External platform orders | Capturing an approved platform order | sin cobertura |
+| External platform orders | Optional platform reference and possible duplicate | sin cobertura |
+| Order states, transitions, delivery and cancellation | Delivery evidence without photos or signatures | sin cobertura |
+| Order states, transitions, delivery and cancellation | States in the florists' words | sin cobertura |
+| Order states, transitions, delivery and cancellation | Backward state correction | Vitest `product/app/src/order/state.test.ts` “uses the authenticated author, retains history and requires a reason for corrections” |
+| Order states, transitions, delivery and cancellation | Recording a delivery again after a correction | Vitest `product/app/src/order/state.test.ts` “appends a second shipping delivery and preserves the recipient and author of the first”<br>Vitest `product/server/test/orders.test.ts` “preserves the original shipping delivery when a second florist corrects and delivers again” |
+| Order states, transitions, delivery and cancellation | Cancelling an order | Vitest `product/app/src/order/state.test.ts` “keeps a cancellation terminal and records the selected agreement” |
+| Order states, transitions, delivery and cancellation | Continue without an advance | sin cobertura |
+| Append-only informative payments and derived balance | Cash payment received by store staff | sin cobertura |
+| Append-only informative payments and derived balance | Two concurrent offline payments and single reversal | Vitest `product/server/test/sync.test.ts` “conserva dos anticipos registrados sin conexión en cuentas distintas y bloquea una doble reversa” |
+| Append-only informative payments and derived balance | Concurrent payment and deletion | Vitest `product/server/test/orders.test.ts` “commits a payment only if the order is active in the batch (reversal %s)” |
+| Append-only informative payments and derived balance | Rejected payment survives restart | sin cobertura |
+| Append-only informative payments and derived balance | Overpayment and zero balance | sin cobertura |
+| Append-only informative payments and derived balance | The source quote is deleted while the florist is offline | Vitest `product/server/test/orders.test.ts` “keeps a rejected conversion across engine restart after a second client deletes its quote (advance %s)” |
+| Append-only informative payments and derived balance | Payment against a deleted order | sin cobertura |
+| Append-only informative payments and derived balance | Payment already recorded in order A when reviewing for order B | sin cobertura |
+| Append-only informative payments and derived balance | Concurrent retries and pre-write failures preserve a single payment | sin cobertura |
+| Safe shareable order receipt | Re-sharing after a state change without leaking internal fields | Vitest `product/app/src/order/receipt.test.ts` “shares only allowlisted fields and recomputes the new state on re-share”<br>Vitest `product/app/src/order/receipt.test.ts` “makes the photo opt-in only with consent and never publishes its key in a message” |
+| Safe shareable order receipt | Receipt sentinels across all outputs | sin cobertura |
+| Safe shareable order receipt | Sharing the order receipt with fixed footer, photo recovery, and text fallback | sin cobertura |
+| Safe shareable order receipt | Generic reminders after sign-out | sin cobertura |
+| Safe shareable order receipt | Sharing the order receipt | sin cobertura |
+| Safe shareable order receipt | A delivery with a cost reads as a sum | Vitest `product/app/src/order/receipt.test.ts` “pone «Ramo», «Envío» y al final «Total» como suma, con el pagado y el saldo sobre el total”<br>Vitest `product/app/src/order/receipt.test.ts` “deja el comprobante como hoy en una recolección y en un envío sin costo”<br>Vitest `product/app/src/order/receipt.test.ts` “una recolección con costo de envío que cuadra no muestra «Ramo» ni «Envío · $…»”<br>Vitest `product/app/src/order/receipt.test.ts` “no muestra una suma que no cuadre con el total guardado”<br>Vitest `product/app/src/order/receipt.test.ts` “el desglose no saca costos internos ni la receta” |
+| Agenda and confirmed supplies summary | Supplies summary includes platform orders and excludes adjustments | sin cobertura |
+| Agenda and confirmed supplies summary | Mixed package and unit quantities | sin cobertura |
+| Agenda and confirmed supplies summary | Incompatible recipe units | sin cobertura |
+| Agenda and confirmed supplies summary | Agenda timezone and cancelled history | Vitest `product/app/src/order/agenda.test.ts` “uses Monday–Sunday and separates today, tomorrow and upcoming days strictly while keeping dates on cancelled orders” |
+| Agenda and confirmed supplies summary | Operational details on an agenda card | Vitest `product/app/src/ui/OrdersComponents.test.ts` “trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra la modalidad de recolección en su fila” |
+| Agenda and confirmed supplies summary | Filtering the agenda from the title including upcoming days | sin cobertura |
+| Agenda and confirmed supplies summary | Closing the agenda filter with system Back | sin cobertura |
+| Agenda and confirmed supplies summary | Global agenda search across days and cancelled orders | Vitest `product/app/src/order/agenda.test.ts` “matches folio, suffix, customer and bouquet globally across days and cancelled orders” |
+| Configurable operational rules with non-blocking warnings | Shipping an order with remaining balance | sin cobertura |
+| Configurable operational rules with non-blocking warnings | Suggested shipping corrected by florist | sin cobertura |
+| Local reminders, daily summary and web alerts | Recalculating generic reminders after sync | sin cobertura |
+| Local reminders, daily summary and web alerts | The shop's day changes with nothing new to sync | Vitest `product/app/src/shell/syncRefresh.test.ts` “replanea cuando cambia el día de la tienda o nunca se planeó” |
+| Local reminders, daily summary and web alerts | The device clock goes back the same day | Vitest `product/app/src/shell/syncRefresh.test.ts` “replanea cuando el reloj vuelve a una hora anterior a la del último plan, el mismo día” |
+| Local reminders, daily summary and web alerts | Opening the order named in a reminder | sin cobertura |
+| Local reminders, daily summary and web alerts | Opening a reminder without a single active order | sin cobertura |
+| Local reminders, daily summary and web alerts | Permission denied | sin cobertura |
+| Local reminders, daily summary and web alerts | Cross-device duplicate notification preference | sin cobertura |
+| Server and shared dictionary validation of orders and payments | Invalid total or missing backward-correction reason on server | sin cobertura |
+| Server and shared dictionary validation of orders and payments | Every transition records its authenticated actor | Vitest `product/server/test/orders.test.ts` “binds transitions and payments to the signed-in author and preserves earlier audit” |
+| Server and shared dictionary validation of orders and payments | Effective and captured delivery times | Vitest `product/server/test/orders.test.ts` “allows six hours of skew only in capture instants and validates delivery authorship” |
+| Server and shared dictionary validation of orders and payments | Atomic payment active-order guard | Vitest `product/server/test/orders.test.ts` “commits a payment only if the order is active in the batch (reversal %s)” |
+| Server and shared dictionary validation of orders and payments | Pilot boundary | sin cobertura |
+| In-place order detail and actions | Identify an existing order | sin cobertura |
+| In-place order detail and actions | Choose how to deliver with an outstanding balance | sin cobertura |
+| In-place order detail and actions | Confirm a delivery | sin cobertura |
+| In-place order detail and actions | Orders are paused while confirming delivery | sin cobertura |
+| In-place order detail and actions | The balance changes while collecting from delivery | sin cobertura |
+| In-place order detail and actions | Review payments on a settled order | sin cobertura |
+| In-place order detail and actions | Complete or leave a write | sin cobertura |
+| In-place order detail and actions | Save a payment | sin cobertura |
+| In-place order detail and actions | Review a longer history | Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra tres movimientos recientes y permite abrir el historial completo” |
+| In-place order detail and actions | Reach existing order tools | sin cobertura |
+| Single-screen in-place order conversion and counter sale | Reserve an accepted quote with an explicit date | sin cobertura |
+| Single-screen in-place order conversion and counter sale | Convert an accepted quote or record a counter sale on one screen | Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra la conversión y la venta en tienda en una sola pantalla sin pasos ni segmentos” |
+| Single-screen in-place order conversion and counter sale | Collapse delivery summary while editing deposit | sin cobertura |
+| Single-screen in-place order conversion and counter sale | Clear hidden fields and enforce validations on save | Vitest `product/app/src/ui/OrdersComponents.test.ts` “valida fechas reales de calendario y sanea campos ocultos al preparar la conversión” |
+| Single-screen in-place order conversion and counter sale | Protect against double submission and Back during save | sin cobertura |
+| Single-screen in-place order conversion and counter sale | Resume only a counter sale interrupted today | sin cobertura |
+| Single-screen in-place order conversion and counter sale | Correct a completed counter sale | sin cobertura |
+| Shipment contact and cost in the order detail | Call the recipient of a shipment | Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra el teléfono mexicano y sus acciones junto al cargo de envío”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “abre el marcador y WhatsApp con el número canónico de quien recibe”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “P-12 A: el número va en su propia línea y no se parte con letra grande (#260)” |
+| Shipment contact and cost in the order detail | An incomplete phone | Manual `docs/residencia/evidence/E-067-order-recipient-contact-p12-archive.md` “Sin teléfono, en blanco, incompleto” |
+| Shipment contact and cost in the order detail | Missing data | Vitest `product/app/src/ui/OrdersComponents.test.ts` “conserva el costo si falta el teléfono y omite la fila cuando el teléfono está en blanco”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “conserva un teléfono internacional sin inventar costo para un envío gratuito”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “omite ambas filas si no hay teléfono ni costo” |
+| Shipment contact and cost in the order detail | Pickup or anonymized order | Vitest `product/app/src/ui/OrdersComponents.test.ts` “omite los datos de envío residuales si el pedido se recoge en tienda”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “protege el teléfono residual de un pedido anonimizado y conserva el costo” |
+| Rejected payments wait for review with their details | An invalid payment is rejected | sin cobertura |
+| Rejected payments wait for review with their details | A payment with a future date | sin cobertura |
+| Rejected payments wait for review with their details | A similar payment already exists | sin cobertura |
+| Rejected payments wait for review with their details | A rejected reversal | sin cobertura |
+| Order wizard offers only shifts in force | Date without delivery | Vitest `product/app/src/order/offeredShifts.test.ts` “una fecha sin envío no ofrece turnos, igual que un día sin turnos” |
+| Order wizard offers only shifts in force | Shift turned off | Vitest `product/app/src/order/offeredShifts.test.ts` “no ofrece el turno apagado y ordena por hora de inicio” |
+
+### [product-quoting](../../openspec/specs/product-quoting/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Quote from a catalog bouquet | Price in two taps | sin cobertura |
+| Quote from a catalog bouquet | Adjusting the quote keeps the bouquet | sin cobertura |
+| Quote from a catalog bouquet | Saving the adjustment as a new bouquet | sin cobertura |
+| Quote from a catalog bouquet | A size | sin cobertura |
+| Quote from a catalog bouquet | Only looking | sin cobertura |
+| Quote from a catalog bouquet | Parity between opening a size from the catalog and resizing inside the quoter | sin cobertura |
+| Quote from a catalog bouquet | Size prices on the bouquet sheet match the quoter | sin cobertura |
+| Quote from a catalog bouquet | Small positive scaled quantities remain reachable in both paths | sin cobertura |
+| Quote from a catalog bouquet | Consecutive size switches and manual adjustments keep fidelity | sin cobertura |
+| Reference prices and the final price | References and the effective factor | sin cobertura |
+| Reference prices and the final price | Choosing a reference price in one tap | sin cobertura |
+| Reference prices and the final price | A chosen reference follows the recipe | sin cobertura |
+| Reference prices and the final price | A discount needs a reason | sin cobertura |
+| Reference prices and the final price | Only lines charged at their own price | sin cobertura |
+| Reference prices and the final price | Below the cost of the lines charged at their own price | sin cobertura |
+| Reference prices and the final price | Independent references in a new quote | sin cobertura |
+| Season prices in a quote | Turning season prices on | sin cobertura |
+| Draft snapshot, price notice and freeze | The catalog changes while a quote is a draft | sin cobertura |
+| Draft snapshot, price notice and freeze | A sent quote | sin cobertura |
+| Draft snapshot, price notice and freeze | Editing a sent quote on the server | sin cobertura |
+| Draft snapshot, price notice and freeze | A draft has an earlier calculation snapshot | sin cobertura |
+| Quote states and history | Sending a draft | sin cobertura |
+| Quote states and history | Sharing the customer card next to it and falling back to text | sin cobertura |
+| Quote states and history | The client answers | sin cobertura |
+| Quote states and history | Dismissing a status confirmation | sin cobertura |
+| Quote states and history | An expired quote | sin cobertura |
+| Quote states and history | Sharing the customer card | sin cobertura |
+| Quote states and history | Android cannot tell what happened | sin cobertura |
+| Quote states and history | The share sheet closes without sending | sin cobertura |
+| Quote states and history | The share sheet does not open | Vitest `product/app/src/quote/send.test.ts` “un cierre seguro o un error antes de abrir la hoja no escriben nada”<br>Vitest `product/app/src/quote/send.test.ts` “si la app pasó a segundo plano y la hoja no abrió, regresa lo que se había escrito” |
+| Quote states and history | The phone closes the app behind the share sheet | sin cobertura |
+| Quote states and history | The sheet returns after midnight | sin cobertura |
+| Quote states and history | A tap right after midnight | sin cobertura |
+| Quote states and history | The share sheet fails and the correction cannot be written | Vitest `product/app/src/quote/send.test.ts` “si tampoco se pudo deshacer, dice que quedó por responder para poder corregirla” |
+| Quote states and history | Prices changed before sending again | sin cobertura |
+| Quote states and history | One phone accepts while the other takes the quote back | sin cobertura |
+| Quote states and history | The message was not sent after all | Vitest `product/app/src/quote/repository.test.ts` “«No la mandé» deja un borrador común: sin envío ni vigencia, editable y con los precios de hoy a la vista (P-06)” |
+| Quote states and history | Marking a quote sent by other means | sin cobertura |
+| Quote states and history | Tapping twice on «No la mandé» | sin cobertura |
+| Quote states and history | Taking back «No la mandé» | Vitest `product/app/src/quote/repository.test.ts` “un «No la mandé» por error se corrige sin reescribir la fecha, la vigencia, el anticipo ni la foto (P-06)” |
+| Quote states and history | Undoing an answer | sin cobertura |
+| Quote states and history | The partner changes the quote while an answer waits | sin cobertura |
+| Quote states and history | Back after sending | sin cobertura |
+| Quote states and history | A transition the data model does not allow | sin cobertura |
+| Quote states and history | Another version | sin cobertura |
+| Quote states and history | Quotes waiting for an answer | sin cobertura |
+| Quote states and history | Searching the history | sin cobertura |
+| Quote states and history | Filtering and viewing the history | sin cobertura |
+| Quote states and history | Editing a sent quote on the server | sin cobertura |
+| Quote states and history | A quote made on the other phone | sin cobertura |
+| Quote states and history | Converting an accepted quote | sin cobertura |
+| Quote states and history | Offline conversion and canonical conflict recovery | sin cobertura |
+| Quote states and history | Counter sale in one step | sin cobertura |
+| Quote states and history | Title as state filter with all seven states | sin cobertura |
+| Quote states and history | Global search across quote states | sin cobertura |
+| Quote states and history | Opening unfiltered quote history via Ver todas | sin cobertura |
+| Quote states and history | Pending quotes summary on Cotizar | sin cobertura |
+| Minimal client file | Searching by phone | sin cobertura |
+| Minimal client file | Sending without a client | sin cobertura |
+| Minimal client file | A repeated phone | sin cobertura |
+| Minimal client file | The list shows only people | sin cobertura |
+| Minimal client file | The relationship datum has one priority | sin cobertura |
+| Minimal client file | Five of eight quotes became orders | sin cobertura |
+| Minimal client file | A sent quote changes state | sin cobertura |
+| Minimal client file | Duplicate conversion references | sin cobertura |
+| Minimal client file | Level boundaries | sin cobertura |
+| Minimal client file | Cancelled, practice and unsynchronized orders | sin cobertura |
+| Minimal client file | Figures from a partial reading | sin cobertura |
+| Minimal client file | No sent quotes | sin cobertura |
+| Minimal client file | Creation month and contact channel | sin cobertura |
+| Minimal client file | Editing in place | sin cobertura |
+| Minimal client file | Choosing the channel in place | sin cobertura |
+| Minimal client file | A duplicate phone typed in place | sin cobertura |
+| Minimal client file | Creating a client in place | sin cobertura |
+| Minimal client file | Contact actions never act by themselves | sin cobertura |
+| Minimal client file | A client's quotes | sin cobertura |
+| Minimal client file | A client's orders | sin cobertura |
+| Minimal client file | A client's history without quoting or order chrome | sin cobertura |
+| Minimal client file | A new quote for this client | sin cobertura |
+| Minimal client file | Leaving a new client without saving | sin cobertura |
+| Minimal client file | An incomplete phone | sin cobertura |
+| Minimal client file | The app locks with a sheet open | sin cobertura |
+| Minimal client file | The account is disconnected with a sheet open | sin cobertura |
+| Minimal client file | A phone with a stray plus sign | sin cobertura |
+| Minimal client file | An equal name | sin cobertura |
+| Minimal client file | The keyboard over the new client sheet | sin cobertura |
+| Minimal client file | The size of a field while writing | sin cobertura |
+| Safe shared quote | Internal values never leave | sin cobertura |
+| Safe shared quote | The preview | sin cobertura |
+| Safe shared quote | A bouquet with a catalogue photo | sin cobertura |
+| Sharing without automatic messages | Sharing on the phone | sin cobertura |
+| Sharing without automatic messages | A browser that cannot share | sin cobertura |
+| Sharing without automatic messages | The image cannot be made | sin cobertura |
+| Server validation of quotes and clients | Numbers that do not match the lines | sin cobertura |
+| Server validation of quotes and clients | A field only the server writes | sin cobertura |
+| Server validation of quotes and clients | A phone number in another format | sin cobertura |
+| Server validation of quotes and clients | The way of quoting changes | sin cobertura |
+| Calculation cases through the quote | Running the private cases | sin cobertura |
+| Direct Excel comparison for the thesis | The private copy is recalculated | sin cobertura |
+| Direct Excel comparison for the thesis | A direct comparison is missing | sin cobertura |
+| Quote edits stay in place | Adding or replacing a recipe line | sin cobertura |
+| Quote edits stay in place | Choosing a client before preview | sin cobertura |
+| Quote edits stay in place | Returning from a counter sale | sin cobertura |
+| Quote edits stay in place | An invalid quantity in a collapsed recipe | sin cobertura |
+| Quote edits stay in place | Back with changes | sin cobertura |
+| Quote edits stay in place | Copying an adjusted bouquet from the preview | sin cobertura |
+| Quote edits stay in place | Removing a line with undo in its place | sin cobertura |
+| Quote edits stay in place | Several pending undos | sin cobertura |
+| Quote edits stay in place | Season prices in one tap | sin cobertura |
+| Promotional price selection and customer card | Customer card displays promo strike-through and gold label | sin cobertura |
+| Acceptance after «No la mandé» matches the accepted version | Same version | sin cobertura |
+| Acceptance after «No la mandé» matches the accepted version | Same send date and another price | sin cobertura |
+| Acceptance after «No la mandé» matches the accepted version | The partner already had the answer | sin cobertura |
+| Acceptance after «No la mandé» matches the accepted version | No catalog loaded | sin cobertura |
+| Quote by budget | Bouquets that fit $900 | Vitest `product/shared/test/budget.test.ts` “charges the budget or the 100 %, whichever is lower”<br>Vitest `product/shared/test/budget.test.ts` “with $900 lists the $871 bouquet first and charges its 100 %”<br>Vitest `product/app/src/quote/budget.test.ts` “cobra el monto cuando el 100 % lo pasa, y el monto se queda al cambiar la receta” |
+| Quote by budget | A promotion does not lower the floor | Vitest `product/shared/test/budget.test.ts` “a promotion that is on does not lower the floor” |
+| Quote by budget | No bouquet fits | Vitest `product/shared/test/budget.test.ts` “when none fits, offers the 3 closest with how much they go over at 100 %”<br>Vitest `product/app/src/quote/budget.test.ts` “si ninguno entra, abre al 100 % para ir quitando flores” |
+| Quote by budget | Another version keeps the budget | Vitest `product/app/src/quote/budget.test.ts` “guarda el presupuesto y la entrada, los lee de vuelta y «Hacer otra versión» los conserva” |
+| Quote a special bouquet | Picking flowers adds up the price | Vitest `product/app/src/quote/scratch.test.ts` “arma las líneas en el orden elegido y deja fuera cantidades en cero, vacías o de un insumo dado de baja”<br>Vitest `product/app/src/quote/scratch.test.ts` “el pie suma al 100 % mientras se eligen flores, y sin flores no hay suma” |
+| Quote a special bouquet | From a budget | Edge `docs/residencia/evidence/E-074-special-bouquet-p09.md` “Los 26 recorridos de la app, entre ellos `test-special-flow.mjs`, pasaron.” |
+| Quote a special bouquet | The card does not show costs | Vitest `product/app/src/quote/scratch.test.ts` “la tarjeta lleva lo que la clienta ve: flores y follaje con su cantidad, sin precios ni insumos”<br>Vitest `product/app/src/ui/QuoteFlow.test.ts` “la lista escrita a mano sigue ahí al volver a abrir el mismo borrador, y se rehace si cambia la receta” |
+| Quote a special bouquet | Sending a special bouquet | Vitest `product/app/src/quote/scratch.test.ts` “marcar como enviado un Ramo especial guarda la lista que vio la clienta, y la escrita a mano también” |
+| Quote a special bouquet | Half a meter | Vitest `product/app/src/quote/scratch.test.ts` “una cantidad escrita «.5» o «5.» entra a la receta y al pie” |
+| Quote a special bouquet | Nothing picked | Vitest `product/app/src/quote/scratch.test.ts` “sin flores no abre: el modelo pide al menos una línea” |
+| Quote a special bouquet | Tapping + twice on the same spot | Edge `docs/residencia/evidence/E-074-special-bouquet-p09.md` “Los 26 recorridos de la app, entre ellos `test-special-flow.mjs`, pasaron.” |
+| Quote a special bouquet | Back from the editor and «Seguir» again | Vitest `product/app/src/quote/scratch.test.ts` “al volver del editor, la lista muestra lo que tiene el borrador y sin cambios lo reabre igual”<br>Vitest `product/app/src/quote/scratch.test.ts` “con otras flores actualiza la receta del mismo borrador: un precio escrito se queda, uno ligado sigue la regla” |
+| Quote a special bouquet | A flower in two lines of the editor | Vitest `product/app/src/quote/scratch.test.ts` “una flor que el editor tiene en dos líneas sale con su suma, y agregar otra flor no la cambia”<br>Vitest `product/app/src/quote/scratch.test.ts` “con dos líneas de rosa, + suma una rosa y no cuatro, y la rosa queda en una línea” |
+| Quote a special bouquet | Season prices in the draft | Vitest `product/app/src/quote/scratch.test.ts` “el pie de Ramo especial suma lo mismo que el borrador con precios de temporada” |
+| Quote a special bouquet | An amount that cannot count | sin cobertura |
+| A quote never points at an erased client | Erasing a client with quotes | sin cobertura |
+| A quote never points at an erased client | A quote for an erased client reaches the server | sin cobertura |
+
+### [production-architecture-decision](../../openspec/specs/production-architecture-decision/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Owner-approved versioned architecture decision | The owner approves the ADR | sin cobertura |
+| Owner-approved versioned architecture decision | Product work is proposed before approval | sin cobertura |
+| Owner-approved versioned architecture decision | The owner does not approve | sin cobertura |
+| Per-component cost, limits, license, exit and rollback | A hard free limit is reached | sin cobertura |
+| Per-component cost, limits, license, exit and rollback | A component requires a payment method | sin cobertura |
+| Per-component cost, limits, license, exit and rollback | A verified fact changes | sin cobertura |
+| Zero-cost baseline with a scaling path | The business owner declines the Apple account | sin cobertura |
+| Zero-cost baseline with a scaling path | Usage crosses a scaling trigger | sin cobertura |
+| Evidence-based approval through timeboxed spikes | A spike passes | sin cobertura |
+| Evidence-based approval through timeboxed spikes | A spike exceeds its timebox | sin cobertura |
+| Evidence-based approval through timeboxed spikes | A surface cannot be tested | sin cobertura |
+| Isolated, fictitious and secret-free spikes | A secret reaches a versioned file | sin cobertura |
+| Isolated, fictitious and secret-free spikes | A provider asks for a card or a paid plan | sin cobertura |
+| Isolated, fictitious and secret-free spikes | Real MACA data is proposed for a spike | sin cobertura |
+| Synchronization verified by a convergence simulator | An invariant fails | sin cobertura |
+| Synchronization verified by a convergence simulator | A response is lost after the server applied an operation | sin cobertura |
+| Synchronization verified by a convergence simulator | Consecutive offline edits of the same quote | sin cobertura |
+| Device-bound identity with negative cases | A self-registered account tries to link a device | sin cobertura |
+| Device-bound identity with negative cases | A device expires after 30 days without use | sin cobertura |
+| Device-bound identity with negative cases | A device is revoked | sin cobertura |
+| Evidence profiles declared before activation | A product change declares its product surfaces | sin cobertura |
+| Evidence profiles declared before activation | A product change omits a product surface | sin cobertura |
+| Evidence profiles declared before activation | A change lacks the product-surface review | sin cobertura |
+| Evidence profiles declared before activation | A change omits the documentation surface | sin cobertura |
+| Evidence profiles declared before activation | A design-only change | sin cobertura |
+| Evidence profiles declared before activation | The constructor fixes the active profile set | sin cobertura |
+| Evidence profiles declared before activation | A profile becomes eligible for global activation | sin cobertura |
+| Evidence profiles declared before activation | A product change is proposed before the migration closes | sin cobertura |
+| Evidence profiles declared before activation | A product change starts before activation | sin cobertura |
+| Real-data gate by data type | Personal data before the retention confirmation | sin cobertura |
+| Real-data gate by data type | Business data before the restore rehearsal | sin cobertura |
+
+### [release-pipeline](../../openspec/specs/release-pipeline/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Current repository README | A developer opens the repository | sin cobertura |
+| Continuous delivery to QA | The published Worker or page fails its probe | sin cobertura |
+| Continuous delivery to QA | QA secrets are missing | sin cobertura |
+| Signed private Android releases | A matching tag builds successfully | sin cobertura |
+| Signed private Android releases | Signing settings are missing | sin cobertura |
+
+### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Versioned residency guides | Owner needs the current project direction | sin cobertura |
+| Versioned residency guides | A historical guide contradicts current scope | sin cobertura |
+| Per-change document review artifact | A guide changed because of the implementation | sin cobertura |
+| Per-change document review artifact | A guide was reviewed and remains correct | sin cobertura |
+| Per-change document review artifact | A guide is not applicable to a bounded change | sin cobertura |
+| Document review blocks archive readiness | Review artifact is missing | sin cobertura |
+| Document review blocks archive readiness | Review entry is incomplete or invalid | sin cobertura |
+| Document review blocks archive readiness | Review contract is complete | sin cobertura |
+| Private source boundary | Historical source contains private operating data | sin cobertura |
+| Private source boundary | Private material is stored inside the working tree | sin cobertura |
+| Private source boundary | The private folder becomes trackable | sin cobertura |
+| Private source boundary | A versioned historical file contains private operating data | sin cobertura |
+| Private source boundary | The repository is about to become public or shared with third parties | sin cobertura |
+
+### [residency-source-of-truth](../../openspec/specs/residency-source-of-truth/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Findable sanitised residence context | A contributor needs to understand the current scope | sin cobertura |
+| Findable sanitised residence context | A historical statement conflicts with a current decision | sin cobertura |
+| Findable sanitised residence context | A contributor needs the user perspective | sin cobertura |
+| Single official-hours accounting | A reviewer totals the official plan | sin cobertura |
+| Single official-hours accounting | Actual work differs from the official estimate | sin cobertura |
+| Evidence before closure | A completed change is prepared for archive | sin cobertura |
+| Evidence before closure | A proposed evidence item contains private operating data | sin cobertura |
+| Project reflects useful active work without hour duplication | A reviewer opens the Project after reconciliation | sin cobertura |
+| Project reflects useful active work without hour duplication | An obsolete or duplicate issue is found | sin cobertura |
+| Every entry of the project folder has an owner | A contributor checks the main checkout after a cleanup | sin cobertura |
+| Every entry of the project folder has an owner | A worktree holds work that is not on origin | sin cobertura |
+| Context map and contradiction register | Two sources contradict each other | sin cobertura |
+| Context map and contradiction register | A change adds a source that agents load | sin cobertura |
+| Truthful instructions and one entry point | A new session starts work | sin cobertura |
+| Truthful instructions and one entry point | The instructions describe a skill | sin cobertura |
+| Delegated decisions stay reviewable | A decision needs Ignacio while he is away | sin cobertura |
+| Delegated decisions stay reviewable | Ignacio reverses a delegated choice | sin cobertura |
+
+### [residency-thesis](../../openspec/specs/residency-thesis/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Thesis structure follows the official final report format | A reviewer checks rubric coverage | sin cobertura |
+| Thesis structure follows the official final report format | Chapter I is checked against its rubric items | sin cobertura |
+| Chapters advance one approved SDD cycle at a time | A chapter is ready to archive | sin cobertura |
+| Chapters advance one approved SDD cycle at a time | The owner requests changes | sin cobertura |
+| Only verified sources are cited | A statistic appears in the text | sin cobertura |
+| Only verified sources are cited | A reference was verified only by its bibliographic record | sin cobertura |
+| Only verified sources are cited | A reference is unused | sin cobertura |
+| Thesis text protects MACA's private data | A chapter mentions the business owners | sin cobertura |
+| Thesis text protects MACA's private data | A chapter cites MACA's own material | sin cobertura |
+| Thesis text protects MACA's private data | A reviewer looks for names outside the acknowledgements | sin cobertura |
+| Problems, objectives and hypotheses trace to project evidence | A problem is listed | sin cobertura |
+| Problems, objectives and hypotheses trace to project evidence | A hypothesis is evaluated at the end of the project | sin cobertura |
+| Problems, objectives and hypotheses trace to project evidence | The measurement was cancelled before the comparison | sin cobertura |
+| Problems, objectives and hypotheses trace to project evidence | An objective is checked for completion | sin cobertura |
+| Chapter II describes the company, its process and the resident's position | A reviewer checks chapter II against its rubric item | sin cobertura |
+| Chapter II describes the company, its process and the resident's position | The company has not confirmed a fact | sin cobertura |
+| The registered title is not stated as confirmed without the internal advisor | A reader looks for the title status | sin cobertura |
+| The registered title is not stated as confirmed without the internal advisor | The advisor reads chapter I | sin cobertura |
+| Chapter III presents the theoretical foundations and every tool with its source | A reviewer checks a tool in chapter III | sin cobertura |
+| The theoretical framework neither reproduces company data nor claims legal compliance | A reader looks for the company's factors or a compliance claim | sin cobertura |
+| Chapter IV describes the method, the procedure and the validation with project evidence | A reviewer checks how a change was carried out | sin cobertura |
+| The methodology separates what was done from what is scheduled | A reader looks for the results of the session with the florists | sin cobertura |
+| Chapter V describes system development with traceable evidence | A reader checks how an implementation was validated | sin cobertura |
+| Chapter V describes system development with traceable evidence | An approved design or unmerged implementation is described | sin cobertura |
+| Chapter V preserves privacy and discloses missing figures | A reader opens the chapter before layout is complete | sin cobertura |
+| Chapter V preserves privacy and discloses missing figures | A figure is prepared for publication | sin cobertura |
+| The thesis includes its general introduction, competencies, and glossary | A reader opens the thesis index | sin cobertura |
+| The thesis can be exported with a neutral cover | An author exports chapters I through V without cover data | sin cobertura |
+| The thesis summary states what was built and what is still to be measured | A reader looks for the measured impact in the summary | sin cobertura |
+| The conclusions answer each specific objective with its evidence | A reviewer traces a conclusion to its objective | sin cobertura |
+| Chapter IV separates completed activities from programmed activities | A reader looks for the session with MACA in chapter IV | sin cobertura |
+| The hypothesis measures the active quoting time in every chapter | A reviewer compares the measurement in chapters I and IV | sin cobertura |
+| The hypothesis measures the active quoting time in every chapter | A reviewer checks the sample size in chapter I | sin cobertura |
+| The hypothesis measures the active quoting time in every chapter | A reviewer checks whether the measurement is still announced | sin cobertura |
+| The hypothesis measures the active quoting time in every chapter | A reader looks for how long the shop takes to answer | sin cobertura |
+| The development chapter describes the system at a single stated cut | A reviewer checks a block that was integrated after the previous cut | sin cobertura |
+| The development chapter describes the system at a single stated cut | A reviewer compares the status of a check in chapters V and VI | sin cobertura |
+| The development chapter describes the system at a single stated cut | A redesign replaced a screen described in chapter V | sin cobertura |
+| The development chapter describes the system at a single stated cut | A reviewer compares the cut across the thesis | sin cobertura |
+| The results chapter separates verified results from pending measurements | A reviewer looks for the median quoting time | sin cobertura |
+| The results chapter separates verified results from pending measurements | A reviewer looks for the usability result | sin cobertura |
+| The results chapter separates verified results from pending measurements | The author prepares the final delivery | sin cobertura |
+| The export follows the ITESZ example layout | An author exports with the private cover file | sin cobertura |
+| The export follows the ITESZ example layout | A reviewer checks the structure against Anexo XXVIII | sin cobertura |
+| The export follows the ITESZ example layout | An annex holds a table | sin cobertura |
+| The printed thesis reads without unexplained repository jargon | A reviewer reads the methodology chapter | sin cobertura |
+| The printed thesis reads without unexplained repository jargon | A reference names a repository file | sin cobertura |
+| The conclusions close the general objective and the hypothesis | A reviewer reads the general conclusion before the second round | sin cobertura |
+| The conclusions close the general objective and the hypothesis | A reviewer checks the status of the timing objective | sin cobertura |
+| The conclusions answer the research questions | A reviewer looks for the answer to a research question | sin cobertura |
+| Tables and figures are introduced before they appear | An author adds a table without mentioning it | sin cobertura |
+| Tables and figures are introduced before they appear | A table has narrow columns | sin cobertura |
+| The thesis keeps apart the sources of the quoting delay | A reviewer checks who said what about the delay | sin cobertura |
+| The thesis keeps apart the sources of the quoting delay | A reader looks for the effect of the system on the burden of quoting | sin cobertura |
+| The acknowledgements thank the florists and the internal advisor | The thesis is exported without the private cover | sin cobertura |
+
+### [technical-discovery-architecture](../../openspec/specs/technical-discovery-architecture/spec.md)
+
+| Requisito | Escenario | Evidencia |
+|---|---|---|
+| Technical selection remains evidence-gated | A preferred framework is discussed | sin cobertura |
+| Technical selection remains evidence-gated | The owner approves a technical direction | sin cobertura |
+| Offline universality is tested, not assumed | A local storage library appears to support multiple platforms | sin cobertura |
+| Offline universality is tested, not assumed | Two accounts change the same record while disconnected | sin cobertura |

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 62,
+  "change": "acceptance-coverage-map",
+  "surfaces": ["documentation"],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "OpenSpec local 1.6.0 del checkout principal, ejecutado en i62c con validate --all --strict --no-interactive: 27 aprobados, 0 fallidos. El wrapper de i62c no resolvió su instalación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "El mapa, la guía por módulo y los artefactos del cambio están presentes. Node verificó 736 escenarios de 20 specs, 134 con referencias de evidencia, y 62 criterios por módulo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobación local de 40 enlaces relativos y sus anclas en Markdown añadido o navegación modificada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md enlaza docs/residencia/README.md y este enlaza 12-acceptance-coverage.md.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Revisión local de estados y alcance. El total cuenta citas trazables y marca las filas sin evidencia vinculada. No atribuye corridas nuevas a las citas.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/62",
+      "justification": "gh quedó bloqueado por el proxy y el gate DoR por spawnSync gh EPERM. La tarea indicó seguir los WIP como fuente.",
+      "profileCondition": null
+    },
+    {
+      "id": "acceptance-map-check",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-acceptance-map.test.mjs",
+      "justification": "npm run acceptance:map:check pasó. node --test --test-isolation=none scripts/check-acceptance-map.test.mjs: 11 de 11. El runner con aislamiento falló por spawn EPERM.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/acceptance-coverage-map/proposal.md",
+      "justification": "Cambios en documentación y su validador. Los archivos y el comportamiento del producto quedan fuera del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/acceptance-coverage-map/design.md",
+      "justification": "Revisión local de fuentes, referencias y alcance. Las specs son dueñas del inventario. Las pruebas y los expedientes son dueños de sus resultados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/acceptance-coverage-map/brownfield-baseline.md",
+      "justification": "Registra el enlace obsoleto a E-042 y el estado de retención de #97 posterior al WIP.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "La revisión independiente queda pendiente de otra silla. La tarea prohíbe subagentes.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Descartar solo los cambios de #62 en los documentos, el validador, el CI y el expediente OpenSpec. Conservar los registros de producto.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "El árbol se entrega sin commit y el rollback no se ejecutó."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -3,6 +3,7 @@
 - **Estado:** vigentes desde el 13 de noviembre de 2026 (#36, change `define-product-data-model`).
 - **Base:** [requisitos](02-requirements.md), [historias de usuario](ux/04-historias-de-usuario.md) HU-01 a HU-18, [decisiones](03-decisions.md) y el [modelo de datos](10-data-model.md).
 - **Cómo se usan:** cada change de producto copia a su spec los criterios de su módulo como escenarios WHEN/THEN, y no cierra sin evidencia de cada uno: una prueba automatizada o, si la prueba depende de un dispositivo o de una persona, una prueba manual registrada con fecha, dispositivo y resultado. Un criterio sin evidencia no cuenta como cumplido.
+- **Cobertura:** el [mapa de cobertura](12-acceptance-coverage.md) vincula las pruebas con los criterios de esta guía y los escenarios de las specs activas. `npm run acceptance:map:check` verifica el inventario y sus referencias.
 - **Datos:** las pruebas usan datos ficticios. Los cinco casos de validación (D-030) usan material privado de MACA, así que corren desde la carpeta privada y solo se versiona su resultado, sin montos: "coincide" o "no coincide" por caso.
 
 ## Catálogo y recetas (#40, #41, #42, #43)
