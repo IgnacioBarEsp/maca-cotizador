@@ -120,7 +120,7 @@ async function limit(env: Env, key: string): Promise<void> {
   try {
     if (env.RATE_LIMITER) ({ success } = await env.RATE_LIMITER.limit({ key }));
   } catch {
-    // Preserve the fallback only for local runs and tests with diagnostics enabled.
+    // Production fails closed (429 below); only DIAGNOSTICS=1 in local runs and tests lets a missing or failing limiter pass.
   }
   if (!success) throw new HttpError('rate_limited', { message: 'Demasiadas solicitudes; se reintenta en un minuto.' });
 }

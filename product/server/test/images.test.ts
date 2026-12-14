@@ -58,7 +58,7 @@ describe('fotos del catálogo (D-044, ADR-001 §5.1)', () => {
 
   it.each([
     { type: 'image/jpeg', signature: [0xff, 0xd8, 0xff] },
-    { type: 'image/png', signature: [0x89, 0x50, 0x4e, 0x47] },
+    { type: 'image/png', signature: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
     { type: 'image/webp', signature: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50] },
   ])('comprueba la firma de $type', async ({ type, signature }) => {
     const a = await linkDevice();
