@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
 import { serveRouteFixture } from './web-route-fixture.mjs';
 
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
@@ -64,7 +65,9 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
   const server = await serveRouteFixture(join(folder, 'web'));
   const browser = await chromium.launch({ executablePath: edge, headless: true });
   t.after(async () => { await browser.close(); server.close(); });
-  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  await scaleEveryText(context);
+  const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const origin = 'http://127.0.0.1:' + server.address().port;
   const api = fictitiousServer();
@@ -135,8 +138,24 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     assert.doesNotMatch(await text(), /Alma|Ficticia|vuelve a guardar/);
     await page.getByText('Ficha. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.').scrollIntoViewIfNeeded();
     await capture('aviso-anonymized');
+    // P-10 at its hardest size: 320 × 640 with text at 200 %, no word split across lines.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await setTextSize(page, 200);
+    const notice = 'Ficha. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.';
+    await page.getByText(notice).scrollIntoViewIfNeeded();
+    assert.deepEqual((await brokenWords(page)).filter((word) => notice.includes(word.split(' ')[0])), []);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
+    await capture('aviso-anonymized-320-200');
+    await setTextSize(page, 100);
+    await page.setViewportSize({ width: 360, height: 800 });
+    // P-07: «Quitar aviso» leaves «Deshacer» while the screen is open; the notice goes when she leaves it.
     await button('Quitar aviso').click();
+    await page.getByText(/^Quitaste el aviso/).waitFor();
+    assert.equal((await stored(page)).failed, 1, 'nada se borra mientras la pantalla sigue abierta');
+    await button('Regresar a Ajustes').click();
+    await openAccount();
     await page.getByText('Cambios que no se pudieron guardar').waitFor({ state: 'detached' });
+    assert.equal((await stored(page)).failed, 0);
   });
 
   await t.test('al desconectar el teléfono no queda nada de la cuenta, tampoco tras recargar', async () => {
@@ -157,6 +176,9 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
   await t.test('«Olvidé mi clave» avisa, «Cancelar» no borra y al confirmar se va la base', async () => {
     api.state.anonymized = false;
     await link();
+    // The pull after linking runs on its own: wait for the client, as after the first link.
+    await tab('Clientes');
+    await page.getByText('Alma Ficticia').first().waitFor();
     assert.ok((await stored(page)).meta.includes('credential'));
     await page.reload();
     await button('Olvidé mi clave').click();

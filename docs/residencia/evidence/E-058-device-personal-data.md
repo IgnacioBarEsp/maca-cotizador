@@ -29,3 +29,16 @@ El único cambio visible es el texto de un aviso en «Tu cuenta y este teléfono
 | Alcance de los patrones | Mismo aviso de texto; ningún patrón nuevo. |
 | Símbolos | Ninguno nuevo. |
 | Familia | Sans, como los demás avisos. La introducción de la sección dice «Se quedó lo que ya estaba guardado.»; #256 la cambia. |
+
+## Cierre en la PC
+
+13 de diciembre de 2026, orquestador, datos ficticios. Rama `sdd/issue-222-device-retention` con `main` (#262 y #281).
+
+- Fusión con `main`: un choque en `deviceNotices.ts`. Se conservaron los avisos de pagos de #262 y el de plazo vencido de #222, que va antes del aviso general de pagos. tsc y Vitest de la app pasan: 978 de 978.
+- Edge, `test-device-retention.mjs` completo. El recorrido, escrito sin navegador, tenía tres pasos viejos que se corrigieron:
+  - «Quitar aviso» deja «Deshacer» mientras la pantalla sigue abierta (P-07), y el aviso se va al salir.
+  - Después de volver a vincular, el recorrido espera la descarga antes de contar los registros.
+  - Se agregó el aviso P-10 a 320 × 640 con texto al 200 %, sin palabras partidas ni desborde.
+- Reversa: una base limpiada por #222, con un cambio rechazado por plazo vencido, la abre el almacén de `main`. No muestra ningún dato personal, conserva el cursor y guarda un cambio nuevo, y #222 la vuelve a abrir. Este cambio no sube la versión de la base.
+- Pendiente fuera de este cambio: TalkBack y la prueba en Android en el S21 (#254); la confirmación de plazos de MACA antes de cargar datos reales (#92).
+

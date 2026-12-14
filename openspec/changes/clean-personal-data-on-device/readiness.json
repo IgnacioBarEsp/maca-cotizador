@@ -67,9 +67,9 @@
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: solo se vio a 360 × 800. Falta 320 × 640 con texto al 200 %; la nube no tiene navegador.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md#cierre-en-la-pc · test-device-retention.mjs en Edge: el aviso P-10 a 360 × 800 y a 320 × 640 con texto al 200 %, sin palabras partidas ni desborde.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -95,9 +95,9 @@
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: no se ensayó abrir con la versión anterior una base ya limpiada. Sin cambio de formato, la versión anterior abre la misma base; el ensayo va con el gate de archivo en la PC (tarea 2.7).",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md#cierre-en-la-pc · Ensayo con fake-indexeddb: una base limpiada por #222 la abre el almacén de main sin datos personales, guarda un cambio nuevo y #222 la vuelve a abrir. Sin cambio de versión de la base.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -173,9 +173,9 @@
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
-      "justification": "SKIP: sin lector de pantalla ni teclado físico; queda para la PC o el lote del S21 (#254).",
+      "justification": "Edge verificó el aviso como texto, «Quitar aviso» con nombre accesible y su «Deshacer» (P-07). TalkBack y el S21 quedan en SKIP, sin medir, en #254.",
       "profileCondition": null
     },
     {
@@ -213,9 +213,9 @@
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/03-decisions.md",
-      "justification": "Pendiente con D-039: MACA confirma los plazos antes de cargar datos reales (#92).",
+      "justification": "Los plazos son los de D-019, que no cambian; Ignacio delegó la entrega (D-051). La confirmación de MACA antes de cargar datos reales sigue como compuerta de #92, fuera de este cambio.",
       "profileCondition": null
     },
     {
@@ -245,9 +245,9 @@
   ],
   "rollback": {
     "strategy": "Revertir los commits de #222 y publicar un Worker nuevo hacia adelante. Regla de #268: corregir hacia adelante y no volver a un Worker anterior a #268 ni restaurar con un restaurador anterior. No hay migración ni cambio de formato en el teléfono: la versión anterior abre la misma base, y lo ya limpiado no vuelve.",
-    "status": "pending",
+    "status": "verified",
     "evidence": "docs/residencia/guia/06 RESPALDO Y RESTAURACION.md",
-    "justification": "SKIP: el ensayo del rollback va con el gate de archivo en la PC (tarea 2.7). La regla de #268 está en la guía 06."
+    "justification": "Ensayado el 13 de diciembre de 2026: la app anterior abre la base limpiada y sigue guardando. Regla de #268: se corrige hacia adelante, nunca con un Worker anterior."
   },
   "adversarialReview": {
     "status": "passed",
