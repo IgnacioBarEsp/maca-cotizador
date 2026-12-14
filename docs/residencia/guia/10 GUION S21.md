@@ -110,7 +110,7 @@ Antes: copia al teléfono un `.xlsx` hecho en Excel **solo con datos ficticios**
 | # | Paso | Qué tocar | Debe verse | Resultado |
 |---|---|---|---|---|
 | 7.1 | Abrir el selector | Catálogo › menú › «Cargar desde Excel» | Se abre el selector de archivos del teléfono | PASS / FAIL / SKIP |
-| 7.2 | **Cancelar el selector** (#138) | Tocar atrás o «Cancelar» en el selector | Vuelve a «Cargar desde Excel» **sin error**, sin pantalla roja, con «Elegir archivo CSV» y «Pegar celdas». Tocar «Cargar desde Excel» otra vez vuelve a abrir el selector | PASS / FAIL / SKIP |
+| 7.2 | **Cancelar el selector** (#138) | Tocar atrás o «Cancelar» en el selector | Vuelve a «Cargar desde Excel» **sin error**, sin pantalla roja, con «Elegir archivo» y «Pegar celdas». Tocar «Cargar desde Excel» otra vez vuelve a abrir el selector | PASS / FAIL / SKIP |
 | 7.3 | Elegir el `.xlsx` real | Elegir el archivo desde Descargas o Documentos | Una sola pantalla con el plan: cuántas flores, insumos y ramos entran y las filas por corregir | PASS / FAIL / SKIP |
 | 7.4 | Columnas leídas (P-23) | Leer el resumen de columnas | Dice qué columnas usó y cuáles no, en dos grupos cortos | PASS / FAIL / SKIP |
 | 7.5 | Cargar | Botón del pie «Cargar …» | Lo cargado sale marcado «Nuevo» en el catálogo | PASS / FAIL / SKIP |

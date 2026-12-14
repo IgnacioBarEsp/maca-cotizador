@@ -463,13 +463,14 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
         {reading && <Body muted>Leyendo el archivo…</Body>}
         {fileError !== '' && <Notice tone="error">{fileError}</Notice>}
 
-        {review === null && !pasting && (
+        {review === null && !pasting && <>
           <ActionRows>
-            <ActionRow label="Elegir archivo CSV" icon="file" onPress={() => void choose(false)} />
+            <ActionRow label="Elegir archivo" icon="file" onPress={() => void choose(false)} />
             {web && <ActionRow label="Elegir archivo del catálogo completo" icon="file" tone="blue" onPress={() => void choose(true)} />}
             <ActionRow label="Pegar celdas" tone="blue" onPress={() => { clear(); setPasting(true); }} />
           </ActionRows>
-        )}
+          <Body muted>Excel (.xlsx) o CSV</Body>
+        </>}
 
         {pasting && <>
           <View style={styles.sourceRow}>

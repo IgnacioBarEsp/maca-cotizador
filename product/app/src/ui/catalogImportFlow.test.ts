@@ -143,7 +143,10 @@ describe('cargar desde Excel', () => {
 
     const api = { phase: 'lista', catalog: { materials: [], models: [] }, message: '', setMessage() {}, change: vi.fn() } as unknown as SessionApi;
     const markup = renderToStaticMarkup(createElement(ImportScreen, { api, start: { kind: 'empty' }, onDone() {} }));
-    expect(markup).toContain('Elegir archivo CSV');
+    // The button no longer says «CSV» because it also opens .xlsx; the line under the rows says which files it takes.
+    expect(markup).toContain('>Elegir archivo<');
+    expect(markup).toContain('Excel (.xlsx) o CSV');
+    expect(markup).not.toContain('Elegir archivo CSV');
     expect(markup).toContain('Pegar celdas');
     expect(markup).not.toContain('Cargar 0');
   });
