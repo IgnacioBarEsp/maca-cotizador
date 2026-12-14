@@ -119,7 +119,8 @@ describe('alta y baja de cuentas con rol (CX-65F)', () => {
     const [{ decided_at, ...profile }] = account();
     assert.deepEqual(profile, { name: 'Florista ficticia', email: 'florista@example.test', role: 'admin', status: 'activa' });
     assert.equal(new Date(decided_at).toISOString(), decided_at);
-    assert.ok(Date.parse(decided_at) >= before && Date.parse(decided_at) <= Date.now());
+    // El reloj de SQLite redondea al segundo: se acepta 2 s de margen.
+    assert.ok(Date.parse(decided_at) >= before - 2000 && Date.parse(decided_at) <= Date.now() + 2000);
   });
 
   it('protege a la última administradora y permite quitarla con confirmación explícita', async () => {
