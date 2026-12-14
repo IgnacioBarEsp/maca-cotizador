@@ -168,10 +168,10 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
     return notice && <UndoLine key={key} text={notice.text} spoken={notice.spoken} controlRef={control(key)} onUndo={() => { undo(key); focus(key); }} />;
   };
 
-  const link = async (keepUnsent = false, discardLocal = false) => {
+  const link = async (keepUnsent = false, discardLocal = false, carryLocal = false) => {
     setAsker({ kind: 'form' });
     api.clearAccountNote();
-    const ok = await api.link(email, password, { keepUnsent, discardLocal });
+    const ok = await api.link(email, password, { keepUnsent, discardLocal, carryLocal });
     if (ok) {
       setPassword('');
       setSwitching(false);
@@ -305,11 +305,15 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
               opens below the button that asked, so the choice nearest the thumb keeps her work (Gemini M-3), from «Entrar»
               or from «Crear cuenta» when the account is already active (revisión de código). */}
           {api.localPrompt !== null && (
-            <ConfirmWindow open anchor={() => enterButton.current ?? signUpButton.current} side="below" disabled={api.busy}
-              label={LOCAL_COPY.label(api.localPrompt.unsent)} note={LOCAL_COPY.note(api.localPrompt.unsent)}
+            <ConfirmWindow open anchor={() => enterButton.current ?? signUpButton.current} side="below" nearFirst disabled={api.busy}
+              label={api.localPrompt.canCarry ? LOCAL_COPY.carryLabel(api.localPrompt.unsent) : LOCAL_COPY.label(api.localPrompt.unsent)}
+              note={api.localPrompt.canCarry ? LOCAL_COPY.carryNote(api.localPrompt.carried, api.localPrompt.left) : LOCAL_COPY.note(api.localPrompt.unsent)}
               raised={<Button variant="outline" label={mode === 'crear' ? 'Crear cuenta y pedir acceso' : 'Entrar con mi cuenta'} onPress={() => undefined} disabled />}
               choices={[
+                // P-43 ronda 2 (Gemini M-3, P-40 M-3): the choice nearest the thumb changes nothing; the two that cannot be
+                // undone come after it, taking it first and erasing last.
                 { label: LOCAL_COPY.stay, onPress: () => { api.setMessage(''); } },
+                ...(api.localPrompt.canCarry ? [{ label: LOCAL_COPY.carry, onPress: () => void link(false, false, true) }] : []),
                 { label: LOCAL_COPY.erase, danger: true, onPress: () => void link(false, true) },
               ]}
               onClose={() => api.clearLocalPrompt()} />
