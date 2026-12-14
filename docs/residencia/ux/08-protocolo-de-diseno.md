@@ -20,14 +20,18 @@ Si la variante de la casa es la mejor, se elige esa. Si la mejor rompe una de la
 app la regla se reescribe (`[Global]`). Si una prueba de forma de `designContract.test.ts` fijaba la costumbre, se
 sustituye en el mismo change (paso 6). Dos cosas no compiten: **los mínimos y las cuatro preguntas se corrigen siempre
 antes de elegir.** Margen, objetivo táctil, contraste y texto al 200 % son accesibilidad; una variante que falla uno se
-corrige y se captura otra vez antes de compararla. **Ninguna excepción quita la reversión de un borrado o de un pago ni
-la confirmación de lo irreversible** (regla 9). Nada más de este archivo, del arnés o de las capturas de ejemplo detiene el trabajo: todo se puede
-auditar y mejorar.
+corrige y se captura otra vez antes de compararla. Una justificación solo responde a la pregunta de alcance (un patrón
+fuera de su sitio): nunca vale para dejar un hueco muerto, una acción lejos del dato, un símbolo ambiguo ni una pieza
+ajena a la familia. **Ninguna excepción quita la reversión de un borrado o de un pago ni la confirmación de lo
+irreversible** (regla 9). Deuda declarada: «Borrar de este teléfono y entrar» (P-43) no tiene Deshacer cuando no hay
+copia; la mitiga su confirmación en la ventana de la casa, que nombra lo que se borra. Fuera de estos vetos (mínimos,
+cuatro preguntas, reversión y confirmación, Blocker o Major abiertos), nada de este archivo, del arnés o de las capturas
+de ejemplo detiene el trabajo: todo se puede auditar y mejorar.
 
 ## 1. Roles, tokens y mínimos
 
 Los valores viven en `product/app/src/ui/theme.ts`. Un prototipo usa esos tokens por su **rol**, no por su color. Puede
-proponer un rol nuevo junto con su variante, con su valor en cada tema (§9) y sus pares medidos; si se elige, entra a
+proponer un rol nuevo junto con su variante, con su valor en cada tema implementado (§9) y sus pares medidos; si se elige, entra a
 `theme.ts` en el mismo change.
 
 | Rol | Token (Día) | Uso |
@@ -64,7 +68,7 @@ La escala es de partida: un papel nuevo se propone igual que un rol de color.
 - **Margen:** 20 en el contenido.
 - **Objetivo táctil:** 48.
 - **Contraste por par.** Cada par de primer plano y fondo se valida sobre su fondo real (superficie, papel, selección,
-  foto) en cada tema: texto ≥4.5:1; indicador, borde de control o ícono que lleva un estado ≥3:1. Medidos en Día:
+  foto) en cada tema implementado (hoy, Día): texto ≥4.5:1; indicador, borde de control o ícono que lleva un estado ≥3:1. Medidos en Día:
   `gold` sobre crema 2.15:1, nunca solo; `fieldLine` sobre crema 3.14:1; sobre `priceSelected`, `ink` 7.35:1, `muted`
   4.52:1 y `blue` 4.34:1 (no pasa: ahí se usa `ink`). El dorado sobre la selección solo refuerza.
 - **Texto al 200 % efectivo** (escala del sistema o del navegador): nada se corta. La barra inferior y el riel también se
@@ -121,8 +125,8 @@ fila de la galería dice alcance, motivo y evidencia. Parecerse a otra pantalla 
 ## 4. Cómo se diseña
 
 **Proceso proporcional.** Un **ajuste** cambia un valor, un texto o una alineación, sin tocar flujo, alcance ni riesgo:
-lleva revisión breve, con captura de antes y después a 360 × 800 (y al 200 % si toca texto), las cuatro preguntas en una
-línea y los mínimos medidos. Un cambio **estructural** (dónde vive un dato o una acción, un flujo, un patrón fuera de su
+lleva revisión breve, con captura de antes y después a 360 × 800 (y al 200 % si toca texto), las cuatro preguntas, cada una
+en su fila de la «Revisión visual» (el gate lo exige), y los mínimos medidos. Un cambio **estructural** (dónde vive un dato o una acción, un flujo, un patrón fuera de su
 alcance, un estado nuevo, un rol nuevo) sigue los pasos 0 a 6. Ante la duda, es estructural.
 
 0. **Antes de dibujar:** ¿se arregla con un dato o un nombre? Después, el modelo mental de las floristas en 3 líneas, con su fuente.
@@ -134,18 +138,19 @@ alcance, un estado nuevo, un rol nuevo) sigue los pasos 0 a 6. Ante la duda, es 
    - ¿Algún símbolo significa dos cosas?
    - ¿Se siente de la misma familia que Clientes y Precios y descuentos?
    Lo que falle en las cuatro preguntas, y cualquier mínimo de §1, se corrige siempre y se captura de nuevo antes de
-   elegir. Romper una regla o un patrón no es una falla si se justificó: compite como excepción.
+   elegir. Una justificación solo pasa la pregunta de alcance; las otras tres no admiten excepción.
 3. **Se elige y queda a la vista.** Por defecto elige el agente, por delegación: la recomendada, después de las cuatro
    preguntas y, si el cambio es estructural, de una **crítica independiente** (otra IA o un experto, en contexto limpio, sin la recomendación del
    agente); un ajuste lleva la revisión breve de arriba. Sus hallazgos quedan registrados con su clase (Blocker, Major, Minor, Question) y lo que se hizo con cada uno.
    Toda elección entra en la [galería](11-galeria.md) con su número fijo (P-NN), sus variantes, las críticas y el porqué;
    la fila nombra **exactamente** la variante elegida (letra y ronda, como «A′» o «B-R2») y enlaza su evidencia. El gate
-   de archivo (`residency:state:check`) solo comprueba que la «Revisión visual» responda las cuatro preguntas, diga
-   quién eligió y, en las delegadas, cite un P-NN con fila en la galería; la ronda, la evidencia y la crítica las
-   verifica la revisión adversarial. Ignacio la cambia cuando quiera («P-05: la C»); si ya eligió, manda su elección.
+   de archivo (`residency:state:check`) solo comprueba que la «Revisión visual» tenga una fila por pregunta con celdas no
+   vacías (acepta «—»), diga quién eligió y, en las delegadas, cite un P-NN con fila en la galería; la calidad de las
+   respuestas, la ronda, la evidencia y la crítica las juzga el revisor. Ignacio la cambia cuando quiera («P-05: la C»); si ya eligió, manda su elección.
 4. **Ronda 2, pulido.** Lo que pidió la crítica y lo que falló, con cambios que se notan, hasta resolver los Blocker y
-   Major. **No se programa con un Blocker o un Major abierto:** si el pulido no los cierra, se vuelve a la ronda 1 o se
-   elige la variante más simple que no los tenga, y la otra queda de respaldo en la galería.
+   Major; los Minor se registran. **No se programa con un Blocker o un Major abierto:** si el pulido no los cierra, se vuelve a la ronda 1 o se
+   elige la variante más simple, que también pasa su crítica y cierra los Blocker y Major que le apliquen; la otra
+   queda de respaldo en la galería.
 5. **Cada corrección lleva etiqueta.** `[Local]` se anota en el archivo de esa pantalla. `[Global]` reemplaza a una de las diez reglas. Ante la duda, es local.
 6. **Se programa solo lo elegido.** La revisión adversarial lleva sus dos mitades; la de diseño usa las cuatro
    preguntas y los mínimos. La evidencia de un change `ui` lleva una fila «Revisión visual» con las cuatro preguntas
@@ -194,8 +199,8 @@ visible.
 
 Se declaran dos temas: **Día** (los valores de §1) y **Oscuro**. Cada rol tiene un valor semántico por tema, y cada par
 se verifica sobre los fondos reales de ese tema. Oscuro aún no tiene valores en `theme.ts`: el change que lo programe
-define cada rol y adjunta la medición de sus pares (pregunta abierta de la auditoría v2). Un
-cambio en Día no obliga a definir Oscuro.
+define cada rol y adjunta la medición de sus pares (pregunta abierta de la auditoría v2). Solo
+se miden los temas implementados: un cambio en Día no obliga a definir Oscuro.
 
 ## Pantallas de referencia
 
