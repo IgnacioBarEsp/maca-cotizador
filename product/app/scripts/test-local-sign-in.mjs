@@ -107,9 +107,15 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
     await button('Seguir sin cuenta').waitFor();
     await page.waitForTimeout(600);
     await capture('p40-real-ventana-360-200');
-    // Known limit (P-40 ronda 2): on the web the house window does not learn the 200 % scale, so it can run past the
-    // bottom; the capture keeps the evidence and the window still names what goes.
+    // #381: on the web the house window learns the 200 % scale from 1 rem; it fits inside the screen or scrolls, so no
+    // answer is cut at the bottom.
     await page.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').first().waitFor();
+    const dialog = await page.getByRole('dialog').filter({ visible: true }).last().boundingBox();
+    assert.ok(dialog.y >= 0 && dialog.y + dialog.height <= 800, `la ventana cabe en la pantalla (${dialog.y} + ${dialog.height})`);
+    const last = button('Borrar de este teléfono y entrar');
+    await last.scrollIntoViewIfNeeded();
+    const lastBox = await last.boundingBox();
+    assert.ok(lastBox.y + lastBox.height <= 800, 'la opción que borra se alcanza dentro de la pantalla');
     await page.keyboard.press('Escape');
     await setTextSize(page, 100);
     await button('Entrar con mi cuenta').click();

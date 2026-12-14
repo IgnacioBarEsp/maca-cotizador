@@ -19,6 +19,7 @@ import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { fieldLineLook } from './fieldLine';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
+export { SIDE_NAV_FROM, sideNavWidth } from './wide';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
@@ -1056,6 +1057,8 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
 }) {
   const reduced = useReducedMotion();
   const screen = useWindowDimensions();
+  // #381: on the web `fontScale` is always 1; the browser's text size is read from 1 rem, as every screen does.
+  const textScale = useTextScale();
   const box = useRef<View>(null);
   // The screen may pass a new function on each render; the window measures only when it opens or the phone turns.
   const anchorOf = useRef(anchor);
@@ -1103,11 +1106,13 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
 
   const width = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
   // Large text makes each answer taller; the window is placed with that height so it does not cover its control.
-  const scale = Math.max(1, screen.fontScale);
+  const scale = Math.max(1, textScale);
   // P-40: a note adds its lines (about 8 px a letter at 15 px) so the window still fits on its side.
   const noteHeight = note === undefined ? 0
     : Math.ceil((note.length * 8 * scale) / (width - 2 * space.lg)) * type.body.lineHeight * scale + space.sm + space.xs;
-  const height = choices.length * TARGET * Math.max(1, screen.fontScale) + 2 * space.xs + noteHeight;
+  // #381: the window is never taller than the screen; what does not fit scrolls inside it, so no answer is cut.
+  const room = screen.height - 2 * space.lg;
+  const height = Math.min(room, choices.length * TARGET * scale + 2 * space.xs + noteHeight);
   let at: ViewStyle | null = null;
   if (place !== null) {
     const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
@@ -1115,12 +1120,17 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
     const above = place.y - PHOTO_MENU_GAP - height;
     const fitsBelow = below + height <= screen.height - space.lg;
     const fitsAbove = above >= space.lg;
-    // It opens on its side; if it does not fit there, it opens on the other one.
-    const upwards = side === 'above' ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
+    // It opens on its side; if it does not fit there, it opens on the other one, and if it fits on neither, on the
+    // side with more room, pulled back inside the screen.
+    const roomier = screen.height - below >= place.y ? 'below' : 'above';
+    const upwards = fitsBelow || fitsAbove
+      ? (side === 'above' ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove)
+      : roomier === 'above';
     const originX = place.x + place.width / 2 - left;
+    const top = Math.max(space.lg, Math.min(upwards ? above : below, screen.height - space.lg - height));
     at = upwards
-      ? { left, top: Math.max(space.lg, above), transformOrigin: `${originX}px ${height + PHOTO_MENU_GAP + place.height / 2}px` }
-      : { left, top: Math.max(space.lg, below), transformOrigin: `${originX}px ${-PHOTO_MENU_GAP - place.height / 2}px` };
+      ? { left, top, maxHeight: room, transformOrigin: `${originX}px ${height + PHOTO_MENU_GAP + place.height / 2}px` }
+      : { left, top, maxHeight: room, transformOrigin: `${originX}px ${-PHOTO_MENU_GAP - place.height / 2}px` };
   }
 
   return (
@@ -1138,15 +1148,17 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
             </View>}
             <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label={label}
               style={[styles.photoMenu, { width }, at, windowStyle]}>
-              <View ref={box} tabIndex={-1}>
-                {note !== undefined && <Text style={[type.body, styles.confirmNote]}>{note}</Text>}
-                {choices.map((choice, index) => (
-                  <Tap key={choice.label} wide disabled={disabled} accessibilityLabel={choice.label}
-                    onPress={() => { onClose(); choice.onPress(); }} style={[styles.photoMenuRow, index > 0 && styles.photoMenuDivider]}>
-                    <Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>
-                  </Tap>
-                ))}
-              </View>
+              <ScrollView bounces={false} style={{ maxHeight: room - 2 * space.xs }}>
+                <View ref={box} tabIndex={-1}>
+                  {note !== undefined && <Text style={[type.body, styles.confirmNote]}>{note}</Text>}
+                  {choices.map((choice, index) => (
+                    <Tap key={choice.label} wide disabled={disabled} accessibilityLabel={choice.label}
+                      onPress={() => { onClose(); choice.onPress(); }} style={[styles.photoMenuRow, index > 0 && styles.photoMenuDivider]}>
+                      <Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>
+                    </Tap>
+                  ))}
+                </View>
+              </ScrollView>
             </Animated.View>
           </>
         )}
@@ -1165,6 +1177,24 @@ export function BottomNav<T extends string>({ items, active, onChange }: { items
             <View style={[styles.navMark, selected && styles.navMarkOn]} />
             <Icon name={item.icon} size={23} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
             <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** P-42 (#348): from 1024 px the tabs become a rail in the left margin of the 720 px column; the phone keeps its bar. */
+export function SideNav<T extends string>({ items, active, onChange, width }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void; width: number }) {
+  return (
+    <View style={[styles.sideNav, { width }]} accessibilityRole="tablist" aria-orientation="vertical">
+      {items.map((item) => {
+        const selected = item.id === active;
+        return (
+          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={({ pressed }) => [styles.sideNavItem, pressed && styles.pressedInstant]} {...immediatePress}>
+            <View style={[styles.sideNavMark, selected && styles.navMarkOn]} />
+            <Icon name={item.icon} size={22} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
+            <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} numberOfLines={1} style={[styles.sideNavText, selected && styles.navTextOn]}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -1359,6 +1389,11 @@ export const styles = StyleSheet.create({
   navItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
   navMarkOn: { backgroundColor: color.ink },
+  // P-42: the rail lives in the margin to the left of the column, on the cream, without a box (rule 2).
+  sideNav: { position: 'absolute', top: 0, bottom: 0, right: '100%', paddingTop: space.xxl, paddingRight: space.md, gap: space.xs },
+  sideNavItem: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingRight: space.sm },
+  sideNavMark: { width: 3, height: 24, borderRadius: 3, backgroundColor: 'transparent' },
+  sideNavText: { fontFamily: fontAssets.sansSemibold, fontSize: cappedSize(15, ONE_LINE_MAX_SCALE), color: color.muted, flexShrink: 1 },
   navText: { fontFamily: fontAssets.sansSemibold, fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), color: color.muted },
   navTextOn: { color: color.ink },
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },

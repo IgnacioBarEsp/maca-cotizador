@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import type { ModelRecord } from '../catalog/repository';
@@ -19,7 +19,7 @@ import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { isPendingQuote } from '../quote/history';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
-import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, Title, type NavItem } from '../ui/kit';
+import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, SideNav, sideNavWidth, Title, type NavItem } from '../ui/kit';
 import { failedGroups } from '../ui/deviceNotices';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
@@ -99,6 +99,14 @@ function GateBody({ api }: { api: SessionApi }) {
   }
   if (locked) return lockView;
   return <Loading label="Cargando tu catálogo…" />;
+}
+
+/** P-42 (#348): the same tabs, at the bottom on a phone and as a rail beside the column from 1024 px. */
+function TabNav({ items, active, onChange }: { items: NavItem<Tab>[]; active: Tab; onChange: (id: Tab) => void }) {
+  const rail = sideNavWidth(useWindowDimensions().width, READING_WIDTH);
+  return rail > 0
+    ? <SideNav items={items} active={active} onChange={onChange} width={rail} />
+    : <BottomNav items={items} active={active} onChange={onChange} />;
 }
 
 function Welcome({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
@@ -443,7 +451,7 @@ function Shell({ api }: { api: SessionApi }) {
             }
           }} />
       ) : history ? null : (
-        <BottomNav items={TABS} active={tab} onChange={(next) => {
+        <TabNav items={TABS} active={tab} onChange={(next) => {
           if (!canLeaveCurrentTab(next)) return;
           changeTab(next);
         }} />
