@@ -29,8 +29,7 @@ No hay `clic derecho`, `onContextMenu`, `hover` ni `onHoverIn` en `src` (grep de
 
 ## 2. Qué dicen las guías
 
-Lo verificado en la página queda marcado como **leído**; lo que la herramienta no pudo leer queda como **por confirmar**
-y no se usa como cita textual.
+Lo marcado **leído** se leyó en la página (WebFetch o el navegador integrado). Lo que no se pudo leer queda **por confirmar**.
 
 - **WCAG 2.2, 2.5.1 Pointer Gestures (nivel A), leído.** Todo lo que se haga con un gesto de trayecto (deslizar) o de
   varios puntos debe poder hacerse con un solo toque o clic sin trayecto. Se exceptúan los gestos del sistema y los
@@ -39,11 +38,19 @@ y no se usa como cita textual.
 - **NN/g, deslizar contextual, leído en resultados de búsqueda.** Pocos usuarios descubren estas acciones; conviene
   limitarlo a lo destructivo, no esconder acciones clave y pedir confirmación o dar «Deshacer».
   <https://www.nngroup.com/articles/contextual-swipe/>
-- **Apple HIG, Gestures, por confirmar.** La página no se pudo leer completa. Lo que se sabe de la guía: usar los gestos
-  estándar con su significado, dar alternativas visibles y no esconder lo esencial; el mantener presionado abre un menú
-  contextual, no la acción principal. <https://developer.apple.com/design/human-interface-guidelines/gestures>
-- **Material 3, Gestures, por confirmar.** Igual: página no leída. Se mantiene la regla de objetivo táctil de 48 dp y de
-  una alternativa visible. <https://m3.material.io/foundations/interaction/gestures>
+- **Apple HIG, Gestures, leído (navegador integrado, 14 dic 2026).** Dar más de una vía para interactuar (voz, teclado,
+  Switch Control): no asumir un gesto concreto. Un gesto personalizado debe ser descubrible, sencillo, distinto de otros
+  y **no la única forma de una acción importante**. «Use shortcut gestures to supplement standard gestures, not
+  replace them»: el ejemplo es el botón Atrás más el deslizar desde el borde. Evitar choques con los gestos del sistema,
+  y indicar cuándo un gesto no está disponible. Sus tablas de gestos son de la página; no trae regla sobre mantener
+  presionado en filas. <https://developer.apple.com/design/human-interface-guidelines/gestures>
+- **Material 3, Gestures, leído (navegador integrado, 14 dic 2026).** Describe los tipos: toque; mantener presionado
+  («acceder a funciones adicionales»; su ejemplo es **seleccionar** un elemento de lista); deslizar (cambiar entre
+  vistas o «completar acciones»; su ejemplo es revelar acciones al deslizar un elemento); arrastrar y «recoger y mover»
+  para reordenar; atrás predictivo en Android. **La página no dice nada de alternativas visibles ni de 48 dp:** esas dos
+  reglas salen de WCAG 2.5.1, 08 y la guía de objetivos táctiles de Material, que no se leyó aquí. En Material,
+  mantener presionado selecciona; nuestra regla de «hoja Más» difiere y se decide en la galería.
+  <https://m3.material.io/foundations/interaction/gestures>
 - **Chrome, deslizar para quitar, leído en resultados.** Empareja cada deslizar con su botón, que es la alternativa
   visible. <https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/swipe-to-remove.md.txt>
 - **MDN `contextmenu`, leído.** Se dispara con clic derecho o con la tecla de menú contextual; `preventDefault()` lo
@@ -55,7 +62,7 @@ y no se usa como cita textual.
 - **Referentes de [13](13-referentes-apps.md).** Things 3: al deslizar una tarea aparecen sus acciones y la selección
   múltiple, sin ocupar espacio fijo. iA Writer: los gestos de borde repiten lo que también se alcanza con un toque
   visible. El propio 13 propone, para después del piloto, deslizar una fila de pedido para «Anotar pago», solo como
-  atajo. No se abrieron las apps: el aprendizaje es de la ficha, no de capturas.
+  atajo. **Las notas sobre estas apps salen de sus fichas en 13 (que citan fuentes públicas), no de haberlas usado:** no se abrió ninguna app ni se probó su gesto.
 
 ## 3. Reglas propuestas (se suman a 08, no la reemplazan)
 
@@ -89,9 +96,10 @@ Acción visible = lo que existe o debe existir en todas las plataformas. Los ges
 | Precios | Cambiar valor | Arrastrar la regla | Arrastrar | Arrastrar o flechas | Botones − y + (**falta**, por 2.5.1) | Cursor de agarre |
 | Insumos (`InsumoScreen`, catálogo) | Editar, duplicar, borrar | Mantener = hoja «Más»; deslizar a la izquierda = Borrar | Igual | Clic derecho = mismo menú; hover muestra ⋯ | Tocar la fila abre la ficha; «Borrar» ya existe en ella | Hover y mano |
 | Ramo (`RamoScreen`, líneas) | Quitar línea, duplicar | Deslizar a la izquierda = Quitar | Igual | Hover con ⋯; clic derecho | «Quitar» (`TextAction`) | Mismo |
-| Pedidos (`OrdersScreen`) | Anotar pago, marcar entregado | Deslizar a la derecha (después del piloto, de 13) | Igual | Hover con acción rápida; clic derecho | Dentro del detalle del pedido | Primera vez |
-| Pedidos | Duplicar, cambiar fecha | Mantener = hoja «Más» | Igual | Clic derecho | Botones del detalle | Hover y mano |
-| Clientes (`ClientsScreen`) | Editar canal, quitar | Mantener = hoja «Más» | Igual | Clic derecho | `Editar canal` ya existe | Hover y mano |
+| Pedidos (`OrdersScreen`, agenda) | Abrir pedido | Toque en la fila (`Tap` «Ver pedido …», una sola acción) | Igual | Clic; hover y mano | La fila misma | Hover y mano |
+| Pedido (`OrderDetail`) | Anotar pago | Hoy solo botón «Anotar pago» (atajo de deslizar a la derecha: idea de 13, después del piloto) | Igual | Botón | «Anotar pago» | Primera vez, si se hace |
+| Clientes (`ClientList` en `ClientsScreen`) | Abrir ficha | Toque en la fila | Igual | Clic; hover y mano | La fila misma | Hover y mano |
+| Ficha de cliente (`ClientRelationships`) | Editar canal o nota | Toque en el campo («Editar canal, …», «Agregar nota»); sin gesto ni acción de quitar | Igual | Clic | El campo mismo | n/a |
 | Entregas (`DeliveryScreen`) | Quitar fecha o turno | Deslizar a la izquierda | Igual | Hover con «Quitar» a la vista | «Quitar» ya existe | Línea «Deshacer» |
 | Fotos de referencia | Quitar foto | Mantener = Quitar | Igual | Clic derecho | «Quitar foto N» ya existe | Mano |
 | Cambiar el acceso de una persona (`PeopleSection`) | Cambiar rol | Solo botón (cuenta: no se esconde) | Igual | Solo botón | «Cambiar acceso» | n/a |
@@ -99,7 +107,7 @@ Acción visible = lo que existe o debe existir en todas las plataformas. Los ges
 
 Notas:
 - La columna «Computadora» no inventa hover móvil: en teléfono nada depende de él.
-- Las filas del tipo «Anotar pago» quedan para después del piloto del 16 de dic, como dice 13.
+- `OrdersScreen` y `ClientsScreen` se abrieron el 14 dic: sus filas solo abren el detalle o la ficha; no tienen duplicar, cambiar fecha ni quitar en la lista, así que no hay gesto que proponer ahí. Las filas del tipo «Anotar pago» quedan para después del piloto del 16 de dic, como dice 13.
 - iPhone es web en Safari: el deslizar de borde de Safari (atrás) choca con un deslizar desde el borde; por eso el
   arranque de la fila va fuera de los 20 px del borde. Por confirmar en un iPhone real.
 
