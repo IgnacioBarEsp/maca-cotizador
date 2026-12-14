@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, describe, it } from 'node:test';
-import { main } from './produccion.mjs';
+import { localMigrations, main } from './produccion.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const flow = (name) => readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8');
@@ -183,7 +183,7 @@ describe('release-apk.yml: sin almacén de firma o sin configuración, falla (Ma
 describe('deploy-produccion.yml: respaldo antes de migrar (Major 3)', () => {
   const now = new Date('2026-12-14T12:00:00Z');
   const pending = (names) => ({ status: 0, stdout: `Migrations to be applied:\n${names.map((n) => `│ ${n} │`).join('\n')}\n` });
-  const ALL = ['0001_init.sql', '0002_device_install_id.sql', '0003_seed_setting.sql', '0004_record_received.sql'];
+  const ALL = localMigrations();
   const runner = (list, kv) => {
     const calls = [];
     return { calls, run: (args) => { calls.push(args.slice(0, 2).join(' ')); return args[0] === 'd1' ? list : kv; } };

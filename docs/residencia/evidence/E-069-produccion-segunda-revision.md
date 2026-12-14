@@ -114,3 +114,5 @@ Pruebas (copia local, almacenes y datos inventados):
 | `produccion-codex.test.mjs` después | 17 de 17 pasan (cifrado y descifrado reales con `keytool` y `openssl`) |
 | Servidor: tsc y Vitest | PASS, 210 de 210 |
 | Servidor: node --test | PASS, 129 de 129 |
+
+Revisión independiente de `80b6738` (subagente, contexto limpio): OK, 0 Blocker, 0 Major, 6 Minor. Probó el cifrado con almacenes de keytool (RSA y EC), almacenes antiguos (`-legacy`) y contraseñas con espacios y `$`. Corregidos: el error de cifrado ahora sí se imprime; el mensaje del despliegue ya no supone la causa; la guía explica cómo salir de un primer despliegue a medias y pide un titular neutro en el certificado (se puede bajar durante la corrida); ACTIVAR dice qué jobs leen el almacén; design.md ordenado; la prueba toma las migraciones del repositorio. Quedan como límites conocidos en design.md: un almacén con varias llaves falla cerrado, CMS sin integridad, borrado solo desde el job de firma.

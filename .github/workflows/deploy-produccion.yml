@@ -252,7 +252,7 @@ jobs:
           first=()
           if [[ -z "$previous" ]]; then first=(--primer-despliegue si); fi
           if ! produccion respaldo-antes-de-migrar "${first[@]}" | tee -a "$GITHUB_STEP_SUMMARY"; then
-            echo "::error::Hay migraciones pendientes y no hay un respaldo en ok de las últimas 26 h. Lanza el respaldo a mano (guía 07, 4.3), comprueba que dice ok y vuelve a desplegar. No se migró nada."
+            echo "::error::No se migró nada: la comprobación del respaldo antes de migrar falló (el motivo está en la línea FAIL de arriba). Guía 07, sección 3, paso 3."
             exit 1
           fi
           if ! produccion revisar-migraciones | tee -a "$GITHUB_STEP_SUMMARY"; then

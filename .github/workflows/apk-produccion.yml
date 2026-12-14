@@ -207,7 +207,7 @@ jobs:
           node product/server/scripts/produccion.mjs revisar-firebase | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Exportar el certificado de firma (público)
         # D-060: el APK sin firmar viaja cifrado para este certificado (ver «Cifrar el APK sin firmar»). El certificado
-        # es público (va dentro de cada APK firmado); la llave privada no sale de este entorno.
+        # no es secreto, pero mientras dure la corrida lo puede bajar cualquiera: su titular debe ser neutro (guía 07, 0.6).
         env:
           MACA_ALMACEN_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
           MACA_ALMACEN_CLAVE: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
@@ -337,8 +337,12 @@ jobs:
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/maca-unsigned"
-          openssl cms -encrypt -binary -aes256 -outform DER -in "$dir/$APK_SIN_FIRMA" -out "$dir/$APK_SIN_FIRMA.cms" \
-            "$RUNNER_TEMP/maca-certificado/certificado.pem"
+          if ! openssl cms -encrypt -binary -aes256 -outform DER -in "$dir/$APK_SIN_FIRMA" -out "$dir/$APK_SIN_FIRMA.cms" \
+            "$RUNNER_TEMP/maca-certificado/certificado.pem"; then
+            rm -f -- "$dir/$APK_SIN_FIRMA" "$dir/$APK_SIN_FIRMA.cms"
+            echo "::error::No se pudo cifrar el APK sin firmar; no se sube nada."
+            exit 1
+          fi
           rm -f -- "$dir/$APK_SIN_FIRMA"
           if [[ ! -s "$dir/$APK_SIN_FIRMA.cms" ]]; then
             echo "::error::No se pudo cifrar el APK sin firmar."
