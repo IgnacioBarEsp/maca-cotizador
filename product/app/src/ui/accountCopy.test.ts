@@ -40,15 +40,16 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
     expect(ACCESS_HELP.entrar(3)).toMatch(/^3 cambios están solo en este teléfono; al entrar, se reemplazan/);
   });
 
-  it('con un formulario abierto no aparecen «Este teléfono», «Personas» ni «Borrar mi cuenta»', () => {
+  it('con un formulario abierto no aparecen «Personas» ni «Borrar mi cuenta»; el guardado vive en su propia vista (#174)', () => {
     expect(device).toContain('const formOpen = showSignIn || showSignUp;');
-    expect(device).toMatch(/\{!formOpen && \(\s*<View style=\{styles\.section\}>\s*<Heading>Este teléfono<\/Heading>/);
+    expect(device).not.toContain('<Heading>Este teléfono</Heading>');
+    expect(device).toMatch(/\{savingView && \(\s*<View style=\{styles\.section\}>\s*<Text style=\{\[type\.strong, saving\.tone === 'warn' && styles\.warn\]\}/);
     expect(device).toContain("!prompt && !formOpen && <PeopleSection");
-    expect(device).toMatch(/\{linked && !prompt && !formOpen && \(\s*<View style=\{styles\.section\}>\s*<Heading>Borrar mi cuenta<\/Heading>/);
+    expect(device).toMatch(/\{accountView && linked && !prompt && !formOpen && \(\s*<View style=\{\[styles\.section, styles\.apart\]\}>\s*<Heading>Borrar mi cuenta<\/Heading>/);
   });
 
   it('el aviso va debajo del botón que lo produjo, no arriba', () => {
-    expect(device).toContain('{!formOpen && showMessage && <Notice tone="error">{api.message}</Notice>}');
+    expect(device).toContain('{!(accountView && formOpen) && showMessage && <Notice tone="error">{api.message}</Notice>}');
     for (const button of ["'Entrar con mi cuenta'} onPress", "'Crear cuenta y pedir acceso'} onPress"]) {
       const at = device.indexOf(button);
       const after = device.slice(at, at + 500);

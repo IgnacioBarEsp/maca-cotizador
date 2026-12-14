@@ -31,8 +31,12 @@ export async function signUpWithPassword(apiKey: string, email: string, password
 /**
  * Changes the password (#174): proves the current one with signInWithPassword, then accounts:update with the fresh token.
  * Returns the new ID token. Passwords go only in the request bodies and never in a message or a log.
+ * `onProof` sees the token of the proof before anything changes and may throw to stop: the app checks there that the
+ * saved e-mail still opens the account inside this phone, so a re-created account's password is never changed (#174).
  */
-export async function changePassword(apiKey: string, email: string, currentPassword: string, newPassword: string): Promise<string> {
+export async function changePassword(
+  apiKey: string, email: string, currentPassword: string, newPassword: string, onProof?: (idToken: string) => void,
+): Promise<string> {
   const post = async (endpoint: string, payload: object): Promise<{ idToken?: string; error?: { message?: string } }> => {
     let response: Response;
     try {
@@ -47,6 +51,7 @@ export async function changePassword(apiKey: string, email: string, currentPassw
     return body;
   };
   const proof = await post('signInWithPassword', { email, password: currentPassword, returnSecureToken: true });
+  onProof?.(proof.idToken as string);
   const changed = await post('update', { idToken: proof.idToken, password: newPassword, returnSecureToken: true });
   return changed.idToken as string;
 }

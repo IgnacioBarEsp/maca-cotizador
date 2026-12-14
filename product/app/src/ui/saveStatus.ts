@@ -40,7 +40,38 @@ const STATE_NAMES: Record<SyncStateName, string> = {
   update_required: 'hay que actualizar la app',
 };
 
-/** The sync state in «Cuenta». An account that left the allowlist is not a phone that was revoked (m5). */
+export interface SavingSummaryInput extends SaveInput {
+  /** Changes that met another phone's change at the same time (the conflict state of B-R2). */
+  conflicts: number;
+  /** ISO time of the last sync with the account, for «Todo guardado · hora». */
+  lastSyncAt: string | null;
+  /** The shop's clock for that time; injected so the words can be tested without a time zone. */
+  clock: (at: string) => string;
+}
+
+/**
+ * What the «Guardado y avisos» row of Ajustes says (#174, B-R2, P-25): the state is read on entering Ajustes and its
+ * detail is one tap away. Three everyday states have their own words: «Todo guardado · hora», «Sin conexión · N en
+ * espera» and the conflict; the rest keep the words of `saveStatus`, so it still never says «Todo guardado» while
+ * something needs the florist (review M3).
+ */
+export function savingSummary(input: SavingSummaryInput): SaveStatus {
+  const base = saveStatus(input);
+  const { linked, state, pending, notices, conflicts, lastSyncAt, clock } = input;
+  if (base.tone === 'warn' && notices > 0 && conflicts === notices) {
+    return { ...base, label: conflicts === 1 ? '1 cambio con conflicto' : `${conflicts} cambios con conflicto` };
+  }
+  if (base.tone === 'warn' || !linked) return base;
+  if (pending > 0 && state === 'offline') return { ...base, label: `Sin conexión · ${pending} en espera` };
+  if (pending > 0 && state === 'backoff') return { ...base, label: `Sin respuesta · ${pending} en espera` };
+  if (base.label === 'Todo guardado' && lastSyncAt) {
+    const time = clock(lastSyncAt);
+    if (time) return { ...base, label: `Todo guardado · ${time}` };
+  }
+  return base;
+}
+
+/** The sync state in «Guardado y avisos». An account that left the allowlist is not a phone that was revoked (m5). */
 export function syncStateName({ state, revoked }: { state: SyncStateName; revoked?: 'device' | 'account' | null }): string {
   if (state === 'revoked' && revoked === 'account') return 'tu cuenta ya no tiene acceso a MACA';
   return STATE_NAMES[state] ?? state;

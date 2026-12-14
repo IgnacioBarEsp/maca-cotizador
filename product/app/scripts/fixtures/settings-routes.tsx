@@ -455,6 +455,10 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     },
     register: async () => { setAccountNote('Listo: tu solicitud llegó a las administradoras. Cuando te aprueben, entra con «Iniciar sesión».'); return true; },
     signOut: async () => { setAccount(null); setAccountNote('Cerraste sesión. Lo que guardes ahora se queda solo en este teléfono.'); return true; },
+    // #174: «Cambiar contraseña» never reaches a server here; «mala» stands for a wrong current password.
+    changeMyPassword: async (current: string) => current === 'mala'
+      ? { ok: false as const, message: 'Tu contraseña actual no es correcta.', field: 'current' as const }
+      : { ok: true as const },
     deleteMyAccount: async () => { setAccount(null); setAccountNote('Borraste tu cuenta. Este teléfono ya no entra con ella.'); return true; },
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),

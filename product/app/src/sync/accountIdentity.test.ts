@@ -131,4 +131,12 @@ describe('cambiar la contraseña (#174)', () => {
     }
     spies.forEach((s) => s.mockRestore());
   });
+
+  it('si la prueba es de otra cuenta, se detiene antes de cambiar nada', async () => {
+    const fetch = steps([200, { idToken: 'de-otra' }], [200, { idToken: 'nuevo' }]);
+    vi.stubGlobal('fetch', fetch);
+    const stop = (token: string) => { if (token !== 'mia') throw new Error('Esa cuenta ya no es la de este teléfono.'); };
+    await expect(changePassword('clave', 'ana@ejemplo.test', 'actual1', 'nueva22', stop)).rejects.toThrow('ya no es la de este teléfono');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });

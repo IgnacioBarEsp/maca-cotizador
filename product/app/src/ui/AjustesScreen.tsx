@@ -4,13 +4,13 @@ import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { DeviceScreen } from './DeviceScreen';
-import { failedGroups } from './deviceNotices';
 import { HelpScreen } from './HelpScreen';
-import { ActionRow, ActionRows, Notice, scalableSize, Screen, Tap, Title } from './kit';
+import { scalableSize, Screen, Tap, Title } from './kit';
 import { BowRule } from './OrderKit';
 import { PreferencesScreen } from './PreferencesScreen';
 import { QuoteRulesScreen } from './QuoteRulesScreen';
 import type { SaveStatus } from './saveStatus';
+import { useSavingSummary } from './useSavingSummary';
 import { accountLine, pendingBadge, settingsRows, type SettingsPage } from './settingsRows';
 import { SettingsScreen } from './SettingsScreen';
 import { LARGE_TEXT, useTextScale } from './textScale';
@@ -18,7 +18,6 @@ import { color, space, TARGET, type } from './theme';
 
 export function AjustesScreen({
   api,
-  status,
   initialOpen = null,
   preparedPromo = null,
   onConsumePreparedPromo,
@@ -28,7 +27,8 @@ export function AjustesScreen({
   active = true,
 }: {
   api: SessionApi;
-  status: SaveStatus;
+  /** The brand bar's saving state; Ajustes words its own row from the same inputs (#174). */
+  status?: SaveStatus;
   initialOpen?: SettingsPage | null;
   preparedPromo?: { key: string; name: string } | null;
   onConsumePreparedPromo?: () => void;
@@ -41,6 +41,7 @@ export function AjustesScreen({
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen ?? (preparedPromo ? 'precios' : null));
   const [pricesDirty, setPricesDirty] = useState(false);
   const large = useTextScale() >= LARGE_TEXT;
+  const saving = useSavingSummary(api);
   const selectPage = (page: SettingsPage | null) => {
     setOpen(page);
     onOpenPage?.(page === 'precios' || pricesDirty ? 'precios' : page);
@@ -57,18 +58,14 @@ export function AjustesScreen({
   if (!keepMounted) {
     if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />;
     if (open === 'preferencias') return <PreferencesScreen api={api} active={active} onDone={close} />;
-    if (open === 'cuenta') return <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
+    if (open === 'cuenta' || open === 'guardado') return <DeviceScreen view={open} api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} onOpenAccount={() => { api.setMessage(''); selectPage('cuenta'); }} />;
     if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
   }
 
-  const pending = failedGroups(api.failed).length + api.conflicts.length;
-  const rows = settingsRows(api.catalog, api.quoteData,
-    accountLine(api.account, Boolean(api.session?.linkedCode), status.label), pendingBadge(api.account?.pending));
-  const topNotice = pending > 0
-    ? `${pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Cuenta».`
-    : status.needsAction
-      ? 'Hay un aviso en «Cuenta».'
-      : '';
+  // #174 (B-R2, P-25): the saving state has its own row, read on entering Ajustes; it takes the place of the old notice
+  // above the rows, so nothing about saving points to «Cuenta» any more.
+  const rows = settingsRows(api.catalog, api.quoteData, accountLine(api.account, Boolean(api.session?.linkedCode)), pendingBadge(api.account?.pending),
+    { label: saving.label, tone: saving.tone });
 
   const menu = (
     <View style={styles.flex}>
@@ -77,24 +74,20 @@ export function AjustesScreen({
           <Title>Ajustes</Title>
           <Text style={type.small}>Taller MACA</Text>
         </View>
-        {topNotice !== '' && (
-          <View style={styles.noticeBlock}>
-            <Notice>{topNotice}</Notice>
-            <ActionRows>
-              <ActionRow label="Abrir Cuenta" onPress={() => { api.setMessage(''); selectPage('cuenta'); }} />
-            </ActionRows>
-          </View>
-        )}
         <BowRule />
         <View style={styles.divider}>
-          {rows.map(({ page, title, detail, value, badge }, index) => (
+          {rows.map(({ page, title, detail, value, badge, inline, tone }, index) => (
             <View key={page} style={index > 0 ? styles.divider : undefined}>
               <Tap wide instant style={[styles.row, large && page === 'precios' && styles.rowLarge]} accessibilityLabel={[title, badge, detail, value, page === 'precios' && value && 'sobre tu costo'].filter(Boolean).join('. ')}
                 onPress={() => { api.setMessage(''); selectPage(page); }}>
                 <View style={large && page === 'precios' ? undefined : styles.copy}>
-                  <View style={styles.titleLine}>
-                    <Text style={styles.heading}>{title}</Text>
-                    {badge && <Text style={styles.badge}>{badge}</Text>}
+                  {/* B-R2: the value sits beside the title and goes under it at 200 %, so no word breaks. */}
+                  <View style={[styles.titleLine, inline && styles.inlineLine, inline && large && styles.inlineLarge]}>
+                    <View style={styles.titleLine}>
+                      <Text style={styles.heading}>{title}</Text>
+                      {badge && <Text style={styles.badge}>{badge}</Text>}
+                    </View>
+                    {inline && value ? <Text style={[styles.small, styles.inlineValue, large && styles.inlineValueLarge, tone === 'warn' && styles.warn]}>{value}</Text> : null}
                   </View>
                   {detail && <Text style={styles.small}>{detail}</Text>}
                 </View>
@@ -112,7 +105,7 @@ export function AjustesScreen({
   if (keepMounted) {
     const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />
       : open === 'preferencias' ? <PreferencesScreen api={api} active={active} onDone={close} />
-      : open === 'cuenta' ? <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />
+      : open === 'cuenta' || open === 'guardado' ? <DeviceScreen view={open} api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} onOpenAccount={() => { api.setMessage(''); selectPage('cuenta'); }} />
       : open === 'ayuda' ? <HelpScreen api={api} onDone={close} />
       : menu;
     return (
@@ -136,7 +129,6 @@ export function AjustesScreen({
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   hidden: { display: 'none' },
-  noticeBlock: { gap: space.sm },
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   // With large text the price goes under the name, so no word or figure breaks.
@@ -148,5 +140,10 @@ const styles = StyleSheet.create({
   titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   // P-21: requests waiting for an administrator, as a word in gold beside the title (no pill, rule 3).
   badge: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), color: color.goldText },
+  inlineLine: { flex: 1, justifyContent: 'space-between', alignItems: 'baseline' },
+  inlineLarge: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+  inlineValue: { flexShrink: 1, textAlign: 'right' },
+  inlineValueLarge: { textAlign: 'left' },
+  warn: { color: color.danger },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { saveStatus, syncStateName } from './saveStatus';
+import { savingSummary, saveStatus, syncStateName } from './saveStatus';
 
 const base = { linked: true, state: 'synced' as const, pending: 0, notices: 0 };
 
@@ -45,5 +45,23 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
     expect(syncStateName({ state: 'revoked', revoked: 'device' })).toBe('este teléfono se desconectó de la cuenta');
     expect(syncStateName({ state: 'revoked' })).toBe('este teléfono se desconectó de la cuenta');
     expect(syncStateName({ state: 'offline' })).toBe('sin internet; se envía solo cuando vuelva');
+  });
+});
+
+describe('fila «Guardado y avisos» (#174, B-R2)', () => {
+  const base = { linked: true, state: 'synced' as const, revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' };
+  it('dice los tres estados del prototipo: guardado con hora, sin conexión con lo que espera y conflicto', () => {
+    expect(savingSummary(base)).toEqual({ label: 'Todo guardado · 10:42', tone: 'ok', needsAction: false });
+    expect(savingSummary({ ...base, state: 'offline', pending: 2 })).toEqual({ label: 'Sin conexión · 2 en espera', tone: 'calm', needsAction: false });
+    expect(savingSummary({ ...base, state: 'backoff', pending: 1 })).toMatchObject({ label: 'Sin respuesta · 1 en espera' });
+    expect(savingSummary({ ...base, notices: 1, conflicts: 1 })).toEqual({ label: '1 cambio con conflicto', tone: 'warn', needsAction: true });
+    expect(savingSummary({ ...base, notices: 3, conflicts: 3 })).toMatchObject({ label: '3 cambios con conflicto' });
+  });
+  it('sin hora, con otros avisos o sin cuenta usa las palabras de siempre', () => {
+    expect(savingSummary({ ...base, lastSyncAt: null })).toMatchObject({ label: 'Todo guardado' });
+    expect(savingSummary({ ...base, notices: 2, conflicts: 1 })).toMatchObject({ label: '2 avisos por revisar', tone: 'warn' });
+    expect(savingSummary({ ...base, state: 'needs_password' })).toMatchObject({ label: 'Escribe otra vez tu contraseña', tone: 'warn' });
+    expect(savingSummary({ ...base, linked: false })).toMatchObject({ label: 'Guardado solo aquí', tone: 'calm' });
+    expect(savingSummary({ ...base, pending: 2 })).toMatchObject({ label: 'Guardando 2 cambios…' });
   });
 });
