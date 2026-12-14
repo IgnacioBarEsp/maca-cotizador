@@ -21,6 +21,7 @@ Actualizado: **9 de diciembre de 2026**. Desde #216, 08 es la única fuente de d
 | [10 Flujos](10-flujos.md) | Las tareas de la app: pasos, toques, dónde ocurre cada acción y cómo se vuelve atrás de lo que borra o mueve dinero. Lo vigila `flowContract.test.ts` | #219 |
 | [13 Referentes de apps](13-referentes-apps.md) | Doce apps premiadas o muy queridas, sus patrones y una tabla de MACA contra ellas por tema y por pantalla, con esfuerzo y prioridad para el piloto | #362 |
 | [14 Gestos por plataforma](14-gestos.md) | Inventario de deslizar, mantener presionado y clic; reglas y tabla por pantalla y plataforma, siempre con camino visible | #357 |
+| [15 Leyes de UX](15-leyes-ux.md) | Las nueve leyes (Jakob, Hick, Fitts, Von Restorff, Doherty, Miller, gradiente de meta, estética y pico y final) contra cada pantalla, con severidad, tipo de arreglo y lo que ya está en curso | #349, #353 |
 
 El [guion de cinco encargos desde un ramo](05-plan-de-experiencia-maca.md#plan-10--validación-con-maca) compara la hoja y la app. [E-015](../evidence/E-015-build-quoter.md) registra las pruebas locales, la API de QA con dos cuentas y la CPU del Worker.
 
