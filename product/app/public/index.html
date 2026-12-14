@@ -35,6 +35,10 @@
       [data-maca-field] :is(input, textarea):focus {
         outline: none;
       }
+      /* B-R2 (NUBE-174D): a field drawn as a line shows its focus with the ink line itself. */
+      [data-maca-line]:focus-within {
+        outline: none;
+      }
       button,
       [role="button"],
       [role="tab"],

@@ -71,6 +71,7 @@ vi.mock('./kit', () => {
     ActionRows: block,
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
+    ChevronRow: ({ label }: { label: string }) => createElement('button', null, label),
     BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
     TextAction: vi.fn(({ label, disabled }: Parameters<typeof TextAction>[0]) =>
       createElement('button', { disabled, 'data-row': 'text' }, label)),
@@ -239,8 +240,9 @@ describe('Pedidos en el árbol renderizado', () => {
   });
 
   it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
-    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {} }));
+    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {} }));
     expect(agendaScreen).toContain('Hoy');
+    expect(agendaScreen).toMatch(/Resultados de (San Valentín|Día de las Madres)/);
     expect(agendaScreen).toContain('Venta en tienda');
 
     const quote = {

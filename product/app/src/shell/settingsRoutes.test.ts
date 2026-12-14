@@ -19,9 +19,10 @@ describe('rutas de las cinco pestañas', () => {
     expect(root).toContain("setKeepPricesScope(page === 'precios' ? settingsScope : null)");
     expect(root).toContain('setKeepPricesScope(null);');
     const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
-    expect(ajustes).toContain("if (open === 'cuenta') return <DeviceScreen");
-    expect(ajustes).toContain('Abrir Cuenta');
-    expect(ajustes).toContain('status.needsAction');
+    // #174 (B-R2): «Cuenta» and «Guardado y avisos» are two rows; the saving state lives in its row, not in a banner.
+    expect(ajustes).toContain("if (open === 'cuenta' || open === 'guardado') return <DeviceScreen view={open}");
+    expect(ajustes).toContain('const saving = useSavingSummary(api);');
+    expect(ajustes).not.toContain('Abrir Cuenta');
   });
 
   it('la hora y los íconos del teléfono se leen sobre la crema de todas las pantallas, también el bloqueo (#256)', () => {

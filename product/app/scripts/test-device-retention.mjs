@@ -96,13 +96,20 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await tab('Ajustes');
     await page.getByRole('button', { name: /^Cuenta/ }).filter({ visible: true }).click();
   };
+  // Since #174 (B-R2) the notices and «Guardar todo ahora» live in «Guardado y avisos», its own row of Ajustes (NUBE-174E).
+  const openSaving = async () => {
+    await tab('Ajustes');
+    await page.getByRole('button', { name: /^Guardado y avisos/ }).filter({ visible: true }).click();
+    await page.getByRole('heading', { name: 'Guardado y avisos', exact: true }).waitFor();
+  };
   const link = async () => {
     await openAccount();
     await field('Correo de tu cuenta').fill('socia@ejemplo.test');
     await field('Contraseña').fill('ficticia');
     await button('Entrar con mi cuenta').click();
-    // Entering opens the data of the account, so Ajustes starts again from its menu.
-    await page.getByRole('button', { name: /^Cuenta.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    // Entering opens the data of the account, so Ajustes starts again from its menu. Since #174 (B-R2) the saving state
+    // is its own row, «Guardado y avisos» (NUBE-174C).
+    await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
   };
 
   await page.goto(origin);
@@ -133,7 +140,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await page.reload();
     await field('Tu clave secreta').fill(KEY);
     await button('Abrir').click();
-    await openAccount();
+    await openSaving();
     await page.getByText('Ficha. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.').waitFor();
     assert.doesNotMatch(await text(), /Alma|Ficticia|vuelve a guardar/);
     await page.getByText('Ficha. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.').scrollIntoViewIfNeeded();
@@ -153,7 +160,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await page.getByText(/^Quitaste el aviso/).waitFor();
     assert.equal((await stored(page)).failed, 1, 'nada se borra mientras la pantalla sigue abierta');
     await button('Regresar a Ajustes').click();
-    await openAccount();
+    await openSaving();
     await page.getByText('Cambios que no se pudieron guardar').waitFor({ state: 'detached' });
     assert.equal((await stored(page)).failed, 0);
   });

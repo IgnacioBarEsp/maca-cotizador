@@ -28,6 +28,47 @@ export async function signUpWithPassword(apiKey: string, email: string, password
   return body.idToken;
 }
 
+/**
+ * Changes the password (#174): proves the current one with signInWithPassword, then accounts:update with the fresh token.
+ * Returns the new ID token. Passwords go only in the request bodies and never in a message or a log.
+ * `onProof` sees the token of the proof before anything changes and may throw to stop: the app checks there that the
+ * saved e-mail still opens the account inside this phone, so a re-created account's password is never changed (#174).
+ */
+export async function changePassword(
+  apiKey: string, email: string, currentPassword: string, newPassword: string, onProof?: (idToken: string) => void,
+): Promise<string> {
+  const post = async (endpoint: string, payload: object): Promise<{ idToken?: string; error?: { message?: string } }> => {
+    let response: Response;
+    try {
+      response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${endpoint}?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+      });
+    } catch {
+      throw new Error(PASSWORD_OFFLINE);
+    }
+    const body = (await response.json().catch(() => ({}))) as { idToken?: string; error?: { message?: string } };
+    if (!response.ok || typeof body.idToken !== 'string') throw new Error(changePasswordMessage(body.error?.message, endpoint === 'signInWithPassword'));
+    return body;
+  };
+  const proof = await post('signInWithPassword', { email, password: currentPassword, returnSecureToken: true });
+  onProof?.(proof.idToken as string);
+  const changed = await post('update', { idToken: proof.idToken, password: newPassword, returnSecureToken: true });
+  return changed.idToken as string;
+}
+
+const PASSWORD_OFFLINE = 'No pude cambiar tu contraseña. Revisa tu internet y vuelve a intentar.';
+export const PASSWORD_ACCOUNT_GONE = 'Esta cuenta ya no está activa. Pide ayuda a quien administra.';
+
+function changePasswordMessage(code: string | undefined, reauth: boolean): string {
+  if (code === 'INVALID_PASSWORD' || code === 'INVALID_LOGIN_CREDENTIALS') return 'Tu contraseña actual no es correcta.';
+  if (code?.startsWith('WEAK_PASSWORD')) return 'La contraseña nueva necesita al menos 6 letras o números.';
+  if (code?.startsWith('TOO_MANY_ATTEMPTS_TRY_LATER')) return 'Demasiados intentos. Espera unos minutos.';
+  if (code === 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' || code === 'TOKEN_EXPIRED' || code === 'INVALID_ID_TOKEN') return 'Tu sesión venció. Entra de nuevo con tu contraseña actual y vuelve a intentar.';
+  // A disabled or deleted account is not a network problem: «Revisa tu internet» would send her to retry forever (NUBE-174B, m2).
+  if (code === 'USER_DISABLED' || code === 'USER_NOT_FOUND' || code === 'EMAIL_NOT_FOUND') return PASSWORD_ACCOUNT_GONE;
+  return reauth ? 'No pude comprobar tu contraseña actual. Revisa tu internet y vuelve a intentar.' : 'No pude cambiar tu contraseña. Tu contraseña anterior sigue igual.';
+}
+
 /** A refused sign-up, with Firebase's code: EMAIL_EXISTS lets the app ask again with the same password (P-21). */
 export class SignUpError extends Error {
   constructor(readonly code: string | undefined, message: string) {

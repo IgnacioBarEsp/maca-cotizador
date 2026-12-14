@@ -1,0 +1,2817 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Club Florece MACA (#199) · Ronda 3 (A3), Ronda 2 (A2) y Ronda 1 (A, B y C)</title>
+<style>
+  @font-face {
+    font-family: 'Libre Caslon Text';
+    src: url('../../../../product/app/assets/fonts/web/LibreCaslonText_400Regular.ttf') format('truetype');
+    font-weight: 400; font-style: normal;
+  }
+  @font-face {
+    font-family: 'Plus Jakarta Sans';
+    src: url('../../../../product/app/assets/fonts/web/PlusJakartaSans_400Regular.ttf') format('truetype');
+    font-weight: 400; font-style: normal;
+  }
+  @font-face {
+    font-family: 'Plus Jakarta Sans';
+    src: url('../../../../product/app/assets/fonts/web/PlusJakartaSans_500Medium.ttf') format('truetype');
+    font-weight: 500; font-style: normal;
+  }
+  @font-face {
+    font-family: 'Plus Jakarta Sans';
+    src: url('../../../../product/app/assets/fonts/web/PlusJakartaSans_600SemiBold.ttf') format('truetype');
+    font-weight: 600; font-style: normal;
+  }
+  @font-face {
+    font-family: 'Plus Jakarta Sans';
+    src: url('../../../../product/app/assets/fonts/web/PlusJakartaSans_700Bold.ttf') format('truetype');
+    font-weight: 700; font-style: normal;
+  }
+
+  :root {
+    --cream: #F5F1EA;
+    --paper: #FFFDF9;
+    --ink: #2E4A63;
+    --blue: #4A6D8C;
+    --logo: #7998B5;
+    --text: #4A4A4A;
+    --muted: #5E6873;
+    --line: #D9DAD7;
+    --lineStrong: #BEC7CC;
+    --edit: #7D8A96;
+    --gold: #C9A227;
+    --goldText: #755B00;
+    --danger: #9B2C2C;
+    --photo: #EFE5D8;
+    --switchOff: #6F7C89;
+    --serif: 'Libre Caslon Text', Georgia, 'Times New Roman', serif;
+    --sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #E6E1D8;
+    font-family: var(--sans);
+    color: var(--text);
+  }
+
+  .header { max-width: 1560px; margin: 0 0 28px; }
+  .header h1 { font: 400 28px/33px var(--serif); color: var(--ink); margin: 0 0 8px; }
+  .header p { margin: 4px 0; font-size: 15px; line-height: 22px; color: var(--text); max-width: 920px; }
+
+  .variant-section { margin: 0 0 44px; }
+  .variant-head { margin: 0 0 14px; max-width: 1100px; }
+  .variant-head h2 { font: 400 22px/28px var(--serif); color: var(--ink); margin: 0 0 4px; }
+  .variant-head p { margin: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+
+  .board {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: flex-start;
+  }
+  figure { margin: 0; width: 360px; }
+  figcaption {
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--muted);
+    margin: 0 0 8px;
+    min-height: 38px;
+  }
+  figcaption b { color: var(--ink); font-weight: 600; }
+
+  /* Marco exacto 360 × 800 */
+  .phone {
+    width: 360px;
+    height: 800px;
+    background: var(--cream);
+    position: relative;
+    overflow: hidden;
+    outline: 1px solid #C9C4BB;
+    display: flex;
+    flex-direction: column;
+    font-size: 16px;
+  }
+  .phone-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 20px 32px;
+  }
+
+  /* Barra superior */
+  .backbar {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    font: 600 15px/21px var(--sans);
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  /* Ficha de la clienta (base 134-A / P-05) */
+  .edit-row {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ul {
+    border-bottom: 1px solid var(--edit);
+    padding-bottom: 2px;
+  }
+  .pencil {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--edit);
+  }
+  .profile-name {
+    font: 400 28px/33px var(--serif);
+    color: var(--ink);
+  }
+  .level-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0;
+  }
+  .detail {
+    font: 400 13px/19px var(--sans);
+    color: var(--muted);
+  }
+  .gold-label {
+    font: 600 13px/19px var(--sans);
+    color: var(--goldText);
+  }
+  .contact-actions {
+    display: flex;
+    gap: 28px;
+    margin: 4px 0 14px;
+  }
+  .contact-btn {
+    min-width: 56px;
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--ink);
+    font: 400 13px/18px var(--sans);
+  }
+  .ribbon-track {
+    height: 3px;
+    background: var(--line);
+    margin: 0 0 6px;
+  }
+  .ribbon-fill {
+    height: 100%;
+    background: var(--ink);
+  }
+  .conversion {
+    font: 400 13px/19px var(--sans);
+    color: var(--ink);
+  }
+  .conversion .num {
+    font: 400 18px/24px var(--serif);
+    color: var(--ink);
+  }
+  .note-wrap {
+    margin: 10px 0 4px;
+  }
+  .note-text {
+    font: 400 15px/22px var(--sans);
+    color: var(--text);
+  }
+
+  /* Historial en ficha */
+  .hist-list { margin-top: 8px; }
+  .hist-list.div > .hist-row + .hist-row { border-top: 1px solid var(--line); }
+  .hist-row {
+    min-height: 48px;
+    padding: 9px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .hist-title { font: 400 18px/24px var(--serif); color: var(--ink); }
+  .hist-sub { font: 400 13px/19px var(--sans); color: var(--muted); margin-top: 1px; }
+  .hist-kind { font: 400 13px/19px var(--sans); color: var(--muted); white-space: nowrap; }
+  .hist-kind.gold { color: var(--goldText); font-weight: 600; }
+
+  /* Botones y enlaces (protocolo 08) */
+  .btn-outline {
+    min-height: 48px;
+    width: 100%;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    font: 700 15.5px/20px var(--sans);
+    color: var(--ink);
+    text-align: center;
+    background: transparent;
+  }
+  .btn-inline {
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    font: 700 15.5px/20px var(--sans);
+    color: var(--ink);
+  }
+  .text-action {
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    font: 700 15.5px/20px var(--sans);
+    color: var(--ink);
+  }
+  .text-action.blue { color: var(--blue); }
+
+  /* --- ESTRUCTURA A: De la casa (crema plana, hilera de 8 flores) --- */
+  .garden-a {
+    margin: 16px 0 10px;
+  }
+  .garden-a-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .garden-a-title {
+    font: 400 18px/24px var(--serif);
+    color: var(--ink);
+  }
+  .garden-a-count {
+    font: 400 13px/19px var(--sans);
+    color: var(--muted);
+  }
+  .garden-a-count.full {
+    color: var(--goldText);
+    font-weight: 600;
+  }
+  .flowers-row-8 {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    align-items: center;
+    padding: 4px 0 6px;
+  }
+  .flower-slot {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .garden-a-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 2px;
+  }
+
+  /* --- ESTRUCTURA B: Tarjeta «Jardín secreto» en papel (2 × 4 stickers) --- */
+  .garden-b-card {
+    margin: 14px 0 10px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .garden-b-card.complete {
+    border-color: var(--gold);
+  }
+  .garden-b-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .garden-b-eyebrow {
+    font: 700 11px/14px var(--sans);
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--goldText);
+  }
+  .garden-b-name {
+    font: 400 18px/24px var(--serif);
+    color: var(--ink);
+    margin-top: 2px;
+  }
+  .garden-b-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px 12px;
+    justify-items: center;
+    padding: 4px 0 8px;
+    position: relative;
+    z-index: 1;
+  }
+  .sticker-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1.3px dashed var(--lineStrong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--cream);
+  }
+  .sticker-circle.filled {
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  .sticker-circle.filled.gold-ring {
+    border-color: var(--gold);
+  }
+  .garden-b-hill {
+    height: 14px;
+    margin: 2px -16px -12px;
+    display: block;
+    width: calc(100% + 32px);
+  }
+
+  /* --- ESTRUCTURA C: Tallo editorial y canje integrado --- */
+  .garden-c {
+    margin: 14px 0 10px;
+    padding: 10px 0 6px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .garden-c-hero {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .garden-c-big {
+    font: 400 32px/38px var(--serif);
+    color: var(--ink);
+  }
+  .garden-c-big small {
+    font: 400 15px/22px var(--sans);
+    color: var(--muted);
+  }
+  .garden-c-vine {
+    margin: 6px 0 4px;
+  }
+  .garden-c-inline-panel {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Detalle del pedido (P-01 F′) para mostrar cómo suma el sticker al cerrar $500+ */
+  .order-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .order-title { font: 400 28px/33px var(--serif); color: var(--ink); margin: 0; }
+  .thumb {
+    width: 60px;
+    height: 60px;
+    border-radius: 12px;
+    background: var(--photo);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .steps-bar {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0 10px;
+  }
+  .step-col { flex: 1; }
+  .step-line { height: 3px; background: var(--ink); margin-bottom: 5px; }
+  .step-line.current { height: 6px; margin-bottom: 2px; }
+  .step-lbl { font: 400 13px/19px var(--sans); color: var(--muted); }
+  .step-lbl.current { font-weight: 700; color: var(--ink); }
+  .status-strip {
+    background: var(--paper);
+    border-left: 3px solid var(--ink);
+    padding: 10px 12px;
+    margin: 8px 0;
+  }
+  .status-strip .h { font: 400 18px/24px var(--serif); color: var(--ink); }
+  .notice-line {
+    padding: 10px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .big-price { font: 400 32px/38px var(--serif); color: var(--ink); margin: 2px 0; }
+  .footer-fixed {
+    border-top: 1px solid var(--line);
+    background: var(--cream);
+    padding: 10px 20px;
+    flex-shrink: 0;
+  }
+
+  /* Comprobante en papel (B3) */
+  .receipt-paper {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    margin: 8px 0 12px;
+  }
+  .folio-big {
+    font: 400 32px/36px var(--serif);
+    color: var(--ink);
+    letter-spacing: -0.8px;
+  }
+
+  /* Hoja corta (regla 9 y 10) */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(46, 74, 99, 0.34);
+  }
+  .sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--cream);
+    border-radius: 16px 16px 0 0;
+    padding: 8px 20px 20px;
+    max-height: 88%;
+    overflow-y: auto;
+  }
+  .grip {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+    margin: 4px auto 12px;
+  }
+  .sheet-title {
+    font: 400 22px/28px var(--serif);
+    color: var(--ink);
+    margin: 0 0 4px;
+  }
+  .field {
+    margin: 10px 0 6px;
+  }
+  .field-label {
+    font: 400 13px/19px var(--sans);
+    color: var(--muted);
+  }
+  .field-input {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1.5px solid var(--edit);
+    font: 400 18px/24px var(--serif);
+    color: var(--ink);
+  }
+  .field-input.sans {
+    font: 400 15px/22px var(--sans);
+  }
+  .seg-row {
+    display: flex;
+    gap: 8px;
+    margin: 6px 0 8px;
+  }
+  .seg {
+    flex: 1;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 600 13px/19px var(--sans);
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+    text-align: center;
+  }
+  .seg.on {
+    color: var(--goldText);
+    border-bottom: 2px solid var(--goldText);
+  }
+  .radio-row {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    font: 400 18px/24px var(--serif);
+    color: var(--ink);
+  }
+  .warn-text {
+    font: 400 13px/19px var(--sans);
+    color: var(--danger);
+    margin: 4px 0 0;
+  }
+
+  /* ===================================================================== */
+  /* VARIANTE A2 · RONDA 2 (A CON CUADRÍCULA 2 × 4 DE B EN CREMA PLANA)    */
+  /* Tipografía en em para escalar de verdad al 200 %; mínimos de 48 px    */
+  /* ===================================================================== */
+  figure.fig-320 { width: 320px; }
+  .a2-phone {
+    width: 360px;
+    height: 800px;
+    background: var(--cream);
+    position: relative;
+    overflow: hidden;
+    outline: 1px solid #C9C4BB;
+    display: flex;
+    flex-direction: column;
+    font-size: 16px;
+    overflow-wrap: break-word;
+  }
+  .a2-phone.x2-320 {
+    width: 320px;
+    font-size: 32px;
+  }
+  .a2-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 20px 32px;
+  }
+  .a2-backbar {
+    min-height: 48px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .a2-back {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 6px 0;
+    display: inline-flex;
+    align-items: center;
+    font: 600 0.9375em/1.4 var(--sans);
+    color: var(--ink);
+  }
+  .a2-edit-row {
+    min-height: 48px;
+    padding: 6px 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .a2-name {
+    font: 400 1.75em/1.18 var(--serif);
+    color: var(--ink);
+  }
+  .a2-level-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0;
+  }
+  .a2-detail {
+    font: 400 0.8125em/1.46 var(--sans);
+    color: var(--muted);
+  }
+  .a2-body {
+    font: 400 0.9375em/1.46 var(--sans);
+    color: var(--text);
+  }
+  .a2-gold-word {
+    font: 400 0.8125em/1.46 var(--sans);
+    color: var(--goldText);
+  }
+  .a2-contacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 4px 0 14px;
+  }
+  .a2-contact-btn {
+    min-width: 56px;
+    min-height: 48px;
+    padding: 4px 6px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--ink);
+    font: 400 0.8125em/1.35 var(--sans);
+  }
+  .a2-conversion {
+    font: 400 0.8125em/1.46 var(--sans);
+    color: var(--ink);
+  }
+  .a2-num {
+    font: 400 1.125em/1.33 var(--serif);
+    color: var(--ink);
+  }
+  .a2-num.gold {
+    color: var(--goldText);
+  }
+
+  /* Bloque Club Florece en crema plana con cuadrícula 2 × 4 */
+  .a2-garden {
+    margin: 16px 0 12px;
+  }
+  .a2-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 6px;
+  }
+  .a2-title {
+    font: 400 1.125em/1.33 var(--serif);
+    color: var(--ink);
+  }
+  .a2-count {
+    font: 400 0.8125em/1.46 var(--sans);
+    color: var(--ink);
+  }
+  .a2-count.gold {
+    color: var(--goldText);
+  }
+  .a2-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 48px);
+    gap: 10px 12px;
+    padding: 6px 0 8px;
+  }
+  .a2-ring {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1.4px dashed var(--lineStrong);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .a2-ring.filled {
+    border: 1.5px solid var(--ink);
+  }
+  .a2-ring.gold {
+    border: 1.5px solid var(--gold);
+  }
+  .a2-notice {
+    padding: 8px 0;
+    margin: 2px 0 6px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font: 400 0.9375em/1.46 var(--sans);
+    color: var(--ink);
+  }
+  .a2-notice.warn {
+    color: var(--danger);
+  }
+
+  /* Controles tocables >= 48 px */
+  .a2-btn {
+    min-height: 48px;
+    min-width: 48px;
+    width: 100%;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px;
+    font: 700 0.96875em/1.3 var(--sans);
+    color: var(--ink);
+    text-align: center;
+    background: transparent;
+  }
+  .a2-action {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 8px 0;
+    display: inline-flex;
+    align-items: center;
+    font: 700 0.96875em/1.3 var(--sans);
+    color: var(--ink);
+  }
+  .a2-action.blue {
+    color: var(--blue);
+  }
+
+  /* Historial y detalle de pedido en A2 */
+  .a2-hist { margin-top: 8px; }
+  .a2-hist.div > .a2-hist-row + .a2-hist-row { border-top: 1px solid var(--line); }
+  .a2-hist-row {
+    min-height: 48px;
+    padding: 10px 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 4px 12px;
+  }
+  .a2-hist-copy { flex: 1 1 170px; min-width: 0; }
+  .a2-hist-title { font: 400 1.125em/1.33 var(--serif); color: var(--ink); }
+  .a2-hist-sub { font: 400 0.8125em/1.46 var(--sans); color: var(--muted); margin-top: 2px; }
+  .a2-hist-kind { font: 400 0.8125em/1.46 var(--sans); color: var(--muted); }
+  .a2-hist-kind.gold { color: var(--goldText); }
+
+  .a2-order-title { font: 400 1.75em/1.18 var(--serif); color: var(--ink); margin: 0; }
+  .a2-big-price { font: 400 2em/1.19 var(--serif); color: var(--ink); margin: 2px 0; }
+  .a2-step-lbl { font: 400 0.8125em/1.46 var(--sans); color: var(--muted); }
+  .a2-step-lbl.current { font: 600 0.8125em/1.46 var(--sans); color: var(--ink); }
+  .a2-state-title { font: 400 1.125em/1.33 var(--serif); color: var(--ink); margin: 6px 0 4px; }
+  .a2-club-block {
+    padding: 10px 0;
+    margin: 8px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .a2-club-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .a2-nav-row {
+    min-height: 48px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font: 600 0.9375em/1.4 var(--sans);
+    color: var(--ink);
+  }
+  .a2-footer {
+    border-top: 1px solid var(--line);
+    background: var(--cream);
+    padding: 10px 20px;
+    flex-shrink: 0;
+  }
+
+  /* Hoja corta en A2 */
+  .a2-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--cream);
+    border-radius: 16px 16px 0 0;
+    padding: 8px 20px 20px;
+    max-height: 90%;
+    overflow-y: auto;
+  }
+  .a2-sheet-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .a2-sheet-title {
+    font: 400 1.375em/1.27 var(--serif);
+    color: var(--ink);
+    margin: 0;
+  }
+  .a2-field { margin: 10px 0 6px; }
+  .a2-field-label { font: 400 0.8125em/1.46 var(--sans); color: var(--muted); }
+  .a2-field-input {
+    min-height: 48px;
+    padding: 8px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1.5px solid var(--edit);
+    font: 400 1.125em/1.33 var(--serif);
+    color: var(--ink);
+  }
+  .a2-field-input.sans {
+    font: 400 0.9375em/1.46 var(--sans);
+    color: var(--text);
+  }
+  .a2-check-row {
+    min-height: 48px;
+    padding: 8px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font: 400 0.9375em/1.46 var(--sans);
+    color: var(--text);
+  }
+  .a2-check-row.on {
+    color: var(--ink);
+  }
+  .a2-seg-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 8px;
+  }
+  .a2-seg {
+    flex: 1 1 120px;
+    min-height: 48px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 600 0.8125em/1.4 var(--sans);
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+    text-align: center;
+  }
+  .a2-seg.on {
+    color: var(--goldText);
+    border-bottom: 2px solid var(--goldText);
+  }
+  .a2-warn {
+    font: 400 0.8125em/1.46 var(--sans);
+    color: var(--danger);
+    margin: 4px 0 0;
+  }
+
+  /* ===================================================================== */
+  /* VARIANTE A3 · RONDA 3 (ALINEADA CON DOMINIO club-florece.ts #309)     */
+  /* ===================================================================== */
+  .a2-phone.x2-360 {
+    width: 360px;
+    font-size: 32px;
+  }
+  .a3-undo-strip {
+    padding: 8px 0 6px;
+    margin: 2px 0 8px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .a3-undo-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  .a3-undo-btn {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 10px 8px 10px 0;
+    border: 0;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    font: 700 0.96875em/1.3 var(--sans);
+    color: var(--blue);
+    cursor: pointer;
+  }
+
+  /* Modo captura aislada 360 × 800 (?capture=id&zoom=200) */
+  html.capture-mode,
+  html.capture-mode body {
+    margin: 0;
+    padding: 0;
+    width: 360px;
+    height: 800px;
+    overflow: hidden;
+    background: var(--cream);
+  }
+  html.capture-mode body > *:not(#capture-stage) {
+    display: none !important;
+  }
+  #capture-stage .a2-phone {
+    outline: none;
+  }
+  html.capture-z2 #capture-stage .a2-phone {
+    width: 360px;
+    font-size: 32px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Definiciones SVG reutilizables: cero dependencias externas -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Lápiz editable -->
+    <g id="ico-pencil">
+      <path d="M3 11.5L2.3 14.7L5.5 14L13.5 6L11 3.5L3 11.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+    <!-- Escribir -->
+    <g id="ico-msg">
+      <path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 18 17h-7.5L6 21v-4a2.5 2.5 0 0 1-2.5-2.5z" fill="none" stroke="#2E4A63" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <!-- Llamar -->
+    <g id="ico-phone">
+      <path d="M7 3h2.5l1.6 4.6L8.9 9.2a12 12 0 0 0 5.9 5.9l1.6-2.2L21 14.5V17a4 4 0 0 1-4 4C9.3 21 3 14.7 3 7a4 4 0 0 1 4-4Z" fill="none" stroke="#2E4A63" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <!-- Cotizar -->
+    <g id="ico-quote">
+      <path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h4" fill="none" stroke="#2E4A63" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <!-- Moño de la casa (goldText) -->
+    <g id="ico-bow">
+      <path d="M 29.6,24.2 Q 32,22.8 34.4,24.2 Q 35.4,28 34.4,31.8 Q 32,33.2 29.6,31.8 Q 28.6,28 29.6,24.2 Z M 29,25.2 C 22.5,18.5 10.5,13.5 5.8,19.2 C 2.4,23.6 6.4,30.6 14.2,31.2 C 19.4,31.6 24.4,30.8 29,29.6 M 11.5,22.6 C 16.5,23.4 22,25.4 28.6,27.4 M 35,25.2 C 41.5,18.5 53.5,13.5 58.2,19.2 C 61.6,23.6 57.6,30.6 49.8,31.2 C 44.6,31.6 39.6,30.8 35,29.6 M 52.5,22.6 C 47.5,23.4 42,25.4 35.4,27.4 M 30.4,32.6 C 29.2,38.5 26.2,44.5 20.5,50.5 L 24.6,50.2 L 26.2,54.4 C 29.6,47.6 32,40.6 32.6,33.2 M 33.6,32.6 C 34.8,38.5 37.8,44.5 43.5,50.5 L 39.4,50.2 L 37.8,54.4 C 34.4,47.6 32,40.6 31.4,33.2" fill="none" stroke="#755B00" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <!-- Flor ganada (tinta con centro dorado) -->
+    <g id="flower-ink">
+      <circle cx="16" cy="9.2" r="4.3" fill="#2E4A63"/>
+      <circle cx="22.5" cy="13.9" r="4.3" fill="#2E4A63"/>
+      <circle cx="20" cy="21.5" r="4.3" fill="#2E4A63"/>
+      <circle cx="12" cy="21.5" r="4.3" fill="#2E4A63"/>
+      <circle cx="9.5" cy="13.9" r="4.3" fill="#2E4A63"/>
+      <circle cx="16" cy="16" r="3.6" fill="#F5F1EA"/>
+      <circle cx="16" cy="16" r="2.3" fill="#C9A227"/>
+    </g>
+    <!-- Flor dorada (jardín completo 8 de 8: momento dorado único) -->
+    <g id="flower-gold">
+      <circle cx="16" cy="9.2" r="4.3" fill="#C9A227"/>
+      <circle cx="22.5" cy="13.9" r="4.3" fill="#C9A227"/>
+      <circle cx="20" cy="21.5" r="4.3" fill="#C9A227"/>
+      <circle cx="12" cy="21.5" r="4.3" fill="#C9A227"/>
+      <circle cx="9.5" cy="13.9" r="4.3" fill="#C9A227"/>
+      <circle cx="16" cy="16" r="3.5" fill="#FFFDF9"/>
+      <circle cx="16" cy="16" r="2.1" fill="#755B00"/>
+    </g>
+    <!-- Flor dorada sobre crema plana para A2 (sin paper) -->
+    <g id="flower-gold-cream">
+      <circle cx="16" cy="9.2" r="4.3" fill="#C9A227"/>
+      <circle cx="22.5" cy="13.9" r="4.3" fill="#C9A227"/>
+      <circle cx="20" cy="21.5" r="4.3" fill="#C9A227"/>
+      <circle cx="12" cy="21.5" r="4.3" fill="#C9A227"/>
+      <circle cx="9.5" cy="13.9" r="4.3" fill="#C9A227"/>
+      <circle cx="16" cy="16" r="3.5" fill="#F5F1EA"/>
+      <circle cx="16" cy="16" r="2.1" fill="#755B00"/>
+    </g>
+    <!-- Lugar vacío del jardín (contorno punteado, sin llenar) -->
+    <g id="flower-empty">
+      <circle cx="16" cy="16" r="9.5" fill="none" stroke="#BEC7CC" stroke-width="1.35" stroke-dasharray="2.4 2.8"/>
+      <circle cx="16" cy="16" r="1.6" fill="#BEC7CC"/>
+    </g>
+    <!-- Mini ramo ilustrado para miniatura de pedido -->
+    <g id="mini-bouquet">
+      <path d="M14 28 L46 28 L36 54 L24 54 Z" fill="#EADBD0"/>
+      <ellipse cx="22" cy="24" rx="5" ry="10" transform="rotate(-28 22 24)" fill="#7A8B6F"/>
+      <ellipse cx="38" cy="24" rx="5" ry="10" transform="rotate(28 38 24)" fill="#5E6E54"/>
+      <circle cx="25" cy="18" r="7" fill="#D99A94"/><circle cx="25" cy="18" r="2.4" fill="#C9A227"/>
+      <circle cx="35" cy="17" r="6.5" fill="#E9B9B4"/><circle cx="35" cy="17" r="2.2" fill="#C9A227"/>
+      <circle cx="30" cy="23" r="6" fill="#F1D2CB"/><circle cx="30" cy="23" r="2" fill="#C9A227"/>
+    </g>
+  </defs>
+</svg>
+
+<div class="header">
+  <h1>Club Florece MACA (#199) · Ronda 3 (A3), Ronda 2 (A2) y Ronda 1 (A, B y C)</h1>
+  <p>Ronda 3 agrega la variante <strong>A3</strong> a partir de A2, alineada con <code>product/shared/src/domain/club-florece.ts</code> (#309) y la crítica OC-199R2C, conservando intactas A2, A, B y C. Datos ficticios, tokens de <code>theme.ts</code>, marcos de 360 × 800 px (al 100 % y al 200 %) y cero dependencias externas.</p>
+</div>
+
+<!-- ===================================================================== -->
+<!-- VARIANTE A3 · RONDA 3: A2 ALINEADA AL DOMINIO DE CLUB FLORECE (#309)  -->
+<!-- ===================================================================== -->
+<section class="variant-section" id="variante-a3">
+  <div class="variant-head">
+    <h2>Variante A3 · Ronda 3: A2 alineada con el dominio de Club Florece (#309)</h2>
+    <p>Resuelve los 4 Major y los Minor sobre A2: (1) una flor cuenta solo si el pedido está <strong>entregado y pagado completo</strong>, con $500 o más sin envío; (2) cancelar después del canje no retira el regalo: el pedido sale del conteo y la siguiente tarjeta queda debiendo 1 d'tallito (<code>owed = 1</code>); (3) acción <strong>«Deshacer» de 48 px</strong> justo después de canjear, solo en la última tarjeta y nunca con el regalo ya entregado; (4) sin marca manual «No cuenta» por pedido: cada pedido muestra el motivo calculado por <code>flowerVerdict</code>; fechas dentro de 2026 sin años futuros y aclaración en la ficha de que el canje se confirma al sincronizar.</p>
+  </div>
+
+  <div class="board">
+    <!-- A3.1: Ficha en 3 de 8 con regla exacta del dominio y motivos calculados -->
+    <figure>
+      <figcaption><b>A3.1 · Ficha en 3 de 8 (base exacta y motivos calculados).</b> Exige entregado y pagado completo ($500+ sin envío), vigencia en 2026 y motivos calculados sin «No cuenta» manual.</figcaption>
+      <div class="a2-phone" id="a3-ficha">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Sofía Madrigal</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row"><span class="a2-detail">Frecuente</span></div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">Te contacta por WhatsApp</span>
+            <span class="a2-detail">· desde febrero</span>
+          </div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">351 148 2904</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:75%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">3 de 4</span> cotizaciones se volvieron pedido</div>
+
+          <!-- Jardín A3: 2 × 4 sobre crema plana -->
+          <div class="a2-garden" role="region" aria-label="Club Florece, 3 de 8 d'tallitos">
+            <div class="a2-head">
+              <span class="a2-title">Club Florece</span>
+              <span class="a2-count"><span class="a2-num">3 de 8</span> d'tallitos · hasta el 31 de diciembre de 2026</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+            </div>
+            <div class="a2-detail">Pedido entregado y pagado completo, de $500 o más sin envío · faltan 5</div>
+          </div>
+
+          <div class="note-wrap">
+            <div class="a2-edit-row">
+              <span class="a2-body ul">Prefiere tonos durazno y eucalipto</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div class="a2-hist div">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Sol</div>
+                <div class="a2-hist-sub">14 de diciembre · $1,250.00 sin envío · pagado · aún no se entrega</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Bruma</div>
+                <div class="a2-hist-sub">12 de diciembre · $680.00 sin envío · entregado · faltan $200.00 por pagar</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Alba</div>
+                <div class="a2-hist-sub">2 de diciembre · $680.00 sin envío · entregado y pagado · sumó 1 d'tallito</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Detalle Brisa</div>
+                <div class="a2-hist-sub">19 de noviembre · $450.00 sin envío · menos de $500 sin envío</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Nube</div>
+                <div class="a2-hist-sub">18 de febrero · $620.00 sin envío · fuera de las fechas del Club</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A3.2: Texto al 200 % a 360 × 800 -->
+    <figure>
+      <figcaption><b>A3.2 · Texto al 200 % (360 × 800).</b> Marco a 32 px base: cifra en serif, regla «entregado y pagado completo» y motivo calculado sin corte horizontal.</figcaption>
+      <div class="a2-phone x2-360" id="a3-ficha-200">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Sofía Madrigal</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-garden" role="region" aria-label="Club Florece, 3 de 8 d'tallitos">
+            <div class="a2-head">
+              <span class="a2-title">Club Florece</span>
+              <span class="a2-count"><span class="a2-num">3 de 8</span> d'tallitos · hasta el 31 de diciembre de 2026</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+            </div>
+            <div class="a2-detail">Pedido entregado y pagado completo, de $500 o más sin envío · faltan 5</div>
+          </div>
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Sol</div>
+                <div class="a2-hist-sub">14 de diciembre · $1,250.00 sin envío · aún no se entrega</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A3.3: Detalle de pedido con motivo calculado (sin «No cuenta» manual) -->
+    <figure>
+      <figcaption><b>A3.3 · Motivo calculado en el pedido (sin marca manual).</b> Aunque Ramo Sol ya está liquidado, muestra «aún no se entrega» calculado por el estado, sin botón «No cuenta».</figcaption>
+      <div class="a2-phone" id="a3-pedido">
+        <div class="a2-backbar"><span class="a2-back">‹ Pedidos</span></div>
+        <div class="a2-scroll">
+          <div class="order-head-row">
+            <h2 class="a2-order-title">Ramo Sol</h2>
+            <div class="thumb"><svg width="52" height="52" viewBox="0 0 60 60"><use href="#mini-bouquet"/></svg></div>
+          </div>
+          <div class="a2-detail" style="margin-top:4px;">Sofía Madrigal · P-0151</div>
+          <div class="a2-body" style="color:var(--ink);margin-top:4px;">14 de diciembre · Tarde · 5:00&nbsp;p.&nbsp;m.</div>
+          <div class="a2-state-title">Envío a Madero 412, Centro</div>
+
+          <div class="steps-bar" aria-hidden="true">
+            <div class="step-col"><div class="step-line"></div><div class="a2-step-lbl">Armar</div></div>
+            <div class="step-col"><div class="step-line current"></div><div class="a2-step-lbl current">Listo</div></div>
+            <div class="step-col"><div class="step-line" style="background:var(--line);"></div><div class="a2-step-lbl">Entregar</div></div>
+          </div>
+
+          <div class="a2-club-block">
+            <div class="a2-club-row">
+              <div class="a2-ring" style="width:34px;height:34px;flex-shrink:0;" aria-hidden="true"></div>
+              <div style="flex:1;">
+                <div class="a2-body" style="color:var(--ink);">Aún no cuenta · aún no se entrega</div>
+                <div class="a2-detail">Pagado completo ($1,250.00 sin envío) · suma 1 d'tallito al quedar entregado y pagado completo</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div class="a2-detail">Liquidado</div>
+            <div class="a2-big-price">$0.00</div>
+            <div class="a2-detail">Pagado $1,340.00 · ramo $1,250.00 + envío $90.00</div>
+          </div>
+
+          <div class="a2-nav-row" style="margin-top:16px;">
+            <span>Ver jardín de Sofía (3 de 8)</span>
+            <span class="a2-detail">›</span>
+          </div>
+          <div class="a2-nav-row">
+            <span>Ver pagos</span>
+            <span class="a2-detail">›</span>
+          </div>
+        </div>
+        <div class="a2-footer">
+          <div class="a2-btn">Marcar como entregado</div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A3.4: 8 de 8 listo para canjear (momento dorado + nota de sincronización) -->
+    <figure>
+      <figcaption><b>A3.4 · Jardín 8 de 8 listo para canjear.</b> Ramo Luna Grande cuenta por estar entregado y pagado; la ficha aclara que el canje se confirma al sincronizar.</figcaption>
+      <div class="a2-phone" id="a3-completo">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="a2-gold-word">Clienta de casa</span>
+          </div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">Te contacta por Instagram</span>
+            <span class="a2-detail">· desde marzo</span>
+          </div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">351 209 7741</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:88%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">8 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <div class="a2-garden" role="region" aria-label="Club Florece, 8 de 8 d'tallitos, tarjeta 1 completa">
+            <div class="a2-head">
+              <span class="a2-title">Club Florece · tarjeta 1</span>
+              <span class="a2-count gold"><span class="a2-num gold">8 de 8</span> d'tallitos · jardín completo</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+            </div>
+            <div class="a2-detail" style="margin-bottom:10px;color:var(--ink);">Vigente al 31 de diciembre de 2026 · el canje se confirma al sincronizar</div>
+            <div class="a2-btn">Canjear d'tallito sorpresa</div>
+          </div>
+
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Luna Grande</div>
+                <div class="a2-hist-sub">12 de diciembre · $940.00 sin envío · entregado y pagado · completó 8 de 8</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A3.5: Hoja corta de canje dentro de fechas reales del Club (diciembre 2026, sin años futuros) -->
+    <figure>
+      <figcaption><b>A3.5 · Hoja de canje (fechas dentro del Club 2026).</b> Sin años futuros inventados: rechaza el domingo 20 de diciembre y pide día laboral entre el 16 y el 31 de diciembre.</figcaption>
+      <div class="a2-phone" id="a3-hoja">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll" aria-hidden="true">
+          <div class="a2-edit-row"><span class="a2-name ul">Elena Villaseñor</span></div>
+          <div class="a2-level-row"><svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg><span class="a2-gold-word">Clienta de casa</span></div>
+        </div>
+
+        <div class="scrim"></div>
+        <div class="a2-sheet" role="dialog" aria-label="Canjear d'tallito sorpresa">
+          <div class="grip"></div>
+          <div class="a2-sheet-head">
+            <h3 class="a2-sheet-title">Canjear d'tallito sorpresa</h3>
+            <span class="a2-action blue">Cancelar</span>
+          </div>
+          <div class="a2-detail">Tarjeta 1 · D'tallito sorpresa · $0.00 cortesía (no suma d'tallito)</div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Fecha de entrega (+2 días, día laboral)</div>
+            <div class="a2-field-input">
+              <span>20 de diciembre</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+            <div class="a2-warn">El domingo 20 de diciembre no es laboral (tampoco aplica en alta demanda). Elige un día laboral entre el 16 y el 31 de diciembre.</div>
+          </div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Entrega</div>
+            <div class="a2-seg-row">
+              <div class="a2-seg on">Recoger en tienda</div>
+              <div class="a2-seg">A domicilio (+envío)</div>
+            </div>
+            <div class="a2-detail">El envío a domicilio se cobra aparte y no cuenta para otro d'tallito.</div>
+          </div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Nota para el arreglo (opcional)</div>
+            <div class="a2-field-input sans">
+              <span>Lisianthus blancos · tarjeta física revisada</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="a2-btn">Apartar d'tallito sorpresa</div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A3.6: Justo después de canjear: Deshacer de 48 px + 0 de 8 en tarjeta 2 + nota de sincronización -->
+    <figure>
+      <figcaption><b>A3.6 · Justo después de canjear («Deshacer» ≥ 48 px).</b> Abre la tarjeta 2 en 0 de 8, aclara que se confirma al sincronizar y ofrece «Deshacer» (solo última tarjeta, antes de entregar el regalo).</figcaption>
+      <div class="a2-phone" id="a3-deshacer">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="a2-gold-word">Clienta de casa</span>
+          </div>
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:88%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">8 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <div class="a2-garden" role="region" aria-label="Club Florece, tarjeta 2 en 0 de 8, regalo apartado">
+            <div class="a3-undo-strip" role="status">
+              <div class="a3-undo-top">
+                <span class="a2-body" style="color:var(--ink);">Tarjeta 1 canjeada · regalo para el 17 de diciembre</span>
+                <button type="button" class="a3-undo-btn">Deshacer</button>
+              </div>
+              <div class="a2-detail">El canje se confirma al sincronizar · solo deshace la última tarjeta mientras el regalo no se haya entregado</div>
+            </div>
+
+            <div class="a2-head" style="margin-top:8px;">
+              <span class="a2-title">Club Florece · tarjeta 2</span>
+              <span class="a2-count"><span class="a2-num">0 de 8</span> d'tallitos · hasta el 31 de diciembre de 2026</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+            </div>
+            <div class="a2-detail" style="margin-bottom:10px;">Pedido entregado y pagado completo, de $500 o más sin envío · faltan 8</div>
+            <div class="a2-btn">D'tallito apartado · ver pedido</div>
+          </div>
+
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">D'tallito sorpresa</div>
+                <div class="a2-hist-sub">17 de diciembre · $0.00 cortesía · apartado · no suma d'tallito</div>
+              </div>
+              <span class="a2-hist-kind gold">Regalo</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Luna Grande</div>
+                <div class="a2-hist-sub">12 de diciembre · $940.00 sin envío · entregado y pagado · sumó 1 d'tallito</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A3.7: Cancelar un pedido contado después del canje (owed = 1, regalo no se retira, sin Deshacer si ya se entregó) -->
+    <figure>
+      <figcaption><b>A3.7 · Cancelar después del canje («debe 1 d'tallito», <code>owed = 1</code>).</b> El regalo entregado no se retira (ni tiene «Deshacer»); el pedido sale y la tarjeta 2 queda en 0 de 8 debiendo 1 flor.</figcaption>
+      <div class="a2-phone" id="a3-debe">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="a2-gold-word">Clienta de casa</span>
+          </div>
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:77%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">7 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <div class="a2-garden" role="region" aria-label="Club Florece, tarjeta 2 en 0 de 8, debe 1 d'tallito">
+            <div class="a2-notice">Ramo Luna Grande cancelado · el regalo entregado no se retira</div>
+            <div class="a2-head" style="margin-top:8px;">
+              <span class="a2-title">Club Florece · tarjeta 2</span>
+              <span class="a2-count"><span class="a2-num">0 de 8</span> d'tallitos · debe 1 d'tallito</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+            </div>
+            <div class="a2-detail">El próximo pedido entregado y pagado ($500 o más sin envío) repone esa flor · faltan 9 para otro regalo</div>
+          </div>
+
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">D'tallito sorpresa</div>
+                <div class="a2-hist-sub">16 de diciembre · $0.00 cortesía · entregado · se conserva</div>
+              </div>
+              <span class="a2-hist-kind gold">Regalo</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Luna Grande</div>
+                <div class="a2-hist-sub">12 de diciembre · $940.00 sin envío · cancelado · dejó 1 d'tallito por reponer</div>
+              </div>
+              <span class="a2-hist-kind">Cancelado</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Alba</div>
+                <div class="a2-hist-sub">28 de noviembre · $680.00 sin envío · entregado y pagado · sumó 1 d'tallito</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- VARIANTE A2 · RONDA 2: A CON CUADRÍCULA 2 × 4 SOBRE CREMA PLANA       -->
+<!-- ===================================================================== -->
+<section class="variant-section" id="variante-a2">
+  <div class="variant-head">
+    <h2>Variante A2 · Ronda 2 (elegida): A con cuadrícula 2 × 4 sobre crema plana</h2>
+    <p>Ocho aros (2 × 4) directo sobre crema plana, sin papel, borde ni loma; cifra «3 de 8» en serif que resiste el 200 % a 320 px; base explícita ($500 o más sin envío, pagado completo, estado «faltan $200»); sin doble canje («D'tallito apartado · ver pedido»); devolución de 8 al cancelar regalo y caída con «se quitó 1 d'tallito» al cancelar pedido pagado; «No cuenta» por pedido con motivo y reversible; todo lo tocable ≥ 48 px.</p>
+  </div>
+
+  <div class="board">
+    <!-- A2.1: Ficha en 3 de 8 con cuadrícula 2x4 en crema plana y base visible -->
+    <figure>
+      <figcaption><b>A2.1 · Ficha en 3 de 8 (2 × 4 en crema plana).</b> Cifra «3 de 8» en serif, base sin envío al pagar completo e historial con «faltan $200», «no cuenta» y «menor a $500».</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Sofía Madrigal</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row"><span class="a2-detail">Frecuente</span></div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">Te contacta por WhatsApp</span>
+            <span class="a2-detail">· desde abril</span>
+          </div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">351 148 2904</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:75%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">3 de 4</span> cotizaciones se volvieron pedido</div>
+
+          <!-- Jardín A2: 2x4 sobre crema plana, sin papel, borde ni loma -->
+          <div class="a2-garden" role="region" aria-label="Club Florece, 3 de 8 d'tallitos">
+            <div class="a2-head">
+              <span class="a2-title">Club Florece</span>
+              <span class="a2-count"><span class="a2-num">3 de 8</span> d'tallitos · hasta diciembre</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+            </div>
+            <div class="a2-detail">Pedido de $500 o más sin envío, al quedar pagado completo · faltan 5</div>
+          </div>
+
+          <div class="note-wrap">
+            <div class="a2-edit-row">
+              <span class="a2-body ul">Prefiere tonos durazno y eucalipto</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div class="a2-hist div">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Bruma</div>
+                <div class="a2-hist-sub">14 de diciembre · $680.00 sin envío · faltan $200.00</div>
+              </div>
+              <span class="a2-hist-kind">Apartado</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Alba</div>
+                <div class="a2-hist-sub">2 de diciembre · $680.00 sin envío · pagado · sumó 1 d'tallito</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Sol</div>
+                <div class="a2-hist-sub">25 de noviembre · $1,250.00 sin envío · no cuenta (ya se dio en tienda)</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Detalle Brisa</div>
+                <div class="a2-hist-sub">19 de noviembre · $450.00 sin envío · menor a $500</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.2: Prueba al 200 % en 320 px de ancho -->
+    <figure class="fig-320">
+      <figcaption><b>A2.2 · Texto al 200 % a 320 px.</b> Marco de 320 × 800 a 32 px base: cabecera apilada, «3 de 8» en serif y cuadrícula 2 × 4 sin corte ni desborde.</figcaption>
+      <div class="a2-phone x2-320">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Sofía Madrigal</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-conversion" style="margin-top:6px;"><span class="a2-num">3 de 4</span> cotizaciones se volvieron pedido</div>
+
+          <div class="a2-garden" role="region" aria-label="Club Florece, 3 de 8 d'tallitos">
+            <div class="a2-head">
+              <span class="a2-title">Club Florece</span>
+              <span class="a2-count"><span class="a2-num">3 de 8</span> d'tallitos</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+              <div class="a2-ring"></div>
+            </div>
+            <div class="a2-detail">Pedido de $500 o más sin envío, pagado completo · faltan 5</div>
+          </div>
+
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Bruma</div>
+                <div class="a2-hist-sub">14 de diciembre · $680.00 sin envío · faltan $200</div>
+              </div>
+              <span class="a2-hist-kind">Apartado</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.3: Base sin envío cuando faltan $200 para llegar a $500 -->
+    <figure>
+      <figcaption><b>A2.3 · «Faltan $200» sin envío ($300 + $90 envío).</b> El envío no entra en la base de $500: avisa cuánto falta en flores por si la clienta suma otro d'tallito.</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Cotización</span></div>
+        <div class="a2-scroll">
+          <h2 class="a2-order-title" style="margin:4px 0 2px;">Convertir en pedido</h2>
+          <div class="a2-detail">Detalle Rocío · Sofía Madrigal (lleva 3 de 8)</div>
+
+          <div class="a2-field" style="margin-top:14px;">
+            <div class="a2-field-label">Fecha de entrega</div>
+            <div class="a2-field-input">
+              <span>16 de diciembre</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Entrega</div>
+            <div class="a2-seg-row">
+              <div class="a2-seg">Recoger en tienda</div>
+              <div class="a2-seg on">A domicilio</div>
+            </div>
+            <div class="a2-detail">Madero 412, Centro · Zona Centro $90.00</div>
+          </div>
+
+          <div class="a2-club-block" style="margin-top:12px;">
+            <div class="a2-club-row">
+              <div class="a2-ring" style="width:34px;height:34px;flex-shrink:0;" aria-hidden="true"></div>
+              <div style="flex:1;">
+                <div class="a2-body" style="color:var(--ink);">Faltan $200.00 sin envío para 1 d'tallito</div>
+                <div class="a2-detail">Arreglo $300.00 · mínimo $500.00 sin envío, pagado completo</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div class="a2-detail">Total con envío ($300.00 + $90.00)</div>
+            <div class="a2-big-price">$390.00</div>
+            <div class="a2-detail">El envío de $90.00 no cuenta para Club Florece</div>
+          </div>
+        </div>
+        <div class="a2-footer">
+          <div class="a2-btn">Apartar pedido</div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.3b: Solo cuenta al quedar pagado completo (anticipo, faltan $200 por pagar) -->
+    <figure>
+      <figcaption><b>A2.3b · Solo al quedar pagado completo («faltan $200»).</b> Aunque el ramo es de $680.00 sin envío, en anticipo aún debe $200.00 y todavía no suma flor.</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Pedidos</span></div>
+        <div class="a2-scroll">
+          <div class="order-head-row">
+            <h2 class="a2-order-title">Ramo Bruma</h2>
+            <div class="thumb"><svg width="52" height="52" viewBox="0 0 60 60"><use href="#mini-bouquet"/></svg></div>
+          </div>
+          <div class="a2-detail" style="margin-top:4px;">Sofía Madrigal · P-0151</div>
+          <div class="a2-body" style="color:var(--ink);margin-top:4px;">16 de diciembre · Tarde · 5:00&nbsp;p.&nbsp;m.</div>
+          <div class="a2-state-title">Envío a Madero 412, Centro</div>
+
+          <div class="steps-bar" aria-hidden="true">
+            <div class="step-col"><div class="step-line current"></div><div class="a2-step-lbl current">Armar</div></div>
+            <div class="step-col"><div class="step-line" style="background:var(--line);"></div><div class="a2-step-lbl">Listo</div></div>
+            <div class="step-col"><div class="step-line" style="background:var(--line);"></div><div class="a2-step-lbl">Entregar</div></div>
+          </div>
+
+          <div class="a2-club-block">
+            <div class="a2-club-row">
+              <div class="a2-ring" style="width:34px;height:34px;flex-shrink:0;" aria-hidden="true"></div>
+              <div style="flex:1;">
+                <div class="a2-body" style="color:var(--ink);">Aún no suma · faltan $200.00 por pagar</div>
+                <div class="a2-detail">Base $680.00 sin envío ($500 o más) · solo cuenta al quedar pagado completo</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div class="a2-detail">Faltan</div>
+            <div class="a2-big-price">$200.00</div>
+            <div class="a2-detail">Pagado $570.00 de $770.00 · ramo $680.00 + envío $90.00</div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="a2-btn">Anotar pago de $200.00</div>
+          </div>
+
+          <div class="a2-nav-row" style="margin-top:14px;">
+            <span>Ver jardín de Sofía (3 de 8)</span>
+            <span class="a2-detail">›</span>
+          </div>
+          <div class="a2-nav-row">
+            <span>Ver pagos</span>
+            <span class="a2-detail">›</span>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.4: Hoja corta «No cuenta» por pedido con motivo -->
+    <figure>
+      <figcaption><b>A2.4 · «No cuenta» con motivo (hoja corta).</b> Desde la acción «No cuenta en Club Florece» del pedido pagado, registra el motivo sin cancelar la venta.</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Pedidos</span></div>
+        <div class="a2-scroll" aria-hidden="true">
+          <div class="order-head-row">
+            <h2 class="a2-order-title">Ramo Sol</h2>
+            <div class="thumb"><svg width="52" height="52" viewBox="0 0 60 60"><use href="#mini-bouquet"/></svg></div>
+          </div>
+          <div class="a2-detail" style="margin-top:4px;">Sofía Madrigal · P-0142 · $1,250.00 sin envío</div>
+          <div class="a2-club-block" style="margin-top:12px;">
+            <div class="a2-body" style="color:var(--ink);">Sumó 1 d'tallito · 1 por pedido pagado de $500 o más</div>
+            <div><span class="a2-action blue">No cuenta en Club Florece</span></div>
+          </div>
+        </div>
+
+        <div class="scrim"></div>
+        <div class="a2-sheet" role="dialog" aria-label="Marcar pedido como no cuenta en Club Florece">
+          <div class="grip"></div>
+          <div class="a2-sheet-head">
+            <h3 class="a2-sheet-title">No cuenta en Club Florece</h3>
+            <span class="a2-action blue">Cancelar</span>
+          </div>
+          <div class="a2-detail">Ramo Sol · $1,250.00 sin envío · el pedido sigue pagado</div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Motivo</div>
+            <div class="a2-check-row on">
+              <span>Ya se dio sticker en tarjeta física</span>
+              <span aria-hidden="true">✓</span>
+            </div>
+            <div class="a2-check-row">
+              <span>Cortesía o ajuste de taller</span>
+              <span></span>
+            </div>
+            <div class="a2-check-row">
+              <span>Otro motivo</span>
+              <span></span>
+            </div>
+          </div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Nota (opcional)</div>
+            <div class="a2-field-input sans">
+              <span>Llevó su tarjeta física al recoger</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="a2-btn">Guardar como «no cuenta»</div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.5: Pedido marcado «No cuenta» con motivo visible y acción reversible de 48 px -->
+    <figure>
+      <figcaption><b>A2.5 · Pedido en «no cuenta» (reversible).</b> Queda el motivo auditado en el pedido y «Volver a contar» (48 px) lo revierte en un toque.</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Pedidos</span></div>
+        <div class="a2-scroll">
+          <div class="order-head-row">
+            <h2 class="a2-order-title">Ramo Sol</h2>
+            <div class="thumb"><svg width="52" height="52" viewBox="0 0 60 60"><use href="#mini-bouquet"/></svg></div>
+          </div>
+          <div class="a2-detail" style="margin-top:4px;">Sofía Madrigal · P-0142</div>
+          <div class="a2-body" style="color:var(--ink);margin-top:4px;">25 de noviembre · Recogió en tienda</div>
+          <div class="a2-state-title">Entregado</div>
+
+          <div class="a2-club-block">
+            <div class="a2-body" style="color:var(--ink);">No cuenta en Club Florece</div>
+            <div class="a2-detail">Motivo: ya se dio sticker en tarjeta física · Sofía queda en 3 de 8</div>
+            <div>
+              <span class="a2-action blue">Volver a contar</span>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div class="a2-detail">Liquidado</div>
+            <div class="a2-big-price">$0.00</div>
+            <div class="a2-detail">Pagado $1,250.00 de $1,250.00 sin envío</div>
+          </div>
+
+          <div class="a2-nav-row" style="margin-top:16px;">
+            <span>Ver jardín de Sofía (3 de 8)</span>
+            <span class="a2-detail">›</span>
+          </div>
+          <div class="a2-nav-row">
+            <span>Ver pagos</span>
+            <span class="a2-detail">›</span>
+          </div>
+        </div>
+        <div class="a2-footer">
+          <div class="a2-btn">Ver comprobante</div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.6: Hoja corta de canje con línea de cortesía y bloqueo de fecha de B4 -->
+    <figure>
+      <figcaption><b>A2.6 · Hoja de canje (cortesía + bloqueo de fecha).</b> Crea el artículo «D'tallito sorpresa» en cortesía ($0.00) y rechaza semanas de alta demanda proponiendo día laboral.</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll" aria-hidden="true">
+          <div class="a2-edit-row"><span class="a2-name ul">Elena Villaseñor</span></div>
+          <div class="a2-level-row"><svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg><span class="a2-gold-word">Clienta de casa</span></div>
+        </div>
+
+        <div class="scrim"></div>
+        <div class="a2-sheet" role="dialog" aria-label="Canjear d'tallito sorpresa">
+          <div class="grip"></div>
+          <div class="a2-sheet-head">
+            <h3 class="a2-sheet-title">Canjear d'tallito sorpresa</h3>
+            <span class="a2-action blue">Cancelar</span>
+          </div>
+          <div class="a2-detail">Artículo: D'tallito sorpresa · $0.00 cortesía (no suma d'tallito)</div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Fecha de entrega (+2 días, día laboral)</div>
+            <div class="a2-field-input">
+              <span>14 de febrero de 2027</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+            <div class="a2-warn">San Valentín es semana de alta demanda. Elige un día laboral desde el 18 de febrero.</div>
+          </div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Entrega</div>
+            <div class="a2-seg-row">
+              <div class="a2-seg on">Recoger en tienda</div>
+              <div class="a2-seg">A domicilio (+envío)</div>
+            </div>
+            <div class="a2-detail">El envío a domicilio se cobra aparte y no cuenta para otro d'tallito.</div>
+          </div>
+
+          <div class="a2-field">
+            <div class="a2-field-label">Nota para el arreglo (opcional)</div>
+            <div class="a2-field-input sans">
+              <span>Lisianthus blancos, sin tarjeta física pendiente</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="a2-btn">Apartar d'tallito sorpresa</div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.7: BLOCKER RESUELTO · Sin doble canje (8 de 8 con regalo ya creado) -->
+    <figure>
+      <figcaption><b>A2.7 · Sin doble canje (Blocker).</b> Con 8 de 8 y el pedido de regalo ya creado, el botón cambia a «D'tallito apartado · ver pedido».</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="a2-gold-word">Clienta de casa</span>
+          </div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">Te contacta por Instagram</span>
+            <span class="a2-detail">· desde marzo</span>
+          </div>
+          <div class="a2-edit-row">
+            <span class="a2-detail ul">351 209 7741</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:88%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">8 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <!-- Jardín 8 de 8 con regalo ya apartado: sin doble canje -->
+          <div class="a2-garden" role="region" aria-label="Club Florece, 8 de 8 d'tallitos, regalo apartado">
+            <div class="a2-head">
+              <span class="a2-title">Club Florece</span>
+              <span class="a2-count gold"><span class="a2-num gold">8 de 8</span> d'tallitos · regalo apartado</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+            </div>
+            <div class="a2-detail" style="margin-bottom:10px;color:var(--ink);">Para el 17 de diciembre · P-0152 · recoge en tienda (reinicia al entregar)</div>
+            <div class="a2-btn">D'tallito apartado · ver pedido</div>
+          </div>
+
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">D'tallito sorpresa</div>
+                <div class="a2-hist-sub">17 de diciembre · $0.00 cortesía · P-0152</div>
+              </div>
+              <span class="a2-hist-kind gold">Regalo</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Luna Grande</div>
+                <div class="a2-hist-sub">12 de diciembre · $940.00 sin envío · pagado · completó 8 de 8</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.8: Cancelar el pedido de regalo devuelve los 8 -->
+    <figure>
+      <figcaption><b>A2.8 · Cancelar regalo devuelve los 8.</b> Al cancelar P-0152, los 8 d'tallitos quedan libres otra vez y vuelve «Canjear d'tallito sorpresa».</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="a2-gold-word">Clienta de casa</span>
+          </div>
+
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:88%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">8 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <div class="a2-garden" role="region" aria-label="Club Florece, 8 de 8 d'tallitos restituidos">
+            <div class="a2-notice">Se canceló el pedido de regalo P-0152 · volvieron sus 8 d'tallitos</div>
+            <div class="a2-head" style="margin-top:8px;">
+              <span class="a2-title">Club Florece</span>
+              <span class="a2-count gold"><span class="a2-num gold">8 de 8</span> d'tallitos · jardín completo</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+              <div class="a2-ring gold"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold-cream"/></svg></div>
+            </div>
+            <div class="a2-detail" style="margin-bottom:10px;color:var(--ink);">D'tallito sorpresa disponible · hasta diciembre</div>
+            <div class="a2-btn">Canjear d'tallito sorpresa</div>
+          </div>
+
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">D'tallito sorpresa</div>
+                <div class="a2-hist-sub">17 de diciembre · P-0152 · cancelado · devolvió 8 d'tallitos</div>
+              </div>
+              <span class="a2-hist-kind">Cancelado</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Luna Grande</div>
+                <div class="a2-hist-sub">12 de diciembre · $940.00 sin envío · pagado · sumó 1 d'tallito</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2.9: Cancelar un pedido pagado baja uno con aviso «se quitó 1 d'tallito» -->
+    <figure>
+      <figcaption><b>A2.9 · Cancelar pedido pagado baja uno.</b> Si se cancela Ramo Luna Grande ($940.00), baja de 8 a 7 de 8, retira el canje y avisa «se quitó 1 d'tallito».</figcaption>
+      <div class="a2-phone">
+        <div class="a2-backbar"><span class="a2-back">‹ Clientes</span></div>
+        <div class="a2-scroll">
+          <div class="a2-edit-row">
+            <span class="a2-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="a2-level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="a2-gold-word">Clienta de casa</span>
+          </div>
+
+          <div class="a2-contacts">
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="a2-contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:77%"></div></div>
+          <div class="a2-conversion"><span class="a2-num">7 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <div class="a2-garden" role="region" aria-label="Club Florece, 7 de 8 d'tallitos">
+            <div class="a2-notice warn">Ramo Luna Grande cancelado · se quitó 1 d'tallito</div>
+            <div class="a2-head" style="margin-top:8px;">
+              <span class="a2-title">Club Florece</span>
+              <span class="a2-count"><span class="a2-num">7 de 8</span> d'tallitos · hasta diciembre</span>
+            </div>
+            <div class="a2-grid" aria-hidden="true">
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="a2-ring"></div>
+            </div>
+            <div class="a2-detail">Falta 1 pedido pagado completo de $500 o más, sin envío</div>
+          </div>
+
+          <div class="a2-hist">
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Luna Grande</div>
+                <div class="a2-hist-sub">12 de diciembre · $940.00 sin envío · cancelado · se quitó 1 d'tallito</div>
+              </div>
+              <span class="a2-hist-kind">Cancelado</span>
+            </div>
+            <div class="a2-hist-row">
+              <div class="a2-hist-copy">
+                <div class="a2-hist-title">Ramo Alba</div>
+                <div class="a2-hist-sub">28 de noviembre · $680.00 sin envío · pagado · sumó 1 d'tallito</div>
+              </div>
+              <span class="a2-hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- ESTRUCTURA A · DE LA CASA: CREMA PLANA, HILERA DE 8 FLORES Y HOJA     -->
+<!-- ===================================================================== -->
+<section class="variant-section">
+  <div class="variant-head">
+    <h2>Variante A · De la casa: jardín en crema plana y canje en hoja corta</h2>
+    <p>Sin cajas ni fondos: una hilera limpia de 8 flores sobre la crema de la ficha, debajo del listón de conversión. En 8 de 8 florece en dorado con el moño de la casa y abre una hoja corta para agendar el pedido del d’tallito sorpresa.</p>
+  </div>
+
+  <div class="board">
+    <!-- A1: 3 de 8 -->
+    <figure>
+      <figcaption><b>A1 · Jardín en 3 de 8.</b> Tres flores ganadas y cinco espacios por florecer, directo sobre crema.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll">
+          <div class="edit-row">
+            <span class="profile-name ul">Sofía Madrigal</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="level-row"><span class="detail">Frecuente</span></div>
+          <div class="edit-row">
+            <span class="detail ul">Te contacta por WhatsApp</span>
+            <span class="detail">&nbsp;· desde abril</span>
+          </div>
+          <div class="edit-row">
+            <span class="detail ul">351 148 2904</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <div class="contact-actions">
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:75%"></div></div>
+          <div class="conversion"><span class="num">3 de 4</span> cotizaciones se volvieron pedido</div>
+
+          <!-- Jardín A: 3 de 8 -->
+          <div class="garden-a" role="region" aria-label="Club Florece, 3 de 8 d’tallitos">
+            <div class="garden-a-head">
+              <span class="garden-a-title">Club Florece</span>
+              <span class="garden-a-count">3 de 8 d’tallitos</span>
+            </div>
+            <div class="flowers-row-8" aria-hidden="true">
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+            </div>
+            <div class="detail">Faltan 5 compras de $500 o más · hasta diciembre</div>
+          </div>
+
+          <div class="note-wrap">
+            <div class="edit-row">
+              <span class="note-text ul">Prefiere tonos durazno y eucalipto</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div class="hist-list div">
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Alba</div><div class="hist-sub">2 de diciembre · $680.00 · sumó 1 d’tallito</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+            <div class="hist-row">
+              <div><div class="hist-title">Detalle Brisa</div><div class="hist-sub">19 de noviembre · $450.00</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Sol</div><div class="hist-sub">4 de noviembre · $1,250.00 · sumó 1 d’tallito</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Sereno</div><div class="hist-sub">12 de octubre · $520.00 · sumó 1 d’tallito</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A2: 8 de 8 completo -->
+    <figure>
+      <figcaption><b>A2 · Jardín completo (8 de 8).</b> Único momento dorado y «Canjear d’tallito sorpresa» junto al jardín.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll">
+          <div class="edit-row">
+            <span class="profile-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="gold-label">Clienta de casa</span>
+          </div>
+          <div class="edit-row">
+            <span class="detail ul">Te contacta por Instagram</span>
+            <span class="detail">&nbsp;· desde marzo</span>
+          </div>
+          <div class="edit-row">
+            <span class="detail ul">351 209 7741</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <div class="contact-actions">
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:88%"></div></div>
+          <div class="conversion"><span class="num">8 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <!-- Jardín A: 8 de 8 -->
+          <div class="garden-a" role="region" aria-label="Club Florece, jardín completo, 8 de 8 d’tallitos">
+            <div class="garden-a-head">
+              <span class="garden-a-title">Club Florece</span>
+              <span class="garden-a-count full">8 de 8 · Jardín completo</span>
+            </div>
+            <div class="flowers-row-8" aria-hidden="true">
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+            </div>
+            <div class="detail" style="margin-bottom:10px;color:var(--ink);">D’tallito sorpresa por entregar · revisa su tarjeta física si compró en tienda</div>
+            <div class="btn-outline">Canjear d’tallito sorpresa</div>
+          </div>
+
+          <div class="note-wrap">
+            <div class="edit-row">
+              <span class="note-text ul">Le encantan los lisianthus blancos</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div class="hist-list">
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Luna Grande</div><div class="hist-sub">12 de diciembre · $940.00 · completó su jardín</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Alba</div><div class="hist-sub">28 de noviembre · $680.00 · sumó 1 d’tallito</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A3: Cómo se suma un sticker al cerrar pedido de $500+ -->
+    <figure>
+      <figcaption><b>A3 · Sumar sticker al cerrar $500+.</b> Al quedar liquidado el pedido de $680.00 (sin envío), el detalle informa «Sumó 1 d’tallito · lleva 4 de 8» sin toque extra.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Pedidos</div>
+        <div class="phone-scroll">
+          <div class="order-head-row">
+            <h2 class="order-title">Ramo Alba</h2>
+            <div class="thumb"><svg width="52" height="52" viewBox="0 0 60 60"><use href="#mini-bouquet"/></svg></div>
+          </div>
+          <div class="detail" style="margin-top:4px;">Sofía Madrigal · P-0148</div>
+          <div style="font:600 15px/21px var(--sans);color:var(--ink);margin-top:4px;">Hoy · Tarde · 5:00&nbsp;p.&nbsp;m.</div>
+          <div style="font:400 18px/24px var(--serif);color:var(--ink);margin-top:2px;">Recoge Sofía Madrigal</div>
+
+          <div class="steps-bar" aria-hidden="true">
+            <div class="step-col"><div class="step-line"></div><div class="step-lbl">Armar</div></div>
+            <div class="step-col"><div class="step-line"></div><div class="step-lbl">Listo</div></div>
+            <div class="step-col"><div class="step-line current"></div><div class="step-lbl current">Entregar</div></div>
+          </div>
+
+          <div class="status-strip"><div class="h">Entregado</div></div>
+
+          <!-- Línea automática del Club al cerrar pedido pagado >= $500 -->
+          <div class="notice-line">
+            <svg width="26" height="26" viewBox="0 0 32 32" style="flex-shrink:0;margin-top:1px;"><use href="#flower-ink"/></svg>
+            <div style="flex:1;">
+              <div style="font:400 15px/22px var(--sans);color:var(--ink);">Sumó 1 d’tallito en Club Florece</div>
+              <div class="detail">Sofía lleva 4 de 8 en su jardín · ramo de $680.00</div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="detail">Liquidado</div>
+            <div class="big-price">$0.00</div>
+            <div class="detail">Pagado $680.00 de $680.00</div>
+          </div>
+
+          <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px;display:flex;justify-content:space-between;align-items:center;min-height:48px;">
+            <span style="font:600 15px/21px var(--sans);color:var(--ink);">Ver jardín de Sofía</span>
+            <span class="detail" style="font-size:18px;">›</span>
+          </div>
+          <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;justify-content:space-between;align-items:center;min-height:48px;">
+            <span style="font:600 15px/21px var(--sans);color:var(--ink);">Ver pagos</span>
+            <span class="detail" style="font-size:18px;">›</span>
+          </div>
+        </div>
+        <div class="footer-fixed">
+          <div class="btn-outline">Ver comprobante</div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- A4: El canje en hoja corta -->
+    <figure>
+      <figcaption><b>A4 · Canje en hoja corta.</b> Captura fecha (mínimo +2 días, sin domingos ni alta demanda) y entrega; el envío se cobra aparte y el jardín vuelve a 0 de 8.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll" aria-hidden="true">
+          <div class="edit-row"><span class="profile-name ul">Elena Villaseñor</span></div>
+          <div class="level-row"><svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg><span class="gold-label">Clienta de casa</span></div>
+          <div class="garden-a">
+            <div class="garden-a-head"><span class="garden-a-title">Club Florece</span><span class="garden-a-count full">8 de 8 · Jardín completo</span></div>
+            <div class="flowers-row-8">
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="flower-slot"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="scrim"></div>
+        <div class="sheet" role="dialog" aria-label="Canjear d’tallito sorpresa">
+          <div class="grip"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 class="sheet-title">Canjear d’tallito sorpresa</h3>
+            <span class="text-action blue">Cancelar</span>
+          </div>
+          <div class="detail">Para Elena Villaseñor · arreglo $0.00 (no suma flor)</div>
+
+          <div class="field">
+            <div class="field-label">Fecha de entrega (desde el 16 de diciembre)</div>
+            <div class="field-input"><span>17 de diciembre</span><span class="detail">✎</span></div>
+            <div class="detail" style="margin-top:3px;">Con 2 días de anticipación · días laborales fuera de alta demanda</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">Entrega</div>
+            <div class="seg-row">
+              <div class="seg on">Recoger en tienda</div>
+              <div class="seg">A domicilio</div>
+            </div>
+            <div class="detail">El envío a domicilio no está incluido y se cobra normal.</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">Nota para el arreglo (opcional)</div>
+            <div class="field-input sans"><span>Tonos blancos, revisé su tarjeta física</span></div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="btn-outline">Apartar d’tallito sorpresa</div>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- ESTRUCTURA B · TARJETA «JARDÍN SECRETO» EN PAPEL (2 × 4) Y ASISTENTE  -->
+<!-- ===================================================================== -->
+<section class="variant-section">
+  <div class="variant-head">
+    <h2>Variante B · Tarjeta «Jardín secreto MACA» en papel (2 × 4) y canje en Apartar</h2>
+    <p>Espeja el objeto físico del carrusel: una tarjeta en <code>paper</code> con 8 círculos en dos filas de cuatro y una loma suave en azul logo al pie. El avance también viaja en el comprobante que recibe la clienta, y «Canjear» abre la pantalla de Apartar con el d’tallito sorpresa en $0.00.</p>
+  </div>
+
+  <div class="board">
+    <!-- B1: 3 de 8 -->
+    <figure>
+      <figcaption><b>B1 · Tarjeta 3 de 8.</b> Ocho círculos de sticker (2 × 4) sobre papel, espejo directo de la tarjeta física de MACA.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll">
+          <div class="edit-row">
+            <span class="profile-name ul">Sofía Madrigal</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="level-row"><span class="detail">Frecuente</span></div>
+          <div class="edit-row">
+            <span class="detail ul">Te contacta por WhatsApp</span>
+            <span class="detail">&nbsp;· desde abril</span>
+          </div>
+          <div class="edit-row">
+            <span class="detail ul">351 148 2904</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <!-- Tarjeta física en papel arriba de las acciones secundarias -->
+          <div class="garden-b-card" role="region" aria-label="Jardín secreto MACA, 3 de 8 stickers">
+            <div class="garden-b-top">
+              <div>
+                <div class="garden-b-eyebrow">Club Florece</div>
+                <div class="garden-b-name">Jardín secreto · 3 de 8</div>
+              </div>
+              <span class="detail">Hasta dic.</span>
+            </div>
+            <div class="garden-b-grid" aria-hidden="true">
+              <div class="sticker-circle filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="sticker-circle filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="sticker-circle filled"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+              <div class="sticker-circle"><span class="detail">4</span></div>
+              <div class="sticker-circle"><span class="detail">5</span></div>
+              <div class="sticker-circle"><span class="detail">6</span></div>
+              <div class="sticker-circle"><span class="detail">7</span></div>
+              <div class="sticker-circle"><span class="detail">8</span></div>
+            </div>
+            <div class="detail" style="margin-top:2px;">1 compra de $500 o más = 1 d’tallito floral</div>
+            <svg class="garden-b-hill" viewBox="0 0 320 18" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0,18 Q160,0 320,18 Z" fill="#EAF2F7"/>
+            </svg>
+          </div>
+
+          <div class="contact-actions" style="margin-bottom:10px;">
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:75%"></div></div>
+          <div class="conversion"><span class="num">3 de 4</span> cotizaciones se volvieron pedido</div>
+
+          <div class="note-wrap">
+            <div class="edit-row">
+              <span class="note-text ul">Prefiere tonos durazno y eucalipto</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div class="hist-list">
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Alba</div><div class="hist-sub">2 de diciembre · sticker 3/8</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- B2: 8 de 8 completo -->
+    <figure>
+      <figcaption><b>B2 · Tarjeta completa (8 de 8).</b> Los 8 stickers florecen en dorado dentro de la tarjeta con borde dorado y botón de canje.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll">
+          <div class="edit-row">
+            <span class="profile-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="gold-label">Clienta de casa</span>
+          </div>
+          <div class="edit-row">
+            <span class="detail ul">Te contacta por Instagram</span>
+            <span class="detail">&nbsp;· desde marzo</span>
+          </div>
+
+          <div class="garden-b-card complete" role="region" aria-label="Jardín secreto completo, 8 de 8">
+            <div class="garden-b-top">
+              <div>
+                <div class="garden-b-eyebrow">Jardín completo</div>
+                <div class="garden-b-name">D’tallito sorpresa listo</div>
+              </div>
+              <svg width="26" height="26" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            </div>
+            <div class="garden-b-grid" aria-hidden="true">
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+              <div class="sticker-circle filled gold-ring"><svg width="30" height="30" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+            </div>
+            <div class="detail" style="color:var(--ink);margin:4px 0 10px;">8 de 8 d’tallitos · envío no incluido · 2 días de anticipación</div>
+            <div class="btn-outline">Canjear en un pedido ›</div>
+          </div>
+
+          <div class="contact-actions" style="margin-bottom:10px;">
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:88%"></div></div>
+          <div class="conversion"><span class="num">8 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <div class="hist-list">
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Luna Grande</div><div class="hist-sub">12 de diciembre · sticker 8/8</div></div>
+              <span class="hist-kind gold">Completó</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- B3: Cómo suma al cerrar pedido de $500+ (en el Comprobante que ve la clienta) -->
+    <figure>
+      <figcaption><b>B3 · Sticker en el comprobante ($500+).</b> Al cerrar y enviar el comprobante del pedido de $680, la tarjeta en papel muestra a la clienta su nuevo sticker (4 de 8).</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Pedido</div>
+        <div class="phone-scroll">
+          <h2 class="order-title" style="margin:4px 0 8px;">Comprobante</h2>
+          <div class="receipt-paper">
+            <div class="garden-b-eyebrow">MACA · Estudio floral</div>
+            <div class="folio-big" style="margin-top:4px;">P-0148</div>
+            <div style="font:400 18px/24px var(--serif);color:var(--ink);margin-top:6px;">Ramo Alba</div>
+            <div class="detail">Entregado · 14 de diciembre · Sofía Madrigal</div>
+
+            <div style="border-top:1px solid var(--line);margin:12px 0;padding-top:10px;display:flex;justify-content:space-between;align-items:baseline;">
+              <span class="detail">Total pagado</span>
+              <span style="font:400 22px/28px var(--serif);color:var(--ink);">$680.00</span>
+            </div>
+
+            <!-- Sello del Club Florece en la tarjeta que recibe la clienta -->
+            <div style="border-top:1px solid var(--line);padding-top:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font:600 13px/19px var(--sans);color:var(--ink);">Club Florece · +1 d’tallito</span>
+                <span class="gold-label">4 de 8</span>
+              </div>
+              <div class="flowers-row-8" aria-hidden="true">
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-ink"/></svg></div>
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-gold"/></svg></div>
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+                <div class="flower-slot"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#flower-empty"/></svg></div>
+              </div>
+              <div class="detail">Faltan 4 d’tallitos para tu arreglo sorpresa.</div>
+            </div>
+          </div>
+          <div class="detail">Se sumó automáticamente porque el ramo supera $500.00 MXN.</div>
+        </div>
+        <div class="footer-fixed">
+          <div class="btn-outline">Compartir comprobante</div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- B4: El canje en pantalla completa de Apartar (F-06 adaptado) -->
+    <figure>
+      <figcaption><b>B4 · Canje en pantalla Apartar.</b> Abre el asistente de pedido con «D’tallito sorpresa» en $0.00, bloqueo de fechas prohibidas y envío con costo normal.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Elena Villaseñor</div>
+        <div class="phone-scroll">
+          <h2 class="order-title" style="margin:4px 0 2px;">Apartar canje</h2>
+          <div class="detail">D’tallito sorpresa · Club Florece · Elena Villaseñor</div>
+
+          <div class="field" style="margin-top:14px;">
+            <div class="field-label">Fecha de entrega</div>
+            <div class="field-input"><span>14 de febrero de 2027</span><span class="detail">✎</span></div>
+            <div class="warn-text">San Valentín es semana de alta demanda. Elige un día laboral desde el 18 de febrero.</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">Modo de entrega</div>
+            <div class="seg-row">
+              <div class="seg">Recoger en tienda</div>
+              <div class="seg on">A domicilio</div>
+            </div>
+          </div>
+
+          <div class="radio-row"><span>Turno</span><span style="font:400 15px/22px var(--sans);color:var(--text);">Mañana · 11:00 a 2:00</span></div>
+          <div class="radio-row"><span>Zona Centro</span><span style="font:400 18px/24px var(--serif);color:var(--ink);">$90.00</span></div>
+          <div class="radio-row"><span>Domicilio</span><span style="font:400 15px/22px var(--sans);color:var(--text);">Madero 412, Centro</span></div>
+
+          <div style="margin-top:14px;">
+            <div class="detail">Arreglo $0.00 · Envío $90.00 (no suma d’tallito)</div>
+            <div class="big-price">$90.00</div>
+            <div class="detail">Al confirmar, el jardín de Elena vuelve a 0 de 8.</div>
+          </div>
+        </div>
+        <div class="footer-fixed">
+          <div class="btn-outline" style="opacity:0.45;">Confirmar canje</div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- ESTRUCTURA C · TALLO EDITORIAL CON CIFRA GRANDE Y CANJE EN SU LUGAR   -->
+<!-- ===================================================================== -->
+<section class="variant-section">
+  <div class="variant-head">
+    <h2>Variante C · Tallo floral continuo y canje desplegado en la misma ficha</h2>
+    <p>Cifra editorial («3 de 8 d’tallitos») acompañada de un tallo curvo donde brotan 8 capullos numerados. Al llegar a 8 de 8, «Canjear» despliega los campos ahí mismo sobre la ficha y deja «Deshacer» en su lugar tras guardar.</p>
+  </div>
+
+  <div class="board">
+    <!-- C1: 3 de 8 -->
+    <figure>
+      <figcaption><b>C1 · Tallo en 3 de 8.</b> El tallo curvo (hermano del listón de la casa) hace crecer 3 flores sobre 8 brotes.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll">
+          <div class="edit-row">
+            <span class="profile-name ul">Sofía Madrigal</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="level-row"><span class="detail">Frecuente</span></div>
+          <div class="edit-row">
+            <span class="detail ul">Te contacta por WhatsApp</span>
+            <span class="detail">&nbsp;· desde abril</span>
+          </div>
+          <div class="edit-row">
+            <span class="detail ul">351 148 2904</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+
+          <div class="contact-actions">
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:75%"></div></div>
+          <div class="conversion"><span class="num">3 de 4</span> cotizaciones se volvieron pedido</div>
+
+          <!-- Jardín C: tallo continuo -->
+          <div class="garden-c" role="region" aria-label="Tu jardín en Club Florece, 3 de 8 d’tallitos">
+            <div class="garden-c-hero">
+              <div class="garden-c-big">3 de 8 <small>d’tallitos</small></div>
+              <span class="detail">Club Florece</span>
+            </div>
+            <svg class="garden-c-vine" width="320" height="44" viewBox="0 0 320 44" aria-hidden="true">
+              <!-- Trazo completo gris y tramo florecido en tinta -->
+              <path d="M 16,26 C 60,10 100,36 160,22 S 260,10 304,24" fill="none" stroke="#D9DAD7" stroke-width="1.6"/>
+              <path d="M 16,26 C 52,13 84,29 112,26" fill="none" stroke="#2E4A63" stroke-width="2.2" stroke-linecap="round"/>
+              <!-- 3 flores ganadas -->
+              <g transform="translate(4,9)"><use href="#flower-ink"/></g>
+              <g transform="translate(44,4)"><use href="#flower-ink"/></g>
+              <g transform="translate(84,11)"><use href="#flower-ink"/></g>
+              <!-- 5 brotes pendientes -->
+              <circle cx="140" cy="24" r="6" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+              <circle cx="180" cy="19" r="6" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+              <circle cx="220" cy="16" r="6" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+              <circle cx="260" cy="18" r="6" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+              <circle cx="300" cy="24" r="6" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+            </svg>
+            <div class="detail">5 compras más de $500 para su d’tallito sorpresa</div>
+          </div>
+
+          <div class="note-wrap">
+            <div class="edit-row">
+              <span class="note-text ul">Prefiere tonos durazno y eucalipto</span>
+              <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+            </div>
+          </div>
+
+          <div class="hist-list">
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Alba</div><div class="hist-sub">2 de diciembre · $680.00</div></div>
+              <span class="hist-kind">Pedido · +1</span>
+            </div>
+            <div class="hist-row">
+              <div><div class="hist-title">Detalle Brisa</div><div class="hist-sub">19 de noviembre · $450.00 (menor a $500)</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- C2: 8 de 8 completo -->
+    <figure>
+      <figcaption><b>C2 · Tallo florecido (8 de 8).</b> El tallo entero se traza en dorado con el moño al final y acción de texto «Canjear d’tallito sorpresa».</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll">
+          <div class="edit-row">
+            <span class="profile-name ul">Elena Villaseñor</span>
+            <svg class="pencil" viewBox="0 0 16 16"><use href="#ico-pencil"/></svg>
+          </div>
+          <div class="level-row">
+            <svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            <span class="gold-label">Clienta de casa</span>
+          </div>
+          <div class="edit-row">
+            <span class="detail ul">Te contacta por Instagram</span>
+            <span class="detail">&nbsp;· desde marzo</span>
+          </div>
+
+          <div class="contact-actions">
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-msg"/></svg><span>Escribir</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-phone"/></svg><span>Llamar</span></div>
+            <div class="contact-btn"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#ico-quote"/></svg><span>Cotizar</span></div>
+          </div>
+
+          <div class="ribbon-track"><div class="ribbon-fill" style="width:88%"></div></div>
+          <div class="conversion"><span class="num">8 de 9</span> cotizaciones se volvieron pedido</div>
+
+          <div class="garden-c" role="region" aria-label="Jardín completo, 8 de 8 d’tallitos">
+            <div class="garden-c-hero">
+              <div class="garden-c-big">8 de 8 <small style="color:var(--goldText);font-weight:600;">jardín completo</small></div>
+              <svg width="28" height="28" viewBox="0 0 64 64"><use href="#ico-bow"/></svg>
+            </div>
+            <svg class="garden-c-vine" width="320" height="44" viewBox="0 0 320 44" aria-hidden="true">
+              <path d="M 16,26 C 60,10 100,36 160,22 S 260,10 304,24" fill="none" stroke="#C9A227" stroke-width="2.4" stroke-linecap="round"/>
+              <g transform="translate(2,9) scale(0.92)"><use href="#flower-gold"/></g>
+              <g transform="translate(42,4) scale(0.92)"><use href="#flower-gold"/></g>
+              <g transform="translate(82,11) scale(0.92)"><use href="#flower-gold"/></g>
+              <g transform="translate(122,9) scale(0.92)"><use href="#flower-gold"/></g>
+              <g transform="translate(162,4) scale(0.92)"><use href="#flower-gold"/></g>
+              <g transform="translate(202,2) scale(0.92)"><use href="#flower-gold"/></g>
+              <g transform="translate(242,4) scale(0.92)"><use href="#flower-gold"/></g>
+              <g transform="translate(282,9) scale(0.92)"><use href="#flower-gold"/></g>
+            </svg>
+            <div class="detail" style="color:var(--ink);">D’tallito sorpresa por entregar · envío no incluido</div>
+            <div style="margin-top:4px;">
+              <span class="text-action">Canjear d’tallito sorpresa ›</span>
+            </div>
+          </div>
+
+          <div class="hist-list">
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Luna Grande</div><div class="hist-sub">12 de diciembre · $940.00</div></div>
+              <span class="hist-kind gold">8/8</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- C3: Cómo se suma un sticker al cerrar venta en tienda / cobro de $500+ -->
+    <figure>
+      <figcaption><b>C3 · Sumar sticker al liquidar $500+.</b> En Venta en tienda o al liquidar un pedido ($1,250 = 1 solo sticker), la línea junto al total confirma el nuevo brote.</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Pedidos</div>
+        <div class="phone-scroll">
+          <h2 class="order-title" style="margin:4px 0 2px;">Venta en tienda</h2>
+          <div class="detail">Ramo Sol · pagado y entregado en mostrador</div>
+
+          <div class="field" style="margin-top:14px;">
+            <div class="field-label">Clienta</div>
+            <div class="field-input sans"><span>Sofía Madrigal · lleva 3 de 8</span><span class="detail">✎</span></div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="detail">Total cobrado (1 sticker por compra desde $500)</div>
+            <div class="big-price">$1,250.00</div>
+          </div>
+
+          <div class="radio-row"><span>Efectivo</span><span style="color:var(--ink);">✓</span></div>
+          <div class="radio-row"><span>Transferencia</span><span></span></div>
+
+          <!-- Vista previa del tallo que avanza de 3 a 4 al cerrar -->
+          <div class="garden-c" style="margin-top:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font:600 15px/21px var(--sans);color:var(--ink);">Suma 1 d’tallito al guardar</span>
+              <span class="gold-label">pasa a 4 de 8</span>
+            </div>
+            <svg class="garden-c-vine" width="320" height="38" viewBox="0 0 320 44" aria-hidden="true">
+              <path d="M 16,26 C 60,10 100,36 160,22 S 260,10 304,24" fill="none" stroke="#D9DAD7" stroke-width="1.6"/>
+              <path d="M 16,26 C 60,10 110,34 148,23" fill="none" stroke="#2E4A63" stroke-width="2.2"/>
+              <g transform="translate(4,9) scale(0.9)"><use href="#flower-ink"/></g>
+              <g transform="translate(44,4) scale(0.9)"><use href="#flower-ink"/></g>
+              <g transform="translate(84,11) scale(0.9)"><use href="#flower-ink"/></g>
+              <g transform="translate(124,9) scale(0.95)"><use href="#flower-gold"/></g>
+              <circle cx="180" cy="19" r="5.5" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+              <circle cx="220" cy="16" r="5.5" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+              <circle cx="260" cy="18" r="5.5" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+              <circle cx="300" cy="24" r="5.5" fill="#F5F1EA" stroke="#BEC7CC" stroke-width="1.4"/>
+            </svg>
+            <div class="detail">Si ya le diste sticker físico en tienda, no lo dupliques al canjear.</div>
+          </div>
+        </div>
+        <div class="footer-fixed">
+          <div class="btn-outline">Registrar venta pagada y entregada</div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- C4: Canje desplegado en su lugar sobre la ficha -->
+    <figure>
+      <figcaption><b>C4 · Canje desplegado en la ficha.</b> Abre los campos en el mismo bloque del jardín (empujando el historial abajo) y al guardar reinicia a 0 de 8 con «Deshacer».</figcaption>
+      <div class="phone">
+        <div class="backbar">‹ Clientes</div>
+        <div class="phone-scroll">
+          <div class="edit-row"><span class="profile-name ul">Elena Villaseñor</span></div>
+          <div class="level-row"><svg width="22" height="22" viewBox="0 0 64 64"><use href="#ico-bow"/></svg><span class="gold-label">Clienta de casa</span></div>
+
+          <div class="garden-c" style="margin-top:8px;">
+            <div class="garden-c-hero">
+              <div class="garden-c-big">8 de 8 <small style="color:var(--goldText);font-weight:600;">canjeando</small></div>
+              <span class="text-action blue">Cerrar</span>
+            </div>
+
+            <div class="garden-c-inline-panel">
+              <div class="field">
+                <div class="field-label">Fecha (mínimo 16 de diciembre · día laboral)</div>
+                <div class="field-input"><span>16 de diciembre</span><span class="detail">✎</span></div>
+              </div>
+
+              <div class="field">
+                <div class="field-label">Entrega</div>
+                <div class="seg-row">
+                  <div class="seg on">Recoger en tienda</div>
+                  <div class="seg">A domicilio (+envío)</div>
+                </div>
+              </div>
+
+              <div class="btn-outline" style="margin-top:10px;">Guardar pedido de canje</div>
+
+              <!-- Vista del estado inmediatamente posterior con Deshacer en su lugar -->
+              <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;">
+                <span class="detail" style="color:var(--ink);">Tras guardar: «Canje apartado · jardín en 0 de 8»</span>
+                <span class="text-action blue" style="min-height:36px;font-size:14px;">Deshacer</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="note-wrap">
+            <div class="edit-row"><span class="note-text ul">Le encantan los lisianthus blancos</span></div>
+          </div>
+          <div class="hist-list">
+            <div class="hist-row">
+              <div><div class="hist-title">D’tallito sorpresa · Club Florece</div><div class="hist-sub">16 de diciembre · $0.00</div></div>
+              <span class="hist-kind gold">Canje</span>
+            </div>
+            <div class="hist-row">
+              <div><div class="hist-title">Ramo Luna Grande</div><div class="hist-sub">12 de diciembre · $940.00</div></div>
+              <span class="hist-kind">Pedido</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var id = params.get('capture');
+  if (!id) return;
+  var target = document.getElementById(id);
+  if (!target) return;
+  var svgDefs = document.querySelector('body > svg');
+  document.documentElement.classList.add('capture-mode');
+  if (params.get('zoom') === '200') {
+    document.documentElement.classList.add('capture-z2');
+  }
+  var stage = document.createElement('div');
+  stage.id = 'capture-stage';
+  if (svgDefs) stage.appendChild(svgDefs.cloneNode(true));
+  var clone = target.cloneNode(true);
+  stage.appendChild(clone);
+  document.body.appendChild(stage);
+  var scrollTarget = params.get('scroll');
+  if (scrollTarget) {
+    var scroller = clone.querySelector('.a2-scroll');
+    var el = clone.querySelector(scrollTarget);
+    if (scroller && el) {
+      scroller.scrollTop = Math.max(0, el.offsetTop - 56);
+    }
+  }
+})();
+</script>
+</body>
+</html>

@@ -43,6 +43,7 @@ vi.mock('./CatalogScreen', () => ({}));
 vi.mock('./textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => 1 }));
 vi.mock('./OrderKit', () => ({ BowRule: 'bow-rule' }));
 vi.mock('./DeviceScreen', () => ({}));
+vi.mock('./useSavingSummary', () => ({ useSavingSummary: () => ({ label: 'Todo guardado', tone: 'ok', needsAction: false }) }));
 vi.mock('./HelpScreen', () => ({}));
 vi.mock('./SettingsScreen', () => ({}));
 vi.mock('./SpecialDates', () => ({ SpecialDates: 'special-dates' }));
