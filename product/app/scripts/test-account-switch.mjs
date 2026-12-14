@@ -94,7 +94,7 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await fits('se perdió al restaurar');
         await shot('recuperado');
         await button('Borrar pedido D1-0007').first().click();
-        await text('Pedido D1-0007 se borra al salir de aquí.').waitFor();
+        await text(/^Pedido D1-\u2060?0007 se borra al salir de aquí\.$/).waitFor(); // #288: word joiner invisible tras el guion
         assert.deepEqual((await state()).recovered, ['Pedido D1-0007', 'Pago de $350.00'], 'nada se escribe con la pantalla abierta');
         await button(/^Deshacer/).first().click();
         await text('Pedido D1-0007').waitFor();
