@@ -59,10 +59,10 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         assert.deepEqual(small, [], `${name}: controles de menos de 48 px`);
       };
       // Ronda 3 (#292): nothing paints over «‹ Ajustes»; the topmost element across the header is the header's own.
-      const headerClear = async (name) => {
-        const covered = await page.evaluate(() => {
-          const back = [...document.querySelectorAll('[aria-label="Regresar a Ajustes"]')].find((node) => node.getClientRects().length);
-          if (!back) return ['sin «‹ Ajustes»'];
+      const headerClear = async (name, parent = 'Ajustes') => {
+        const covered = await page.evaluate((label) => {
+          const back = [...document.querySelectorAll(`[aria-label="Regresar a ${label}"]`)].find((node) => node.getClientRects().length);
+          if (!back) return [`sin «‹ ${label}»`];
           const bar = back.parentElement.parentElement;
           const box = bar.getBoundingClientRect();
           const found = [];
@@ -73,8 +73,8 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
             }
           }
           return found;
-        });
-        assert.deepEqual(covered, [], `${name}: algo se dibuja encima de «‹ Ajustes»`);
+        }, parent);
+        assert.deepEqual(covered, [], `${name}: algo se dibuja encima de «‹ ${parent}»`);
       };
       const shot = async (name) => {
         if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${width}-${percent}.png`), fullPage: true });
@@ -169,7 +169,7 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await button('Aprobar a Dora Ficticia').click();
         await page.getByText('Dora Ficticia', { exact: true }).filter({ visible: true }).first().waitFor();
         assert.equal(await button('Aprobar a Dora Ficticia').count(), 0, 'ya no espera');
-        await headerClear('personas tras aprobar');
+        await headerClear('personas tras aprobar', 'Cuenta');
         // Three members besides herself can be removed; she cannot.
         assert.equal(await button('Quitar acceso').count(), 0, 'las acciones viven bajo la persona tocada');
         await button(/^Dora Ficticia,/).click();
