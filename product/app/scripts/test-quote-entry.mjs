@@ -356,7 +356,8 @@ try {
   await text('Aún no hay ramos').waitFor();
   await page.getByRole('button', { name: 'Agregar mis ramos' }).click();
   await page.getByRole('tab', { name: 'Ramos' }).waitFor();
-  await text('Aún no hay ramos').waitFor();
+  // P-31 B: without an account the empty Ramos says where the workshop's catalog is.
+  await text('Tu catálogo del taller está en tu cuenta').waitFor();
 
   // 7. Texto al 200 % (#190, alternativa A): cada forma pone la foto arriba y el título a todo el ancho, y las cinco
   // pestañas conservan icono y nombre en una línea, en 320x560 y 360x800, sin palabras partidas.

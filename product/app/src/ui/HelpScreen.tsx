@@ -48,6 +48,8 @@ export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => voi
         {linked && <Body>Código de este teléfono: {linked}</Body>}
         <Body>{storageLine}</Body>
         {api.web && <Body>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
+        {/* #137 (P-32): the welcome again; it ends with the tip on Cotizar. */}
+        <Button variant="quiet" label="Ver la bienvenida otra vez" onPress={api.replayWelcome} />
         <Body muted>Versión 0.6.1 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Body>
         <Button label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
         {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
