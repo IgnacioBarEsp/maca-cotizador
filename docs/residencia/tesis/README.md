@@ -106,7 +106,7 @@ LibreOffice 26.8.2.2 no escribe etiquetas de página en el PDF; se verifican los
 
 ## Pendientes con el ITESZ
 
-- **Asesor interno asignado:** Ricardo García Cruz (#12, resuelto en noviembre de 2026).
+- **Asesor interno asignado:** Ing. Ricardo García Cruz (#12, resuelto en noviembre de 2026).
 - **Título registrado («sistema web»):** Ignacio propuso conservarlo el 18 de noviembre de 2026; queda pendiente de confirmación del asesor interno, porque el sistema es web y además se instala en Android desde el mismo código (D-032). Desde el 8 de diciembre el texto de la tesis lo da por conservado, sin notas al asesor; la confirmación se pide de palabra.
 - Confirmar el formato de citas que prefiere la academia. Se usa APA 7 mientras tanto.
 - Confirmar con el ITESZ el encabezado, el periodo y los logotipos de la portada antes de la entrega; la plantilla conserva marcadores neutros. La versión de avance del 8 de diciembre toma el número de control y los nombres de los asesores de un archivo privado mediante `--cover`, y escribe la carrera como en la carta de presentación del ITESZ.
