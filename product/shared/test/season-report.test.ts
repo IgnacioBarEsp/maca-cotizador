@@ -17,14 +17,15 @@ describe('resultados de temporada (P-27 C2)', () => {
     'incluye ambos bordes de %j por fecha de entrega',
     (season, before, start, end, after) => {
       const orders = [before, start, end, after].map((date) => ({ ...order(date), createdAt: '2025-10-01' }));
-      expect(readSeasonReport(orders, [], season, today)).toMatchObject({ start, end, soldCents: 202n, soldOrders: 2 });
+      // In June both fixed seasons of 2026 already started.
+      expect(readSeasonReport(orders, [], season, new Date('2026-06-01T18:00:00Z'))).toMatchObject({ start, end, soldCents: 202n, soldOrders: 2 });
     },
   );
 
-  it('elige el año local de las temporadas fijas cerca de medianoche', () => {
+  it('elige el año local de la última temporada iniciada cerca de medianoche', () => {
     const orders = [order('2025-02-01'), order('2026-02-01')];
-    expect(readSeasonReport(orders, [], valentine, new Date('2026-01-01T05:59:59Z')).start).toBe('2025-02-01');
-    expect(readSeasonReport(orders, [], valentine, new Date('2026-01-01T06:00:00Z')).start).toBe('2026-02-01');
+    expect(readSeasonReport(orders, [], valentine, new Date('2026-02-01T05:59:59Z')).start).toBe('2025-02-01');
+    expect(readSeasonReport(orders, [], valentine, new Date('2026-02-01T06:00:00Z')).start).toBe('2026-02-01');
   });
 
   it('agrupa los siete estados y separa vendido, por apartar y cancelados', () => {
@@ -53,7 +54,7 @@ describe('resultados de temporada (P-27 C2)', () => {
     expect(readSeasonReport(orders, [], valentine, today).soldCents).toBe(9_007_199_254_740_993n);
   });
 
-  it('una anulación cambia el saldo y el reporte refleja la corrección de estado si se hace', () => {
+  it('cuenta por estado, no por saldo: un pago anulado no cambia el reporte hasta que el pedido cambia de estado', () => {
     const confirmed = order('2026-02-12', 'confirmado', 501);
     const payment = { amountCents: 501 };
     const reversal = { amountCents: -501 };
@@ -64,6 +65,19 @@ describe('resultados de temporada (P-27 C2)', () => {
       .toEqual(readSeasonReport([paidOrder], [], valentine, today));
     const pending = { ...reversedOrder, state: 'pendiente_anticipo' } as const;
     expect(readSeasonReport([pending], [], valentine, today)).toMatchObject({ soldCents: 0n, toReserveCents: 501n });
+  });
+
+  it('en enero las temporadas fijas son las del año pasado', () => {
+    const january = new Date('2027-01-10T18:00:00Z');
+    expect(readSeasonReport([], [], valentine, january)).toMatchObject({ start: '2026-02-01', end: '2026-02-16' });
+    expect(readSeasonReport([], [], { kind: 'dia-de-las-madres' }, january)).toMatchObject({ start: '2026-05-01', end: '2026-05-10' });
+    expect(readSeasonReport([], [], valentine, new Date('2027-02-02T18:00:00Z'))).toMatchObject({ start: '2027-02-01' });
+  });
+
+  it('«Otra» al revés se lee en orden y cruza el año', () => {
+    const orders = [order('2026-12-28', 'entregado', 100), order('2027-01-03', 'entregado', 200)];
+    const crossed = readSeasonReport(orders, [], { kind: 'otra', start: '2027-01-06', end: '2026-12-20' }, today);
+    expect(crossed).toMatchObject({ start: '2026-12-20', end: '2027-01-06', soldCents: 300n, soldOrders: 2 });
   });
 
   it('muestra el porcentaje desde 10 enviadas y usa la fecha local del envío', () => {

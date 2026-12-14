@@ -31,9 +31,13 @@ const GROUPS = Object.keys(GROUP_NAMES) as SeasonOrderGroup[];
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** The season that already started most recently this year: San Valentín until April, then Día de las Madres. */
+/**
+ * The season that started most recently: Día de las Madres from May to January (in January, last year's),
+ * San Valentín from February to April.
+ */
 export function defaultSeason(today: Date): Season {
-  return Number(localDate(today).slice(5, 7)) < 5 ? { kind: 'san-valentin' } : { kind: 'dia-de-las-madres' };
+  const month = Number(localDate(today).slice(5, 7));
+  return month >= 2 && month < 5 ? { kind: 'san-valentin' } : { kind: 'dia-de-las-madres' };
 }
 
 /** «Entregas del 1 al 16 de febrero»; across months or years it names both. */
@@ -95,16 +99,20 @@ export function seasonOrdersOf<T extends SeasonOrder>(orders: readonly T[], seas
     .sort((left, right) => left.deliveryDate.localeCompare(right.deliveryDate));
 }
 
-/** «Otra»: two written days («20 de febrero») of this year. A problem comes back as the words to show. */
+/**
+ * «Otra»: two written days («20 de diciembre», «6 de enero»). The range is the latest one that already started:
+ * «Entregas desde» is this year or, if that day has not come yet, last year; «Hasta» before it crosses into the next year.
+ */
 export function readOtherSeason(fromText: string, toText: string, today: Date): Season | { problem: string; at: 'from' | 'to' } {
-  const year = localDate(today).slice(0, 4);
+  const now = localDate(today);
+  const year = Number(now.slice(0, 4));
   const from = readSpecialDay(fromText);
   if ('problem' in from) return { problem: from.problem, at: 'from' };
   const to = readSpecialDay(toText);
   if ('problem' in to) return { problem: to.problem, at: 'to' };
-  const iso = ({ month, day }: { month: number; day: number }) => `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  const start = iso(from);
-  const end = iso(to);
-  if (end < start) return { problem: '«Hasta» va después de «Entregas desde».', at: 'to' };
-  return { kind: 'otra', start, end };
+  const iso = (y: number, { month, day }: { month: number; day: number }) => `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const startYear = iso(year, from) <= now ? year : year - 1;
+  const start = iso(startYear, from);
+  const sameYearEnd = iso(startYear, to);
+  return { kind: 'otra', start, end: sameYearEnd >= start ? sameYearEnd : iso(startYear + 1, to) };
 }

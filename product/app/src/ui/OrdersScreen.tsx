@@ -82,7 +82,7 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
 }
 
 export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
-  api: SessionApi; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void; onQuote: () => void;
+  api: SessionApi; onSale: () => void; onOpen: (id: string, backLabel?: string) => void; onRecover: (order: OrderRecord) => void; onQuote: () => void;
 }) {
   const [results, setResults] = useState(false);
   const [tab, setTab] = useState<AgendaTab>('hoy');
@@ -90,9 +90,9 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
   const [query, setQuery] = useState('');
   const [lastOpenedOrder, setLastOpenedOrder] = useState<{ id: string; seq: number } | null>(null);
   const now = useQuoteClock();
-  const openOrder = (id: string) => {
+  const openOrder = (id: string, backLabel?: string) => {
     setLastOpenedOrder((current) => ({ id, seq: (current?.seq ?? 0) + 1 }));
-    onOpen(id);
+    onOpen(id, backLabel);
   };
   useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen && !results);
   if (results) return <SeasonResultsScreen api={api} today={now} onDone={() => setResults(false)} onOpen={openOrder} onQuote={onQuote} />;

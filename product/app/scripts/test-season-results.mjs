@@ -79,7 +79,7 @@ try {
   await titleHasFocus('Resultados');
   const season = button('Temporada: Día de las Madres. Entregas del 1 al 10 de mayo. Cambiar');
   await tall(season);
-  for (const line of ['¿Cuánto vendí?', '$41,000.00', '· 22 pedidos', '$3,200.00 por apartar', '¿Cómo van los pedidos?', '¿Cuántas cotizaciones se aceptaron?',
+  for (const line of ['¿Cuánto vendí?', '$41,000.00 ·', '22 pedidos', '$3,200.00 por apartar', '¿Cómo van los pedidos?', '¿Cuántas cotizaciones se aceptaron?',
     '19 de 31 enviadas · 61 %', 'Los pedidos cuentan por su fecha de entrega.']) await text(line).waitFor();
   for (const row of ['Por apartar, 2 pedidos, ver', 'Apartados, 6 pedidos, ver', 'Armando, 4 pedidos, ver', 'Entregados, 12 pedidos, ver', 'Cancelados, 1 pedido, ver']) {
     await tall(button(row));
@@ -101,8 +101,8 @@ try {
   await button('Listo').click();
   await text('1 de 3 enviadas').waitFor();
   assert.equal(await page.getByText(/1 de 3 enviadas ·/).count(), 0, 'sin porcentaje con menos de 10 enviadas');
-  await text('$1,980.00').waitFor();
-  await text('· 2 pedidos').waitFor();
+  await text('$1,980.00 ·').waitFor();
+  await text('2 pedidos').waitFor();
   await capture('pocos');
 
   await button('Temporada: San Valentín. Entregas del 1 al 16 de febrero. Cambiar').click();
@@ -123,7 +123,17 @@ try {
   assert.deepEqual(await brokenWords(page), []);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
   await capture('200');
-  await page.mouse.wheel(0, 700);
+  // The wheel does not move the app's ScrollView in headless Edge: scroll the element that actually scrolls.
+  const moved = await page.evaluate(() => {
+    const box = [...document.querySelectorAll('div')].filter((node) => node.scrollHeight > node.clientHeight + 10
+      && /auto|scroll/.test(getComputedStyle(node).overflowY)).sort((a, b) => b.clientHeight - a.clientHeight)[0];
+    if (!box) return 0;
+    box.scrollTop = box.scrollHeight;
+    return box.scrollTop;
+  });
+  assert(moved > 200, 'la pantalla al 200 % debe desplazarse');
+  await text('19 de 31 enviadas · 61 %').waitFor();
+  assert((await text('19 de 31 enviadas · 61 %').boundingBox()).y < 800);
   await capture('200-abajo');
   await setTextSize(page, 100);
 

@@ -61,6 +61,7 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     expect(defaultSeason(new Date('2026-02-10T18:00:00Z'))).toEqual({ kind: 'san-valentin' });
     expect(defaultSeason(new Date('2026-04-30T18:00:00Z'))).toEqual({ kind: 'san-valentin' });
     expect(defaultSeason(today)).toEqual({ kind: 'dia-de-las-madres' });
+    expect(defaultSeason(new Date('2027-01-10T18:00:00Z'))).toEqual({ kind: 'dia-de-las-madres' });
   });
 
   it('normal: cifra grande, por apartar aparte, filas por estado y porcentaje desde 10 enviadas', () => {
@@ -84,6 +85,12 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     expect(view.quotes.text).not.toContain('%');
   });
 
+  it('9 enviadas solo dan la fracción; 10 ya dan el porcentaje', () => {
+    const quotes = (count: number) => Array.from({ length: count }, (_, i) => sent(i < 5 ? 'aceptada' : 'rechazada'));
+    expect(seasonResultsView(mayOrders, quotes(9), { kind: 'dia-de-las-madres' }, today).quotes.text).toBe('5 de 9 enviadas');
+    expect(seasonResultsView(mayOrders, quotes(10), { kind: 'dia-de-las-madres' }, today).quotes.text).toBe('5 de 10 enviadas · 50 %');
+  });
+
   it('vacío: sin filas y con la frase de cotizaciones neutra', () => {
     const view = seasonResultsView(mayOrders, [], { kind: 'otra', start: '2026-08-01', end: '2026-08-31' }, today);
     expect(view.empty).toBe(true);
@@ -94,7 +101,9 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
 
   it('«Otra» lee dos días escritos y rechaza un rango al revés', () => {
     expect(readOtherSeason('20 de febrero', '3/3', today)).toEqual({ kind: 'otra', start: '2026-02-20', end: '2026-03-03' });
-    expect(readOtherSeason('3 de marzo', '20 de febrero', today)).toEqual({ problem: '«Hasta» va después de «Entregas desde».', at: 'to' });
+    expect(readOtherSeason('20 de diciembre', '6 de enero', new Date('2027-01-10T18:00:00Z')))
+      .toEqual({ kind: 'otra', start: '2026-12-20', end: '2027-01-06' });
+    expect(readOtherSeason('20 de diciembre', '31 de diciembre', today)).toEqual({ kind: 'otra', start: '2025-12-20', end: '2025-12-31' });
     expect(readOtherSeason('febrero', '3 de marzo', today)).toMatchObject({ at: 'from' });
     expect(seasonDatesLine('2026-02-20', '2026-03-03')).toBe('Entregas del 20 de febrero al 3 de marzo');
   });
@@ -110,11 +119,12 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     const api = { phase: 'lista', orderData: { orders: records }, quoteData: { quotes: mayQuotes } } as unknown as SessionApi;
     const html = renderToStaticMarkup(createElement(SeasonResultsScreen, { api, today, onDone() {}, onOpen() {}, onQuote() {} }));
     for (const text of ['Resultados', '¿Cuánto vendí?', '¿Cómo van los pedidos?', '¿Cuántas cotizaciones se aceptaron?',
-      '$41,000.00', '· 22 pedidos', 'aria-label="$41,000.00 · 22 pedidos"', '$3,200.00 por apartar', '19 de 31 enviadas · 61 %', 'Los pedidos cuentan por su fecha de entrega.']) {
+      '$41,000.00', '22 pedidos', 'aria-label="$41,000.00 · 22 pedidos"', '$3,200.00 por apartar', '19 de 31 enviadas · 61 %', 'Los pedidos cuentan por su fecha de entrega.']) {
       expect(html).toContain(text);
     }
     expect(html).toContain('aria-label="Temporada: Día de las Madres. Entregas del 1 al 10 de mayo. Cambiar"');
     expect(html).toMatch(/role="header" aria-label="Resultados"/);
+    expect(html.match(/Los pedidos cuentan por su fecha de entrega/g)).toHaveLength(1);
     expect(html).not.toMatch(/minuto|segundo|cronómetro|tiempo de cotizar|\d+ ?min\b/i);
   });
 
@@ -123,6 +133,7 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     const html = renderToStaticMarkup(createElement(SeasonResultsScreen, { api, today, onDone() {}, onOpen() {}, onQuote() {} }));
     expect(html).toContain('Sin pedidos en Día de las Madres');
     expect(html).toContain('Cotizar un ramo');
+    expect(html.match(/>Entregas del 1 al 10 de mayo</g)).toHaveLength(1);
     expect(html).not.toContain('¿Cuánto vendí?');
   });
 });

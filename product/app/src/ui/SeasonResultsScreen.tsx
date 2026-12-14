@@ -20,7 +20,7 @@ import { color, fontAssets, radius, space, TARGET, type } from './theme';
  * while the screen is open. It shows no timer and no time spent quoting (D-052).
  */
 export function SeasonResultsScreen({ api, today, onDone, onOpen, onQuote }: {
-  api: SessionApi; today: Date; onDone: () => void; onOpen: (id: string) => void; onQuote: () => void;
+  api: SessionApi; today: Date; onDone: () => void; onOpen: (id: string, backLabel: string) => void; onQuote: () => void;
 }) {
   const [season, setSeason] = useState<Season>(() => defaultSeason(today));
   const [group, setGroup] = useState<SeasonOrderGroup | null>(null);
@@ -63,7 +63,7 @@ export function SeasonResultsScreen({ api, today, onDone, onOpen, onQuote }: {
               return (
                 <Tap key={order.id} wide instant style={[styles.row, index > 0 && styles.rowBorder]}
                   accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}, ${day}, ${formatMoney(order.totalCents)}`}
-                  onPress={() => onOpen(order.id)}>
+                  onPress={() => onOpen(order.id, 'Resultados')}>
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowTitle}>{order.description}</Text>
                     <Text style={type.small}>{day} · {order.folio}</Text>
@@ -94,17 +94,18 @@ export function SeasonResultsScreen({ api, today, onDone, onOpen, onQuote }: {
         </Tap>
         {view.empty ? (
           <View style={styles.empty}>
+            {/* Rule 4: the action weighs less than the data, so a text action; the dates are already in the season row. */}
             <Text style={styles.emptyTitle} accessibilityRole="header">Sin pedidos en {view.name}</Text>
-            <Body muted>{view.dates}</Body>
-            <Button label="Cotizar un ramo" onPress={onQuote} />
+            <TextAction label="Cotizar un ramo" onPress={onQuote} />
           </View>
         ) : <>
           <Heading>¿Cuánto vendí?</Heading>
           <View>
             {/* The amount stays on one line, so it grows at most 1.2× (P-07); the count wraps under it at 200 %. */}
             <View style={styles.soldLine} accessible accessibilityLabel={view.sold}>
-              <Text style={styles.big} maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}>{view.soldAmount}</Text>
-              <Text style={styles.soldCount}>· {view.soldCount}</Text>
+              {/* The dot ends the amount's line, so at 200 % no line starts with it. */}
+              <Text style={styles.big} maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}>{view.soldAmount}<Text style={styles.soldCount}> ·</Text></Text>
+              <Text style={styles.soldCount}>{view.soldCount}</Text>
             </View>
             {view.toReserve && <Body muted>{view.toReserve}</Body>}
           </View>
@@ -192,7 +193,6 @@ function SeasonSheet({ season, today, onClose, onChoose }: {
                   onSubmitEditing={done} onChangeText={(text) => { setTo(text); setProblem(null); }} />
                 {told('to')}
               </View>
-              <Body muted>Los pedidos cuentan por su fecha de entrega.</Body>
             </>}
           </ScrollView>
           <View style={styles.sheetAction}>

@@ -47,12 +47,19 @@ export interface SeasonReport {
   quotes: { sent: number; accepted: number; acceptancePercent: number | null };
 }
 
+/**
+ * Fixed seasons use the year of their last start: on 10 January San Valentín and Día de las Madres are last year's.
+ * «Otra» comes as written; a range written backwards is read in order, so it never hides every order.
+ */
 export function seasonDates(season: Season, today: Date): Pick<SeasonReport, 'start' | 'end'> {
-  if (season.kind === 'otra') return { start: season.start, end: season.end };
-  const year = localDate(today).slice(0, 4);
-  return season.kind === 'san-valentin'
-    ? { start: `${year}-02-01`, end: `${year}-02-16` }
-    : { start: `${year}-05-01`, end: `${year}-05-10` };
+  if (season.kind === 'otra') {
+    return season.start <= season.end ? { start: season.start, end: season.end } : { start: season.end, end: season.start };
+  }
+  const now = localDate(today);
+  const year = Number(now.slice(0, 4));
+  const [from, to] = season.kind === 'san-valentin' ? ['02-01', '02-16'] : ['05-01', '05-10'];
+  const startYear = now >= `${year}-${from}` ? year : year - 1;
+  return { start: `${startYear}-${from}`, end: `${startYear}-${to}` };
 }
 
 /**
