@@ -10,11 +10,11 @@ import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments, PaymentReview } from './OrderPayments';
-import { OrderDetail } from './OrderDetail';
+import { OrderDetail, orderStep } from './OrderDetail';
 import { TextAction } from './kit';
 import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
 import { StoreSale } from './StoreSale';
-import { AgendaResults, OrdersScreen } from './OrdersScreen';
+import { acceptedWithoutOrder, agendaAmount, AgendaResults, OrdersScreen } from './OrdersScreen';
 import { QuoteHistoryScreen } from './QuoteLists';
 
 vi.mock('react-native', () => ({
@@ -276,7 +276,56 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(render([accepted('q-a'), accepted('q-b')])).toContain('2 cotizaciones aceptadas sin pedido');
   });
 
-  it.each([[400, 'Falta cobrar', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
+  it('no cuenta como «sin pedido» la aceptada que ya tiene su pedido (P-41, #353)', () => {
+    const accepted = (id: string) => ({
+      id, clientId: 'c-1', modelId: null, title: 'Ramo Aceptado', status: 'aceptada',
+      validUntil: '2099-12-31', finalPriceCents: 52000, createdAt: now.toISOString(), createdBy: 'cuenta-ficticia',
+    }) as unknown as QuoteRecord;
+    const quotes = [accepted('q-a'), accepted('q-b'), accepted('q-c')];
+    const withOrder = { ...api, quoteData: { ...api.quoteData!, quotes },
+      orderData: { ...api.orderData!, orders: [...api.orderData!.orders, { ...order, id: 'pedido-de-q-b', quoteId: 'q-b' }] } };
+    expect(acceptedWithoutOrder(withOrder as unknown as SessionApi)).toBe(2);
+    const markup = renderToStaticMarkup(createElement(OrdersScreen, {
+      api: withOrder as unknown as SessionApi, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {}, onReserve() {},
+    }));
+    expect(markup).toContain('2 cotizaciones aceptadas sin pedido');
+    expect(markup).not.toContain('3 cotizaciones aceptadas sin pedido');
+  });
+
+  it('cada fila de Hoy dice su etapa y «Falta $X» o «Pagado» (P-41, #349)', () => {
+    const rows = (payments: Payment[], state: OrderRecord['state'] = 'confirmado') => renderToStaticMarkup(createElement(AgendaResults, {
+      api: { ...api, orderData: { ...api.orderData!, orders: [{ ...order, state, deliveryDate: '2026-11-29' }], payments } } as unknown as SessionApi,
+      tab: 'hoy', query: '', now, onOpen() {},
+    }));
+    const owing = rows([payment(400)]);
+    expect(owing).toContain('>Falta $6.00<');
+    expect(owing).toContain('Confirmado');
+    expect(owing).not.toContain('Falta cobrar');
+    const paid = rows([payment(1000)], 'en_produccion');
+    expect(paid).toContain('>Pagado<');
+    expect(paid).toContain('Armando');
+    expect(paid).not.toContain('Liquidado');
+    expect(rows([payment(400)], 'cancelado')).not.toContain('Confirmado');
+  });
+
+  it('el dorado de la agenda solo dice «Pagado», con saldo en cero (P-41, regla 5)', () => {
+    for (const state of ['pendiente_anticipo', 'confirmado', 'en_produccion', 'listo', 'en_camino', 'entregado'] as const) {
+      expect(agendaAmount(state, 600n)).toEqual({ amount: 'Falta $6.00', paid: false });
+      expect(agendaAmount(state, 0n)).toEqual({ amount: 'Pagado', paid: true });
+      expect(agendaAmount(state, -200n)).toEqual({ amount: 'Pagado de más $2.00', paid: false });
+    }
+    expect(agendaAmount('cancelado', 0n)).toEqual({ amount: 'Cancelado', paid: false });
+    expect(agendaAmount('cancelado', 600n)).toEqual({ amount: 'Cancelado', paid: false });
+  });
+
+  it('la barra del pedido empieza en «Apartado» y llena «Armar» solo al armar (P-41, #349)', () => {
+    expect([orderStep('pendiente_anticipo'), orderStep('confirmado'), orderStep('en_produccion'), orderStep('listo'),
+      orderStep('en_camino'), orderStep('entregado')]).toEqual([-1, 0, 1, 2, 3, 4]);
+    const markup = renderToStaticMarkup(createElement(OrderDetail, { api, order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(markup).toMatch(/>Apartado<.*>Armar<.*>Listo<.*>Entregar</);
+  });
+
+  it.each([[400, 'Falta cobrar', false], [1000, 'Pagado', true], [1200, 'Pagado de más', true]] as const)
     ('muestra el saldo de un pedido con %s centavos y controla Liquidar restante', (amount, label, disabled) => {
       const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));

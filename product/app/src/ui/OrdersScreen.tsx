@@ -129,14 +129,8 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserv
         <View style={styles.saleRow}>
           <Button compact variant="quiet" label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
         </View>
-        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-        {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
-        <RejectedOrders api={api} onRecover={onRecover} />
-        <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
-          lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
-        {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
-        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} onTab={setTab} />
-        {/* P-37 A (#353): an order is born from an accepted quote, so Pedidos names the way there, with how many wait. */}
+        {/* P-37 A (#353): an order is born from an accepted quote, so Pedidos names the way there, with how many wait.
+            P-41: it sits by «Venta en tienda», the other way in, so at 200 % its count is not under the fold. */}
         {api.ordersEnabled && (() => {
           const accepted = acceptedWithoutOrder(api);
           return (
@@ -146,6 +140,13 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserv
             </View>
           );
         })()}
+        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
+        {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
+        <RejectedOrders api={api} onRecover={onRecover} />
+        <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
+          lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
+        {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
+        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} onTab={setTab} />
       </Screen>
     </View>
   );
@@ -155,6 +156,17 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserv
 function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
   const lastPullAt = useSyncExternalStore(store.subscribe, store.get, store.get);
   return <Body muted>{lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>;
+}
+
+/**
+ * What the right of an agenda row says (P-41, #349). Gold only for «Pagado», nothing left (rule 5); «Falta $X» never,
+ * and neither «Pagado de más», which is money to give back, not something done.
+ */
+export function agendaAmount(state: OrderRecord['state'], balance: bigint): { amount: string; paid: boolean } {
+  if (state === 'cancelado') return { amount: 'Cancelado', paid: false };
+  if (balance > 0n) return { amount: 'Falta ' + formatMoney(balance), paid: false };
+  if (balance < 0n) return { amount: 'Pagado de más ' + formatMoney(-balance), paid: false };
+  return { amount: 'Pagado', paid: true };
 }
 
 export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
@@ -207,14 +219,14 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
         const showDay = tab === 'proximos' || tab === 'cancelados' || (searching && !matchesTab(order));
         const detail = [
           client,
-          order.state !== 'cancelado' && balance > 0n ? 'Falta cobrar' : null,
+          // P-41 (#349, Von Restorff): the stage rides in the detail; what is left to charge sits on the right.
+          order.state !== 'cancelado' ? orderLabel(order.state, order.modality) : null,
           !time && shift ? shift.label : null,
           agendaLocation(order, zones),
           showDay ? labelForDay(order) : null,
           order.practice ? 'Práctica' : order.pending ? 'Por guardar' : null,
         ].filter(Boolean).join(' · ');
-        const amount = order.state === 'cancelado' ? 'Cancelado'
-          : balance === 0n ? 'Liquidado' : balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : formatMoney(balance);
+        const { amount, paid } = agendaAmount(order.state, balance);
         return (
           <Tap key={order.id} wide instant
             accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}${time ? `, ${time}` : ''}, ${detail}, ${amount}`}
@@ -224,7 +236,7 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
               <Text style={styles.rowTitle}>{order.description}</Text>
               <Text style={type.small}>{detail}</Text>
             </View>
-            <Text style={styles.rowPrice}>{amount}</Text>
+            <Text style={[styles.rowPrice, paid && styles.paid]}>{amount}</Text>
           </Tap>
         );
       })}
@@ -243,9 +255,10 @@ const styles = StyleSheet.create({
   agendaTime: { width: 58, flexShrink: 0, fontFamily: fontAssets.sansSemibold, fontSize: 13.5, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
-  rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  rowPrice: { flexShrink: 1, maxWidth: '45%', textAlign: 'right', fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  paid: { color: color.goldText },
   emptyWrap: { paddingVertical: space.lg },
   // AG-370: air, not a divider, sets it apart from the order rows; the count is inside the target.
-  reserve: { marginTop: space.xl },
+  reserve: {},
   saleRow: { alignItems: 'flex-end', marginTop: -space.sm },
 });
