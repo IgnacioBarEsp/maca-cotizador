@@ -16,7 +16,7 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, draftPricesChanged, draftStaleLines, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Notice, Row, Screen, scalableSize, Tap, TextAction, Title, useBack } from './kit';
+import { BackBar, Body, Button, ConfirmWindow, Notice, Row, Screen, scalableSize, Tap, TextAction, Title, useBack } from './kit';
 import { Icon } from './art';
 import { webWriteStyle } from './OrderKit';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, useTextScale } from './textScale';
@@ -85,6 +85,8 @@ export function QuoteShareScreen({ api, quote, description, onChangeDescription,
   const answerToWrite = useRef<QuoteAnswer | null>(null);
   const cancelAction = useRef<View>(null);
   const restoreCancelFocus = useRef(false);
+  // P-37 (AG-370): while it waits, the card shows one way out, «No le interesó»; «No la mandé» and «Cancelar cotización» live in ⋮.
+  const [menuOpen, setMenuOpen] = useState(false);
   const restoreFallbackFocus = useRef(false);
   const backControlRef = useRef<View>(null);
   const confirmButtonRef = useRef<View>(null);
@@ -562,10 +564,7 @@ export function QuoteShareScreen({ api, quote, description, onChangeDescription,
       if (shareable) addRow('again', imageProblem ? 'Enviar texto otra vez' : 'Enviar otra vez', send, { disabled: !prepared });
       addRow('another-version', 'Hacer otra versión', copyForEditing);
     }
-    if (undo?.label !== 'No la mandé') addRow('unsent', 'No la mandé', step(unsend));
-    if (!cancelling) {
-      addRow('cancel', cancelQuoteAction.label, () => setCancelling(true), { ref: cancelAction, danger: true });
-    } else {
+    if (cancelling) {
       addQuestion('confirm-cancel', { ...cancelQuoteAction, danger: true }, confirmButtonRef, () => perform(async () => { await changeStatus('cancelada'); }), closeCancel);
     }
   } else {
@@ -574,7 +573,21 @@ export function QuoteShareScreen({ api, quote, description, onChangeDescription,
 
   return (
     <View style={styles.root}>
-      <BackBar controlRef={backControlRef} label={backLabel} onPress={back} />
+      <BackBar controlRef={backControlRef} label={backLabel} onPress={back} right={waiting ? (
+        <Tap ref={cancelAction} instant disabled={busy} accessibilityLabel="Cancelar la cotización o regresarla a borrador" expanded={menuOpen || cancelling}
+          onPress={() => { setCancelling(false); setMenuOpen(true); }} style={styles.menuTap}>
+          <Icon name="menu" size={22} />
+        </Tap>
+      ) : undefined} />
+      {waiting && (
+        <ConfirmWindow open={menuOpen} anchor={() => cancelAction.current} label="Cancelar la cotización o regresarla a borrador" disabled={busy}
+          raised={<View style={styles.menuTap}><Icon name="menu" size={22} /></View>}
+          choices={[
+            ...(undo?.label !== 'No la mandé' ? [{ label: 'No la mandé', onPress: step(unsend) }] : []),
+            { label: cancelQuoteAction.label, danger: true, onPress: () => requestAnimationFrame(() => setCancelling(true)) },
+          ]}
+          onClose={() => { setMenuOpen(false); cancelAction.current?.focus(); }} />
+      )}
       <Screen>
         <View style={styles.intro}>
           <Title>{displayTitle}</Title>
@@ -677,6 +690,7 @@ const styles = StyleSheet.create({
   actionList: { width: '100%' },
   actionDivider: { borderTopWidth: 1, borderTopColor: color.line },
   actionRow: { minHeight: TARGET, justifyContent: 'center', width: '100%' },
+  menuTap: { minHeight: TARGET, minWidth: TARGET, alignItems: 'center', justifyContent: 'center' },
   actionRowText: { ...type.button, color: color.blue },
   actionRowDanger: { color: color.danger },
   inlinePanel: { paddingTop: space.sm, paddingBottom: space.xs, gap: space.xs },

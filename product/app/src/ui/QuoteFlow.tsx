@@ -21,7 +21,7 @@ import { BackBar, Button, editableInputLine, editableLine, Notice, Photo, Recipe
 import { percentDifference, referenceName, theUnit, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
-import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
+import { color, fontAssets, radius, space, TARGET, textInputTarget, type } from './theme';
 import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 import { useImageSource } from './useImage';
 
@@ -834,11 +834,12 @@ function MaterialSearch({ materials, useSeasonPrices, replacing, alternatives = 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.cream },
   editorContent: { paddingTop: space.sm, paddingBottom: space.lg },
-  footer: { paddingHorizontal: space.xl, alignItems: 'flex-end', backgroundColor: color.cream },
-  send: { minHeight: TARGET, justifyContent: 'center' },
+  // P-37 A (#353): the next step is the only action of this work screen, so it is a full-width outline, not loose text.
+  footer: { paddingHorizontal: space.xl, alignItems: 'stretch', backgroundColor: color.cream },
+  send: { minHeight: TARGET, justifyContent: 'center', alignItems: 'center', borderRadius: radius.lg, borderWidth: 1.5, borderColor: color.ink },
   difference: { ...type.small, color: color.muted },
   rowValue: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
-  sendText: { ...type.button, color: color.blue },
+  sendText: { ...type.button, color: color.ink, textAlign: 'center' },
   confirm: {
     marginHorizontal: space.xl, paddingVertical: space.sm,
     borderTopWidth: 1, borderTopColor: color.line, borderBottomWidth: 1, borderBottomColor: color.line,

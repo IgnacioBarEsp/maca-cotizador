@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Ronda 1 · apartar desde una cotización y desde Pedidos (#353)</title>
+<style>
+@font-face{font-family:S;src:url(../../../../../product/app/assets/fonts/web/LibreCaslonText_400Regular.woff2)}
+@font-face{font-family:J;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_400Regular.woff2)}
+@font-face{font-family:J;font-weight:600;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_600SemiBold.woff2)}
+@font-face{font-family:J;font-weight:700;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_700Bold.woff2)}
+*{box-sizing:border-box;margin:0}
+body{background:#F5F1EA;font:15px/22px J,sans-serif;color:#4A4A4A;width:360px;height:800px;overflow:hidden;position:relative}
+.p{padding:16px 20px 0}
+.back{font-weight:600;color:#2E4A63;height:48px;display:flex;align-items:center}
+.d{font:28px/33px S,serif;color:#2E4A63;margin:4px 0 8px}.big{font:56px/64px S,serif;color:#2E4A63}
+.h{font:18px/24px S,serif;color:#2E4A63}.t{font:22px/28px S,serif;color:#2E4A63}
+.sm{font-size:13px;line-height:19px;color:#5E6873}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+.div{border-top:1px solid #D9DAD7}
+.btn{min-height:48px;border:1.5px solid #2E4A63;border-radius:14px;display:flex;align-items:center;justify-content:center;font:700 15.5px J;color:#2E4A63;margin-top:12px}
+.fill{background:#2E4A63;color:#F5F1EA}
+.act{font:700 15.5px J;color:#4A6D8C;min-height:48px;display:flex;align-items:center}
+.foot{position:absolute;left:0;right:0;bottom:0;padding:8px 20px 16px;border-top:1px solid #D9DAD7;background:#F5F1EA}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:70px;background:#FFFDF9;border-top:1px solid #D9DAD7;display:flex;justify-content:space-around;align-items:center;font-size:12px;color:#5E6873}
+.tabs b{color:#2E4A63;font-weight:600}
+.card{background:#FFFDF9;border:1px solid #D9DAD7;border-radius:20px;padding:16px;text-align:center}
+.tot{background:#F1E5C3;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;margin-top:10px;text-align:left}
+.search{border:1px solid #D9DAD7;border-radius:12px;height:48px;display:flex;align-items:center;padding:0 14px;color:#5E6873;background:#FFFDF9;margin:8px 0}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#F5F1EA;border-radius:20px 20px 0 0;padding:20px;box-shadow:0 -1px 0 #D9DAD7}
+.veil{position:absolute;inset:0;background:rgba(46,74,99,.25)}
+.chip{font-size:12px;color:#755B00}
+</style></head><body><div id="r"></div>
+<script>
+const q=new URLSearchParams(location.search),v=q.get('v')||'A',s=q.get('s')||'editor';
+const editorTop=`<div class="p"><div class="back">‹ Tus cotizaciones</div><div class="d">Ajustar la cotización</div>
+<div class="h">Cotización de prueba ✎</div><div class="big" style="margin-top:8px">$520.00 <span style="font-size:14px">✎</span></div>
+<div class="sm">ganas <span class="h">$320.00</span></div>
+<div class="sm" style="margin-top:14px">Precios de tu regla · te cuesta $200.00</div>
+<div class="row"><span>al 100 %</span><span class="h">$520.00 ✓</span></div>
+<div class="row"><span>al 69 % · −31 %</span><span class="h">$360.00</span></div>
+<div class="sm" style="margin-top:6px">Receta</div>
+<div class="row div"><span class="h">Rosa ficticia ✎</span><span>−&nbsp;&nbsp;2 tallos&nbsp;&nbsp;+</span></div>
+<div class="act">+ Agregar flor o insumo</div></div>`;
+const para=`<div class="row div" style="margin:0 20px"><span class="sm">Para</span><span class="h">Florista ficticia ›</span></div>`;
+const orders=`<div class="p"><div class="d" style="font-size:44px;line-height:52px">Hoy ⌄</div>
+<div class="search">⌕&nbsp; Clienta o ramo</div><div class="act" style="justify-content:flex-end">Venta en tienda</div>
+<div class="row div"><span><span class="h">Otro pedido</span><br><span class="sm">Sin hora · Falta cobrar · Recoge en tienda</span></span><span class="h">$520.00</span></div>
+<div class="row div"><span><span class="h">Pedido de ejemplo</span><br><span class="sm">Sin hora · Recoge en tienda</span></span><span class="h">$260.00</span></div>`;
+const tabs=`<div class="tabs"><span>Cotizar</span><b>Pedidos</b><span>Clientes</span><span>Catálogo</span><span>Ajustes</span></div>`;
+const card=(primary,rows)=>`<div class="p"><div class="back">‹ Tus cotizaciones</div><div class="d">Por responder</div><div class="sm" style="font-size:15px">Florista ficticia · desde ayer</div>
+<div class="card" style="margin-top:12px"><div class="h" style="letter-spacing:3px">MACA</div><div class="t" style="margin-top:8px">Cotización de prueba</div>
+<div style="height:120px;background:#EFE6D8;border-radius:12px;margin-top:10px"></div>
+<div class="tot"><span class="chip">Total<br><span class="sm">Válida hasta el 21 de diciembre</span></span><span class="big" style="font-size:32px;line-height:38px">$520.00</span></div></div>
+${primary}<div style="margin-top:8px">${rows.map((r,i)=>`<div class="act ${i&&rows.length>3?'div':''}">${r}</div>`).join('')}</div></div>`;
+let h='';
+if(s==='editor'){
+ if(v==='C') h=editorTop+para+`<div class="foot"><div class="row"><span class="sm">Borrador · Para Florista ficticia</span></div><div class="btn fill" style="margin-top:0">Enviar</div></div>`;
+ else h=editorTop+para+`<div class="foot"><div class="btn" style="margin-top:0">Ver la cotización para enviar</div></div>`;
+}
+if(s==='card'){
+ if(v==='B') h=card(`<div class="btn">Ya aceptó: apartar el pedido</div>`,['Solo anotar que aceptó','No le interesó','Enviar otra vez','Hacer otra versión','No la mandé','<span style="color:#9B2C2C">Cancelar cotización</span>']);
+ else h=card(`<div class="btn">Ya aceptó</div>`,['No le interesó','Enviar otra vez','Hacer otra versión','No la mandé','<span style="color:#9B2C2C">Cancelar cotización</span>']);
+}
+if(s==='pedidos'){
+ if(v==='A') h=orders+`<div class="row div"><span class="h">Apartar un pedido</span><span class="h">›</span></div><div class="sm">2 cotizaciones aceptadas sin pedido</div></div>`+tabs;
+ if(v==='B') h=orders+`<div class="act div">+ Apartar un pedido</div></div>`+tabs;
+ if(v==='C') h=orders.replace('Hoy ⌄','<span style="display:flex;justify-content:space-between">Hoy ⌄<span style="font-size:28px">+</span></span>')+`</div>`+tabs+`<div class="veil"></div><div class="sheet"><div class="t">Apartar un pedido</div><div class="sm" style="margin:4px 0 8px">Cotizaciones aceptadas</div>
+<div class="row div"><span><span class="h">Cotización de prueba</span><br><span class="sm">Florista ficticia · aceptó ayer</span></span><span class="h">$520.00 ›</span></div>
+<div class="row div"><span><span class="h">Ramo de ejemplo</span><br><span class="sm">Clienta ficticia · aceptó hoy</span></span><span class="h">$350.00 ›</span></div><div class="btn">Cerrar</div></div>`;
+}
+document.getElementById('r').innerHTML=h;
+</script></body></html>
