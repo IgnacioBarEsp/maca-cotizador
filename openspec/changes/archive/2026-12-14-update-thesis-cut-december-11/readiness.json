@@ -55,7 +55,7 @@
       "id": "adversarial-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/update-thesis-cut-december-11/adversarial-review.md",
+      "ref": "openspec/changes/archive/2026-12-14-update-thesis-cut-december-11/adversarial-review.md",
       "justification": "Una revisión en contexto limpio: 1 Blocker, 3 Majors y 11 Minors, todos corregidos.",
       "profileCondition": null
     },
@@ -63,7 +63,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/update-thesis-cut-december-11/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-14-update-thesis-cut-december-11/proposal.md",
       "justification": "Change de documentación; no toca producto.",
       "profileCondition": null
     },
@@ -71,7 +71,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/update-thesis-cut-december-11/residency-state-review.json",
+      "ref": "openspec/changes/archive/2026-12-14-update-thesis-cut-december-11/residency-state-review.json",
       "justification": "Seis guías revisadas el 11 de diciembre de 2026; se actualizó la guía 04.",
       "profileCondition": null
     },
@@ -79,7 +79,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/update-thesis-cut-december-11/brownfield-baseline.md",
+      "ref": "openspec/changes/archive/2026-12-14-update-thesis-cut-december-11/brownfield-baseline.md",
       "justification": "Derivas registradas: conteo de pruebas, nombres en #70 y la fecha de E-054.",
       "profileCondition": null
     }
@@ -92,7 +92,7 @@
   },
   "adversarialReview": {
     "status": "passed",
-    "ref": "openspec/changes/update-thesis-cut-december-11/adversarial-review.md",
+    "ref": "openspec/changes/archive/2026-12-14-update-thesis-cut-december-11/adversarial-review.md",
     "blockers": 0,
     "majors": 0
   },
