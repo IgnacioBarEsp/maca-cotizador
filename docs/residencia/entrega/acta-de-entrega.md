@@ -7,7 +7,7 @@
 - **Proyecto:** Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos. [VERIFICAR con el asesor interno si el título registrado se conserva con el alcance multiplataforma; ver la [auditoría de alcance](<../guia/05 AUDITORIA DE ALCANCE Y TITULACION.md>)].
 - **Empresa:** MACA D'tallitos Florales.
 - **Residente:** [NOMBRE], número de control [NÚMERO DE CONTROL].
-- **Periodo oficial de la residencia:** 14 de julio al 18 de diciembre de 2026, 500 horas oficiales ([registro de horas](../05-backlog-and-hours.md)).
+- **Periodo oficial de la residencia:** 14 de julio al 18 de diciembre de 2026, 500 horas requeridas; el conteo real está en el [registro de horas](../05-backlog-and-hours.md) y su cierre sigue [PENDIENTE].
 - **Lugar y fecha de entrega:** [LUGAR], [FECHA].
 - **Recibe por MACA:** la persona titular de la empresa, [NOMBRE].
 
@@ -51,7 +51,7 @@ La titularidad de cada servicio y el procedimiento de traspaso están en la [gu�
 |---|---|---|
 | Despliegue en las cuentas de MACA y APK final | Requiere que MACA tenga sus cuentas, la verificación en dos pasos y la ventana de corte de la guía 08 | Ignacio y MACA |
 | Capacitación a las floristas | Depende de la fecha que acuerde MACA y del manual validado | Ignacio y MACA |
-| Prueba de usabilidad con tareas reales (objetivo 3) | No se realizó; se cancelaron las sesiones con MACA | [DECIDIR si se agenda] |
+| Prueba de usabilidad con tareas reales (objetivo 3) | No se ha realizado: está pendiente (el cronometraje de la línea base se canceló por D-052) | [DECIDIR si se agenda] |
 | Cotización por presupuesto y ramo especial | Marcados como «Muy pronto» en la app | Fuera de esta entrega |
 | Avisos de las demás reglas de compra y agenda de la semana | No implementados al corte | Fuera de esta entrega |
 | Medición del tiempo de cotización (objetivo 8) | Cronometraje cancelado (D-052); no hubo tanda con el sistema | Declarado como no cumplido en la tesis |
