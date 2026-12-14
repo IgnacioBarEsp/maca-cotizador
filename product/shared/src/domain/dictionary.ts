@@ -224,7 +224,9 @@ const isRecipeLine = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.materialId) && typeof entry.measure === 'string' && (MEASURES as readonly string[]).includes(entry.measure)
   && typeof entry.qty === 'string' && decimalPattern(3).test(entry.qty) && isPositiveDecimal(entry.qty)
   && Array.isArray(entry.alternatives) && entry.alternatives.length <= 10 && entry.alternatives.every(isId)
-  && (entry.note === undefined || entry.note === null || (typeof entry.note === 'string' && entry.note.length <= SHORT_TEXT_MAX));
+  && (entry.note === undefined || entry.note === null || (typeof entry.note === 'string' && entry.note.length <= SHORT_TEXT_MAX))
+  // #176: presentations are not persisted yet and the quote ignores them, so a synced reference is refused (task 2.2/2.3).
+  && (entry.presentationId === undefined || entry.presentationId === null);
 
 const isVariant = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'

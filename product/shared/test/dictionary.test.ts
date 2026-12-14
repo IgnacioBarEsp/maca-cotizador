@@ -55,6 +55,8 @@ describe('diccionario de datos (D-044)', () => {
     expect(validateRecord('model', model({ recipe: '[]' }))).toBe('bad_fields:recipe:lista');
     expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, qty: '0' }]) }))).toBe('bad_fields:recipe:elemento');
     expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, measure: 'caja' }]) }))).toBe('bad_fields:recipe:elemento');
+    expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, presentationId: 'p-10' }]) }))).toBe('bad_fields:recipe:elemento');
+    expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, presentationId: null }]) }))).toBeNull();
     expect(validateRecord('model', model({ recipe: JSON.stringify(Array.from({ length: LIST_MAX_ITEMS + 1 }, () => line)) }))).toBe('bad_fields:recipe:lista');
     expect(validateRecord('model', model({ recipe: 'no es json' }))).toBe('bad_fields:recipe:json');
   });

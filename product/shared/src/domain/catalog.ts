@@ -2,6 +2,7 @@
 
 import { Rational } from './rational';
 import { totals, type Factor, type MaterialLine, type Totals } from './pricing';
+import { purchaseFor, type MaterialPresentation } from './material-presentations';
 
 export interface Material {
   id: string;
@@ -14,6 +15,8 @@ export interface Material {
   seasonPriceCents?: number | null;
   applyFactor: boolean;
   active: boolean;
+  /** Optional purchase presentations (#176). Absent or empty: the material behaves exactly as before. */
+  presentations?: MaterialPresentation[];
 }
 
 export interface RecipeLine {
@@ -22,6 +25,8 @@ export interface RecipeLine {
   qty: string;
   alternatives: string[];
   note?: string | null;
+  /** Presentation that prices this line (#176). Absent or null: the material's base purchase. */
+  presentationId?: string | null;
 }
 
 export interface Variant {
@@ -92,14 +97,14 @@ export function recipeLines(model: Model, materials: Map<string, Material>, vari
     const material = materials.get(line.materialId);
     if (!material) throw new MissingMaterialError(line.materialId);
     const qty = Rational.fromDecimal(line.qty).mul(multiplier);
-    const seasonal = useSeasonPrices && typeof material.seasonPriceCents === 'number';
+    const purchase = purchaseFor(material, line.presentationId, useSeasonPrices);
     return {
       type: 'material',
       measure: line.measure,
       // qty has up to 3 decimals and the multiplier up to 4, so 7 places keep the product exact.
       qty: trimDecimal(qty.toFixed(7)),
-      packagePriceCents: seasonal ? (material.seasonPriceCents as number) : material.packagePriceCents,
-      unitsPerPackage: material.unitsPerPackage,
+      packagePriceCents: purchase.packagePriceCents,
+      unitsPerPackage: purchase.unitsPerPackage,
       applyFactor: material.applyFactor,
     };
   });
