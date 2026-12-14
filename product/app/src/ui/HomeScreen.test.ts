@@ -239,13 +239,16 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
     expect(markup).not.toContain('Cotización mas-vieja');
   });
 
-  it('conserva las alertas accionables de cuenta en Ajustes al retirar BrandBar', () => {
+  it('conserva las alertas accionables de cuenta en Ajustes al retirar BrandBar, ahora en la fila «Guardado y avisos» (#174)', () => {
     const needsPassword = renderToStaticMarkup(createElement(AjustesScreen, {
-      api: baseApi,
-      status: { label: 'Escribe otra vez tu contraseña', tone: 'warn', needsAction: true },
+      api: {
+        ...baseApi, session: { linkedCode: 'ficticio' }, report: { state: 'needs_password' }, pending: 0, failed: [], conflicts: [],
+        lastPull: { get: () => null, subscribe: () => () => undefined },
+      } as unknown as SessionApi,
       onOpenQuote() {},
     }));
-    expect(needsPassword).toContain('Hay un aviso en «Cuenta».');
+    expect(needsPassword).toContain('Guardado y avisos');
     expect(needsPassword).toContain('Escribe otra vez tu contraseña');
+    expect(needsPassword).not.toContain('Hay un aviso en «Cuenta».');
   });
 });

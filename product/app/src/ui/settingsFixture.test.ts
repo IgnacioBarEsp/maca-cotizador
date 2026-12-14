@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { formatShopTime } from '../catalog/format';
+import { savingSummary } from './saveStatus';
 
 const fixture = readFileSync(join(__dirname, '../../scripts/fixtures/settings-routes.tsx'), 'utf8');
 const apiObject = fixture.slice(fixture.indexOf('  const api = {'), fixture.indexOf('} as unknown as SessionApi;'));
@@ -22,4 +24,12 @@ it('?cambio reaches the decision as the app does: typing the e-mail and password
   expect(apiObject).toMatch(/if \(!keepUnsent\) \{\s*setSwitchPrompt\(SWITCH_PROMPT\);\s*setMessage\(switchWarning\(3\)\);\s*return false;/);
   expect(apiObject).toContain("setLinks((current) => [...current, { email, keepUnsent }]);");
   expect(apiObject).toContain("if (screenFlags.get('cambio') === 'lento') await new Promise((resolve) => setTimeout(resolve, LINK_DELAY));");
+});
+
+it('a linked fixture phone has read its account, so «Guardado y avisos» shows the time as B-R2 (NUBE-174C)', () => {
+  const at = fixture.match(/const FIXTURE_LAST_PULL = '([^']+)';/)?.[1];
+  expect(at).toBeTruthy();
+  expect(fixture).toContain('if (SELF) lastPull.set(FIXTURE_LAST_PULL);');
+  const row = savingSummary({ linked: true, state: 'synced', revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: at!, clock: formatShopTime });
+  expect(row.label.replace(/\s/g, ' ')).toBe('Todo guardado · 10:42 a. m.');
 });

@@ -36,29 +36,31 @@ describe('portada y pantallas de Ajustes', () => {
     expect(prefersReducedMotion(system, motion)).toBe(reduced);
   });
   it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {
-    expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, 'Todo guardado')).toEqual([
+    expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, 'Ana Ficticia · Administradora', undefined, { label: 'Todo guardado · 10:42 a. m.', tone: 'calm' })).toEqual([
       { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: 'Te cuesta $200, lo vendes en $500' },
       { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: 'Vigencia 10 días · anticipo 0 %' },
       { page: 'preferencias', title: 'Preferencias', detail: 'Vibración, avisos y fechas especiales' },
-      { page: 'cuenta', title: 'Cuenta', detail: 'Todo guardado' },
+      { page: 'cuenta', title: 'Cuenta', value: 'Ana Ficticia · Administradora', inline: true },
+      { page: 'guardado', title: 'Guardado y avisos', value: 'Todo guardado · 10:42 a. m.', inline: true, tone: 'calm' },
       { page: 'ayuda', title: 'Ayuda' },
     ]);
     expect(settingsRows(catalog, null, 'x', '2 por aprobar')[3]).toMatchObject({ page: 'cuenta', badge: '2 por aprobar' });
+    expect(settingsRows(catalog, null, 'x', undefined, { label: '1 cambio con conflicto', tone: 'warn' })[4]).toMatchObject({ page: 'guardado', tone: 'warn' });
   });
 
   it('sin un ramo calculable usa la fórmula sin importes de ejemplo', () => {
-    expect(settingsRows({ ...catalog, models: [broken] }, null, 'Guardado solo aquí')).toMatchObject([
+    expect(settingsRows({ ...catalog, models: [broken] }, null, 'Sin cuenta', undefined, { label: 'Guardado solo aquí', tone: 'calm' })).toMatchObject([
       { value: '× 2.5' }, { detail: 'Vigencia 3 días · anticipo 50 %' },
-      { page: 'preferencias' }, { detail: 'Guardado solo aquí' }, { page: 'ayuda' },
+      { page: 'preferencias' }, { value: 'Sin cuenta' }, { page: 'guardado', value: 'Guardado solo aquí' }, { page: 'ayuda' },
     ]);
     expect(settingsRows({ ...catalog, models: [] }, null, '')[0]?.detail).toBeUndefined();
   });
 
-  it('la fila «Cuenta» dice quién está dentro y cuántas solicitudes esperan (P-21)', () => {
-    expect(accountLine(null, false, 'Guardado solo aquí')).toBe('Sin cuenta · Guardado solo aquí');
-    expect(accountLine({ name: 'Ana Ficticia', role: 'admin' }, true, 'Todo guardado')).toBe('Ana Ficticia · Administradora · Todo guardado');
-    expect(accountLine({ name: null, role: 'colaboradora' }, true, '')).toBe('Colaboradora');
-    expect(accountLine(null, true, 'Todo guardado')).toBe('Con tu cuenta · Todo guardado');
+  it('la fila «Cuenta» dice quién está dentro y cuántas solicitudes esperan, sin el guardado (P-21, #174)', () => {
+    expect(accountLine(null, false)).toBe('Sin cuenta');
+    expect(accountLine({ name: 'Ana Ficticia', role: 'admin' }, true)).toBe('Ana Ficticia · Administradora');
+    expect(accountLine({ name: null, role: 'colaboradora' }, true)).toBe('Colaboradora');
+    expect(accountLine(null, true)).toBe('Con tu cuenta');
     expect(pendingBadge(0)).toBeUndefined();
     expect(pendingBadge(1)).toBe('1 por aprobar');
     expect(pendingBadge(3)).toBe('3 por aprobar');
@@ -82,7 +84,9 @@ describe('portada y pantallas de Ajustes', () => {
 
   it('muestra la ayuda técnica en Ayuda y deja la sesión y los avisos en la cuenta', () => {
     const account = source('DeviceScreen.tsx');
-    expect(account).toContain('<Title>Cuenta</Title>');
+    expect(account).toContain("<Title>{accountView ? 'Cuenta' : 'Guardado y avisos'}</Title>");
+    expect(account).toContain('Cambiar contraseña');
+    expect(account).toContain('Aviso de privacidad');
     expect(account).toContain('Entrar con mi cuenta');
     expect(account).toContain('Cambios al mismo tiempo');
     expect(account).not.toContain('runContractSuite');

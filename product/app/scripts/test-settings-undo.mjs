@@ -56,6 +56,15 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await page.getByRole('tab', { name: tab, exact: true }).click();
       };
       const goTab = (name) => page.getByRole('tab', { name, exact: true }).click();
+      // Since P-21 the special dates live in Ajustes › Preferencias, folded with the phone's other options (NUBE-174C).
+      const preferences = async () => {
+        await button(/^Preferencias/).click();
+        await page.getByRole('heading', { name: 'Preferencias', exact: true }).waitFor();
+      };
+      const openDates = async (query = '') => {
+        await open(query);
+        await preferences();
+      };
       const focused = (control) => control.evaluate((node) => new Promise((done, fail) => {
         const limit = performance.now() + 2000;
         const check = () => node === document.activeElement ? done(true)
@@ -102,14 +111,14 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
       });
 
       await step('F-14: una fecha nueva en 4 toques, al final del tablero', async () => {
-        await open();
+        await openDates();
         const general = toggle('Fechas especiales');
         await general.waitFor();
-        await shot('ajustes');
+        await shot('preferencias');
         await text('Sin avisos').waitFor();
-        assert.equal(await page.getByRole('switch').count(), 1, 'con el general apagado no hay interruptores de fecha');
-        const help = await button(/^Ayuda/).boundingBox();
-        assert.ok((await general.boundingBox()).y > help.y, 'las fechas van después de las otras filas');
+        assert.equal(await page.getByRole('switch', { name: /^Avisar de / }).count(), 0, 'con el general apagado no hay interruptores de fecha');
+        const motion = await toggle('Reducir movimiento').boundingBox();
+        assert.ok((await general.boundingBox()).y > motion.y, 'las fechas van después de las otras preferencias');
         await shot('fechas-sin-avisos', button('Agregar fecha especial'));
         await general.click();
         await text(/^7 con aviso · próxima: /).waitFor();
@@ -197,6 +206,8 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await undo.waitFor();
         await goTab('Cotizar');
         await goTab('Ajustes');
+        // Leaving the tab may close Preferencias; either way the dates come back without «Deshacer».
+        if (await toggle('Fechas especiales').count() === 0) await preferences();
         await toggle('Fechas especiales').waitFor();
         assert.equal(await undo.count(), 0, 'al salir de Ajustes ya no hay «Deshacer»');
       });
@@ -207,7 +218,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await page.evaluate(() => localStorage.setItem('maca-special-dates-v1', JSON.stringify({ enabled: true, dates: [
           { id: 'dia-madres', name: 'Día de las Madres', month: 5, day: 9 },
           { id: 'propia', name: 'Boda ficticia', month: 12, day: 30, custom: true }] })));
-        await open('?fechas-guardadas');
+        await openDates('?fechas-guardadas');
         await text('2 con aviso · próxima: Boda ficticia').waitFor();
         assert.deepEqual((await reminders()).sort(), ['Boda ficticia', 'Día de las Madres']);
         assert.equal(await toggle('Avisar de Navidad, 25 de diciembre').getAttribute('aria-checked'), 'false');
@@ -216,7 +227,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await text(/^3 con aviso/).waitFor();
         await toggle('Avisar de Boda ficticia, 30 de diciembre').click();
         await text(/^2 con aviso/).waitFor();
-        await open('?fechas-guardadas');
+        await openDates('?fechas-guardadas');
         assert.equal(await toggle('Avisar de Navidad, 25 de diciembre').getAttribute('aria-checked'), 'true');
         assert.equal(await toggle('Avisar de Boda ficticia, 30 de diciembre').getAttribute('aria-checked'), 'false');
         const keys = await page.evaluate(() => ({
@@ -232,7 +243,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await page.goto(url + '/?fechas-guardadas');
         await page.evaluate(() => localStorage.clear());
         await page.evaluate(() => localStorage.setItem('maca-special-dates-v2', '{"version":2,"enabled":true,"dates":[{"id":"propia","name":"Boda ficticia","month":12,"day":30,"custom":true},{"id":"rota","na'));
-        await open('?fechas-guardadas');
+        await openDates('?fechas-guardadas');
         const review = text('No pude leer todas tus fechas guardadas. Revísalas: lo que cambies se guarda de nuevo.');
         await review.waitFor();
         await toggle('Avisar de Boda ficticia, 30 de diciembre').waitFor();
@@ -248,7 +259,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await page.evaluate(() => localStorage.clear());
         await page.evaluate(() => localStorage.setItem('maca-special-dates-v1', JSON.stringify({ enabled: true,
           dates: Array.from({ length: 30 }, (_, index) => ({ id: 'propia-' + index, name: 'Fecha ficticia ' + index, month: 12, day: 30, custom: true })) })));
-        await open('?fechas-guardadas');
+        await openDates('?fechas-guardadas');
         const full = text('Ya tienes 30 fechas tuyas. Quita una para agregar otra.');
         await full.waitFor();
         assert.equal(await button('Agregar fecha especial').count(), 0);
@@ -261,7 +272,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
       });
 
       await step('en la web el general no ofrece avisos que no existen', async () => {
-        await open('?web');
+        await openDates('?web');
         const general = toggle('Fechas especiales');
         await general.waitFor();
         assert.equal(await general.getAttribute('aria-disabled'), 'true');
@@ -376,7 +387,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
       const account = async () => {
         await open('?avisos');
         noticeTaps = 1;
-        await button(/^Cuenta/).click();
+        await button(/^Guardado y avisos/).click();
         await button('Borrar Ramo Luna').waitFor();
       };
 
@@ -417,7 +428,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
       const keepLuna = button('Deshacer: conservar Ramo Luna');
       const twice = async (query = '?avisos=doble') => {
         await open(query);
-        await button(/^Cuenta/).click();
+        await button(/^Guardado y avisos/).click();
         await refuse.waitFor();
         assert.equal(await refuse.count(), 1, 'un ramo rechazado dos veces es un solo aviso');
         return notices();
@@ -432,7 +443,8 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await keepLuna.click();
         await focused(refuse);
         await button('Regresar a Ajustes').click();
-        await text('Hay 3 avisos por revisar en «Cuenta».').waitFor();
+        // #174 (B-R2): no banner; the row of Ajustes says it.
+        await button('Guardado y avisos. 3 avisos por revisar').waitFor();
         await page.waitForTimeout(300);
         assert.deepEqual(await notices(), before);
       });
