@@ -32,5 +32,5 @@ Ninguna.
 - **Shared:** `engine.ts` (`META.recoveredHidden`, `hiddenKeys`, regla de `remove` para clientas, la restauración limpia lo oculto que vuelve a perder).
 - **Servidor:** `sync.ts` (`deletedClientProblem`). Sin migración ni cambio de esquema; `PROTOCOL_VERSION` no cambia.
 - **App:** `recovered.ts` (`hideRecovered`, `showHiddenRecovered`, `recoveredSection` con `hide` y `hidden`), `useSession.ts`, `DeviceScreen.tsx`.
-- **Documentación:** galería P-19 B en `11-galeria.md` y [E-075](../../../docs/residencia/evidence/E-075-client-links-hide-recovered-p19.md).
+- **Documentación:** galería P-19 B en `11-galeria.md` y [E-075](../../../../docs/residencia/evidence/E-075-client-links-hide-recovered-p19.md).
 - **Dependencias:** ninguna nueva. Solo datos ficticios.

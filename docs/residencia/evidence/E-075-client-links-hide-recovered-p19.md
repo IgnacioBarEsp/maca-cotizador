@@ -1,6 +1,6 @@
 # E-075 — Clienta borrada (m5) y «Ya lo capturé», P-19 B
 
-El 13 de diciembre de 2026 se rehízo `nube/sync-perdidas-sobre-282` sobre `main` (`50106f5`) en la rama `nube/sync-perdidas-v2`, con solo lo que #262 dejó fuera ([change](../../../openspec/changes/guard-client-links-and-hide-recovered/proposal.md)). Una cotización nunca apunta a una clienta borrada (m5), y una fila de «Se perdió al restaurar tu cuenta» se puede quitar sin borrar su copia («Ya lo capturé», [P-19 B](../ux/11-galeria.md#pantallas)). Datos ficticios. Esta evidencia sigue abierta: faltan el recorrido en Edge, las capturas, el lector de pantalla y la crítica externa.
+El 13 de diciembre de 2026 se rehízo `nube/sync-perdidas-sobre-282` sobre `main` (`50106f5`) en la rama `nube/sync-perdidas-v2`, con solo lo que #262 dejó fuera ([change](../../../openspec/changes/archive/2026-12-14-guard-client-links-and-hide-recovered/proposal.md)). Una cotización nunca apunta a una clienta borrada (m5), y una fila de «Se perdió al restaurar tu cuenta» se puede quitar sin borrar su copia («Ya lo capturé», [P-19 B](../ux/11-galeria.md#pantallas)). Datos ficticios. Esta evidencia sigue abierta: faltan el recorrido en Edge, las capturas, el lector de pantalla y la crítica externa.
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
@@ -9,7 +9,7 @@ El 13 de diciembre de 2026 se rehízo `nube/sync-perdidas-sobre-282` sobre `main
 | Ocultar no borra | PASS | `app/src/sync/sync-perdidas.test.ts`: `META.recovered` no cambia; todo oculto deja la sección con «Volver a mostrarlos»; borrar una copia oculta quita su marca. |
 | Lo que vuelve a perderse vuelve a verse | PASS | `shared/test/sync-perdidas.test.ts`: tras otra restauración la fila regresa y las dos copias quedan. |
 | Cambio de cuenta (D-056) | PASS | `accountLink.test.ts`: lo oculto se aparta con su cuenta y vuelve oculto, solo para lo que está en la lista. |
-| Revisión adversarial | PASS tras arreglo | CAMBIOS: 2 Major, 3 Minor, 2 Nit, todo corregido con prueba ([diseño](../../../openspec/changes/guard-client-links-and-hide-recovered/design.md#revisión-adversarial)). |
+| Revisión adversarial | PASS tras arreglo | CAMBIOS: 2 Major, 3 Minor, 2 Nit, todo corregido con prueba ([diseño](../../../openspec/changes/archive/2026-12-14-guard-client-links-and-hide-recovered/design.md#revisión-adversarial)). |
 | Edge, capturas, lector de pantalla | SKIP | La nube no tiene navegador; tareas 4.2 y 4.3 del change, en la PC. |
 
 ### Revisión visual
