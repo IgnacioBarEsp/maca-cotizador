@@ -37,7 +37,8 @@ vi.mock('react-native', () => ({
     disabled, role: accessibilityRole, 'aria-label': accessibilityLabel, 'aria-checked': ariaChecked,
   }, typeof children === 'function' ? children({ pressed: false }) : children),
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
-  View: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+  View: ({ children, style }: { children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number } }) =>
+    createElement('div', { 'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined }, children),
 }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: ReactNode }) => children }));
@@ -242,7 +243,8 @@ describe('Pedidos en el árbol renderizado', () => {
   it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
     const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {} }));
     expect(agendaScreen).toContain('Hoy');
-    expect(agendaScreen).toMatch(/Resultados de (San Valentín|Día de las Madres)/);
+    expect(agendaScreen).toMatch(/<button>Resultados de (San Valentín|Día de las Madres)<\/button>/);
+    expect(agendaScreen).not.toMatch(/<div data-divider="1"><button>Resultados de /);
     expect(agendaScreen).toContain('Venta en tienda');
 
     const quote = {

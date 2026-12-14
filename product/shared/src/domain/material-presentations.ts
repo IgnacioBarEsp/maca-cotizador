@@ -24,6 +24,9 @@ export interface Purchase {
   packagePriceCents: number;
   unitsPerPackage: number;
   seasonApplied: boolean;
+  otherPriceCents: number | null;
+  /** The recipe named a presentation that no longer exists: the base purchase prices the line. */
+  presentationMissing?: true;
 }
 
 interface PricedMaterial {
@@ -41,21 +44,19 @@ export class InvalidPresentationError extends RangeError {
   }
 }
 
-export class MissingPresentationError extends RangeError {
-  constructor(readonly materialId: string, readonly presentationId: string) {
-    super(`Presentación inexistente: ${presentationId}`);
-    this.name = 'MissingPresentationError';
-  }
-}
-
 function validCents(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 /** A package of 1 to 100 000 whole units, with a price in whole non-negative cents. Zero is a valid price. */
-export function isValidPresentation(presentation: Pick<MaterialPresentation, 'unitsPerPackage' | 'packagePriceCents' | 'seasonPriceCents'>): boolean {
-  return Number.isSafeInteger(presentation.unitsPerPackage) && presentation.unitsPerPackage >= 1
-    && presentation.unitsPerPackage <= MAX_UNITS_PER_PACKAGE
+export function isValidPresentation(presentation: {
+  unitsPerPackage: unknown;
+  packagePriceCents: unknown;
+  seasonPriceCents?: unknown;
+}): boolean {
+  const { unitsPerPackage } = presentation;
+  return typeof unitsPerPackage === 'number' && Number.isSafeInteger(unitsPerPackage)
+    && unitsPerPackage >= 1 && unitsPerPackage <= MAX_UNITS_PER_PACKAGE
     && validCents(presentation.packagePriceCents)
     && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents));
 }
@@ -67,27 +68,29 @@ export function selectablePresentations(material: Pick<PricedMaterial, 'presenta
 
 /**
  * The purchase that prices a line. Without a presentation id the base purchase is returned exactly as before
- * presentations existed; with one, its own price and units are used, even if it was deactivated later.
+ * presentations existed; with one, its own price and units are used, even if it was deactivated later. A dangling id never throws: the base purchase
+ * prices the line and `presentationMissing` flags it, so a synced record cannot break a recipe or a quote.
  */
 export function purchaseFor(material: PricedMaterial, presentationId?: string | null, useSeasonPrices = false): Purchase {
-  if (presentationId == null) {
-    const seasonal = useSeasonPrices && typeof material.seasonPriceCents === 'number';
-    return {
-      presentationId: null,
-      packagePriceCents: seasonal ? (material.seasonPriceCents as number) : material.packagePriceCents,
-      unitsPerPackage: material.unitsPerPackage,
-      seasonApplied: seasonal,
-    };
+  let purchase: Pick<PricedMaterial, 'packagePriceCents' | 'unitsPerPackage' | 'seasonPriceCents'> = material;
+  let missing = false;
+  if (presentationId != null) {
+    const presentation = material.presentations?.find((entry) => entry.id === presentationId);
+    if (!presentation) missing = true;
+    else {
+      if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
+      purchase = presentation;
+    }
   }
-  const presentation = material.presentations?.find((entry) => entry.id === presentationId);
-  if (!presentation) throw new MissingPresentationError(material.id, presentationId);
-  if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
-  const seasonal = useSeasonPrices && typeof presentation.seasonPriceCents === 'number';
+  const { packagePriceCents, seasonPriceCents, unitsPerPackage } = purchase;
+  const seasonal = useSeasonPrices && typeof seasonPriceCents === 'number';
   return {
-    presentationId,
-    packagePriceCents: seasonal ? (presentation.seasonPriceCents as number) : presentation.packagePriceCents,
-    unitsPerPackage: presentation.unitsPerPackage,
+    presentationId: missing ? null : presentationId ?? null,
+    packagePriceCents: seasonal ? seasonPriceCents : packagePriceCents,
+    unitsPerPackage,
     seasonApplied: seasonal,
+    otherPriceCents: seasonal ? packagePriceCents : seasonPriceCents ?? null,
+    ...(missing ? { presentationMissing: true as const } : {}),
   };
 }
 

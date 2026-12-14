@@ -57,6 +57,19 @@ const material = (patch: Partial<MaterialInput> = {}): MaterialInput => ({
 const line = (materialId: string, qty = '3', measure: 'unidad' | 'paquete' = 'unidad') => ({ materialId, measure, qty, alternatives: [] as string[] });
 
 describe('catálogo de la app', () => {
+  it('un ramo con una presentación colgante se carga y cuesta como la compra base', async () => {
+    const d = deps();
+    const rose = (await saveMaterial(d, null, material())).id;
+    await saveModel(d, null, { name: 'Ramo colgante', description: '', recipe: [line(rose, '2')], variants: [], active: true });
+    await saveModel(d, null, {
+      name: 'Ramo con id colgante', description: '', recipe: [{ ...line(rose, '2'), presentationId: 'p-borrada' }], variants: [], active: true,
+    });
+    const { models, materials, factors } = await loadCatalog(d.store);
+    const [plain, dangling] = models.map((model) => modelCost(model, materials, factors));
+    expect(plain?.ok && dangling?.ok).toBe(true);
+    expect(dangling).toEqual(plain);
+  });
+
   it('guarda el autor y el instante de creación y valida antes de escribir', async () => {
     const d = deps();
     const { id } = await saveMaterial(d, null, material());
