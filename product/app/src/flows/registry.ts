@@ -216,14 +216,14 @@ export const FLOWS: FlowRegistry = {
       id: 'F-11', name: 'Catálogo: Excel, insumos y ramos', tab: 'catalogo',
       trigger: 'La pestaña Catálogo, «+» y «Cargar desde Excel»',
       steps: [
-        { screen: 'CatalogScreen', action: '«Cargar desde Excel» abre el selector del sistema; Ramos o Insumos y «+»', result: 'El archivo elegido, o la ficha', place: 'pantalla' },
+        { screen: 'CatalogScreen', action: '«Cargar desde Excel» abre el selector del sistema; Ramos o Insumos y «+»', result: 'El archivo elegido, o la ficha; sin cuenta y sin ramos, «Entrar con mi cuenta» lleva a Ajustes › Cuenta (P-31)', place: 'pantalla' },
         { screen: 'ImportScreen', action: 'Leer el plan ya hecho y «Cargar 11 flores e insumos»', result: 'Insumos con lo nuevo primero, «Nuevo», «Deshacer» y «Agregar» en lo que quedó fuera', place: 'pantalla' },
         { screen: 'InsumoScreen', action: '«Agregar» abre la ficha con el nombre puesto; el precio y «Guardar insumo»', result: 'El insumo guardado', place: 'dato' },
         { screen: 'RamoScreen', action: 'Foto, receta, tamaños y «Guardar ramo»', result: 'El ramo guardado', place: 'dato' },
       ],
       taps: { usual: 3, long: 9, source: 'recorrido' },
       remember: 'El plan de la carga; lo nuevo y «Deshacer» hasta salir de Catálogo o la siguiente carga; los cambios del ramo hasta «Guardar ramo»',
-      exit: 'Antes de cargar, ‹ Catálogo o tocar otra pestaña con un plan a medias pide «Descartar la carga» o «Seguir con la carga»; después, «Deshacer» quita lo que entró; ‹ Atrás con cambios en una ficha pide «Descartar cambios» o «Seguir editando»; tocar otra pestaña con una ficha a medias pregunta lo mismo (#264)',
+      exit: 'Antes de cargar, ‹ Catálogo o tocar otra pestaña con un plan a medias pide «Descartar la carga» o «Seguir con la carga»; después, «Deshacer» quita lo que entró; ‹ Atrás con cambios en una ficha pide «Descartar cambios» o «Seguir editando»; tocar otra pestaña con una ficha a medias pregunta lo mismo (#264); un ramo nuevo sin nada escrito sale con un solo «‹ Catálogo», sin preguntar (P-31)',
       endState: 'Lo cargado en Insumos, marcado «Nuevo», o el ramo o el insumo en el catálogo',
     },
     {
