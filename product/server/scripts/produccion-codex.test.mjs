@@ -122,6 +122,28 @@ for (const f of FLOWS) {
       assert.notEqual(wrong.status, 0, 'otra llave abrió el APK');
       assert.match(wrong.stdout, /::error::No se pudo descifrar/);
 
+      // CI de main, corrida 49367793564: con AES-CBC, una llave equivocada deja una llave de contenido aleatoria y el
+      // relleno sale válido 1 de cada ~256 veces. Se fuerza esa ruta sin azar: un byte alterado en medio del contenido
+      // cifrado, abierto con la llave correcta, daba basura con salida 0 en CBC; con GCM falla siempre.
+      const printed = bash('openssl cms -cmsout -print -inform DER -in "$IN" | grep -E "contentType|algorithm:"', { IN: join(runner, 'copia.cms') });
+      assert.equal(printed.status, 0, printed.stderr);
+      assert.match(printed.stdout, /authEnvelopedData/, 'el cifrado no es autenticado (AES-GCM)');
+      assert.match(printed.stdout, /rsaesOaep/, 'la llave de contenido no viaja con RSA-OAEP');
+      const tampered = Buffer.from(blob);
+      tampered[tampered.length - 150_000] ^= 0x01;
+      writeFileSync(join(runner, 'maca-release', `${f.name}.cms`), tampered);
+      const altered = bash(decryptStep.script, { RUNNER_TEMP: runner, ...decryptStep.env, MACA_ALMACEN_BASE64: signing.base64, MACA_ALMACEN_CLAVE: signing.password });
+      assert.notEqual(altered.status, 0, 'un artefacto alterado se descifró como APK');
+      assert.match(altered.stdout, /::error::No se pudo descifrar/);
+      assert.ok(!existsSync(join(runner, 'maca-release', f.name)), 'quedó basura con el nombre del APK');
+      // Y la llave equivocada, repetida: con CBC, 64 intentos la dejaban pasar alrededor de una vez de cada cuatro.
+      const retries = bash(`llave=$(printf '%s' "$B64" | base64 --decode | openssl pkcs12 -nocerts -nodes -passin env:CLAVE)
+        for i in $(seq 1 64); do
+          if openssl cms -decrypt -binary -inform DER -in "$IN" -out "$OUT" -inkey <(printf '%s\\n' "$llave") 2>/dev/null; then echo "abrió en $i"; exit 3; fi
+        done`, { B64: other.base64, CLAVE: other.password, IN: join(runner, 'copia.cms'), OUT: join(runner, 'basura') });
+      assert.equal(retries.status, 0, `otra llave abrió el APK: ${retries.stdout}${retries.stderr}`);
+      writeFileSync(join(runner, 'maca-release', `${f.name}.cms`), blob);
+
       const opened = bash(decryptStep.script, { RUNNER_TEMP: runner, ...decryptStep.env, MACA_ALMACEN_BASE64: signing.base64, MACA_ALMACEN_CLAVE: signing.password });
       assert.equal(opened.status, 0, opened.stdout + opened.stderr);
       assert.ok(readFileSync(join(runner, 'maca-release', f.name)).equals(apk), 'el APK descifrado no es el original');
