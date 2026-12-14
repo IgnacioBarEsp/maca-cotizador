@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 281,
+  "change": "show-receipt-shipping-breakdown",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate --all --strict: 21 de 21, incluido change/show-receipt-shipping-breakdown.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta de product-orders, tareas, revisión de residencia, E-071 y fila P-15 de la galería.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · Destinos relativos del change, E-071, el índice de evidencia y la galería comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · README del repositorio → residencia → índice de evidencia con la fila E-071.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · E-071 separa PASS y SKIP; las pruebas usan datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · App con 821 pruebas en 3 corridas sobre ea07e93; TypeScript sin errores; las pruebas de P-15 y las dos de la revisión fallan sin su cambio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · Cada fila de la suma se agrupa con accessible («Ramo, $800.00»); no hay controles nuevos ni cambios en el pie.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · Edge 360 × 800 con datos ficticios: «Ramo $520.00», «Envío $150.00», «Total $670.00» alineados a la derecha; test-order-receipt.mjs lo exige.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · Edge 320 × 560 y texto al 200 % con todo el texto escalado: sin palabras partidas en la tarjeta, folio de una línea y el pie no tapa el saldo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin cambios en package.json ni en los lockfiles respecto de main (1bd5eb6).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · Barrido del diff contra main por firmas de credenciales y claves privadas, sin coincidencias.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/281",
+      "justification": "Issue #281 abierto con «Historia Original» y «Enriquecida», leído por la API REST. El gate de propuesta no corre en la nube: usa GraphQL.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-14-show-receipt-shipping-breakdown/proposal.md",
+      "justification": "receipt.ts, OrderReceiptScreen.tsx y sus pruebas. Sin cambios en datos guardados, esquema, sincronización ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-14-show-receipt-shipping-breakdown/design.md",
+      "justification": "Diseño, propuesta, TLDR, delta y galería describen la fila de dos columnas que dibuja el código; E-071 anota la corrida sobre ea07e93.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Notas [Local] de P-15: solo en un envío con costo que cuadra, y etiquetas con la letra de «Total».",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md",
+      "justification": "Sin controles nuevos; las filas se agrupan para el lector de pantalla y en web no agregan paradas de tabulador (revisión adversarial). TalkBack queda para el lote de APK.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md",
+      "justification": "receipt.test.ts y OrdersComponents.test.ts cubren envío con costo, recolección (también con costo guardado), envío sin costo y cifras que no cuadran. El comprobante no consulta la red para la suma.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md",
+      "justification": "Contexto limpio en la nube sobre fa5f53c: 0 Blocker, 0 Major, 5 Minor, 3 Question. Minor 1 a 4 corregidos; el 5 va con las capturas.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos ni esquema que recuperar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md#rollback",
+    "justification": "Copia aislada de main en 1bd5eb6: TypeScript sin errores y 814 pruebas de la app. Los campos nuevos solo viven en la proyección en memoria."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

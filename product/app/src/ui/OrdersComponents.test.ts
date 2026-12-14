@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { Linking } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 import type { Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -10,6 +11,7 @@ import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments, PaymentReview } from './OrderPayments';
 import { OrderDetail } from './OrderDetail';
+import { TextAction } from './kit';
 import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
 import { StoreSale } from './StoreSale';
 import { AgendaResults, OrdersScreen } from './OrdersScreen';
@@ -17,6 +19,7 @@ import { QuoteHistoryScreen } from './QuoteLists';
 
 vi.mock('react-native', () => ({
   AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
+  Linking: { openURL: vi.fn().mockResolvedValue(undefined) },
   findNodeHandle: () => null,
   StyleSheet: { create: (styles: object) => styles },
   Platform: { OS: 'web' },
@@ -43,7 +46,9 @@ vi.mock('expo-crypto', () => ({}));
 vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
-  GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
+  GoldDrawing: () => null, GoldRibbon: () => null, OrderEmpty: () => null,
+  OrderDisclosure: ({ label, children }: { label: string; children: ReactNode }) =>
+    createElement('section', { 'aria-label': label }, children),
   PaperSegments: () => null,
   PaperRow: ({ label, detail, selected }: { label: string; detail?: string; selected?: boolean }) =>
     createElement('button', { role: 'radio', 'aria-checked': Boolean(selected) }, [label, detail].filter(Boolean).join(' · ')),
@@ -59,7 +64,7 @@ vi.mock('./kit', () => {
   return {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
-    Body: block, Eyebrow: block, Heading: block, Title: block,
+    Body: block, Eyebrow: block, Heading: block, Title: block, displayTitle: {},
     scalableSize: (size: number) => size,
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block, StateText: block,
@@ -67,7 +72,8 @@ vi.mock('./kit', () => {
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
     BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
-    TextAction: ({ label, disabled }: { label: string; disabled?: boolean }) => createElement('button', { disabled, 'data-row': 'text' }, label),
+    TextAction: vi.fn(({ label, disabled }: Parameters<typeof TextAction>[0]) =>
+      createElement('button', { disabled, 'data-row': 'text' }, label)),
     Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
       createElement('div', { 'aria-label': accessibilityLabel }, children),
     Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
@@ -96,6 +102,95 @@ const api = {
   orderData: { orders: [order, { ...order, id: 'otro-ficticio', folio: 'D4-0199', description: 'Otro ramo ficticio', modality: 'recoleccion' }],
     zones: [], shifts: [{ id: 't1', label: 'Turno 1', start: '12:30', end: '14:30', weekdays: [0] }], payments: [payment(400)] },
 } as unknown as SessionApi;
+
+describe('Contacto y costo en Datos del envío', () => {
+  const detail = (overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
+    api: { ...api, phase: 'lista' }, order: { ...order, ...overrides }, onBack() {}, onAgenda() {}, recovered: false,
+  }));
+
+  it('muestra el teléfono mexicano y sus acciones junto al cargo de envío', () => {
+    const markup = detail({ fields: { recipientPhone: '(55) 5000 0001' } });
+    expect(markup).toMatch(/aria-label="Datos del envío".*Teléfono de quien recibe<.*>55\u00a05000\u00a00001<.*>Llamar<.*>Escribir<.*Costo de envío\u00a0·\u00a0\$2\.00/);
+  });
+
+  it('abre el marcador y WhatsApp con el número canónico de quien recibe', () => {
+    const actions = vi.mocked(TextAction);
+    const openURL = vi.mocked(Linking.openURL);
+    actions.mockClear();
+    openURL.mockClear();
+    detail({ fields: { recipientPhone: '+521 (55) 5000-0001' } });
+    const [call] = actions.mock.calls.find(([props]) => props.label === 'Llamar')!;
+    const [write] = actions.mock.calls.find(([props]) => props.label === 'Escribir')!;
+    expect(openURL).not.toHaveBeenCalled();
+    call.onPress();
+    write.onPress();
+    expect(openURL.mock.calls).toEqual([['tel:+525550000001'], ['https://wa.me/525550000001']]);
+  });
+
+  it('conserva el costo si falta el teléfono y omite la fila cuando el teléfono está en blanco', () => {
+    const cases: OrderRecord['fields'][] = [{}, { recipientPhone: '   ' }];
+    for (const fields of cases) {
+      const markup = detail({ fields });
+      expect(markup).toContain('Costo de envío\u00a0·\u00a0$2.00');
+      expect(markup).not.toMatch(/Teléfono de quien recibe|>Llamar<|>Escribir</);
+    }
+  });
+
+  it('conserva un teléfono internacional sin inventar costo para un envío gratuito', () => {
+    const markup = detail({ shippingCents: 0, totalCents: order.itemsCents, fields: { recipientPhone: '(+1) 415 555 0000' } });
+    expect(markup).toMatch(/Teléfono de quien recibe<.*>\+14155550000</);
+    expect(markup).toMatch(/>Llamar<.*>Escribir</);
+    expect(markup).not.toContain('Costo de envío');
+  });
+
+  it('omite ambas filas si no hay teléfono ni costo', () => {
+    const markup = detail({ shippingCents: 0, totalCents: order.itemsCents, fields: {} });
+    expect(markup).toContain('aria-label="Datos del envío"');
+    expect(markup).not.toMatch(/Teléfono de quien recibe|Costo de envío|>Llamar<|>Escribir</);
+  });
+
+  it('omite los datos de envío residuales si el pedido se recoge en tienda', () => {
+    const markup = detail({ modality: 'recoleccion', fields: { recipientPhone: '+525550000001' } });
+    expect(markup).toContain('aria-label="Datos de recolección"');
+    expect(markup).not.toMatch(/5550000001|55.5000.0001|Teléfono de quien recibe|Costo de envío|>Llamar<|>Escribir</);
+  });
+
+  it('protege el teléfono residual de un pedido anonimizado y conserva el costo', () => {
+    const markup = detail({ fields: { anonymizedAt: now.toISOString(), recipientPhone: '+525550000001' } });
+    expect(markup).toContain('Costo de envío\u00a0·\u00a0$2.00');
+    expect(markup).not.toMatch(/5550000001|55.5000.0001|Teléfono de quien recibe|>Llamar<|>Escribir</);
+  });
+
+  it.each(['555 000', 'marca 5550000001'])('deja el teléfono inválido %s como texto sin acciones', (recipientPhone) => {
+    const markup = detail({ fields: { recipientPhone } });
+    expect(markup).toContain('Teléfono de quien recibe<');
+    expect(markup).toContain(`>${recipientPhone}<`);
+    expect(markup).not.toMatch(/>Llamar<|>Escribir</);
+  });
+
+  it('P-12 A: el número va en su propia línea y no se parte con letra grande (#260)', () => {
+    const markup = detail({ fields: { recipientPhone: '+52 33 1234 5678' } });
+    const number = /<span>([^<]*1234[^<]*)<\/span>/.exec(markup)?.[1];
+    expect(number).toBe('33\u00a01234\u00a05678');
+    expect(markup).not.toMatch(/Teléfono de quien recibe[^<]*\d/);
+  });
+
+  it('las acciones dicen a quién llaman para el lector de pantalla (#260)', () => {
+    const actions = vi.mocked(TextAction);
+    actions.mockClear();
+    detail({ fields: { recipientPhone: '5550000001' } });
+    const labels = actions.mock.calls.map(([props]) => [props.label, props.accessibilityLabel]);
+    expect(labels).toEqual(expect.arrayContaining([['Llamar', 'Llamar a quien recibe'], ['Escribir', 'Escribir a quien recibe']]));
+  });
+
+  it('conserva el texto largo completo en el mismo plegable', () => {
+    const address = 'Avenida Ficticia, edificio de departamentos, entrada por la calle lateral y cerca de la glorieta';
+    const markup = detail({ fields: { address, recipientPhone: '+123456789012345' } });
+    expect(markup).toContain(address);
+    expect(markup).toMatch(/Teléfono de quien recibe<.*>\+123456789012345</);
+    expect(markup).toMatch(/>Llamar<.*>Escribir</);
+  });
+});
 
 describe('Pedidos en el árbol renderizado', () => {
   it.each(['D4-0142', 'd4-0142-b'])('filtra los pedidos por %s y muestra zona y saldo en tinta sin domicilio completo', (query) => {
@@ -356,14 +451,39 @@ describe('Pedidos en el árbol renderizado', () => {
       order: { ...order, fields: privateFields }, onBack() {} }));
     const card = renderToStaticMarkup(createElement(QuoteShareScreen, { api: privacyApi, quote, backLabel: 'Cotizar',
       onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {} }));
-    for (const markup of [receipt, card]) {
-      expect(markup.match(/>Compartir<\/button>/g)).toHaveLength(1);
+    for (const [markup, action] of [[receipt, />Compartir<\/button>/g], [card, />Enviar<\/button>/g]] as const) {
+      expect(markup.match(action)).toHaveLength(1);
       expect(markup).not.toContain('CENTINELA');
     }
     expect(receipt).toContain('D4-0142-B');
     expect(receipt).not.toContain('Folio del pedido');
     expect(receipt).not.toContain('Incluir la foto de referencia');
     expect(card).toContain('Ramo ficticio');
+  });
+
+  it('P-15 A′: la tarjeta del comprobante, que es también el PNG, suma Ramo y Envío antes del Total', () => {
+    const api15 = { ...api, quoteData: { ...api.quoteData, quotes: [] } } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: api15, order, onBack() {} }));
+    const card = markup.slice(markup.indexOf('Ramo ficticio de envío'));
+    const ramo = card.search(/>Ramo<[^$]*>\$8\.00</);
+    const envio = card.search(/>Envío<[^$]*>\$2\.00</);
+    const total = card.indexOf('$10.00');
+    expect(ramo).toBeGreaterThan(-1);
+    expect(envio).toBeGreaterThan(ramo);
+    expect(total).toBeGreaterThan(envio);
+    expect(card).toContain('Saldo · $6.00');
+
+    const pickup = renderToStaticMarkup(createElement(OrderReceiptScreen, {
+      api: api15, order: { ...order, modality: 'recoleccion', itemsCents: 1000, shippingCents: 0 }, onBack() {},
+    }));
+    const free = renderToStaticMarkup(createElement(OrderReceiptScreen, {
+      api: api15, order: { ...order, itemsCents: 1000, shippingCents: 0 }, onBack() {},
+    }));
+    for (const plain of [pickup, free]) {
+      expect(plain).not.toMatch(/>Ramo</);
+      expect(plain).not.toMatch(/>Envío</);
+      expect(plain).toContain('$10.00');
+    }
   });
 
   it('muestra «Pago ya anotado» con importe y fecha canónicos, y protege cuando el pedido aún no descarga (#178)', () => {
@@ -745,28 +865,39 @@ describe('Pedidos en el árbol renderizado', () => {
     const draftHtml = renderQuote({ status: 'borrador', validUntil: future });
     expect(draftHtml).toContain('Lista para enviar');
     expect(draftHtml).toContain('Para Valeria Ficticia');
-    expect(draftHtml).toContain('Compartir</button>');
-    expect(draftHtml).toContain('Ya la envié');
+    expect(draftHtml).toContain('Enviar</button>');
+    expect(draftHtml).toContain('Ya la mandé');
+    expect(draftHtml).not.toMatch(/Ya aceptó|No la mandé|Compartir/);
     expect(draftHtml).toContain('Guardar como ramo nuevo');
     expect(draftHtml).not.toMatch(/654\.32|999\.99|NOTA_SECRETA|5550001111/);
 
     const sentHtml = renderQuote({ status: 'enviada', validUntil: future });
-    expect(sentHtml).toContain('Cotización enviada');
-    expect(sentHtml).toContain('Compartir</button>');
+    expect(sentHtml).toContain('Por responder');
+    expect(sentHtml).toContain('Ya aceptó</button>');
+    expect(sentHtml).toContain('Enviar otra vez');
+    // Opened later, or after the app restarts, «No la mandé» is still there while nobody answered, quieter than «Ya aceptó».
+    expect(sentHtml.match(/No la mandé/g)).not.toBeNull();
+    expect(sentHtml).not.toContain('No la mandé</button>');
+    const sentToday = renderQuote({ status: 'enviada', sentAt: new Date().toISOString(), validUntil: future });
+    expect(sentToday.replace(/\u00a0/g, ' ')).toContain('Valeria Ficticia · desde hoy');
+    // The app cannot know that the message went out, so it never says so.
+    for (const html of [sentHtml, sentToday]) expect(html).not.toMatch(/enviada|enviad[ao]|mandaste|se envió/i);
     expect(sentHtml).toContain('Hacer otra versión');
     expect(sentHtml).toContain('Ya aceptó');
     expect(sentHtml).toContain('No le interesó');
     expect(sentHtml).toContain('Cancelar cotización');
 
     const expiredHtml = renderQuote({ status: 'enviada', validUntil: past });
-    expect(expiredHtml).toContain('Cotización vencida');
+    expect(expiredHtml).toContain('Vencida');
     expect(expiredHtml).toContain('Hacer otra versión</button>');
-    expect(expiredHtml).not.toContain('Compartir</button>');
+    expect(expiredHtml).not.toContain('Enviar');
     expect(expiredHtml).toContain('Ya aceptó');
+    expect(expiredHtml).toContain('No la mandé');
 
     const acceptedConvertHtml = renderQuote({ status: 'aceptada', validUntil: future });
-    expect(acceptedConvertHtml).toContain('Cotización aceptada');
-    expect(acceptedConvertHtml).toContain('Convertir en pedido</button>');
+    expect(acceptedConvertHtml).toContain('Aceptada');
+    expect(acceptedConvertHtml).toContain('Apartar el pedido</button>');
+    expect(acceptedConvertHtml).not.toMatch(/Deshacer|No la mandé/);
     expect(acceptedConvertHtml).toContain('Hacer otra versión');
 
     const acceptedOrderHtml = renderQuote(
@@ -776,14 +907,14 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(acceptedOrderHtml).toContain('Ver pedido D4-0142-B</button>');
 
     const rejectedHtml = renderQuote({ status: 'rechazada', validUntil: future });
-    expect(rejectedHtml).toContain('Cotización rechazada');
+    expect(rejectedHtml).toContain('Rechazada');
     expect(rejectedHtml).toContain('Hacer otra versión');
-    expect(rejectedHtml).not.toContain('Compartir</button>');
+    expect(rejectedHtml).not.toContain('Enviar');
 
     const canceledHtml = renderQuote({ status: 'cancelada', validUntil: future });
-    expect(canceledHtml).toContain('Cotización cancelada');
+    expect(canceledHtml).toContain('Cancelada');
     expect(canceledHtml).toContain('Hacer otra versión');
-    expect(canceledHtml).not.toContain('Compartir</button>');
+    expect(canceledHtml).not.toContain('Enviar');
 
     const blockedHtml = renderQuote(
       { id: 'cot-bloqueada', status: 'aceptada', validUntil: future },

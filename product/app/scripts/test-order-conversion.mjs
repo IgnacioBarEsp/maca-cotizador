@@ -167,7 +167,7 @@ try {
     const write = async (control, value) => { await control.fill(value); taps += 1; };
     const date = box(/^Fecha de entrega/);
     const confirm = button('Confirmar pedido');
-    await tap(button('Convertir en pedido'));
+    await tap(button('Apartar el pedido'));
     await heading('Apartar el pedido').waitFor();
     assert.equal(await date.inputValue(), '');
     await target(date);
@@ -180,9 +180,9 @@ try {
     await scaleText();
     assert.equal(await date.inputValue(), '18 de diciembre de 2027');
     await assertUnclipped(date);
-    await assertUnclipped(button('Regresar a Cotización aceptada'));
+    await assertUnclipped(button('Regresar a Cotización'));
     // MI-2: the way back wraps inside the screen instead of running past its edge.
-    const backLabelRect = await text('Cotización aceptada').first().boundingBox();
+    const backLabelRect = await text('Cotización').first().boundingBox();
     assert.ok(backLabelRect && backLabelRect.x + backLabelRect.width <= width, 'Regreso cortado: ' + JSON.stringify(backLabelRect));
     await capture('apartar-texto-200', date);
     // The longest amount word keeps the 20 px side margin with the text at 200 %.
@@ -251,7 +251,7 @@ try {
     await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
     await openQuote('Rosas rojas de muestra');
     taps = 0;
-    await tap(button('Convertir en pedido'));
+    await tap(button('Apartar el pedido'));
     await write(date, '30 de noviembre');
     await tap(button(/^Hora:/));
     await write(box('Hora acordada'), '15:30');
@@ -288,7 +288,7 @@ try {
     await page.evaluate(() => { globalThis.delayFixtureWrite = true; });
     await confirm.click();
     await page.waitForFunction(() => typeof globalThis.releaseFixtureWrite === 'function');
-    await button('Regresar a Cotización aceptada').click();
+    await button('Regresar a Cotización').click();
     assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
     assert(await button('Guardando…').isDisabled());
     assert.equal(await box('Importe recibido').isEditable(), false);
@@ -313,7 +313,7 @@ try {
     await button('Regresar a Pedidos').click();
     await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
     await openQuote('Ramo ficticio que cambia a recoger');
-    await button('Convertir en pedido').click();
+    await button('Apartar el pedido').click();
     await date.fill('30 de noviembre');
     await button(/^Entrega:/).click();
     await radio('A domicilio').click();

@@ -7,7 +7,7 @@ import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
 import { addClientReadGap, clientReadGaps } from '../quote/unreadableClients';
-import { paymentFields, readPayments, type PaymentInput } from './payments';
+import { isRejectedOrder, paymentFields, readPayments, type PaymentInput } from './payments';
 
 export interface OrderRecord {
   id: string;
@@ -118,10 +118,22 @@ export function readOrder(record: LocalRecord | null): OrderRecord | null {
   };
 }
 
-export function rejectedOrderCapture({ op, reason }: FailedOp): OrderRecord | null {
-  return reason === 'gone' && op.entity === 'order' && op.kind === 'create'
+export function rejectedOrderCapture(failed: FailedOp): OrderRecord | null {
+  const { op } = failed;
+  return isRejectedOrder(failed)
     ? readOrder({ id: op.entityId, entity: 'order', fields: op.fields, deleted: false, seq: 0, revision: 0, lastOpId: null, updatedBy: null })
     : null;
+}
+
+/**
+ * Orders in the account that look like a refused capture: same description, delivery day and total (#262). When two
+ * phones got the same refusal, the other may have recovered it already; the screen says so and still lets her go on.
+ */
+export function similarOrders(capture: OrderRecord, orders: readonly OrderRecord[]): OrderRecord[] {
+  const name = (text: string) => text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  return orders.filter((order) => order.id !== capture.id && order.state !== 'cancelado' && !order.practice
+    && order.deliveryDate === capture.deliveryDate && order.totalCents === capture.totalCents
+    && name(order.description) === name(capture.description));
 }
 
 export function quoteOrder(

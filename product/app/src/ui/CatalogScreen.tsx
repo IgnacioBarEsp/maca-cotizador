@@ -18,12 +18,12 @@ import { Icon, bouquetFor } from './art';
 import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
 import { ImportScreen, pickSheetFile, releaseOnReturn, type ImportStart, type SheetLoad } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
-import { Empty, Photo, SearchBox, Tap, TextAction, Toggle, scalableSize, useReducedMotion } from './kit';
+import { displayTitle, Empty, Photo, SearchBox, Tap, TextAction, Toggle, scalableSize, useReducedMotion } from './kit';
 import { basePriceOf, recipeSummary, unitWord } from './labels';
 import { RamoScreen } from './RamoScreen';
-import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
+import { LARGE_TEXT, TITLE_MAX_SCALE, useTextScale } from './textScale';
 import { TARGET, color, fontAssets, radius, space, type } from './theme';
-import { useImage } from './useImage';
+import { useImageSource } from './useImage';
 
 export type CatalogTab = 'ramos' | 'insumos';
 const HIDDEN_SIDE_DELAY_MS = 400;
@@ -380,9 +380,9 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const subScreen = open?.kind === 'ramo'
     ? <RamoScreen key={open.model?.id ?? 'nuevo'} api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
     : open?.kind === 'insumo'
-      ? <InsumoScreen api={api} material={open.material} initialName={open.name} onDone={finish} />
+      ? <InsumoScreen api={api} material={open.material} initialName={open.name} onDone={finish} onGuardChange={onGuardChange} />
       : open?.kind === 'importar'
-        ? <ImportScreen api={api} start={open.start} onDone={finish} />
+        ? <ImportScreen api={api} start={open.start} onDone={finish} onGuardChange={onGuardChange} />
         : null;
 
   return (
@@ -395,7 +395,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
       >
         <View style={styles.header}>
           <View style={styles.titleRow}>
-            <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.title} accessibilityRole="header">Catálogo</Text>
+            <Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title} accessibilityRole="header">Catálogo</Text>
             <Tap
               instant
               style={styles.add}
@@ -575,12 +575,12 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
 export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
   api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void; width: number;
 }) {
-  const uri = useImage(api, model.photoKey);
+  const { uri, pending } = useImageSource(api, model.photoKey);
   const photoHeight = Math.round(width * 1.1);
   const spoken = `${model.name}${price !== null ? `, ${formatMoney(price)}` : ', Revisa la receta'}${!model.active ? ', No se ofrece' : ''}`;
   return (
     <Tap onPress={() => { playSound('petalo'); onPress(); }} accessibilityLabel={spoken} style={styles.card}>
-      <Photo uri={uri} fallback={bouquetFor(model.id)} height={photoHeight} style={styles.cardPhoto} />
+      <Photo uri={uri} pending={pending} fallback={bouquetFor(model.id)} height={photoHeight} style={styles.cardPhoto} />
       <Text style={styles.cardName}>{keepTogether(model.name)}</Text>
       <Text style={styles.cardNote}>
         {price !== null ? (
@@ -600,14 +600,14 @@ export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
 function InsumoCard({ api, material, onPress, width, fresh = false }: {
   api: SessionApi; material: MaterialRecord; onPress: () => void; width: number; fresh?: boolean;
 }) {
-  const uri = useImage(api, material.photoKey);
+  const { uri, pending } = useImageSource(api, material.photoKey);
   const photoHeight = Math.round(width * 1.1);
   const hasPrice = hasPackagePrice(material);
   const detail = insumoDetail(material);
   const spoken = `${material.name}${fresh ? ', Nuevo' : ''}${hasPrice ? `, ${formatMoney(material.packagePriceCents)}` : ', Falta precio'}${!material.active ? ', No disponible' : ''}`;
   return (
     <Tap onPress={onPress} accessibilityLabel={spoken} style={styles.card}>
-      <Photo uri={uri} fallback={{ material: material.kind }} height={photoHeight} style={styles.cardPhoto} />
+      <Photo uri={uri} pending={pending} fallback={{ material: material.kind }} height={photoHeight} style={styles.cardPhoto} />
       <Text style={styles.cardName}>{material.name}</Text>
       <Text style={styles.cardNote}>
         {fresh && <Text style={styles.cardNew}>{'Nuevo · '}</Text>}
@@ -630,9 +630,9 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   header: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginBottom: 2 },
-  // The title grows at most to 1.5×, so at 200 % text it stays on one line beside «+» even at 320 px (#190); it still
-  // wraps inside its own space and never pushes «+» out (D-04).
-  title: { ...type.display, fontSize: cappedSize(type.display.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.display.lineHeight, LARGE_TEXT), flex: 1, flexShrink: 1, minWidth: 0, minHeight: TARGET, textAlignVertical: 'center' },
+  // The title grows at most to 1.3×, like every screen title, so at 200 % text it stays on one line beside «+» even at
+  // 320 px (#190, #256); it still wraps inside its own space and never pushes «+» out (D-04).
+  title: { ...displayTitle, flex: 1, flexShrink: 1, minWidth: 0, minHeight: TARGET, textAlignVertical: 'center' },
   add: { width: TARGET, height: TARGET, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   views: { flexDirection: 'row', marginBottom: space.sm },
   viewTabSlot: { flex: 1 },

@@ -31,6 +31,15 @@ export const FROZEN_AFTER_SEND = [
   'finalReason', 'modelId', 'variantId', 'budgetCents', 'manualPriceReferenceCents',
 ] as const;
 
+/**
+ * The version the client answered: recipe, prices, who it is for and the texts (#262, n1). An acceptance repeats these
+ * so the server can prove the quote it answered is the one still in the account, not just one sent on the same date.
+ */
+export const ACCEPTED_VERSION = [...FROZEN_AFTER_SEND, 'clientId'] as const;
+
+/** What sending writes. «No la mandé» clears exactly these and nothing else (P-06). */
+export const WRITTEN_BY_SEND = ['sentAt', 'validUntil', 'shareDescription', 'shareDepositPercent', 'sharePhotoKey'] as const;
+
 /** A material line as stored in the quote: the price it was quoted with, plus what the florist reads. */
 export interface QuoteMaterialLine extends MaterialLine {
   materialId: string;
@@ -211,7 +220,8 @@ export function scaleQty(qty: string, multiplier: string): string {
 
 const TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
   borrador: ['enviada', 'cancelada', 'aceptada'],
-  enviada: ['aceptada', 'rechazada', 'cancelada'],
+  // Back to `borrador` is «No la mandé»: the share sheet cannot always tell that nothing was sent (P-06).
+  enviada: ['aceptada', 'rechazada', 'cancelada', 'borrador'],
   aceptada: [],
   rechazada: [],
   cancelada: [],

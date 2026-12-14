@@ -3,6 +3,7 @@ import { orderBalance, type PaymentMethod } from '../../../shared/src/domain/ord
 import { localDate } from '../../../shared/src/domain/quote';
 import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import { formatMoney, formatShopDate } from '../catalog/format';
 import type { CatalogDeps } from '../catalog/repository';
 
 export interface Payment {
@@ -79,6 +80,79 @@ export function reversePayment(deps: CatalogDeps, payment: Payment) {
   }, deps.newId(), payment.id);
 }
 
+/**
+ * What the florist tried to save, as she would say it: «$350.00, del 8 de diciembre, en efectivo» (#262). A refused
+ * payment names these three, so she can tell which one it was without opening anything.
+ */
+export function paymentAttempt(fields: Fields, now: Date): string {
+  const cents = Number(fields.amountCents);
+  const amount = Number.isSafeInteger(cents) ? formatMoney(Math.abs(cents)) : null;
+  const date = typeof fields.effectiveDate === 'string' && fields.effectiveDate ? `del ${formatShopDate(fields.effectiveDate, now)}` : null;
+  const name = PAYMENT_NAMES[fields.method as PaymentMethod];
+  return [amount, date, name ? `en ${name.toLowerCase()}` : null].filter(Boolean).join(', ');
+}
+
+/** A date after today: the account refuses it, so the review asks for the day it was received (#262). */
+export function futurePaymentDate(fields: Fields, now: Date): boolean {
+  return typeof fields.effectiveDate === 'string' && fields.effectiveDate > localDate(now);
+}
+
+/**
+ * A reversal cancels a payment: it has `reverses`, or a negative amount. Refused, it took nothing away, so it is never
+ * announced as a payment that «no se sumó» (revisión nube 262a, m3); `reversalOutcome` says what is left (N3).
+ */
+export function isReversal(fields: Fields): boolean {
+  return (typeof fields.reverses === 'string' && fields.reverses.trim() !== '') || Number(fields.amountCents) < 0;
+}
+
+/**
+ * What a refused reversal left behind, true for each reason (re-revisión nube 262a, N3). Only `reversal_mismatch` keeps
+ * the original payment in the account; with `unknown_payment` the account never had it, and with `gone` or
+ * `unknown_order` the order is not there. Any other reason says nothing about the original, so nothing is claimed.
+ */
+export function reversalOutcome(reason: string | undefined): string {
+  switch (reason) {
+    case 'reversal_mismatch': return 'el pago original sigue contando';
+    case 'unknown_payment': return 'tu cuenta no tiene el pago que anulaba';
+    case 'gone':
+    case 'unknown_order': return 'tu cuenta no tiene ese pedido';
+    default: return '';
+  }
+}
+
+/** The line under a payment that waits in «Pagos por revisar»: why it is there, in her words (#262). */
+export function paymentReviewLine(entry: Pick<PaymentReviewEntry, 'fields' | 'rejectedOrder' | 'reason'>, now: Date): string {
+  if (entry.rejectedOrder) return `Es el anticipo de ${entry.rejectedOrder.folio} · ${entry.rejectedOrder.description}. Recupera ese pedido y anótalo en el nuevo.`;
+  if (isReversal(entry.fields)) {
+    const outcome = reversalOutcome(entry.reason);
+    return outcome ? `Esta anulación no se aplicó: ${outcome}.` : 'Esta anulación no se aplicó. Revisa los pagos del pedido antes de anular otra vez.';
+  }
+  if (futurePaymentDate(entry.fields, now)) return 'No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.';
+  return 'No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.';
+}
+
+/**
+ * Payments already in the account with the same amount, day and method (#262). When two phones got the same refusal,
+ * one may have captured it again already; the review says so before she captures it, and never blocks her.
+ */
+export function similarPayments(fields: Fields, payments: readonly Payment[], exceptIds: readonly string[] = []): Payment[] {
+  const cents = Number(fields.amountCents);
+  if (!Number.isSafeInteger(cents) || cents <= 0) return [];
+  const reversed = new Set(payments.map((payment) => payment.reverses).filter((id): id is string => typeof id === 'string'));
+  return payments.filter((payment) => payment.amountCents === cents && payment.method === fields.method
+    && payment.effectiveDate === fields.effectiveDate && !payment.reverses && !reversed.has(payment.id) && !exceptIds.includes(payment.id));
+}
+
+/** «Ya hay un pago igual en D1-0007 · Ramo ficticio. Revisa que no sea el mismo antes de anotarlo.» (#262) */
+export function similarNotice(similar: readonly Payment[], orders: readonly { id: string; folio: string; description: string }[]): string {
+  const where = similar.map((payment) => {
+    const order = orders.find((item) => item.id === payment.orderId);
+    return order ? `${order.folio} · ${order.description}` : null;
+  }).filter((text): text is string => text !== null);
+  const place = where.length > 0 ? ` en ${where.join(' y en ')}` : ' en tu cuenta';
+  return `Ya hay ${similar.length === 1 ? 'un pago igual' : 'pagos iguales'}${place}. Revisa que no sea el mismo antes de anotarlo.`;
+}
+
 export interface RecoveredPaymentInfo {
   orderId: string;
   paymentId: string;
@@ -95,6 +169,8 @@ export interface PaymentReviewEntry {
   recoveredOrderId: string | null;
   recoveredPayment: RecoveredPaymentInfo | null;
   collisionPending: boolean;
+  /** The deposit of an order that waits in «Pedidos por revisar»: settling it never removes that capture. */
+  rejectedOrder?: { folio: string; description: string };
 }
 
 export type ReconcileResult =
@@ -127,12 +203,26 @@ function isPaymentCollision(entity: EntityName, reason?: string): boolean {
   return (entity === 'payment' && reason === 'id_in_use') || (entity === 'order' && reason === 'payment_id_in_use');
 }
 
+/**
+ * An order this phone saved and the account never took: its quote was deleted or the partner answered it otherwise, or
+ * the server found a problem. The order stays whole for «Recuperar en una cotización» (F-16), instead of leaving only a
+ * loose payment or nothing. An order the account has, or whose payment is the one in question, is not lost.
+ */
+export function isRejectedOrder({ op, reason, record }: FailedOp): boolean {
+  return op.entity === 'order' && op.kind === 'create' && (reason === 'gone' || !record)
+    && reason !== 'payment_id_in_use' && reason !== 'missing_order_payment' && !validateRecord('order', op.fields);
+}
+
 export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], payments: readonly Payment[] = []): PaymentReviewEntry[] {
   return [
-    ...failed.flatMap(({ op, reason, record }): PaymentReviewEntry[] => {
-      if (op.initialPayment && (reason !== 'gone' || op.entity !== 'order')) {
+    ...failed.flatMap((entry): PaymentReviewEntry[] => {
+      const { op, reason, record } = entry;
+      if (op.initialPayment) {
         const paymentId = op.initialPayment.id;
         const recoveredPayment = resolveRecoveredPayment(record, [paymentId, op.opId], payments);
+        const rejected = isRejectedOrder(entry);
+        // Once it is in an order, or that write has its own review, only the capture is left.
+        if (rejected && (recoveredPayment || failed.some((other) => other.op.entity === 'payment' && other.op.entityId === op.opId))) return [];
         return [{
           opId: op.opId,
           paymentId,
@@ -142,9 +232,11 @@ export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], p
           recoveredOrderId: recoveredPayment?.orderId ?? null,
           recoveredPayment,
           collisionPending: isPaymentCollision(op.entity, reason) && !recoveredPayment,
+          ...(rejected && { rejectedOrder: { folio: String(op.fields.folio ?? ''), description: String(op.fields.description ?? '') } }),
         }];
       }
-      if (op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order' || reason === 'id_in_use')) {
+      // #262 (M2): any payment the account refused waits here, invalid ones included: the engine already buried it.
+      if (op.entity === 'payment') {
         const paymentId = op.entityId;
         const recoveredPayment = resolveRecoveredPayment(record, [paymentId, op.opId], payments);
         return [{
@@ -177,7 +269,8 @@ export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], p
   ];
 }
 
-async function clearReviewEntry(deps: CatalogDeps, trace: 'failed' | 'conflict', opId: string) {
+async function clearReviewEntry(deps: CatalogDeps, { trace, opId, rejectedOrder }: PaymentReviewEntry) {
+  if (rejectedOrder) return;
   if (trace === 'failed') await deps.engine.discardFailed(opId);
   else await deps.store.clearConflict(opId);
 }
@@ -193,15 +286,17 @@ function inflightFor(engine: object): Map<string, Promise<ReconcileResult>> {
   return map;
 }
 
-async function clearIfOrderPresent(deps: CatalogDeps, trace: 'failed' | 'conflict', opId: string, originalOrderId: string) {
+async function clearIfOrderPresent(deps: CatalogDeps, review: PaymentReviewEntry, originalOrderId: string) {
   const originalOrder = await deps.store.getRecord('order', originalOrderId);
   if (originalOrder && !originalOrder.deleted) {
-    await clearReviewEntry(deps, trace, opId);
+    await clearReviewEntry(deps, review);
   }
 }
 
 export function reconcilePayment(
   deps: CatalogDeps, review: PaymentReviewEntry, orderId: string, confirmed: boolean,
+  /** The day she wrote when the refused one was in the future (#262); otherwise the captured day stays. */
+  effectiveDate?: string,
 ): Promise<ReconcileResult> {
   const inflight = inflightFor(deps.engine);
   const key = review.opId;
@@ -209,9 +304,9 @@ export function reconcilePayment(
   if (pending) return pending;
 
   const work = (async (): Promise<ReconcileResult> => {
-    const { opId, paymentId, fields, trace, recoveredPayment, collisionPending } = review;
+    const { opId, paymentId, fields, recoveredPayment, collisionPending } = review;
     if (recoveredPayment) {
-      await clearIfOrderPresent(deps, trace, opId, recoveredPayment.orderId);
+      await clearIfOrderPresent(deps, review, recoveredPayment.orderId);
       return { status: 'already_recorded', ...recoveredPayment };
     }
     const candidateIds = paymentId === opId ? [paymentId] : [paymentId, opId];
@@ -228,7 +323,7 @@ export function reconcilePayment(
       return paymentFields({
         amountCents: Number(fields.amountCents),
         method: fields.method as PaymentMethod,
-        effectiveDate: String(fields.effectiveDate),
+        effectiveDate: effectiveDate ?? String(fields.effectiveDate),
         note: typeof fields.note === 'string' ? fields.note : null,
       }, orderId, deps.author, deps.now());
     });
@@ -239,10 +334,10 @@ export function reconcilePayment(
         amountCents: Number(outcome.record.fields.amountCents),
         effectiveDate: String(outcome.record.fields.effectiveDate),
       };
-      await clearIfOrderPresent(deps, trace, opId, canonical.orderId);
+      await clearIfOrderPresent(deps, review, canonical.orderId);
       return { status: 'already_recorded', ...canonical };
     }
-    await clearReviewEntry(deps, trace, opId);
+    await clearReviewEntry(deps, review);
     return { status: 'saved', orderId };
   })();
 

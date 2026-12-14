@@ -10,6 +10,10 @@ El 8 de diciembre de 2026 la tesis se puso al día para la revisión de avance d
 
 El 10 de diciembre de 2026 (#243) el capítulo VI pasó al corte de ese día, con el conteo de pruebas, el respaldo, la retención y los toques por tarea, y con marcas «[pendiente de medición: …]» donde van los resultados con MACA. Se agregaron la conclusión general, el trabajo futuro y los Anexos B a E; el rubro 13 se declara no aplicable en la introducción de los Anexos.
 
+El 11 de diciembre de 2026 (#258) se corrigieron los hallazgos del corte adversarial: los capítulos V y VI coinciden en lo verificado y lo pendiente, el capítulo V suma los rediseños del 10 de diciembre y el sitio público, y las conclusiones responden las preguntas de investigación. Las marcas «[pendiente…]» siguen hasta tener la medición y los documentos de Ignacio y MACA.
+
+El 11 de diciembre de 2026 (#266) Ignacio canceló el cronometraje ([D-052](../03-decisions.md#cierre-sin-cronometraje-11-de-diciembre-de-2026)). La tesis presenta la línea base como la respuesta de una florista y la hipótesis como no contrastada, y suma los agradecimientos. Quedan cuatro marcas «[pendiente: …]»: dos de la prueba de uso con la capacitación (tareas sin ayuda y esfuerzo percibido al cotizar), el manual entregado y la carta firmada ([E-062](../evidence/E-062-thesis-without-timing.md)).
+
 ## Qué se entrega
 
 El reporte final de residencia del TecNM (Anexo XXVIII), redactado como tesis profesional. Se entrega en PDF por Classroom a más tardar el 18 de diciembre de 2026. Lo califican los asesores interno y externo con el Anexo XXX.
@@ -57,9 +61,9 @@ issue -> propose -> redacción -> verificación de fuentes -> revisión adversar
 
   Una cifra que solo aparece en un blog no se usa.
 - Las fuentes de MACA (audios, videos, hoja de cálculo y entrevistas) se citan como comunicación personal o como evidencia del repositorio (E-007, E-013), sin copiar precios, recetas ni datos personales.
-  Las comunicaciones personales no van en [referencias.md](referencias.md), como indica APA 7. Se citan por el rol de la persona y la fecha, y su respaldo queda en la carpeta privada.
+  Las comunicaciones personales no van en [referencias.md](referencias.md), como indica APA 7. Se citan por el rol de la persona y la fecha, y su respaldo queda en la carpeta privada. Las citas textuales de las floristas se usan con su permiso y sin identificarlas (E-007, corrección de fecha de F11).
 - En la tesis las personas de MACA se mencionan por su rol («la titular», «la socia»). Los nombres completos y los datos de contacto no se versionan; la versión que se entrega los toma de un archivo privado donde el formato los exige (portada, agradecimientos, comunicaciones personales).
-- Tablas y figuras numeradas por capítulo (Tabla 1.1, Figura 3.2), con título y fuente.
+- Tablas y figuras numeradas por capítulo (Tabla 1.1, Figura 3.2): número en negritas, título en cursivas y «*Nota.*» con la fuente. El texto las menciona antes de mostrarlas; una prueba del exportador lo comprueba.
 
 **Verificación de cada capítulo:**
 1. Cada cita tiene su referencia, y cada referencia se usa en el texto.

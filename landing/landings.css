@@ -1957,8 +1957,38 @@ details[open] > summary .ledger-chevron {
   overflow: hidden;
   border-block: 1px solid var(--chroma-rule);
   padding-block: 10px;
+  padding-inline-end: max(16px, calc((100% - 1088px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* La franja y su pausa (#259, WCAG 2.2.2): el botón va fuera de las frases para que «Mover» no quede detenido por el ratón. */
+.marquee-lanes {
   display: grid;
   gap: 8px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 32px);
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+
+.marquee-toggle {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cielo-card-ink, var(--color-ink));
+  cursor: pointer;
+}
+
+.dual-marquee:not(.is-paused) .marquee-toggle-seguir,
+.dual-marquee.is-paused .marquee-toggle-pausa {
+  display: none;
 }
 
 .marquee-lane {
@@ -1978,9 +2008,13 @@ details[open] > summary .ledger-chevron {
 
 /* Auditoría de craft (CR-06): en táctil un toque dejaba la marquesina pausada; la pausa queda para el puntero fino. */
 @media (hover: hover) and (pointer: fine) {
-  .dual-marquee:hover .marquee-lane {
+  .marquee-lanes:hover .marquee-lane {
     animation-play-state: paused;
   }
+}
+
+.dual-marquee.is-paused .marquee-lane {
+  animation-play-state: paused;
 }
 
 .marquee-item {
@@ -3106,26 +3140,6 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   color: #D4E0EB;
 }
 
-.ig-bar-link {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 8px;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: #F3D27A;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: transform 180ms var(--ease-enter), color 160ms ease-out;
-}
-
-.ig-bar-link::after {
-  content: "";
-  position: absolute;
-  inset: -6px -8px;
-}
-
 .ig-fallback-cta:active,
 .dark-profile-item a:active {
   transform: scale(0.97);
@@ -3194,6 +3208,172 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+/* L-03 B · esqueleto de carga de las publicaciones. Ocupa el lugar de la vista previa con su forma (encabezado, foto
+   4:5 y renglones) mientras Meta responde; la vista previa espera invisible debajo y entra con un fundido. */
+.ig-embed-stage .feed-skeleton {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 14px 14px 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+  color: #DCE6EE;
+  /* Entra solo si la espera pasa de 300 ms (sk-aparece vive en styles.css). */
+  animation: sk-aparece 200ms ease-out 300ms both;
+}
+
+.ig-embed-stage[data-embed-red="facebook"] .feed-skeleton {
+  max-width: 350px;
+  min-height: 585px;
+}
+
+body[data-atmosphere] .ig-embed-stage .ig-stage-underlay.feed-skeleton {
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--cielo-card-ink, #DCE6EE);
+}
+
+.feed-skeleton .sk {
+  display: block;
+  background-color: currentColor;
+  opacity: 0.14;
+  border-radius: 6px;
+  animation: sk-pulso 1400ms ease-in-out infinite alternate;
+}
+
+.feed-skeleton .sk-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.feed-skeleton .sk-head-lines {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feed-skeleton .sk-avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.feed-skeleton .sk-line { height: 12px; }
+.feed-skeleton .sk-w30 { width: 30%; }
+.feed-skeleton .sk-w45 { width: 45%; }
+.feed-skeleton .sk-w55 { width: 55%; }
+.feed-skeleton .sk-w80 { width: 80%; }
+
+.feed-skeleton .sk-media {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 4px;
+}
+
+@keyframes sk-pulso {
+  from { opacity: 0.1; }
+  to { opacity: 0.22; }
+}
+
+/* Mientras carga, la vista previa (blockquote o iframe) queda encima, invisible y sin recibir toques; su texto de
+   respaldo («Ver publicación en Instagram») ya no se asoma junto al esqueleto. */
+.ig-embed-stage[data-embed-state="cargando"] > :is(.instagram-media, iframe) {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.ig-embed-stage[data-embed-state="cargando"] .ig-blockquote-fallback { visibility: hidden; }
+
+.ig-embed-stage:is([data-embed-state="lista"], [data-embed-state="error"]) > .feed-skeleton {
+  animation: none;
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 200ms ease-out, visibility 0s linear 200ms;
+}
+
+.ig-embed-stage[data-embed-state="lista"] > :is(.instagram-media, iframe) {
+  animation: feed-embed-entra 220ms ease-out both;
+}
+
+.ig-embed-stage[data-embed-state="error"] > :is(.instagram-media, iframe) { display: none !important; }
+
+@keyframes feed-embed-entra {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* #269 · el aviso de error ocupa el mismo espacio reservado, centrado, y remite al botón «Abrir en …» del resumen, la
+   única salida de cada tarjeta. */
+.ig-stage-error {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 24px 18px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  color: #DCE6EE;
+}
+
+.ig-stage-error[hidden] { display: none; }
+
+body[data-atmosphere] .ig-stage-error { color: var(--cielo-card-ink, #DCE6EE); }
+
+/* #269 · altura fija por formato, igual al cargar, al llegar la vista previa y al fallar, para que nada brinque.
+   Instagram: encabezado, foto 4:5 y pie al ancho de la tarjeta (tope de 540 px, como su vista previa). Facebook: el
+   plugin mide 585 px. Si la vista previa de Instagram es más alta, se recorta abajo (unos 6 px en las capturas de
+   Orquestador, aceptado): la tarjeta trae su botón «Abrir en Instagram». */
+.ig-embed-card { container-type: inline-size; }
+
+.ig-embed-stage[data-embed-formato] {
+  --feed-pad: 0px;
+  --feed-proporcion: 1.25;
+  --feed-marco: 230px;
+  min-height: 0;
+  height: 760px;
+  align-items: flex-start;
+}
+
+.ig-embed-stage[data-embed-formato="reel"] {
+  /* Mismo marco por ahora; se ajusta con las capturas a 360 × 800. */
+  --feed-proporcion: 1.25;
+}
+
+@supports (width: 1cqw) {
+  .ig-embed-stage:is([data-embed-formato="post"], [data-embed-formato="reel"]) {
+    height: calc(min(100cqw - 2 * var(--feed-pad), 540px) * var(--feed-proporcion) + var(--feed-marco) + 2 * var(--feed-pad));
+  }
+}
+
+.ig-embed-stage[data-embed-formato="facebook"] { height: calc(585px + 2 * var(--feed-pad)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-embed-stage[data-embed-state="cargando"] .feed-skeleton { animation: sk-aparece 1ms linear 300ms both; }
+  .feed-skeleton .sk { animation: none; opacity: 0.16; }
+  .ig-embed-stage[data-embed-state="lista"] > :is(.instagram-media, iframe) { animation: none; }
+  .ig-embed-stage:is([data-embed-state="lista"], [data-embed-state="error"]) > .feed-skeleton { transition: none; }
 }
 
 .ig-card-summary {
@@ -3271,6 +3451,14 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+}
+
+#view-redes .redes-sigue.redes-privacidad {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 0.875rem;
 }
 
 /* =====================================================================
@@ -3465,10 +3653,6 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
     opacity: 1;
   }
 
-  .ig-embed-card:hover .ig-bar-link {
-    transform: translateX(2px);
-  }
-
   .lookbook-tile:hover,
   .lookbook-tile:focus-visible {
     border-color: #F3D27A;
@@ -3484,6 +3668,8 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   .ig-embed-stage {
     padding: 12px;
   }
+
+  .ig-embed-stage[data-embed-formato] { --feed-pad: 12px; }
 
   .chapter-next-grid,
   .reviews-bento,
@@ -3690,6 +3876,20 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   .proof-dialog[open] {
     animation: none !important;
     transform: none !important;
+  }
+
+  .marquee-toggle {
+    display: none;
+  }
+
+  .dual-marquee {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-end: 0;
+  }
+
+  .marquee-lanes {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .policy-faq::details-content,

@@ -330,9 +330,8 @@ function largeTextViolations(read: (name: string) => string): string[] {
     || !styleIn(share, 'finalPrice').includes('fontSize: cappedSize(type.bigPrice.fontSize, ONE_LINE_MAX_SCALE)')
     || !styleIn(share, 'finalPrice').includes('lineHeight: cappedSize(type.bigPrice.lineHeight, ONE_LINE_MAX_SCALE)')) violations.push('precio en una línea');
   const catalog = read('CatalogScreen.tsx');
-  if (!catalog.includes('<Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.title}')
-    || !styleIn(catalog, 'title').includes('fontSize: cappedSize(type.display.fontSize, LARGE_TEXT)')
-    || !styleIn(catalog, 'title').includes('lineHeight: cappedSize(type.display.lineHeight, LARGE_TEXT)')) violations.push('título de Catálogo en una línea');
+  if (!catalog.includes('<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}')
+    || !styleIn(catalog, 'title').includes('...displayTitle')) violations.push('título de Catálogo en una línea');
   const ways = home.split('{ways.map(')[1]?.split('{pending.length > 0')[0] ?? '';
   const total = share.split('<View style={[styles.total')[1]?.split('{shared.promo && <Text style={styles.promoLabel}>')[0] ?? '';
   if (!ways || !total) violations.push('piezas de #190');
@@ -431,7 +430,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
     }
   }
   for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx']) {
-    if (!read(file).includes('<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>')) violations.push(`nombre sin subrayado en ${file}`);
+    if (!read(file).includes('<EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>')) violations.push(`nombre sin subrayado en ${file}`);
   }
   return violations;
 }
@@ -729,9 +728,9 @@ describe('contrato visual', () => {
     ['línea de escritura', 'kit.tsx', '{ borderBottomWidth: 1, borderBottomColor: color.clientEditable }', '{ borderBottomWidth: 1.5, borderBottomColor: color.clientEditable }'],
     ['línea nativa', 'kit.tsx', "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }", "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.muted }"],
     ['línea nativa', 'kit.tsx', 'style={[style, native ? null : editableLine]}', 'style={[style, editableLine]}'],
-    ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...type.display },', "nameText: { ...type.display, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
+    ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...displayTitle },', "nameText: { ...displayTitle, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
     ['subrayado propio en OrderWizard.tsx', 'OrderWizard.tsx', 'borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },', 'borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },'],
-    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
+    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
   ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
   });
@@ -808,7 +807,7 @@ describe('contrato visual', () => {
     for (const [rule, before, after] of [
       ['píldora', '<Text style={styles.cardName}>', '<Tag tone="gold">Nuevo</Tag><Text style={styles.cardName}>'],
       ['píldora', '<Text style={styles.cardName}>', '<Chips options={[]} value="" onChange={() => {}} /><Text style={styles.cardName}>'],
-      ['etiqueta sobre el título', '<Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.title}', '<Eyebrow>Catálogo</Eyebrow><Text style={styles.title}'],
+      ['etiqueta sobre el título', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}', '<Eyebrow>Catálogo</Eyebrow><Text style={styles.title}'],
       ['etiqueta sobre el título', '<Text style={styles.cardName}>', '<Text style={type.label}>Flores</Text><Text style={styles.cardName}>'],
       ['pieza retirada de Catálogo', 'accessibilityRole="tablist"', 'accessibilityRole="tablist" /><Segmented'],
       ['tarjeta blanca', 'card: { alignSelf: \'stretch\' },', 'card: { alignSelf: \'stretch\', backgroundColor: color.paper },'],
@@ -930,8 +929,8 @@ describe('contrato visual', () => {
       ['QuoteShareScreen.tsx', '<Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.finalPrice}>', '<Text adjustsFontSizeToFit style={styles.finalPrice}>', 'precio en una línea'],
       ['QuoteShareScreen.tsx', 'fontSize: cappedSize(type.bigPrice.fontSize, ONE_LINE_MAX_SCALE)', 'fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT)', 'precio en una línea'],
       ['QuoteShareScreen.tsx', 'lineHeight: cappedSize(type.bigPrice.lineHeight, ONE_LINE_MAX_SCALE)', 'lineHeight: type.bigPrice.lineHeight', 'precio en una línea'],
-      ['CatalogScreen.tsx', 'fontSize: cappedSize(type.display.fontSize, LARGE_TEXT)', 'fontSize: scalableSize(type.display.fontSize)', 'título de Catálogo en una línea'],
-      ['CatalogScreen.tsx', 'lineHeight: cappedSize(type.display.lineHeight, LARGE_TEXT)', 'lineHeight: scalableSize(type.display.lineHeight)', 'título de Catálogo en una línea'],
+      ['CatalogScreen.tsx', 'title: { ...displayTitle,', 'title: { ...type.display, fontSize: scalableSize(type.display.fontSize),', 'título de Catálogo en una línea'],
+      ['CatalogScreen.tsx', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}', '<Text style={styles.title}', 'título de Catálogo en una línea'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(largeTextViolations(read)).toContain(rule));
     }
@@ -1007,7 +1006,7 @@ describe('contrato visual', () => {
     const root = source('../shell/Root.tsx');
     const tabs = root.split('const TABS:')[1]?.split('];')[0] ?? '';
     expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Clientes', 'Catálogo', 'Ajustes']);
-    expect(source('QuoteShareScreen.tsx')).toContain('label="Convertir en pedido"');
+    expect(source('QuoteShareScreen.tsx')).toContain("nextStep('Apartar el pedido', convert)");
   });
 
   it('P-02 muestra cada operación en una pantalla sin pasos ni panel de importe', () => {
@@ -1068,6 +1067,16 @@ describe('contrato visual', () => {
       '<View style={{ backgroundColor: color.softGold }}>\n          <Body muted>{balanceLabel}</Body>', (read) => {
         expect(balanceAncestorStyles(read('OrderDetail.tsx'))).toMatch(/\bbackgroundColor\b/);
       });
+  });
+
+  it('las etiquetas «Ramo» y «Envío» del comprobante van con la letra de «Total», no más fuertes (#281)', () => {
+    // La suma lleva a un resultado: los sumandos no pueden nombrarse más grandes ni más oscuros que «Total».
+    const kit = source('kit.tsx');
+    expect(kit).toMatch(/plain \? <>\s*<View style=\{styles\.amountPlainRow\}>\s*<Text style=\{type\.small\}>\{label\}<\/Text>/);
+    expect(kit).toContain('<Text style={[muted ? type.small : type.body');
+    const row = source('OrderReceiptScreen.tsx').split('style={styles.sumRow}>')[1]?.split('</View>')[0] ?? '';
+    expect(row).toContain('<Body muted>{label}</Body>');
+    expect(row).toContain('<Body>{amount}</Body>');
   });
 
   it('la receta del pedido comparte sus filas con la cotización', () => {

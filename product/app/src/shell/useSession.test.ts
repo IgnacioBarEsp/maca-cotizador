@@ -1,0 +1,712 @@
+// useSession mounted with React and the real sync engine over fake IndexedDB (#233). The phone platform modules are
+// stand-ins; the server is fictitious and every record is fictitious data.
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import type { RemoteRecord } from '../../../shared/src/protocol/types';
+import type { Reminder, ReminderIdentity } from '../order/notifications';
+
+const state = vi.hoisted(() => ({
+  transport: null as unknown,
+  store: null as unknown,
+  scheduled: [] as { id: string; orderIds: string[] }[],
+  // Each reminder plan reads the phone's scheduled notices first; a test can count the plans and hold them there.
+  plans: 0,
+  planGate: null as Promise<void> | null,
+  // The account service (#262): what signing in returns and what linking does. By default there is no network.
+  signIn: async (_email: string, _password: string) => '',
+  linkDevice: async (..._args: unknown[]): Promise<unknown> => { throw new Error('sin red'); },
+  /** What the server answers every push and pull with, when a test sets it (D-054). */
+  answer: null as null | { status: number; body: unknown },
+  DeviceRevokedError: class DeviceRevokedError extends Error {},
+}));
+
+vi.mock('react-native', () => ({
+  Platform: { OS: 'android', select: (options: Record<string, unknown>) => options.android ?? options.default },
+  AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+}));
+vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
+vi.mock('../platform/lock', () => ({ lockSupported: false, unlock: async () => 'desbloqueado' }));
+vi.mock('../platform/store', () => ({
+  usesPassphrase: false,
+  passphraseExists: async () => true,
+  verifyPassphrase: async () => {},
+  forgetLocalData: async () => {},
+  openPlatformStore: async () => ({ store: state.store, freshDatabase: false }),
+}));
+vi.mock('../platform/vault', () => ({
+  readCredential: async () => 'credencial-ficticia',
+  saveCredential: async () => {},
+  clearCredential: async () => {},
+}));
+vi.mock('../platform/share', () => ({ cleanShareCache: async () => {} }));
+vi.mock('../sync/http-transport', () => ({
+  HttpTransport: class {
+    constructor() {
+      return state.transport as object;
+    }
+  },
+  UnlinkedTransport: class {},
+}));
+vi.mock('../sync/identity', () => ({
+  DeviceRevokedError: state.DeviceRevokedError,
+  linkDevice: (...args: unknown[]) => state.linkDevice(...args),
+  signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
+}));
+vi.mock('../web/web-platform', () => ({
+  acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,
+  registerServiceWorker: async () => 'no-soportado', requestPersistence: async () => null,
+}));
+const unchanging = <T,>(value: T) => ({ subscribe: () => () => {}, getSnapshot: () => value, load: async () => true, save: async () => {} });
+vi.mock('../platform/preferences', () => ({ phonePreferences: unchanging({ reminders: true, sounds: false }) }));
+vi.mock('../platform/specialDates', () => ({ phoneSpecialDates: unchanging({ enabled: false, dates: [] }) }));
+vi.mock('../platform/notifications', () => ({
+  specialDateNotificationPlatform: { supported: false },
+  orderNotificationPlatform: {
+    supported: true,
+    permission: async () => true,
+    scheduled: async (): Promise<ReminderIdentity[]> => {
+      state.plans += 1;
+      if (state.planGate) await state.planGate;
+      return state.scheduled.map((item) => ({ ...item }));
+    },
+    clear: async (ids: string[]) => {
+      state.scheduled = state.scheduled.filter((item) => !ids.includes(item.id));
+    },
+    clearDelivered: async () => {},
+    schedule: async (reminder: Reminder) => {
+      state.scheduled.push({ id: reminder.id, orderIds: [...reminder.content.data.orderIds] });
+    },
+  },
+}));
+
+// 18:00 on 11 Dec 2026 in the shop (UTC-6).
+const EVENING = new Date('2026-12-12T00:00:00.000Z');
+
+function remoteOrder(id: string, deliveryDate: string, seq: number): RemoteRecord {
+  return {
+    entity: 'order', id, revision: 1, lastOpId: null, updatedBy: 'D9', seq, deleted: false,
+    fields: {
+      folio: `D9-000${seq}`, origin: 'plataforma', description: 'Ramo ficticio',
+      lines: '[{"type":"ajuste","label":"Envoltura ficticia","amountCents":1500,"applyFactor":false}]',
+      itemsCents: 1500, shippingCents: 0, totalCents: 1500, state: 'confirmado', stateHistory: '[]',
+      modality: 'recoleccion', deliveryDate, createdBy: 'ficticia', createdAt: '2026-12-10T04:00:00Z',
+    },
+  };
+}
+
+async function mount(prepare?: (store: import('../../../shared/src/protocol/store').RecordStore) => Promise<void>) {
+  const { IndexedDbRecordStore } = await import('../storage/indexeddb-store');
+  const { META } = await import('../../../shared/src/protocol/engine');
+  const { ORDERS_CAPABILITY } = await import('../../../shared/src/protocol/types');
+  const store = await IndexedDbRecordStore.open('sesion-ficticia', new IDBFactory());
+  await store.setMeta({ deviceId: 'dev-ficticio', deviceCode: 'D3', [META.ordersCapability]: ORDERS_CAPABILITY });
+  if (prepare) await prepare(store);
+  const listRecords = vi.spyOn(store, 'listRecords');
+  // Only the hook's read of the session data asks for this key, so a test can make that read fail or wait.
+  const reads = { onRead: null as null | (() => Promise<void>), count: 0 };
+  const getMeta = store.getMeta.bind(store);
+  vi.spyOn(store, 'getMeta').mockImplementation(async (key: string) => {
+    if (key === 'storeSalesOpen') {
+      reads.count += 1;
+      const onRead = reads.onRead;
+      reads.onRead = null;
+      if (onRead) await onRead();
+    }
+    return getMeta(key);
+  });
+  state.store = store;
+  const server = { records: [] as RemoteRecord[], cursor: 0, pulls: 0 };
+  state.transport = {
+    async push() {
+      if (state.answer) return state.answer;
+      return { status: 200, body: { epoch: '', results: [] } };
+    },
+    async pull() {
+      server.pulls += 1;
+      if (state.answer) return state.answer;
+      const records = server.records.splice(0);
+      return { status: 200, body: { epoch: '', records, nextCursor: server.cursor, hasMore: false, folioHighWater: 0, capabilities: [ORDERS_CAPABILITY] } };
+    },
+    async putImage() {
+      return 'ok';
+    },
+  };
+
+  const { useSession } = await import('./useSession');
+  const React = await import('react');
+  const clientModule: string = 'react-dom/client';
+  const { createRoot } = (await import(clientModule)) as { createRoot(target: unknown): { render(node: ReactNode): void; unmount(): void } };
+  const probe = { renders: 0, api: null as ReturnType<typeof useSession> | null };
+  function Probe() {
+    probe.renders += 1;
+    probe.api = useSession();
+    return null;
+  }
+  const root = createRoot(fakeNode(1, 'DIV'));
+  await React.act(async () => root.render(React.createElement(Probe)));
+  const idle = () => new Promise((resolve) => setTimeout(resolve, 2));
+  const until = async (done: () => boolean) => {
+    for (let round = 0; round < 400 && !done(); round += 1) await React.act(idle);
+    expect(done()).toBe(true);
+    for (let round = 0; round < 10; round += 1) await React.act(idle);
+  };
+  const poll = async () => {
+    const pulls = server.pulls;
+    await React.act(async () => {
+      vi.advanceTimersByTime(12_000);
+    });
+    await until(() => server.pulls > pulls);
+  };
+  // Lets a reminder plan started by the last action finish before the page goes away, so it never writes after it.
+  const settle = async () => {
+    for (let round = 0; round < 50; round += 1) await React.act(idle);
+  };
+  return { probe, server, listRecords, reads, act: React.act, until, poll, settle, unmount: () => React.act(async () => root.unmount()) };
+}
+
+// The smallest DOM react-dom needs to mount a component that draws nothing.
+const fakeDocument: Record<string, unknown> = { nodeType: 9, addEventListener() {}, removeEventListener() {} };
+function fakeNode(nodeType: number, nodeName = ''): Record<string, unknown> {
+  const node: Record<string, unknown> = {
+    nodeType, nodeName, tagName: nodeName, style: {}, childNodes: [], ownerDocument: fakeDocument, parentNode: null,
+    appendChild: (child: unknown) => child, insertBefore: (child: unknown) => child, removeChild: (child: unknown) => child,
+    addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {},
+  };
+  return node;
+}
+fakeDocument.createElement = (tag: string) => fakeNode(1, tag.toUpperCase());
+fakeDocument.createElementNS = (_ns: string, tag: string) => fakeNode(1, tag.toUpperCase());
+fakeDocument.createTextNode = () => fakeNode(3);
+fakeDocument.createComment = () => fakeNode(8);
+
+beforeEach(() => {
+  state.answer = null;
+  state.signIn = async () => '';
+  state.linkDevice = async () => { throw new Error('sin red'); };
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: EVENING });
+  state.scheduled = [];
+  state.plans = 0;
+  state.planGate = null;
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, document: fakeDocument, window: { document: fakeDocument, HTMLIFrameElement: function FakeIframe() {} } });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetModules();
+  for (const key of ['document', 'window', 'IS_REACT_ACT_ENVIRONMENT']) delete (globalThis as Record<string, unknown>)[key];
+});
+
+function gate() {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { held, release };
+}
+
+describe('useSession montado con el motor de sincronización real (#233)', () => {
+  it('un sondeo de 12 s sin novedades no relee ni redibuja, pero la hora de la última sincronización avanza', async () => {
+    const { probe, server, listRecords, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+    const lastPull = probe.api!.lastPull;
+    const firstTime = lastPull.get();
+    expect(firstTime).not.toBeNull();
+    const renders = probe.renders;
+    const reads = listRecords.mock.calls.length;
+
+    vi.setSystemTime(new Date(EVENING.getTime() + 12_000));
+    await poll();
+    expect(probe.renders).toBe(renders);
+    expect(listRecords.mock.calls.length).toBe(reads);
+    expect(Date.parse(lastPull.get()!)).toBeGreaterThan(Date.parse(firstTime!));
+
+    // A download redraws, with the new order on screen.
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    expect(probe.renders).toBeGreaterThan(renders);
+    expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
+    await unmount();
+  });
+
+  it('al cambiar el día de la tienda se replanean los recordatorios aunque no haya nada que sincronizar', async () => {
+    const { probe, server, until, poll, unmount } = await mount();
+    // Delivered the day after tomorrow: outside the plan (today and tomorrow) until midnight.
+    server.records.push(remoteOrder('pedido-pasado-manana', '2026-12-13', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.reminderStatus === 'ready');
+    expect(state.scheduled).toEqual([]);
+
+    await poll();
+    expect(state.scheduled).toEqual([]);
+
+    // 00:05 on 12 Dec in the shop: the 13th is now tomorrow.
+    vi.setSystemTime(new Date('2026-12-12T06:05:00.000Z'));
+    await poll();
+    await until(() => state.scheduled.length === 1);
+    expect(state.scheduled[0]!.orderIds).toEqual(['pedido-pasado-manana']);
+    await unmount();
+  });
+
+  it('una lectura que falla se repite en el siguiente sondeo, aunque no traiga novedades', async () => {
+    const { probe, server, reads, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+
+    // The order arrives, but reading it for the screens fails once.
+    reads.onRead = async () => {
+      throw new Error('lectura ficticia fallida');
+    };
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    expect(probe.api!.orderData?.orders.length).toBe(1);
+    expect(probe.api!.message).toBe('No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
+
+    // The next poll brings nothing new, and still reads again and shows the order.
+    await poll();
+    expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
+    expect(probe.api!.message).toBe('');
+    await unmount();
+  });
+
+  it('una lectura anterior que termina tarde no borra de la vista un pedido recién llegado', async () => {
+    const { probe, server, reads, act, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+
+    // A save starts a read that is held after it has the records (one order).
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = reads.count;
+    reads.onRead = () => held;
+    let saved: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      saved = probe.api!.change(async () => {});
+    });
+    await until(() => reads.count > started);
+
+    // Meanwhile a poll brings a second order and shows it.
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    await until(() => probe.api!.orderData?.orders.length === 2);
+
+    // The older read ends last and must not take the new order off the screen.
+    release();
+    await act(async () => {
+      await saved;
+    });
+    await until(() => true);
+    expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
+    await unmount();
+  });
+
+  it('una lectura anterior que falla tarde no muestra el aviso de que no se pudo actualizar', async () => {
+    const { probe, server, reads, act, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+
+    const { held, release } = gate();
+    const started = reads.count;
+    reads.onRead = async () => {
+      await held;
+      throw new Error('lectura ficticia fallida');
+    };
+    let saved: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      saved = probe.api!.change(async () => {});
+    });
+    await until(() => reads.count > started);
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    await until(() => probe.api!.orderData?.orders.length === 2);
+
+    // The newer read already shows the data; the older one failing changes nothing on screen.
+    release();
+    await act(async () => {
+      await saved;
+    });
+    await until(() => true);
+    expect(probe.api!.message).toBe('');
+    expect(probe.api!.orderData?.orders.length).toBe(2);
+    await unmount();
+  });
+
+  it('con un plan de recordatorios en curso, los siguientes esperan como un solo plan', async () => {
+    const { probe, server, act, until, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.reminderStatus === 'ready');
+    const before = state.plans;
+
+    // The first plan is held at the phone; three more saves ask for a plan while it runs.
+    const { held, release } = gate();
+    state.planGate = held;
+    await act(async () => {
+      await probe.api!.change(async () => {});
+    });
+    await until(() => state.plans === before + 1);
+    for (let save = 0; save < 3; save += 1) {
+      await act(async () => {
+        await probe.api!.change(async () => {});
+      });
+      await until(() => true);
+    }
+    expect(state.plans).toBe(before + 1);
+
+    state.planGate = null;
+    release();
+    await until(() => state.plans === before + 2);
+    await until(() => true);
+    expect(state.plans).toBe(before + 2);
+    await unmount();
+  });
+
+  it('al desmontar, el envío programado tras guardar no se queda vivo', async () => {
+    const { probe, server, act, until, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced');
+    const pulls = server.pulls;
+
+    // A save schedules a push 400 ms later; the screen closes first.
+    await act(async () => {
+      await probe.api!.change(async () => {});
+    });
+    await unmount();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(server.pulls).toBe(pulls);
+  });
+
+  it('si el reloj vuelve atrás el mismo día, se replanea el aviso que ya había pasado', async () => {
+    // 10:00 on 11 Dec in the shop: the notice of an order due today at the default shift (08:30) has passed.
+    vi.setSystemTime(new Date('2026-12-11T16:00:00.000Z'));
+    const { probe, server, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-de-hoy', '2026-12-11', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.reminderStatus === 'ready');
+    expect(state.scheduled).toEqual([]);
+
+    // The phone's clock is corrected back to 08:00 the same day: the 08:30 notice is due again.
+    vi.setSystemTime(new Date('2026-12-11T14:00:00.000Z'));
+    await poll();
+    await until(() => state.scheduled.length === 1);
+    expect(state.scheduled[0]!.orderIds).toEqual(['pedido-de-hoy']);
+    await unmount();
+  });
+});
+
+// A token as the account service returns it: only its claims are read on the phone. Fictitious accounts (D-031).
+const token = (uid: string, email: string) => `cabecera.${btoa(JSON.stringify({ sub: uid, email }))}.firma`;
+const ANA_DEVICE = '11111111-2222-4333-8444-555555555555';
+const BETY_DEVICE = '66666666-7777-4888-9999-000000000000';
+
+/**
+ * Ana's phone was linked before #262, so it never saved her e-mail. Bety signed in with «Dejar pendiente y entrar»: Ana's
+ * unsent client waits aside with no e-mail, and Bety is inside with nothing of her own unsent (revisión nube 262b, M1).
+ */
+async function parkedWithoutEmail(store: import('../../../shared/src/protocol/store').RecordStore) {
+  await parkedAnas(store);
+}
+
+/** The same, with what this version saves: Ana's e-mail, and a record a server restore took from her account (D-056). */
+async function parkedWithEmail(store: import('../../../shared/src/protocol/store').RecordStore) {
+  const { META } = await import('../../../shared/src/protocol/engine');
+  const { EMAIL_META } = await import('./accountLink');
+  await parkedAnas(store, {
+    [EMAIL_META]: 'ana.ficticia@ejemplo.com',
+    [META.recovered]: JSON.stringify([{ entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida ficticia', phone: '5550000001' } }]),
+  });
+}
+
+async function parkedAnas(store: import('../../../shared/src/protocol/store').RecordStore, saved: Record<string, string> = {}) {
+  const { META, SyncEngine } = await import('../../../shared/src/protocol/engine');
+  const { switchAccount, UID_META } = await import('./accountLink');
+  await store.setMeta({ deviceId: ANA_DEVICE, deviceCode: 'D7', [UID_META]: 'uid-ana', [META.epoch]: 'e1', installId: 'instalacion-ficticia', ...saved });
+  const local = { push: async () => { throw new Error('sin red'); }, pull: async () => { throw new Error('sin red'); } };
+  const engine = new SyncEngine(store, local as never, { deviceId: ANA_DEVICE, deviceCode: 'D7' }, () => 'op-clienta-ficticia');
+  await engine.create('client', 'clienta-ficticia', { name: 'Clienta Ficticia' });
+  await switchAccount(store, {
+    park: true, enteringUid: 'uid-bety', restore: false, credential: 'credencial-bety',
+    deviceMeta: { installId: 'instalacion-ficticia', deviceId: BETY_DEVICE, deviceCode: 'E2', [UID_META]: 'uid-bety', [META.epoch]: 'e1' },
+  }, { clearCredential: async () => undefined, saveCredential: async () => undefined, newId: () => 'cambio-ficticio', now: () => '2026-12-11T12:00:00.000Z' });
+}
+
+describe('#262 lo apartado de un teléfono vinculado antes de esta versión, sin correo guardado (revisión nube, M1)', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('la fila pide el correo, y con el correo y la contraseña de su dueña se borra aunque otra cuenta esté dentro', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithoutEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    expect(probe.api!.parked[0]).toMatchObject({ uid: 'uid-ana', account: null, needsEmail: true });
+    const signIns: string[] = [];
+    state.signIn = async (email) => {
+      signIns.push(email);
+      return token('uid-ana', email);
+    };
+    let erased = false;
+    await act(async () => {
+      erased = await probe.api!.discardParked('uid-ana', 'clave-ficticia', '  ana.ficticia@ejemplo.com ');
+    });
+    expect(erased).toBe(true);
+    expect(signIns).toEqual(['ana.ficticia@ejemplo.com']);
+    await until(() => probe.api!.parked.length === 0);
+    await settle();
+    await unmount();
+  });
+
+  it('con el correo de otra cuenta no se borra nada, y lo dice', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithoutEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    state.signIn = async (email) => token('uid-carla', email);
+    let erased = true;
+    await act(async () => {
+      erased = await probe.api!.discardParked('uid-ana', 'clave-ficticia', 'carla.ficticia@ejemplo.com');
+    });
+    expect(erased).toBe(false);
+    expect(probe.api!.message).toBe('Ese correo es de otra cuenta. No se borró nada.');
+    expect(probe.api!.parked).toHaveLength(1);
+    await settle();
+    await unmount();
+  });
+
+  it('«Entrar con esa cuenta» con el correo escrito entra como el dispositivo apartado, y con otra cuenta no vincula nada', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithoutEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      throw new Error('sin red');
+    };
+
+    state.signIn = async (email) => token('uid-carla', email);
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia', { email: 'carla.ficticia@ejemplo.com' });
+    });
+    expect(entered).toBe(false);
+    expect(links).toEqual([]);
+    expect(probe.api!.message).toBe('Ese correo es de otra cuenta. No se cambió nada.');
+
+    state.signIn = async (email) => token('uid-ana', email);
+    await act(async () => {
+      await probe.api!.signInParked('uid-ana', 'clave-ficticia', { email: 'ana.ficticia@ejemplo.com' });
+    });
+    // Its own device again, so the server takes what waits as Ana's. Without network nothing changes on the phone.
+    expect(links).toHaveLength(1);
+    expect(links[0]![2]).toMatchObject({ relinkDeviceId: ANA_DEVICE, installId: 'instalacion-ficticia' });
+    expect(probe.api!.parked).toHaveLength(1);
+    await settle();
+    await unmount();
+  });
+});
+
+describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la sesión montada', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('D-056: con Bety dentro no se ve nada de lo que la restauración le quitó a Ana; su fila solo dice cuánto', async () => {
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    expect(probe.api!.recovered).toEqual([]);
+    expect(probe.api!.parked[0]!.unsent).toBe('1 clienta y 1 cosa perdida al restaurar');
+    await settle();
+    await unmount();
+  });
+
+  it('D-054: si la cuenta de Bety sale del allowlist se borra lo suyo, y lo apartado de Ana se conserva', async () => {
+    state.answer = { status: 401, body: { error: 'device_revoked', revoked: 'account' } };
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+    await until(() => probe.api!.session?.linkedCode === null);
+    const { ACCOUNT_REMOVED, ACCOUNT_REMOVED_ASIDE } = await import('./useSession');
+    expect(probe.api!.message).toBe(`${ACCOUNT_REMOVED}${ACCOUNT_REMOVED_ASIDE}`);
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    await settle();
+    await unmount();
+  });
+
+  it('D-053 sigue: si se revoca el teléfono se borra todo, lo apartado incluido', async () => {
+    state.answer = { status: 401, body: { error: 'device_revoked' } };
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+    await until(() => probe.api!.session?.linkedCode === null);
+    expect(probe.api!.message).toBe('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+    expect(probe.api!.parked).toEqual([]);
+    await settle();
+    await unmount();
+  });
+
+  it('D-054: si el dispositivo apartado de Ana fue revocado, se borra lo apartado, entra con un dispositivo nuevo y se le dice', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      if ((args[2] as { relinkDeviceId?: string }).relinkDeviceId) throw new state.DeviceRevokedError('device_revoked');
+      return { deviceId: 'dev-ana-nuevo', deviceCode: 'D9', uid: 'uid-ana', credential: 'credencial-ana-nueva', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 };
+    };
+    state.signIn = async (email) => token('uid-ana', email);
+    let entered = false;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    expect(entered).toBe(true);
+    expect(links.map((args) => (args[2] as { relinkDeviceId?: string }).relinkDeviceId ?? null)).toEqual([ANA_DEVICE, null]);
+    const { ASIDE_REVOKED } = await import('./useSession');
+    expect(probe.api!.message).toBe(ASIDE_REVOKED);
+    await until(() => probe.api!.session?.linkedCode === 'D9');
+    expect(probe.api!.parked).toEqual([]);
+    expect(probe.api!.recovered).toEqual([]);
+    expect(probe.api!.pending).toBe(0);
+    await settle();
+    await unmount();
+  });
+
+  it('Q1: con el correo guardado y otra cuenta detrás, no dice «Ese correo» sino que la cuenta ya no es la misma', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      throw new Error('sin red');
+    };
+    state.signIn = async (email) => token('uid-ana-recreada', email);
+    await act(async () => {
+      await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    expect(links).toEqual([]);
+    expect(probe.api!.message).toBe('Esa cuenta ya no es la que dejó esto aquí. No se cambió nada.');
+    await act(async () => {
+      await probe.api!.discardParked('uid-ana', 'clave-ficticia');
+    });
+    expect(probe.api!.message).toBe('Esa cuenta ya no es la que dejó esto aquí. No se borró nada.');
+    expect(probe.api!.parked).toHaveLength(1);
+    await settle();
+    await unmount();
+  });
+});
+
+/** Ana's work waits aside and Bety is inside with a change of her own, so «Dejar pendiente y entrar» keeps it aside too. */
+async function parkedWithBetysWork(store: import('../../../shared/src/protocol/store').RecordStore) {
+  const { SyncEngine } = await import('../../../shared/src/protocol/engine');
+  await parkedWithEmail(store);
+  const local = { push: async () => { throw new Error('sin red'); }, pull: async () => { throw new Error('sin red'); } };
+  const engine = new SyncEngine(store, local as never, { deviceId: BETY_DEVICE, deviceCode: 'E2' }, () => 'op-clienta-de-bety');
+  await engine.create('client', 'clienta-de-bety', { name: 'Clienta de Bety ficticia' });
+}
+
+/** Bety inside, Ana aside, and the same record lost to a restore in both lists: a write in the wrong list shows (m1). */
+async function bothLostTheSame(store: import('../../../shared/src/protocol/store').RecordStore) {
+  const { META } = await import('../../../shared/src/protocol/engine');
+  await parkedWithEmail(store);
+  await store.setMeta({ [META.recovered]: JSON.stringify([{ entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida de Bety' } }]) });
+}
+
+/** Ana's own device again, as the server answers a relink of a device that was never revoked. */
+const anaRelinked = { deviceId: ANA_DEVICE, deviceCode: 'D7', uid: 'uid-ana', credential: 'credencial-ana-2', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 };
+
+describe('#262 rerevisión 2 de 262b: el borrado diferido de lo perdido y el dispositivo apartado revocado', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('m1: «Borrar …» de lo perdido tocado con Bety dentro no borra nada de la lista de Ana si Ana entra antes de salir de la pantalla', async () => {
+    const { probe, act, until, settle, unmount } = await mount(bothLostTheSame);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1 && probe.api.recovered.length === 1);
+    // Bety taps «Borrar …»: the write waits until she leaves the screen, with the account of the tap.
+    const tapScope = probe.api!.session!.dataScope;
+    state.signIn = async (email) => token('uid-ana', email);
+    state.linkDevice = async () => anaRelinked;
+    await act(async () => {
+      await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    await until(() => probe.api!.session?.linkedCode === 'D7' && probe.api!.recovered.length === 1);
+    expect(probe.api!.session!.dataScope).not.toBe(tapScope);
+    // She leaves «Tu cuenta» with Ana inside: the deferred write must not land in Ana's list.
+    await act(async () => {
+      await probe.api!.dismissRecovered('client', 'clienta-perdida', tapScope).catch(() => false);
+    });
+    await settle();
+    expect(probe.api!.recovered).toHaveLength(1);
+    // The same tap in Ana's own account still erases it.
+    await act(async () => {
+      await probe.api!.dismissRecovered('client', 'clienta-perdida', probe.api!.session!.dataScope);
+    });
+    await until(() => probe.api!.recovered.length === 0);
+    await settle();
+    await unmount();
+  });
+
+  it('m2: si el segundo vínculo falla, no se borra lo apartado de Ana', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1);
+    const links: unknown[][] = [];
+    state.linkDevice = async (...args) => {
+      links.push(args);
+      if ((args[2] as { relinkDeviceId?: string }).relinkDeviceId) throw new state.DeviceRevokedError('device_revoked');
+      throw new Error('sin red');
+    };
+    state.signIn = async (email) => token('uid-ana', email);
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia');
+    });
+    expect(entered).toBe(false);
+    expect(links).toHaveLength(2);
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    await settle();
+    await unmount();
+  });
+
+  it('m2: si el cambio de cuenta falla tras el segundo vínculo, lo apartado de Ana sigue y «No se borró nada» es verdad', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithBetysWork);
+    await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1 && probe.api.pending === 1);
+    const store = state.store as import('../../../shared/src/protocol/store').RecordStore;
+    // The copy of Bety's change cannot be read back: the switch stops before anything is erased (COPY_FAILED).
+    const setAside = store.setAside.bind(store);
+    vi.spyOn(store, 'setAside').mockImplementation(async (value) => {
+      const aside = value ? JSON.parse(value) as { parked: { uid: string; ops: unknown[] }[]; switching: unknown } : null;
+      if (aside?.switching) for (const entry of aside.parked) if (entry.uid === 'uid-bety') entry.ops = [];
+      return setAside(aside ? JSON.stringify(aside) : null);
+    });
+    state.linkDevice = async (...args) => {
+      if ((args[2] as { relinkDeviceId?: string }).relinkDeviceId) throw new state.DeviceRevokedError('device_revoked');
+      return { deviceId: 'dev-ana-nuevo', deviceCode: 'D9', uid: 'uid-ana', credential: 'credencial-ana-nueva', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 };
+    };
+    state.signIn = async (email) => token('uid-ana', email);
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.signInParked('uid-ana', 'clave-ficticia', { keepUnsent: true });
+    });
+    expect(entered).toBe(false);
+    const { COPY_FAILED } = await import('./accountLink');
+    expect(probe.api!.message).toBe(COPY_FAILED);
+    await until(() => probe.api!.session?.linkedCode === 'E2');
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    expect(probe.api!.pending).toBe(1);
+    await settle();
+    await unmount();
+  });
+});

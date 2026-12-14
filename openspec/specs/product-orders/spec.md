@@ -8,7 +8,7 @@ Convertir una cotización aceptada o una venta en tienda en un pedido con folio 
 The product SHALL let the florist capture order details in a guided flow without re-capturing an accepted quote's recipe, frozen item price or client. It SHALL derive/copy the inherited lines, client, bouquet/model/size and internal image references from the accepted quote on the server, and reject any mismatching client-supplied snapshot. Delivery, schedule, recipient/card, shipping and payment are order-specific inputs. The final «Registrar venta pagada y entregada» SHALL create a durable idempotent local intent: quote acceptance for a counter sale, order, full initial payment, folio and outbox commit in one local transaction. The Worker SHALL apply conversion and its idempotency marker, quote/order records, `order_quote`, `folios` and folio high-water in one D1 `batch()` transaction; a failure SHALL roll back all writes and a retry with the same operation ID SHALL return the same canonical order. No partial prefix SHALL be presented as a completed sale. If remote sync is pending, the product SHALL show a durable pending/recovery state. A quote SHALL produce at most one order, including after soft deletion; the reservation SHALL remain. If two offline devices convert the same quote, the loser SHALL show «Ver pedido» with the winner's canonical folio, schedule, instructions and agenda link. Any losing-device payment SHALL remain in human review and SHALL NOT be automatically relinked. A counter sale SHALL create and accept a `mostrador` quote, even without a client, and complete the existing in-store pickup transitions before reporting the sale as registered.
 
 #### Scenario: Converting an accepted quote
-- **WHEN** the florist taps «Convertir en pedido» on an accepted quote, picks delivery date, shift, address and initial deposit, and saves
+- **WHEN** the florist taps «Apartar el pedido» on an accepted quote, picks delivery date, shift, address and initial deposit, and saves
 - **THEN** an order is created with `origin` `propio`, the quote's frozen lines and total plus shipping, and an assigned folio
 - **AND** the florist does not re-enter the recipe or the price.
 - **AND** the server derives or exactly matches the inherited snapshot against that quote.
@@ -19,6 +19,12 @@ The product SHALL let the florist capture order details in a guided flow without
 - **AND** the order records a single payment for the full total using the selected method and ends in `entregado`.
 - **AND** the detail opens with zero balance, and the sale is excluded from pending agenda results while remaining searchable.
 - **AND** quote acceptance, order, folio and outbox intent are one local transaction and one idempotent Worker conversion.
+
+#### Scenario: The account does not take an offline order
+- **WHEN** an offline order reaches the account after the partner rejected, cancelled or changed its quote, or the server refuses the order for another reason
+- **THEN** the phone keeps the complete order with its payment under «Pedidos por revisar», across restarts, says why, and offers «Recuperar en una cotización» or discarding it after a question
+- **AND** «Tu cuenta y este teléfono» names the bouquet and says whether a payment stays with it
+- **AND** its advance appears under «Pagos por revisar», naming that order, and recording it in another order keeps the capture; discarding the capture while the advance is unrecorded names its amount in the question.
 
 #### Scenario: Conversion batch fails and retries
 - **WHEN** one statement in the Worker conversion batch fails, or its response is lost and the same operation is retried
@@ -161,7 +167,7 @@ Failed or conflicted payment operations requiring review—including standalone 
 
 ### Requirement: Safe shareable order receipt
 
-The product SHALL provide «Comprobante del pedido» with an allowlisted public projection shared by message text, on-screen preview/card and generated PNG. It SHALL follow approved design B: brand header, gift illustration as the sole gold accent, editorial folio without redundant eyebrow label, bouquet title, status, optional reference photo, delivery summary, ink-on-paper total without cream-gold background, paid and balance lines, and a fixed bottom footer (`>= 48 px` target) holding the share action outside the scroll container without covering the balance on 360×800, 320×560, or enlarged text. It SHALL exclude internal costs, reference prices, recipe, rule override notes, internal notes, phone, recipient, full address, delivery references and personal card by default. The preview SHALL show exactly which photo and fields will leave the device. The optional reference photo toggle SHALL use an accessible checkbox unchecked by default, mounted only when sharing consent (`shareImage === true`) and a valid reference exist. If fetching or decoding the reference image resolves empty, rejects or fails, the screen SHALL reset cleanly to a usable photo-free receipt with a one-line explanation; rapid checkbox toggles SHALL discard stale image preparations, double taps SHALL share at most once, and capture failure SHALL keep «Compartir texto» enabled with the same allowlisted public text. Sharing SHALL use the device share sheet or web share/clipboard, without automated client messages, and allow re-sharing after state changes. Sentinel tests SHALL inspect all outputs, including generated PNG and preview. Local notifications SHALL show only generic counts and shifts. Their hidden local data SHALL contain only counts, shifts and opaque order IDs, and SHALL be removed on sign-out or permission revocation.
+The product SHALL provide «Comprobante del pedido» with an allowlisted public projection shared by message text, on-screen preview/card and generated PNG. It SHALL follow approved design B: brand header, gift illustration as the sole gold accent, editorial folio without redundant eyebrow label, bouquet title, status, optional reference photo, delivery summary, a shipping breakdown when the delivery has a cost, ink-on-paper total without cream-gold background, paid and balance lines, and a fixed bottom footer (`>= 48 px` target) holding the share action outside the scroll container without covering the balance on 360×800, 320×560, or enlarged text. It SHALL exclude internal costs, reference prices, recipe, rule override notes, internal notes, phone, recipient, full address, delivery references and personal card by default. The preview SHALL show exactly which photo and fields will leave the device. The optional reference photo toggle SHALL use an accessible checkbox unchecked by default, mounted only when sharing consent (`shareImage === true`) and a valid reference exist. If fetching or decoding the reference image resolves empty, rejects or fails, the screen SHALL reset cleanly to a usable photo-free receipt with a one-line explanation; rapid checkbox toggles SHALL discard stale image preparations, double taps SHALL share at most once, and capture failure SHALL keep «Compartir texto» enabled with the same allowlisted public text. Sharing SHALL use the device share sheet or web share/clipboard, without automated client messages, and allow re-sharing after state changes. Sentinel tests SHALL inspect all outputs, including generated PNG and preview. When the order is a delivery whose shipping cost is greater than zero and the stored bouquet amount plus the shipping cost equals the order total, the card, the PNG and the text SHALL read as a sum: «Ramo» with the bouquet amount, then «Envío» with the shipping cost, then «Total» with the order total, before the paid and balance lines. The shared text SHALL write them as «Ramo · $…» and «Envío · $…»; the card and the PNG SHALL put each label on the left, no stronger than the «Total» label, and its amount on the right, aligned with the total. A pickup, a delivery without cost, or stored figures that do not add up SHALL show the total alone, as before. The breakdown SHALL NOT change the order total, the paid and balance figures, or the deposit calculation. Local notifications SHALL show only generic counts and shifts. Their hidden local data SHALL contain only counts, shifts and opaque order IDs, and SHALL be removed on sign-out or permission revocation.
 
 #### Scenario: Re-sharing after a state change without leaking internal fields
 - **WHEN** an order with internal recipe lines, costs and rule override reasons transitions from `confirmado` to `listo` and the florist opens «Comprobante del pedido»
@@ -188,6 +194,12 @@ The product SHALL provide «Comprobante del pedido» with an allowlisted public 
 - **THEN** one share action carries the PNG and the public text together where supported
 - **AND** a browser with text-only sharing shares the text and downloads the PNG, with visible feedback
 - **AND** the native app removes temporary images after a grace period for the receiving app.
+
+#### Scenario: A delivery with a cost reads as a sum
+- **WHEN** a delivery order has a bouquet of $800.00, a shipping cost of $150.00, a total of $950.00 and a $400.00 deposit, and the florist opens «Comprobante del pedido»
+- **THEN** the shared text shows «Ramo · $800.00», then «Envío · $150.00», then «Total · $950.00», then «Pagado · $400.00» and «Saldo · $550.00»
+- **AND** the card and the PNG show «Ramo» with $800.00 and «Envío» with $150.00 as rows whose amounts line up with the $950.00 total below them
+- **AND** a pickup, even with a stored shipping cost, or a delivery without cost shows «Total» alone, with no «Ramo» or «Envío» amount line.
 
 ### Requirement: Agenda and confirmed supplies summary
 
@@ -244,12 +256,20 @@ The post-pilot configurable-rules feature SHALL require explicit scope approval.
 
 ### Requirement: Local reminders, daily summary and web alerts
 
-Pilot mobile local reminders SHALL be generic and scheduled after successful sync and foreground resume, capped below OS limits. Visible text SHALL use generic counts and shifts. Hidden local data SHALL contain only counts, shifts and opaque order IDs. Reprogramming SHALL dismiss obsolete presented reminders. The expanded daily summary and equivalent web alerts are post-pilot and require approved scope. If permission is denied, the app SHALL explain calmly and keep the agenda usable. Sign-out or permission revocation SHALL clear scheduled and presented reminders.
+Pilot mobile local reminders SHALL be generic and scheduled after successful sync and foreground resume, capped below OS limits. Because they cover today and tomorrow in the shop's time zone, a successful sync that brings nothing new SHALL still plan them again once the shop's day has changed since the last plan or the device clock reads earlier than the time of the last plan, and a failed plan SHALL be tried again on the next sync. Visible text SHALL use generic counts and shifts. Hidden local data SHALL contain only counts, shifts and opaque order IDs. Reprogramming SHALL dismiss obsolete presented reminders. The expanded daily summary and equivalent web alerts are post-pilot and require approved scope. If permission is denied, the app SHALL explain calmly and keep the agenda usable. Sign-out or permission revocation SHALL clear scheduled and presented reminders.
 
 #### Scenario: Recalculating generic reminders after sync
 - **WHEN** a mobile device finishes syncing new confirmed orders for today and tomorrow
 - **THEN** it reconciles scheduled and presented reminders with the current order IDs.
 - **AND** no client name, address or phone appears in any notification payload.
+
+#### Scenario: The shop's day changes with nothing new to sync
+- **WHEN** an order is due the day after tomorrow and, after the shop's midnight, a sync brings nothing new
+- **THEN** the device plans the reminders again and the order now due tomorrow gets its reminder.
+
+#### Scenario: The device clock goes back the same day
+- **WHEN** a reminder was left out because its time had passed and the device clock is then set back before that time on the same shop day
+- **THEN** the next sync that brings nothing new plans the reminders again and that reminder is scheduled.
 
 #### Scenario: Opening the order named in a reminder
 - **WHEN** the florist opens a reminder with exactly one order ID that still belongs to an active order
@@ -350,12 +370,12 @@ The app SHALL identify an order by its saved bouquet title, client, folio, deliv
 The app SHALL render quote conversion and counter sale on one screen each, with their primary outline action next to the data. Quote conversion SHALL show «Apartar el pedido» with the bouquet and assigned client below, a blank required date in the house format, and the deposit next to the total. The app SHALL preserve in-place editing of the applicable delivery, card and payment data, with at most one optional section open at a time. Options for modality, shift, zone, and payment method SHALL use ink-check rows. The counter-sale screen SHALL show the bouquet, total, full payment, payment method and «Ya entregado» before «Registrar venta pagada y entregada».
 
 #### Scenario: Reserve an accepted quote with an explicit date
-- **WHEN** the florist opens «Convertir en pedido» on an accepted quote
+- **WHEN** the florist opens «Apartar el pedido» on an accepted quote
 - **THEN** «Confirmar pedido» stays disabled until a valid date is entered in «Fecha de entrega»
 - **AND** a successful save opens the order detail with a success notice.
 
 #### Scenario: Convert an accepted quote or record a counter sale on one screen
-- **WHEN** the florist opens «Convertir en pedido» on an accepted quote or «Venta en tienda»
+- **WHEN** the florist opens «Apartar el pedido» on an accepted quote or «Venta en tienda»
 - **THEN** all applicable fields and the confirmation action («Confirmar pedido» or «Registrar venta pagada y entregada») appear on one screen without step navigation or «Continuar»
 - **AND** when the florist chooses «Recoger en tienda» or turns off card inclusion, the address, shift, zone, shipping cost and recipient phone are hidden for pickup, and the card message input is hidden when disabled.
 
@@ -379,4 +399,49 @@ The app SHALL render quote conversion and counter sale on one screen each, with 
 #### Scenario: Correct a completed counter sale
 - **WHEN** the florist corrects a delivered counter sale from its detail
 - **THEN** the detail requires a reason to return to an earlier state and offers payment reversal through payment history with confirmation.
+
+### Requirement: Shipment contact and cost in the order detail
+
+For a shipment, the order detail SHALL show, inside «Datos del envío», the recipient's phone saved with the order and the shipping cost. The label SHALL go on its own line and the number on the next one, so that with text at 200 % the number keeps the whole width and does not split between lines. A complete phone, by the rules of the client file, SHALL offer «Llamar», which opens the phone dialer, and «Escribir», which opens WhatsApp, each named for the recipient to assistive technology. An incomplete phone SHALL be shown as written, without actions. A missing value SHALL leave no label. A pickup or an anonymized order SHALL NOT show a stored recipient phone.
+
+#### Scenario: Call the recipient of a shipment
+- **WHEN** a shipment has the recipient phone «(55) 5000 0001» and charges shipping
+- **THEN** «Datos del envío» shows «Teléfono de quien recibe», the number «55 5000 0001» on its own line, «Llamar» and «Escribir», and «Costo de envío · $…»
+- **AND** «Llamar» opens the dialer and «Escribir» opens WhatsApp with +525550000001.
+
+#### Scenario: An incomplete phone
+- **WHEN** the recipient phone has fewer digits than a complete phone
+- **THEN** the detail shows the text as written and offers neither «Llamar» nor «Escribir».
+
+#### Scenario: Missing data
+- **WHEN** a shipment has no recipient phone, or charges no shipping
+- **THEN** the detail shows no label for the missing value.
+
+#### Scenario: Pickup or anonymized order
+- **WHEN** the order is a pickup, or it was anonymized by the retention
+- **THEN** no stored recipient phone is shown, and an anonymized shipment still shows its shipping cost.
+
+### Requirement: Rejected payments wait for review with their details
+
+A payment the server rejects as invalid SHALL wait in «Pagos por revisar» with its amount, date and payment method, and its notice SHALL name them. A payment rejected for a future date SHALL be recorded again with the day it was received. Before a rejected payment or order is captured again, the app SHALL warn, without blocking, when the account already has one with the same amount, day and method, or the same description, delivery day and total.
+
+#### Scenario: An invalid payment is rejected
+
+- **WHEN** the server rejects a payment as invalid
+- **THEN** «Pagos por revisar» shows it with amount, date and method, for example «Pago de $350.00, del 8 de diciembre, en efectivo.».
+
+#### Scenario: A payment with a future date
+
+- **WHEN** the florist corrects a payment rejected for its future date
+- **THEN** the review asks for the day it was received and records the payment with that day.
+
+#### Scenario: A similar payment already exists
+
+- **WHEN** the account has a payment with the same amount, day and method
+- **THEN** the review shows «Ya hay un pago igual en …» and still allows recording it.
+
+#### Scenario: A rejected reversal
+
+- **WHEN** the server rejects a payment reversal
+- **THEN** the notice says the reversal was not applied and only claims that the original payment still counts when the account has it.
 

@@ -926,22 +926,28 @@
     return MODELO_MOVIL && url ? url.replace(/(^|\/)3d-web-v2\/(?!movil\/)/, "$13d-web-v2/movil/") : url;
   }
 
+  // El modelo 3D de un ramo sale de modelos3d.json, que llega aparte: el catálogo se pinta sin esperarlo (#269).
+  function modeloDeRamo(modelosMap, id) {
+    const rawEntry = modelosMap ? modelosMap[id] : null;
+    let rawModel = "";
+    let encuadre = null;
+    if (typeof rawEntry === "string") {
+      rawModel = rawEntry.trim();
+    } else if (rawEntry && typeof rawEntry === "object") {
+      rawModel = typeof rawEntry.glb === "string" ? rawEntry.glb.trim() : "";
+      if (rawEntry.encuadre && typeof rawEntry.encuadre === "object") {
+        encuadre = rawEntry.encuadre;
+      }
+    }
+    return { modelo3d: modeloParaPantalla(rawModel), encuadre };
+  }
+
   function enrichRamos(rawList, modelosMap) {
     return rawList.map((item) => {
       const polish = POLISHED_COPY[item.id] || {};
       const estiloKey = classifyStyle(item.tecnica);
       const fotoUniforme = item.fotoNormalizada || item.foto || "";
-      const rawEntry = modelosMap ? modelosMap[item.id] : null;
-      let rawModel = "";
-      let encuadre = null;
-      if (typeof rawEntry === "string") {
-        rawModel = rawEntry.trim();
-      } else if (rawEntry && typeof rawEntry === "object") {
-        rawModel = typeof rawEntry.glb === "string" ? rawEntry.glb.trim() : "";
-        if (rawEntry.encuadre && typeof rawEntry.encuadre === "object") {
-          encuadre = rawEntry.encuadre;
-        }
-      }
+      const { modelo3d, encuadre } = modeloDeRamo(modelosMap, item.id);
       return {
         id: item.id,
         nombre: item.nombre,
@@ -951,7 +957,7 @@
         estiloLabel: polish.estilo || item.tecnica || "Ramo",
         descripcion: polish.descripcion || item.descripcion || "",
         tieneJumbo: Boolean(item.tieneJumbo),
-        modelo3d: modeloParaPantalla(rawModel),
+        modelo3d,
         encuadre,
         vitrina: item.vitrina === true, // RT-C07 (10 dic): la vitrina abre en este ramo aunque no sea el primero.
         mood: polish.mood || "cream"
@@ -959,14 +965,32 @@
     });
   }
 
+  // Las tarjetas guardan el mismo objeto de cada ramo, así que basta completarlo cuando llega modelos3d.json.
+  function aplicarModelos(lista, modelosMap) {
+    for (const ramo of lista) Object.assign(ramo, modeloDeRamo(modelosMap, ramo.id));
+  }
+
   const catalogById = new Map();
   const showcaseById = new Map();
 
+  // Tope de cada espera (#269): si un archivo no responde, el catálogo sigue con lo que hay en vez de cargar sin fin.
+  const CATALOGO_ESPERA_MS = 8000;
+
+  async function fetchConTope(url, ms) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), ms) : 0;
+    try {
+      const response = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!response.ok) return null;
+      return await response.json();
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
   async function loadModelos3dMap() {
     try {
-      const response = await fetch("modelos3d.json?v=20261210rt");
-      if (!response.ok) return {};
-      const data = await response.json();
+      const data = await fetchConTope("modelos3d.json?v=20261210rt", CATALOGO_ESPERA_MS);
       return data && typeof data === "object" && !Array.isArray(data) ? data : {};
     } catch (_err) {
       return {};
@@ -975,9 +999,7 @@
 
   async function loadRawRamos() {
     try {
-      const response = await fetch("ramos.json?v=20261210k38");
-      if (!response.ok) return FALLBACK_RAMOS;
-      const data = await response.json();
+      const data = await fetchConTope("ramos.json?v=20261211l02", CATALOGO_ESPERA_MS);
       // Un ramo con "habilitado": false no sale en el catálogo ni en «Gíralo en 3D» (Ignacio, 10 dic).
       const visibles = data && Array.isArray(data.ramos) ? data.ramos.filter((r) => r && r.habilitado !== false) : [];
       return visibles.length > 0 ? visibles : FALLBACK_RAMOS;
@@ -987,8 +1009,7 @@
   }
 
   async function loadCatalog() {
-    const [modelosMap, rawRamos] = await Promise.all([loadModelos3dMap(), loadRawRamos()]);
-    modelos3dMap = modelosMap;
+    const rawRamos = await loadRawRamos();
     const enriched = enrichRamos(rawRamos, modelos3dMap);
     catalogById.clear();
     for (const ramo of enriched) catalogById.set(ramo.id, ramo);
@@ -1126,6 +1147,7 @@
         span.textContent = `(${counts[key]})`;
       }
     });
+    document.querySelectorAll("[data-total-ramos]").forEach((el) => { el.textContent = String(catalog.length); });
   }
 
   let imageObserver = null;
@@ -1277,6 +1299,7 @@
     });
 
     gridEl.replaceChildren(fragment);
+    gridEl.setAttribute("aria-busy", "false");
     document.querySelectorAll("#home-nosotras img[data-src]").forEach(observeLazyImage);
     if (statusEl) statusEl.textContent = `Mostrando ${catalog.length} ramos.`;
     setupRevealObserver(created);
@@ -3187,14 +3210,27 @@
     setupScrollMotion();
     setupRevealObserver(Array.from(document.querySelectorAll(".steps-list .step-card, .zones-panel")));
 
+    // Los dos archivos se piden juntos, pero los ramos se pintan en cuanto llega ramos.json (#269).
+    const modelosPromise = loadModelos3dMap();
     catalog = await loadCatalog();
     updateFilterCounts();
     buildInitialCatalog();
+    modelos3dMap = await modelosPromise;
+    aplicarModelos(catalog, modelos3dMap);
+    refrescarDialogo3D();
     initShowcase3D();
+  }
+
+  // Si alguien abrió un ramo antes de que llegara modelos3d.json, su botón de 3D aparece al llegar (#269).
+  function refrescarDialogo3D() {
+    if (!currentRamo || !dialogEl.open) return;
+    dialog3dToggle.hidden = !currentRamo.modelo3d;
+    if (currentRamo.modelo3d) prefetchRamoModel(currentRamo);
   }
 
   window.MacaApp = {
     WHATSAPP_NUMBER,
+    totalRamos: () => catalog.length,
     playSound,
     scrollSoundsEnabled: () => soundEnabled,
     playScrollCue,

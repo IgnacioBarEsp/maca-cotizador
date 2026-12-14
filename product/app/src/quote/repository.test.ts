@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import { activeQuotePromo, isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
+import { ACCEPTED_VERSION, activeQuotePromo, isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { resolveFactors } from '../../../shared/src/domain/workshop-pricing';
 import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
@@ -493,6 +493,93 @@ describe('cotizaciones y clientes de la app', () => {
     expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === sent.id)).toEqual(sent);
     expect(await deps.store.getRecord('quote', sent.id)).toEqual(snapshot);
     expect((await deps.store.listPending()).filter(({ op }) => op.entity === 'setting')).toHaveLength(0);
+  });
+
+  it('«No la mandé» deja un borrador común: sin envío ni vigencia, editable y con los precios de hoy a la vista (P-06)', async () => {
+    const { deps, draft, materialId, catalog } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent).toMatchObject({ sentAt: deps.now(), shareDepositPercent: expect.any(Number) });
+    const unsent = await transitionQuote(deps, saved.id, 'borrador', { expected: sent });
+    expect(unsent).toEqual(saved);
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)).toEqual(saved);
+
+    const material = catalog.materials.find(({ id }) => id === materialId)!;
+    await saveMaterial(deps, materialId, { ...materialInputOf(material), packagePriceCents: 12000 });
+    expect(draftStaleLines(unsent, (await loadCatalog(deps.store)).materials)).toEqual([0]);
+    await expect(saveDraft(deps, editDraft(draftFromRecord(unsent), { title: 'Ramo corregido' }))).resolves.toMatchObject({ title: 'Ramo corregido', status: 'borrador' });
+
+    const again = await transitionQuote(deps, saved.id, 'enviada');
+    const accepted = await transitionQuote(deps, saved.id, 'aceptada', { expected: again });
+    await expect(transitionQuote(deps, saved.id, 'borrador', { expected: accepted })).rejects.toThrow('ya no se puede cambiar de estado');
+  });
+
+  it('la aceptación repite lo que escribió el envío y la versión que contestó la clienta (P-06, #262 n1)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    const answered = (await deps.store.getRecord('quote', saved.id))!.fields;
+    await transitionQuote(deps, saved.id, 'aceptada', { expected: sent });
+    // Receta, precios, clienta y textos: si la otra cuenta la mandó otra vez con otro precio, el servidor lo nota.
+    const version = Object.fromEntries(ACCEPTED_VERSION.filter((key) => answered[key] !== undefined).map((key) => [key, answered[key]]));
+    expect(version).toMatchObject({ lines: answered.lines, finalPriceCents: answered.finalPriceCents, clientId: answered.clientId, title: 'Ramo de prueba' });
+    expect((await deps.store.listPending()).at(-1)?.op.fields).toEqual({
+      ...version,
+      status: 'aceptada', acceptedAt: deps.now(), sentAt: sent.sentAt, validUntil: sent.validUntil,
+      shareDescription: sent.shareDescription, shareDepositPercent: sent.shareDepositPercent, sharePhotoKey: sent.sharePhotoKey,
+    });
+  });
+
+  it('un «No la mandé» por error se corrige sin reescribir la fecha, la vigencia, el anticipo ni la foto (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const first = await transitionQuote(deps, saved.id, 'enviada', { at: '2026-12-01T18:00:00.000Z' });
+    await deps.store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, revision: 2, lastOpId: null, updatedBy: null, seq: 2, deleted: false,
+      fields: { ...SEED_SETTINGS, quoteValidDays: 9, depositPercent: 80 },
+    }], {});
+    const later = { ...deps, now: () => '2026-12-06T18:00:00.000Z' };
+    const unsent = await transitionQuote(later, saved.id, 'borrador', { expected: first });
+    expect(await transitionQuote(later, saved.id, 'enviada', { expected: unsent, restore: first })).toEqual(first);
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)).toEqual(first);
+
+    // What changed in between is not what the client has, so nothing is restored.
+    const again = await transitionQuote(later, saved.id, 'borrador', { expected: first });
+    const edited = await saveDraft(later, editDraft(draftFromRecord(again), { title: 'Ramo corregido' }));
+    await expect(transitionQuote(later, saved.id, 'enviada', { expected: edited, restore: first })).rejects.toThrow('Esta cotización cambió');
+  });
+
+  it('si la socia cambió el borrador mientras salía el mensaje, el aviso lo dice (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    await saveDraft(deps, editDraft(draftFromRecord(saved), { title: 'Ramo corregido' }));
+    await expect(transitionQuote(deps, saved.id, 'enviada', { expected: saved })).rejects.toThrow('cambió mientras la enviabas');
+  });
+
+  it('vencida, «No la mandé», corregida y enviada otra vez: la fecha, la vigencia y el orden son los del envío nuevo (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const first = await transitionQuote(deps, saved.id, 'enviada', { at: '2026-12-01T18:00:00.000Z' });
+    expect(first).toMatchObject({ sentAt: '2026-12-01T18:00:00.000Z', validUntil: '2026-12-04' });
+    expect(isExpired(first, new Date('2026-12-06T18:00:00.000Z'))).toBe(true);
+
+    const later = { ...deps, now: () => '2026-12-06T18:00:00.000Z' };
+    const unsent = await transitionQuote(later, saved.id, 'borrador', { expected: first });
+    const edited = await saveDraft(later, editDraft(draftFromRecord(unsent), { title: 'Ramo corregido', finalPriceCents: 30000 }));
+    expect(edited).toMatchObject({ status: 'borrador', sentAt: null, validUntil: null });
+    const again = await transitionQuote(later, saved.id, 'enviada');
+    expect(again).toMatchObject({ title: 'Ramo corregido', finalPriceCents: 30000, sentAt: '2026-12-06T18:00:00.000Z', validUntil: '2026-12-09' });
+    expect(isExpired(again, new Date('2026-12-06T18:00:00.000Z'))).toBe(false);
+    expect((await loadQuotes(deps.store)).quotes.filter(({ id }) => id === saved.id)).toEqual([again]);
+  });
+
+  it('la fecha es la del toque en «Enviar», aunque la hoja regrese después de medianoche (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    // 23:59 on 10 December in the shop; the sheet returns at 00:03.
+    const back = { ...deps, now: () => '2026-12-11T06:03:00.000Z' };
+    expect(await transitionQuote(back, saved.id, 'enviada', { at: '2026-12-11T05:59:00.000Z' }))
+      .toMatchObject({ sentAt: '2026-12-11T05:59:00.000Z', validUntil: '2026-12-13' });
   });
 
   it('descarta un borrador sin borrarlo y lo saca de la lista de borradores', async () => {

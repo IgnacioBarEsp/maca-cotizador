@@ -3,6 +3,7 @@ import { PanResponder, Platform, StyleSheet, Text, View, type ViewStyle } from '
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
 import { Tap } from './kit';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 import { color, TARGET, type } from './theme';
 
 const MIN = 100;
@@ -117,7 +118,7 @@ export function PriceRuler({ priceId, name, value, reduced, vibration, onTouch, 
             pointerEvents="none" style={[styles.track, track]}>
             {marks.map((mark) => <View key={mark} style={[styles.markSlot, { left: mark * SPACING }]}>
               <View style={[styles.mark, mark % 5 === 0 && styles.major]} />
-              {mark % 10 === 0 && <Text style={styles.markLabel}>{((MIN + mark * STEP) / 100).toFixed(1)}</Text>}
+              {mark % 10 === 0 && <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.markLabel}>{((MIN + mark * STEP) / 100).toFixed(1)}</Text>}
             </View>)}
           </Animated.View>
           <View pointerEvents="none" style={styles.needle} />
@@ -137,7 +138,8 @@ const styles = StyleSheet.create({
   markSlot: { position: 'absolute', bottom: 0, width: 36, marginLeft: -18, height: TARGET, alignItems: 'center' },
   mark: { position: 'absolute', bottom: 21, width: 1, height: 8, backgroundColor: color.lineStrong },
   major: { height: 14, backgroundColor: color.priceEditable },
-  markLabel: { ...type.small, fontSize: 11, position: 'absolute', bottom: 1 },
+  // The ruler keeps its height, so its figures grow a little and never over the marks; the row says the value.
+  markLabel: { ...type.small, fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.small.lineHeight, ONE_LINE_MAX_SCALE), position: 'absolute', bottom: 1 },
   needle: { position: 'absolute', left: '50%', marginLeft: -1, bottom: 20, width: 2, height: 28, backgroundColor: color.ink },
   remove: { minHeight: TARGET, minWidth: TARGET, alignSelf: 'flex-end', alignItems: 'center', justifyContent: 'center' },
   removeLabel: { ...type.strong, textDecorationLine: 'underline', textDecorationColor: color.priceEditable },

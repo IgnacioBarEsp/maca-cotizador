@@ -2,30 +2,73 @@
 import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { erasingNotices, LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Fields } from '../../../shared/src/protocol/types';
+import type { RecordStore } from '../../../shared/src/protocol/store';
 import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
 import { selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
-import { DEFAULT_SPECIAL_DATES, DEFAULT_SPECIAL_DATES_STATE, type SpecialDatesState } from '../../src/specialDates/dates';
+import { createSpecialDatesStore, saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
+import { planSpecialDateReminders } from '../../src/specialDates/notifications';
+import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
+import { createLastPullStore } from '../../src/shell/syncRefresh';
+import { maskEmail, switchWarning } from '../../src/shell/accountLink';
+import type { RecoveredEntry } from '../../src/sync/recovered';
+
+// «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
+// account kept aside (?apartado=sin-correo as a phone linked before #262 keeps it: with no e-mail), and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
+// link() does; ?cambio=lento answers after LINK_DELAY, to leave the screen before it ends. Fictitious data only (D-031).
+const screenFlags = new URL(location.href).searchParams;
+const RECOVERED: RecoveredEntry[] = [
+  { entity: 'order', id: 'pedido-ficticio', label: 'Pedido D1-0007' },
+  { entity: 'payment', id: 'pago-ficticio', label: 'Pago de $350.00' },
+];
+type Parked = { uid: string; account: string | null; needsEmail: boolean; parkedAt: string; unsent: string; onlyLost: boolean };
+// ?apartado=perdido: a row with only what a restore took from that account, nothing to send (rerevisión 2 de 262b, m4).
+const PARKED: Parked[] = screenFlags.get('apartado') === 'sin-correo' ? [{
+  uid: 'cuenta-ficticia-b', account: null, needsEmail: true, parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago', onlyLost: false,
+}] : screenFlags.get('apartado') === 'perdido' ? [{
+  uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false,
+  parkedAt: '2026-12-08T18:00:00Z', unsent: '3 cosas perdidas al restaurar', onlyLost: true,
+}] : [{
+  uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false,
+  parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago', onlyLost: false,
+}];
+const SWITCH_PROMPT = { account: maskEmail('ana.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false, unsent: '2 pedidos y 1 pago' };
+const LINK_DELAY = 1500;
+// The password the fixture takes as another account's, to walk «Esa contraseña es de otra cuenta».
+const OTHER_PASSWORD = 'otra-cuenta';
 
 const transport = new UnlinkedTransport();
-const store = new MemoryRecordStore();
+// With ?guardado the records live in the browser's own store, the one of the web app, so a reload is a closed app.
+const keepsRecords = new URL(location.href).searchParams.has('guardado');
+const opened = keepsRecords ? IndexedDbRecordStore.open('maca-fixture') : null;
+const store = (opened ? new Proxy({}, { get: (_, name: keyof RecordStore) =>
+  async (...args: never[]) => ((await opened)[name] as (...values: never[]) => unknown)(...args) }) : new MemoryRecordStore()) as RecordStore;
 const newId = () => crypto.randomUUID();
 const deps: CatalogDeps = {
   store, newId, now: () => '2026-11-30T00:00:00Z', author: 'florista-ficticia',
   engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
 };
+// The app's own store of special dates. With ?fechas-guardadas it lives in localStorage, so it survives a reload.
+const memoryDates = new Map<string, string>();
+const keepsDates = new URL(location.href).searchParams.has('fechas-guardadas');
+const dateStore = createSpecialDatesStore({
+  read: async (key) => keepsDates ? localStorage.getItem(key) : memoryDates.get(key) ?? null,
+  write: async (key, json) => { if (keepsDates) localStorage.setItem(key, json); else memoryDates.set(key, json); },
+});
+let scope = 'taller-ficticio-A';
 const browser = globalThis as typeof globalThis & Record<string, unknown>;
 const backListeners: Array<Parameters<typeof BackHandler.addEventListener>[1]> = [];
 BackHandler.addEventListener = (_event, listener) => {
@@ -39,6 +82,9 @@ browser.backFixture = () => [...backListeners].reverse().some((listener) => list
 
 async function seed() {
   const flags = new URL(location.href).searchParams;
+  if (keepsRecords && (await store.listRecords()).length) {
+    return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: { ...readOrders([]), orders: [] as OrderRecord[] } };
+  }
   const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
   if (flags.has('long')) {
     const count = Number(flags.get('long'));
@@ -48,6 +94,12 @@ async function seed() {
       ...base, isBase: false, id: 'long-' + index, label: 'Precio ficticio ' + (index + 2),
       multiplier: (2.45 - index * 0.12).toFixed(2),
     }))]);
+  }
+  // A saved list can hold the full price in any place; the screen shows it first.
+  if (flags.has('completo-al-final')) {
+    const { prices } = readWorkshopPricing(fields);
+    fields.pricingMode = 'independent';
+    fields.factors = JSON.stringify([...prices.filter(({ isBase }) => !isBase), ...prices.filter(({ isBase }) => isBase)]);
   }
   if (flags.has('full')) {
     const starter = JSON.parse(String(fields.factors));
@@ -67,7 +119,7 @@ async function seed() {
     entity: 'setting', id: SETTING_ID, revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false, fields,
   }], {});
   const { id } = await saveMaterial(deps, null, {
-    name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 3,
+    name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: flags.has('caro') ? 712_345 : 30000, unitsPerPackage: 3,
     seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
   });
   const photoKey = flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
@@ -103,7 +155,41 @@ async function seed() {
   return { catalog, quoteData: await loadQuotes(store), orderData };
 }
 
+let lunaId = '';
+/** «Ramo Luna» never reached the account; «Ramo Sol» did, and only its last change was refused; a client was edited twice.
+ * With ?avisos=doble, «Ramo Luna» was saved again before the first answer, so the account refused it twice. */
+async function seedNotices() {
+  const flags = new URL(location.href).searchParams;
+  if (!flags.has('avisos')) return null;
+  if (keepsRecords && (await store.listFailed()).length) return { ...await readNotices(), catalog: await loadCatalog(store) };
+  await store.applyPushResults({ records: [], conflicts: [], failed: [], removeOpIds: (await store.listPending()).map(({ op }) => op.opId) });
+  const material = (await loadCatalog(store)).materials[0]!;
+  const recipe = [{ materialId: material.id, measure: 'unidad' as const, qty: '2', alternatives: [] }];
+  for (const name of ['Ramo Luna', 'Ramo Sol']) await saveModel(deps, null, { name, description: '', variants: [], active: true, recipe });
+  const [luna, sol] = await store.listPending();
+  lunaId = luna!.op.entityId;
+  if (flags.get('avisos') === 'doble') await deps.engine.update('model', lunaId, { description: 'Más rosas' });
+  const again = (await store.listPending()).slice(2);
+  const records = await store.listRecords();
+  const remote = (id: string) => ({ ...records.find((entry) => entry.id === id)!, revision: 2, seq: 9, updatedBy: null, lastOpId: null });
+  const client = records.find(({ entity }) => entity === 'client')!;
+  await store.applyPushResults({
+    records: [remote(sol!.op.entityId)], removeOpIds: [],
+    failed: [{ ...luna!, reason: 'bad_fields:name:texto', record: null }, ...again.map((entry) => ({ ...entry, reason: 'unknown_record', record: null })),
+      { ...sol!, reason: 'bad_fields:name:texto', record: remote(sol!.op.entityId) }],
+    conflicts: [{ opId: 'op-clienta', current: remote(client.id), op: { ...luna!.op, opId: 'op-clienta', entity: 'client', entityId: client.id, kind: 'update', fields: { notes: 'Nota ficticia' } } }],
+  });
+  return { ...await readNotices(), catalog: await loadCatalog(store) };
+}
+
+async function readNotices() {
+  const [records, pending, failed, conflicts] = await Promise.all([store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts()]);
+  return { failed, conflicts, erasingFailed: erasingNotices({ records, pending, failed, conflicts }) };
+}
+
 let initial: ReturnType<typeof seed> | null = null;
+let seededNotices: ReturnType<typeof seedNotices> | null = null;
+const lastPull = createLastPullStore();
 const session = { store, images: transport, linkedCode: null };
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
@@ -113,11 +199,42 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
-  const [specialDates, setSpecialDates] = useState<SpecialDatesState>(() => new URL(location.href).searchParams.has('sin-fechas')
-    ? { ...DEFAULT_SPECIAL_DATES_STATE, dates: [] } : DEFAULT_SPECIAL_DATES_STATE);
-  useEffect(() => { void (initial ??= seed()).then(setData); }, []);
+  const [recovered, setRecovered] = useState<RecoveredEntry[]>(screenFlags.has('recuperado') ? RECOVERED : []);
+  const [parked, setParked] = useState<Parked[]>(screenFlags.has('apartado') ? PARKED : []);
+  const [switchPrompt, setSwitchPrompt] = useState<typeof SWITCH_PROMPT | null>(null);
+  // What the screen asked of the session, so the walkthrough checks the keep went with the e-mail she typed.
+  const [links, setLinks] = useState<{ email: string; keepUnsent: boolean }[]>([]);
+  browser.accountFixture = () => ({
+    recovered: recovered.map(({ label }) => label), parked: parked.map(({ uid }) => uid), switchPrompt: switchPrompt !== null, links,
+  });
+  const specialDates = useSyncExternalStore(dateStore.subscribe, dateStore.getSnapshot);
+  useEffect(() => { void dateStore.load(); }, []);
+  // With ?avisos, the rejected changes and the conflict of the store; without it, the lists the other walkthroughs fill.
+  const [notices, setNotices] = useState<Awaited<ReturnType<typeof seedNotices>>>(null);
+  useEffect(() => { void (initial ??= seed()).then(async (seeded) => { setNotices(await (seededNotices ??= seedNotices())); setData(seeded); }); }, []);
   browser.lockFixture = () => setPhase('bloqueada');
-  browser.changeScopeFixture = () => setDataScope('taller-ficticio-B');
+  browser.changeScopeFixture = () => { scope = 'taller-ficticio-B'; setDataScope(scope); };
+  browser.remindersFixture = () => dateStore.getSnapshot().enabled
+    ? planSpecialDateReminders(dateStore.getSnapshot().dates, new Date()).map(({ content }) => content.data.name) : [];
+  browser.noticesFixture = async () => ({
+    failed: (await store.listFailed()).map(({ op }) => String(op.fields.name)), conflicts: (await store.listConflicts()).length,
+    models: (await loadCatalog(store)).models.map(({ name }) => name),
+  });
+  // The other ways a notice changes while «Deshacer» is open: the bouquet is saved again, and the account refuses that too.
+  browser.saveAgainFixture = async (refused: boolean) => {
+    const op = await deps.engine.update('model', lunaId, { description: 'Otra vez' });
+    if (refused) {
+      const entry = (await store.listPending()).find((item) => item.op.opId === op.opId)!;
+      await store.applyPushResults({ records: [], removeOpIds: [], conflicts: [], failed: [{ ...entry, reason: 'unknown_record', record: null }] });
+    }
+    setNotices({ ...await readNotices(), catalog: await loadCatalog(store) });
+  };
+  const removeNotice = async (from: string | undefined, write: () => Promise<void>) => {
+    if (from !== undefined && from !== scope) throw new LocalWriteScopeError();
+    await write();
+    setNotices({ ...await readNotices(), catalog: await loadCatalog(store) });
+    return true;
+  };
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
   browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
   browser.priceFromOtherPhone = async (base = false) => {
@@ -141,25 +258,65 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   if (!fonts || !data) return null;
   const api = {
+    busy: false, report: null, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
-    specialDates, specialDateReminderStatus: 'ready',
-    toggleSpecialDates: async (enabled: boolean) => setSpecialDates((current) => ({ ...current, enabled })),
-    saveSpecialDate: async ({ id, ...input }: { id?: string; name: string; day: number; month: number }) => {
-      const key = id ?? newId();
-      setSpecialDates((current) => ({
-        ...current,
-        dates: id
-          ? current.dates.map((date) => date.id === id ? { ...date, ...input } : date)
-          : [...current.dates, { ...input, id: key, custom: true }],
-      }));
+    specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
+    toggleSpecialDates: (enabled: boolean) => dateStore.save((current) => ({ ...current, enabled })),
+    saveSpecialDate: (date: SpecialDate) => dateStore.save((current) => withSpecialDate(current, date)),
+    turnSpecialDate: (id: string, on: boolean) => dateStore.save((current) => withDateOff(current, id, !on)),
+    removeSpecialDate: (id: string) => dateStore.save((current) => withoutSpecialDate(current, id)),
+    // True only when the date is in the list once saved, as in the app (r3).
+    bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),
+    erasingFailed: new Map(),
+    lastPull,
+    // Every session field «Tu cuenta y este teléfono» reads (DeviceScreen), so its walkthrough draws what the app draws.
+    sync: async () => true,
+    link: async (email: string, password: string, { keepUnsent = false }: { keepUnsent?: boolean } = {}) => {
+      setLinks((current) => [...current, { email, keepUnsent }]);
+      if (!screenFlags.has('cambio') || !email || !password) {
+        setMessage('En esta prueba no se entra a ninguna cuenta.');
+        return false;
+      }
+      if (screenFlags.get('cambio') === 'lento') await new Promise((resolve) => setTimeout(resolve, LINK_DELAY));
+      // As the app: another account with this phone's unsent work opens the decision and refuses until she answers it.
+      if (!keepUnsent) {
+        setSwitchPrompt(SWITCH_PROMPT);
+        setMessage(switchWarning(3));
+        return false;
+      }
+      setSwitchPrompt(null);
+      setMessage('');
+      return true;
     },
-    removeSpecialDate: async (id: string) => setSpecialDates((current) => ({
-      ...current, dates: current.dates.filter((date) => date.id !== id),
-    })),
-    restoreSpecialDates: async () => setSpecialDates((current) => ({
-      ...current, dates: [...DEFAULT_SPECIAL_DATES, ...current.dates.filter((date) => date.custom)],
-    })),
+    recovered,
+    dismissRecovered: async (entity: string, id: string) => {
+      setRecovered((current) => current.filter((entry) => entry.entity !== entity || entry.id !== id));
+      return true;
+    },
+    switchPrompt,
+    clearSwitchPrompt: () => setSwitchPrompt(null),
+    returnToPrevious: async (password: string) => {
+      if (!password) return false;
+      setSwitchPrompt(null);
+      return true;
+    },
+    parked,
+    signInParked: async (uid: string, password: string, { email = '' }: { keepUnsent?: boolean; email?: string } = {}) => {
+      if (!password || (parked.find((entry) => entry.uid === uid)?.needsEmail && !email.trim())) return false;
+      setParked((current) => current.filter((entry) => entry.uid !== uid));
+      return true;
+    },
+    discardParked: async (uid: string, password: string, email = '') => {
+      const needsEmail = parked.find((entry) => entry.uid === uid)?.needsEmail ?? false;
+      if (needsEmail && !email.trim()) return false;
+      if (password === OTHER_PASSWORD) {
+        setMessage(needsEmail ? 'Ese correo es de otra cuenta. No se borró nada.' : 'Esa contraseña es de otra cuenta. No se borró nada.');
+        return false;
+      }
+      setParked((current) => current.filter((entry) => entry.uid !== uid));
+      return true;
+    },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
@@ -175,6 +332,12 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         return null;
       }
     },
+    ...(notices && {
+      ...notices,
+      discardFailed: (opId: string | readonly string[], { dataScope: from, erases }: { dataScope?: string; erases?: boolean } = {}) =>
+        removeNotice(from, () => deps.engine.discardFailed(opId, erases)),
+      dismissConflict: (opId: string, from?: string) => removeNotice(from, () => store.clearConflict(opId)),
+    }),
   } as unknown as SessionApi;
   return <SafeAreaProvider><View style={{ flex: 1, backgroundColor: color.cream }}><Gate api={api} /></View></SafeAreaProvider>;
 }

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "correct-thesis-final-cut",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación (#258): correcciones de la tesis y ajustes de su exportador. Las dos revisiones (E-061) quedan con 0 Majors abiertos. Las 19 marcas «[pendiente…]» esperan la medición con MACA (#66), a Ignacio y a MACA: son un no objetivo explícito, no deuda técnica."
+}

@@ -4,17 +4,17 @@
 
 ## 4.1 Introducción
 
-En este capítulo se describe la metodología seguida para especificar, diseñar, construir y validar el proyecto «Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos», título registrado de la residencia. Se conserva la denominación institucional «sistema web», aunque la solución tenga alcance multiplataforma (D-001; Barboza Espinoza, 2026e, 2026w). La residencia profesional se desarrolla del 14 de julio al 18 de diciembre de 2026, con 500 horas oficiales estimadas (Barboza Espinoza, 2026n). En correspondencia con el rubro 11 del Anexo XXVIII, se exponen el enfoque de ingeniería, el diseño centrado en el usuario (capítulo III), aplicado aquí a las usuarias de MACA, el procedimiento operativo, las herramientas de control, el cronograma y la estrategia de validación.
+En este capítulo se describe la metodología seguida para especificar, diseñar, construir y validar el proyecto «Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos», título registrado de la residencia. Se conserva la denominación institucional «sistema web», aunque la solución tenga alcance multiplataforma (D-001; Barboza Espinoza, 2026w). La residencia profesional se desarrolla del 14 de julio al 18 de diciembre de 2026, con 500 horas oficiales estimadas (Barboza Espinoza, 2026n). En correspondencia con el rubro 11 del Anexo XXVIII, se exponen el enfoque de ingeniería, el diseño centrado en el usuario (capítulo III), aplicado aquí a las usuarias de MACA, el procedimiento operativo, las herramientas de control, el cronograma y la estrategia de validación.
 
-Las condiciones de la florería impiden adoptar un esquema improvisado o una entrega única al cierre. MACA D'tallitos opera con dos usuarias no técnicas, la titular y la socia (en adelante, las floristas), que trabajan desde teléfonos y tablet, en tienda y en casa, sin conexión garantizada y con datos personales de clientes y destinatarios. La computadora se contempla como plataforma para la solución, pero no se afirma como dispositivo de uso actual observado (D-002, D-003, D-019 y D-020; Barboza Espinoza, 2026e, 2026g). Además, la entrega institucional del 18 de diciembre de 2026 es fija y el proyecto registró una pausa operativa del 5 de octubre al 13 de noviembre (D-043; Barboza Espinoza, 2026e, 2026n).
+Las condiciones de la florería impiden adoptar un esquema improvisado o una entrega única al cierre. MACA D'tallitos opera con dos usuarias no técnicas, la titular y la socia (en adelante, las floristas), que trabajan desde teléfonos y tablet, en tienda y en casa, sin conexión garantizada y con datos personales de clientes y destinatarios. La computadora se contempla como plataforma para la solución, pero no se afirma como dispositivo de uso actual observado (D-002, D-003, D-019 y D-020; Barboza Espinoza, 2026g). Además, la entrega institucional del 18 de diciembre de 2026 es fija y el proyecto registró una pausa operativa del 5 de octubre al 13 de noviembre (D-043; Barboza Espinoza, 2026n).
 
-Por ello, la metodología articula dos ejes: primero, un enfoque iterativo e incremental de desarrollo guiado por especificaciones (SDD) con la herramienta OpenSpec, sobre la base de trabajo que instala Project Engineering OS: los requisitos se escriben antes de programar, cada comportamiento se describe con un ejemplo verificable, revisiones automáticas impiden avanzar sin la evidencia necesaria y una revisión independiente intenta refutar cada cambio (D-008 y D-042; Barboza Espinoza, 2026e, 2026t); segundo, un diseño centrado en el usuario, aplicado a las usuarias de MACA, basado en evidencia de la empresa, evaluación heurística, pruebas iterativas con pocos participantes y un sistema visual alineado con la marca (D-027, D-045 y D-046; Barboza Espinoza, 2026e, 2026p). Las secciones 4.2 a 4.7 documentan el estado integrado en la rama principal al 28 de noviembre de 2026: las quince evidencias, de E-001 a E-015, están en esa rama. La sección 4.8 añade las actividades realizadas hasta el 8 de diciembre de 2026 y las que permanecen programadas.
+Por ello, la metodología articula dos ejes: primero, un enfoque iterativo e incremental de desarrollo guiado por especificaciones (SDD) con la herramienta OpenSpec, sobre la base de trabajo que instala Project Engineering OS: los requisitos se escriben antes de programar, cada comportamiento se describe con un ejemplo verificable, revisiones automáticas impiden avanzar sin la evidencia necesaria y una revisión independiente intenta refutar cada cambio (D-008 y D-042; Barboza Espinoza, 2026t); segundo, un diseño centrado en el usuario, aplicado a las usuarias de MACA, basado en evidencia de la empresa, evaluación heurística, pruebas iterativas con pocos participantes y un sistema visual alineado con la marca (D-027, D-045 y D-046; Barboza Espinoza, 2026p). Las secciones 4.2 a 4.7 documentan el estado integrado en la rama principal al 28 de noviembre de 2026: las quince evidencias, de E-001 a E-015, están en esa rama. La sección 4.8 añade las actividades realizadas hasta el 8 de diciembre de 2026 y las que permanecen programadas.
 
 ## 4.2 Enfoque: desarrollo guiado por especificaciones (SDD)
 
 ### 4.2.1 Desarrollo iterativo e incremental y deuda técnica
 
-El sistema se construye de manera iterativa e incremental por bloques ordenados según su valor operativo para la florería. Larman y Basili (2003) reseñan la historia del desarrollo iterativo e incremental. Cunningham (1992), en su informe sobre el sistema WyCash, describe el crecimiento incremental de un programa a partir de un prototipo funcional y la revisión de sus secciones maduras. Tras la pausa de octubre y la reanudación del 13 de noviembre de 2026 (D-043), esta organización permitió entregar en secuencia capacidades utilizables: el modelo de datos, el catálogo con sus recetas y el cotizador. Los pedidos, la calidad y el despliegue quedan programados para diciembre (Barboza Espinoza, 2026e, 2026n).
+El sistema se construye de manera iterativa e incremental por bloques ordenados según su valor operativo para la florería. Larman y Basili (2003) reseñan la historia del desarrollo iterativo e incremental. Cunningham (1992), en su informe sobre el sistema WyCash, describe el crecimiento incremental de un programa a partir de un prototipo funcional y la revisión de sus secciones maduras. Tras la pausa de octubre y la reanudación del 13 de noviembre de 2026 (D-043), esta organización permitió entregar en secuencia capacidades utilizables: el modelo de datos, el catálogo con sus recetas y el cotizador. Los pedidos se integraron el 29 de noviembre; la calidad y el despliegue quedaron para diciembre (Barboza Espinoza, 2026e, 2026n).
 
 El crecimiento incremental a partir de prototipos y exploraciones tempranas (*spikes*) exige controlar la deuda técnica. Cunningham (1992) comparó el código inicial no consolidado con adquirir una deuda. Una deuda pequeña acelera el desarrollo si se paga pronto con una reescritura. El tiempo dedicado a código no consolidado es el «interés», y la deuda no pagada puede frenar a una organización entera. Para evitar deuda oculta, el repositorio mantiene un registro estructurado de deuda técnica que se evalúa en cada cambio, con un umbral de cinco unidades (Barboza Espinoza, 2026i, 2026j).
 
@@ -24,7 +24,7 @@ Durante el cierre del cotizador, la revisión automática de deuda técnica detu
 
 ### 4.2.2 Project Engineering OS: la base del repositorio
 
-Antes de escribir el código del sistema, el repositorio se preparó con Project Engineering OS, un proyecto de código abierto diseñado por el autor y publicado con licencia MIT (Barboza Espinoza, 2026q). Su repositorio público se creó el 23 de julio de 2026 y la herramienta se distribuye como paquete de npm. El repositorio de este sistema se preparó en agosto de 2026 con la versión 0.2.0 y pasó a la 1.0.0 el 4 de octubre, que trajo la evidencia por perfil de cada cambio adoptada con la decisión D-042 (E-010; Barboza Espinoza, 2026i). El autor lo presentó como ponencia a distancia el 24 de septiembre de 2026 en el 6.º Congreso Nacional y 3.º Congreso Internacional de Semilleros de Investigación y Emprendimiento (CONASIE 2026), organizado por la Universidad de Córdoba, en Colombia (Barboza Espinoza, 2026x).
+Antes de escribir el código del sistema, el repositorio se preparó con Project Engineering OS, un proyecto de código abierto diseñado por el autor y publicado con licencia MIT (Barboza Espinoza, 2026q). Su repositorio público se creó el 23 de julio de 2026 y la herramienta se distribuye como paquete de npm. El repositorio de este sistema se preparó en agosto de 2026 con la versión 0.2.0 y pasó a la 1.0.0 el 4 de octubre, que trajo la evidencia por perfil de cada cambio adoptada con la decisión D-042 (E-010). El autor lo presentó como ponencia a distancia el 24 de septiembre de 2026 en el 6.º Congreso Nacional y 3.º Congreso Internacional de Semilleros de Investigación y Emprendimiento (CONASIE 2026), organizado por la Universidad de Córdoba, en Colombia (Barboza Espinoza, 2026x).
 
 La herramienta instala en un repositorio nuevo las reglas de trabajo que describe este capítulo:
 
@@ -51,7 +51,9 @@ El proyecto toma de BDD la estructura «cuando ocurre esto, entonces se espera a
 
 Para resolver contradicciones entre documentos históricos, especificaciones y código, el repositorio aplica la jerarquía de siete niveles definida en su guía de fuentes de verdad (Barboza Espinoza, 2026v), mostrada en la Tabla 4.1.
 
-**Tabla 4.1.** Jerarquía de fuentes de verdad del repositorio para resolver contradicciones.
+**Tabla 4.1**
+
+*Jerarquía de fuentes de verdad del repositorio para resolver contradicciones*
 
 | Orden | Fuente de verdad | Qué responde dentro del proyecto |
 |---:|---|---|
@@ -63,7 +65,7 @@ Para resolver contradicciones entre documentos históricos, especificaciones y c
 | 6 | Solicitudes de trabajo (*issues*), solicitudes de incorporación (PR), aprobaciones y fichas de evidencia | Qué evidencia manual y decisiones aprobadas existen |
 | 7 | Cambios archivados de OpenSpec | Por qué se hicieron cambios anteriores |
 
-Fuente: elaboración propia a partir de *Sources of truth and drift* (Barboza Espinoza, 2026v).
+*Nota.* Elaboración propia a partir de *Sources of truth and drift* (Barboza Espinoza, 2026v).
 
 Ante una contradicción entre fuentes, que el proyecto llama «deriva», el procedimiento exige nombrar ambas fuentes, clasificar el impacto, aplicar el orden de la Tabla 4.1 y registrar una decisión o una solicitud de corrección. Una prueba aprobada solo demuestra lo que comprueba, y una verificación omitida nunca cuenta como aprobada (Barboza Espinoza, 2026v). De los nueve perfiles de evidencia, dos se aplican a todo el repositorio: documentación y herramientas de los asistentes. Los cinco perfiles técnicos (interfaz, seguridad, servidor, datos y despliegue) se declaran en cada cambio de producto, que además registra por qué no aplican los demás (D-042). Los perfiles de inteligencia artificial, que se refiere a funciones del producto que usen esa tecnología, y de biblioteca no aplican (Barboza Espinoza, 2026i). El uso de asistentes de inteligencia artificial durante el desarrollo se describe en la sección 4.5.3.
 
@@ -71,11 +73,11 @@ Ante una contradicción entre fuentes, que el proyecto llama «deriva», el proc
 
 ### 4.3.1 Inspección heurística, pruebas iterativas y mínimas preguntas
 
-El diseño responde a una premisa práctica: si la aplicación exige más esfuerzo o usa lenguaje extraño, las floristas volverán a la hoja de cálculo (Barboza Espinoza, 2026p). Se emplean dos métodos de evaluación. La evaluación heurística, atribuida a Nielsen y Molich (1990), consiste en que cada evaluador inspeccione por separado la interfaz con pautas de usabilidad y después consolide los hallazgos; no sustituye la investigación con usuarios (Moran & Gordon, 2023). Para las pruebas iterativas con pocos participantes, Nielsen (2000), a partir del modelo matemático de Nielsen y Landauer (1993) sobre el hallazgo de problemas de usabilidad, explica los rendimientos decrecientes al agregar participantes y recomienda rondas pequeñas e iterativas. El enfoque se enmarca en el diseño centrado en el ser humano para sistemas interactivos, objeto de la norma ISO 9241-210:2019, citada solo por su título y objeto (ISO, 2019; véase el capítulo III).
+El diseño responde a una premisa práctica: si la aplicación exige más esfuerzo o usa lenguaje extraño, las floristas volverán a la hoja de cálculo (Barboza Espinoza, 2026p). Se emplean dos métodos de evaluación. La evaluación heurística, atribuida a Nielsen y Molich (1990), consiste en que cada evaluador inspeccione por separado la interfaz con pautas de usabilidad y después consolide los hallazgos; no sustituye la investigación con usuarios (Moran y Gordon, 2023). Para las pruebas iterativas con pocos participantes, Nielsen (2000), a partir del modelo matemático de Nielsen y Landauer (1993) sobre el hallazgo de problemas de usabilidad, explica los rendimientos decrecientes al agregar participantes y recomienda rondas pequeñas e iterativas. El enfoque se enmarca en el diseño centrado en el ser humano para sistemas interactivos, objeto de la norma ISO 9241-210:2019, citada solo por su título y objeto (ISO, 2019; véase el capítulo III).
 
 La información de la florería se reunió con pocos instrumentos y sin entrevistas formales. El 12 de agosto de 2026 MACA respondió un formulario de datos para la residencia, con nueve preguntas sobre su identidad, sus horarios para grabar y firmar y sus roles; prefirió revisar los roles en conversación con el residente. El 22 de agosto el residente envió la propuesta de 15 diapositivas descrita en el capítulo II, ante la cual la titular expresó una reacción favorable al día siguiente. El 30 de agosto el residente pidió un video del proceso de cotización completo y una explicación de los porcentajes para clientes frecuentes y de los factores de precio. Los videos y audios recibidos el 31 de agosto, una vez retirados sus datos privados, dieron origen a la evidencia E-007. El 9 de septiembre la titular compartió como referencia la nota de pedido de la plataforma de envío de flores con la que trabajan, y al 1 de octubre el residente ya había incorporado las políticas de anticipo y envío que la florería publica en Instagram (titular y socia de MACA, comunicaciones personales, 12 de agosto a 1 de octubre de 2026).
 
-En investigación y diseño se elaboraron cuatro entregables: protopersonas, mapas de empatía, recorridos del proceso actual e historias de usuario (HU-01 a HU-18), a partir de E-007, separando hechos observados (H1–H9) de supuestos marcados (Barboza Espinoza, 2026g, 2026r). Con base en ello, la decisión de «preguntas mínimas» (D-027) sustituyó el cuestionario previsto (D-025) al resolver 17 de 20 dudas mediante el material de MACA o supuestos editables precargados, dejando para las sesiones de diciembre solo decisiones exclusivas de la florería como la retención de datos (D-029 y D-039; Barboza Espinoza, 2026e).
+En investigación y diseño se elaboraron cuatro entregables: protopersonas, mapas de empatía, recorridos del proceso actual e historias de usuario (HU-01 a HU-18), a partir de E-007, separando hechos observados (H1–H9) de supuestos marcados (Barboza Espinoza, 2026g, 2026r). Con base en ello, la decisión de «preguntas mínimas» (D-027) sustituyó el cuestionario previsto (D-025) al resolver 17 de 20 dudas mediante el material de MACA o supuestos editables precargados, dejando para las sesiones de diciembre solo decisiones exclusivas de la florería como la retención de datos (D-029 y D-039).
 
 ### 4.3.2 Rechazo del bloque C4 y Plan de experiencia MACA (D-045)
 
@@ -87,7 +89,9 @@ La causa radicó en que, al sustituir el prototipo separado por la aplicación e
 
 Se prototiparon seis pantallas clave en tamaño 360 × 800 px bajo dos direcciones visuales: A («Editorial del deck») y B («Marca del logo»). El 26 de noviembre se eligió la **dirección B** (D-046), con encabezado en el azul del logotipo y marca dorada, fondo crema, tarjetas color papel, texto azul oscuro, azul MACA, verde salvia y las tipografías de licencia libre *Libre Caslon Text* y *Plus Jakarta Sans*, incluidas en la aplicación para funcionar sin conexión (Barboza Espinoza, 2026e, 2026p). Se exigió el contraste de nivel AA de las pautas de accesibilidad WCAG, con un dorado más oscuro para el texto pequeño, controles de al menos 48 px (botones principales de 56 px), mensajes comprensibles de guardado y reglas de movimiento refinadas en D-047: respuesta instantánea en − y +, avisos que entran en 200 ms y salen en 150 ms y, con movimiento reducido, solo un cambio de opacidad de 150 ms o menos (Barboza Espinoza, 2026e, 2026l, 2026p). El glosario de florería quedó protegido por una prueba automática de vocabulario y por los ocho controles de terminado resumidos en la Tabla 4.2.
 
-**Tabla 4.2.** Controles de calidad de experiencia incorporados tras el rediseño (D-045 a D-047).
+**Tabla 4.2**
+
+*Controles de calidad de experiencia incorporados tras el rediseño (D-045 a D-047)*
 
 | Control de experiencia | Meta o criterio operativo | Verificación y estado |
 |---|---|---|
@@ -97,14 +101,14 @@ Se prototiparon seis pantallas clave en tamaño 360 × 800 px bajo dos direccion
 | 4. Accesibilidad | Contraste AA, controles ≥ 48 px y nombres accesibles | Revisión automática de la página y del árbol de accesibilidad en el Galaxy S21 |
 | 5. Prueba breve («prueba de pasillo») | Guion de 3 minutos anotando dudas sin ayuda | Programada para la sesión del 2 o 3 de diciembre (plan 10), que no se realizó (sección 4.7.3) |
 | 6. Revisión con mirada de florista | Refutar pasos sobrantes o palabras técnicas | Revisión independiente, sin modificar el código, antes de archivar el cambio |
-| 7. Evaluación heurística | 10 heurísticas de Nielsen y reglas internas del plan | Inspección independiente con severidades; el efecto de las pautas internas se observará en las tareas de la sesión |
+| 7. Evaluación heurística | 10 heurísticas de Nielsen y reglas internas del plan | Inspección independiente con severidades; su efecto en las tareas no se ha observado con las usuarias |
 | 8. Movimiento | Botones − y + instantáneos, avisos de 200 ms o menos y movimiento reducido | Revisión estática, Edge y medición cuadro por cuadro en el Galaxy S21 (D-047). La prueba con red lenta del plan 9 no se ha ejecutado |
 
-Fuente: elaboración propia a partir de *Plan de experiencia MACA*, E-014 y E-015 (Barboza Espinoza, 2026l, 2026m, 2026p).
+*Nota.* Elaboración propia a partir de *Plan de experiencia MACA*, E-014 y E-015 (Barboza Espinoza, 2026l, 2026m, 2026p).
 
-«Prueba de pasillo» es un rótulo informal interno, sustentado en pruebas iterativas con pocos participantes (Barboza Espinoza, 2026p; Nielsen, 2000). Las pautas de diseño del plan 9 son internas; su efecto en las tareas se observará en la sesión de diciembre (sección 4.7.3).
+«Prueba de pasillo» es un rótulo informal interno, sustentado en pruebas iterativas con pocos participantes (Barboza Espinoza, 2026p; Nielsen, 2000). Las pautas de diseño del plan 9 son internas; su efecto en las tareas queda por observarse en la prueba de usabilidad (sección 6.7).
 
-El 28 de noviembre, la revisión de la cotización en el Galaxy S21 mostró que era genérica: los botones − y + estaban apilados, el precio final era un campo de formulario y los ramos dejaban un hueco. La comparación con la dirección B había justificado esas diferencias en lugar de corregirlas. El residente rediseñó la pantalla tomando como norma la tarjeta que recibe el cliente. También dejó el hallazgo como regla verificable antes de integrar nuevos cambios de interfaz y agregó una prueba automática del contrato visual. Sus siete comprobaciones fallan con el diseño anterior y pasan con el corregido (Barboza Espinoza, 2026m). Hasta el 28 de noviembre las floristas no habían evaluado directamente ninguna pantalla. Ese día recibieron un video de demostración del cotizador, de un minuto y medio; la titular respondió que era «súper intuitivo» y que no les costaría aprender a usarlo, y la socia, que además de bonito era «súper práctico» (titular y socia de MACA, comunicaciones personales, 28 de noviembre de 2026). Son opiniones sobre un video, no una evaluación de uso: su participación se apoya en el material que compartieron (E-007) y en la medición de diciembre.
+El 28 de noviembre, la revisión de la cotización en el Galaxy S21 mostró que era genérica: los botones − y + estaban apilados, el precio final era un campo de formulario y los ramos dejaban un hueco. La comparación con la dirección B había justificado esas diferencias en lugar de corregirlas. El residente rediseñó la pantalla tomando como norma la tarjeta que recibe el cliente. También dejó el hallazgo como regla verificable antes de integrar nuevos cambios de interfaz y agregó una prueba automática del contrato visual. Sus siete comprobaciones fallan con el diseño anterior y pasan con el corregido (Barboza Espinoza, 2026m). Hasta el 28 de noviembre las floristas no habían evaluado directamente ninguna pantalla. Ese día recibieron un video de demostración del cotizador, de un minuto y medio; la titular respondió que era «súper intuitivo» y que no les costaría aprender a usarlo, y la socia, que además de bonito era «súper práctico» (titular y socia de MACA, comunicaciones personales, 28 de noviembre de 2026). Son opiniones sobre un video, no una evaluación de uso: su participación se apoya en el material que compartieron (E-007) y en la medición descrita en la sección 6.4.
 
 ## 4.4 Procedimiento de desarrollo y ejemplo real de cambio archivado
 
@@ -112,15 +116,17 @@ El 28 de noviembre, la revisión de la cotización en el Galaxy S21 mostró que 
 
 Todo cambio importante del proyecto recorre nueve etapas, desde que se registra como solicitud de trabajo (*issue*) en GitHub hasta que se cierra en el tablero (Barboza Espinoza, 2026t, 2026u). La Figura 4.1 las muestra.
 
-**Figura 4.1.** Ciclo de trabajo de cada cambio en el proyecto.
+**Figura 4.1**
+
+*Ciclo de trabajo de cada cambio en el proyecto*
 
 ![Nueve etapas del ciclo de trabajo de cada cambio, desde la solicitud hasta el archivo](figuras/figura-4-1-ciclo-de-trabajo.png)
 
-Fuente: elaboración propia a partir de las guías de preparación, cierre y evidencia del proyecto (Barboza Espinoza, 2026t, 2026u).
+*Nota.* Elaboración propia a partir de las guías de preparación, cierre y evidencia del proyecto (Barboza Espinoza, 2026t, 2026u).
 
 1. **Solicitud, descripción y revisión de preparación (etapas 1 a 3).** Cada solicitud conserva intacto su texto original y agrega una descripción ampliada con el alcance, lo que queda fuera, los criterios de aceptación y la forma de revertir el cambio. Un comando del proyecto revisa esa descripción y solo responde aprobado, fallido o una excepción visible y con fecha de vencimiento (Barboza Espinoza, 2026s).
 2. **Propuesta y construcción (etapas 4 y 5).** Se escriben la propuesta, el diseño, las especificaciones con sus escenarios, la lista de tareas, un resumen y el estado del sistema antes del cambio. Cada tarea se marca como terminada solo cuando existe su evidencia. Las reglas del repositorio indican qué acciones pueden hacerse sin consulta, cuáles requieren autorización expresa, por ejemplo las que implican costos, y cuáles están prohibidas, como borrar historial o exponer contraseñas.
-3. **Pruebas y revisión independiente (etapas 6 y 7).** Se ejecutan las comprobaciones de las áreas que toca el cambio (D-042) y se registra su ficha de evidencia. Después, un revisor que no participó en la construcción lee el cambio sin modificarlo e intenta refutarlo. La práctica se apoya en los beneficios de la revisión de código descritos por Bacchelli y Bird (2013): encontrar defectos, compartir conocimiento y comprender los cambios. El nombre «revisión adversarial» es propio del proyecto y no proviene de ese artículo. Los hallazgos se clasifican, de mayor a menor gravedad, como bloqueantes (*Blocker*), mayores (*Major*), menores (*Minor*) y preguntas; los dos primeros deben corregirse y verificarse de nuevo antes de archivar (D-043; Barboza Espinoza, 2026e, 2026t).
+3. **Pruebas y revisión independiente (etapas 6 y 7).** Se ejecutan las comprobaciones de las áreas que toca el cambio (D-042) y se registra su ficha de evidencia. Después, un revisor que no participó en la construcción lee el cambio sin modificarlo e intenta refutarlo. La práctica se apoya en los beneficios de la revisión de código descritos por Bacchelli y Bird (2013): encontrar defectos, compartir conocimiento y comprender los cambios. El nombre «revisión adversarial» es propio del proyecto y no proviene de ese artículo. Los hallazgos se clasifican, de mayor a menor gravedad, como bloqueantes (*Blocker*), mayores (*Major*), menores (*Minor*) y preguntas; los dos primeros deben corregirse y verificarse de nuevo antes de archivar (D-043; Barboza Espinoza, 2026t).
 4. **Revisión de cierre, archivo e integración (etapas 8 y 9).** Se revisan las seis guías del proyecto (D-011) y la deuda técnica. Un comando de cierre comprueba que ningún archivo privado de MACA quede en el repositorio (D-026) y que la evidencia esté completa. OpenSpec archiva el cambio y actualiza las especificaciones vigentes; después el cambio se integra mediante una solicitud de incorporación (PR) con sus pruebas automáticas y la solicitud se cierra en el tablero (Barboza Espinoza, 2026i, 2026u).
 
 ### 4.4.2 Ejemplo real archivado: la experiencia MACA (#110, PR #111)
@@ -133,7 +139,9 @@ El ciclo completo se ilustra con el cambio que estableció la experiencia MACA (
 
 Tras implementar la dirección B y la cola cifrada de fotografías, se aprobaron todas las pruebas automáticas: 47 del código compartido, 88 del servidor y 97 de la aplicación, entre ellas la de vocabulario sobre 27 archivos. Un recorrido en Microsoft Edge con una pantalla de teléfono de 360 × 800 px revisó 83 controles en 9 pantallas con capturas comparativas; la prueba con el lector de pantalla TalkBack en el Galaxy S21 se dejó para el bloque del cotizador (Barboza Espinoza, 2026l). La revisión independiente no encontró hallazgos bloqueantes y sí seis mayores, entre ellos la pérdida de una foto cuando se guardaban dos a la vez, un aviso de «Todo guardado» inexacto con la sesión vencida, botones − y + de 40 px y una falla de imágenes WebP en Safari de iPhone. Los seis se corrigieron y una nueva verificación confirmó que no quedaba ninguno. Los hallazgos de una segunda revisión, hecha con un modelo de lenguaje local, se contrastaron con el código y resultaron infundados (Barboza Espinoza, 2026l). Se registraron dos deudas menores, se revisaron las seis guías y el cambio se integró en la rama principal mediante el PR #111 (Tabla 4.3).
 
-**Tabla 4.3.** Trazabilidad del ciclo en el cambio archivado de la experiencia MACA (#110, PR #111).
+**Tabla 4.3**
+
+*Trazabilidad del ciclo en el cambio archivado de la experiencia MACA (#110, PR #111)*
 
 | Etapa del ciclo | Evidencia y resultado verificado |
 |---|---|
@@ -144,17 +152,19 @@ Tras implementar la dirección B y la cola cifrada de fotografías, se aprobaron
 | 8. Revisión de cierre | 21 validaciones y 17 evidencias aprobadas, seis guías revisadas y dos deudas menores registradas |
 | 9. Archivo e integración | Archivado con OpenSpec 1.6.0, integrado en la rama principal mediante el PR #111 y ligado a E-014 |
 
-Fuente: elaboración propia a partir de los documentos archivados de #110 y de E-014 (Barboza Espinoza, 2026l).
+*Nota.* Elaboración propia a partir de los documentos archivados de #110 y de E-014 (Barboza Espinoza, 2026l).
 
 ## 4.5 Herramientas de gestión, integración continua y sistema de evidencia
 
 ### 4.5.1 Tablero de GitHub, herramientas del proyecto e integración continua
 
-La gestión diaria se lleva en las solicitudes de GitHub y en el tablero **Residencia MACA 2026**, con cinco estados («Pendiente», «Bloqueado», «En progreso», «Completado» y «Archivado»). Las horas se cuentan solo en las tareas finales, no en las que las agrupan (D-006), y está prohibido borrar solicitudes (D-025; Barboza Espinoza, 2026b, 2026e). La herramienta create-project-engineering-os, en su versión 1.0.0, comprueba que las instrucciones y reglas de los distintos asistentes de programación sean consistentes (Barboza Espinoza, 2026i).
+La gestión diaria se lleva en las solicitudes de GitHub y en el tablero **Residencia MACA 2026**, con cinco estados («Pendiente», «Bloqueado», «En progreso», «Completado» y «Archivado»). Las horas se cuentan solo en las tareas finales, no en las que las agrupan (D-006), y está prohibido borrar solicitudes (D-025; Barboza Espinoza, 2026b). La herramienta create-project-engineering-os, en su versión 1.0.0, comprueba que las instrucciones y reglas de los distintos asistentes de programación sean consistentes (Barboza Espinoza, 2026i).
 
 La integración continua aplica la práctica descrita por Fowler (2024): integrar los cambios con frecuencia y validarlos con compilación y pruebas automatizadas. En el proyecto se implementa con flujos de GitHub Actions que se activan según las rutas modificadas en cada solicitud de incorporación (GitHub, s. f.-b). La Tabla 4.4 resume los cuatro flujos. La rama principal no tiene activada en GitHub la protección que impide integrar sin pruebas aprobadas; por eso, exigir que los tres trabajos del flujo de producto estén aprobados antes de integrar es una **regla de procedimiento** que se verifica en cada solicitud que active el flujo de producto (D-043; Barboza Espinoza, 2026j).
 
-**Tabla 4.4.** Flujos de integración continua configurados en el repositorio.
+**Tabla 4.4**
+
+*Flujos de integración continua configurados en el repositorio*
 
 | Flujo | Cuándo se ejecuta | Qué comprueba | Carácter |
 |---|---|---|---|
@@ -163,13 +173,15 @@ La integración continua aplica la práctica descrita por Fowler (2024): integra
 | Firmas de dependencias | Cambios en la lista de dependencias | Firmas de los paquetes instalados y comparación del constructor 1.0.0 con el paquete publicado | Informativo (E-010) |
 | Exploraciones de arquitectura | Cambios en los prototipos técnicos previos | Revisión de tipos, pruebas, simulador y exportación web con Node 22.22.0 | Informativo (heredado de #88) |
 
-Fuente: elaboración propia a partir de la configuración de GitHub Actions, E-010 y E-012 (Barboza Espinoza, 2026i, 2026j).
+*Nota.* Elaboración propia a partir de la configuración de GitHub Actions, E-010 y E-012 (Barboza Espinoza, 2026i, 2026j).
 
 ### 4.5.2 Sistema de evidencia (E-001 a E-015) y confidencialidad
 
 Para construir la tesis de manera incremental (D-008), cada hito genera una ficha de evidencia en el repositorio con un registro mínimo: fecha, solicitud, cambio, resultado, pruebas, horas reales y datos privados. El reporte final se compone desde cinco capas: necesidad y alcance, experiencia de usuario, método, resultados y administración (Barboza Espinoza, 2026u). Conforme a D-007, D-026 y D-031, ninguna fuente privada de MACA entra al repositorio: la revisión del estado de la residencia falla si un archivo privado queda bajo control de versiones. La Tabla 4.5 registra las quince evidencias disponibles al 28 de noviembre de 2026. Todas están integradas en la rama principal; E-015 corresponde al cambio #112, archivado e integrado mediante el PR #119.
 
-**Tabla 4.5.** Registro de evidencias verificables generadas en el proyecto (E-001 a E-015).
+**Tabla 4.5**
+
+*Registro de evidencias verificables generadas en el proyecto (E-001 a E-015)*
 
 | Evidencia | Fecha | Solicitud | Alcance verificado | Integración |
 |---|---|---|---|---|
@@ -189,7 +201,7 @@ Para construir la tesis de manera incremental (D-008), cada hito genera una fich
 | E-014 | 26 nov 2026 | #110 y #42 | Dirección visual B (D-046), vocabulario y fotografías | PR #111 |
 | E-015 | 26–28 nov 2026 | #112 | Cotizador desde un ramo, entorno de prueba remoto, contrato visual y pruebas en el S21 | PR #119 |
 
-Fuente: elaboración propia a partir del índice de evidencias, la historia verificable y las evidencias E-001 a E-015 (Barboza Espinoza, 2026m, 2026n, 2026u).
+*Nota.* Elaboración propia a partir del índice de evidencias, la historia verificable y las evidencias E-001 a E-015 (Barboza Espinoza, 2026m, 2026n, 2026u).
 
 ### 4.5.3 Asistentes de inteligencia artificial y reparto del trabajo
 
@@ -201,13 +213,15 @@ El desarrollo se apoyó en varios asistentes de programación con inteligencia a
 - **Antigravity y Gemini.** Dieron segundas opiniones: Gemini criticó las capturas de Precios y descuentos y de Clientes (E-020 y E-021), y Antigravity revisó la edición de cotizaciones en el lugar (E-022).
 - **Modelos locales en LM Studio.** Revisan código y hacen las pruebas en frío de las capturas sin enviar datos fuera del equipo, como Gemma 4 12B en Precios y descuentos (E-020) y Qwen3 Coder 30B en una revisión del cambio de experiencia (E-014). Se carga un solo modelo a la vez.
 
-Las instrucciones que leen todos los asistentes provienen de una sola fuente instalada por Project Engineering OS (sección 4.2.2). Cuando un asistente alcanzaba su límite de uso, la tarea pasaba a otro con la misma instrucción escrita, de modo que el relevo no dependía de la memoria de una conversación. Dos reglas fijan qué recibe cada uno. Los asistentes externos que dan segundas opiniones reciben solo código y documentos del repositorio con datos ficticios, nunca precios, recetas, clientes ni el catálogo real de MACA. Lo privado que necesita una segunda revisión se trabaja con modelos locales. Estos corren en el equipo del residente, con un procesador Intel Core Ultra 5 225, una tarjeta gráfica AMD Radeon RX 9070 XT de 16 GB y 32 GB de memoria RAM. Los modelos que caben en la memoria de la tarjeta, como gpt-oss-20b, responden más rápido; los mayores ocupan también la memoria del sistema y se vuelven lentos cuando corre otra tarea pesada, como una compilación de Android.
+Las instrucciones que leen todos los asistentes provienen de una sola fuente instalada por Project Engineering OS (sección 4.2.2). Cuando un asistente alcanzaba su límite de uso, la tarea pasaba a otro con la misma instrucción escrita, de modo que el relevo no dependía de la memoria de una conversación. Dos reglas fijan qué recibe cada uno. La primera es que los asistentes externos que dan segundas opiniones reciban solo código y documentos con datos ficticios, sin precios, recetas, clientes ni el catálogo real de MACA. La segunda es que lo privado que necesite otra revisión se trabaje con modelos locales. Estos corren en el equipo del residente, con un procesador Intel Core Ultra 5 225, una tarjeta gráfica AMD Radeon RX 9070 XT de 16 GB y 32 GB de memoria RAM. Los modelos que caben en la memoria de la tarjeta, como gpt-oss-20b, responden más rápido; los mayores ocupan también la memoria del sistema y se vuelven lentos cuando corre otra tarea pesada, como una compilación de Android.
 
 ## 4.6 Cronograma y distribución de horas
 
-El plan oficial conserva **500 horas estimadas** asignadas solo a las tareas finales del plan, y no a las épicas que las agrupan, para evitar contarlas dos veces (D-006; Barboza Espinoza, 2026b, 2026e). Las horas reales trabajadas se llevan aparte en bitácora privada (D-025) y su total se consolidará al cierre de la residencia (Barboza Espinoza, 2026i, 2026u). El 29 de septiembre de 2026 (#90), se redistribuyeron 46 horas entre tareas finales para agregar siete funcionalidades reconciliadas (#91–#97) sin exceder las 500 horas (Tabla 4.6).
+El plan oficial conserva **500 horas estimadas** asignadas solo a las tareas finales del plan, y no a las épicas que las agrupan, para evitar contarlas dos veces (D-006; Barboza Espinoza, 2026b). Las horas reales trabajadas se llevan aparte, en una bitácora de la residencia (D-025). El 29 de septiembre de 2026 (#90), se redistribuyeron 46 horas entre tareas finales para agregar siete funcionalidades reconciliadas (#91–#97) sin exceder las 500 horas (Tabla 4.6).
 
-**Tabla 4.6.** Distribución oficial de las 500 horas estimadas por fase del plan de trabajo.
+**Tabla 4.6**
+
+*Distribución oficial de las 500 horas estimadas por fase del plan de trabajo*
 
 | Fase / épica actual | Horas | % | Objetivo resumido |
 |---|---:|---:|---|
@@ -222,11 +236,13 @@ El plan oficial conserva **500 horas estimadas** asignadas solo a las tareas fin
 | 8. Documentación y entrega | 48 | 9.6 % | Manuales, capacitación, reporte y actas |
 | **Total** | **500** | **100.0 %** | **Estimación oficial única de residencia** |
 
-Fuente: elaboración propia a partir de *Backlog y horas oficiales* (Barboza Espinoza, 2026b).
+*Nota.* Elaboración propia a partir de *Backlog y horas oficiales* (Barboza Espinoza, 2026b).
 
-Tras el levantamiento inicial (julio–agosto), la evidencia audiovisual (E-007), el ADR-001 (E-009) y el constructor 1.0.0 (E-010), el proyecto estuvo detenido del **5 de octubre al 13 de noviembre de 2026**, restando 439 horas estimadas en cinco semanas hacia el 18 de diciembre (D-024, D-043; Barboza Espinoza, 2026e, 2026n). El plan de cierre D-043 conservó todo el alcance, sustituyó el prototipo separado por la aplicación construida en incrementos (#34) y ordenó los bloques por valor como muestra la Tabla 4.7.
+Tras el levantamiento inicial (julio–agosto), la evidencia audiovisual (E-007), el ADR-001 (E-009) y el constructor 1.0.0 (E-010), el proyecto estuvo detenido del **5 de octubre al 13 de noviembre de 2026**, restando 439 horas estimadas en cinco semanas hacia el 18 de diciembre (D-024, D-043; Barboza Espinoza, 2026n). El plan de cierre D-043 conservó todo el alcance, sustituyó el prototipo separado por la aplicación construida en incrementos (#34) y ordenó los bloques por valor como muestra la Tabla 4.7.
 
-**Tabla 4.7.** Semanas del plan de cierre por bloques de valor (D-043) y fechas reales o estado al 28 de noviembre de 2026.
+**Tabla 4.7**
+
+*Semanas del plan de cierre por bloques de valor (D-043) y fechas reales o estado al 28 de noviembre de 2026*
 
 | Semana del plan (D-043) | Bloque y alcance resumido | Solicitudes | Fecha real y estado al 28 de noviembre de 2026 |
 |---|---|---|---|
@@ -234,12 +250,12 @@ Tras el levantamiento inicial (julio–agosto), la evidencia audiovisual (E-007)
 | 17–24 nov | Base del producto, catálogo, importación y casos de cálculo | #40–#43, #24 | Integrado el 14 nov (PR #107; E-012 y E-013 del 13 nov) |
 | 26 nov | Plan de experiencia, dirección B, fotografías en el servidor y vocabulario | #110, #42 | Rediseño del 14 al 26 nov; integrado el 26 nov (PR #111, E-014) |
 | 27 nov–1 dic | Cotizador desde ramo, ficha mínima, compartir, historial y S21 | #112 (cierra #45, #47, #50, #51 y #53; avanza #46, #54 y #91) | Integrado el 28 nov (PR #119, cambio archivado y E-015) |
-| 2 o 3 dic | Sesión con MACA: medición comparativa, ajustes y cuentas | #35, #23, #37, #34 | No ejecutado; programado (llamada de respaldo antes del 5 dic) |
+| 2 o 3 dic | Sesión con MACA: medición comparativa, ajustes y cuentas | #35, #23, #37, #34 | No ejecutado; programado (llamada de respaldo antes del 5 dic). La sesión se sustituyó (D-049 y D-050) y el cronometraje se canceló el 11 dic (D-052) |
 | 3–8 dic | Pedidos, pagos, comprobante, agenda, reglas y avisos | #56–#60, #93–#96 | No ejecutado; programado |
 | 8–11 dic | Seguridad, reportes, despliegue definitivo, aprobaciones pendientes de D-041, ensayo de restauración, carga real y arranque del piloto | #62, #64, #65, #66, #97, #43 | No ejecutado; programado |
-| 11–18 dic | Piloto (~1 semana), manuales, capacitación con medición posterior y entrega | #63, #66, #68–#72 | No ejecutado; programado |
+| 11–18 dic | Piloto (~1 semana), manuales, capacitación con medición posterior y entrega | #63, #66, #68–#72 | No ejecutado; programado. La medición posterior se canceló el 11 dic (D-052) |
 
-Fuente: elaboración propia a partir de las semanas de *Backlog y horas oficiales* y las fechas reales de *Historia verificable* y de las fusiones (Barboza Espinoza, 2026b, 2026n).
+*Nota.* Elaboración propia a partir de las semanas de *Backlog y horas oficiales* y las fechas reales de *Historia verificable* y de las fusiones (Barboza Espinoza, 2026b, 2026n). Después de ese corte, Pedidos se integró el 29 de noviembre; los demás bloques se describen en el capítulo V.
 
 ## 4.7 Estrategia de validación
 
@@ -247,11 +263,11 @@ La validación se apoya en los 60 criterios observables del documento de criteri
 
 ### 4.7.1 Pruebas automatizadas y validación numérica
 
-En el primer nivel, el motor de cálculo con fracciones exactas reprodujo al centavo el costo y las tres referencias de cinco casos privados de MACA y calculó correctamente un caso de diagnóstico cuyo error pertenecía a una pestaña copia de la hoja (#24, D-030, E-013; Barboza Espinoza, 2026k). Al pasar la revisión de cierre del cotizador se registraron 74 pruebas del código compartido, 100 del servidor (Worker) y 178 de la aplicación en Vitest. También pasaron tres pruebas de Node que verifican que la exportación web exige la configuración de cuenta. Las correcciones previas a la integración añadieron otras dos pruebas (Barboza Espinoza, 2026c). El recorrido de 16 escenarios en Edge terminó sin errores de consola. La prueba de la tarjeta compartida también verificó que no aparecieran datos internos mediante valores de control colocados a propósito en los datos internos (Barboza Espinoza, 2026m).
+En el primer nivel, el motor de cálculo con fracciones exactas reprodujo al centavo el costo y las tres referencias de cinco casos privados de MACA y calculó correctamente un caso de diagnóstico cuyo error pertenecía a una pestaña copia de la hoja (#24, D-030, E-013). Al pasar la revisión de cierre del cotizador se registraron 74 pruebas del código compartido, 100 del servidor (Worker) y 178 de la aplicación en Vitest. También pasaron tres pruebas de Node que verifican que la exportación web exige la configuración de cuenta. Las correcciones previas a la integración añadieron otras dos pruebas (Barboza Espinoza, 2026c). El recorrido de 16 escenarios en Edge terminó sin errores de consola. La prueba de la tarjeta compartida también verificó que no aparecieran datos internos mediante valores de control colocados a propósito en los datos internos (Barboza Espinoza, 2026m).
 
 ### 4.7.2 Pruebas en dispositivo físico, navegador y entorno desplegado
 
-En el segundo nivel se validaron inicialmente los prototipos de prueba (*spikes*) en Samsung Galaxy S21 (Android 15) e iPhone 16 Pro (iOS 26.6.1) (E-006; Barboza Espinoza, 2026f), así como reinicio en frío con SQLCipher en S21, arranque sin red en Chrome para Android y envíos simultáneos a la base de datos del servidor (D1), que confirmaron que cada lote se guarda completo o no se guarda, dentro del límite de 50 operaciones por lote (E-009; Barboza Espinoza, 2026h).
+En el segundo nivel se validaron inicialmente los prototipos de prueba (*spikes*) en Samsung Galaxy S21 (Android 15) e iPhone 16 Pro (iOS 26.6.1) (E-006), así como reinicio en frío con SQLCipher en S21, arranque sin red en Chrome para Android y envíos simultáneos a la base de datos del servidor (D1), que confirmaron que cada lote se guarda completo o no se guarda, dentro del límite de 50 operaciones por lote (E-009).
 
 La validación física del cotizador en el Galaxy S21 se cerró con dos dispositivos, sincronización, uso sin conexión, compartición real por WhatsApp, hápticos, movimiento medido cuadro por cuadro, almacenamiento cifrado con resultado 10/10 y lectura del árbol de accesibilidad. Esta revisión se hizo leyendo el árbol, no mediante un recorrido manual de TalkBack. Cuatro campos medían menos de 48 dp: dos de la cotización y dos buscadores de las pantallas de #110. Se corrigieron; los buscadores midieron 48 px en Edge y queda repetir esa medición en el teléfono. En el entorno de pruebas (QA, aseguramiento de calidad) se deshabilitaron el registro y el borrado de cuentas por las propias usuarias, confirmado mediante consultas de solo lectura. El servidor de QA registró de 3 a 4 ms de procesador por solicitud. En la prueba para revertir una versión (*rollback*) se restauró al 100 % la versión anterior y sus comprobaciones de salud volvieron a responder como antes (Barboza Espinoza, 2026m).
 
@@ -267,22 +283,24 @@ Siguen abiertos, y no cuentan como aprobados:
 - el iPhone nativo, condicionado a la cuenta Apple;
 - las pruebas que dependen de las cuentas definitivas.
 
-### 4.7.3 Sesión de medición con las floristas, piloto y capacitación (programados)
+### 4.7.3 Sesión de medición con las floristas, piloto y capacitación (plan al 28 de noviembre)
 
 Al 28 de noviembre de 2026 no se había ejecutado ninguna prueba cronometrada ni capacitación con las floristas reales. El siguiente plan es un antecedente histórico, sustituido por D-050 (secciones 1.4 y 6.4):
 
 - **Sesión del 2 o 3 de diciembre (#35, #23, #37, CA-SES-01 y CA-SES-02).** Con un catálogo ficticio (D-039), las floristas resolverán cinco encargos estandarizados, repartidos entre ellas o resueltos por una sola según su tiempo: una cotización habitual; un ajuste que conserva el original; una variante de tamaño; una actualización por temporada; y un descuento con motivo, cliente ficticio y tarjeta lista para compartir. Primero usarán la hoja de cálculo como línea base y luego la app, sin ayuda. Se registrarán quién resolvió cada encargo, duración, toques, errores, dudas y finalización (meta: 5/5) (Barboza Espinoza, 2026d, 2026p). Después revisarán los valores precargados, confirmarán los plazos de retención propuestos (D-029, compuerta de D-019) y congelarán el alcance.
-- **Piloto y capacitación (~8 al 18 de diciembre).** Tras cargar el catálogo real (CA-CAL-16) después del ensayo de restauración, se prevé un piloto aproximado de una semana (D-043), seguido alrededor del 15 de diciembre por la capacitación con medición posterior (#70 y #66, CA-CAP-01), prueba de tareas reales (#63, CA-CAP-02) y demostración autónoma sin ayuda (CA-ENT-01; Barboza Espinoza, 2026d, 2026e).
+- **Piloto y capacitación (~8 al 18 de diciembre).** Tras cargar el catálogo real (CA-CAL-16) después del ensayo de restauración, se prevé un piloto aproximado de una semana (D-043), seguido alrededor del 15 de diciembre por la capacitación con medición posterior (#70 y #66, CA-CAP-01; esa medición se canceló el 11 de diciembre, D-052), prueba de tareas reales (#63, CA-CAP-02) y demostración autónoma sin ayuda (CA-ENT-01; Barboza Espinoza, 2026e).
 
-El diseño de medición era provisional en ese corte histórico. La sesión con MACA confirmará el catálogo, los casos y el entorno de cada medición: CA-SES-01 prevé un catálogo ficticio y D-048 abrió la posibilidad de comparar con los ramos reales cargados en QA. El protocolo acordado se registrará en el capítulo VI.
+El diseño de medición era provisional en ese corte histórico. La sesión presencial se sustituyó después por el registro a distancia de la sección 6.4 (D-050). CA-SES-01 preveía un catálogo ficticio y D-048 abrió la posibilidad de comparar con los ramos reales cargados en QA.
 
-El plan histórico proponía las siguientes mediciones para poner a prueba la hipótesis del capítulo I (sección 1.4). La variable dependiente es la mediana del tiempo de elaboración de una cotización. La regla descriptiva compara la mediana con el sistema con la mitad de la mediana con la hoja de cálculo, sin prueba estadística inferencial. Si la mediana del sistema es igual o menor que esa mitad, se cumple la hipótesis de investigación; si es mayor que la mitad pero menor que la mediana de la hoja, corresponde a la hipótesis alternativa; si es igual o mayor que la mediana de la hoja, corresponde a la hipótesis nula. La medición de la sesión, con el catálogo de demostración, se reporta como intermedia; la que decide es la medición posterior en la capacitación, con el catálogo real (CA-CAP-01). Para la sesión se adoptaron los extremos del plan 10 como definición operativa de la medición del capítulo I. El cronómetro empieza al terminar de leer el encargo y se detiene al anotar el precio final. Se aplica el mismo inicio y final con la hoja de cálculo y con la app. En el quinto encargo, dejar el mensaje listo se registra como parte de la tarea.
+El plan histórico proponía las siguientes mediciones para poner a prueba la hipótesis del capítulo I (sección 1.4). La variable dependiente es la mediana del tiempo de elaboración de una cotización. Las medianas se comparan con la regla de decisión de esa sección, sin prueba estadística inferencial. La medición de la sesión, con el catálogo de demostración, se reporta como intermedia; la que decide es la medición posterior en la capacitación, con el catálogo real (CA-CAP-01). Para la sesión se adoptaron los extremos del plan 10 como definición operativa de la medición del capítulo I. El cronómetro empieza al terminar de leer el encargo y se detiene al anotar el precio final. Se aplica el mismo inicio y final con la hoja de cálculo y con la app. En el quinto encargo, dejar el mensaje listo se registra como parte de la tarea.
 
-**Actualización posterior al corte (4 y 7 de diciembre de 2026).** El plan anterior y la Tabla 4.8 son antecedentes históricos al 28 de noviembre. D-050 sustituyó la sesión presencial: cada florista registra cinco casos con cada método en dos tandas. El cronómetro empieza al terminar de leer el encargo, se detiene al obtener el precio final en los primeros cuatro casos y, en el quinto, cuando el mensaje está listo para compartir. Los tiempos se emparejan por florista y caso; las medianas de los pares completos se comparan mediante la regla descriptiva de la sección 1.4, sin inferencia estadística. La sección 6.4 registra su avance.
+**Actualización posterior al corte (4, 7 y 11 de diciembre de 2026).** El plan anterior y la Tabla 4.8 son antecedentes históricos al 28 de noviembre. D-050 sustituyó la sesión presencial: cada florista registraría cinco casos con cada método en dos tandas. El cronómetro empezaba al terminar de leer el encargo y se detenía al obtener el precio final en los primeros cuatro casos y, en el quinto, cuando el mensaje estaba listo para compartir. Los tiempos se emparejarían por florista y caso, y las medianas de los pares completos se compararían mediante la regla descriptiva de la sección 1.4, sin inferencia estadística. El 11 de diciembre de 2026 el autor canceló el cronometraje (D-052): la línea base quedó como la respuesta que una florista dio el 6 de diciembre de 2026 y no hubo tanda con el sistema. La sección 6.4 registra lo que se obtuvo.
 
 La Tabla 4.8 sintetiza el estado real de los tres niveles.
 
-**Tabla 4.8.** Matriz de niveles de validación: estado ejecutado frente a actividades programadas (al 28 de noviembre de 2026).
+**Tabla 4.8**
+
+*Matriz de niveles de validación: estado ejecutado frente a actividades programadas (al 28 de noviembre de 2026)*
 
 | Nivel | Qué verifica | Evidencia ejecutada | Pendiente / programado |
 |---|---|---|---|
@@ -290,7 +308,7 @@ La Tabla 4.8 sintetiza el estado real de los tres niveles.
 | 2. Dispositivo y despliegue | Cifrado local, sincronización, consumo del servidor, compatibilidad con Android, restauración y seguridad | Prototipos de prueba (E-006 y E-009); cotizador integrado: S21 con dos dispositivos, WhatsApp, hápticos, movimiento, SQLCipher 10/10 y lectura del árbol de accesibilidad; cuatro campos corregidos (buscadores medidos en Edge; falta repetir en el teléfono) (E-015) | Tres pruebas de vinculación rechazada sin ejecutar; web sin conexión en iPhone; desalojo real del navegador; navegador de escritorio persistente; fusión y anonimización en dos dispositivos; restauración sobre base desplegada; instalador interno para Android; iPhone nativo condicionado a cuenta Apple; pruebas que dependen de cuentas definitivas |
 | 3. Usuarias finales (MACA) | Mediana del tiempo frente a hoja base, toques, comprensión y autonomía | Protocolo y catálogo de demostración listos (ninguna medición ejecutada aún) | Sesión 2–3 dic (CA-SES-01/02), piloto (~1 semana) y capacitación (~15 dic, #70, CA-CAP-01/02, CA-ENT-01) |
 
-Fuente: elaboración propia a partir de *Criterios de aceptación* y E-006, E-009, E-012 a E-015 (Barboza Espinoza, 2026d, 2026f, 2026h, 2026j, 2026k, 2026l, 2026m).
+*Nota.* Elaboración propia a partir de *Criterios de aceptación* y E-006, E-009, E-012 a E-015 (Barboza Espinoza, 2026d, 2026f, 2026h, 2026j, 2026k, 2026l, 2026m).
 
 ## 4.8 Actividades realizadas y actividades programadas
 
@@ -302,8 +320,8 @@ La bitácora registra después el editor de cotización, clientes, precios y des
 
 ### 4.8.2 Actividades programadas
 
-La medición de tiempos ya no requiere una sesión presencial: desde el 4 de diciembre de 2026 cada florista cronometra sus casos y los registra en un formulario; el 7 de diciembre D-050 fijó qué tramo se cronometra. Al 7 de diciembre se habían recibido dos tiempos de la línea base con la hoja de cálculo; faltan los demás casos y la tanda con el sistema. También permanecen programados el piloto, la capacitación, el despliegue en las cuentas de la empresa, la carga del catálogo real, los manuales y la entrega institucional. La comparación de tiempos y las mediciones de autonomía, olvidos e impacto se reportarán a partir de esos registros (D-043, D-049 y D-050).
+La medición de tiempos dejó de requerir una sesión presencial: desde el 4 de diciembre de 2026 cada florista cronometraría sus casos y los registraría en un formulario; el 7 de diciembre D-050 fijó qué tramo se cronometraba. Al 7 de diciembre se habían recibido dos tiempos de una florista con la hoja de cálculo. El 11 de diciembre se canceló el cronometraje (D-052), por lo que ya no se pidieron los demás casos ni la tanda con el sistema, y la comparación de tiempos no se realizó. Permanecen programados la capacitación con su prueba de uso, el piloto, el despliegue en las cuentas de la empresa, la carga del catálogo real, los manuales y la entrega institucional. La autonomía se medirá en la prueba de uso, y los olvidos y el impacto dependen del piloto; el capítulo VI describe el método de cada uno (D-043, D-049, D-050 y D-052).
 
-## 4.9 Conclusiones
+## 4.9 Conclusiones del capítulo
 
-La metodología combina el desarrollo guiado por especificaciones con OpenSpec (requisitos escritos, escenarios verificables, revisiones de preparación y de cierre, integración continua y revisión independiente) con el diseño centrado en las usuarias de MACA D'tallitos. El rechazo de la interfaz inicial de C4 mostró la necesidad de una referencia visual verificable, dando origen al *Plan de experiencia MACA* (D-045), la dirección B (D-046), la prueba automática de vocabulario (E-014) y el contrato visual del cotizador (E-015). Al 28 de noviembre de 2026, las evidencias E-001 a E-015 estaban integradas en la rama principal. La validación con las floristas se realiza en diciembre. Estos resultados preparan la transición hacia el desarrollo técnico del capítulo V y los resultados finales del capítulo VI.
+La metodología combina el desarrollo guiado por especificaciones con OpenSpec (requisitos escritos, escenarios verificables, revisiones de preparación y de cierre, integración continua y revisión independiente) con el diseño centrado en las usuarias de MACA D'tallitos. El rechazo de la interfaz inicial de C4 mostró la necesidad de una referencia visual verificable, dando origen al *Plan de experiencia MACA* (D-045), la dirección B (D-046), la prueba automática de vocabulario (E-014) y el contrato visual del cotizador (E-015). Al 28 de noviembre de 2026, las evidencias E-001 a E-015 estaban integradas en la rama principal. La validación con las floristas depende de la capacitación con su prueba de uso y del piloto; el cronometraje se canceló (D-052). Su avance se reporta en el capítulo VI. Estos resultados preparan la transición hacia el desarrollo técnico del capítulo V y los resultados finales del capítulo VI.

@@ -77,6 +77,7 @@ async function customize(project) {
     fields: {}, folioReview: false,`,
   );
   const apiStart = `  const api = {
+    busy: false, report: null, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,`;
   assert(fixture.includes(apiStart), 'El fixture debe exponer la sesión y su taller para inyectar avisos.');
   fixture = fixture.replace(
@@ -102,6 +103,7 @@ async function customize(project) {
     ...(wayParam.includes('especial') ? { especial: () => { (browser.__macaOpenedWays as string[]).push('especial'); } } : {}),
   };
   const api = {
+    busy: false, report: null, web: null,
     ...data, phase, session: { ...activeSession, dataScope }, report, lockNote, message, setMessage, pending, ordersEnabled: true,`,
   );
   await writeFile(fixturePath, fixture);
@@ -251,7 +253,7 @@ try {
 
   // 2. Pendientes abre su cotización conservando estado y «Ver todas» abre el historial completo sin filtrar.
   await page.getByRole('button', { name: /Ramo de rosas rojas/ }).click();
-  await text('Cotización enviada').waitFor();
+  await page.getByRole('heading', { name: 'Por responder', exact: true }).waitFor();
   await button('Regresar a Cotizar').click();
   await verTodas.click();
   const allQuotes = button('Filtrar cotizaciones: Todas las cotizaciones');

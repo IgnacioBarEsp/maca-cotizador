@@ -2,20 +2,20 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { DEFAULT_SPECIAL_DATES, formatSpecialDate, isValidMonthDay, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, type SpecialDate } from '../specialDates/dates';
 import { Icon } from './art';
 import { DeviceScreen } from './DeviceScreen';
+import { failedGroups } from './deviceNotices';
 import { HelpScreen } from './HelpScreen';
-import { ActionRow, ActionRows, Button, ChevronRow, Field, Notice, Row, Screen, Tap, Title, Toggle } from './kit';
+import { ActionRow, ActionRows, Notice, scalableSize, Screen, Tap, Title } from './kit';
 import { BowRule } from './OrderKit';
 import { PreferencesScreen } from './PreferencesScreen';
 import { QuoteRulesScreen } from './QuoteRulesScreen';
 import type { SaveStatus } from './saveStatus';
 import { preferenceSummary, settingsRows, type SettingsPage } from './settingsRows';
 import { SettingsScreen } from './SettingsScreen';
+import { SpecialDates } from './SpecialDates';
+import { LARGE_TEXT, useTextScale } from './textScale';
 import { color, space, TARGET, type } from './theme';
-
-type DateDraft = { id?: string; name: string; day: string; month: string };
 
 export function AjustesScreen({
   api,
@@ -38,10 +38,7 @@ export function AjustesScreen({
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen ?? (preparedPromo ? 'precios' : null));
   const [pricesDirty, setPricesDirty] = useState(false);
-  const [expandedDates, setExpandedDates] = useState(false);
-  const [dateDraft, setDateDraft] = useState<DateDraft | null>(null);
-  const [dateError, setDateError] = useState('');
-  const [busySpecial, setBusySpecial] = useState(false);
+  const large = useTextScale() >= LARGE_TEXT;
   const selectPage = (page: SettingsPage | null) => {
     setOpen(page);
     onOpenPage?.(page === 'precios' || pricesDirty ? 'precios' : page);
@@ -58,11 +55,11 @@ export function AjustesScreen({
   if (!keepMounted) {
     if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
     if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
-    if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
+    if (open === 'cuenta') return <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
     if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
   }
 
-  const pending = api.failed.length + api.conflicts.length;
+  const pending = failedGroups(api.failed).length + api.conflicts.length;
   const rows = settingsRows(api.catalog, api.quoteData,
     preferenceSummary(api.preferences, api.remindersAvailable && api.reminderStatus === 'ready'), status.label);
   const topNotice = pending > 0
@@ -70,60 +67,6 @@ export function AjustesScreen({
     : status.needsAction
       ? 'Hay un aviso de cuenta en «Tu cuenta y este teléfono».'
       : '';
-
-  const upcoming = sortUpcomingSpecialDates(api.specialDates.dates, new Date());
-  const visibleDates = expandedDates ? upcoming : upcoming.slice(0, 3);
-  const canAddDate = upcoming.length < MAX_SPECIAL_DATES;
-  const canRestoreDates = expandedDates || (upcoming.length <= 3
-    && DEFAULT_SPECIAL_DATES.some((base) => !upcoming.some((entry) => entry.id === base.id)));
-
-  const startEdit = (entry: SpecialDate) => {
-    setDateError('');
-    setDateDraft({ id: entry.id, name: entry.name, day: String(entry.day), month: String(entry.month) });
-  };
-  const startNew = () => {
-    setDateError('');
-    setDateDraft({ name: '', day: '', month: '' });
-  };
-  const updateDates = async (action: () => Promise<void>) => {
-    if (busySpecial) return;
-    setBusySpecial(true);
-    setDateError('');
-    try {
-      await action();
-    } catch {
-      setDateError('No pude guardar el cambio. Vuelve a intentarlo.');
-    } finally {
-      setBusySpecial(false);
-    }
-  };
-  const saveDate = async () => {
-    if (!dateDraft || busySpecial) return;
-    const name = dateDraft.name.trim();
-    const day = Number(dateDraft.day.trim());
-    const month = Number(dateDraft.month.trim());
-    if (!name) {
-      setDateError('Escribe un nombre para la fecha.');
-      return;
-    }
-    if (!isValidMonthDay(month, day)) {
-      setDateError('Revisa el día y el mes de esa fecha.');
-      return;
-    }
-    await updateDates(async () => {
-      await api.saveSpecialDate({ id: dateDraft.id, name, month, day });
-      setDateDraft(null);
-    });
-  };
-  const deleteDate = async () => {
-    const id = dateDraft?.id;
-    if (!id) return;
-    await updateDates(async () => {
-      await api.removeSpecialDate(id);
-      setDateDraft(null);
-    });
-  };
-
 
   const menu = (
     <View style={styles.flex}>
@@ -141,110 +84,22 @@ export function AjustesScreen({
           </View>
         )}
         <BowRule />
-        <View style={[styles.divider, styles.datesSection]}>
-          <Toggle
-            label="Fechas especiales"
-            value={api.specialDates.enabled}
-            disabled={busySpecial}
-            onChange={(value) => void updateDates(() => api.toggleSpecialDates(value))}
-          />
-          {api.specialDates.enabled && api.specialDateReminderStatus === 'denied' && (
-            <Notice>Permite los avisos de MACA en los ajustes del teléfono para recibirlos.</Notice>
-          )}
-          <View>
-            {visibleDates.map((entry, index) => (
-              <View key={entry.id} style={index > 0 ? styles.divider : undefined}>
-                <Tap
-                  wide
-                  instant
-                  style={styles.dateRow}
-                  accessibilityLabel={`${entry.name}, ${formatSpecialDate(entry.month, entry.day)}`}
-                  onPress={() => startEdit(entry)}
-                >
-                  <Text style={[type.heading, styles.dateName]}>{entry.name}</Text>
-                  <Text style={type.small}>{formatSpecialDate(entry.month, entry.day)}</Text>
-                </Tap>
-              </View>
-            ))}
-          </View>
-          {upcoming.length > 3 && (
-            <ChevronRow
-              label={expandedDates ? 'Ver menos fechas' : `Ver tus ${upcoming.length} fechas`}
-              expanded={expandedDates}
-              onPress={() => setExpandedDates((current) => !current)}
-            />
-          )}
-          {dateDraft ? (
-            <View style={styles.editor}>
-              <Field plain
-                label="Nombre de la fecha"
-                value={dateDraft.name}
-                onChangeText={(text) => setDateDraft((current) => current ? { ...current, name: text } : null)}
-                placeholder="Ej. Día del Maestro"
-              />
-              <View style={styles.dayMonthRow}>
-                <View style={styles.dayMonthField}>
-                  <Field plain
-                    label="Día"
-                    value={dateDraft.day}
-                    onChangeText={(text) => setDateDraft((current) => current ? { ...current, day: text } : null)}
-                    keyboardType="number-pad"
-                    inputMode="numeric"
-                    placeholder="15"
-                  />
-                </View>
-                <View style={styles.dayMonthField}>
-                  <Field plain
-                    label="Mes (1 a 12)"
-                    value={dateDraft.month}
-                    onChangeText={(text) => setDateDraft((current) => current ? { ...current, month: text } : null)}
-                    keyboardType="number-pad"
-                    inputMode="numeric"
-                    placeholder="5"
-                  />
-                </View>
-              </View>
-              {dateError !== '' && <Notice tone="error">{dateError}</Notice>}
-              <Row>
-                <Button label="Guardar fecha" disabled={busySpecial} onPress={() => void saveDate()} />
-                <Button variant="quiet" label="Cancelar" disabled={busySpecial} onPress={() => { setDateError(''); setDateDraft(null); }} />
-              </Row>
-              {dateDraft.id && (
-                <Button variant="quiet" label="Quitar fecha" disabled={busySpecial} onPress={() => void deleteDate()} />
-              )}
-            </View>
-          ) : canAddDate ? (
-            <Tap wide instant style={styles.addDateRow} accessibilityLabel="Agregar fecha especial" onPress={startNew}>
-              <Icon name="plus" size={18} tint={color.ink} />
-              <Text style={styles.addDateLabel}>Agregar fecha</Text>
-            </Tap>
-          ) : null}
-          {canRestoreDates && (
-            <Button
-              compact
-              variant="quiet"
-              label="Restaurar fechas de México"
-              disabled={busySpecial}
-              onPress={() => void updateDates(api.restoreSpecialDates)}
-            />
-          )}
-          {!dateDraft && dateError !== '' && <Notice tone="error">{dateError}</Notice>}
-        </View>
         <View style={styles.divider}>
           {rows.map(({ page, title, detail, value }, index) => (
             <View key={page} style={index > 0 ? styles.divider : undefined}>
-              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value, page === 'precios' && value && 'sobre tu costo'].filter(Boolean).join('. ')}
+              <Tap wide instant style={[styles.row, large && page === 'precios' && styles.rowLarge]} accessibilityLabel={[title, detail, value, page === 'precios' && value && 'sobre tu costo'].filter(Boolean).join('. ')}
                 onPress={() => { api.setMessage(''); selectPage(page); }}>
-                <View style={styles.copy}>
-                  <Text style={type.heading}>{title}</Text>
-                  {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}
+                <View style={large && page === 'precios' ? undefined : styles.copy}>
+                  <Text style={styles.heading}>{title}</Text>
+                  {detail && <Text style={styles.small}>{detail}</Text>}
                 </View>
-                {value && page === 'precios' ? <View style={styles.pricingValue}>
-                  <Text style={type.heading}>{value}</Text><Text style={type.small}>sobre tu costo</Text>
+                {value && page === 'precios' ? <View style={large ? undefined : styles.pricingValue}>
+                  <Text style={styles.heading}>{value}</Text><Text style={styles.small}>sobre tu costo</Text>
                 </View> : <Icon name="chevron" size={14} tint={color.muted} />}
               </Tap>
             </View>
           ))}
+          <SpecialDates api={api} active={active} />
         </View>
       </Screen>
     </View>
@@ -253,7 +108,7 @@ export function AjustesScreen({
   if (keepMounted) {
     const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} />
       : open === 'preferencias' ? <PreferencesScreen api={api} onDone={close} />
-      : open === 'cuenta' ? <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />
+      : open === 'cuenta' ? <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />
       : open === 'ayuda' ? <HelpScreen api={api} onDone={close} />
       : menu;
     return (
@@ -280,16 +135,11 @@ const styles = StyleSheet.create({
   noticeBlock: { gap: space.sm },
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // With large text the price goes under the name, so no word or figure breaks.
+  rowLarge: { flexDirection: 'column', alignItems: 'stretch' },
   copy: { flex: 1, gap: 2 },
   pricingValue: { alignItems: 'flex-end', maxWidth: '36%' },
-  preferenceDetail: { ...type.small },
+  heading: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
+  small: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  datesSection: { paddingTop: space.md, gap: space.xs },
-  dateRow: { minHeight: TARGET, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  dateName: { flex: 1 },
-  editor: { paddingVertical: space.sm, gap: space.sm },
-  dayMonthRow: { flexDirection: 'row', gap: space.sm },
-  dayMonthField: { flex: 1 },
-  addDateRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  addDateLabel: { ...type.button, color: color.ink },
 });

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "lighten-web-app-start",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Fuentes ligeras en la web, sondeo sin redibujo y lectura más nueva (#233). Los Major de las dos revisiones se corrigieron. Siguen en SKIP el redibujo medido en Edge, la prueba de punta a punta sobre QA (#231) y un posible recordatorio repetido al atrasar el reloj del teléfono (#254); no son deuda nueva."
+}

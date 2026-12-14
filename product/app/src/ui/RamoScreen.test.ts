@@ -22,13 +22,13 @@ vi.mock('react-native', () => ({
 vi.mock('expo-crypto', () => ({}));
 vi.mock('../platform/photo', () => ({ takePhoto: vi.fn() }));
 vi.mock('./art', () => ({ bouquetFor: () => ({ kind: 'blush', seed: 1 }), Icon: () => null }));
-vi.mock('./useImage', () => ({ useImage: () => 'data:image/png;base64,aW1hZ2U=', rememberImage: vi.fn() }));
+vi.mock('./useImage', () => ({ useImage: () => 'data:image/png;base64,aW1hZ2U=', useImageSource: () => ({ uri: 'data:image/png;base64,aW1hZ2U=', pending: false }), rememberImage: vi.fn() }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   const empty = () => null;
   return {
     BackBar: empty, Body: block, Button: ({ label }: { label: string }) => createElement('button', null, label),
-    Notice: block, EditableUnderline: block, editableInputLine: {}, scalableSize: (size: number) => size,
+    Notice: block, EditableUnderline: block, editableInputLine: {}, displayTitle: {}, scalableSize: (size: number) => size,
     PhotoPicker: ({ hasPhoto, rejected }: { hasPhoto: boolean; rejected: boolean }) =>
       createElement('button', { 'data-rejected': String(rejected) }, hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'),
     RecipeAddRow: ({ label }: { label: string }) => createElement('button', null, label),

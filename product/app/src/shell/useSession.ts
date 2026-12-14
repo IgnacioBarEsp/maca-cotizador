@@ -4,9 +4,10 @@
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
-import { LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
+import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
 import type { RecordStore } from '../../../shared/src/protocol/store';
+import type { Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type CatalogDeps } from '../catalog/repository';
 import { readOrders, STORE_SALE_META } from '../order/repository';
@@ -17,25 +18,41 @@ import { orderNotificationPlatform, specialDateNotificationPlatform } from '../p
 import { phonePreferences } from '../platform/preferences';
 import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
-import { DEFAULT_SPECIAL_DATES, MAX_SPECIAL_DATES, type SpecialDate } from '../specialDates/dates';
+import { saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
-import { linkDevice, signInWithPassword } from '../sync/identity';
+import { DeviceRevokedError, linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
-import { runSessionAction } from './session-action';
+import type { EntityName } from '../../../shared/src/protocol/types';
+import {
+  countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, onlyLost, planLink, readLocalLink, readParked, summarizeUnsent,
+  switchAccount, switchWarning, tokenEmail, tokenUid, UID_META,
+} from './accountLink';
+import { dismissRecovered, readRecovered } from '../sync/recovered';
+import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
+import { messageAfter, REFRESH_FAILED, runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
+import { localDate } from '../../../shared/src/domain/quote';
+import { createLastPullStore, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
 const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
-const UID_META = 'uid';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
+const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Tu cuenta y este teléfono».';
+/** D-054: the account left MACA, not the phone: only its data went. */
+export const ACCOUNT_REMOVED = 'Tu cuenta ya no tiene acceso a MACA y se borró lo suyo de este teléfono.';
+export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sigue solo en este teléfono».';
+/** D-054: the parked work of the account entering belonged to a device revoked meanwhile; it went, as D-053 says. */
+export const ASIDE_REVOKED = 'Este teléfono se había desconectado de tu cuenta, así que se borró lo tuyo que seguía solo aquí. Ya entraste con tu cuenta.';
+/** The e-mail saved with the parked work now opens another account (a deleted and created again account, Q1). */
+export const SAVED_ACCOUNT_CHANGED = 'Esa cuenta ya no es la que dejó esto aquí.';
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
@@ -62,13 +79,29 @@ export interface WebInfo {
   serviceWorker: string;
 }
 
+/** Signs in to the account and returns its token. */
+async function signIn(email: string, password: string): Promise<string> {
+  if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
+  return signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
+}
+
+/** The credential vault of this platform, as the account switch uses it. */
+const switchVault = (store: RecordStore) => ({
+  clearCredential: () => clearCredential(store),
+  saveCredential: (credential: string) => saveCredential(store, credential),
+});
+
 async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
-  const deviceId = await store.getMeta('deviceId');
-  const deviceCode = await store.getMeta('deviceCode');
-  const credential = await readCredential(store);
+  // An account switch cut by a crash or a closed app carries on from its mark before anything reads the store (#262).
+  // If it still cannot finish, the mark stays and the next opening tries again; nothing unsent is erased meanwhile.
+  await finishSwitch(store, switchVault(store)).catch(() => undefined);
+  const local = await readLocalLink(store, readCredential);
   const newId = () => Crypto.randomUUID();
-  if (deviceId && deviceCode && credential) {
-    let deviceCredential = credential;
+  if (local.kind !== 'local') {
+    const { deviceId, deviceCode } = local;
+    // Without its credential the device keeps its account and its outbox: it asks for the password (#262).
+    let deviceCredential: string | null = local.kind === 'linked' ? local.credential : null;
+    if (local.kind === 'needs-password') await store.setMeta({ [META.syncState]: 'needs_password' });
     const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
     const engine = new SyncEngine(store, transport, { deviceId, deviceCode }, newId);
@@ -86,11 +119,23 @@ async function readSessionSnapshot(session: Session) {
     store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
   ]);
+  // Work of other accounts kept aside on this phone (P-13). Whoever holds the phone has not proved it is that account,
+  // so the screen gets only how much waits and a masked e-mail: no folios, names nor full address (#262, Codex).
+  const recovered = await readRecovered(store);
+  // A phone linked before #262 never saved the account's e-mail: that row asks for it (revisión nube 262b, M1).
+  const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({
+    uid, account: maskEmail(email), needsEmail: email === null, parkedAt, unsent: describeUnsent(summary),
+    // Only what a restore took waits: the row says «verlo», not «enviarlo» (rerevisión 2 de 262b, m4).
+    onlyLost: onlyLost(summary),
+  }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
-    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered,
+    erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
   };
 }
+
+const NOTHING_ERASED: ReadonlyMap<string, Fields> = new Map();
 
 export function useSession() {
   const [phase, setPhase] = useState<Phase>('cargando');
@@ -102,12 +147,28 @@ export function useSession() {
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const specialDates = useSyncExternalStore(phoneSpecialDates.subscribe, phoneSpecialDates.getSnapshot, phoneSpecialDates.getSnapshot);
   const [report, setReport] = useState<SyncReport | null>(null);
+  // The report the screens show, read by the poll to tell a quiet pass from one that changed something (#233).
+  const shownReport = useRef<SyncReport | null>(null);
+  const [lastPull] = useState(createLastPullStore);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
+  /**
+   * Unsent work of the previous account when another account signs in (#262, P-13): the florist chooses what to do. Only
+   * how much waits and a masked e-mail: the account signing in has not proved it is the previous one (#262, Codex).
+   */
+  const [switchPrompt, setSwitchPrompt] = useState<{ account: string | null; needsEmail: boolean; unsent: string } | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
+  // Shop day and time of the last order reminder plan: a quiet poll plans again when the day changes or the clock
+  // goes back (#233).
+  const reminderPlan = useRef<ReminderPlan | null>(null);
+  // Each read of the session data gets a ticket; only the newest one is published, so a slow older read can't hide
+  // a newer order. `refreshPending` stays set until a read is published, so a failed read is retried (#233).
+  const refreshTicket = useRef(0);
+  const refreshPending = useRef(false);
+  const refreshFailedShown = useRef(false);
   const specialDateReminderVersion = useRef(0);
   const requestReminderPermission = useRef(false);
   const requestSpecialDatePermission = useRef(false);
@@ -137,8 +198,7 @@ export function useSession() {
     }
   }, []);
 
-  const refreshReminders = useCallback(async (current: Session) => {
-    if (!orderNotificationPlatform.supported) return;
+  const planRemindersOnce = useCallback(async (current: Session) => {
     const version = ++reminderVersion.current;
     try {
       const enabled = phonePreferences.getSnapshot().reminders && Boolean(current.linkedCode);
@@ -151,17 +211,61 @@ export function useSession() {
       const presented = book ? planReminders(book.orders, book.shifts, now, true) : [];
       const status = await updateReminders(enabled, future, request, presented);
       if (sessionRef.current === current && reminderVersion.current === version) {
+        // A failed plan leaves the plan unset, so the next poll tries again.
+        reminderPlan.current = status === 'error' ? null : { day: localDate(now), at: now.getTime() };
         setReminderStatus(status);
       }
     } catch {
-      if (sessionRef.current === current && reminderVersion.current === version) setReminderStatus('error');
+      if (sessionRef.current === current && reminderVersion.current === version) {
+        reminderPlan.current = null;
+        setReminderStatus('error');
+      }
     }
   }, []);
 
+  // One plan runs at a time and at most one waits behind it, for the newest session: a burst of saves and polls
+  // plans twice, not once per call. The waiting plan reads the orders when it starts, so it sees every change (#233).
+  const reminderRun = useRef<Promise<void> | null>(null);
+  const reminderWaiting = useRef<Session | null>(null);
+  const refreshReminders = useCallback((current: Session): Promise<void> => {
+    if (!orderNotificationPlatform.supported) return Promise.resolve();
+    if (reminderRun.current) {
+      reminderWaiting.current = current;
+      return reminderRun.current;
+    }
+    const loop = async () => {
+      try {
+        for (let next: Session | null = current; next; next = reminderWaiting.current) {
+          reminderWaiting.current = null;
+          await planRemindersOnce(next);
+        }
+      } finally {
+        // Cleared in the same step that finds nothing waiting, so no call can slip in between and be lost.
+        reminderRun.current = null;
+      }
+    };
+    reminderRun.current = loop();
+    return reminderRun.current;
+  }, [planRemindersOnce]);
+
   const refresh = useCallback(async (current: Session) => {
-    const loaded = await readSessionSnapshot(current);
-    if (sessionRef.current === current) setSnapshot(loaded);
-  }, []);
+    const ticket = ++refreshTicket.current;
+    refreshPending.current = true;
+    const outdated = () => sessionRef.current !== current || refreshTicket.current !== ticket;
+    let loaded: Awaited<ReturnType<typeof readSessionSnapshot>>;
+    try {
+      loaded = await readSessionSnapshot(current);
+    } catch (error) {
+      // An out-of-date read that fails says nothing about what the screen shows: the newer read decides.
+      if (outdated()) return;
+      throw error;
+    }
+    // A newer read is on its way, or the session changed: this one is already out of date.
+    if (outdated()) return;
+    setSnapshot(loaded);
+    lastPull.set(loaded.lastPullAt);
+    refreshPending.current = false;
+  }, [lastPull]);
 
   const adopt = useCallback(
     async (next: Session, previous = sessionRef.current): Promise<boolean> => {
@@ -172,13 +276,18 @@ export function useSession() {
       const loaded = await readSessionSnapshot(next);
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
+      // The first sync of a new identity always redraws, and no older read may replace this one.
+      shownReport.current = null;
+      refreshTicket.current += 1;
+      refreshPending.current = false;
       // Publish the new identity and its data together, including when the store object stays the same.
       setSnapshot(loaded);
+      lastPull.set(loaded.lastPullAt);
       void refreshReminders(next);
       void refreshSpecialDateReminders();
       return true;
     },
-    [refreshReminders, refreshSpecialDateReminders],
+    [refreshReminders, refreshSpecialDateReminders, lastPull],
   );
 
   const open = useCallback(
@@ -311,22 +420,34 @@ export function useSession() {
   }, [phase, requestUnlock]);
 
   const run = useCallback(
-    async (work: (current: Session) => Promise<void>, { background = false, dataScope }: { background?: boolean; dataScope?: string } = {}): Promise<boolean> => {
+    async (
+      work: (current: Session) => Promise<void>,
+      { background = false, dataScope, failure, redraw }: { background?: boolean; dataScope?: string; failure?: string; redraw?: () => boolean } = {},
+    ): Promise<boolean> => {
       const current = sessionRef.current;
       if (dataScope !== undefined && dataScope !== current?.dataScope) throw new LocalWriteScopeError();
       if (!current) return false;
       // A background sync keeps the last message, so an error of the florist's own save stays visible.
       if (!background) setMessage('');
-      const result = await runSessionAction(() => work(current), () => refresh(current));
+      // `redraw` lets a quiet poll skip reading every record again and redrawing the screens (#233).
+      const result = await runSessionAction(() => work(current), async () => {
+        if (!redraw || redraw()) await refresh(current);
+      });
       if (dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
         if (result.error instanceof LocalWriteScopeError) {
           if (dataScope !== undefined) throw result.error;
           return false;
         }
-        setMessage(floristError(result.error));
-      } else if (!result.refreshed) {
-        setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
+      }
+      if (!result.ok || !result.refreshed) {
+        if (result.ok) refreshFailedShown.current = true;
+        setMessage((message) => messageAfter(result, message, failure));
+      } else if (refreshFailedShown.current && !refreshPending.current) {
+        // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
+        // still doesn't redraw.
+        refreshFailedShown.current = false;
+        setMessage((message) => (message === REFRESH_FAILED ? '' : message));
       }
       return result.ok;
     },
@@ -334,42 +455,84 @@ export function useSession() {
   );
 
   const syncing = useRef(false);
+  /** The sync under way, photos included: an account switch waits for it before it decides what is unsent (#262). */
+  const syncRun = useRef<Promise<void> | null>(null);
+  const linking = useRef(false);
   const sync = useCallback(async () => {
-    // Concurrent triggers (timer, foreground, a fresh change) share one run.
-    if (syncing.current) return;
+    // Concurrent triggers (timer, foreground, a fresh change) share one run; none starts while an account signs in.
+    if (syncing.current || linking.current) return;
     syncing.current = true;
+    let finished = () => {};
+    syncRun.current = new Promise<void>((resolve) => { finished = resolve; });
+    // A pass that fails or stops early redraws as before; only a complete pass with nothing new keeps the screens.
+    let quiet = false;
     try {
       await run(async (current) => {
+        const ordersBefore = await current.engine.ordersEnabled();
         const result = await current.engine.sync();
         if (sessionRef.current !== current) return;
-        if (result.state === 'synced') void refreshReminders(current);
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
-        if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
+        const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images) : null;
+        const ordersAfter = await current.engine.ordersEnabled();
+        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
+        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
+        // A read that failed or was overtaken still owes the screens their data, so that pass is never quiet.
+        if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
+          // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are
+          // planned again once the shop day changes or the clock goes back, because they cover today and tomorrow.
+          const lastPullAt = await current.store.getMeta(META.lastPullAt);
+          if (sessionRef.current !== current) return;
+          lastPull.set(lastPullAt);
+          if (result.state === 'synced' && remindersNeedReplan(reminderPlan.current, new Date())) void refreshReminders(current);
+          quiet = true;
+          return;
+        }
+        if (result.state === 'synced') void refreshReminders(current);
+        if (result.state === 'synced') {
+          // #262 (n2): an acceptance only arrives with a pass that brought something, so a quiet pass skips this read.
+          const accepted = await acceptedWhileUnsent(current.store);
+          if (accepted.length > 0 && sessionRef.current === current) setMessage(acceptedWhileUnsentNotice(accepted));
+        }
+        shownReport.current = result;
         setReport(result);
         if (result.state === 'revoked') {
           // The engine already wiped the local data; the credential goes too.
           await cleanShareCache(true).catch(() => {});
           if (sessionRef.current !== current) return;
           await clearCredential(current.store);
+          // D-054: when only the account left, other accounts' work stays aside; nothing of this account may stay there.
+          const accountOnly = result.revoked === 'account';
+          if (accountOnly && current.author !== LOCAL_AUTHOR) await discardParkedWork(current.store, current.author);
+          const othersAside = accountOnly && (await readParked(current.store)).length > 0;
           if (!(await adopt(await startSession(current.store), current))) return;
           await updateReminders(false, []);
-          setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+          setMessage(accountOnly
+            ? `${ACCOUNT_REMOVED}${othersAside ? ACCOUNT_REMOVED_ASIDE : ''}`
+            : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
-        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
-        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
-      }, { background: true });
+      }, { background: true, redraw: () => !quiet });
     } finally {
       syncing.current = false;
+      syncRun.current = null;
+      finished();
     }
-  }, [run, adopt, refreshReminders]);
+  }, [run, adopt, refreshReminders, lastPull]);
 
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncSoon = useCallback(() => {
     if (!sessionRef.current?.linkedCode) return;
     if (syncTimer.current) clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(() => void sync(), CHANGE_DEBOUNCE_MS);
+    syncTimer.current = setTimeout(() => {
+      syncTimer.current = null;
+      void sync();
+    }, CHANGE_DEBOUNCE_MS);
   }, [sync]);
+  // A push scheduled after a save must not outlive the hook.
+  useEffect(() => () => {
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = null;
+  }, []);
 
   /** Runs a catalog write with the session dependencies, then refreshes and schedules a push. */
   const change = useCallback(
@@ -429,9 +592,11 @@ export function useSession() {
     };
   }, [session, phase, sync, refreshReminders]);
 
-  const linking = useRef(false);
   const link = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
+    async (
+      email: string, password: string,
+      { keepUnsent = false, expectUid, emailSaved = false }: { keepUnsent?: boolean; expectUid?: string; emailSaved?: boolean } = {},
+    ): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
       linking.current = true;
@@ -439,8 +604,7 @@ export function useSession() {
       try {
         return await run(async (current) => {
           current.engine.assertWritable();
-          if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
-          const idToken = await signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
+          const idToken = await signIn(email, password);
           const deviceId = await current.store.getMeta('deviceId');
           // One random id per installation, saved before the request: a retry after a lost response
           // gets the same device back instead of leaving an orphan one on the server.
@@ -449,38 +613,93 @@ export function useSession() {
             installId = Crypto.randomUUID();
             await current.store.setMeta({ installId });
           }
-          // Renew on the same engine so neither a sync with the old credential nor a new queue can race it.
-          if (deviceId && current.renewCredential && (await current.store.getMeta(META.syncState)) === 'needs_password') {
+          const signedInUid = tokenUid(idToken);
+          // Parked work goes back only to its own account: an e-mail typed for it may be another one (revisión nube 262b, M1).
+          // With the e-mail saved she typed only the password: that e-mail now opens another account (rerevisión 262b, Q1).
+          if (expectUid !== undefined && signedInUid !== expectUid) {
+            throw new Error(`${emailSaved ? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta.'} No se cambió nada.`);
+          }
+          const accountEmail = tokenEmail(idToken) ?? email.trim();
+          const planNow = async () => planLink({
+            deviceId,
+            syncState: await current.store.getMeta(META.syncState),
+            canRenew: Boolean(current.renewCredential),
+            storedUid: await current.store.getMeta(UID_META),
+            signedInUid,
+            unsent: await countUnsent(current.store),
+            keepUnsent,
+            parkedUids: (await readParked(current.store)).map((entry) => entry.uid),
+          });
+          // Renew on the same engine so neither a sync with the old credential nor a new queue can race it. The same
+          // account keeps its data, so nothing has to stop first.
+          const first = await planNow();
+          if (first.kind === 'renew' && current.renewCredential) {
+            setSwitchPrompt(null);
             await current.renewCredential(async () => {
-              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: deviceId, installId });
+              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: first.deviceId, installId });
               if (sessionRef.current !== current) throw new LocalWriteScopeError();
               current.engine.assertWritable();
               await saveCredential(current.store, linked.credential);
+              await current.store.setMeta({ [EMAIL_META]: accountEmail });
               return linked.credential;
             });
             syncSoon();
             return;
           }
-          const linked = await linkDevice(API_BASE, idToken, { installId });
-          if (sessionRef.current !== current) throw new LocalWriteScopeError();
-          current.engine.assertWritable();
-          // Local-mode data is fictitious and never synchronized: a first link starts from a clean store.
-          let dataScope = current.dataScope;
+          // Another account: writes, the sync and the photo upload stop before anything decides what is unsent, so no
+          // change, conflict or photo arrives after the count and is left out of the copy (#262, Codex).
           await current.engine.retire();
+          await syncRun.current;
+          let dataScope = current.dataScope;
+          let revokedAside: string | undefined;
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
-            await current.store.wipe();
+            const plan = await planNow();
+            if (plan.kind === 'confirm-switch') {
+              // Nothing is linked or erased: the florist goes back to the previous account or keeps its work aside.
+              const previous = await current.store.getMeta(EMAIL_META);
+              setSwitchPrompt({ account: maskEmail(previous), needsEmail: previous === null, unsent: describeUnsent(await summarizeUnsent(current.store)) });
+              throw new Error(switchWarning(plan.unsent));
+            }
+            setSwitchPrompt(null);
+            if (plan.kind === 'renew') throw new Error('No pude volver a abrir tu cuenta. Vuelve a intentarlo.');
+            // This account's own work kept aside earlier goes back to its device, so the server accepts it as that device's.
+            let waiting = plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
+            let linked: Awaited<ReturnType<typeof linkDevice>>;
+            try {
+              linked = await linkDevice(API_BASE, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
+            } catch (error) {
+              if (!waiting || !(error instanceof DeviceRevokedError) || sessionRef.current !== current) throw error;
+              // D-054: her parked work belongs to a device revoked meanwhile; it can never be sent, and a revoked device
+              // erases what it kept (D-053). She enters as a new device instead of staying stuck here, and it goes in the
+              // last write of the switch: if this second link or the switch fails, nothing was erased and the next try
+              // lands here again (rerevisión 2 de 262b, m2).
+              linked = await linkDevice(API_BASE, idToken, { installId });
+              if (sessionRef.current !== current) throw new LocalWriteScopeError();
+              revokedAside = waiting.uid;
+              waiting = undefined;
+            }
+            if (sessionRef.current !== current) throw new LocalWriteScopeError();
+            if (waiting && linked.deviceId !== waiting.deviceId) throw new Error('No pude volver a abrir el teléfono de esa cuenta. Lo que no se envió sigue aquí.');
+            // Local-mode data are fictitious and never synchronized: a first link starts from a clean store. Another
+            // account's unsent work is never erased here: it is kept aside first, and the switch survives a cut (#262).
             dataScope = Crypto.randomUUID();
-            await saveCredential(current.store, linked.credential);
-            await current.store.setMeta({
-              installId,
-              deviceId: linked.deviceId,
-              deviceCode: linked.deviceCode,
-              [UID_META]: linked.uid,
-              [META.syncState]: null,
-              [META.epoch]: linked.epoch,
-              [META.folioServerHigh]: String(linked.folioHighWater),
-            });
+            await switchAccount(current.store, {
+              park: plan.park,
+              enteringUid: signedInUid,
+              restore: Boolean(waiting),
+              dropParkedUid: revokedAside,
+              credential: linked.credential,
+              deviceMeta: {
+                installId,
+                deviceId: linked.deviceId,
+                deviceCode: linked.deviceCode,
+                [UID_META]: linked.uid,
+                [META.epoch]: linked.epoch,
+                [META.folioServerHigh]: String(linked.folioHighWater),
+                [EMAIL_META]: accountEmail,
+              },
+            }, { ...switchVault(current.store), newId: () => Crypto.randomUUID(), now: () => new Date().toISOString() });
           } catch (error) {
             if (sessionRef.current === current) await adopt(await startSession(current.store, dataScope), current);
             throw error;
@@ -488,6 +707,7 @@ export function useSession() {
           const next = await startSession(current.store, dataScope);
           if (!(await adopt(next, current))) throw new LocalWriteScopeError();
           syncSoon();
+          if (revokedAside !== undefined) setMessage(ASIDE_REVOKED);
         });
       } finally {
         linking.current = false;
@@ -497,8 +717,55 @@ export function useSession() {
     [run, adopt, syncSoon],
   );
 
-  const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
-  const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
+  /** Goes back to the account whose work waits on this phone, with its password (P-13): its e-mail stays hidden. */
+  const returnToPrevious = useCallback(async (password: string, typedEmail = '') => {
+    const current = sessionRef.current;
+    const email = current ? await current.store.getMeta(EMAIL_META) : null;
+    return link(email ?? typedEmail, password);
+  }, [link]);
+
+  /**
+   * Signs in as the account of some parked work, which restores it to its outbox (P-13). A phone linked before #262 saved
+   * no e-mail, so the florist types it, and only that account's token goes on (revisión nube 262b, M1).
+   */
+  const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean; email?: string } = {}) => {
+    const current = sessionRef.current;
+    if (!current) return false;
+    const saved = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email ?? null;
+    const email = saved ?? options.email?.trim();
+    if (!email) {
+      setMessage('Escribe el correo de esa cuenta.');
+      return false;
+    }
+    // Another account's unsent work opens the switch decision here too; «Dejar pendiente y entrar» answers it (#262).
+    return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid, emailSaved: saved !== null });
+  }, [link]);
+
+  /**
+   * Erases one account's parked work, only after that account's password proves it is the owner (#262, Codex). The
+   * florist confirmed it first in the house window.
+   */
+  const discardParked = useCallback(async (uid: string, password: string, typedEmail = '') => {
+    if (linking.current) return false;
+    return run(async (current) => {
+      // Without a saved e-mail (a phone linked before #262) the florist types it; the token still proves the owner (M1).
+      const saved = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email ?? null;
+      const email = saved ?? typedEmail.trim();
+      if (!email) throw new Error('Escribe el correo de esa cuenta. No se borró nada.');
+      const idToken = await signIn(email, password);
+      if (tokenUid(idToken) !== uid) {
+        throw new Error(`${saved ? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta.'} No se borró nada.`);
+      }
+      await discardParkedWork(current.store, uid);
+    });
+  }, [run]);
+
+  // A notice taken away is written when its screen closes (P-07): `dataScope` is the account it was read in, and
+  // `erases` is what its label said, so nothing is deleted from another account or without having been named.
+  // Both are written when she is already in another screen, so they leave its message alone.
+  const discardFailed = useCallback((opId: string | readonly string[], { dataScope, erases }: { dataScope?: string; erases?: boolean } = {}) =>
+    run((current) => current.engine.discardFailed(opId, erases), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
+  const dismissConflict = useCallback((opId: string, dataScope?: string) => run((current) => current.store.clearConflict(opId), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
   const savePhonePreferences = useCallback((patch: Partial<DevicePreferences>) => saveSessionPreferences(
     patch, phonePreferences, sessionRef.current, orderNotificationPlatform.supported, async (current, enabled) => {
       if (sessionRef.current !== current) return;
@@ -515,44 +782,19 @@ export function useSession() {
     }
   }, [refreshSpecialDateReminders]);
 
-  const saveSpecialDate = useCallback(async (input: { id?: string; name: string; month: number; day: number }) => {
-    await phoneSpecialDates.save((current) => {
-      const existing = input.id ? current.dates.find((item) => item.id === input.id) : undefined;
-      if (existing) {
-        return {
-          ...current,
-          dates: current.dates.map((item) => item.id === input.id
-            ? { ...item, name: input.name, month: input.month, day: input.day }
-            : item),
-        };
-      }
-      const nextDate: SpecialDate = {
-        id: input.id ?? Crypto.randomUUID(),
-        name: input.name,
-        month: input.month,
-        day: input.day,
-        custom: true,
-      };
-      return { ...current, dates: [...current.dates, nextDate].slice(0, MAX_SPECIAL_DATES) };
-    });
+  // Each change is a small update of the saved dates and then of this phone's reminders.
+  const updateSpecialDates = useCallback(async (update: Parameters<typeof phoneSpecialDates.save>[0]) => {
+    await phoneSpecialDates.save(update);
     await refreshSpecialDateReminders();
   }, [refreshSpecialDateReminders]);
-
-  const removeSpecialDate = useCallback(async (id: string) => {
-    await phoneSpecialDates.save((current) => ({
-      ...current,
-      dates: current.dates.filter((item) => item.id !== id),
-    }));
-    await refreshSpecialDateReminders();
-  }, [refreshSpecialDateReminders]);
-
-  const restoreSpecialDates = useCallback(async () => {
-    await phoneSpecialDates.save((current) => {
-      const custom = current.dates.filter((item) => item.custom && !DEFAULT_SPECIAL_DATES.some((base) => base.id === item.id));
-      return { ...current, dates: [...DEFAULT_SPECIAL_DATES, ...custom].slice(0, MAX_SPECIAL_DATES) };
-    });
-    await refreshSpecialDateReminders();
-  }, [refreshSpecialDateReminders]);
+  const saveSpecialDate = useCallback((date: SpecialDate) =>
+    updateSpecialDates((current) => withSpecialDate(current, date)), [updateSpecialDates]);
+  const turnSpecialDate = useCallback((id: string, on: boolean) =>
+    updateSpecialDates((current) => withDateOff(current, id, !on)), [updateSpecialDates]);
+  const removeSpecialDate = useCallback((id: string) =>
+    updateSpecialDates((current) => withoutSpecialDate(current, id)), [updateSpecialDates]);
+  const bringBackSpecialDate = useCallback((date: SpecialDate) =>
+    saveSpecialDateBack(updateSpecialDates, date), [updateSpecialDates]);
 
   return {
     phase,
@@ -562,7 +804,8 @@ export function useSession() {
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,
     ordersEnabled: snapshot?.ordersEnabled ?? false,
-    lastPullAt: snapshot?.lastPullAt ?? null,
+    /** Time of the last sync with the account; a quiet poll moves it without redrawing the screens (#233). */
+    lastPull,
     reminderStatus,
     preferences,
     remindersSupported: orderNotificationPlatform.supported,
@@ -574,16 +817,30 @@ export function useSession() {
     toggleSpecialDates,
     saveSpecialDate,
     removeSpecialDate,
-    restoreSpecialDates,
+    turnSpecialDate,
+    bringBackSpecialDate,
     pending: snapshot?.pending ?? 0,
     rejectedPhotoKeys: snapshot?.rejectedPhotoKeys ?? new Set<string>(),
     failed: snapshot?.failed ?? [],
     conflicts: snapshot?.conflicts ?? [],
+    /** The rejected changes whose record goes when all its notices do, because it never reached the account, with its fields. */
+    erasingFailed: snapshot?.erasingFailed ?? NOTHING_ERASED,
     report,
     web,
     message,
     lockNote,
     busy,
+    switchPrompt,
+    clearSwitchPrompt: () => setSwitchPrompt(null),
+    returnToPrevious,
+    signInParked,
+    parked: snapshot?.parked ?? [],
+    recovered: snapshot?.recovered ?? [],
+    // Written when «Tu cuenta» closes, like the other notices there (P-07): it leaves the next screen's message alone.
+    // `dataScope` is the account of the tap: since D-056 each account has its own list, so it never lands in another's.
+    dismissRecovered: (entity: EntityName, id: string, dataScope?: string) =>
+      run((current) => dismissRecovered(current.store, entity, id), { dataScope, background: true, failure: NOTICE_FAILED }),
+    discardParked,
     setMessage,
     submitPassphrase,
     forgetPassphrase,

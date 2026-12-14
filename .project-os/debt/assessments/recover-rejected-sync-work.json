@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "recover-rejected-sync-work",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Avisos de lo rechazado, lo perdido al restaurar y el cambio de cuenta (#262). Cuatro rondas de revisión adversarial en la nube y cierre en Edge en la PC. m3, Qa y Qb de 262b no son deuda: D-058 decide conservar lo apartado sin un camino nuevo que borre; la salida existente es revocar el teléfono (guía 06). Se revisan si la app se abre a más de una tienda."
+}

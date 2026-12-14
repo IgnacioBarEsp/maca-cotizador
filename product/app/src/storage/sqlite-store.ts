@@ -8,6 +8,7 @@ import type {
   PendingOp,
   PushResultsCommit,
   RecordStore,
+  WipeOptions,
 } from '../../../shared/src/protocol/store';
 import { missingFailedOp, opRecordKey, recordKey, tombstoneKeys } from '../../../shared/src/protocol/store';
 import type { EntityName, Operation } from '../../../shared/src/protocol/types';
@@ -27,6 +28,7 @@ CREATE TABLE IF NOT EXISTS outbox (local_seq INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS failed (op_id TEXT PRIMARY KEY, local_seq INTEGER NOT NULL, op TEXT NOT NULL, reason TEXT NOT NULL, record TEXT);
 CREATE TABLE IF NOT EXISTS conflicts (op_id TEXT PRIMARY KEY, op TEXT NOT NULL, current TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS aside (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL);
 PRAGMA user_version = 1;
 `;
 
@@ -313,9 +315,23 @@ export class SqliteRecordStore implements RecordStore {
     });
   }
 
-  async wipe(): Promise<void> {
+  async wipe(options: WipeOptions = {}): Promise<void> {
     await this.transaction(async () => {
-      for (const table of ['records', 'outbox', 'failed', 'conflicts', 'meta']) await this.db.runAsync(`DELETE FROM ${table}`);
+      // An older app's wipe lists only the first five tables, so the aside table survives it (#262, P-13).
+      const tables = ['records', 'outbox', 'failed', 'conflicts', 'meta', ...(options.keepAside ? [] : ['aside'])];
+      for (const table of tables) await this.db.runAsync(`DELETE FROM ${table}`);
+      await writeMeta(this.db, options.meta ?? {});
+    });
+  }
+
+  async getAside(): Promise<string | null> {
+    return (await this.serialized(() => this.db.getFirstAsync<{ value: string }>('SELECT value FROM aside WHERE id = 1')))?.value ?? null;
+  }
+
+  async setAside(value: string | null): Promise<void> {
+    await this.transaction(async () => {
+      if (value === null) await this.db.runAsync('DELETE FROM aside WHERE id = 1');
+      else await this.db.runAsync('INSERT OR REPLACE INTO aside (id, value) VALUES (1, ?)', value);
     });
   }
 }

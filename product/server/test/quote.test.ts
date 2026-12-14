@@ -1,7 +1,8 @@
+import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { storedNumbers } from '../../shared/src/domain/quote';
+import { ACCEPTED_VERSION, storedNumbers } from '../../shared/src/domain/quote';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type OperationKind } from '../../shared/src/protocol/types';
-import { clientFields, newClient, quoteFields, quotePriceFields, serverRecord, type TestClient } from './helpers';
+import { clientFields, newClient, orderFields, paymentFields, quoteFields, quotePriceFields, serverRecord, type TestClient } from './helpers';
 
 const sentAt = '2026-11-26T23:00:00Z';
 const validUntil = '2026-11-29';
@@ -101,6 +102,146 @@ describe('cotizaciones y clientes en el Worker', () => {
       .toMatchObject({ status: 'invalid', reason: 'frozen_quote:finalPriceCents' });
     expect(JSON.parse((await serverRecord('quote', draft.id))?.fields ?? '{}')).toEqual({
       ...draft.fields, ...sent, status: 'aceptada', acceptedAt: answeredAt,
+    });
+  });
+
+  it('«No la mandé» regresa una enviada a borrador, limpia lo que escribió el envío y no deja pasar otro cambio (P-06)', async () => {
+    const client = await newClient();
+    const clientId = crypto.randomUUID();
+    expect(await pushOne(client, 'client', clientId, 'create', clientFields(client))).toMatchObject({ status: 'applied' });
+    const draft = await quoteDraft(client, { clientId });
+    const photo = 'd'.repeat(32);
+    const sent = { status: 'enviada', sentAt, validUntil, shareDescription: 'Descripción pública ficticia', shareDepositPercent: 35, sharePhotoKey: photo };
+    const unsent = { status: 'borrador', sentAt: null, validUntil: null, shareDescription: null, shareDepositPercent: null, sharePhotoKey: null };
+    expect(await pushOne(client, 'quote', draft.id, 'update', sent, 1)).toMatchObject({ status: 'applied', record: { revision: 2 } });
+
+    for (const [patch, reason] of [
+      [{ status: 'borrador' }, 'bad_fields:sharePhotoKey:estado'],
+      [{ ...unsent, sentAt }, 'bad_fields:sentAt:estado'],
+      [{ ...unsent, validUntil }, 'bad_fields:sentAt:estado'],
+      [{ ...unsent, validUntil: '2026-12-31' }, 'frozen_quote:validUntil'],
+      [{ ...unsent, shareDepositPercent: 35 }, 'bad_fields:shareDepositPercent:estado'],
+      [{ ...unsent, ...quotePriceFields(1200) }, 'frozen_quote:finalPriceCents'],
+      [{ ...unsent, title: 'Otro ramo ficticio' }, 'frozen_quote:title'],
+      [{ ...unsent, clientId: 'otro-cliente-ficticio' }, 'frozen_quote:clientId'],
+    ] as const) {
+      expect(await pushOne(client, 'quote', draft.id, 'update', patch, 2)).toMatchObject({ status: 'invalid', reason, record: { revision: 2 } });
+    }
+
+    expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2))
+      .toMatchObject({ status: 'applied', record: { revision: 3, fields: { ...draft.fields, ...unsent } } });
+    // The partner's phone receives the draft, and the log says who took it back.
+    const partner = await newClient();
+    const pulled = await partner.transport.pull(0, partner.link.epoch);
+    expect(pulled).toMatchObject({ status: 200, body: { records: expect.arrayContaining([expect.objectContaining({ id: draft.id, revision: 3, fields: expect.objectContaining(unsent) })]) } });
+    const log = await env.DB.prepare("SELECT kind, actor FROM change_log WHERE entity = 'quote' AND entity_id = ? ORDER BY seq").bind(draft.id).all<{ kind: string; actor: string }>();
+    expect(log.results.map(({ kind }) => kind)).toEqual(['create', 'update', 'update']);
+    expect(log.results[2]?.actor).toBe(log.results[0]?.actor);
+    expect(log.results[2]?.actor).toBeTruthy();
+    // It is an ordinary draft again: it can be edited and sent with a new validity.
+    expect(await pushOne(client, 'quote', draft.id, 'update', { title: 'Ramo corregido' }, 3)).toMatchObject({ status: 'applied', record: { revision: 4 } });
+    expect(await pushOne(client, 'quote', draft.id, 'update', sent, 4)).toMatchObject({ status: 'applied', record: { revision: 5, fields: { title: 'Ramo corregido', ...sent } } });
+    // An answer written from the version that was still sent does not land on a later one without notice.
+    expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 5)).toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'aceptada', acceptedAt: answeredAt }, 5)).toMatchObject({ status: 'conflict' });
+  });
+
+  it('«No la mandé» también vale cuando ya venció, y el envío siguiente trae su propia vigencia (P-06)', async () => {
+    const client = await newClient();
+    const clientId = crypto.randomUUID();
+    expect(await pushOne(client, 'client', clientId, 'create', clientFields(client))).toMatchObject({ status: 'applied' });
+    const draft = await quoteDraft(client, { clientId });
+    const unsent = { status: 'borrador', sentAt: null, validUntil: null };
+    expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', sentAt: '2026-01-05T18:00:00.000Z', validUntil: '2026-01-08' }, 1))
+      .toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2)).toMatchObject({ status: 'applied', record: { fields: unsent } });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', sentAt, validUntil }, 3))
+      .toMatchObject({ status: 'applied', record: { fields: { sentAt, validUntil } } });
+  });
+
+  describe('la otra cuenta la regresa a borrador mientras este teléfono, sin internet, la acepta y aparta con anticipo (P-06)', () => {
+    const sent = { sentAt, validUntil, shareDescription: 'Descripción pública ficticia', shareDepositPercent: 35, sharePhotoKey: null };
+    const unsent = { status: 'borrador', sentAt: null, validUntil: null, shareDescription: null, shareDepositPercent: null, sharePhotoKey: null };
+    const quotePatch = { status: 'aceptada', acceptedAt: answeredAt };
+
+    /** Phone A holds the sent quote; phone B changes it in the account; then A writes offline and synchronizes. */
+    async function twoPhones(accept: Fields, partnerChanges: Fields[], { olderApp = false } = {}) {
+      const [a, b] = [await newClient(), await newClient()];
+      const quoteId = crypto.randomUUID();
+      const orderId = crypto.randomUUID();
+      const paymentId = crypto.randomUUID();
+      const fields = quoteFields(a, 1000, { clientId: 'cliente-ficticio' });
+      await a.engine.create('quote', quoteId, fields);
+      await a.engine.update('quote', quoteId, { status: 'enviada', ...sent });
+      expect(await a.engine.sync()).toMatchObject({ state: 'synced', failed: 0 });
+      await b.engine.sync();
+      for (const patch of partnerChanges) await b.engine.update('quote', quoteId, patch);
+      expect(await b.engine.sync()).toMatchObject({ state: 'synced', failed: 0, conflicts: 0 });
+      // The acceptance repeats the version the client answered, as the app does since #262 (n1); an older app does not.
+      const version = Object.fromEntries(ACCEPTED_VERSION.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]!]));
+      await a.engine.update('quote', quoteId, olderApp || accept.status !== 'aceptada' ? accept : { ...accept, ...version });
+      const order = orderFields(a, quoteId, { ...fields, ...sent, ...quotePatch }, { state: 'confirmado' });
+      await a.engine.createOrder(orderId, order, undefined, { id: paymentId, fields: paymentFields(a, orderId, 400) });
+      const report = await a.engine.sync();
+      await b.engine.sync();
+      return { a, b, quoteId, orderId, paymentId, report };
+    }
+
+    it('vale la respuesta de la clienta: la aceptación, el pedido y el pago quedan en la cuenta', async () => {
+      const { a, b, quoteId, orderId, paymentId, report } = await twoPhones({ ...quotePatch, ...sent }, [unsent]);
+      expect(report).toMatchObject({ state: 'synced', conflicts: 0, failed: 0, pending: 0 });
+      for (const phone of [a, b]) {
+        expect(await phone.store.getRecord('quote', quoteId)).toMatchObject({ deleted: false, fields: { ...quotePatch, ...sent } });
+        expect(await phone.store.getRecord('order', orderId)).toMatchObject({ deleted: false, fields: { quoteId, state: 'confirmado' } });
+        expect(await phone.store.getRecord('payment', paymentId)).toMatchObject({ deleted: false, fields: { orderId, amountCents: 400 } });
+      }
+    });
+
+    it('#262 (n1): «No la mandé» y enseguida «Ya la mandé» la dejan idéntica, y la respuesta de la clienta vale', async () => {
+      const { a, b, quoteId, orderId, paymentId, report } = await twoPhones({ ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent }]);
+      expect(report).toMatchObject({ state: 'synced', conflicts: 0, failed: 0, pending: 0 });
+      for (const phone of [a, b]) {
+        expect(await phone.store.getRecord('quote', quoteId)).toMatchObject({ deleted: false, fields: { ...quotePatch, ...sent } });
+        expect(await phone.store.getRecord('order', orderId)).toMatchObject({ deleted: false, fields: { quoteId, state: 'confirmado' } });
+        expect(await phone.store.getRecord('payment', paymentId)).toMatchObject({ deleted: false, fields: { orderId, amountCents: 400 } });
+      }
+    });
+
+    it('#262 (n1): si la app de este teléfono no repite la versión aceptada, la misma fecha no basta y queda por revisar', async () => {
+      const { a, orderId, report } = await twoPhones({ ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent }], { olderApp: true });
+      expect(report).toMatchObject({ conflicts: 1, failed: 1, pending: 0 });
+      expect(await a.store.listFailed()).toMatchObject([{ reason: 'quote_not_accepted', op: { entityId: orderId } }]);
+    });
+
+    it.each([
+      ['la corrigió después', { ...quotePatch, ...sent }, [unsent, quotePriceFields(1200)]],
+      ['la regresó y la volvió a mandar con la misma fecha y otro precio', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent, ...quotePriceFields(1200) }]],
+      ['la regresó y la volvió a mandar con la misma fecha y otra receta', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent, title: 'Otro ramo ficticio' }]],
+      ['la envió otra vez con su propia fecha', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent, sentAt: answeredAt }]],
+      ['la regresó, la volvió a mandar y la corrigió', { ...quotePatch, ...sent }, [unsent, quotePriceFields(1200), { status: 'enviada', ...sent }]],
+      ['anotó que no le interesó', { ...quotePatch, ...sent }, [{ status: 'rechazada', closedAt: answeredAt }]],
+      ['la canceló', { ...quotePatch, ...sent }, [{ status: 'cancelada', closedAt: answeredAt }]],
+      ['la regresó, y la app de este teléfono es anterior', quotePatch, [unsent]],
+    ] as const)('si la otra cuenta %s, el servidor no adivina: el pedido y su pago quedan por revisar en el teléfono', async (_case, accept, changes) => {
+      const { a, b, orderId, paymentId, report } = await twoPhones(accept, [...changes]);
+      expect(report).toMatchObject({ conflicts: 1, failed: 1, pending: 0 });
+      expect(await b.store.getRecord('order', orderId)).toBeNull();
+      expect(await a.store.listFailed()).toMatchObject([{
+        reason: 'quote_not_accepted', op: { entityId: orderId, fields: { deliveryDate: '2026-11-29' }, initialPayment: { id: paymentId, fields: { amountCents: 400 } } },
+      }]);
+    });
+
+    it('una aceptación encadenada o con otra vigencia no pasa por encima de un borrador', async () => {
+      const client = await newClient();
+      const draft = await quoteDraft(client, { clientId: 'cliente-ficticio' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', ...sent }, 1)).toMatchObject({ status: 'applied' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2)).toMatchObject({ status: 'applied' });
+      const accept = { ...quotePatch, ...sent };
+      expect(await pushOne(client, 'quote', draft.id, 'update', accept, 2, crypto.randomUUID())).toMatchObject({ status: 'conflict', record: { revision: 3 } });
+      expect(await pushOne(client, 'quote', draft.id, 'update', { ...accept, validUntil: '2027-12-31' }, 2)).toMatchObject({ status: 'conflict' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', { ...accept, title: 'Otro ramo ficticio' }, 2)).toMatchObject({ status: 'conflict' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', accept, 3)).toMatchObject({ status: 'invalid', reason: 'bad_state_transition' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', accept, 2)).toMatchObject({ status: 'applied', record: { revision: 4, fields: accept } });
     });
   });
 

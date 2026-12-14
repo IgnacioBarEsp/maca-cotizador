@@ -11,7 +11,7 @@
 
 - **Origen:** la revisión adversarial independiente de #90, el 29 de septiembre de 2026.
 - **Archivo:** [`history/README-pre-bootstrap.md`](../history/README-pre-bootstrap.md), sección "La solución".
-- **Contenido:** un ejemplo con la receta de un modelo. Sus cantidades coinciden en valor y en orden con la transcripción privada de los audios de julio (fuente F11 de [E-007](E-007-maca-process-reconciliation.md)). El modelo no tiene ficha técnica.
+- **Contenido:** un ejemplo con la receta de un modelo. Sus cantidades coinciden en valor y en orden con la transcripción privada de los audios recibidos el 10 de agosto de 2026 (fuente F11 de [E-007](E-007-maca-process-reconciliation.md)). El modelo no tiene ficha técnica.
 - **Clasificación:** información comercial confidencial, no datos personales.
 - **Antigüedad:** versionado desde el 17 de agosto de 2026, primero en la raíz y después en `history/`. Los identificadores de esos commits no se citan, para no dejar el texto anterior a un clic (D-031).
 
@@ -24,7 +24,7 @@
 ## Verificación
 
 - **Barrido privado de firmas de receta.**
-  - Método: compara cada ventana de tres líneas de los archivos del repositorio, rastreados y nuevos, con los pares cantidad-material de las 22 fichas técnicas y de la receta del audio de julio. Reporta una ventana cuando comparte al menos dos pares con una misma receta.
+  - Método: compara cada ventana de tres líneas de los archivos del repositorio, rastreados y nuevos, con los pares cantidad-material de las 22 fichas técnicas y de la receta del audio recibido el 10 de agosto. Reporta una ventana cuando comparte al menos dos pares con una misma receta.
   - Controles: tiene un control positivo y uno negativo, y los dos pasan.
   - Antes: 3 ventanas en 244 archivos rastreados, todas en el pasaje sanitizado.
   - Después: 0 coincidencias.

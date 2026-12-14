@@ -25,6 +25,8 @@ async function put(entity: string, id: string, fields: Fields): Promise<void> {
     env.DB.prepare(
       "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES (?, ?, 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
     ).bind(entity, id, JSON.stringify(fields)),
+    // Rows put directly stand for data written before #268: they keep the rule of the phone's dates.
+    env.DB.prepare("UPDATE meta SET value = (SELECT CAST(MAX(seq) AS TEXT) FROM change_log) WHERE key = 'received_since_seq'"),
   ]);
 }
 

@@ -18,9 +18,9 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 
 | Flujo | Pestaña | Pantallas, en orden | Toques usual · largo | Termina en |
 |---|---|---|---|---|
-| F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 10 | Cotización aceptada |
+| F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 9 | Cotización aceptada |
 | F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 6 · 15 | Precio final escrito |
-| F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 11 | Aceptada, rechazada, cancelada o versión nueva |
+| F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 10 | Aceptada, rechazada, cancelada o versión nueva |
 | F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 · 22 | Pedido apartado con fecha elegida |
 | F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
 | F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
@@ -33,9 +33,9 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-12 Precios y Calcular porcentaje | Ajustes | Ajustes → Precios y descuentos → Calcular porcentaje | 3 | Precios guardados |
 | F-13 Primer uso y clave | Arranque | Bienvenida → Cotizar | 3 | Dentro de la app |
 | F-13b Volver a entrar y Tu cuenta | Arranque | Hola de nuevo → Tu cuenta | 1 · 5 | Dentro de la app |
-| F-14 Fechas especiales | Ajustes | Ajustes → Precios y descuentos | 5 (código) | Fecha guardada |
+| F-14 Fechas especiales | Ajustes | Ajustes → Precios y descuentos | 4 (código) | Fecha guardada |
 | F-15 Reglas, Preferencias y Ayuda | Ajustes | Reglas, Preferencias, Ayuda | 1 · 5 | Preferencias guardadas |
-| F-16 Recuperar lo que no se guardó | Pedidos | Pedidos, Tu cuenta, aviso de pedido que ya no existe | 2 (código) | Nada queda a medias |
+| F-16 Recuperar lo que no se guardó | Pedidos | Pedidos, Tu cuenta (avisos y lo perdido al restaurar), aviso de pedido que ya no existe | 2 (código) | Nada queda a medias |
 | F-17 Guardar una cotización como ramo nuevo | Cotizar | Lista para enviar | 2 (código) | Ramo nuevo en el Catálogo |
 
 Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
@@ -56,10 +56,10 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Cotizar | Desde un ramo | pantalla | La lista de ramos |
 | Desde un ramo | Elegir el ramo | pantalla | El editor |
 | Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta |
-| Lista para enviar | «Compartir» o «Ya la envié», luego «Ya aceptó» | dato | Aceptada |
+| Lista para enviar | «Enviar» y, al volver de la app elegida, «Ya aceptó» | dato | Aceptada, con «Deshacer» y «Apartar el pedido» |
 
 - Viaja: el ramo y la clienta.
-- Salida: ‹ Atrás en cada paso; el borrador se guarda solo y «Descartar» pide confirmar.
+- Salida: ‹ Atrás en cada paso y, ya enviada, a Cotizar; el borrador se guarda solo y «Descartar» pide confirmar.
 
 **F-02 Ajustar la receta y fijar el precio.** Todo ocurre en el editor, sobre el dato:
 - − y + por flor;
@@ -68,13 +68,17 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - «Precios de temporada», un interruptor;
 - el precio final escrito y su motivo, bajo los precios.
 
-**F-05 Enviar y dar seguimiento.** En la tarjeta, «Ya la envié» o «Compartir». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro. Cada cambio de estado se confirma en su lugar:
-- «Ya aceptó»;
-- «No le interesó»;
-- «Cancelar cotización»;
-- «Hacer otra versión».
+**F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro:
+- «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
+- «Ya la mandé» la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta y la deja como estaba, sin cambiar su fecha ni su vigencia;
+- «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció. Si los precios cambiaron, queda «Por revisar» y el botón es «Ajustar la cotización»;
+- «Ya aceptó» y «No le interesó» ofrecen «Deshacer»; la respuesta se guarda al salir, al seguir o al pasar la app a segundo plano;
+- «Cancelar cotización» pide confirmar en su lugar;
+- «Hacer otra versión» crea un borrador y es el botón principal cuando ya venció.
 
-**F-06 Apartar el pedido.** «Convertir en pedido» abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
+El caso usual cuenta 3 toques: «Ver tarjeta», la clienta y «Enviar». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.
+
+**F-06 Apartar el pedido.** «Apartar el pedido», en la cotización aceptada, abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
 
 El caso usual cuenta 6 toques desde la cotización aceptada, incluida la fecha y un anticipo con forma de pago. El largo cuenta 22 con hora, envío, turno, domicilio, referencias, costo, teléfono, destinataria, tarjeta y anticipo.
 
@@ -91,7 +95,7 @@ Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El rec
 - la hora y quién recoge o recibe, arriba;
 - el estado en tres pasos y su acción siguiente en el pie fijo;
 - el saldo y los pagos;
-- la recolección;
+- los datos de la recolección o del envío; en un envío, el teléfono de quien recibe con «Llamar» y «Escribir» y el costo de envío (#260);
 - la receta;
 - el historial;
 - el comprobante;
@@ -108,19 +112,19 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-10 Clientas.** En Clientes se busca por nombre o teléfono y se abre a quien ya está. Si no está, la fila «+» con lo buscado (o el «+» junto al título) abre una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta»; «Cancelar» no deja una ficha a medias. Si el teléfono ya está en otra ficha, la hoja dice de quién es y su botón pasa a «Usar esa ficha». Un nombre igual, o un teléfono que sin su «+» es de alguien, avisa y deja guardar. En la ficha, nombre, canal, teléfono y nota se editan en su lugar. El caso usual son 4 toques (pestaña, ficha, teléfono, escribir), el largo 13 y una clienta nueva, 7 hasta cotizar. «Cotizar» lleva a F-01.
 
-**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
+**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando». Tocar otra pestaña con cambios en la ficha del ramo o del insumo pregunta lo mismo, y con la carga desde Excel a medias, tanto otra pestaña como «‹ Catálogo» preguntan «Descartar la carga» o «Seguir con la carga» (#264).
 
 **F-11b Cotizar desde la ficha del ramo.** «Cotizar este ramo ›» vive junto al nombre y el precio, con «te cuesta». Con cambios dice «Guardar y cotizar ›»: guarda el ramo y abre el editor, que sigue como F-01.
 
-**F-12 Precios y Calcular porcentaje.** El camino es Ajustes › «Precios y descuentos». Ahí un precio se edita, se quita con «Deshacer» o se agrega con «Calcular porcentaje». Todo se guarda con «Guardar precios». «Descartar cambios» no pide confirmar.
+**F-12 Precios y Calcular porcentaje.** El camino es Ajustes › «Precios y descuentos». Ahí un precio se edita, se quita con «Deshacer» o se agrega con «Calcular porcentaje». Todo se guarda con «Guardar precios». «Descartar cambios» deja «Deshacer» en su lugar hasta salir de Precios o empezar otro cambio.
 
-**F-13 y F-13b Clave y cuenta.** La primera vez se crea la clave. Después se entra con ella. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». «Tu cuenta» vincula la cuenta y muestra los avisos.
+**F-13 y F-13b Clave y cuenta.** La primera vez se crea la clave. Después se entra con ella. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». «Tu cuenta» vincula la cuenta y muestra los avisos. Si entra otra cuenta y el teléfono tiene algo sin enviar, el formulario se pliega y aparece la decisión (P-13): «Volver a la cuenta anterior», que pide su contraseña ahí mismo, o «Dejar pendiente y entrar», que lo deja aparte en el teléfono; «Entrar con otro correo» la cierra sin cambiar nada. Lo apartado queda en «Sigue solo en este teléfono», con cuánto espera y el correo oculto. «Entrar con esa cuenta» pide su contraseña, y también su correo si el teléfono se vinculó antes de esta versión y no lo guardó. Con eso se envía o, con la ventana de la casa y «Conservar» primero, se borra. Si otra cuenta está dentro con trabajo propio sin enviar, la decisión ofrece «Seguir en la cuenta que usas ahora» en lugar de volver. Lo que una restauración le quitó a una cuenta se aparta con ella y solo se ve cuando entra su dueña (D-056), sin «Borrar …» hasta que el teléfono lea su cuenta (m3); si su fila solo trae eso, dice «Entrar y verlo» y «Borrar sin verlo», porque no hay nada que enviar; lo que el servidor ya había rechazado vuelve a «por revisar» (D-055). Si el dispositivo apartado fue revocado, la cuenta entra como un dispositivo nuevo, lo apartado se borra al terminar el cambio y se le dice (D-054); si el cambio no termina, no se borra nada.
 
-**F-14 Fechas especiales.** Desde Ajustes se agrega o edita una fecha y se guarda con «Guardar fecha». El recordatorio abre Precios con la promoción preparada. Cuesta 5 toques: «Agregar fecha especial», nombre, día, mes y «Guardar fecha». «Quitar fecha» borra sin confirmar, y «Restaurar fechas de México» reemplaza las editadas, también sin confirmar.
+**F-14 Fechas especiales.** «Fechas especiales» es la última fila de Ajustes: un interruptor general y una lista donde cada fecha tiene el suyo. «Agregar fecha» abre una hoja corta con nombre y día, y se guarda con «Guardar fecha». El recordatorio abre Precios con la promoción preparada. Cuesta 4 toques: «Agregar fecha», nombre, día y «Guardar fecha». Solo las fechas que ella agregó tienen «Quitar fecha», con «Deshacer» en su línea mientras haya lugar para devolverla. Las de México no se quitan: se apagan, y si les cambió el día, «Volver al …» lo devuelve.
 
 **F-15 Reglas, Preferencias y Ayuda.** Son filas de Ajustes que llevan a su pantalla y vuelven con ‹ Atrás.
 
-**F-16 Recuperar lo que no se guardó.** Lo que el servidor rechaza se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada aviso se revisa o se quita con «Quitar aviso», sin confirmar. Un pedido que ya no existe muestra un aviso y «Volver».
+**F-16 Recuperar lo que no se guardó.** Un pedido que la cuenta no tomó, porque se borró o cambió su cotización o por otro rechazo, sigue completo en el teléfono, y su anticipo sale en «Pagos por revisar» para anotarlo en el nuevo. Se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada ficha tiene un solo aviso. Se quita con «Quitar aviso». «Borrar …» toma su lugar solo cuando la cuenta nunca tuvo ese registro, no le queda otro aviso ni cambio por enviar y nada más lo usa, como una cotización que nombra a esa clienta; entonces se borra de este teléfono. Las dos dejan «Deshacer» hasta salir de Tu cuenta. Precios y reglas nunca se borran. Si la cuenta volvió a una copia anterior, «Se perdió al restaurar tu cuenta» lista lo que solo quedó en este teléfono, cada registro con lo que ella escribe en la app y solo tiene esa copia, para recapturarlo: de un pedido, también la tarjeta, el teléfono de quien recibe, las referencias, la zona, quién recoge y la receta; de una cotización, su estado, tamaño, receta y el texto para la clienta; de un ramo, su receta con las opciones de cada línea; de un insumo, su precio, sus unidades y los nombres de «También le dicen»; de un pago, su nota; de un ajuste, lo que cambió. Lo que esta versión no deja escribir y lo que la app llena sola no se muestra. Su acción dice «Borrar …» con su nombre y «Solo está en este teléfono.», porque borra la única copia. Si la cuenta tiene ese registro en otra versión, la fila dice dónde compararla (un ajuste, en Precios y descuentos, Reglas de tus cotizaciones o Ajustes, según lo que cambió) y su acción es «Quitar la copia de …», que borra solo la versión de este teléfono. Mientras el teléfono no haya leído la cuenta completa tras restaurar, la fila de lo que no tiene dice «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción; si la pantalla muestra el formulario para entrar (sin cuenta o con la contraseña vencida), dice «… escribe tu correo y contraseña y toca «Entrar con mi cuenta».». Si arriba está la pregunta «Esta cuenta es otra», dice «Falta revisar si tu cuenta lo tiene: primero contesta «Esta cuenta es otra», arriba.», porque «Guardar todo ahora» espera esa respuesta. Las dos dejan «Deshacer» hasta salir de Tu cuenta ([P-18](11-galeria.md), #262). Un pedido que ya no existe muestra un aviso y «Volver».
 
 **F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
 
@@ -128,17 +132,17 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido y Olvidé mi clave. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 35. Cada una tiene una vuelta atrás:
+El registro declara 44. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 16 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
-| «Deshacer» | 3 | Quitar una flor de la cotización y quitar un precio |
+| Confirmar en su lugar | 21 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
+| «Deshacer» | 10 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Tu cuenta |
 | Sin guardar hasta otra acción | 8 | «Liquidar restante», «Pagó todo» y los «Quitar» de la ficha del ramo |
-| Inversa a la vista | 4 | − y +; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
-| **Sin vuelta atrás** | 4 | «Quitar fecha», «Restaurar fechas de México», «Quitar aviso» y «Descartar cambios» de Precios |
+| Inversa a la vista | 5 | − y +; «Deshacer la carga»; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
+| **Sin vuelta atrás** | 0 | — |
 
-Las cuatro sin vuelta atrás quedan para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141). Este change solo las describe.
+De las cuatro que quedaban sin vuelta atrás para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141), tres tienen «Deshacer» desde P-07 ([#256](https://github.com/IgnacioBarEsp/maca-cotizador/issues/256)): «Quitar fecha», «Quitar aviso» y «Descartar cambios» de Precios. La cuarta, «Restaurar fechas de México», ya no existe: cada fecha de México se apaga con su interruptor. «Borrar …» de Tu cuenta es nueva en P-07 y nace con «Deshacer».
 
 ## Auditoría histórica del 9 de diciembre
 
@@ -170,6 +174,6 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 4. **F-06, apartar.** La auditoría encontró que se podía confirmar con el día de hoy precargado. P-02 conserva 6 toques para el caso usual y exige escribir la fecha.
 5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final. P-03 deja los precios de la regla a la vista bajo el precio final y «Quitar» en cada línea, con 6 toques en el caso usual y 15 en el largo.
 
-Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo. P-05 (#250) lleva F-10 a 4 · 13 y ya no deja una ficha a medias: buscar encuentra o crea, y la ficha nace solo con «Guardar clienta».
+Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo. P-05 (#250) lleva F-10 a 4 · 13 y ya no deja una ficha a medias: buscar encuentra o crea, y la ficha nace solo con «Guardar clienta». P-06 (#253) lleva F-01 a 9 y F-05 a 3 · 10: el botón de la tarjeta es siempre el siguiente paso y nada afirma un envío que el teléfono no puede confirmar. P-07 (#256) lleva F-14 a 4 toques y da «Deshacer» a tres de las cuatro acciones de F-12, F-14 y F-16 que no tenían vuelta atrás; la cuarta, «Restaurar fechas de México», desaparece.
 
 **Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).

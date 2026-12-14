@@ -11,15 +11,29 @@ export function receiptPhotoKey(order: OrderRecord, consent: boolean): string | 
   return keys.find((key) => /^[a-f0-9]{32}$/.test(key)) ?? null;
 }
 
+/**
+ * P-15 A′: with a delivery that has a cost, the receipt reads as a sum, «Ramo», «Envío» and then «Total».
+ * Without that cost (pickup, free delivery) or when the stored figures do not add up, it stays as before.
+ */
+function shippingBreakdown(order: OrderRecord): { items: string; shipping: string } | null {
+  const { itemsCents, shippingCents, totalCents } = order;
+  if (order.modality !== 'envio' || !Number.isSafeInteger(shippingCents) || shippingCents <= 0) return null;
+  if (!Number.isSafeInteger(itemsCents) || itemsCents < 0 || !Number.isSafeInteger(totalCents) || itemsCents + shippingCents !== totalCents) return null;
+  return { items: formatMoney(itemsCents), shipping: formatMoney(shippingCents) };
+}
+
 export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: string, chosenPhotoKey?: string | null, now: Date = new Date()) {
   const { balance, paid } = paymentSummary(order.totalCents, payments);
   const date = formatShopDate(order.deliveryDate, now);
+  const breakdown = shippingBreakdown(order);
   return {
     brand: BRAND,
     folio: order.folio,
     title: order.description,
     state: orderLabel(order.state, order.modality),
     delivery: [order.modality === 'envio' ? 'Envío' : 'Recogen en tienda', date, shift, order.deliveryTime].filter(Boolean).join(' · '),
+    items: breakdown?.items ?? null,
+    shipping: breakdown?.shipping ?? null,
     total: formatMoney(order.totalCents),
     paid: 'Pagado · ' + formatMoney(paid),
     balance: balance === 0n ? 'Liquidado ✓' : (balance < 0n ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(balance < 0n ? -balance : balance),
@@ -29,9 +43,14 @@ export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: 
 
 export type PublicReceipt = ReturnType<typeof projectReceipt>;
 
+/** The two lines above the total, in the card, the PNG and the text alike; none without a delivery cost. */
+export function receiptBreakdownLines(receipt: PublicReceipt): string[] {
+  return receipt.items !== null && receipt.shipping !== null ? ['Ramo · ' + receipt.items, 'Envío · ' + receipt.shipping] : [];
+}
+
 export function receiptText(receipt: PublicReceipt) {
   return [
     receipt.brand, 'Comprobante del pedido ' + receipt.folio, receipt.title, receipt.state,
-    receipt.delivery, 'Total · ' + receipt.total, receipt.paid, receipt.balance,
+    receipt.delivery, ...receiptBreakdownLines(receipt), 'Total · ' + receipt.total, receipt.paid, receipt.balance,
   ].join('\n');
 }

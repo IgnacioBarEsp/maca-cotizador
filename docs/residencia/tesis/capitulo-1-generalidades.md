@@ -76,9 +76,11 @@ Como consecuencia, cotizar toma tiempo mientras el cliente espera la respuesta e
 
 ### 1.1.4 Problemas a resolver, priorizados
 
-Los problemas se identificaron en el levantamiento (E-007) y se priorizaron con una matriz de frecuencia por impacto. La prioridad es el producto de ambos criterios.
+Los problemas se identificaron en el levantamiento (E-007) y se priorizaron con una matriz de frecuencia por impacto. La prioridad es el producto de ambos criterios. La Tabla 1.1 define la escala de esa matriz y la Tabla 1.2 presenta los problemas priorizados.
 
-**Tabla 1.1.** Escala de la matriz de priorización.
+**Tabla 1.1**
+
+*Escala de la matriz de priorización*
 
 | Valor | Frecuencia | Impacto |
 |---|---|---|
@@ -86,9 +88,11 @@ Los problemas se identificaron en el levantamiento (E-007) y se priorizaron con 
 | 2 | Ocurre varias veces por semana | Pérdida de tiempo o de información |
 | 3 | Ocurre en cada cotización o en cada pedido | Riesgo de perder una venta, dinero o la confianza del cliente |
 
-Fuente: elaboración propia.
+*Nota.* Elaboración propia.
 
-**Tabla 1.2.** Problemas de MACA D'tallitos priorizados por frecuencia e impacto.
+**Tabla 1.2**
+
+*Problemas de MACA D'tallitos priorizados por frecuencia e impacto*
 
 | Núm. | Problema | Frecuencia | Impacto | Prioridad | Evidencia (E-007) |
 |---|---|---|---|---|---|
@@ -100,7 +104,7 @@ Fuente: elaboración propia.
 | P6 | El precio final se ajusta a criterio, con cálculos mentales, sobre referencias que no reflejan el precio de compra del momento; además, las fórmulas de la hoja contienen errores latentes | 3 | 2 | 6 | H2, H3 |
 | P7 | Las reglas de compra se envían en cada conversación y sus excepciones no quedan registradas | 3 | 1 | 3 | H6 |
 
-Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g).
+*Nota.* Elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g).
 
 La prioridad indica la importancia de cada problema. El orden de construcción la combina con las dependencias entre funciones, según el plan de cierre del proyecto (D-043):
 - el pedido nace de una cotización aceptada, y la cotización necesita el catálogo con sus recetas;
@@ -111,7 +115,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 ### 1.1.5 Delimitación del problema
 
 - **Temporal:** del 14 de julio al 18 de diciembre de 2026, con 500 horas de residencia.
-- **Espacial:** MACA D'tallitos, en Zamora, Michoacán. El desarrollo se realiza de forma remota; las entrevistas, pruebas y capacitación se hacen con la empresa.
+- **Espacial:** MACA D'tallitos, en Zamora, Michoacán. El desarrollo se realiza de forma remota; el levantamiento, las pruebas con usuarias y la capacitación se hacen con la empresa.
 - **Usuarias:** la titular y la socia de la empresa, con cuentas separadas y los mismos permisos.
 - **Funcional:** el detalle está en el registro de promesas del proyecto. Comprende:
   - el catálogo de flores, insumos y modelos con su receta y fotografía;
@@ -124,7 +128,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
   - En la etapa de arquitectura (ADR-001, aprobado el 3 de octubre de 2026) se decidió construir el sistema con un solo código que genera la aplicación web y, además, una aplicación instalable en Android (D-032). El motivo fue que las usuarias cotizan desde la tablet y el teléfono, que deben trabajar sin conexión y que sus datos deben quedar cifrados en el dispositivo.
   - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se conserva el título registrado del proyecto (sección 2.8.2).
 - **Fuera del alcance de la aplicación interna:** punto de venta, procesamiento o cobro de pagos, facturación electrónica, inventario, compras, proveedores, producción y mensajes automáticos a clientes.
-- **Catálogo para clientes:** se planteó como posibilidad condicionada y se implementó en un sitio web separado de la aplicación interna. La comprobación local verificó que se pueden explorar los ramos y preparar una solicitud por WhatsApp. El registro de alcance del proyecto documenta por separado la revisión final, el permiso escrito de MACA y la publicación.
+- **Catálogo para clientes:** se planteó como posibilidad condicionada y se publicó en diciembre de 2026 como un sitio web separado de la aplicación interna, con la autorización de MACA. Permite explorar los ramos y preparar una solicitud por WhatsApp; no recibe pagos ni crea pedidos (sección 5.5.12; E-049).
 
 ## 1.2 Justificación
 
@@ -160,7 +164,11 @@ Analizar, diseñar e implementar un sistema web multiplataforma para la gestión
 8. Medir el tiempo de cotización con la hoja de cálculo y con el sistema siguiendo el mismo protocolo.
 9. Desplegar el sistema, capacitar a las usuarias y entregar los manuales.
 
-**Tabla 1.3.** Trazabilidad de los objetivos específicos.
+La Tabla 1.3 relaciona cada objetivo con sus problemas, su indicador y su evidencia.
+
+**Tabla 1.3**
+
+*Trazabilidad de los objetivos específicos*
 
 | Objetivo | Problemas | Indicador | Evidencia |
 |---|---|---|---|
@@ -171,10 +179,10 @@ Analizar, diseñar e implementar un sistema web multiplataforma para la gestión
 | 5 | P1, P5 | Los criterios de aceptación del cotizador y de la cotización compartible se cumplen | Criterios del cotizador |
 | 6 | P2, P4, P5, P7 | Los criterios de aceptación de pedidos, pagos y agenda se cumplen, y los olvidos durante el piloto se registran (definidos en 1.4) | Criterios de pedidos y registro del piloto |
 | 7 | P2, P4 | Las pruebas automatizadas de sincronización y cifrado pasan, y la prueba con dos dispositivos reales se completa | Evidencia del bloque de calidad |
-| 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de medición por formulario | Criterios CA-SES-01 y CA-CAP-01 |
+| 8 | P1 | Se previó medir la línea base y la medición posterior con el protocolo de medición por formulario; el cronometraje se canceló (D-052) y el objetivo no se cumplió | Criterios CA-SES-01 y CA-CAP-01 |
 | 9 | Todos | El sistema está desplegado, la capacitación se realizó y los manuales se entregaron | Acta de entrega y manuales |
 
-Fuente: elaboración propia.
+*Nota.* Elaboración propia.
 
 ## 1.4 Hipótesis
 
@@ -182,21 +190,21 @@ Fuente: elaboración propia.
 
 **Variable dependiente:** el tiempo mediano de elaboración de una cotización.
 
-**Medición:** se usa el protocolo de medición por formulario (D-050). Se cronometra el tiempo activo de cada cotización:
-- parte con la hoja de cálculo o la app abierta;
-- empieza al terminar de leer el encargo;
-- en los primeros cuatro casos, se detiene al obtener el precio final;
-- en el quinto caso, se detiene cuando el mensaje para el cliente está listo para compartir.
+**Medición prevista:** el protocolo de medición por formulario (D-050) preveía cronometrar el tiempo activo de cada cotización:
+- partía con la hoja de cálculo o la app abierta;
+- empezaba al terminar de leer el encargo;
+- en los primeros cuatro casos, se detenía al obtener el precio final;
+- en el quinto caso, se detenía cuando el mensaje para el cliente estaba listo para compartir.
 
-Cada florista registra sus tiempos en un formulario, en dos tandas con los mismos extremos:
-- **línea base:** cronometra con la hoja de cálculo cinco solicitudes reales de clientes y completa con casos de práctica si le faltan (CA-SES-01);
-- **medición con el sistema:** después de la entrega y una demostración breve, repite con la app los mismos cinco casos, en el mismo orden (CA-CAP-01).
+Cada florista registraría sus tiempos en un formulario, en dos tandas con los mismos extremos:
+- **línea base:** cronometraría con la hoja de cálculo cinco solicitudes reales de clientes y completaría con casos de práctica si le faltaban (CA-SES-01);
+- **medición con el sistema:** después de la entrega y una demostración breve, repetiría con la app los mismos cinco casos, en el mismo orden (CA-CAP-01).
 
-Los tiempos se emparejan por florista y por caso. La mediana de cada método se calcula sobre los pares completos y equivalentes: hasta diez por método. Este protocolo sustituyó el 4 de diciembre de 2026 a la sesión presencial de medición; el capítulo VI registra su ejecución.
+Los tiempos se emparejarían por florista y por caso, y la mediana de cada método se calcularía sobre los pares completos y equivalentes: hasta diez por método. Este protocolo sustituyó el 4 de diciembre de 2026 a la sesión presencial de medición. El 11 de diciembre de 2026 el autor canceló el cronometraje, antes de completar la línea base y sin la tanda con el sistema (D-052). Se había pedido a las dos floristas registrar los cinco casos, y solo llegó la respuesta de una de ellas. El autor interpretó la respuesta incompleta como señal de lo que les pesa la tarea y decidió no insistir, para no pedirles justamente la tarea que posponen (sección 6.4). La línea base quedó como la respuesta que una florista dio el 6 de diciembre de 2026, con dos tiempos que ella misma tomó con la hoja de cálculo, y la hipótesis quedó sin contrastar (sección 6.4).
 
 **Regla de decisión:**
-- Con dos usuarias y hasta diez cotizaciones por método, no se aplica una prueba estadística inferencial.
-- Las hipótesis se evalúan con una regla descriptiva sobre las medianas, cuyos tres casos cubren todos los resultados posibles.
+- Con dos usuarias y hasta diez cotizaciones por método, no se aplicaría una prueba estadística inferencial.
+- Las hipótesis se evaluarían con una regla descriptiva sobre las medianas, cuyos tres casos cubren todos los resultados posibles.
 - El umbral del 50 % es una meta de diseño, no una estimación previa: el sistema elimina la recaptura de la receta, que hoy se hace a mano en cada cotización (Barboza Espinoza, 2026g).
 
 ### 1.4.1 Hipótesis de investigación
@@ -216,7 +224,7 @@ La mediana del tiempo de cotización con el sistema es menor que la mediana con 
 - **Pedidos olvidados durante el piloto:** se cuenta como olvidado todo pedido registrado que llega a su fecha de entrega sin haberse preparado.
 - **Tiempo de respuesta en la práctica:** lo que tarda la florería en contestar, desde que recibe el mensaje hasta que envía el precio.
   - Incluye la espera antes de empezar a cotizar, que el cronómetro de la hipótesis no mide.
-  - Se registra como una estimación de las floristas antes y después del piloto, no como un tiempo cronometrado.
+  - Se previó registrarlo como una estimación de las floristas antes y después del piloto, no como un tiempo cronometrado.
   - En la línea base con la hoja de cálculo, una de las floristas lo estimó entre 30 minutos y una hora y media. Lo atribuyó a que posponen la cotización porque les resulta poco atractiva (florista de MACA, comunicación personal, 6 de diciembre de 2026).
 
 ## 1.5 Alcances y limitaciones

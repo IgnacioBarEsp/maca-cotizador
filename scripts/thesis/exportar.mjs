@@ -142,7 +142,7 @@ export function assemble(sourceDir, template, cover = {}) {
   optional("competencias.md");
   const bibliography = references(text(path.join(sourceDir, "referencias.md"))).map(normalizeLinks);
   if (!bibliography.length) throw new Error("La bibliografía no contiene entradas.");
-  sections.push("# Fuentes de información\n\n" + style("Thesis Reference", bibliography.join("\n\n")));
+  sections.push("# FUENTES DE INFORMACIÓN\n\n" + style("Thesis Reference", bibliography.join("\n\n")));
   // The glossary is Anexo A; its heading keeps that name so links to it find the same anchor.
   const annexFile = path.join(sourceDir, "anexos.md");
   const glossaryFile = path.join(sourceDir, "glosario.md");
@@ -156,7 +156,8 @@ export function assemble(sourceDir, template, cover = {}) {
   } else if (glossary) {
     sections.push(chapter(glossary, sourceDir));
   }
-  return sections.join("\n\n");
+  // A no-break space keeps each percentage in one line.
+  return sections.join("\n\n").replace(/(\d) %/g, "$1\u00a0%");
 }
 
 export function findOnPath(name, env = process.env) {
