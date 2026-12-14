@@ -530,6 +530,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       setParked((current) => current.filter((entry) => entry.uid !== uid));
       return true;
     },
+    welcomeReady: true, welcomeOpen: false,
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {

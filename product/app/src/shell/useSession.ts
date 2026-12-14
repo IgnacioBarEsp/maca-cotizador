@@ -26,8 +26,9 @@ import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { passwordField, type PasswordChange } from '../ui/passwordForm';
+import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
-  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, signInWithPassword, SignUpError, signUpWithPassword,
+  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
 } from '../sync/identity';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
@@ -1099,9 +1100,53 @@ export function useSession() {
     }
   }, []);
 
+  // #137 (P-32): the welcome the first time on this phone without an account, and the one tip on Cotizar after it.
+  // Kept in this phone's meta; the tip survives the store change of a sign-in in memory.
+  const [welcome, setWelcome] = useState<WelcomeState | null>(null);
+  const [welcomeReplay, setWelcomeReplay] = useState(false);
+  useEffect(() => {
+    if (!session) {
+      setWelcome(null);
+      return;
+    }
+    let live = true;
+    void Promise.all([session.store.getMeta(WELCOME_META), session.store.getMeta(FIRST_TIP_META)])
+      .then(([seen, tip]) => {
+        if (live) setWelcome((now) => welcomeFromMeta(seen, tip, session.linkedCode, now));
+      })
+      .catch(() => { if (live) setWelcome((now) => now ?? { seen: true, tip: false }); });
+    return () => { live = false; };
+  }, [session]);
+  const finishWelcome = useCallback(async () => {
+    setWelcomeReplay(false);
+    setWelcome({ seen: true, tip: true });
+    await sessionRef.current?.store.setMeta({ [WELCOME_META]: 'si', [FIRST_TIP_META]: 'si' }).catch(() => undefined);
+  }, []);
+  const dismissFirstTip = useCallback(() => {
+    setWelcome((now) => (now ? { ...now, tip: false } : now));
+    void sessionRef.current?.store.setMeta({ [FIRST_TIP_META]: 'no' }).catch(() => undefined);
+  }, []);
+  const sendPasswordReset = useCallback(async (email: string): Promise<{ ok: boolean; message: string }> => {
+    try {
+      await sendResetLink(FIREBASE_API_KEY, email.trim());
+      return { ok: true, message: RESET_SENT };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'No se pudo enviar el enlace.' };
+    }
+  }, []);
+
   return {
     phase,
     passphraseIsNew,
+    /** #137 (P-32): loaded once the store opens, so the welcome never flashes the tabs first. */
+    welcomeReady: welcome !== null,
+    welcomeOpen: welcomeIsOpen(welcome, session?.linkedCode, welcomeReplay),
+    welcomeReplay,
+    firstTip: welcome?.tip ?? false,
+    finishWelcome,
+    dismissFirstTip,
+    replayWelcome: () => setWelcomeReplay(true),
+    sendPasswordReset,
     /** P-30: «Máxima seguridad», off by default. */
     maxSecurity,
     setMaxSecurity,

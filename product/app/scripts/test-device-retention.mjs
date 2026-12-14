@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
-import { serveRouteFixture } from './web-route-fixture.mjs';
+import { serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
 
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.MACA_PLAYWRIGHT_MODULE)).href : 'playwright');
@@ -114,6 +114,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
 
   // P-30: a new browser opens straight away; this walkthrough turns «Máxima seguridad» on to cover the key and forgetting it.
   await page.goto(origin);
+  await skipWelcome(page);
   await tab('Ajustes');
   await page.getByRole('button', { name: /^Preferencias/ }).filter({ visible: true }).click();
   await page.getByRole('switch', { name: 'Máxima seguridad' }).filter({ visible: true }).click();
