@@ -1069,6 +1069,16 @@ describe('contrato visual', () => {
       });
   });
 
+  it('las etiquetas «Ramo» y «Envío» del comprobante van con la letra de «Total», no más fuertes (#281)', () => {
+    // La suma lleva a un resultado: los sumandos no pueden nombrarse más grandes ni más oscuros que «Total».
+    const kit = source('kit.tsx');
+    expect(kit).toMatch(/plain \? <>\s*<View style=\{styles\.amountPlainRow\}>\s*<Text style=\{type\.small\}>\{label\}<\/Text>/);
+    expect(kit).toContain('<Text style={[muted ? type.small : type.body');
+    const row = source('OrderReceiptScreen.tsx').split('style={styles.sumRow}>')[1]?.split('</View>')[0] ?? '';
+    expect(row).toContain('<Body muted>{label}</Body>');
+    expect(row).toContain('<Body>{amount}</Body>');
+  });
+
   it('la receta del pedido comparte sus filas con la cotización', () => {
     expect(source('OrderDetail.tsx')).toContain('<RecipeRow key={index} plain');
     expect(source('OrderDetail.tsx')).toContain('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>');
