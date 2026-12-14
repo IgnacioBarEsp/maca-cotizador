@@ -184,9 +184,14 @@ describe('deploy-produccion.yml: respaldo antes de migrar (Major 3)', () => {
   const now = new Date('2026-12-14T12:00:00Z');
   const pending = (names) => ({ status: 0, stdout: `Migrations to be applied:\n${names.map((n) => `│ ${n} │`).join('\n')}\n` });
   const ALL = localMigrations();
-  const runner = (list, kv) => {
+  const EMPTY = { status: 0, stdout: JSON.stringify([{ results: [], success: true }]) };
+  const runner = (list, kv, schema = EMPTY) => {
     const calls = [];
-    return { calls, run: (args) => { calls.push(args.slice(0, 2).join(' ')); return args[0] === 'd1' ? list : kv; } };
+    return { calls, run: (args) => {
+      calls.push(args.slice(0, 2).join(' '));
+      if (args[0] === 'd1') return args[1] === 'execute' ? schema : list;
+      return kv;
+    } };
   };
   const capture = () => {
     const lines = [];
@@ -225,7 +230,7 @@ describe('deploy-produccion.yml: respaldo antes de migrar (Major 3)', () => {
   it('primer despliegue: pasa solo con la base sin ninguna migración aplicada', async () => {
     const fresh = runner(pending(ALL));
     assert.equal(await main(['respaldo-antes-de-migrar', '--config', 'c', '--primer-despliegue', 'si'], { print: () => {}, run: fresh.run, now }), 0);
-    assert.deepEqual(fresh.calls, ['d1 migrations']);
+    assert.deepEqual(fresh.calls, ['d1 migrations', 'd1 execute']);
     const used = runner(pending(ALL.slice(2)), ok('2026-12-14T09:05:00Z'));
     assert.equal(await main(['respaldo-antes-de-migrar', '--config', 'c', '--primer-despliegue', 'si'], { print: () => {}, run: used.run, now }), 1);
     await assert.rejects(main(['respaldo-antes-de-migrar', '--config', 'c', '--primer-despliegue', 'no'], { run: fresh.run, now }), /primer-despliegue solo acepta si/);

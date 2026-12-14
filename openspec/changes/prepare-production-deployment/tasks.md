@@ -22,6 +22,7 @@
 - [x] 3.6 Repositorio público (D-060): los dos flujos de APK ya no exigen repositorio privado y publican la Release en borrador; pruebas que fallaban antes y pasan después; guía 07 al día con la ruta corta del piloto.
 - [x] 3.8 Con el repositorio público, el job de firma borra el APK sin firmar de los artefactos al terminar, aunque la firma falle; pruebas que fallaban antes y pasan después.
 - [x] 3.9 Revisión final de Codex (Orquestador, 14 dic), 3 Major: (1) el APK sin firmar viaja cifrado para el certificado de firma y solo el job de firma lo descifra; (2) `release-apk.yml` falla, no salta, si falta configuración o un secreto de firma; (3) `deploy-produccion.yml` comprueba el respaldo (`respaldo-antes-de-migrar`) antes de migrar. Pruebas en `produccion-codex.test.mjs` que fallan antes y pasan después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
+- [x] 3.10 Revisión de Orquestador tras juntar main (4492f123), Major: en el primer despliegue, `respaldo-antes-de-migrar` también exige el esquema real vacío (`sqlite_master`), no solo `d1_migrations` sin filas. Prueba `produccion-esquema.test.mjs` con D1 local, que falla antes y pasa después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
 - [ ] 3.3 Revisión final del Orquestador sobre la rama completa.
 - [ ] 3.4 Primer despliegue real y ensayo de reversa (Ignacio).
 - [x] 3.7 Tabla «Revisión visual» del ícono de «MACA pruebas» con el protocolo de diseño (galería y elección), para que pase `residency:state:check` (Orquestador, PC).

@@ -2,7 +2,7 @@
 
 ### Requirement: Manual production deployment
 
-The production deployment SHALL run only on a manual request from main with the confirmation text and the produccion environment. It SHALL check that the account's workers.dev subdomain serves the production origin and check the web export before touching D1, require a backup recorded as ok within the last 26 hours before applying any pending migration (or, on a first deployment, a database with no applied migration), apply migrations through the destructive-change gate, verify health and the web shell, and attempt rollback when verification fails.
+The production deployment SHALL run only on a manual request from main with the confirmation text and the produccion environment. It SHALL check that the account's workers.dev subdomain serves the production origin and check the web export before touching D1, require a backup recorded as ok within the last 26 hours before applying any pending migration (or, on a first deployment, a database with no applied migration and no table, view, index or trigger of its own), apply migrations through the destructive-change gate, verify health and the web shell, and attempt rollback when verification fails.
 
 #### Scenario: The web export is incomplete
 - **WHEN** the export lacks the app root or its linked JavaScript bundle
@@ -18,6 +18,10 @@ The production deployment SHALL run only on a manual request from main with the 
 
 #### Scenario: A first deployment finds applied migrations
 - **WHEN** the deployment is marked as the first one and the database already has some migration applied
+- **THEN** the deployment fails before any D1 migration runs.
+
+#### Scenario: A first deployment finds tables without a migration record
+- **WHEN** the deployment is marked as the first one, every migration is pending, and the real schema has a table, view, index or trigger, or cannot be read
 - **THEN** the deployment fails before any D1 migration runs.
 
 #### Scenario: A migration changes existing rows

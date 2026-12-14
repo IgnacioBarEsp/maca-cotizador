@@ -35,7 +35,8 @@
 //   node scripts/produccion.mjs respaldo-antes-de-migrar --config <archivo> [--max-horas 26] [--primer-despliegue si]
 //       Antes de tocar D1: si hay migraciones pendientes, respaldo/estado tiene que estar en ok y tener menos de
 //       --max-horas (26 por omisión: el cron corre cada día). Sin pendientes, pasa. Con --primer-despliegue si,
-//       pasa solo si están pendientes todas las migraciones del repositorio (base nueva, sin datos que respaldar).
+//       pasa solo si están pendientes todas las migraciones del repositorio y la base no tiene
+//       ninguna tabla, vista, índice ni disparador propio (esquema real vacío, sin datos que respaldar).
 //   node scripts/produccion.mjs confirmar-version --config <archivo> --registro <salida-de-wrangler-deploy>
 //       Comprueba que la versión que acaba de publicar wrangler deploy es la única activa al 100 %.
 //   node scripts/produccion.mjs estado-respaldo --config <archivo> [--max-horas 48]
@@ -584,6 +585,9 @@ export function backupAlert(read, now = new Date(), maxHours = 48) {
   return { alerta: false, mensaje: `ok: copia ${id} de ${shown}` };
 }
 
+/** Tables, views, indexes and triggers of the app (not SQLite's, D1's internal ones or d1_migrations). */
+export const USER_TABLES_SQL = "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view', 'index', 'trigger') AND substr(name, 1, 7) <> 'sqlite_' AND substr(name, 1, 4) <> '_cf_' AND name <> 'd1_migrations'";
+
 /** Migration file names in the repository, in order. */
 export function localMigrations(folder = join(SERVER, 'migrations')) {
   return readdirSync(folder).filter((name) => /^[\w.-]+\.sql$/.test(name)).sort();
@@ -815,12 +819,25 @@ export async function main(argv, { env = process.env, print = console.log, run =
     }
     if (first === 'si') {
       const all = localMigrations();
-      if (all.length && pending.length === all.length && all.every((name) => pending.includes(name))) {
-        print(`PASS respaldo antes de migrar: primer despliegue sobre una base sin migraciones (${pending.length} pendientes); no hay datos que respaldar.`);
-        return 0;
+      if (!(all.length && pending.length === all.length && all.every((name) => pending.includes(name)))) {
+        print('FAIL primer despliegue, pero la base ya tiene migraciones aplicadas: puede tener datos y no hay respaldo que la cubra');
+        return 1;
       }
-      print('FAIL primer despliegue, pero la base ya tiene migraciones aplicadas: puede tener datos y no hay respaldo que la cubra');
-      return 1;
+      // La lista de pendientes sale de d1_migrations. Una base con tablas y sin ese registro (por ejemplo, un SQL de
+      // respaldo cargado antes de migrar) también sale «todo pendiente»: se mira el esquema real antes de saltar el respaldo.
+      let tables;
+      try {
+        tables = rowsFromJson(succeed(run(['d1', 'execute', 'DB', '--remote', '--json', '--command', USER_TABLES_SQL, '--config', config]), 'esquema'));
+      } catch {
+        print('FAIL primer despliegue: no se pudo leer el esquema real de la base; no se migra sin saber si está vacía');
+        return 1;
+      }
+      if (tables.length) {
+        print(`FAIL primer despliegue, pero la base tiene ${tables.length} tabla(s) o vista(s) aunque no registra migraciones: puede tener datos y no hay respaldo que la cubra`);
+        return 1;
+      }
+      print(`PASS respaldo antes de migrar: primer despliegue sobre una base vacía (sin tablas y ${pending.length} migraciones pendientes); no hay datos que respaldar.`);
+      return 0;
     }
     const read = kvRead(run(['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', config]));
     const { alerta, mensaje } = backupAlert(read, now, maxHours);
