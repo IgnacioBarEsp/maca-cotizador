@@ -1,6 +1,6 @@
 # E-077 — Importar Excel XLSX, P-23 (#261)
 
-Evidencia del Orquestador para [#261](https://github.com/IgnacioBarEsp/maca-cotizador/issues/261) y el [change import-flexible-excel](../../../openspec/changes/import-flexible-excel/tasks.md).
+Evidencia del Orquestador para [#261](https://github.com/IgnacioBarEsp/maca-cotizador/issues/261) y el [change import-flexible-excel](../../../openspec/changes/archive/2026-12-14-import-flexible-excel/tasks.md).
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
