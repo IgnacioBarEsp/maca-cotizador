@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { Rational } from '../../../shared/src/domain/rational';
@@ -69,6 +69,8 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
               onChangeText={onName} style={[styles.nameInput, promo && styles.promoInput]}
               {...(Platform.OS === 'android' ? { underlineColorAndroid: 'transparent' } : {})} />
           ) : <Text style={[type.heading, !name && styles.faint]}>{name || 'Nombre'}</Text>}
+          {/* Rule 7 (P-39 round 2): the name she renames here carries the house's fine line and the pencil at its end. */}
+          {selected && editable && <View pointerEvents="none"><Icon name="pencil" size={14} /></View>}
           {promo && <View accessible accessibilityLabel="Promoción de fecha especial"><Icon name="bow" size={16} /></View>}
         </View>
         {gain !== undefined && price !== undefined && cost !== undefined && (stacked ? (
@@ -109,7 +111,8 @@ const styles = StyleSheet.create({
   copy: { flex: 1, minWidth: 0 },
   nameLine: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
   nameInput: { ...type.heading, minHeight: TARGET, minWidth: TARGET, flex: 1, zIndex: 1, padding: 0,
-    textDecorationLine: 'underline', textDecorationColor: color.priceEditableSelected },
+    textDecorationLine: 'underline', textDecorationColor: color.priceEditableSelected,
+    ...(Platform.OS === 'web' ? { textUnderlineOffset: '3px', textDecorationThickness: '1px' } : null) } as TextStyle,
   promoInput: { textAlignVertical: 'top' },
   cost: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs, flexShrink: 0 },
   faint: { color: color.pricePlaceholder },

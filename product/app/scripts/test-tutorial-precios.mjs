@@ -39,7 +39,7 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
         await page.route('**/*', (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
         const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' }).filter({ visible: true });
-        const live = page.locator('[aria-live="polite"]').filter({ hasText: /lo das en|Queda en/ });
+        const live = page.locator('[aria-live="polite"]').filter({ hasText: /lo vendes en|Ahora es/ });
         const slider = page.getByRole('slider').filter({ visible: true });
         const marks = () => page.evaluate(() => Number(globalThis.tutorialMarks) || 0);
         const target = async (control) => {
@@ -69,11 +69,11 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
 
         // Calcular porcentaje carries the same line inside its result, live and under the same mark (ronda1 §4).
         await button('Calcular porcentaje').click();
-        const calculated = page.locator('[aria-live="polite"]').filter({ hasText: /^Lo das en / });
+        const calculated = page.locator('[aria-live="polite"]').filter({ hasText: /^Lo vendes en / });
         await calculated.waitFor();
-        assert.match(await calculated.innerText(), /^Lo das en \$[\d,]+: es .+ con 20 % menos y (te quedan|pierdes) \$[\d,]+\.$/);
+        assert.match(await calculated.innerText(), /^Lo vendes en \$[\d,]+: 20 % menos que tu primer precio( y pierdes \$[\d,]+)?\.$/);
         await page.getByRole('slider').filter({ visible: true }).press('ArrowLeft');
-        await calculated.filter({ hasText: / con 21 % menos / }).waitFor();
+        await calculated.filter({ hasText: /: 21 % menos / }).waitFor();
         assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute('role')), null, 'el foco no se pierde');
         await capture('calcular');
         assert.equal(await marks(), 0, 'Calcular porcentaje no marca el tutorial');
@@ -86,7 +86,9 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         await base.click();
         await live.first().waitFor();
         assert.match(await live.first().innerText(),
-          /^Te cuesta \$[\d,]+ y .+ lo multiplica por [\d.]+: lo das en \$[\d,]+ y te quedan \$[\d,]+\. Desliza para cambiarlo\.$/);
+          /^Te cuesta \$[\d,]+ y aquí lo vendes en [\d.]+ veces eso: \$[\d,]+\. Desliza para cambiarlo\.$/);
+        // Round 2 (Blocker): the row's name, her data, never enters the sentence.
+        assert.equal((await live.first().innerText()).includes(baseName), false, 'el nombre de la fila no entra en la línea');
         assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[aria-live]')), false, 'el foco no va a la línea');
         assert.equal(await button('Entendido').count(), 0, '«Entendido» llega al soltar');
         await target(slider);
@@ -96,9 +98,16 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         const discount = button(/^Seleccionar /).nth(1);
         const discountName = (await discount.getAttribute('aria-label')).replace(/^Seleccionar /, '');
         await discount.click();
-        await live.first().filter({ hasText: /; .+ le (baja|sube)/ }).waitFor();
+        await live.first().filter({ hasText: /^Aquí es / }).waitFor();
         assert.match(await live.first().innerText(),
-          new RegExp(`^.+ lo das en \\$[\\d,]+; ${discountName.replace(/[%]/g, '%')} le (baja|sube) \\d+ %: lo das en \\$[\\d,]+ y te quedan \\$[\\d,]+\\. Desliza para cambiarlo\\.$`));
+          /^Aquí es (\d+ % (menos|más) que|lo mismo que) tu primer precio, que es \$[\d,]+: lo vendes en \$[\d,]+( y pierdes \$[\d,]+)?\. Desliza para cambiarlo\.$/);
+        assert.equal((await live.first().innerText()).includes(discountName), false, 'el nombre del descuento no entra en la línea');
+        // The figures of the ruler grow with the text up to 200 % (round 2, Major 4).
+        const figure = await slider.evaluate((element) => {
+          const label = [...element.querySelectorAll('div')].find((node) => !node.children.length && /^\d\.\d$/.test(node.textContent ?? ''));
+          return label ? Number.parseFloat(getComputedStyle(label).fontSize) : 0;
+        });
+        assert.ok(figure >= 11 * Math.min(percent, 200) / 100 - 0.5, 'las cifras de la regla crecen con el texto: ' + figure);
         await page.waitForTimeout(150);
         await onScreen(button('Seleccionar ' + discountName), 'la fila');
         await onScreen(live.first(), 'la línea');
@@ -109,11 +118,18 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         // focus stays on the ruler.
         await slider.focus();
         await page.keyboard.press('ArrowRight');
-        await live.first().filter({ hasText: /^Queda en/ }).waitFor();
-        assert.match(await live.first().innerText(), /^Queda en \$[\d,]+ y (te quedan|pierdes) \$[\d,]+\.$/);
+        await live.first().filter({ hasText: /^Ahora es/ }).waitFor();
+        assert.match(await live.first().innerText(), /^Ahora es (\d+ % (menos|más) que|lo mismo que) tu primer precio: lo vendes en \$[\d,]+( y pierdes \$[\d,]+)?\.$/);
         assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'slider', 'el foco se queda en la regla');
         const understood = button('Entendido');
         await target(understood);
+        // Round 2 (Major 4): «Entendido» and «Quitar» keep 8 px of air from the ruler, and «Quitar» is not underlined.
+        const remove = button('Quitar ' + discountName);
+        await target(remove);
+        const [above, ruler, below] = await Promise.all([understood.boundingBox(), slider.boundingBox(), remove.boundingBox()]);
+        assert.ok(ruler.y - (above.y + above.height) >= 7.5, 'aire entre «Entendido» y la regla: ' + (ruler.y - above.y - above.height));
+        assert.ok(below.y - (ruler.y + ruler.height) >= 7.5, 'aire entre la regla y «Quitar»: ' + (below.y - ruler.y - ruler.height));
+        assert.equal(await remove.getByText('Quitar', { exact: true }).evaluate((node) => getComputedStyle(node).textDecorationLine), 'none');
         await capture('soltar');
         assert.equal(await marks(), 0, 'nada se marca antes de «Entendido»');
         await understood.click();
@@ -125,7 +141,10 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         assert.ok(await button('Guardar precios').isVisible(), 'nunca guarda por ella');
 
         // Ayuda › «Volver a ver» › «Cómo sale el precio»: from step 1, and the mark does not change.
-        await button('Descartar cambios').click();
+        // A double click on «Descartar cambios»: the second click must not open Calcular porcentaje, which rises under it.
+        await button('Descartar cambios').dblclick();
+        await page.waitForTimeout(150);
+        assert.equal(await button('Regresar a Precios y descuentos').count(), 0, 'el doble clic no abre la calculadora');
         await button('Regresar a Ajustes').first().click();
         await button(/^Ayuda/).click();
         await page.getByRole('heading', { name: 'Volver a ver', exact: true }).waitFor();
@@ -139,6 +158,18 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         await page.keyboard.press('ArrowLeft');
         await button('Entendido').click();
         assert.equal(await marks(), 1, 'desde Ayuda no cambia la marca');
+
+        // With two or more bouquets with a cost, «Cambiar» opens them in place (ronda1 §2); with one, there is nothing to change.
+        await openPrices('?tutorial&presupuesto');
+        const change = button('Cambiar el ramo del ejemplo');
+        await target(change);
+        await change.click();
+        const bouquets = page.getByRole('radio').filter({ visible: true });
+        assert.ok(await bouquets.count() >= 2, 'la lista de sus ramos se abre en su lugar');
+        await capture('cambiar');
+        await bouquets.nth(1).click();
+        await button('Listo, cerrar tus ramos').click();
+        await page.getByText(/^Con tu ramo «Ramo (Luna|Sol|Atardecer|Jardín|ficticio)» · te cuesta \$/).waitFor();
 
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'sin desplazamiento lateral');
         assert.deepEqual(errors, []);

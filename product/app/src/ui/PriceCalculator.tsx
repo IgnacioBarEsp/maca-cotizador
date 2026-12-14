@@ -87,7 +87,7 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, tut
           </Text>
         </Text>}
         {tutorialBase && sale !== undefined && totals && <Text style={type.body} accessibilityLiveRegion="polite" aria-live="polite">
-          {tutorialCalculatorLine({ baseName: tutorialBase, percent: candidate, saleCents: sale, costCents: totals.costCents })}
+          {tutorialCalculatorLine({ percent: candidate, saleCents: sale, costCents: totals.costCents })}
         </Text>}
       </View>
       <FixedPriceScale min={50} max={100} step={1} majorEvery={5} labelEvery={10} value={candidate}

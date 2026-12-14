@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import { openScratchStore, storageLine } from '../platform/store';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, BackBar, Body, Button, Notice, Screen, Title, useBack } from './kit';
+import { BackBar, Body, ChevronRow, Notice, Screen, TextAction, Title, useBack } from './kit';
 import { BowRule } from './OrderKit';
 import { color, space, type } from './theme';
 
@@ -51,12 +51,14 @@ export function HelpScreen({ api, onDone, onReplayPrices }: { api: SessionApi; o
         {/* #352 (P-39): «Volver a ver». The welcome ends with the tip on Cotizar (P-32); the price one opens Precios with its
             line from the first step. Neither changes what this phone marked as seen. */}
         <Text style={styles.section} accessibilityRole="header">Volver a ver</Text>
-        <ActionRows>
-          <ActionRow label="Bienvenida" go onPress={api.replayWelcome} />
-          {onReplayPrices && <ActionRow label="Cómo sale el precio" go onPress={onReplayPrices} />}
-        </ActionRows>
+        {/* P-39 round 2 (rule 2): two rows group with air, without dividers; they take another view by its name. */}
+        <View>
+          <ChevronRow label="Bienvenida" onPress={api.replayWelcome} />
+          {onReplayPrices && <ChevronRow label="Cómo sale el precio" onPress={onReplayPrices} />}
+        </View>
         <Body muted>Versión 0.6.1 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Body>
-        <Button label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
+        {/* Rule 4 and table 3: no longer the only action of Ayuda, so it is a text action, not a filled button. */}
+        <TextAction label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
         {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
         {contract && <Body>
           {contract.filter((result) => result.ok).length} de {contract.length} revisiones pasan.
@@ -68,5 +70,6 @@ export function HelpScreen({ api, onDone, onReplayPrices }: { api: SessionApi; o
 }
 
 const styles = StyleSheet.create({
-  section: { ...type.heading, marginTop: space.md },
+  // P-39 round 2: the section reads as a label, not as a third row of the same serif.
+  section: { ...type.strong, color: color.muted, marginTop: space.md },
 });

@@ -22,3 +22,15 @@
 - [x] 3.5 Mutaciones 3/3 detectadas: sin esperar `firstTip`, replay que marca y sin cuenta que pide deslizar.
 - [ ] 3.6 TalkBack en el S21: la línea se anuncia sin mover el foco y la regla sigue `adjustable`. Pendiente declarado: requiere el teléfono físico.
 - [ ] 3.7 Revisión adversarial de otro asiento, con sus dos mitades (código y diseño).
+
+## 4. Ronda 2 de P-39 (crítica de Gemini sobre lo construido, `INFORME-GEMINI-380-real.md`)
+
+- [x] 4.1 Blocker: la línea no mete el nombre de la fila; dice «aquí» y «tu primer precio» y, al soltar, el porcentaje real.
+- [x] 4.2 Reglas 6 y 7: lápiz al final del nombre que se renombra; «Quitar» es acción de texto sin subrayado.
+- [x] 4.3 48 px y 8 px de aire entre «Entendido», la regla y «Quitar»; las cifras de la regla crecen hasta 200 %.
+- [x] 4.4 Ayuda: «Volver a ver» sin divisores y «Revisar que todo guarde bien» como acción de texto.
+- [x] 4.5 Minors: la fila revelada queda al ras bajo «‹ Ajustes»; foco de la regla con `:focus-visible` en tinta.
+- [x] 4.6 Doble clic en «Descartar cambios» no abre Calcular porcentaje (misma ventana de 600 ms que #358).
+- [x] 4.7 Evidencia: vitest `--pool=threads` (`src/ui`, `src/flows`, `src/shell`) 744/744 y `tsc` sin errores; Edge
+  `test-tutorial-precios` 3/3 (con «Cambiar» y doble clic), `test-settings-routes` 17/17, `test-settings-undo` 64/64,
+  `test-web-pointer-358` 7/7 y `test-mobile-taps` 10/10; capturas `ronda2-real-*` a 360 × 800 al 100 y 200 %.

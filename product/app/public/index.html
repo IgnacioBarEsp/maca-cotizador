@@ -40,6 +40,16 @@
       [data-maca-field] :is(input, textarea):focus {
         outline: none;
       }
+      /* P-39 round 2: the price ruler shows its focus only from the keyboard, in ink, inside its own edge, never the
+         browser's black ring after a drag. */
+      [role="slider"]:focus {
+        outline: none;
+      }
+      [role="slider"]:focus-visible {
+        outline: 2px solid #2E4A63;
+        outline-offset: -2px;
+        border-radius: 6px;
+      }
       /* B-R2 (NUBE-174D): a field drawn as a line shows its focus with the ink line itself. */
       [data-maca-line]:focus-within {
         outline: none;
