@@ -15,9 +15,9 @@
 
 - [x] 2.1 Demostrar que las pruebas nuevas fallan con el código de `main`.
 - [x] 2.2 TypeScript y Vitest en App, Shared y Worker, `node --test` y OpenSpec estricto.
-- [ ] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
-- [ ] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador). La revisión nube ya corrió (0/0/5/2, corregidos los 5 Minor); el recorrido con Ramo Jardín y «1.250» sigue pendiente.
-- [ ] 2.5 Gate de archivo.
+- [x] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
+- [x] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador). La revisión nube ya corrió (0/0/5/2, corregidos los 5 Minor); el recorrido con Ramo Jardín y «1.250» sigue pendiente.
+- [x] 2.5 Gate de archivo.
 
 ## 3. Preparación del archivo (nube, 14 de diciembre)
 

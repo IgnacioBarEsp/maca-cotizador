@@ -1,6 +1,6 @@
 ## Why
 
-[#48](https://github.com/IgnacioBarEsp/maca-cotizador/issues/48) pide cotizar desde el monto que tiene la clienta. Hoy «Por presupuesto» dice «Muy pronto» y la florista elige a ojo en la cuadrícula, abre cada ramo y escribe el monto. La propuesta de diseño [P-09](../../../docs/residencia/ux/propuestas/P-09/README.md) eligió la variante A por delegación: cada puerta tiene su lista y las dos terminan en «Ajustar la cotización». #49 (Ramo especial) va en un cambio aparte.
+[#48](https://github.com/IgnacioBarEsp/maca-cotizador/issues/48) pide cotizar desde el monto que tiene la clienta. Hoy «Por presupuesto» dice «Muy pronto» y la florista elige a ojo en la cuadrícula, abre cada ramo y escribe el monto. La propuesta de diseño [P-09](../../../../docs/residencia/ux/propuestas/P-09/README.md) eligió la variante A por delegación: cada puerta tiene su lista y las dos terminan en «Ajustar la cotización». #49 (Ramo especial) va en un cambio aparte.
 
 ## What Changes
 

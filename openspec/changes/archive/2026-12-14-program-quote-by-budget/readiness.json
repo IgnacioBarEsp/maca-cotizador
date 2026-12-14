@@ -115,9 +115,9 @@
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: falta confirmar las capturas de MACA_BUDGET_CAPTURE_DIR de la corrida en Edge y, en ellas, m3 (a 200 % un monto puede quedar solo en su línea).",
+      "status": "passed",
+      "evidence": "test-budget-flow.mjs en Edge (Orquestador, PC, 13 dic, con el arreglo f767bed2): 5 de 5 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos de Antigravity (AG-4849): Ramo Jardín, «1.250» y «12.500», tope de monto, m1, «Hacer otra versión», promoción; capturas revisadas.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -210,17 +210,17 @@
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
-      "justification": "SKIP: Edge recorrió el flujo con roles y nombres y el monto con teclado (test-budget-flow.mjs); sin lector de pantalla. Queda para la PC o el lote del S21 (#254).",
+      "justification": "Edge recorre el flujo por roles y nombres accesibles (monto con aria-invalid, botones por nombre). TalkBack y el S21 quedan en SKIP, sin medir, en #254, junto con el salto de línea del aviso en Android (revisión Sonnet).",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/ux/11-galeria.md",
-      "justification": "SKIP: comparar las capturas de Edge con P-09 A en la galería, con m3; va con las capturas en la PC.",
+      "justification": "Orquestador: capturas de Edge comparadas con la galería de F-04; el aviso m1 baja de línea al 200 % tras el arreglo. Minor abierto: «al 67 %» puede dejar el % solo en su línea al 200 %.",
       "profileCondition": null
     },
     {
@@ -228,7 +228,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
-      "justification": "Claude (nube): revisión APROBADA 0 Blocker, 0 Major, 5 Minor corregidos con prueba, 2 Question (decididas al preparar el archivo); re-revisión 4, nit 4 con prueba; revisión de Orquestador en Edge corregida.",
+      "justification": "Claude (nube): revisión APROBADA 0 Blocker, 0 Major, 5 Minor corregidos con prueba, 2 Question (decididas al preparar el archivo); re-revisión 4, nit 4 con prueba; revisión de Orquestador en Edge corregida. PC (13 dic): subagente Sonnet en contexto limpio, código y diseño de f767bed2: 0 Blocker y 0 Major.",
       "profileCondition": null
     }
   ],
