@@ -786,7 +786,7 @@ Sirve para meter muchos insumos de una vez. Puedes elegir un archivo de Excel (*
 
 **Carga:**
 1. En Catálogo, toca **«Cargar desde Excel»**.
-2. Toca **«Elegir archivo CSV»** y elige tu archivo (el botón dice «CSV», pero también abre .xlsx).
+2. Toca **«Elegir archivo»** y elige tu archivo: Excel (.xlsx) o CSV.
 3. Revisa la pantalla:
    - cuántas cosas entran («11 flores e insumos»);
    - **«Usé:»**: cada columna de tu hoja y el dato que llenó, por ejemplo «Producto → nombre»;
@@ -1138,7 +1138,7 @@ Cuando pidas ayuda, di la versión que sale aquí.
 
 **B. Notas del v1 que siguen abiertas**
 
-1. **«Cargar desde Excel» ya acepta .xlsx** (P-23, 14 dic). Resuelta. Queda el botón «Elegir archivo CSV» (`ImportScreen.tsx:468`), que también abre .xlsx; el manual lo explica.
+1. **«Cargar desde Excel» ya acepta .xlsx** (P-23, 14 dic). Resuelta. El botón ya no dice «CSV»: es «Elegir archivo» y debajo dice «Excel (.xlsx) o CSV» (`ImportScreen.tsx:468`).
 2. **«Forma de calcular» / «Porcentajes corregidos»** ya no están en la pantalla, aunque el criterio CA-COT-11 todavía los menciona. No se volvió a revisar el criterio.
 3. **Diferencias que siguen con `docs/residencia/ux/10-flujos.md`** (leído al 12 dic):
    - F-09 no describe el envío («Marcar en espera de envío» → «Salió a envío»).

@@ -327,6 +327,18 @@ export const FLOWS: FlowRegistry = {
       exit: '‹ Reglas en cada pantalla; «Listo» o «Cancelar» en cada hoja; quitar e igualar días dejan «Deshacer»',
       endState: 'Cada día dice qué turnos salen; los pedidos apartados conservan el turno y las horas que se les prometieron',
     },
+    {
+      id: 'F-19', name: 'Ver resultados de la temporada', tab: 'pedidos',
+      trigger: 'Pedidos › «Resultados de San Valentín» (#66, ronda 2, variante C2: la pantalla aún no existe)',
+      steps: [
+        { screen: 'OrdersScreen', action: '«Resultados de San Valentín»', result: 'La temporada vigente con lo vendido, los pedidos por estado y las cotizaciones aceptadas', place: 'pantalla' },
+        { screen: 'OrdersScreen', action: 'Elegir la temporada: San Valentín, Día de las Madres u Otra con sus dos fechas y «Listo»', result: 'Las mismas tres respuestas para esa temporada, o el estado vacío con «Cotizar un ramo»', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 6, source: 'codigo' },
+      remember: 'La temporada elegida mientras la pantalla está abierta; nada se escribe ni se guarda',
+      exit: '‹ Atrás; es una pantalla de lectura sin acciones que borren o muevan dinero',
+      endState: 'La florista sabe cuánto vendió, en qué va cada pedido y cuántas cotizaciones aceptaron',
+    },
   ],
   guarded: [
     { label: 'Confirmar pedido', file: 'src/order/state.ts', kind: 'dinero', guard: 'confirmar', how: 'Es la acción siguiente de un pedido sin anticipo: abre «Continuar sin anticipo», que pide el motivo' },
