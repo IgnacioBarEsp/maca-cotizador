@@ -27,3 +27,7 @@ Reglas de la casa: crema plana sin cajas; un botón lleno solo en una pantalla d
 3. ¿Qué hacen las mejores apps de servicios y agenda (Square, Fresha, Shopify POS u otras) para pasar de una propuesta aceptada a una reserva?
 
 Responde en español, en menos de 400 palabras.
+
+## Reglas de entrega (orquestador)
+- Abre solo los archivos de esta carpeta `docs/residencia/ux/propuestas/apartar-353/`. No abras ninguna otra imagen ni `docs/residencia/private/`.
+- Escribe tu crítica en `docs/residencia/ux/propuestas/apartar-353/INFORME-AG-370.md`. No hagas commit.

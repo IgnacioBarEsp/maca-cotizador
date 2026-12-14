@@ -15,5 +15,5 @@
 
 - [x] 3.1 `tsc --noEmit` sin errores; Vitest app `--pool=threads` 1264/1264; `src/flows` en verde (14 dic).
 - [x] 3.2 Edge: `test-order-conversion.mjs` PASS (fila con 48 px, margen y texto al 200 %, la convertida no aparece, ‹ Pedidos) y `test-quote-flow.mjs` 22/22 (pie a lo ancho con 48 px), a 360 × 800 y 320 × 560.
-- [ ] 3.3 Crítica externa de Gemini sobre la ronda 1 (la pasa Ignacio).
+- [x] 3.3 Críticas externas AG-370 (OpenCode) y Gemini: A se mantiene; ronda 2 en P-37 (⋮ en la por responder, título «Apartar un pedido», fila con aire, pie al 200 % probado). Vitest 1263/1263; Edge quote-flow 22/22, quote-preview PASS y order-conversion PASS (14 dic).
 - [ ] 3.4 Revisión adversarial de otro asiento, con sus dos mitades (código y diseño).

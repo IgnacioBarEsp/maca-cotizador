@@ -141,8 +141,8 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserv
           const accepted = acceptedWithoutOrder(api);
           return (
             <View style={styles.reserve}>
-              <ChevronRow label="Apartar un pedido" onPress={() => onReserve(accepted)} />
-              {accepted > 0 && <Text style={styles.reserveNote}>{accepted === 1 ? '1 cotización aceptada sin pedido' : `${accepted} cotizaciones aceptadas sin pedido`}</Text>}
+              <ChevronRow label="Apartar un pedido" onPress={() => onReserve(accepted)}
+                note={accepted === 0 ? undefined : accepted === 1 ? '1 cotización aceptada sin pedido' : `${accepted} cotizaciones aceptadas sin pedido`} />
             </View>
           );
         })()}
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
   rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   emptyWrap: { paddingVertical: space.lg },
-  reserve: { borderTopWidth: 1, borderTopColor: color.line, paddingBottom: space.sm },
-  reserveNote: { ...type.small, color: color.muted },
+  // AG-370: air, not a divider, sets it apart from the order rows; the count is inside the target.
+  reserve: { marginTop: space.xl },
   saleRow: { alignItems: 'flex-end', marginTop: -space.sm },
 });

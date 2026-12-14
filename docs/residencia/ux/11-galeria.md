@@ -213,3 +213,18 @@ Reducidas: el moño aparece completo. Capturas reales en `propuestas/onboarding/
 ## Ayuda (#175) · ronda 2
 
 A2 es la variante elegida por delegación para el prototipo de [F-15](10-flujos.md), a partir de la crítica externa de la ronda 1. El enlace al diagnóstico vive en la respuesta sin internet, el contacto sigue después de las preguntas y el número de muestra queda junto a «Copiar». El chevrón solo indica si la respuesta está abierta. La crema, los divisores, la serif y el botón en contorno conservan la familia de Clientes y Precios. Alcance local de la regla 10: las respuestas crecen en su lugar sin cerrar las anteriores. [Prototipo y capturas](propuestas/ayuda-ronda1.md).
+
+**P-37 ronda 2 · críticas AG-370 (OpenCode) e Gemini (#370).** Las dos mantienen A. Lo que cambió, por delegación (Claude, 14 de diciembre) ([OpenCode](propuestas/apartar-353/INFORME-AG-370.md), [Gemini](propuestas/apartar-353/INFORME-GEMINI-370.md)):
+- **Pie fijo del editor (Major).** Se queda: sigue el precedente de P-33 B («Cotizar a partir de este ramo», contorno fijo al pie) y el pie del detalle del pedido. En la app no hay hueco ni divisor; el contenido corre bajo el pie. El hueco y el divisor eran del prototipo. `[Local]`.
+- **Tres salidas en la por responder (Major).** A la vista queda solo «No le interesó». «No la mandé» y «Cancelar cotización» pasan al ⋮ (patrón de P-33), cuyo nombre hablado es «Cancelar la cotización o regresarla a borrador». Justo después de enviar, «No la mandé» sigue junto a la nota, porque es el deshacer del envío (regla 9). Cancelar conserva su pregunta en su lugar.
+- **Al 200 % (Major).** Edge a 320 × 640 comprueba que el pie no tapa el último control del editor ([captura](propuestas/apartar-353/despues-editor-200-abajo-320.png)). No es Blocker.
+- **Pedidos (Minor).** La fila se separa con aire y sin divisor, y la cuenta va dentro del objetivo táctil (`ChevronRow` con nota).
+- **«Aceptadas ⌄» (Major de Gemini).** Desde Pedidos, la pantalla se titula «Apartar un pedido» y no lleva filtro.
+- **«Revisar y enviar» (Minor), rechazado por la regla 0.** El toque no envía: abre la tarjeta donde está «Enviar», y nada debe afirmar un envío (F-05).
+- **«Para» bajo el pliegue (Major de Gemini).** Se queda: el pie no envía sin clienta, porque si falta el atajo la pide en el camino (F-05: ver, clienta, enviar).
+- **Las pestañas se enciman al 200 % (Blocker de Gemini).** Es previo: este cambio no toca la barra de pestañas. Se dedujo del diff y no se midió en main. Queda anotado para #348 y #349. Al 200 %, la cuenta de «Apartar un pedido» queda bajo el pliegue, después de la agenda; se ve al desplazar. Las filas de la lista sin chevron quedan como Minor para #349.
+
+Respuestas:
+1. **¿El pie se alcanza desde la lista, pasando por el borrador?** Sí. «Pendientes» abre el borrador en el editor y el pie está siempre a la vista: un toque.
+2. **¿Apartar pide fecha y hora?** Pide la fecha, que llega vacía y es obligatoria. La hora es opcional: «Sin hora» es un estado válido de la agenda (F-06).
+3. **¿Deshacer borra el pedido o solo lo desmarca?** El «Deshacer» de «Ya aceptó» solo regresa la respuesta a por responder; todavía no existe un pedido. Ya apartado, el pedido se cancela desde su detalle y sus pagos se anulan; nada se borra.

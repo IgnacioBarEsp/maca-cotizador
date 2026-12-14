@@ -249,7 +249,7 @@ try {
 
     await button('Regresar a Pedidos').click();
     // P-37 A (#353): Pedidos names how an order is born and opens the accepted quotes without one, then comes back.
-    const reserve = button('Apartar un pedido');
+    const reserve = button(/^Apartar un pedido/);
     await reserve.scrollIntoViewIfNeeded();
     await target(reserve);
     await text(/^\d+ cotizaci(ón|ones) aceptadas? sin pedido$/).first().waitFor();

@@ -189,9 +189,11 @@ try {
 
   // 4. Cancelar conserva su confirmación en el lugar y «No, volver» regresa foco. La respuesta no pregunta: ofrece
   // «Deshacer», que regresa a la espera sin escribir nada (#253).
+  // P-37 (AG-370): «Cancelar cotización» waits in ⋮, and «No, volver» gives the focus back to ⋮.
+  await button('Cancelar la cotización o regresarla a borrador').click();
   await button('Cancelar cotización').click();
   await button('No, volver').click();
-  await focused(button('Cancelar cotización'));
+  await focused(button('Cancelar la cotización o regresarla a borrador'));
   await page.waitForTimeout(450);
   await button('Ya aceptó').click();
   await title('Aceptada').waitFor();
@@ -222,6 +224,7 @@ try {
   // Cierre concurrente del panel de confirmación también devuelve foco al BackBar.
   await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2099-12-31' }), draftQuote.id);
   await title('Por responder').waitFor();
+  await button('Cancelar la cotización o regresarla a borrador').click();
   await button('Cancelar cotización').click();
   await button('No, volver').waitFor();
   await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'rechazada', closedAt: '2026-12-03T12:00:00Z' }), draftQuote.id);
@@ -273,7 +276,7 @@ try {
   await button('Ya la mandé').click();
   await title('Por responder').waitFor();
   await text('Quedó por responder.').waitFor();
-  await button('No la mandé').waitFor();
+  await button('Cancelar la cotización o regresarla a borrador').waitFor();
 
   // 9. Texto al 200 % (#190, alternativa A): el total apila «Total», el precio y la vigencia; el precio crece hasta 1.2× y
   // queda en una línea dentro del dorado, también con un total de cinco cifras, en 320x560 y 360x800, sin palabras partidas.

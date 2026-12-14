@@ -72,7 +72,7 @@ vi.mock('./kit', () => {
     ActionRows: block,
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
-    ChevronRow: ({ label }: { label: string }) => createElement('button', null, label),
+    ChevronRow: ({ label, note }: { label: string; note?: string }) => createElement('button', null, label, note ? createElement('small', null, note) : null),
     BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
     TextAction: vi.fn(({ label, disabled }: Parameters<typeof TextAction>[0]) =>
       createElement('button', { disabled, 'data-row': 'text' }, label)),
@@ -892,9 +892,10 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(sentHtml).toContain('Por responder');
     expect(sentHtml).toContain('Ya aceptó</button>');
     expect(sentHtml).toContain('Enviar otra vez');
-    // Opened later, or after the app restarts, «No la mandé» is still there while nobody answered, quieter than «Ya aceptó».
-    expect(sentHtml.match(/No la mandé/g)).not.toBeNull();
-    expect(sentHtml).not.toContain('No la mandé</button>');
+    // P-37 (AG-370): opened later, «No la mandé» and «Cancelar cotización» wait in ⋮; «No le interesó» is the one way out in sight.
+    expect(sentHtml).not.toContain('No la mandé');
+    expect(sentHtml).not.toContain('Cancelar cotización');
+    expect(sentHtml).toContain('No le interesó');
     const sentToday = renderQuote({ status: 'enviada', sentAt: new Date().toISOString(), validUntil: future });
     expect(sentToday.replace(/\u00a0/g, ' ')).toContain('Valeria Ficticia · desde hoy');
     // The app cannot know that the message went out, so it never says so.
@@ -902,14 +903,14 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(sentHtml).toContain('Hacer otra versión');
     expect(sentHtml).toContain('Ya aceptó');
     expect(sentHtml).toContain('No le interesó');
-    expect(sentHtml).toContain('Cancelar cotización');
+    // «Cancelar cotización» waits in ⋮ (P-37, AG-370).
 
     const expiredHtml = renderQuote({ status: 'enviada', validUntil: past });
     expect(expiredHtml).toContain('Vencida');
     expect(expiredHtml).toContain('Hacer otra versión</button>');
     expect(expiredHtml).not.toContain('Enviar');
     expect(expiredHtml).toContain('Ya aceptó');
-    expect(expiredHtml).toContain('No la mandé');
+    expect(expiredHtml).not.toContain('No la mandé'); // in ⋮ (P-37)
 
     const acceptedConvertHtml = renderQuote({ status: 'aceptada', validUntil: future });
     expect(acceptedConvertHtml).toContain('Aceptada');

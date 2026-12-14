@@ -107,7 +107,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - «Ya la mandé» la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta y la deja como estaba, sin cambiar su fecha ni su vigencia;
 - «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció. Si los precios cambiaron, queda «Por revisar» y el botón es «Ajustar la cotización»;
 - «Ya aceptó» y «No le interesó» ofrecen «Deshacer»; la respuesta se guarda al salir, al seguir o al pasar la app a segundo plano;
-- «Cancelar cotización» pide confirmar en su lugar;
+- «Cancelar cotización» pide confirmar en su lugar; mientras espera, ella y la fila «No la mandé» viven en el ⋮ y a la vista queda «No le interesó» (P-37, ronda 2);
 - «Hacer otra versión» crea un borrador y es el botón principal cuando ya venció.
 
 El caso usual cuenta 3 toques: «Ver la cotización para enviar», la clienta y «Enviar». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.

@@ -62,6 +62,9 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await page.waitForFunction(() => typeof globalThis.closeSheet === 'function');
       await page.evaluate((value) => { globalThis.closeSheet(value); globalThis.closeSheet = undefined; }, chosen);
     };
+    // P-37 (AG-370): «No la mandé» (as a row) and «Cancelar cotización» wait in ⋮ while the quote waits.
+    const MENU = 'Cancelar la cotización o regresarla a borrador';
+    const fromMenu = async (name) => { await button(MENU).click(); await button(name).click(); };
     const target = async (control) => {
       const box = await control.boundingBox();
       assert.ok(box && box.width >= 48 && box.height >= 48, JSON.stringify(box));
@@ -163,7 +166,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await page.getByText(/Lía Ficticia · desde\u00a0hoy/).waitFor();
       await neverClaimsSent();
       assert.equal(await button('No la mandé').count(), 1);
-      for (const name of ['Ya aceptó', 'No la mandé', 'No le interesó', 'Enviar otra vez', 'Hacer otra versión', 'Cancelar cotización']) await target(button(name));
+      for (const name of ['Ya aceptó', 'No la mandé', 'No le interesó', 'Enviar otra vez', 'Hacer otra versión', MENU]) await target(button(name));
       await ready('Enviar otra vez');
       await noSideScroll();
       await scrollTo(false);
@@ -195,9 +198,11 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await tap(page.getByRole('radio', { name: 'Por responder', exact: true }));
       await tap(page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }));
       await heading('Por responder').waitFor();
-      // Opened later, «No la mandé» is a quiet row under the answers, not next to «Ya aceptó».
-      const [accept, unsend] = [await target(button('Ya aceptó')), await target(button('No la mandé'))];
-      assert.ok(unsend.y > accept.y + accept.height + 48);
+      // Opened later, «No la mandé» waits in ⋮ (P-37, AG-370); «No le interesó» is the one way out in sight.
+      await target(button('Ya aceptó'));
+      await target(button(MENU));
+      assert.equal(await button('No la mandé').count(), 0);
+      await target(button('No le interesó'));
       await neverClaimsSent();
       await ready('Enviar otra vez');
       await scrollTo(false);
@@ -292,12 +297,12 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await heading('Vencida').waitFor();
       await page.getByText(/Lía Ficticia · del 10 de diciembre/).or(page.getByText(/Lía Ficticia · del\s10\sde\sdiciembre/)).first().waitFor();
       await neverClaimsSent();
-      await target(button('No la mandé'));
+      await target(button(MENU));
       await scrollTo(false);
       await capture('13-vencida');
       await scrollTo(true);
       await capture('13-vencida-abajo');
-      await button('No la mandé').click();
+      await fromMenu('No la mandé');
       await heading('Lista para enviar').waitFor();
       await button('Regresar a Ajustar la cotización').click();
       await button('Ver la cotización para enviar').waitFor();
@@ -340,7 +345,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await button('Ya la mandé').click();
       await heading('Por responder').waitFor();
       assert.equal(await page.evaluate(() => globalThis.sheets.length), 0);
-      await button('No la mandé').waitFor();
+      await button(MENU).waitFor();
       assert.equal((await last()).status, 'enviada');
     });
 
@@ -368,6 +373,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
         await heading(expired ? 'Vencida' : 'Por responder').waitFor();
         await settle();
         await scrollTo(true);
+        await button(MENU).click();
         await tapsInPlace(button('No la mandé'), waits);
         const quote = await last();
         assert.deepEqual([quote.status, quote.sentAt, quote.validUntil], ['borrador', null, null], JSON.stringify({ expired, waits }));
@@ -391,7 +397,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await page.getByRole('button', { name: /^Ver cotizaciones/ }).click();
       await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
       await heading('Vencida').waitFor();
-      await button('No la mandé').click();
+      await fromMenu('No la mandé');
       await heading('Lista para enviar').waitFor();
       await text('Quedó lista para enviar, con vigencia nueva.').waitFor();
       await settle();
@@ -408,7 +414,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await button('Sí, la mandé').click();
       await heading('Vencida').waitFor();
       assert.deepEqual(await last(), before);
-      await button('No la mandé').waitFor();
+      await button(MENU).waitFor();
     });
 
     await suite.test('si los precios cambiaron, el botón tras «No la mandé» lleva a revisarlos y no a enviar', async () => {
@@ -424,7 +430,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
         await heading(expired ? 'Vencida' : 'Por responder').waitFor();
         assert.equal(await text('Hay un precio para revisar en tu cotización.').count(), 0);
         await settle();
-        await button('No la mandé').click();
+        await fromMenu('No la mandé');
         await heading('Por revisar').waitFor();
         await text('Hay un precio para revisar en tu cotización.').waitFor();
         assert.equal(await button('Enviar').count(), 0);
@@ -538,9 +544,9 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
 
     await suite.test('«Cancelar cotización» conserva su pregunta', async () => {
       await sent();
-      await button('Cancelar cotización').click();
+      await fromMenu('Cancelar cotización');
       await button('No, volver').click();
-      await button('Cancelar cotización').click();
+      await fromMenu('Cancelar cotización');
       await button('Sí, cancelar cotización').scrollIntoViewIfNeeded();
       await capture('09-cancelar');
       await button('Sí, cancelar cotización').click();
@@ -549,6 +555,17 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
 
     await suite.test('320 px con el texto al 200 %: nada se sale ni se parte', async () => {
       await page.setViewportSize({ width: 320, height: 640 });
+      // P-37 (AG-370): at 200 % the fixed foot of the editor never covers the last control of the form.
+      await openEditor();
+      await setTextSize(page, 200);
+      await enlargeAll();
+      await noSideScroll();
+      await scrollTo(true);
+      const lastControl = await button(/Agregar flor o insumo/).boundingBox();
+      const foot = await button('Ver la cotización para enviar').boundingBox();
+      assert.ok(lastControl && foot && lastControl.y + lastControl.height <= foot.y + 1, JSON.stringify({ lastControl, foot }));
+      await capture('00-editor-200-abajo');
+      await setTextSize(page, 100);
       await openCard();
       await setTextSize(page, 200);
       const check = async (name) => {
@@ -567,7 +584,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await heading('Por responder').waitFor();
       await ready('Enviar otra vez');
       await check('11-texto-200-por-responder');
-      for (const name of ['Ya aceptó', 'No la mandé', 'Cancelar cotización']) await target(button(name));
+      for (const name of ['Ya aceptó', MENU]) await target(button(name));
       await settle();
       await button('Ya aceptó').click();
       await heading('Aceptada').waitFor();
