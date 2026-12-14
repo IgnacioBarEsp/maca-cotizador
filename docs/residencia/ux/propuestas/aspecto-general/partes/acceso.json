@@ -1,0 +1,30 @@
+{
+ "index": [
+  "- `100-acceso-bienvenida.png`: Bienvenida: «Entrar con mi cuenta» y «Usar sin cuenta, solo en este teléfono»",
+  "- `101-acceso-bienvenida-formulario-vacio.png`: Bienvenida con el formulario de entrada, vacío",
+  "- `102-acceso-correo-invalido.png`: Entrar con un correo inválido",
+  "- `103-acceso-contrasena-equivocada.png`: Entrar con la contraseña equivocada",
+  "- `104-acceso-cuenta-inexistente.png`: Entrar con una cuenta que no existe",
+  "- `105-acceso-sin-red.png`: Entrar sin conexión a internet",
+  "- `106-acceso-mostrar-contrasena.png`: Contraseña a la vista con «Mostrar»",
+  "- `107-acceso-olvide-contrasena.png`: Recuperar contraseña: «Enviarme el enlace»",
+  "- `108-acceso-enlace-enviado.png`: Recuperar contraseña: enlace enviado",
+  "- `109-acceso-enlace-correo-invalido.png`: Recuperar contraseña con un correo inválido",
+  "- `110-acceso-cargando-al-entrar.png`: Entrar con la respuesta tardando: «Entrando…»",
+  "- `111-acceso-despues-de-entrar.png`: Dentro de la app tras entrar con una cuenta",
+  "- `112-acceso-cuenta-vinculada.png`: Ajustes › Cuenta con la cuenta vinculada",
+  "- `113-acceso-cerrar-sesion-confirmacion.png`: Ventana de confirmación de «Cerrar sesión»",
+  "- `114-acceso-despues-de-cerrar-sesion.png`: Lo que se ve después de cerrar sesión",
+  "- `115-acceso-cuenta-iniciar-sesion.png`: Ajustes › Cuenta › Iniciar sesión (sin cuenta)",
+  "- `116-acceso-cuenta-crear-formulario.png`: Ajustes › Cuenta › Crear cuenta, vacío",
+  "- `117-acceso-crear-contrasenas-distintas.png`: Crear cuenta con las dos contraseñas distintas",
+  "- `118-acceso-crear-correo-ya-existe.png`: Crear cuenta con un correo que ya tiene cuenta",
+  "- `119-acceso-crear-pendiente.png`: Cuenta creada: espera la aprobación",
+  "- `120-acceso-llevarlo-ventana.png`: Ventana «¿Qué hago con lo hecho sin cuenta?»: Seguir sin cuenta, Llevarlo a mi cuenta, Borrar de este teléfono y entrar",
+  "- `121-acceso-llevarlo-resultado.png`: Después de «Llevarlo a mi cuenta»"
+ ],
+ "missing": [
+  "- Pantalla de clave («Hola de nuevo»): solo existe si se activa «Máxima seguridad» en Preferencias; se cubre en la parte de Ajustes."
+ ],
+ "failures": []
+}

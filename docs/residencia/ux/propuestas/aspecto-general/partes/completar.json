@@ -1,0 +1,25 @@
+{
+ "index": [
+  "- `28-carga-almacenamiento-lento.png`: Arranque con el almacenamiento tardando 5 s: lo que se ve mientras abre",
+  "- `500-completar-busqueda-catalogo.png`: Catálogo: búsqueda sin resultados",
+  "- `501-completar-busqueda-clientas.png`: Clientas: búsqueda sin resultados, con la fila «+» de lo buscado",
+  "- `502-completar-busqueda-pedidos.png`: Pedidos: búsqueda sin resultados",
+  "- `503-completar-precios-tutorial-entrada.png`: Precios: al entrar, sin aviso (el tutorial espera a que se toque un precio)",
+  "- `504-completar-precios-tutorial-linea.png`: Precios: al tocar un precio, la línea del tutorial con «Entendido»",
+  "- `505-completar-precios-tutorial-entendido.png`: Precios: después de «Entendido»",
+  "- `506-completar-precios-calcular.png`: Precios: la hoja «Calcular porcentaje»",
+  "- `60-mov-abrir-hoja-1-inicio.png`: Abrir la hoja «Agregar clienta»: cuadro al inicio (30 ms)",
+  "- `60-mov-abrir-hoja-2-mitad.png`: Abrir la hoja «Agregar clienta»: cuadro a la mitad (150 ms)",
+  "- `60-mov-abrir-hoja-3-final.png`: Abrir la hoja «Agregar clienta»: cuadro al final (1,35 s)",
+  "- `63-mov-marcar-entregado-1-inicio.png`: Marcar entregado: se abre la hoja de entrega: cuadro al inicio (30 ms)",
+  "- `63-mov-marcar-entregado-2-mitad.png`: Marcar entregado: se abre la hoja de entrega: cuadro a la mitad (150 ms)",
+  "- `63-mov-marcar-entregado-3-final.png`: Marcar entregado: se abre la hoja de entrega: cuadro al final (1,35 s)"
+ ],
+ "missing": [
+  "- Estado de carga de pantalla con esqueleto: no existe; lo único que se ve mientras abre es «Abriendo MACA…» (28)."
+ ],
+ "failures": [
+  "completar/64-mov-entregar-con-saldo: locator.click: Timeout 15000ms exceeded.",
+  "completar/66-mov-celebracion: locator.click: Timeout 15000ms exceeded."
+ ]
+}
