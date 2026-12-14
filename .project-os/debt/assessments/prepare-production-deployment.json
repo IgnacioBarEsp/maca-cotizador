@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-14",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Produccion y traspaso (#65). Revision final desde contexto limpio: Opus 1 Blocker y 1 Major corregidos; re-revision kimi-k3 con 0 Blocker y 0 Major. Quedan como gate manual de Ignacio (3.4) el primer despliegue y el ensayo de reversa.",
+  "flow": "prepare-production-deployment",
+  "schemaVersion": 1
+}

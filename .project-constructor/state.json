@@ -665,7 +665,7 @@
       "sourceHash": "5041ff3b30175b36750beeb206bfb543cac2e4ed60bbd484ed15f623bdbf2ba1"
     },
     "README.md": {
-      "hash": "52e397aba21cdbb36fd5229ef2a9bb794feeac211a1b7ba7b046fad4da90b209",
+      "hash": "63474a756250aa95ce86fa1b1e52ca7128dec9acbe8bc99038f1f03f4cc62060",
       "id": "readme",
       "owner": "project",
       "seeded": true,
@@ -673,7 +673,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-12-14T03-15-12-366Z-85dfbc8a",
+  "lastTransaction": "tx-2026-12-14T12-27-15-549Z-c0d8be90",
   "packageHash": "0e2827bcb999f8b696af5e4fc0fe87440d0a316d0afbbdbbe8a059aea9fa3f09",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

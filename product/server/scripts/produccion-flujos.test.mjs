@@ -1,0 +1,98 @@
+// Comprobaciones de texto de los flujos de producción (#65, segunda revisión de Orquestador). No hay un lector
+// de YAML en las dependencias, así que se revisa el texto de cada paso. Cada prueba falla con los flujos de 17af3da.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, it } from 'node:test';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const flow = (name) => readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8');
+/** Text of one job, from its key to the next job key at the same indentation. */
+const job = (text, name) => {
+  const start = text.search(new RegExp(`^  ${name}:\\s*$`, 'm'));
+  assert.ok(start >= 0, `falta el job ${name}`);
+  const rest = text.slice(start + 1);
+  const next = rest.search(/^ {2}[\w-]+:\s*$/m);
+  return next < 0 ? text.slice(start) : text.slice(start, start + 1 + next);
+};
+
+describe('APK de producción', () => {
+  const text = flow('apk-produccion.yml');
+
+  it('sdkmanager no falla por SIGPIPE de yes con pipefail', () => {
+    const lines = text.split('\n').filter((line) => line.includes('sdkmanager') && !/^\s*#/.test(line));
+    assert.ok(lines.length >= 2);
+    for (const line of lines) assert.match(line, /\{ yes \|\| true; \} \| "/, line.trim());
+  });
+
+  it('compara certificados de firma y exige las huellas de QA, no el texto en base64', () => {
+    assert.ok(!/PROD_ANDROID_KEYSTORE_BASE64" == "\$QA_ANDROID_KEYSTORE_BASE64/.test(text));
+    const qa = job(text, 'qa-huellas');
+    assert.match(qa, /environment: qa/);
+    assert.match(qa, /produccion\.mjs huella-firma/);
+    assert.match(qa, /ANDROID_KEYSTORE_BASE64: \$\{\{ secrets\.ANDROID_KEYSTORE_BASE64 \}\}/);
+    // Tercera revisión: la URL y la llave salen de los secretos del repositorio, como en release-apk.yml.
+    const repo = job(text, 'qa-huellas-repositorio');
+    assert.match(repo, /produccion\.mjs huellas-qa --tipo apk/);
+    assert.match(repo, /QA_EXPO_PUBLIC_FIREBASE_API_KEY: \$\{\{ secrets\.EXPO_PUBLIC_FIREBASE_API_KEY \}\}/);
+    const configuration = job(text, 'configuration');
+    assert.match(configuration, /needs: \[qa-huellas-repositorio, qa-huellas\]/);
+    assert.match(configuration, /produccion\.mjs huella-firma/);
+    assert.match(configuration, /produccion\.mjs revisar-apk/);
+    assert.match(configuration, /QA_FIRMA_SHA256: \$\{\{ needs\.qa-huellas\.outputs\.firma \}\}/);
+    assert.match(configuration, /QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: \$\{\{ needs\.qa-huellas-repositorio\.outputs\.expo_public_firebase_api_key \}\}/);
+    assert.ok(!/secrets\.ANDROID_KEYSTORE_BASE64/.test(configuration), 'producción no lee el almacén de QA');
+  });
+
+  it('revisa a qué commit apunta una etiqueta produccion-vX.Y.Z que ya existe antes de crear la Release', () => {
+    const configuration = job(text, 'configuration');
+    assert.match(configuration, /refs\/tags\/produccion-\$TAG\^\{commit\}/);
+    const sign = job(text, 'sign-and-release');
+    const check = sign.indexOf('git/matching-refs/tags/$RELEASE');
+    assert.ok(check >= 0, 'falta la consulta de la etiqueta en el job de firma');
+    assert.ok(check < sign.lastIndexOf('gh release create "$RELEASE"'));
+  });
+});
+
+describe('Despliegue de producción', () => {
+  const text = flow('deploy-produccion.yml');
+
+  it('las huellas de QA salen del script, son obligatorias e incluyen Firebase', () => {
+    const qa = job(text, 'qa-huellas');
+    assert.match(qa, /produccion\.mjs huellas-qa --tipo despliegue/);
+    assert.ok(!/::warning::QA no tiene/.test(qa), 'una referencia de QA ausente es error, no aviso');
+    assert.match(qa, /QA_FIREBASE_PROJECT_ID: \$\{\{ secrets\.QA_FIREBASE_PROJECT_ID \}\}/);
+    assert.match(job(text, 'deploy'), /QA_SHA256_FIREBASE_PROJECT_ID: \$\{\{ needs\.qa-huellas\.outputs\.firebase_project_id \}\}/);
+  });
+
+  it('valida la exportación web antes de migrar D1', () => {
+    const deploy = job(text, 'deploy');
+    const review = deploy.indexOf('revisar-exportacion');
+    assert.ok(review >= 0, 'falta revisar-exportacion');
+    assert.ok(review < deploy.indexOf('d1 migrations apply'));
+    assert.ok(!deploy.includes("grep -oE '/_expo/static/js/web/"), 'el paquete sale de la revisión, no de un grep después de migrar');
+  });
+});
+
+describe('Vigilar respaldo de producción', () => {
+  const text = flow('vigilar-respaldo-produccion.yml');
+
+  it('usa un token que solo lee KV y una configuración mínima', () => {
+    assert.ok(!/secrets\.PROD_CLOUDFLARE_API_TOKEN \}\}/.test(text), 'no usa el token de despliegue');
+    assert.match(text, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV \}\}/);
+    assert.match(text, /produccion\.mjs configurar-lectura/);
+    assert.match(text, /produccion\.mjs revisar-configuracion/);
+    assert.ok(!/produccion\.mjs configurar --salida/.test(text));
+  });
+
+  it('busca el issue en todas las páginas', () => {
+    const aviso = job(text, 'aviso');
+    assert.match(aviso, /gh api --paginate "repos\/\$REPO\/issues\?state=open/);
+  });
+
+  it('el issue solo lleva mensajes del script, nunca texto libre', () => {
+    const aviso = job(text, 'aviso');
+    assert.match(aviso, /\^\(ALERTA\|PASS\) respaldo: /);
+  });
+});
