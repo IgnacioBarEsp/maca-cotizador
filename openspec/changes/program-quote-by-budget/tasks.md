@@ -18,3 +18,9 @@
 - [ ] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
 - [ ] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador). La revisión nube ya corrió (0/0/5/2, corregidos los 5 Minor); el recorrido con Ramo Jardín y «1.250» sigue pendiente.
 - [ ] 2.5 Gate de archivo.
+
+## 3. Preparación del archivo (nube, 14 de diciembre)
+
+- [x] 3.1 Fusionar `sdd/issue-48-budget` (`0a135ae`) sobre `nube/95-archivo`: sin choques.
+- [x] 3.2 Q1: último precio por ramo y tamaño; 10-data-model corregido. Q2: sin cambio en #48 (diseño).
+- [x] 3.3 Llenar `readiness.json` y la evaluación de deuda limpia.

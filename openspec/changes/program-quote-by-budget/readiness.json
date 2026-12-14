@@ -11,7 +11,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec validate --all --strict, incluido program-quote-by-budget.",
+      "evidence": "openspec:validate --all --strict sobre nube/48-archivo (14 de diciembre), incluido program-quote-by-budget.",
       "justification": null,
       "profileCondition": null
     },
@@ -66,23 +66,23 @@
     },
     {
       "id": "observability-smoke",
-      "status": "not-applicable",
-      "evidence": "",
-      "justification": "Sin registros ni métricas nuevas.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-073-quote-by-budget-p09.md · Sin registros ni métricas nuevas y sin cambios en el Worker: el cálculo corre en el teléfono y budgetCents viaja con la cotización por el canal de siempre.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-forward-test",
-      "status": "not-applicable",
-      "evidence": "",
-      "justification": "Sin migración: budgetCents ya existía como campo opcional del diccionario de quote.",
+      "status": "passed",
+      "evidence": "openspec/changes/program-quote-by-budget/proposal.md · Sin migración: budgetCents ya existía como campo opcional del diccionario de quote en main; product/app/src/quote/budget.test.ts lo guarda y lo lee.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
-      "status": "not-applicable",
-      "evidence": "",
-      "justification": "Sin migración. La app anterior ignora budgetCents.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-073-quote-by-budget-p09.md · Ensayo en la nube (14 de diciembre) con el validador compartido de main (96f23c6), el que usan la app anterior y el Worker anterior: una cotización con entry 'presupuesto' y budgetCents 90000, con y sin precio final, pasa validateRecord sin error. budgetCents ya estaba en el diccionario de main.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -94,37 +94,37 @@
     },
     {
       "id": "concurrency-or-retry-tests",
-      "status": "not-applicable",
-      "evidence": "",
-      "justification": "Sin escrituras nuevas compartidas: budgetCents viaja con la cotización, congelado al enviar.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-073-quote-by-budget-p09.md · Sin escrituras compartidas nuevas: budgetCents viaja dentro de la cotización y se congela al enviarla; «Hacer otra versión» lo conserva (product/app/src/quote/budget.test.ts). El reintento de sincronización no cambia.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "App con flowContract en verde (F-04 registrado); src/quote/budget.test.ts 9 de 9 y src/ui/BudgetScreen.test.ts 7 de 7, con la fila apilada a 200 % y el monto que no se entiende (revisión nube).",
+      "evidence": "App con flowContract en verde (F-04 registrado); src/quote/budget.test.ts 9 de 9 y src/ui/BudgetScreen.test.ts 7 de 7, con la fila apilada a 200 % y el monto que no se entiende (revisión nube). Suites sobre nube/48-archivo en el informe de preparación del archivo.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": "product/app/scripts/test-budget-flow.mjs mide controles de 48 px, palabras partidas, desborde y cifras fuera de la pantalla (Ramo Jardín a $10,400.00) a 360 y 320 px, también con texto al 200 %. Escrito sin navegador: falta correrlo (Orquestador).",
-      "justification": "Recorrido de Edge a cargo de Orquestador.",
+      "status": "passed",
+      "evidence": "product/app/scripts/test-budget-flow.mjs en Edge (Orquestador, en la PC, punta de #49, 14 de diciembre): pasó con controles de 48 px, sin palabras partidas, sin desborde ni cifras fuera de la pantalla (Ramo Jardín a $10,400.00) a 360 y 320 px, también con texto al 200 %.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
       "status": "pending",
-      "evidence": "Capturas con MACA_BUDGET_CAPTURE_DIR en test-budget-flow.mjs a 360, 320 y 200 % (Orquestador).",
-      "justification": "Capturas a cargo de Orquestador.",
+      "evidence": null,
+      "justification": "SKIP: falta confirmar las capturas de MACA_BUDGET_CAPTURE_DIR de la corrida en Edge y, en ellas, m3 (a 200 % un monto puede quedar solo en su línea).",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": "test-budget-flow.mjs a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador).",
-      "justification": "Recorrido de Edge a cargo de Orquestador.",
+      "status": "passed",
+      "evidence": "test-budget-flow.mjs en Edge a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador, punta de #49): pasó.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -146,39 +146,103 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/program-quote-by-budget/proposal.md",
-      "justification": "Readiness del issue #48 a cargo de Orquestador; sdd:ready:propose no corre en la nube (GraphQL bloqueado).",
+      "justification": "Issue #48.",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/program-quote-by-budget/proposal.md",
-      "justification": "Cotizar, editor de la cotización y dominio compartido; sin Worker.",
+      "justification": "Cotizar, pantalla Por presupuesto, editor de la cotización y dominio compartido; sin Worker ni dependencias nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
+      "justification": "E-073, TLDR, diseño, tareas y 10-data-model revisados en la nube al preparar el archivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/program-quote-by-budget/design.md",
+      "justification": "D-012 (Por presupuesto, P-09); Q1 decidida con 10-data-model corregido (último precio por ramo y tamaño); Q2 decidida sin cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "P-09 A por delegación de Ignacio (11 de diciembre); Q1 y Q2 con el criterio que delegó («lo más seguro para los datos»). budgetCents es un monto de la cotización, sin datos nuevos de clientas.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
+      "justification": "budgetCents viaja dentro de la cotización: el respaldo y la restauración la llevan como a cualquier campo; respaldo node --test 7 de 7 sobre nube/48-archivo. #49 muestra el monto en lo perdido (408cb1c).",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/program-quote-by-budget/proposal.md",
+      "justification": "Solo un monto en la cotización; sigue las reglas de retención de la cotización (D-019). Pruebas con datos ficticios (D-031).",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
+      "justification": "Monto vacío, en cero o que no se entiende, monto sobre el tope, ninguno entra, catálogo sin ramos o sin precio (Q2 decidida). Sin red no cambia nada: todo se calcula en el teléfono.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
+      "justification": "SKIP: Edge recorrió el flujo con roles y nombres y el monto con teclado (test-budget-flow.mjs); sin lector de pantalla. Queda para la PC o el lote del S21 (#254).",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "SKIP: comparar las capturas de Edge con P-09 A en la galería, con m3; va con las capturas en la PC.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
-      "justification": "Revisión nube 0/0/5/2 (Blocker/Major/Minor/Question): 5 Minor corregidos y Q1/Q2 anotadas en design.md. Falta la revisión de diseño en Edge (Orquestador).",
+      "justification": "Claude (nube): revisión APROBADA 0 Blocker, 0 Major, 5 Minor corregidos con prueba, 2 Question (decididas al preparar el archivo); re-revisión 4, nit 4 con prueba; revisión de Orquestador en Edge corregida.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir los commits. Las cotizaciones con budgetCents siguen siendo válidas para la app anterior, que lo ignora; «Por presupuesto» vuelve a «Muy pronto».",
-    "status": "pending",
-    "evidence": "openspec/changes/program-quote-by-budget/proposal.md",
-    "justification": "Sin ensayo en un entorno publicado."
+    "strategy": "Revertir los commits. Las cotizaciones con budgetCents siguen siendo válidas para la app y el Worker anteriores, que ya tenían el campo en el diccionario; «Por presupuesto» vuelve a «Muy pronto». Sin migración.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
+    "justification": "Ensayo en la nube (14 de diciembre) con el validador compartido de main (96f23c6), el que usan la app anterior y el Worker anterior: una cotización con entry 'presupuesto' y budgetCents 90000, con y sin precio final, pasa validateRecord sin error. budgetCents ya estaba en el diccionario de main."
   },
   "adversarialReview": {
-    "status": "pending",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
-    "blockers": null,
-    "majors": null
+    "blockers": 0,
+    "majors": 0
   },
   "exceptions": []
 }

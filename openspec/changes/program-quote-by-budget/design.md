@@ -15,10 +15,12 @@
 - **Monto conservado.** El monto vive en `Root` mientras el editor está abierto; ‹ Por presupuesto lo encuentra con su lista.
 - **Título al 200 %.** `Title` ya topa en 1.3×; el recorrido busca palabras partidas a 360 y 320 px.
 
-## Preguntas abiertas (revisión nube)
+## Preguntas abiertas (revisión nube), decididas al preparar el archivo
 
-- **Q1.** El último precio cobrado es por ramo **y tamaño** (`budgetKey`); [10-data-model](../../../docs/residencia/10-data-model.md) dice «de ese modelo» y «por modelo». Falta decidir si se actualiza 10-data-model; no se cambió aquí.
-- **Q2.** Con el catálogo sin ramos, «Aún no hay ramos» manda a «Catálogo» solo con palabras; Cotizar ofrece «Agregar mis ramos». Tampoco hay estado de error si `api.catalog` es null (mismo patrón que `BouquetPicker`). Queda para una decisión de diseño.
+El orquestador pidió decidirlas con el criterio de lo más seguro para los datos (14 de diciembre de 2026).
+
+- **Q1.** El último precio cobrado es por ramo **y tamaño** (`budgetKey`); [10-data-model](../../../docs/residencia/10-data-model.md) decía «de ese modelo» y «por modelo». **Decidido: se queda por ramo y tamaño, y 10-data-model se corrige** (sección 4.3 y la tabla de datos derivados). Es lo más seguro: el precio de otro tamaño del mismo ramo puede ser mucho menor y llevaría a cobrar de menos. El código no cambia.
+- **Q2.** Con el catálogo sin ramos, «Aún no hay ramos» manda a «Catálogo» solo con palabras; Cotizar ofrece «Agregar mis ramos». Tampoco hay estado de error si `api.catalog` es null (mismo patrón que `BouquetPicker`). **Decidido: sin cambio en #48.** No toca datos: no hay nada que guardar ni perder en esa pantalla, y `api.catalog` solo es null mientras se abre la base del teléfono, igual que en Cotizar. Un botón nuevo sería un cambio visible que pide su propia pasada de diseño; queda como idea, no como deuda.
 
 ## Fuera de este cambio
 

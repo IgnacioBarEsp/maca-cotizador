@@ -22,6 +22,10 @@ El 11 de diciembre de 2026 se programó [#48](https://github.com/IgnacioBarEsp/m
 | Recorrido en Edge | SKIP | `scripts/test-budget-flow.mjs` a 360 y 320 px, también con texto al 200 %: monto vacío con teclado, $900, editor a $900.00, vuelta con «Regresar a Por presupuesto», $12,500 con Ramo Jardín a $10,400.00 y ninguna cifra fuera de la pantalla (m2), «1.250» con «No entiendo ese monto» (m5), $300 y «te pasas $220.00»; mide que el precio no se corte y que ningún monto se parta. Escrito en la nube sin navegador; le toca a Orquestador. `test-quote-entry.mjs` ahora quita la puerta encendida para medir cada combinación. |
 | Capturas y revisión adversarial | SKIP | Orquestador. |
 | `sdd:ready:propose` | SKIP | GraphQL bloqueado en la nube. |
+| Fusión sobre el archivo de #95 (14 de diciembre de 2026) | PASS | `nube/48-archivo` sale de `nube/95-archivo` y fusiona `sdd/issue-48-budget` (`0a135ae`) sin choques. |
+| Q1 y Q2 decididas (14 de diciembre de 2026) | PASS · documento | Q1: el último precio es por ramo y tamaño, y 10-data-model se corrige (4.3 y datos derivados); el código no cambia. Q2: sin cambio en #48; no toca datos. Ver el [diseño](../../../openspec/changes/program-quote-by-budget/design.md). |
+| Ensayo de rollback de datos (nube, 14 de diciembre de 2026) | PASS · Vitest | Con el validador compartido de `main` (96f23c6), el de la app y el Worker anteriores, una cotización con `entry: 'presupuesto'` y `budgetCents` 90000, con y sin precio final, pasa `validateRecord` sin error. Prueba temporal en un worktree de `main`, no se guardó. |
+| Recorrido en Edge (Orquestador, en la PC, punta de #49, 14 de diciembre) | PASS (según Orquestador) | Los 26 recorridos de la app, entre ellos `test-budget-flow.mjs` con Ramo Jardín y «1.250» a 360 y 320 px y al 200 %, pasaron. La nube no vio la corrida ni sus capturas. |
 
 ## Revisión visual
 
@@ -36,7 +40,7 @@ El 11 de diciembre de 2026 se programó [#48](https://github.com/IgnacioBarEsp/m
 
 ## Límites conocidos
 
-- Revisión nube: el recorrido de Edge con Ramo Jardín y «1.250» está escrito pero no corrido (sin navegador). Q1 (último precio por tamaño contra 10-data-model) y Q2 (estado vacío sin camino a Catálogo) quedan abiertas en el [diseño](../../../openspec/changes/program-quote-by-budget/design.md).
+- El recorrido de Edge con Ramo Jardín y «1.250» pasó en la PC (según Orquestador); las capturas a 360, 320 y 200 % y m3 (un monto solo en su línea a 200 %) siguen por confirmar. Q1 y Q2 quedaron decididas en el [diseño](../../../openspec/changes/program-quote-by-budget/design.md).
 - Los toques (8 y 10) son estimados con el código; el recorrido cuenta 4 hasta el editor y falta medirlo en Edge.
 - «Armar uno desde cero» y el saldo en Ramo especial esperan a #49.
 - El título usa el tope de `Title` (1.3×); falta confirmar en Edge que «presupuesto» no se parte a 320 px y 200 %.
