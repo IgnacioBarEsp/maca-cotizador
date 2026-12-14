@@ -78,12 +78,15 @@ critical documents within two links of `README.md` and `AGENTS.md`.
 ## Design gate (every visible change)
 
 Anything visible in the app (screen, prototype, button, label, color or motion), however small, follows
-`docs/residencia/ux/08-protocolo-de-diseno.md`: ten rules, patterns used only where their scope says yes,
-and two rounds. A variant is chosen before any code: by delegation after the four questions and an outside critique,
-or by Ignacio. Every choice is recorded in the gallery `docs/residencia/ux/11-galeria.md`, and Ignacio can swap it at
-any time. The rules are a floor, not a ceiling. Choose the best variant, weighing industry research and outside
-critiques (other AIs, experts) above house habit. A rule it breaks is recorded with its reason and, if it holds for
-the whole app, rewritten. An adversarial review of a visible change always has both halves, code and design.
+`docs/residencia/ux/08-protocolo-de-diseno.md` (v2): ten rules, patterns with their scope, measurable minimums and
+proportional process. An adjustment (a value, text or alignment with no change of flow, scope or risk) gets a brief
+review with before and after evidence. A structural change compares variants, and a variant is chosen before any code:
+by delegation after the four questions and an independent critique whose findings are recorded, or by Ignacio. It is
+polished until its findings are resolved. Minimums are corrected before choosing; a justified exception to a rule or
+pattern competes, with scope, reason and evidence. Every choice is recorded in the gallery
+`docs/residencia/ux/11-galeria.md`, naming the exact variant and its evidence, and Ignacio can swap it at any time.
+Choose the best variant, weighing industry research and outside critiques above house habit. An adversarial review of
+a visible change always has both halves, code and design.
 
 ## Research library
 
@@ -123,9 +126,9 @@ Globs: `**/*.test.*`, `**/*.spec.*`, `test/**/*`, `tests/**/*`
 
 Globs: `product/app/src/ui/**/*`, `product/app/src/shell/**/*`, `**/prototipo-*.html`, `docs/residencia/ux/**/*`, `landing/**/*.html`, `landing/**/*.css`, `landing/**/*.js`
 
-- Before changing anything visible in the app, read docs/residencia/ux/08-protocolo-de-diseno.md: tokens, ten rules and patterns with their scope. The landing is closed (#195); its notes live in landing/README.md.
-- First ask whether fixing a value or a name solves it; round one shows 2-3 structures captured at 360 x 800 with the four questions answered, and the choice (by delegation or by Ignacio) is recorded in docs/residencia/ux/11-galeria.md before code. The best variant wins even when it breaks a rule of 08; record which rule and why.
-- Reviews of visible changes always include the design half, using the four questions and the minimums of 08.
+- Before changing anything visible in the app, read docs/residencia/ux/08-protocolo-de-diseno.md (v2): roles and tokens, measurable minimums, ten rules, patterns with their scope, states, access, icons and images, motion and themes. The landing is closed (#195); its notes live in landing/README.md.
+- Process is proportional. An adjustment (a value, text or alignment with no change of flow, scope or risk) gets a brief review with before and after captures. A structural change first asks whether a value or a name solves it, then compares 2-3 structures captured at 360 x 800 with the four questions answered and the minimums corrected, gets an independent critique with recorded findings, and is polished until they are resolved. The choice (by delegation or by Ignacio) is recorded in docs/residencia/ux/11-galeria.md before code, naming the exact variant and its evidence. A justified exception to a rule or pattern competes; record its scope, reason and evidence.
+- Reviews of visible changes always include the design half, using the four questions and the minimums of 08. In designContract.test.ts, accessibility and behavior invariants stay; shape regressions tied to a P-NN may be replaced in the same change while keeping behavior coverage.
 
 ### universal
 

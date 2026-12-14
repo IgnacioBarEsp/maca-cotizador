@@ -4,6 +4,8 @@ Issue [#227](https://github.com/IgnacioBarEsp/maca-cotizador/issues/227), 9 de d
 
 Las elecciones de diseño ya no esperan a Ignacio. Ahora se ven y se cambian en cualquier momento. Cada pantalla tiene un número fijo (P-NN), sus variantes, cuál se eligió, quién la eligió, por qué y en qué estado está. El paso 3 de [08](08-protocolo-de-diseno.md) remite aquí.
 
+**08 v2 (14 de diciembre).** Desde la [v2 de 08](08-protocolo-de-diseno.md) cada fila nombra exactamente la variante elegida y su evidencia; en delegación estructural registra la crítica independiente y sus hallazgos, y una excepción a una regla o patrón dice alcance, motivo y evidencia. Las filas anteriores no se reescriben.
+
 ## Cómo se usa
 
 - **Quién elige.**
