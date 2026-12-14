@@ -71,7 +71,7 @@ Rama `nube/produccion-piloto` desde `main` en `66ec825`, con `nube/65-deploy-pro
 | Migración nueva en main, `0004_record_received.sql` | `revisar-migraciones` sobre 0001 a 0004: ninguna marcada como destructiva |
 | Guía 07 escrita para un repositorio privado | 0.6, 2.3, 2.4, 3.2, 4.4 y 9 al día; nueva sección 10, ruta corta del piloto |
 | Revisión independiente (subagente): el APK sin firmar queda como artefacto, y en un repositorio público lo baja cualquiera con sesión | El job de firma lo borra al terminar, aunque la firma falle (`actions: write`, `if: always()`). Ventana: los minutos de la firma; si ese job no arranca, caduca en 1 día |
-| Misma revisión: `residency:state:check` falla por la tabla «Revisión visual» y readiness no lo decía | Readiness lo dice; tarea 3.7 abierta para el Orquestador (necesita el protocolo de diseño) |
+| Misma revisión: `residency:state:check` falla por la tabla del ícono (protocolo 08) y readiness no lo decía | Readiness lo dice; tarea 3.7 abierta para el Orquestador (necesita el protocolo de diseño) |
 | Misma revisión, menores: prueba del resumen débil; «pre-release privada» en README y ACTIVAR; «lunes 15»; «14 secretos»; sin pasos para el almacén de firma de producción; orden de vincular teléfonos; etiqueta v0.6.0 dispara la vista previa | Corregidos en la guía, README, ACTIVAR y la prueba |
 | Re-revisión independiente de `adbc954`: OK, 0 Blocker, 0 Major, 4 Minor | 3 corregidos: «Re-run failed jobs» ya no sirve tras borrar el artefacto (dicho en guía 2.4 y ACTIVAR), el mensaje cuenta lo borrado, la prueba busca el nombre en el `upload-artifact`. El cuarto (borrar en un job aparte) queda en design.md como mejora posible |
 
@@ -93,7 +93,19 @@ Pruebas (copia local, datos ficticios):
 | Enlaces relativos de los `.md` que cambian | PASS, 0 rotos |
 | `actionlint`, `shellcheck` | SKIP (no instalados) |
 | `sdd:ready:propose -- --issue 65` | FAIL: el gate consulta el issue por GraphQL, que esta copia no puede usar; correrlo en la PC |
-| `residency:state:check` | FAIL: falta la tabla «Revisión visual» del ícono de «MACA pruebas» (superficie ui) |
+| `residency:state:check` | PASS en la PC tras la tabla «Revisión visual» de abajo (13 de diciembre) |
 | Pruebas con D1 local | WARN: Wrangler intentó contactar `workers.cloudflare.com` y el proxy lo negó; pasan igual |
 
 Sin despliegue, sin secretos ni recursos creados, sin PR.
+
+## Ícono de «MACA pruebas» (PC, 13 de diciembre)
+
+| Revisión visual | Respuesta |
+|---|---|
+| Elegido por delegación | [P-20](../ux/11-galeria.md#pantallas) variante A, la de nube: fondo oscuro con banda «PRUEBAS». Ronda 1 con tres variantes en una pantalla de inicio de 360 × 800, a 64 px, con fondo oscuro y claro; la crítica externa (subagente Haiku) eligió A. |
+| Huecos y distancia | El ícono ocupa la misma cuadrícula del lanzador; la banda va abajo y deja libre el logo. |
+| Alcance de los patrones | Solo el ícono de la variante de pruebas (`assets/qa`); producción no cambia. |
+| Símbolos | El tono oscuro de todo el ícono dice «otra app». Se descartaron la cinta diagonal («prohibido») y el gris (app desactivada). |
+| Familia | Mismo logo dorado y la misma tipografía de MACA; el naranja de la banda es el del aviso de la casa. |
+
+Regla que se rompe: ninguna. Minor: «PRUEBAS» apenas se lee a 64 px; el nombre del lanzador, «MACA pruebas», lo completa.

@@ -36,3 +36,15 @@ Producción vive en la cuenta de Cloudflare de MACA y QA en la de desarrollo. El
 ## Migration Plan
 1. Fusionar el PR. 2. Ignacio crea el entorno `produccion` y sus secretos (guía 07, 2.3). 3. Etiqueta `v0.6.0` en el commit de `main`. 4. `deploy-produccion.yml` y luego `apk-produccion.yml`.
 Reversa: el flujo intenta `wrangler rollback` si falla la verificación; las migraciones destructivas necesitan aprobación; el PR se revierte sin migración de datos.
+
+### Revisión visual
+
+| Revisión visual | Respuesta |
+|---|---|
+| Elegido por delegación | [P-20](../../../docs/residencia/ux/11-galeria.md#pantallas) variante A, la de nube: fondo oscuro con banda «PRUEBAS». Ronda 1 con tres variantes en una pantalla de inicio de 360 × 800, a 64 px, con fondo oscuro y claro; la crítica externa (subagente Haiku) eligió A. |
+| Huecos y distancia | El ícono ocupa la misma cuadrícula del lanzador; la banda va abajo y deja libre el logo. |
+| Alcance de los patrones | Solo el ícono de la variante de pruebas (`assets/qa`); producción no cambia. |
+| Símbolos | El tono oscuro de todo el ícono dice «otra app». Se descartó la cinta diagonal, que se lee como «prohibido», y el gris, que se lee como app desactivada. |
+| Familia | Mismo logo dorado y la misma tipografía de MACA; el naranja de la banda es el del aviso de la casa. |
+
+Regla que se rompe: ninguna. Minor: «PRUEBAS» apenas se lee a 64 px; el nombre del lanzador, «MACA pruebas», lo completa.

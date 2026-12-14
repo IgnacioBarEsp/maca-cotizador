@@ -23,4 +23,4 @@
 - [x] 3.8 Con el repositorio público, el job de firma borra el APK sin firmar de los artefactos al terminar, aunque la firma falle; pruebas que fallaban antes y pasan después.
 - [ ] 3.3 Revisión final del Orquestador sobre la rama completa.
 - [ ] 3.4 Primer despliegue real y ensayo de reversa (Ignacio).
-- [ ] 3.7 Tabla «Revisión visual» del ícono de «MACA pruebas» con el protocolo de diseño (galería y elección), para que pase `residency:state:check` (Orquestador, PC).
+- [x] 3.7 Tabla «Revisión visual» del ícono de «MACA pruebas» con el protocolo de diseño (galería y elección), para que pase `residency:state:check` (Orquestador, PC).
