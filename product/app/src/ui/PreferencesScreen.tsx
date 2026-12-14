@@ -64,7 +64,7 @@ export function PreferencesScreen({ api, active = true, onDone }: { api: Session
           <Toggle label="Máxima seguridad" value={api.maxSecurity} disabled={securitySheet !== null}
             hint={api.maxSecurity
               ? (usesPassphrase ? 'Clave al abrir y tras 5 minutos sin uso' : 'Huella o PIN al abrir y tras 5 minutos fuera')
-              : (usesPassphrase ? 'Quien abra este navegador ve tus precios' : 'Quien abra este teléfono ve tus precios')}
+              : 'Quien abra MACA aquí ve todo lo que guardas'}
             onChange={changeSecurity} />
         </View>
         {securityError !== '' && <Notice tone="error">{securityError}</Notice>}
