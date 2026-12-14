@@ -96,7 +96,7 @@ export function CatalogFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   if (!fonts || !data) return null;
   const api = {
-    ...data, phase: 'lista', session, message, setMessage, pending: 0, ordersEnabled: true,
+    ...data, welcomeReady: true, welcomeOpen: false, phase: 'lista', session, message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     failed: [], conflicts: [], rejectedPhotoKeys: new Set<string>(), remindersAvailable: false, reminderStatus: 'unavailable',
     requestUnlock: async () => {}, dismissConflict: async () => true,

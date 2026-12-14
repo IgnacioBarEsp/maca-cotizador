@@ -100,7 +100,7 @@ export function QuoteEditorFixture({ Gate }: { Gate: ComponentType<{ api: Sessio
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     rejectedPhotoKeys: new Set<string>(),
     failed: [], conflicts: [], remindersAvailable: false,
-    requestUnlock: async () => setPhase('lista'),
+    welcomeReady: true, welcomeOpen: false, requestUnlock: async () => setPhase('lista'),
     change: async (action: (deps: CatalogDeps) => Promise<unknown>, dataScope?: string) => {
       if (dataScope !== undefined && dataScope !== session.dataScope) throw new LocalWriteScopeError();
       if (failNextChange) {

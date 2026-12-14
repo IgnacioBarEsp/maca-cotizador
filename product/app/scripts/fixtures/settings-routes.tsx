@@ -531,7 +531,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       return true;
     },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
-    requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
+    welcomeReady: true, welcomeOpen: false, requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
       try {
         const result = await action(deps);

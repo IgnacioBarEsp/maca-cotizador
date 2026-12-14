@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
-import { serveRouteFixture } from './web-route-fixture.mjs';
+import { serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
 
 const app = resolve(import.meta.dirname, '..');
 const defaultEdge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -86,8 +86,7 @@ test('Toques en el teléfono sin cuenta: las cinco pestañas responden al dedo',
     const selected = (name) => tab(name).and(page.locator('[aria-selected=true]')).waitFor({ timeout: 5000 });
 
     await page.goto(url);
-    // #137 (P-32): a fresh browser without an account sees the welcome first.
-    await button('Usar sin cuenta, solo en este teléfono').tap();
+    await skipWelcome(page);
     await selected('Cotizar');
 
     await suite.test('la barra de pestañas cambia con tap y con un dedo que se mueve', async () => {

@@ -169,7 +169,7 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
     setData((current) => current && { ...current, quoteData });
   };
   const api = {
-    ...data, phase, requestUnlock: async () => setPhase('lista'), session: { ...session, dataScope }, message, setMessage, pending: 0, ordersEnabled: true,
+    ...data, phase, welcomeReady: true, welcomeOpen: false, requestUnlock: async () => setPhase('lista'), session: { ...session, dataScope }, message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: false,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
