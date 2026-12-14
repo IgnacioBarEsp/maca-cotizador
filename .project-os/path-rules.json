@@ -64,9 +64,9 @@
       ],
       "id": "ui-design",
       "instructions": [
-        "Before changing anything visible in the app, read docs/residencia/ux/08-protocolo-de-diseno.md: tokens, ten rules and patterns with their scope. The landing is closed (#195); its notes live in landing/README.md.",
-        "First ask whether fixing a value or a name solves it; round one shows 2-3 structures captured at 360 x 800 with the four questions answered, and the choice (by delegation or by Ignacio) is recorded in docs/residencia/ux/11-galeria.md before code. The best variant wins even when it breaks a rule of 08; record which rule and why.",
-        "Reviews of visible changes always include the design half, using the four questions and the minimums of 08."
+        "Before changing anything visible in the app, read docs/residencia/ux/08-protocolo-de-diseno.md (v2): roles and tokens, measurable minimums, ten rules, patterns with their scope, states, access, icons and images, motion and themes. The landing is closed (#195); its notes live in landing/README.md.",
+        "Process is proportional. An adjustment (a value, text or alignment with no change of flow, scope or risk) gets a brief review with before and after captures. A structural change first asks whether a value or a name solves it, then compares 2-3 structures captured at 360 x 800, always correcting the four questions and the minimums before choosing. When chosen by delegation it gets an independent critique with recorded findings; it is polished until its Blockers and Majors are resolved (Minors are recorded) and is not coded while one is open. The choice (by delegation or by Ignacio) is recorded in docs/residencia/ux/11-galeria.md before code, naming the exact variant and its evidence. A justified exception to a rule or pattern competes, with its scope, reason and evidence, but never removes undo for deletions and payments or confirmation of what is irreversible.",
+        "Reviews of visible changes always include the design half, using the four questions and the minimums of 08. In designContract.test.ts, accessibility and behavior invariants stay; shape regressions tied to a P-NN may be replaced in the same change while keeping behavior coverage."
       ]
     }
   ],
