@@ -22,7 +22,7 @@ The domain SHALL count one flower per delivered, fully paid order of 500 MXN or 
 #### Scenario: Two records of one card meet after a gift was delivered
 
 - **WHEN** two records of card 1 of the same group meet and one of their gift orders was already delivered
-- **THEN** the merge keeps the record with the delivered gift and reports the other so its gift is cancelled; if both gifts were delivered, the other is reported as an extra gift and its 8 flowers stay spent, so 16 flowers never give 3 gifts.
+- **THEN** the merge keeps the record with the delivered gift and reports the other so its gift is cancelled; if both gifts were delivered, the other is reported as an extra gift and its 8 flowers stay spent, so two records of one card never give 16 flowers 3 gifts. An undo that races a delivery of the same record is out of scope until the sync change (task 3.3).
 
 #### Scenario: One phone undoes card 1 while another redeems card 2 offline
 
