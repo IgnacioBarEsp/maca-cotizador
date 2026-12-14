@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "program-quote-by-budget",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Por presupuesto (#48, P-09 A). Revisión nube APROBADA (0 Blocker, 0 Major, 5 Minor corregidos con prueba) y re-revisión 4 (nit 4 con prueba); recorrido test-budget-flow.mjs en Edge en la PC. Q1 decidida: el último precio es por ramo y tamaño y 10-data-model se corrige. Q2 decidida sin cambio: el catálogo vacío dice dónde agregar ramos con palabras, como Cotizar; un botón sería un cambio visible y queda como idea, no como deuda. m3 (a 200 % un monto puede quedar solo en su línea) se confirma en las capturas de Edge."
+}

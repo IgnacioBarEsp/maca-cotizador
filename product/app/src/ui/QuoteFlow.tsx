@@ -11,7 +11,7 @@ import {
   QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, trackRemoval, untrackRemoval, type RemovedQuoteLine,
 } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, scratchCardList, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -22,6 +22,7 @@ import { referenceName, theUnit, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 import { useImageSource } from './useImage';
 
 type ViewState = { kind: 'draft'; quote: QuoteDraft } | { kind: 'preview'; quote: QuoteRecord };
@@ -38,8 +39,23 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
+/**
+ * The list of flowers the florist wrote for the card of a «Ramo especial», by quote, while the app is open: leaving the
+ * editor for the list behind it and coming back keeps it (revisión nube #49, m3). Once sent, the quote stores it.
+ */
+const writtenLists = new Map<string, { key: string; text: string }>();
+
+/** The draft the editor left saved: enough for the list behind it to reopen the same one (#49). */
+export type SavedDraft = Pick<QuoteRecord, 'id' | 'lines'>;
+
+export function scratchDraftChanged(draft: QuoteDraft, saved: QuoteRecord | undefined): boolean {
+  return draft.entry === 'cero' && !!saved && JSON.stringify(draft.lines) !== JSON.stringify(saved.lines);
+}
+
 export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = backLabel, onSentBack = onBack, onConvert, onCounter, onOrder }: {
-  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string; onBack: () => void;
+  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string;
+  /** With the draft left saved, so the list behind can reopen it and not start another (#49); null if discarded. */
+  onBack: (saved?: SavedDraft | null) => void;
   /** Once the quote was sent, choosing a bouquet is over: going back leads to where the quote is followed up (P-06). */
   sentBackLabel?: string; onSentBack?: () => void;
   /** Both carry the quote, so coming back opens this card and not the draft it started from (P-06). */
@@ -49,12 +65,23 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     ? { kind: 'draft', quote: initial }
     : { kind: 'preview', quote: initial });
   const [wasSent, setWasSent] = useState(initial.status !== 'borrador');
+  const [, setListWritten] = useState(0);
   const exit = wasSent ? { label: sentBackLabel, go: onSentBack } : { label: backLabel, go: onBack };
   const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
   if (screen.kind === 'draft') {
     return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={exit.label} onBack={exit.go} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
   }
   const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
+  // A «Ramo especial» has no bouquet to describe it: its card carries the list of flowers, which the florist can change
+  // before sending (#49). A change to the flowers in the editor writes the list again.
+  const scratch = current.entry === 'cero' && !model;
+  const listKey = JSON.stringify(current.lines);
+  const writtenList = writtenLists.get(current.id);
+  const cardList = scratch ? (writtenList?.key === listKey ? writtenList.text : scratchCardList(current.lines)) : null;
+  const writeList = (text: string) => {
+    writtenLists.set(current.id, { key: listKey, text });
+    setListWritten((count) => count + 1);
+  };
   const edit = () => {
     if (current.status === 'borrador') setScreen({ kind: 'draft', quote: draftFromRecord(current) });
     else exit.go();
@@ -63,7 +90,8 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     <QuoteShareScreen
       api={api}
       quote={current}
-      description={model?.description}
+      description={scratch ? cardList : model?.description}
+      onChangeDescription={scratch ? writeList : undefined}
       photoKey={model?.photoKey}
       backLabel={current.status === 'borrador' ? 'Ajustar la cotización' : exit.label}
       onBack={edit}
@@ -79,11 +107,12 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
 }
 
 function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCounter }: {
-  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: () => void; onPreview: (quote: QuoteRecord) => void;
+  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: (saved?: SavedDraft | null) => void; onPreview: (quote: QuoteRecord) => void;
   onCounter: (draft: QuoteDraft) => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const draftRef = useRef(initial);
+  const reopenedChanged = useRef(scratchDraftChanged(initial, api.quoteData?.quotes.find((quote) => quote.id === initial.id)));
   const [enteredTitle, setEnteredTitle] = useState<string | null>(null);
   const title = enteredTitle ?? draft.title;
   const [enteredAmount, setEnteredAmount] = useState<string | null>(null);
@@ -181,13 +210,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     return true;
   };
 
+  // A draft that already had its record and was not written again in this visit.
+  const leftAsItWas = (): SavedDraft | undefined => initial.id ? { id: initial.id, lines: draftRef.current.lines } : undefined;
   const exit = async () => {
     if (busyRef.current || invalidQty) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      await autosave.flush();
-      onBack();
+      const saved = await autosave.flush();
+      onBack(saved ?? leftAsItWas());
     } catch {
       setCanLeave(true);
     } finally {
@@ -205,7 +236,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
         const discarded = await change.current((deps) => discardDraft(deps, latest ?? initial), dataScope);
         if (!discarded) throw new Error('No pude descartar este borrador.');
       });
-      onBack();
+      onBack(null);
     } catch (error) {
       if (error instanceof LocalWriteScopeError) {
         setCanLeave(true);
@@ -255,7 +286,9 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (confirmOpen.current) { keepEditing(); return; }
     if (invalidQty) { revealInvalidQuantity(); return; }
     if (draftRef.current === initial && title === initial.title) {
-      onBack();
+      // #49: a draft reopened with a new flower list saves that list on the way back; untouched, it just leaves.
+      if (reopenedChanged.current) { autosave.change(draftRef.current); void exit(); return; }
+      onBack(leftAsItWas());
       return;
     }
     closePanel(null);
@@ -428,7 +461,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               <Text style={styles.confirmText}>Seguir editando</Text>
             </Tap>
           </View>
-          {canLeave && <Button variant="quiet" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
+          {canLeave && <Button variant="quiet" label="Salir sin guardar los últimos cambios" onPress={() => onBack()} />}
         </View>
       )}
       <Screen contentStyle={styles.editorContent} footer={<View style={styles.footer}>
@@ -658,6 +691,9 @@ function QuoteOptions<T extends string>({ label, options, value, names, onChange
   );
 }
 
+// How wide the price field grows: 190 px at 100 %, and as much more as the price grows with the text (#48).
+const PRICE_FIELD_MOST = Math.round(190 * ONE_LINE_MAX_SCALE);
+
 function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
   draft: QuoteDraft; amount: string; invalid: boolean; busy: boolean; onChangeAmount: (text: string) => void;
 }) {
@@ -665,20 +701,32 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
   const gain = draft.finalPriceCents === null ? null : draft.finalPriceCents - draft.costCents;
   return (
     <View style={styles.price} testID="quote-editor-price">
-      <View>
+      <View style={styles.priceColumn}>
         <View style={styles.priceEntry}>
-          <Text aria-hidden style={[styles.amountType, styles.priceMeasure]}
+          <Text aria-hidden maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.amountType, styles.priceMeasure]}
             onLayout={({ nativeEvent }) => setAmountWidth(nativeEvent.layout.width)}>{'$' + (amount || '0.00')}</Text>
-          <Text style={[styles.amountType, styles.priceSign]}>$</Text>
-          <TextInput value={amount} onChangeText={onChangeAmount} editable={!busy} tabIndex={busy ? -1 : undefined} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
+          <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.amountType, styles.priceSign]}>$</Text>
+          <TextInput maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} value={amount} onChangeText={onChangeAmount} editable={!busy} tabIndex={busy ? -1 : undefined} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
             accessibilityLabel="Tu precio final, lo que vas a cobrar" placeholder="0.00" placeholderTextColor={color.muted}
-            style={[styles.amountType, styles.priceInput, { width: Math.max(TARGET, Math.min(190, Math.ceil(amountWidth) - 12)) }]} />
-          <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(210, amountWidth + 2) }]} />
+            style={[styles.amountType, styles.priceInput, { width: Math.max(TARGET, Math.min(PRICE_FIELD_MOST, Math.ceil(amountWidth) - 12)) }]} />
+          <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(PRICE_FIELD_MOST + 20, amountWidth + 2) }]} />
           <Icon name="pencil" size={14} />
         </View>
-        {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
+        {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.gainAmount}>{formatMoney(gain)}</Text></Text>}
+        {draft.budgetCents !== null && <BudgetLine budgetCents={draft.budgetCents} finalPriceCents={draft.finalPriceCents} />}
       </View>
     </View>
+  );
+}
+
+/** «Presupuesto $500.00 · te pasas $280.00»: what the client has, and how far the price goes over it (#48, P-09). */
+// At 200 % «Presupuesto» and its amount do not fit in one line of 320 dp, so it wraps at any space; an amount has none (#48).
+function BudgetLine({ budgetCents, finalPriceCents }: { budgetCents: number; finalPriceCents: number | null }) {
+  const over = finalPriceCents === null ? 0 : finalPriceCents - budgetCents;
+  return (
+    <Text style={[type.body, styles.gain]} testID="quote-budget" accessibilityLiveRegion="polite">
+      {'Presupuesto ' + formatMoney(budgetCents)}{over > 0 && <Text style={styles.over}>{' · te pasas ' + formatMoney(over)}</Text>}
+    </Text>
   );
 }
 
@@ -815,21 +863,27 @@ const styles = StyleSheet.create({
   checkSlot: { width: 16, alignItems: 'center' },
   sectionLabel: { paddingTop: space.md, paddingBottom: space.xs },
   removedRow: { minHeight: 56 },
-  feedbackRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  feedbackRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   price: {
     flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap',
     columnGap: space.sm, paddingTop: space.sm,
   },
+  // The column shrinks to the screen so the lines under the price wrap instead of spilling out (#48).
+  priceColumn: { flexShrink: 1, maxWidth: '100%' },
   priceEntry: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
   },
   invalid: { borderBottomColor: color.danger },
-  amountType: { fontFamily: fontAssets.serif, fontSize: 34, color: color.ink },
+  // The price stays on one line: it grows at most to 1.2× with the text, like the preview total (#190, #48).
+  amountType: { fontFamily: fontAssets.serif, fontSize: cappedSize(34, ONE_LINE_MAX_SCALE), color: color.ink },
   priceSign: { marginRight: 2 },
   priceInput: { ...textInputTarget, padding: 0, marginRight: space.xs },
   // The hidden measure sits over the field; it must let the tap through to the price (found by the P-03 walkthrough).
   priceMeasure: { position: 'absolute', opacity: 0, left: 0, top: 0, pointerEvents: 'none' },
   priceUnderline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   gain: { marginTop: space.xs },
+  // The gain grows no more than the price (1.2×), so at 200 % the price stays the main figure (Orquestador, #49).
+  gainAmount: { ...type.title, fontSize: cappedSize(type.title.fontSize, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.title.lineHeight, ONE_LINE_MAX_SCALE) },
+  over: { fontFamily: fontAssets.sansSemibold },
   error: { ...type.small, color: color.danger },
 });

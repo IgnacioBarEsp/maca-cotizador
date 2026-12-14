@@ -46,6 +46,9 @@ describe('formato de dinero y cantidades', () => {
     expect(stepQuantity('0.0002', 0.5, 1)).toBe('0.5002');
     expect(stepQuantity('0.0002', 0.5, -1)).toBeNull();
     expect(stepQuantity('999999999', 1, 1)).toBeNull();
+    // Revisión nube #49, M1: lo que se está escribiendo («.5», «5.») cuenta como se ve, y + no lo cambia por 1.
+    expect(stepQuantity('.5', 1, 1)).toBe('1.5');
+    expect(stepQuantity('5.', 1, -1)).toBe('4');
     expect(parseMultiplier('1.75')).toBe('1.75');
     expect(parseMultiplier('2.60')).toBe('2.6');
     expect(parseMultiplier('0.0')).toBeNull();

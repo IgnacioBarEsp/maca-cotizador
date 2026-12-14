@@ -15,7 +15,7 @@ import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
-import { selectQuoteReference } from '../../src/quote/repository';
+import { editDraft as editBudgetDraft, selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
 import { createSpecialDatesStore, saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
 import { planSpecialDateReminders } from '../../src/specialDates/notifications';
@@ -130,6 +130,7 @@ const deps: CatalogDeps = {
   store, newId, now: () => '2026-11-30T00:00:00Z', author: 'florista-ficticia',
   engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
 };
+if (screenFlags.has('especial') || screenFlags.has('presupuesto')) deps.now = () => new Date().toISOString();
 // The app's own store of special dates. With ?fechas-guardadas it lives in localStorage, so it survives a reload.
 const memoryDates = new Map<string, string>();
 const keepsDates = new URL(location.href).searchParams.has('fechas-guardadas');
@@ -204,10 +205,45 @@ async function seed() {
     name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey,
     recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
   });
+  // «Por presupuesto» (#48, F-04): ?presupuesto adds bouquets at $780, $1,040 and $1,560 al 100 % (Luna also in «Grande»),
+  // one of five figures, Jardín at $10,400.00, for text at 200 % at 320 dp (revisión nube #48, m2), and an accepted Luna
+  // at $750.00 for «último». Fictitious data only (D-031).
+  const budgetModels: Record<string, string> = {};
+  if (flags.has('presupuesto')) {
+    for (const [name, qty, variants] of [
+      ['Ramo Luna', '3', [{ id: 'grande', label: 'Grande', multiplier: '2' }]], ['Ramo Sol', '4', []], ['Ramo Atardecer', '6', []],
+      ['Ramo Jardín', '40', []],
+    ] as const) {
+      const saved = await saveModel(deps, null, {
+        name, description: '', variants: [...variants], active: true, photoKey,
+        recipe: [{ materialId: id, measure: 'unidad', qty, alternatives: [] }],
+      });
+      budgetModels[name] = saved.id;
+    }
+  }
+  // «Ramo especial» (#49, F-03): ?especial adds a flower (with season price), a foliage, a paper and a ribbon by the meter
+  // (Rosa ficticia is already there at $100.00 el tallo). Fictitious data only (D-031).
+  if (flags.has('especial')) {
+    for (const [name, kind, recipeUnit, packagePriceCents, seasonPriceCents] of [
+      ['Lisianthus ficticio', 'flor', 'tallo', 1800, 3000], ['Eucalipto ficticio', 'follaje', 'varita', 1200, null],
+      ['Papel kraft ficticio', 'insumo', 'pliego', 1600, null], ['Cinta de satín ficticia', 'insumo', 'metro', 2000, null],
+    ] as const) {
+      await saveMaterial(deps, null, {
+        name, kind, recipeUnit, packagePriceCents, unitsPerPackage: 1, seasonPriceCents, applyFactor: true, synonyms: [], notes: '', active: true,
+      });
+    }
+  }
   const catalog = await loadCatalog(store);
   const client = await saveClient(deps, null, { name: 'Florista ficticia', channel: 'whatsapp', phone: '', notes: '' });
   if (client.status !== 'saved') throw new Error('No se creó la ficha de prueba.');
   const clientId = client.id;
+  const luna = catalog.models.find((model) => model.id === budgetModels['Ramo Luna']);
+  if (luna) {
+    const charged = await saveDraft(deps, editBudgetDraft(openBouquetQuote(luna, catalog.materials, catalog.factors, null, false, catalog.pricing.mode), { clientId, finalPriceCents: 75000 }));
+    const record = (await store.getRecord('quote', charged.id))!;
+    await store.applyPullPage([{ ...record, revision: record.revision + 1, seq: record.seq + 1, fields: { ...record.fields, status: 'aceptada',
+      sentAt: '2026-11-20T10:00:00Z', acceptedAt: '2026-11-20T11:00:00Z', validUntil: '2099-12-31', shareDepositPercent: 50, shareImage: false } }], {});
+  }
   const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
   await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
   if (flags.has('promo')) {
@@ -366,6 +402,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     return true;
   };
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
+  browser.quotesFixture = async () => (await loadQuotes(store)).quotes;
   browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
   browser.priceFromOtherPhone = async (base = false) => {
     const existing = (await store.getRecord('setting', SETTING_ID))!;
