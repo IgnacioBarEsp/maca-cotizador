@@ -148,7 +148,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await text(HEADLINE).waitFor();
       await tap(tab('Ramos'));
       await tap(page.getByTestId('catalog-panel-ramos').getByRole('button', { name: /^Rosas pastel, / }));
-      const quote = button('Cotizar este ramo');
+      const quote = button('Cotizar a partir de este ramo');
       await quote.waitFor();
       assert.equal(await button('Guardar ramo').count(), 0, 'Sin cambios no hay pie');
       await page.getByText(/^te cuesta \$/).first().waitFor();
@@ -208,9 +208,9 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
     await suite.test('con cambios, «Guardar y cotizar» guarda el ramo y abre la cotización', async () => {
       await enter();
       await page.getByTestId('catalog-panel-ramos').getByRole('button', { name: /^Girasoles de campo, / }).click();
-      await button('Cotizar este ramo').waitFor();
+      await button('Cotizar a partir de este ramo').waitFor();
       await button('Agregar uno de Girasol').click();
-      const saveAndQuote = button('Guardar y cotizar este ramo');
+      const saveAndQuote = button('Guardar y cotizar a partir de este ramo');
       await saveAndQuote.waitFor();
       await button('Guardar ramo').waitFor();
       await capture('p04-ficha-con-cambios');
@@ -235,10 +235,10 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await capture('p04-texto-200-cargado');
       await tab('Ramos').click();
       await page.getByTestId('catalog-panel-ramos').getByRole('button', { name: /^Rosas pastel, / }).click();
-      await button('Cotizar este ramo').waitFor();
+      await button('Cotizar a partir de este ramo').waitFor();
       await noSideScroll();
       assert.deepEqual(await brokenWords(page), []);
-      await target(button('Cotizar este ramo'));
+      await target(button('Cotizar a partir de este ramo'));
       await capture('p04-texto-200-ficha');
       await setTextSize(page, 100);
       await page.setViewportSize({ width: 360, height: 800 });
