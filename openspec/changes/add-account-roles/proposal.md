@@ -1,5 +1,7 @@
 ## Why
 
+Issue [#292](https://github.com/IgnacioBarEsp/maca-cotizador/issues/292).
+
 Hoy solo entra quien Ignacio da de alta en el allowlist del Worker (`alta-cuenta`). Las socias ya trabajan con ayudantes que también usarían la app, y el pedido del 13 de diciembre de 2026 es que no dependan de él: crear cuenta, entrar, cerrar sesión, cambiar de cuenta y borrarla desde la app, con dos administradoras que aprueban a quien llega y eligen sus permisos. Nadie con el enlace debe entrar sin esa aprobación.
 
 ## What Changes

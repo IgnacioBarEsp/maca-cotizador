@@ -12,99 +12,99 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "openspec:validate --all --strict en la raíz (14 de diciembre), incluido add-account-roles.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, specs, tareas, revisión de residencia y E-076.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md · Enlaces relativos al change, a la galería y a #254.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md → E-076 → change.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md · Separa PASS y SKIP; datos ficticios.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "contract-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "product/server npm test: 259 pruebas en 23 archivos; product/app: 1093 en 89; shared: 205 (E-076).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "product/server (259) y product/app (1093): rutas de error y rechazo de cuentas, parte de las suites de E-076.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "compatibility-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "Migración 0005 aditiva; product/server test/accounts.test.ts y shared 205 (E-076).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "observability-smoke",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md · Sin registros ni métricas nuevas.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-forward-test",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "product/server test/accounts.test.ts dentro de las 259 pruebas del servidor (E-076); la migración 0005 es aditiva.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "La migración 0005 es aditiva; revertir el PR no la toca. Si se aplica DROP y se reaplica 0005, las colaboradoras de la allowlist pasan a admin (ver rollback).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "data-integrity-test",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "product/server test/accounts.test.ts dentro de las 259 pruebas (E-076).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "Servidor 259 y app 1093 en verde (E-076); sin escrituras compartidas nuevas fuera de las cuentas.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "App 1093 pruebas en 89 archivos y test-account-roles.mjs en Edge 17 de 17 (E-076).",
       "justification": null,
       "profileCondition": null
     },
@@ -131,29 +131,29 @@
     },
     {
       "id": "dependency-signal-review",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "package.json y lockfiles sin cambios.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "secret-scan",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "Diff sin credenciales ni claves; secretos solo por nombre.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "authorization-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "Revisión de seguridad (Opus) 0 Blocker y 0 Major; pruebas del servidor 259 en verde (E-076).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "session-negative-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "Revisión de seguridad (Opus) 0 Blocker y 0 Major; pruebas del servidor 259 en verde (E-076).",
       "justification": null,
       "profileCondition": null
     }
@@ -162,49 +162,49 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/add-account-roles/proposal.md",
+      "justification": "Issue #292.",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/add-account-roles/proposal.md",
+      "justification": "Ajustes, Cuenta, Personas, servidor de cuentas y migración 0005; revisadas en E-076.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "E-076, TLDR, diseño y tareas revisados al preparar el archivo.",
       "profileCondition": null
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/add-account-roles/design.md",
+      "justification": "D-061 y las decisiones del diseño.",
       "profileCondition": null
     },
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "P-21 B y P-22 B por delegación de Ignacio (D-051, pedido del 13 de diciembre), como P-09 A en E-074.",
       "profileCondition": null
     },
     {
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "respaldo node --test 7 de 7; las cuentas son filas de la base que el respaldo ya lleva.",
       "profileCondition": null
     },
     {
@@ -212,99 +212,99 @@
       "kind": "manual",
       "status": "pending",
       "ref": null,
-      "justification": null,
+      "justification": "Pendiente: el borrado de cuenta frente a #92 no tiene precedente archivado; lo decide Ignacio.",
       "profileCondition": null
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "Recorrido de Edge 17 de 17 con estados de entrada, espera y error a tres anchos.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "Edge recorre por roles y nombres accesibles a 100 y 200 %. TalkBack y el S21: SKIP, sin medir, en #254.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Orquestador: recorrido de Edge contra P-21 y P-22 de la galería; botón en y=695 y barra en y=729.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión adversarial de seguridad por Opus: 0 Blocker y 0 Major. Pendiente la revisión adversarial de diseño.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "Seguridad (Opus): 0 Blocker, 0 Major. Diseño (Sonnet), tres rondas: ronda 1 con 2 Major cerrados en 2 y 3; ronda 3 con 0 Major y 0 Minor.",
       "profileCondition": null
     },
     {
       "id": "threat-model",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/add-account-roles/design.md",
+      "justification": "Revisión de seguridad (Opus) en E-076: 0 Blocker y 0 Major.",
       "profileCondition": null
     },
     {
       "id": "privilege-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "Revisión de seguridad (Opus): 0 Blocker y 0 Major; Minors atendidos en la ronda 2.",
       "profileCondition": null
     },
     {
       "id": "recovery-path-verification",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "Rollback: revertir el PR; 0005 aditiva. Respaldo 7 de 7.",
       "profileCondition": null
     },
     {
       "id": "contract-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/add-account-roles/design.md",
+      "justification": "Contratos revisados con la seguridad de Opus y las pruebas de shared (205) y servidor (259).",
       "profileCondition": null
     },
     {
       "id": "operational-smoke",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
+      "justification": "Pruebas del servidor 259 en verde; sin servicios ni métricas nuevas.",
       "profileCondition": null
     },
     {
       "id": "compatibility-decision",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/add-account-roles/design.md",
+      "justification": "Migración 0005 aditiva; compatible con la versión anterior.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Revertir el PR. La migración 0005 es aditiva.",
-    "status": "pending",
-    "evidence": null,
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
     "justification": "Si se aplica DROP y luego se reaplica la migración 0005, las colaboradoras de la allowlist pasan a admin."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md",
     "blockers": 0,
     "majors": 0
   },
