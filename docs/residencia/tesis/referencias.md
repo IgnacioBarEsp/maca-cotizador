@@ -386,6 +386,10 @@ Tecnológico Nacional de México. (2015). *Manual de lineamientos académico-adm
 
 Google. (2025). *Lighthouse* (Versión 12.8.2) [Software]. GitHub. https://github.com/GoogleChrome/lighthouse
 
+OWASP Foundation. (2025). *Application Security Verification Standard* (Versión 5.0). https://owasp.org/www-project-application-security-verification-standard/
+
+Las fuentes internas del proyecto que sustentan los capítulos V y VI al corte del 14 de diciembre de 2026 son documentos y solicitudes de cambio del repositorio, sin publicación externa: las solicitudes de cambio [#299](https://github.com/IgnacioBarEsp/maca-cotizador/pull/299), [#300](https://github.com/IgnacioBarEsp/maca-cotizador/pull/300), [#301](https://github.com/IgnacioBarEsp/maca-cotizador/pull/301), [#305](https://github.com/IgnacioBarEsp/maca-cotizador/pull/305), [#317](https://github.com/IgnacioBarEsp/maca-cotizador/pull/317), [#319](https://github.com/IgnacioBarEsp/maca-cotizador/pull/319), [#320](https://github.com/IgnacioBarEsp/maca-cotizador/pull/320) y [#322](https://github.com/IgnacioBarEsp/maca-cotizador/pull/322); las guías [06 a 11](../guia/00%20EMPIEZA%20AQUI.md); el [manual técnico](../manual/manual-tecnico.md); el [borrador del manual de usuario](../manual/borrador-manual-usuario.md), y las evidencias E-064 y E-069 a E-079. Se citan por su número, como las decisiones y evidencias, y no como obras publicadas.
+
 ### Verificación del capítulo VI
 
 | Fuente | Qué sustenta | Ubicación consultada |
