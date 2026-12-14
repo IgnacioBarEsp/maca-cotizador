@@ -1,5 +1,7 @@
 // «Personas» inside «Cuenta» (P-22): an administrator approves who asked to join, says what each one may change, and
 // removes access. Only administrators see it; the Worker checks every action again.
+// P-35 (#355): «Cuenta» shows one row, «Personas del taller · N», that opens this list on its own screen; each person is
+// one row, and her «Cambiar permisos» and «Quitar acceso» appear only under the person tapped.
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -7,17 +9,18 @@ import {
 } from '../../../shared/src/domain/accounts';
 import { formatShopDate } from '../catalog/format';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, Body, Button, ConfirmWindow, Heading, Notice, Toggle, styles as kit } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Notice, Screen, Tap, Title, Toggle, useBack, styles as kit } from './kit';
 import { rightsLine } from './accountCopy';
-import { space, type } from './theme';
+import { color, space, type } from './theme';
 
 interface Rights { role: Role; permissions: Permission[] }
 
 export { limitsLine, rightsLine } from './accountCopy';
 
 export const PEOPLE_COPY = {
-  heading: 'Personas',
-  intro: 'Quien crea una cuenta en MACA espera aquí hasta que una administradora la aprueba. Nadie entra solo con el enlace.',
+  heading: 'Personas del taller',
+  row: (count: number | null) => (count === null ? 'Personas del taller' : `Personas del taller · ${count}`),
+  intro: 'Quien crea una cuenta espera aquí hasta que una administradora la aprueba.',
   waiting: (count: number) => (count === 1 ? '1 persona espera tu aprobación' : `${count} personas esperan tu aprobación`),
   unverified: 'Correo sin confirmar: revisa que sea de alguien que conoces.',
   admin: 'Administradora',
@@ -58,6 +61,7 @@ function RightsEditor({ value, onChange, disabled }: { value: Rights; onChange: 
 export function PeopleSection({ api, active = true }: { api: SessionApi; active?: boolean }) {
   const [drafts, setDrafts] = useState<Record<string, Rights>>({});
   const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ uid: string; kind: 'rechazar' | 'quitar' } | null>(null);
   const rows = useRef(new Map<string, View>()).current;
   const today = new Date();
@@ -97,7 +101,6 @@ export function PeopleSection({ api, active = true }: { api: SessionApi; active?
 
   return (
     <View style={styles.section}>
-      <Heading>{PEOPLE_COPY.heading}</Heading>
       <Body muted>{PEOPLE_COPY.intro}</Body>
       {api.people === null && <Body muted>Leyendo las personas de la cuenta…</Body>}
 
@@ -122,12 +125,17 @@ export function PeopleSection({ api, active = true }: { api: SessionApi; active?
 
       {members.map((entry) => {
         const self = entry.uid === api.account?.uid;
+        const shown = open === entry.uid || editing === entry.uid;
+        const rights = rightsLine(editing === entry.uid ? draftOf(entry) : entry);
         return (
-          <View key={entry.uid} style={styles.entry}>
-            <Text style={type.strong}>{nameOf(entry)}{self ? PEOPLE_COPY.you : ''}</Text>
-            {entry.email && entry.name && <Body muted>{entry.email}</Body>}
-            <Body muted>{rightsLine(editing === entry.uid ? draftOf(entry) : entry)}</Body>
-            {editing === entry.uid ? (
+          <View key={entry.uid} style={styles.member}>
+            <Tap wide onPress={() => { if (editing !== entry.uid) setOpen(shown ? null : entry.uid); }}
+              accessibilityLabel={`${nameOf(entry)}${self ? PEOPLE_COPY.you : ''}, ${rights}`} style={styles.memberRow}>
+              <Text style={type.strong}>{nameOf(entry)}{self ? PEOPLE_COPY.you : ''}</Text>
+              <Text style={type.small}>{rights}</Text>
+            </Tap>
+            {shown && entry.email && entry.name && <Body muted>{entry.email}</Body>}
+            {!shown ? null : editing === entry.uid ? (
               <>
                 <RightsEditor value={draftOf(entry)} onChange={(value) => setDraft(entry.uid, value)} disabled={api.busy} />
                 <Button variant="outline" label={PEOPLE_COPY.save} disabled={api.busy} onPress={() => void decide(entry, 'cambiar')} />
@@ -151,7 +159,23 @@ export function PeopleSection({ api, active = true }: { api: SessionApi; active?
   );
 }
 
+/** Its own screen, opened from «Personas del taller · N» in «Cuenta» (P-35). */
+export function PeopleScreen({ api, active = true, onDone }: { api: SessionApi; active?: boolean; onDone: () => void }) {
+  useBack(onDone, active && api.phase === 'lista');
+  return (
+    <View style={{ flex: 1, backgroundColor: color.cream }}>
+      <BackBar label="Cuenta" onPress={onDone} />
+      <Screen>
+        <Title>{PEOPLE_COPY.heading}</Title>
+        <PeopleSection api={api} active={active} />
+      </Screen>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  member: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line, paddingBottom: space.xs },
+  memberRow: { minHeight: 56, justifyContent: 'center', gap: 2 },
   section: { gap: space.md },
   entry: { gap: space.sm },
   editor: { gap: space.xs },

@@ -16,6 +16,22 @@ The product SHALL allow at most 3 reference photos per quote and SHALL show the 
 - **WHEN** a photo has no note or only spaces
 - **THEN** its alternative text is «Foto de referencia».
 
+### Requirement: Synchronization of reference photo notes
+
+The Worker SHALL accept optional notes in `imageNotes`, a JSON object serialized as text and keyed by the record's `imageKeys`. The Worker SHALL validate that each note is already trimmed and contains 1 to 80 Unicode code points. Conversion SHALL copy the accepted quote's notes to its order. Anonymization SHALL remove the notes along with the reference keys.
+
+#### Scenario: Older device changes the attachment list
+- **WHEN** a quote update changes `imageKeys` and omits `imageNotes`
+- **THEN** the Worker keeps only the notes for the keys still on the quote.
+
+#### Scenario: Note for a different photo
+- **WHEN** a record writes a note for a key absent from its resulting attachment list
+- **THEN** the Worker rejects the write.
+
+#### Scenario: Notes on conversion
+- **WHEN** a device converts an accepted quote with photo notes and omits the notes from its order request
+- **THEN** the order inherits the notes from the accepted quote.
+
 ### Requirement: Reference photo retention
 
 The product SHALL list for purge the photos of an order delivered 30 or more days ago and of an order that is cancelled, and of a quote that is cancelled, rejected or expired. A photo SHALL NOT be purged while any other record still uses it, and an accepted quote SHALL NOT purge photos that its order now owns.

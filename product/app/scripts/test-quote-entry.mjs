@@ -191,12 +191,20 @@ try {
 
   await page.getByText('Por presupuesto', { exact: true }).click();
   assert.equal(await text('Por ahora puedes cotizar desde un ramo de tu catálogo.').count(), 0);
-  await text('Pendientes').waitFor();
-  await text('4').waitFor();
+  // P-34 (#356): the fourth way «Ver cotizaciones» replaces «Pendientes» and «Ver todas».
+  const verTodas = page.getByRole('button', { name: /^Ver cotizaciones/ });
+  await page.getByRole('button', { name: 'Ver cotizaciones. 4 pendientes' }).waitFor();
+  assert.equal(await text('Pendientes').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Ver todas las cotizaciones' }).count(), 0);
+  assert((await verTodas.boundingBox()).height >= 72);
+  await capture('inicio-reposo');
+  await verTodas.click();
+  await button('Filtrar cotizaciones: Pendientes').waitFor();
   await text('Ramo de rosas rojas').waitFor();
   await text('Girasoles de sol').waitFor();
   await text('Tulipanes de primavera').waitFor();
-  assert.equal(await text('Cuarta pendiente oculta').count(), 0);
+  await text('Cuarta pendiente oculta').waitFor();
+  assert.equal(await text('Cotización ya aceptada').count(), 0);
   const pendingRows = [];
   for (const [title, state] of [['Ramo de rosas rojas', 'Por responder'], ['Girasoles de sol', 'Vencida'], ['Tulipanes de primavera', 'Borrador']]) {
     const row = page.getByRole('button', { name: new RegExp('^' + title) });
@@ -204,63 +212,37 @@ try {
     pendingRows.push((await row.boundingBox()).y);
   }
   assert.ok(pendingRows[0] < pendingRows[1] && pendingRows[1] < pendingRows[2], 'Pendientes va en orden: Por responder, Vencida, Borrador');
-  const verTodas = page.getByRole('button', { name: 'Ver todas las cotizaciones' });
-  await verTodas.waitFor();
-  const verTodasBox = await verTodas.boundingBox();
-  assert(verTodasBox && verTodasBox.height >= 48);
   for (const quoteRe of [/^Ramo de rosas rojas/, /^Girasoles de sol/, /^Tulipanes de primavera/]) {
     const qBox = await page.getByRole('button', { name: quoteRe }).boundingBox();
-    assert(qBox && qBox.height >= 56, `Fila pendiente debe medir >= 56 px a 360 px`);
+    assert(qBox && qBox.height >= 48, `Fila pendiente debe medir >= 48 px a 360 px`);
   }
-  await capture('inicio-reposo');
+  await capture('pendientes-reposo');
 
+  // The pending rows and their prices now live in the list (test-list-filters); at 320 px Cotizar keeps its four ways whole.
+  await button('Regresar a Cotizar').click();
   await page.setViewportSize({ width: 320, height: 560 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
-  const dateState320 = await text(' · Por responder · 3 de diciembre').boundingBox();
-  const price320 = await page.getByText('$520.00', { exact: true }).first().boundingBox();
-  assert(dateState320 && price320, 'Estado/fecha y precio deben tener geometría visible');
-  assert(dateState320.width >= 100 && dateState320.x + dateState320.width <= 320, 'Estado y fecha deben permanecer completos dentro de 320 px');
-  assert(
-    dateState320.x + dateState320.width <= price320.x
-      || dateState320.y >= price320.y + price320.height
-      || price320.y >= dateState320.y + dateState320.height,
-    'Estado/fecha y precio no deben solaparse a 320 px',
-  );
   const ramoBox320 = await page.getByRole('button', { name: /^Desde un ramo/ }).boundingBox();
   assert(ramoBox320 && ramoBox320.height >= 84);
-  for (const quoteRe of [/^Ramo de rosas rojas/, /^Girasoles de sol/, /^Tulipanes de primavera/]) {
-    const qBox320 = await page.getByRole('button', { name: quoteRe }).boundingBox();
-    assert(qBox320 && qBox320.height >= 56, `Fila pendiente debe medir >= 56 px a 320 px`);
-  }
   await verTodas.scrollIntoViewIfNeeded();
   const verTodasBox320 = await verTodas.boundingBox();
-  assert(verTodasBox320 && verTodasBox320.height >= 48);
+  assert(verTodasBox320 && verTodasBox320.height >= 72 && verTodasBox320.x + verTodasBox320.width <= 320);
   await page.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0; });
   await capture('inicio-320');
-
-  // Importe máximo admitido ($9,999,999,999.99) a 320 px no debe solapar ni recortar estado/fecha.
-  await page.goto(url + '/?photo&long-price');
-  await waitLoadedPhotos();
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
-  const longMeta320 = await text(' · Por responder · 3 de diciembre').boundingBox();
-  const longPrice320 = await page.getByText('$9,999,999,999.99', { exact: true }).first().boundingBox();
-  assert(longMeta320 && longPrice320, 'Estado/fecha y precio largo deben ser visibles a 320 px');
-  assert(longMeta320.width >= 100 && longMeta320.x + longMeta320.width <= 320, 'Estado y fecha completos con precio largo a 320 px');
-  assert(
-    longMeta320.x + longMeta320.width <= longPrice320.x
-      || longMeta320.y >= longPrice320.y + longPrice320.height
-      || longPrice320.y >= longMeta320.y + longMeta320.height,
-    'Estado/fecha y precio largo no deben solaparse a 320 px',
-  );
   await page.goto(url + '/?photo');
   await waitLoadedPhotos();
   await page.setViewportSize({ width: 360, height: 800 });
 
-  // 2. Pendientes abre su cotización conservando estado y «Ver todas» abre el historial completo sin filtrar.
-  await page.getByRole('button', { name: /Ramo de rosas rojas/ }).click();
-  await page.getByRole('heading', { name: 'Por responder', exact: true }).waitFor();
-  await button('Regresar a Cotizar').click();
+  // 2. «Pendientes» abre su cotización conservando estado y el título lleva al historial completo.
   await verTodas.click();
+  const pendingTitle = button('Filtrar cotizaciones: Pendientes');
+  await pendingTitle.waitFor();
+  await page.getByRole('button', { name: /^Ramo de rosas rojas/ }).click();
+  await page.getByRole('heading', { name: 'Por responder', exact: true }).waitFor();
+  await button('Regresar a Tus cotizaciones').click();
+  await pendingTitle.click();
+  await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' })
+    .getByRole('radio', { name: 'Todas las cotizaciones', exact: true }).click();
   const allQuotes = button('Filtrar cotizaciones: Todas las cotizaciones');
   await allQuotes.waitFor();
   await text('Cotización ya aceptada').waitFor();
@@ -280,9 +262,9 @@ try {
   await text('Cotización ya aceptada').waitFor();
   await button('Regresar a Cotizar').click();
   await verTodas.click();
-  await allQuotes.waitFor();
+  await pendingTitle.waitFor();
   assert.equal(await historySearch.inputValue(), '');
-  await text('Cotización ya aceptada').waitFor();
+  assert.equal(await text('Cotización ya aceptada').count(), 0);
   await button('Regresar a Cotizar').click();
   await text('¿Qué cotizamos hoy?').waitFor();
 
@@ -423,7 +405,7 @@ try {
 
   assert.deepEqual(errors, []);
   console.log('PASS Inicio de Cotizar al 200 % en Edge (#190): formas apiladas y pestañas en una línea en 320x560 y 360x800.');
-  console.log('PASS Inicio de Cotizar sin barra en Edge (#171): BrandBar retirado en Cotizar/Pedidos/Catálogo, 4 combinaciones 64/48 px verificadas, Pendientes y Ver todas sin filtros, alertas de Ajustes y catálogo vacío/bloqueo intactos.');
+  console.log('PASS Inicio de Cotizar sin barra en Edge (#171): BrandBar retirado en Cotizar/Pedidos/Catálogo, 4 combinaciones 64/48 px verificadas, «Ver cotizaciones» abre «Pendientes» y el historial completo (P-34), alertas de Ajustes y catálogo vacío/bloqueo intactos.');
 } catch (error) {
   console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));
   console.error('ERRORS:', errors);

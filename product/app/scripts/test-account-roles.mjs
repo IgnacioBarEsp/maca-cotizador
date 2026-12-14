@@ -59,10 +59,10 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         assert.deepEqual(small, [], `${name}: controles de menos de 48 px`);
       };
       // Ronda 3 (#292): nothing paints over «‹ Ajustes»; the topmost element across the header is the header's own.
-      const headerClear = async (name) => {
-        const covered = await page.evaluate(() => {
-          const back = [...document.querySelectorAll('[aria-label="Regresar a Ajustes"]')].find((node) => node.getClientRects().length);
-          if (!back) return ['sin «‹ Ajustes»'];
+      const headerClear = async (name, parent = 'Ajustes') => {
+        const covered = await page.evaluate((label) => {
+          const back = [...document.querySelectorAll(`[aria-label="Regresar a ${label}"]`)].find((node) => node.getClientRects().length);
+          if (!back) return [`sin «‹ ${label}»`];
           const bar = back.parentElement.parentElement;
           const box = bar.getBoundingClientRect();
           const found = [];
@@ -73,8 +73,8 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
             }
           }
           return found;
-        });
-        assert.deepEqual(covered, [], `${name}: algo se dibuja encima de «‹ Ajustes»`);
+        }, parent);
+        assert.deepEqual(covered, [], `${name}: algo se dibuja encima de «‹ ${parent}»`);
       };
       const shot = async (name) => {
         if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${width}-${percent}.png`), fullPage: true });
@@ -157,18 +157,34 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
       await step('P-22: la administradora aprueba a quien espera, sin poder quitarse a sí misma', async () => {
         await account('?cuenta=admin');
         await text('Ana Ficticia').waitFor();
-        await text('Personas').waitFor();
+        // P-35 (#355): «Cuenta» folds «Personas» into one row that opens its own screen.
         await text('1 persona espera tu aprobación').waitFor();
+        assert.equal(await button('Quitar acceso').count(), 0, 'Cuenta ya no muestra a cada persona');
+        await shot('p35-cuenta');
+        await button(/^Personas del taller/).click();
+        await page.getByRole('heading', { name: 'Personas del taller' }).waitFor();
         await text('Correo sin confirmar: revisa que sea de alguien que conoces.').waitFor();
         await fits('personas');
         await shot('p22-personas');
         await button('Aprobar a Dora Ficticia').click();
         await page.getByText('Dora Ficticia', { exact: true }).filter({ visible: true }).first().waitFor();
         assert.equal(await button('Aprobar a Dora Ficticia').count(), 0, 'ya no espera');
-        await headerClear('personas tras aprobar');
+        await headerClear('personas tras aprobar', 'Cuenta');
         // Three members besides herself can be removed; she cannot.
-        assert.equal(await button('Quitar acceso').count(), 3, 'cada persona menos ella tiene «Quitar acceso»');
+        assert.equal(await button('Quitar acceso').count(), 0, 'las acciones viven bajo la persona tocada');
+        await button(/^Dora Ficticia,/).click();
+        assert.equal(await button('Quitar acceso').count(), 1, 'solo la persona tocada muestra «Quitar acceso»');
         await shot('p22-aprobada');
+        // Permisos: la propia fila no ofrece «Quitar acceso»; en otra, pide confirmación antes de quitar.
+        await button(/^Ana Ficticia/).click();
+        assert.equal(await button('Quitar acceso').count(), 0, 'la propia fila no ofrece «Quitar acceso»');
+        await button(/^Dora Ficticia,/).click();
+        await button('Quitar acceso').click();
+        await page.getByLabel(/^¿Quitar el acceso de Dora/).filter({ visible: true }).first().waitFor();
+        await button('Conservar').waitFor();
+        await page.getByText('Dora Ficticia', { exact: false }).filter({ visible: true }).first().waitFor();
+        await button('Conservar').click();
+        assert.ok(await button(/^Dora Ficticia,/).count() >= 1, 'sin confirmar, Dora sigue con acceso');
       });
 
       await step('P-21: la colaboradora ve lo que puede cambiar y no ve «Personas»', async () => {
@@ -178,6 +194,8 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         // Orquestador M1 (#292): it also says what she cannot change.
         await text('Catálogo, precios y reglas los cambia una administradora.').waitFor();
         assert.equal(await page.getByText('Personas', { exact: true }).count(), 0, 'sin Personas');
+        assert.equal(await button(/^Personas del taller/).count(), 0, 'la colaboradora no ve la fila «Personas del taller»');
+        assert.equal(await button('Quitar acceso').count() + await button(/^Aprobar a /).count(), 0, 'la colaboradora no puede quitar ni aprobar');
         assert.ok(await button('Cerrar sesión').isVisible(), '«Cerrar sesión» a la vista');
         assert.ok(await button('Cambiar de cuenta').isVisible(), '«Cambiar de cuenta» a la vista');
         await fits('colaboradora');

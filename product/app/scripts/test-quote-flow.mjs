@@ -183,12 +183,11 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await sent();
       // M-02: once it was sent, ‹ goes to Cotizar and not back to choosing a bouquet.
       await tap(button('Regresar a Cotizar'));
-      await page.getByText('Pendientes', { exact: true }).waitFor();
+      await page.getByRole('button', { name: /^Ver cotizaciones\. 1 pendiente$/ }).waitFor();
       assert.equal(await heading('Desde un ramo').count(), 0);
-      await page.getByRole('button', { name: /Ramo de rosas de muestra\. Lía Ficticia, Por responder/ }).waitFor();
       await capture('04-cotizar');
-      await tap(button('Ver todas las cotizaciones'));
-      await tap(button('Filtrar cotizaciones: Todas las cotizaciones'));
+      await tap(page.getByRole('button', { name: /^Ver cotizaciones/ }));
+      await tap(button('Filtrar cotizaciones: Pendientes'));
       await tap(page.getByRole('radio', { name: 'Por responder', exact: true }));
       await tap(page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }));
       await heading('Por responder').waitFor();
@@ -213,7 +212,9 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await sent();
       await button('Regresar a Cotizar').click();
       taps = 0;
-      await tap(page.getByRole('button', { name: /Ramo de rosas de muestra\. Lía Ficticia, Por responder/ }));
+      // P-34: «Ver cotizaciones» opens «Pendientes», one tap more than the old summary row in Cotizar.
+      await tap(page.getByRole('button', { name: /^Ver cotizaciones/ }));
+      await tap(page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }));
       await heading('Por responder').waitFor();
       await tap(button('Ya aceptó'));
       await settle();
@@ -282,7 +283,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       // Four days later it has expired; nobody answered, so it can still be corrected.
       await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await button('Ver todas las cotizaciones').click();
+      await page.getByRole('button', { name: /^Ver cotizaciones/ }).click();
       await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
       await heading('Vencida').waitFor();
       await page.getByText(/Lía Ficticia · del 10 de diciembre/).or(page.getByText(/Lía Ficticia · del\s10\sde\sdiciembre/)).first().waitFor();
@@ -358,7 +359,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
           await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
           await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
         }
-        await button('Ver todas las cotizaciones').click();
+        await page.getByRole('button', { name: /^Ver cotizaciones/ }).click();
         await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
         await heading(expired ? 'Vencida' : 'Por responder').waitFor();
         await settle();
@@ -383,7 +384,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await button('Regresar a Cotizar').click();
       await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await button('Ver todas las cotizaciones').click();
+      await page.getByRole('button', { name: /^Ver cotizaciones/ }).click();
       await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
       await heading('Vencida').waitFor();
       await button('No la mandé').click();
@@ -414,7 +415,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
         await page.evaluate(() => globalThis.raiseFlowerPrice());
         if (expired) await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
         await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-        await button('Ver todas las cotizaciones').click();
+        await page.getByRole('button', { name: /^Ver cotizaciones/ }).click();
         await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
         await heading(expired ? 'Vencida' : 'Por responder').waitFor();
         assert.equal(await text('Hay un precio para revisar en tu cotización.').count(), 0);
@@ -573,7 +574,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
     });
 
     suite.diagnostic('toques ' + JSON.stringify(counts));
-    assert.deepEqual(counts, { f01: 9, f05usual: 3, f05largo: 10, seguimiento: 3 });
+    assert.deepEqual(counts, { f01: 9, f05usual: 3, f05largo: 10, seguimiento: 4 });
     if (captureDir) await writeFile(join(captureDir, 'toques.json'), JSON.stringify(counts, null, 2) + '\n');
     assert.deepEqual([...new Set(warnings)], []);
     assert.deepEqual(errors, []);

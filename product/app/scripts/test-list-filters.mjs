@@ -101,8 +101,9 @@ try {
   await page.goto(url + '/?photo');
 
   // --- Quote history ---
-  await button('Ver todas las cotizaciones').click();
-  await button('Filtrar cotizaciones: Todas las cotizaciones').click();
+  await page.getByRole('button', { name: /^Ver cotizaciones/ }).click();
+  // P-34: with pending quotes the list opens on «Pendientes».
+  await button('Filtrar cotizaciones: Pendientes').click();
   await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' })
     .getByRole('radio', { name: 'Por responder', exact: true }).click();
   await page.getByRole('button', { name: 'Filtrar cotizaciones: Por responder' }).waitFor();
@@ -118,7 +119,7 @@ try {
   await page.getByRole('button', { name: 'Filtrar cotizaciones: Por responder' }).click();
   const quoteGroup = page.getByRole('radiogroup', { name: 'Estado de cotizaciones' });
   await quoteGroup.waitFor();
-  for (const label of ['Todas las cotizaciones', 'Por responder', 'Aceptadas', 'Rechazadas', 'Vencidas', 'Canceladas', 'Borradores']) {
+  for (const label of ['Pendientes', 'Todas las cotizaciones', 'Por responder', 'Aceptadas', 'Rechazadas', 'Vencidas', 'Canceladas', 'Borradores']) {
     const radio = quoteGroup.getByRole('radio', { name: label, exact: true });
     await radio.waitFor();
     assert((await radio.boundingBox())?.height >= 48);

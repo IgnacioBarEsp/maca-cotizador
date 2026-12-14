@@ -6,6 +6,7 @@ import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, re
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE } from './material-presentations';
+import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 
 export const SHORT_TEXT_MAX = 120;
@@ -41,8 +42,8 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
-  quote: ['imageKeys'],
-  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys'],
+  quote: ['imageKeys', 'imageNotes'],
+  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes'],
 };
 
 /**
@@ -183,7 +184,28 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const isShortText = (value: unknown, max = SHORT_TEXT_MAX): boolean => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const isId = (value: unknown): boolean => typeof value === 'string' && ID.test(value);
 const isSafeCents = (value: unknown): boolean => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-const imageKeys = jsonList((entry) => typeof entry === 'string' && /^[0-9a-f]{32}$/.test(entry), 0, 3);
+const imageKey = (entry: unknown): entry is string => typeof entry === 'string' && /^[0-9a-f]{32}$/.test(entry);
+const imageKeys = jsonList(imageKey, 0, REFERENCE_PHOTO_LIMIT);
+
+/** Optional JSON map of the notes for the keys this record lists in imageKeys. */
+const imageNotes: Check = (value, fields) => {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (!isObject(parsed)) return 'objeto';
+  // imageKeys has already passed validation, in the rule just before this one.
+  const keys = new Set<string>(JSON.parse(String(fields.imageKeys ?? '[]')));
+  for (const [key, note] of Object.entries(parsed)) {
+    if (!keys.has(key)) return 'referencia';
+    if (typeof note !== 'string' || !note || note !== note.trim() || [...note].length > REFERENCE_PHOTO_NOTE_LIMIT) return 'texto';
+  }
+  return null;
+};
 const isState = (value: unknown): value is StateChange['from'] => (ORDER_STATES as readonly unknown[]).includes(value);
 const isAuditEntry = (entry: unknown): entry is Record<string, unknown> =>
   isObject(entry) && isShortText(entry.by) && typeof entry.at === 'string' && auditInstant(entry.at, {}) === null;
@@ -358,6 +380,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     status: req(oneOf(QUOTE_STATUSES)),
     optionGroupId: opt(id),
     imageKeys: opt(imageKeys),
+    imageNotes: opt(imageNotes),
     shareImage: req(bool),
     shareDescription: opt(text(NOTE_MAX)),
     shareDepositPercent: opt(integer(0, 100)),
@@ -409,6 +432,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     cancelNote: opt(text(NOTE_MAX)),
     ruleOverrides: opt(jsonList(isRuleOverride)),
     imageKeys: opt(imageKeys),
+    imageNotes: opt(imageNotes),
     notes: opt(text(NOTE_MAX)),
     anonymizedAt: opt(auditInstant),
   },

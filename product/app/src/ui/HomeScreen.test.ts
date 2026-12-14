@@ -2,13 +2,14 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./homeDemoPhotos', () => ({ HOME_DEMO_PHOTOS: { ramo: 1, presupuesto: 2, especial: 3 } }));
+vi.mock('./homeDemoPhotos', () => ({ HOME_DEMO_PHOTOS: { ramo: 1, presupuesto: 2, especial: 3, cotizaciones: 4 } }));
 const textScale = vi.hoisted(() => ({ value: 1 }));
 vi.mock('./textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { AjustesScreen } from './AjustesScreen';
 import { HomeScreen } from './HomeScreen';
+import { pendingOrder } from '../quote/history';
 
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles, hairlineWidth: 1 },
@@ -110,7 +111,7 @@ const baseApi = {
 } as unknown as SessionApi;
 
 describe('Inicio de Cotizar A sin barra (#171)', () => {
-  it('muestra Desde un ramo en 64 px, futuras en 48 px con Muy pronto, conteo total en Pendientes y Ver todas', () => {
+  it('muestra Desde un ramo y Ver cotizaciones en 64 px, futuras en 48 px con Muy pronto, y el conteo de pendientes en la cuarta forma (P-34)', () => {
     const markup = renderToStaticMarkup(createElement(HomeScreen, {
       api: baseApi,
       onCatalog() {},
@@ -119,20 +120,16 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       onHistory() {},
     }));
     expect(markup).toContain('¿Qué cotizamos hoy?');
-    expect(markup).toContain('<img data-width="64" data-height="64"');
+    expect(markup.match(/data-width="64" data-height="64"/g)).toHaveLength(2);
     expect(markup.match(/data-width="48" data-height="48"/g)).toHaveLength(2);
     expect(markup).toContain('Por presupuesto');
     expect(markup).toContain('Ramo especial');
     expect(markup).toContain('Muy pronto');
-    expect(markup).toContain('Pendientes</div><span>4</span>');
-    expect(markup).toContain('Cotización q1');
-    expect(markup).toContain('Cotización q2');
-    expect(markup).toContain('Cotización q3');
-    expect(markup).not.toContain('Cotización q4');
-    expect(markup).not.toContain('Cotización q5');
-    expect(markup).toContain('aria-label="Cotización q1. Sofía Mendoza, Por responder, 3 de diciembre, $520.00"');
-    expect(markup).toContain('aria-label="Ver todas las cotizaciones"');
-    expect(markup).toContain('Ver todas');
+    expect(markup).toContain('aria-label="Ver cotizaciones. 4 pendientes"');
+    expect(markup.indexOf('Ramo especial')).toBeLessThan(markup.indexOf('Ver cotizaciones'));
+    expect(markup).not.toContain('Cotización q1');
+    expect(markup).not.toContain('Pendientes');
+    expect(markup).not.toContain('Ver todas');
     expect(markup).not.toContain('Tus cotizaciones');
   });
 
@@ -145,7 +142,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       onHistory() {},
       availableWays: { presupuesto() {} },
     }));
-    expect(budgetOnly.match(/data-width="64" data-height="64"/g)).toHaveLength(2);
+    expect(budgetOnly.match(/data-width="64" data-height="64"/g)).toHaveLength(3);
     expect(budgetOnly.match(/data-width="48" data-height="48"/g)).toHaveLength(1);
     expect(budgetOnly).toContain('aria-label="Por presupuesto"');
 
@@ -157,7 +154,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       onHistory() {},
       availableWays: { presupuesto() {}, especial() {} },
     }));
-    expect(both.match(/data-width="64" data-height="64"/g)).toHaveLength(3);
+    expect(both.match(/data-width="64" data-height="64"/g)).toHaveLength(4);
     expect(both).not.toContain('Muy pronto');
   });
 
@@ -207,10 +204,10 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
     expect(markup).toContain('Aún no hay ramos');
     expect(markup).toContain('Agregar mis ramos');
     expect(markup).not.toContain('Pendientes');
-    expect(markup).toContain('Ver todas');
+    expect(markup).toContain('aria-label="Ver cotizaciones. Aún no hay cotizaciones"');
   });
 
-  it('ordena correctamente marcas de tiempo con y sin milisegundos del mismo estado (#171)', () => {
+  it('«Pendientes» ordena marcas de tiempo con y sin milisegundos del mismo estado (#171, ahora en la lista, P-34)', () => {
     const msApi = {
       ...baseApi,
       quoteData: {
@@ -223,20 +220,8 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
         ],
       },
     } as unknown as SessionApi;
-    const markup = renderToStaticMarkup(createElement(HomeScreen, {
-      api: msApi,
-      onCatalog() {},
-      onBouquets() {},
-      onOpenQuote() {},
-      onHistory() {},
-    }));
-    const first = markup.indexOf('Cotización con-ms-reciente');
-    const second = markup.indexOf('Cotización sin-ms-media');
-    const third = markup.indexOf('Cotización sin-ms-antigua');
-    expect(first).toBeGreaterThan(-1);
-    expect(second).toBeGreaterThan(first);
-    expect(third).toBeGreaterThan(second);
-    expect(markup).not.toContain('Cotización mas-vieja');
+    const ordered = pendingOrder(msApi.quoteData!.quotes, new Date('2026-12-04T10:00:00Z')).map((quote) => quote.id);
+    expect(ordered).toEqual(['con-ms-reciente', 'sin-ms-media', 'sin-ms-antigua', 'mas-vieja']);
   });
 
   it('conserva las alertas accionables de cuenta en Ajustes al retirar BrandBar, ahora en la fila «Guardado y avisos» (#174)', () => {

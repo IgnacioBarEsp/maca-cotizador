@@ -1,0 +1,71 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Cotizar: Ver cotizaciones (#356) · ronda 1</title>
+<!-- Ronda 1 de #356 (P-34). Tokens de product/app/src/ui/theme.ts; datos ficticios. ?v=a|b|c muestra una variante. -->
+<style>
+@font-face{font-family:Caslon;src:url(../../../../../product/app/assets/fonts/web/LibreCaslonText_400Regular.woff2)}
+@font-face{font-family:Jakarta;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_400Regular.woff2)}
+@font-face{font-family:Jakarta;font-weight:600;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_600SemiBold.woff2)}
+@font-face{font-family:Jakarta;font-weight:700;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_700Bold.woff2)}
+:root{--cream:#F5F1EA;--ink:#2E4A63;--blue:#4A6D8C;--text:#4A4A4A;--muted:#5E6873;--line:#D9DAD7;--goldText:#755B00;--paper:#FFFDF9}
+body{margin:0;background:#cfcfcf;font-family:Jakarta,sans-serif}
+.v{display:none;gap:24px;padding:24px;flex-wrap:wrap;align-items:flex-start}.v.on{display:flex}
+.cap{width:100%;font:13px monospace;color:var(--ink);margin:0}
+.ph{width:360px;height:800px;background:var(--cream);position:relative;overflow:hidden;color:var(--text);box-sizing:border-box;padding:0 20px}
+@media (max-width:420px){.v{padding:0;gap:0}.cap{display:none}}
+h1{font-family:Caslon,serif;font-weight:400;color:var(--ink);font-size:28px;line-height:33px;margin:28px 0 16px}
+.back{color:var(--ink);font-weight:600;font-size:15px;padding-top:16px;min-height:32px}
+.ways{border-top:1px solid var(--line)}
+.way{display:flex;align-items:center;gap:14px;min-height:72px;padding:10px 0;border-bottom:1px solid var(--line)}
+.way img{width:64px;height:64px;border-radius:10px;object-fit:cover}
+.way b{display:block;font:400 22px/28px Caslon,serif;color:var(--ink)}.way small,.s{font-size:13px;line-height:19px;color:var(--muted)}
+.chev{margin-left:auto;color:var(--muted);font-size:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+.tile img{width:100%;aspect-ratio:1;border-radius:12px;object-fit:cover;display:block}
+.tile b{display:block;font:400 18px/24px Caslon,serif;color:var(--ink);margin-top:8px}
+.tf{font:400 28px/33px Caslon,serif;color:var(--ink);margin:16px 0 12px}.tf span{font-size:16px;color:var(--muted)}
+.search{border-bottom:1px solid var(--muted);padding:10px 0;font-size:15px;color:var(--muted);margin-bottom:8px}
+.q{padding:10px 0;border-bottom:1px solid var(--line);min-height:56px;box-sizing:border-box}
+.q .t{display:flex;justify-content:space-between;font:400 18px/24px Caslon,serif;color:var(--ink)}
+.gold{color:var(--goldText)}
+.sec{display:flex;justify-content:space-between;align-items:baseline;font:400 18px/24px Caslon,serif;color:var(--ink);margin:20px 0 6px}.sec span{font:13px Jakarta;color:var(--muted)}
+.menu{position:absolute;left:20px;right:20px;top:122px;background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:4px 16px}
+.menu div{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;color:var(--text)}.menu .ck{color:var(--ink);font-weight:600}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;background:var(--paper);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:12px;color:var(--muted)}.nav .a{color:var(--ink);font-weight:700}
+</style>
+<body>
+<template id="nav"><div class="nav"><span class="a">Cotizar</span><span>Pedidos</span><span>Clientes</span><span>Catálogo</span><span>Ajustes</span></div></template>
+<template id="ways3">
+<div class="way"><img src="../../../../../product/app/assets/demo/demo-rosas-rojas.webp" alt=""><div><b>Desde un ramo</b><small>8 ramos en tu catálogo</small></div><span class="chev">›</span></div>
+<div class="way"><img src="../../../../../product/app/assets/demo/demo-tulipanes.webp" alt=""><div><b>Por presupuesto</b></div><span class="chev">›</span></div>
+<div class="way"><img src="../../../../../product/app/assets/demo/demo-silvestres.webp" alt=""><div><b>Ramo especial</b></div><span class="chev">›</span></div>
+</template>
+<template id="rows">
+<div class="q"><div class="t"><span>Rosas pastel y lisianthus</span><span>$850.00</span></div><div class="s">Lucía Ramírez · Por responder · 12 de diciembre</div></div>
+<div class="q"><div class="t"><span>Girasoles y manzanilla</span><span>$620.00</span></div><div class="s">Andrea Soto · <span class="gold">Vencida</span> · 6 de diciembre</div></div>
+<div class="q"><div class="t"><span>Tulipanes amarillos</span><span>Sin precio final</span></div><div class="s">Mariana Cruz · Borrador · 13 de diciembre</div></div>
+</template>
+<template id="fourth"><div class="way"><img src="../../../../../product/app/assets/demo/demo-rosas-pastel.webp" alt=""><div><b>Ver cotizaciones</b><small>3 pendientes</small></div><span class="chev">›</span></div></template>
+
+<section class="v" id="a"><p class="cap">A · cuarta fila igual a las otras; abre la lista en «Pendientes», con el título como filtro (8 estados)</p>
+<div class="ph" data-s="home"><h1>¿Qué cotizamos hoy?</h1><div class="ways"><slot-ways></slot-ways><slot-fourth></slot-fourth></div><slot-nav></slot-nav></div>
+<div class="ph" data-s="list"><div class="back">‹ Cotizar</div><div class="tf">Pendientes <span>⌄</span></div><div class="search">Clienta o ramo</div><slot-rows></slot-rows><slot-nav></slot-nav></div>
+<div class="ph" data-s="menu"><div class="back">‹ Cotizar</div><div class="tf">Pendientes <span>⌃</span></div><div class="menu"><div class="ck">Pendientes <span>✓</span></div><div>Todas las cotizaciones</div><div>Por responder</div><div>Aceptadas</div><div>Rechazadas</div><div>Vencidas</div><div>Canceladas</div><div>Borradores</div></div><slot-nav></slot-nav></div>
+</section>
+<section class="v" id="b"><p class="cap">B · cuarta fila igual; abre «Todas las cotizaciones» con un bloque «Pendientes» arriba y el historial debajo</p>
+<div class="ph" data-s="home"><h1>¿Qué cotizamos hoy?</h1><div class="ways"><slot-ways></slot-ways><slot-fourth></slot-fourth></div><slot-nav></slot-nav></div>
+<div class="ph" data-s="list"><div class="back">‹ Cotizar</div><div class="tf">Todas las cotizaciones <span>⌄</span></div><div class="search">Clienta o ramo</div>
+<div class="sec">Pendientes <span>3</span></div><slot-rows></slot-rows><div class="sec">Historial <span>14</span></div>
+<div class="q"><div class="t"><span>Rosas rojas y eucalipto</span><span>$1,200.00</span></div><div class="s">Sofía Méndez · Aceptada · 2 de diciembre</div></div><slot-nav></slot-nav></div>
+</section>
+<section class="v" id="c"><p class="cap">C · las cuatro formas como mosaico 2 × 2 de fotos; misma lista que A</p>
+<div class="ph" data-s="home"><h1>¿Qué cotizamos hoy?</h1><div class="grid">
+<div class="tile"><img src="../../../../../product/app/assets/demo/demo-rosas-rojas.webp" alt=""><b>Desde un ramo</b><span class="s">8 ramos</span></div>
+<div class="tile"><img src="../../../../../product/app/assets/demo/demo-tulipanes.webp" alt=""><b>Por presupuesto</b></div>
+<div class="tile"><img src="../../../../../product/app/assets/demo/demo-silvestres.webp" alt=""><b>Ramo especial</b></div>
+<div class="tile"><img src="../../../../../product/app/assets/demo/demo-rosas-pastel.webp" alt=""><b>Ver cotizaciones</b><span class="s">3 pendientes</span></div></div><slot-nav></slot-nav></div>
+</section>
+<script>
+const fill=(tag,id)=>document.querySelectorAll(tag).forEach(n=>n.replaceWith(document.getElementById(id).content.cloneNode(true)));
+fill('slot-ways','ways3');fill('slot-rows','rows');fill('slot-nav','nav');fill('slot-fourth','fourth');
+const v=new URLSearchParams(location.search).get('v')||'a';document.getElementById(v).classList.add('on');
+</script>
+</body></html>

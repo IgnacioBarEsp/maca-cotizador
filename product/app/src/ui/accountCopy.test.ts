@@ -44,7 +44,7 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
     expect(device).toContain('const formOpen = showSignIn || showSignUp;');
     expect(device).not.toContain('<Heading>Este teléfono</Heading>');
     expect(device).toMatch(/\{savingView && \(\s*<View style=\{styles\.section\}>\s*<Text style=\{\[type\.strong, saving\.tone === 'warn' && styles\.warn\]\}/);
-    expect(device).toContain("!prompt && !formOpen && <PeopleSection");
+    expect(device).toContain("{isAdmin && !prompt && !formOpen && (");
     expect(device).toMatch(/\{accountView && linked && !prompt && !formOpen && \(\s*<View style=\{\[styles\.section, styles\.apart\]\}>\s*<Heading>Borrar mi cuenta<\/Heading>/);
   });
 

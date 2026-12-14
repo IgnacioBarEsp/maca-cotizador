@@ -4,7 +4,8 @@
   "change": "add-reference-photo-rules",
   "surfaces": [
     "data-migration-sync",
-    "documentation"
+    "documentation",
+    "backend-api"
   ],
   "validations": [
     {
@@ -16,8 +17,8 @@
     },
     {
       "id": "data-integrity-test",
-      "status": "passed",
-      "evidence": "product/shared/test/reference-photos.test.ts · límite, nota, purga (incluye rechazada y pedido cancelado), fotos traspasadas y lo compartible. Vitest de shared: 284/284.",
+      "status": "pending",
+      "evidence": "Shared Vitest 328/328 y tsc de shared y server en PASS. Vitest del Worker no pudo arrancar por spawn EPERM en Windows.",
       "justification": null,
       "profileCondition": null
     },
@@ -51,24 +52,24 @@
     },
     {
       "id": "migration-forward-test",
-      "status": "not-applicable",
-      "evidence": null,
-      "justification": "Sin datos persistidos ni migración: el change solo agrega reglas puras en shared.",
-      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+      "status": "pending",
+      "evidence": "Validado en shared: pedidos existentes sin imageNotes pasan el diccionario. Pendiente ejecutar en el Worker la lectura y conversión.",
+      "justification": null,
+      "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
-      "status": "not-applicable",
-      "evidence": null,
-      "justification": "Sin datos persistidos ni migración: el change solo agrega reglas puras en shared. Revertir el PR basta.",
-      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+      "status": "pending",
+      "evidence": "Pendiente de ensayo. Después de guardar notas, una versión anterior necesita una retirada sincronizada de imageNotes.",
+      "justification": null,
+      "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
-      "status": "not-applicable",
-      "evidence": null,
-      "justification": "Las reglas son funciones puras sin estado compartido.",
-      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+      "status": "pending",
+      "evidence": "Pendiente ejecutar las pruebas del Worker. Las notas se guardan en las escrituras de sync protegidas por revisión.",
+      "justification": null,
+      "profileCondition": null
     }
   ],
   "evidence": [
@@ -117,7 +118,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/add-reference-photo-rules/design.md",
-      "justification": "Pendiente: la contradicción con D-022 y los plazos del Worker la decide Ignacio o MACA.",
+      "justification": "Pendiente decidir el calendario de borrado y la regla de consentimiento de D-022.",
       "profileCondition": null
     },
     {
@@ -133,12 +134,12 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/add-reference-photo-rules/design.md",
-      "justification": "Pendiente: la retención de 30 días es un supuesto y el Worker usa otros plazos.",
+      "justification": "Las notas se anonimizan con las claves según la política vigente. La revisión del calendario de purga sigue pendiente.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el PR; el dominio no tiene datos ni esquema.",
+    "strategy": "Revertir el PR antes de habilitar escrituras de notas. Después, detener escrituras, conservar respaldo autorizado y retirar imageNotes por sincronización antes de revertir.",
     "status": "pending",
     "evidence": null,
     "justification": "Se verifica al cerrar."
