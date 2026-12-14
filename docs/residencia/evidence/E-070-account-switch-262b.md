@@ -301,3 +301,16 @@ Decididos por Claude en la nube; Ignacio puede corregir.
 Revertir los commits de la rama. En web la base ya está en la versión 2; una app sin este cambio no la abre, así que el rollback incluye borrar los datos del sitio en ese navegador y volver a vincular, después de enviar lo pendiente.
 
 D-054 a D-056 se revierten con su commit. El campo `revoked: 'account'` del servidor es compatible hacia atrás: una app que no lo conoce borra todo, como antes. Una copia apartada con `failed` o `recovered`, leída por una versión anterior de esta rama, pierde esas dos partes; la rama no se ha publicado.
+
+## Cierre en la PC
+
+13 de diciembre de 2026, orquestador, datos ficticios. Rama `sdd/issue-262-account-switch` con `main` (#268 y #281) y el change `recover-rejected-sync-work`.
+
+- `sdd:ready:propose -- --issue 262`: PASS 13 de 13.
+- Edge: `test-account-switch.mjs` 25 de 25 a 360 × 800, 320 × 640 y texto al 200 %. El paso de «Borrar sin verlo» buscaba la pregunta como texto; es el nombre de la ventana, como en toda `ConfirmWindow`, y se corrigió el recorrido (`81533ddd`). `test-payment-recovery.mjs` en verde. Toda la pila hasta #49 pasó los 26 recorridos.
+- Comparación con la galería: la decisión, lo perdido al restaurar y lo apartado coinciden con P-13 C y P-18.
+- Reversa web, ensayada en Edge con IndexedDB real: la versión 1 guarda un pedido y una operación pendiente; la 2 los conserva y agrega `aside`; la app de la versión 1 recibe `VersionError` y no borra nada; la 2 vuelve a abrir con lo apartado intacto; borrando los datos del sitio, la 1 abre vacía para volver a vincular.
+- Barrido de secretos del diff: sin coincidencias.
+- m3, Qa y Qb: decididos en [D-058](../03-decisions.md) (se conserva lo apartado, sin camino nuevo que borre) y registrados como deuda.
+- Pendiente fuera de este cambio: TalkBack y el teléfono, en #254.
+

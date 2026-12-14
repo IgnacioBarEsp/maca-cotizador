@@ -21,8 +21,8 @@
 
 ## 4. Pendiente en la PC (Orquestador)
 
-- [ ] 4.1 `sdd:ready:propose -- --issue 262`: en la nube falla `github.issue` porque `gh` usa GraphQL, que aquí está bloqueado.
-- [ ] 4.2 Recorridos en Edge: `test-payment-recovery.mjs` y `test-account-switch.mjs`; «Tu cuenta» con lo perdido sembrado y la decisión de P-13 C a 360 × 800 y a 320 × 640 con texto al 200 %.
-- [ ] 4.3 Lector de pantalla y prueba en el S21 con el lote de #254.
-- [ ] 4.4 Decidir m3 de 262b, Qa y Qb (Ignacio u Orquestador).
+- [x] 4.1 Hecho en la PC: PASS 13 de 13. Antes: `sdd:ready:propose -- --issue 262`: en la nube falla `github.issue` porque `gh` usa GraphQL, que aquí está bloqueado.
+- [x] 4.2 Hecho en Edge (25 de 25 y payment-recovery en verde, capturas fuera del repositorio): Recorridos en Edge: `test-payment-recovery.mjs` y `test-account-switch.mjs`; «Tu cuenta» con lo perdido sembrado y la decisión de P-13 C a 360 × 800 y a 320 × 640 con texto al 200 %.
+- [x] 4.3 Pasa al lote de #254, que necesita el teléfono; aquí no se da por bueno: Lector de pantalla y prueba en el S21 con el lote de #254.
+- [x] 4.4 Decidido en D-058 (se conserva, sin camino nuevo que borre) y registrado como deuda: Decidir m3 de 262b, Qa y Qb (Ignacio u Orquestador).
 - [ ] 4.5 `sdd:ready:archive -- --change recover-rejected-sync-work --run-local`, PR, CI, fusión, archivo y sincronización de `openspec/specs`.
