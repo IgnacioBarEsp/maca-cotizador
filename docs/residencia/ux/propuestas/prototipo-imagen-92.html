@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Imagen de referencia · rondas 1 y 2 (#92)</title>
+<style>
+:root{--cream:#F5F1EA;--ink:#2E4A63;--blue:#4A6D8C;--text:#4A4A4A;--muted:#5E6873;--line:#D9DAD7;--gold:#C9A227;--goldText:#755B00;--danger:#9B2C2C;--paper:#FFFDF9}
+html{font-size:16px}html.z2{font-size:32px}
+body{margin:0;background:#e6e2da;font-family:system-ui,sans-serif;display:flex;gap:24px;padding:24px;flex-wrap:wrap;align-items:flex-start}
+.lbl{font:12px system-ui;color:#555;margin:0 0 6px;max-width:360px}
+.ctl{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px;max-width:360px}
+.ctl button{min-height:48px;min-width:48px;padding:0 8px;font:12px system-ui;border:1px solid #999;background:#fff;border-radius:6px;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--ink);color:#fff}
+.frame{width:360px;height:800px;background:var(--cream);overflow:hidden;position:relative;color:var(--text);font-size:.9375rem;line-height:1.47;display:flex;flex-direction:column}
+.bar{min-height:48px;display:flex;align-items:center;padding:0 20px;color:var(--blue);font:600 .9375rem/1.47 system-ui;flex:none;background:none;border:0;text-align:left;cursor:pointer;align-self:flex-start}
+.scr{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 20px 24px}
+h1{font:400 1.75rem/1.18 Georgia,serif;color:var(--ink);margin:8px 0 12px}
+h2{font:400 1.125rem/1.33 Georgia,serif;color:var(--ink);margin:0}
+p{margin:0}
+.small{font-size:.8125rem;line-height:1.46;color:var(--muted)}
+.dl{margin:0 0 20px}.dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;flex-wrap:wrap}
+.dl dt{color:var(--muted);font-size:.8125rem}.dl dd{margin:0;color:var(--ink)}
+.dl .big{font:400 1.375rem/1.27 Georgia,serif}
+.act{min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;padding:0 4px;color:var(--blue);font:700 .96875rem/1.42 system-ui;cursor:pointer;text-align:left}
+.act.danger{color:var(--danger)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:1.5px solid var(--ink);border-radius:24px;background:none;color:var(--ink);font:700 .96875rem/1.42 system-ui;cursor:pointer;margin-top:8px}
+.sec{margin:0 0 18px}.hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:4px 0}
+.row .grow{flex:1;min-width:0}
+.thumb{width:56px;height:56px;border-radius:6px;flex:none;background-size:cover;background-position:center;border:0;padding:0;cursor:pointer}
+.ph{background:var(--line)}
+.spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--ink);animation:sp 1s linear infinite;display:inline-block;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.err{color:var(--danger)}
+.plus{display:flex;align-items:center;gap:8px;min-height:48px;width:100%;background:none;border:0;padding:0;color:var(--blue);font:700 .96875rem/1.42 system-ui;cursor:pointer;text-align:left}
+.plus i{font:400 1.375rem/1 system-ui;font-style:normal}
+.hero{width:100%;aspect-ratio:16/10;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;padding:0;border:0;cursor:pointer}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0 4px}
+.strip .thumb{width:48px;height:48px;outline-offset:2px}.strip .thumb[aria-current=true]{outline:2px solid var(--ink)}
+.strip .add{width:48px;height:48px;flex:none;background:none;border:1.5px solid var(--blue);color:var(--blue);border-radius:6px;font:400 1.5rem/1 system-ui;cursor:pointer}
+.edge{margin:0 -20px}
+.sheetbg{position:absolute;inset:0;background:rgba(46,74,99,.28);display:flex;flex-direction:column;justify-content:flex-end}
+.sheet{background:var(--cream);padding:12px 20px 20px;max-height:86%;overflow-y:auto;border-radius:16px 16px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));gap:8px;margin:8px 0}
+.slot{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+.slot .thumb{width:100%;height:auto;aspect-ratio:1}
+.slot .act{width:100%;padding:0}
+.addslot{aspect-ratio:1;border:1.5px solid var(--blue);border-radius:6px;background:none;color:var(--blue);font:700 .8125rem/1.3 system-ui;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:0 2px;overflow-wrap:anywhere;text-align:center}
+.addslot i{font:400 1.5rem/1 system-ui;font-style:normal}
+.viewer{display:flex;flex-direction:column;flex:1}
+.viewer .big{margin:0 -20px;aspect-ratio:4/5;background-size:cover;background-position:center}
+.rowbtn{width:100%;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;font:inherit;color:inherit;min-height:56px;display:flex;align-items:center;gap:12px}
+.act.neutral{color:var(--ink)}
+.act:disabled{color:var(--muted);opacity:.6;cursor:default}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:12px;margin:8px 0}
+.cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cell.first{grid-column:1/-1}
+.ph2{width:100%;aspect-ratio:1;border:0;padding:0;border-radius:8px;background-size:cover;background-position:center;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cell.first .ph2{aspect-ratio:4/3}
+.cell textarea{width:100%;box-sizing:border-box;min-height:48px;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:6px 8px;font:1rem/1.3 system-ui;color:var(--text);resize:none}
+.cell textarea::placeholder{color:var(--muted)}
+.cell .act{width:100%;justify-content:flex-start}
+.fullmsg{min-height:48px;display:flex;align-items:center;color:var(--ink);font-weight:600;font-size:.9375rem;margin:0}
+.vp{margin:0 -20px;aspect-ratio:4/5;overflow:hidden;touch-action:pan-y pinch-zoom;background:var(--line)}
+.vimg{width:100%;height:100%;background-size:cover;background-position:center;transition:transform .2s}
+.vimg.zoomed{transform:scale(2)}
+@media (prefers-reduced-motion:reduce){.vimg{transition:none}}
+.vctl{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;margin-top:4px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+</style></head><body>
+<script>
+const MAX=3;
+const IMG=[['#E9B8C4','#F3D9C9','#9DB38A'],['#F0D9A0','#F5EFE0','#8FA878'],['#C9B8E0','#F3E3EA','#9DB38A']];
+function bg(i){const [a,b,c]=IMG[i%3];
+ const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100' preserveAspectRatio='xMidYMid slice'><rect width='160' height='100' fill='${b}'/><path d='M0 100 L40 60 L80 100Z M60 100 L110 55 L160 100Z' fill='${c}'/><circle cx='50' cy='42' r='20' fill='${a}'/><circle cx='95' cy='36' r='16' fill='${a}' opacity='.8'/><circle cx='118' cy='56' r='12' fill='${a}' opacity='.9'/></svg>`;
+ return `background-image:url(data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g,'%27')})`}
+const PRESET={
+ sin:{photos:[],status:'idle',removed:null},
+ cargando:{photos:[0],status:'loading',removed:null},
+ con:{photos:[0,1],status:'idle',removed:null},
+ error:{photos:[0],status:'error',removed:null},
+ quitada:{photos:[0],status:'idle',removed:{id:1,at:1}}
+};
+const NAMES={sin:'Sin foto',cargando:'Cargando',con:'Con foto',error:'Error',quitada:'Quitar + deshacer'};
+let nextId=10;
+const V={};
+for(const k of 'ABC'){V[k]={screen:'quote',view:'main',sel:0,sheet:false,...structuredClone(PRESET.con),preset:'con'}}
+function dataQuote(){return `<h1>Ajustar la cotización</h1>
+<dl class="dl"><div><dt>Clienta</dt><dd>Clienta Ejemplo</dd></div><div><dt>Ramo</dt><dd>Primavera mediano</dd></div><div><dt>Para</dt><dd>Lucía Ejemplo</dd></div><div><dt>Precio final</dt><dd class="big">$850.00</dd></div></dl>`}
+function dataOrder(){return `<h1>Pedido D1-0007</h1>
+<dl class="dl"><div><dt>Entrega</dt><dd>20 de diciembre · Mañana</dd></div><div><dt>Recoge</dt><dd>Clienta Ejemplo</dd></div><div><dt>Anticipo</dt><dd>$425.00 pagado</dd></div><div><dt>Total</dt><dd class="big">$850.00</dd></div></dl>`}
+function origin(s){return s.screen==='order'?'Vienen de la cotización C-0012':'Pasan al pedido'}
+
+function undoRowA(){return `<div class="row" role="status"><p class="grow small">Foto quitada</p><button class="act" data-act="undo">Deshacer</button></div>`}
+function blockA(s){
+ const rows=s.photos.map((id,i)=>{
+  const rem=s.removed&&s.removed.at===i?undoRowA():'';
+  return `${rem}<div class="row"><button class="thumb" style="${bg(id)}" data-act="view:${id}" aria-label="Ver foto ${i+1}"></button><p class="grow">Foto ${i+1}</p><button class="act danger" data-act="remove:${id}" aria-label="Quitar foto ${i+1}">Quitar</button></div>`}).join('')
+  +(s.removed&&s.removed.at>=s.photos.length?undoRowA():'');
+ let st='';
+ if(s.status==='loading')st=`<div class="row" role="status"><span class="thumb ph" style="display:flex;align-items:center;justify-content:center"><span class="spin"></span></span><p class="grow">Guardando foto…</p><button class="act" data-act="cancel">Cancelar</button></div>`;
+ if(s.status==='error')st=`<div class="row" role="alert"><span class="thumb ph" aria-hidden="true"></span><p class="grow err">No se pudo guardar la foto</p><button class="act" data-act="retry">Reintentar</button></div>`;
+ const full=s.photos.length+(s.status!=='idle'?1:0)>=MAX;
+ const add=full?`<p class="small" style="min-height:48px;display:flex;align-items:center">Límite de ${MAX} fotos</p>`:`<button class="plus" data-act="add"><i aria-hidden="true">+</i>Agregar foto</button>`;
+ return `<section class="sec" aria-label="Fotos de referencia"><div class="hd"><h2>Fotos de referencia</h2><span class="small">${s.photos.length} de ${MAX}</span></div>${rows}${st}${add}<p class="small">${origin(s)} · No salen en lo que compartes</p></section>`}
+
+function blockB(s){
+ const n=s.photos.length;
+ if(!n&&s.status==='idle'&&!s.removed)return `<section class="sec" aria-label="Fotos de referencia"><button class="plus" data-act="add"><i aria-hidden="true">+</i>Agregar foto de referencia</button></section>`;
+ const si=Math.min(s.sel,Math.max(n-1,0)),cur=s.photos[si];
+ let hero;
+ if(s.status==='loading')hero=`<div class="hero ph" role="status"><span class="spin"></span><span>Guardando foto…</span><button class="act" data-act="cancel">Cancelar</button></div>`;
+ else if(s.status==='error')hero=`<div class="hero ph" role="alert"><span class="err">No se pudo guardar la foto</span><button class="act" data-act="retry">Reintentar</button></div>`;
+ else if(n)hero=`<button class="hero" style="${bg(cur)}" data-act="view:${cur}" aria-label="Ver foto ${si+1} de ${n}"></button>`;
+ else hero=`<div class="hero ph" role="status"><p>Foto quitada</p><button class="act" data-act="undo">Deshacer</button></div>`;
+ const strip=s.photos.map((id,i)=>`<button class="thumb" style="${bg(id)}" data-act="sel:${i}" ${i===si?'aria-current="true"':''} aria-label="Foto ${i+1}"></button>`).join('')
+  +(n+(s.status!=='idle'?1:0)<MAX?`<button class="add" data-act="add" aria-label="Agregar foto">+</button>`:'');
+ const fl='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap';
+ const bottom=n&&s.status==='idle'?`<div style="${fl}"><span class="small">Foto ${si+1} de ${n}</span><button class="act danger" data-act="remove:${cur}">Quitar esta foto</button></div>`
+  :(s.removed&&n?`<div role="status" style="${fl}"><span class="small">Foto quitada</span><button class="act" data-act="undo">Deshacer</button></div>`:'');
+ return `<section class="sec edge" aria-label="Fotos de referencia">${hero}<div style="padding:0 20px"><div class="strip">${strip}</div>${bottom}<p class="small">${origin(s)} · No salen en lo que compartes</p></div></section>`}
+
+function blockC(s){
+ const n=s.photos.length;
+ const right=n?`${n} de ${MAX}`:'Ninguna';
+ const first=n?`<span class="thumb" style="${bg(s.photos[0])};width:48px;height:48px"></span>`:'';
+ const stat=s.status==='loading'?`<span class="small" role="status">Guardando…</span>`:s.status==='error'?`<span class="small err" role="alert">No se guardó una foto</span>`:`<span class="small">${right}</span>`;
+ return `<section class="sec" aria-label="Fotos de referencia"><button class="rowbtn" data-act="sheet"><span class="grow" style="flex:1;min-width:0"><h2>Fotos de referencia</h2>${stat}</span>${first}<span class="small" aria-hidden="true">›</span></button><p class="small">${origin(s)} · No salen en lo que compartes</p></section>`}
+function sheetC(s){
+ const slots=s.photos.map((id,i)=>`<div class="slot"><button class="thumb" style="${bg(id)}" data-act="view:${id}" aria-label="Ver foto ${i+1}"></button><button class="act danger" data-act="remove:${id}" aria-label="Quitar foto ${i+1}">Quitar</button></div>`).join('');
+ let extra='';
+ if(s.status==='loading')extra=`<div class="slot" role="status"><span class="thumb ph" style="display:flex;align-items:center;justify-content:center"><span class="spin"></span></span><button class="act" data-act="cancel">Cancelar</button></div>`;
+ if(s.status==='error')extra=`<div class="slot" role="alert"><span class="thumb ph"></span><button class="act" data-act="retry">Reintentar</button></div>`;
+ const full=s.photos.length+(extra?1:0)>=MAX;
+ const add=full?'':`<div class="slot"><button class="addslot" data-act="add"><i aria-hidden="true">+</i>Agregar</button></div>`;
+ const msg=s.status==='error'?`<p class="small err" role="alert">No se pudo guardar la foto</p>`:s.removed?`<div class="row" role="status"><p class="grow small">Foto quitada</p><button class="act" data-act="undo">Deshacer</button></div>`:'';
+ return `<div class="sheetbg"><div class="sheet" role="dialog" aria-label="Fotos de referencia"><div class="hd"><h2>Fotos de referencia</h2><span class="small">${s.photos.length} de ${MAX}</span></div><div class="grid">${slots}${extra}${add}</div>${msg}<button class="btn" data-act="close">Listo</button></div></div>`}
+
+function render(k){
+ const s=V[k],f=document.getElementById('f'+k);
+ if(s.view==='viewer'){
+  const i=s.photos.indexOf(s.vid);
+  f.innerHTML=`<button class="bar" data-act="back" aria-label="Volver">‹ Atrás</button><main class="scr viewer"><div class="big" style="${bg(s.vid)}" role="img" aria-label="Foto de referencia ${i+1} de ${s.photos.length}"></div><p class="small" style="margin-top:8px">Foto ${i+1} de ${s.photos.length}</p>${k==='B'?`<button class="act danger" data-act="remove:${s.vid}">Quitar esta foto</button>`:''}</main>`;return}
+ const quote=s.screen==='quote';
+ const blk={A:blockA,B:blockB,C:blockC}[k](s);
+ const back=quote?'‹ Cotizar':'‹ Pedidos';
+ const data=quote?dataQuote():dataOrder();
+ const body=k==='B'?`${blk}${data}`:`${data}${blk}`;
+ const cta=quote?`<button class="btn" data-act="noop">Enviar</button>`:'';
+ f.innerHTML=`<button class="bar" data-act="noop">${back}</button><main class="scr">${body}${cta}</main>${k==='C'&&s.sheet?sheetC(s):''}`;
+}
+function act(k,a){
+ const s=V[k];const [name,arg]=a.split(':');
+ if(name==='add'){clearTimeout(s.t);s.status='loading';s.removed=null;render(k);s.t=setTimeout(()=>{s.photos.push(nextId++%3);s.status='idle';s.sel=s.photos.length-1;render(k)},900);return}
+ else if(name==='cancel'){clearTimeout(s.t);s.status='idle'}
+ else if(name==='retry'){act(k,'add');return}
+ else if(name==='remove'){const id=+arg,i=s.photos.indexOf(id);s.removed={id,at:i};s.photos.splice(i,1);s.sel=Math.max(0,Math.min(s.sel,s.photos.length-1));s.view='main';
+  clearTimeout(s.u);s.u=setTimeout(()=>{s.removed=null;render(k)},8000)}
+ else if(name==='undo'){if(s.removed){s.photos.splice(s.removed.at,0,s.removed.id);s.removed=null;clearTimeout(s.u)}}
+ else if(name==='view'){s.view='viewer';s.vid=+arg}
+ else if(name==='back'){s.view='main'}
+ else if(name==='sel'){s.sel=+arg}
+ else if(name==='sheet'){s.sheet=true}
+ else if(name==='close'){s.sheet=false}
+ render(k)}
+function preset(k,p){const s=V[k];clearTimeout(s.t);clearTimeout(s.u);Object.assign(s,structuredClone(PRESET[p]),{view:'main',sel:0,preset:p});ctl(k);render(k)}
+function setScreen(k,sc){V[k].screen=sc;V[k].view='main';ctl(k);render(k)}
+function ctl(k){const s=V[k];document.getElementById('c'+k).innerHTML=
+ Object.keys(PRESET).map(p=>`<button aria-pressed="${s.preset===p}" onclick="preset('${k}','${p}')">${NAMES[p]}</button>`).join('')
+ +`<button aria-pressed="${s.screen==='quote'}" onclick="setScreen('${k}','quote')">Cotización</button><button aria-pressed="${s.screen==='order'}" onclick="setScreen('${k}','order')">Pedido</button>`}
+const T={A:'A · Filas en el lugar: cada foto es una fila con «Quitar» y «+ Agregar foto» al final',B:'B · Foto arriba como en el ramo, cinta de miniaturas y «Quitar esta foto»',C:'C · Una fila resumen que abre una hoja corta con las fotos'};
+for(const k of 'ABC'){document.body.insertAdjacentHTML('beforeend',`<div><p class="lbl">${T[k]}</p><div class="ctl" id="c${k}"></div><div class="frame" id="f${k}"></div></div>`);
+ document.getElementById('f'+k).addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&b.dataset.act!=='noop')act(k,b.dataset.act)});ctl(k);render(k)}
+/* ===== A2 (ronda 2): cuadrícula de 2 columnas, nota por foto, visor con zoom y deslizar ===== */
+const NOTE_LBL='Nota (opcional)';
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function Ph(c,n){return {id:nextId++,c,note:n||''}}
+const PRESET2={
+ sin:()=>({photos:[],status:'idle',removed:null}),
+ cargando:()=>({photos:[Ph(0,'así, pero en rojo')],status:'loading',removed:null}),
+ con:()=>({photos:[Ph(0,'así, pero en rojo'),Ph(1,'')],status:'idle',removed:null}),
+ lleno:()=>({photos:[Ph(0,'así, pero en rojo'),Ph(1,''),Ph(2,'sin el listón')],status:'idle',removed:null}),
+ error:()=>({photos:[Ph(0,'así, pero en rojo')],status:'error',removed:null}),
+ quitada:()=>({photos:[Ph(0,'así, pero en rojo')],status:'idle',removed:{p:Ph(1,''),at:1}})
+};
+const NAMES2={sin:'Sin foto',cargando:'Cargando',con:'Con fotos',lleno:'Lleno (3 de 3)',error:'Error',quitada:'Quitar + deshacer'};
+const S2={screen:'quote',view:'main',vi:0,zoom:false,preset:'con',...PRESET2.con()};
+function cell2(p,i,edit,first){
+ const lbl=`Foto ${i+1}`+(p.note?`: ${p.note}`:'');
+ return `<div class="cell${first?' first':''}"><button class="ph2" style="${bg(p.c)}" data-act="view:${i}" aria-label="${esc(lbl)}"></button>`
+ +(edit?`<textarea rows="2" data-note="${i}" placeholder="${NOTE_LBL}" aria-label="${NOTE_LBL}, foto ${i+1}">${esc(p.note)}</textarea><button class="act neutral" data-act="remove:${i}" aria-label="Quitar foto ${i+1}">Quitar</button>`:(p.note?`<p class="small">${esc(p.note)}</p>`:''))+`</div>`}
+function stat2(s){
+ if(s.status==='loading')return `<div class="cell" role="status"><span class="ph2 ph" style="cursor:default"><span class="spin"></span></span><p class="small">Guardando foto…</p><button class="act" data-act="cancel">Cancelar</button></div>`;
+ if(s.status==='error')return `<div class="cell" role="alert"><span class="ph2 ph" style="cursor:default"></span><p class="small err">No se pudo guardar la foto</p><button class="act" data-act="retry">Reintentar</button></div>`;
+ return ''}
+function quote2(s){
+ const n=s.photos.length,busy=s.status!=='idle',full=n+(busy?1:0)>=MAX;
+ const undo=s.removed?`<div class="row" role="status"><p class="grow small">Foto quitada</p><button class="act" data-act="undo">Deshacer</button></div>`:'';
+ const add=full?`<p class="fullmsg" role="status">${MAX} de ${MAX} · Quita una para agregar</p>`:`<button class="plus" data-act="add"><i aria-hidden="true">+</i>Agregar foto</button>`;
+ return `<section class="sec" aria-label="Fotos de referencia"><div class="hd"><h2>Fotos de referencia</h2>${full?'':`<span class="small">${n} de ${MAX}</span>`}</div>${undo}<div class="grid2">${s.photos.map((p,i)=>cell2(p,i,true,false)).join('')}${stat2(s)}</div>${add}<p class="small">Pasan al pedido · No salen en lo que compartes</p></section>`}
+function order2(s){
+ const top=`<h1>Pedido D1-0007</h1><dl class="dl"><div><dt>Ramo</dt><dd>Primavera mediano</dd></div><div><dt>Entrega</dt><dd>20 de diciembre · Mañana</dd></div></dl>`;
+ const bot=`<dl class="dl"><div><dt>Recoge</dt><dd>Clienta Ejemplo</dd></div><div><dt>Anticipo</dt><dd>$425.00 pagado</dd></div><div><dt>Total</dt><dd class="big">$850.00</dd></div></dl>`;
+ const blk=s.photos.length?`<section class="sec" aria-label="Fotos de referencia"><div class="hd"><h2>Fotos de referencia</h2></div><div class="grid2">${s.photos.map((p,i)=>cell2(p,i,false,i===0)).join('')}</div><p class="small">Vienen de la cotización C-0012 · No salen en lo que compartes</p></section>`:'';
+ return top+blk+bot}
+function render2(){
+ const s=S2,f=document.getElementById('fA2'),old=f.querySelector('.scr'),st=old?old.scrollTop:0;
+ if(s.view==='viewer'){
+  const n=s.photos.length,i=s.vi,p=s.photos[i];
+  f.innerHTML=`<button class="bar" data-act="back">‹ Atrás</button><main class="scr viewer"><div class="vp"><div class="vimg${s.zoom?' zoomed':''}" style="${bg(p.c)}" role="img" aria-label="Foto ${i+1} de ${n}${p.note?'. '+esc(p.note):''}"></div></div><p class="small" style="margin-top:8px">Foto ${i+1} de ${n}</p>${p.note?`<p>${esc(p.note)}</p>`:''}<div class="vctl"><button class="act" data-act="prev"${i===0?' disabled':''}>‹ Anterior</button><button class="act" data-act="zoom">${s.zoom?'Alejar':'Acercar'}</button><button class="act" data-act="next"${i===n-1?' disabled':''}>Siguiente ›</button></div></main>`;return}
+ const quote=s.screen==='quote';
+ f.innerHTML=`<button class="bar" data-act="noop">${quote?'‹ Cotizar':'‹ Pedidos'}</button><main class="scr">${quote?dataQuote()+quote2(s):order2(s)}${quote?`<button class="btn" data-act="noop">Enviar</button>`:''}</main>`;
+ const m=f.querySelector('.scr');if(m)m.scrollTop=st}
+function act2(a){
+ const s=S2,[name,arg]=a.split(':');
+ if(name==='add'){clearTimeout(s.t);s.status='loading';s.removed=null;render2();s.t=setTimeout(()=>{s.photos.push(Ph(nextId%3,''));s.status='idle';render2()},900);return}
+ else if(name==='cancel'){clearTimeout(s.t);s.status='idle'}
+ else if(name==='retry'){act2('add');return}
+ else if(name==='remove'){const i=+arg,p=s.photos.splice(i,1)[0];s.removed={p,at:i}}
+ else if(name==='undo'){if(s.removed){s.photos.splice(s.removed.at,0,s.removed.p);s.removed=null}}
+ else if(name==='view'){s.view='viewer';s.vi=+arg;s.zoom=false}
+ else if(name==='back'){s.view='main'}
+ else if(name==='prev'){s.vi=Math.max(0,s.vi-1);s.zoom=false}
+ else if(name==='next'){s.vi=Math.min(s.photos.length-1,s.vi+1);s.zoom=false}
+ else if(name==='zoom'){s.zoom=!s.zoom}
+ render2()}
+function preset2(p){clearTimeout(S2.t);Object.assign(S2,PRESET2[p](),{view:'main',vi:0,zoom:false,preset:p});ctl2();render2()}
+function screen2(sc){S2.screen=sc;S2.view='main';S2.removed=null;ctl2();render2()}
+function ctl2(){document.getElementById('cA2').innerHTML=Object.keys(PRESET2).map(p=>`<button aria-pressed="${S2.preset===p}" onclick="preset2('${p}')">${NAMES2[p]}</button>`).join('')
+ +`<button aria-pressed="${S2.screen==='quote'}" onclick="screen2('quote')">Cotización</button><button aria-pressed="${S2.screen==='order'}" onclick="screen2('order')">Pedido</button>`}
+document.body.insertAdjacentHTML('beforeend',`<div><p class="lbl">A2 · Ronda 2: cuadrícula de 2 columnas con nota por foto, visor con zoom y deslizar; en el pedido, las fotos van junto a Ramo y Entrega</p><div class="ctl" id="cA2"></div><div class="frame" id="fA2"></div></div>`);
+{const fr=document.getElementById('fA2');let sx=null;
+ fr.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&b.dataset.act!=='noop'&&!b.disabled)act2(b.dataset.act)});
+ fr.addEventListener('input',e=>{const t=e.target;if(t.dataset.note!==undefined){const i=+t.dataset.note;S2.photos[i].note=t.value;const pb=t.closest('.cell').querySelector('.ph2');pb.setAttribute('aria-label',`Foto ${i+1}`+(t.value?`: ${t.value}`:''))}});
+ fr.addEventListener('pointerdown',e=>{sx=e.target.closest('.vp')?e.clientX:null});
+ fr.addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(S2.zoom||Math.abs(dx)<50)return;act2(dx<0?'next':'prev')});
+ fr.addEventListener('dblclick',e=>{if(e.target.closest('.vp'))act2('zoom')});
+ ctl2();render2()}
+if(location.hash==='#z2')document.documentElement.classList.add('z2');
+</script></body></html>

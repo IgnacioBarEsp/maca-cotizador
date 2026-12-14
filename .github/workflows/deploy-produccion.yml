@@ -1,0 +1,303 @@
+name: Desplegar producción
+
+# Producción de MACA (#65). Solo se inicia a mano, solo desde main, después de que las pruebas de producto
+# pasan en ese mismo commit, y en el entorno «produccion». A diferencia de QA, la configuración faltante es un
+# ERROR, nunca un SKIP: un despliegue verde sin BACKUP_PUBLIC_JWK deja a producción sin respaldos.
+#
+# Secretos del entorno «produccion» (solo nombres; los valores viven en GitHub y en el gestor de MACA):
+#   PROD_CLOUDFLARE_API_TOKEN, PROD_CLOUDFLARE_ACCOUNT_ID, PROD_WORKER_NAME, PROD_D1_DATABASE_NAME,
+#   PROD_D1_DATABASE_ID, PROD_KV_NAMESPACE_ID, PROD_FIREBASE_PROJECT_ID, PROD_BACKUP_PUBLIC_JWK,
+#   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL
+# La llave pública de respaldo también es secreto: las variables se imprimen en el registro, y una llave
+# privada pegada por error se vería antes de que el validador la rechace. Antes de subirla:
+#   node scripts/produccion.mjs verificar-llave --archivo <llave-publica.jwk>
+# Los nombres llevan PROD_ a propósito: si faltara uno en el entorno, GitHub no cae en el valor de QA del repositorio.
+# Variable de repositorio PRODUCCION_ACTIVA = true: enciende «Vigilar respaldo de producción».
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escribe produccion para confirmar'
+        required: true
+        type: string
+      primer_despliegue:
+        description: 'Primer despliegue: el Worker todavía no existe y no hay versión a la cual regresar'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maca-produccion-deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Pruebas de producto del commit a desplegar
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/product.yml
+
+  qa-huellas:
+    name: Huellas de QA para no publicar producción encima
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Lee los valores de QA solo para sacar su SHA-256; producción nunca ve los valores. Si falta uno, es ERROR:
+    # sin esa referencia no se puede saber si producción apunta a QA. IDs y nombres se comparan sin mayúsculas.
+    # Mismo lugar del que los toma deploy-qa.yml: el entorno «qa» (incluida la llave web con la que exporta la web).
+    environment: qa
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      account: ${{ steps.hash.outputs.cloudflare_account_id }}
+      worker: ${{ steps.hash.outputs.worker_name }}
+      d1_name: ${{ steps.hash.outputs.d1_database_name }}
+      d1_id: ${{ steps.hash.outputs.d1_database_id }}
+      kv: ${{ steps.hash.outputs.kv_namespace_id }}
+      firebase_project_id: ${{ steps.hash.outputs.firebase_project_id }}
+      url: ${{ steps.hash.outputs.expo_public_api_url }}
+      firebase_key: ${{ steps.hash.outputs.expo_public_firebase_api_key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - id: hash
+        working-directory: product/server
+        env:
+          QA_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QA_WORKER_NAME: ${{ secrets.QA_WORKER_NAME }}
+          QA_D1_DATABASE_NAME: ${{ secrets.QA_D1_DATABASE_NAME }}
+          QA_D1_DATABASE_ID: ${{ secrets.QA_D1_DATABASE_ID }}
+          QA_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
+          QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
+          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Imprime solo «nombre=sha256»; si falta un valor de QA, falla y nombra la variable.
+          node scripts/produccion.mjs huellas-qa --tipo despliegue >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Publicar Worker y web de producción
+    needs: [ci, qa-huellas]
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: produccion
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - name: Avisar si la vigilancia del respaldo está apagada
+        if: vars.PRODUCCION_ACTIVA != 'true'
+        run: |
+          echo "::warning::La variable de repositorio PRODUCCION_ACTIVA no es true: nadie revisará cada día el respaldo de producción. Créala al terminar el primer despliegue (guía 07)."
+          echo "AVISO: PRODUCCION_ACTIVA no es true; la vigilancia diaria del respaldo está apagada." >> "$GITHUB_STEP_SUMMARY"
+      - name: Comprobar credenciales (error si faltan)
+        env:
+          PROD_CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN }}
+          PROD_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
+        run: |
+          missing=()
+          for name in PROD_CLOUDFLARE_API_TOKEN PROD_EXPO_PUBLIC_FIREBASE_API_KEY; do
+            if [[ -z "${!name//[[:space:]]/}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Falta configuración de producción: ${missing[*]}. No se desplegó nada."
+            echo "FAIL producción. Falta: ${missing[*]}. No se desplegó nada." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: |
+            product/app/package-lock.json
+            product/server/package-lock.json
+      - name: Instalar dependencias fijadas
+        run: |
+          set -euo pipefail
+          npm --prefix product/app ci
+          npm --prefix product/server ci
+      - name: Validar configuración y llave pública de respaldo (error si falta, trae otros campos o repite QA)
+        working-directory: product/server
+        env:
+          PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+          PROD_WORKER_NAME: ${{ secrets.PROD_WORKER_NAME }}
+          PROD_D1_DATABASE_NAME: ${{ secrets.PROD_D1_DATABASE_NAME }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
+          PROD_KV_NAMESPACE_ID: ${{ secrets.PROD_KV_NAMESPACE_ID }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
+          QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
+          QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
+          QA_SHA256_D1_DATABASE_ID: ${{ needs.qa-huellas.outputs.d1_id }}
+          QA_SHA256_KV_NAMESPACE_ID: ${{ needs.qa-huellas.outputs.kv }}
+          QA_SHA256_FIREBASE_PROJECT_ID: ${{ needs.qa-huellas.outputs.firebase_project_id }}
+          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.url }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Solo comprueba; el archivo se vuelve a armar en el paso de publicación y se borra al terminar.
+          trap 'rm -f -- "$RUNNER_TEMP/validacion.jsonc"' EXIT
+          node scripts/produccion.mjs configurar --salida "$RUNNER_TEMP/validacion.jsonc" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Comprobar la llave web de Firebase (distinta de QA y del proyecto del Worker)
+        working-directory: product/server
+        env:
+          PROD_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ needs.qa-huellas.outputs.firebase_key }}
+        run: |
+          set -euo pipefail
+          # Pregunta a Firebase de qué proyecto es la llave; imprime solo PASS o FAIL con mensajes fijos.
+          node scripts/produccion.mjs revisar-firebase | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Exportar web para producción
+        working-directory: product/app
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+        run: npm run export:web
+      - name: Revisar la exportación web antes de tocar D1
+        id: exportacion
+        working-directory: product/server
+        run: |
+          set -euo pipefail
+          # Raíz de la app, paquete de JavaScript enlazado y su archivo. Si falla, no se migra nada.
+          node scripts/produccion.mjs revisar-exportacion --dist ../app/dist >> "$GITHUB_OUTPUT"
+      - name: Configurar, migrar y publicar
+        working-directory: product/server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+          PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+          PROD_WORKER_NAME: ${{ secrets.PROD_WORKER_NAME }}
+          PROD_D1_DATABASE_NAME: ${{ secrets.PROD_D1_DATABASE_NAME }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
+          PROD_KV_NAMESPACE_ID: ${{ secrets.PROD_KV_NAMESPACE_ID }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
+          QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
+          QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
+          QA_SHA256_D1_DATABASE_ID: ${{ needs.qa-huellas.outputs.d1_id }}
+          QA_SHA256_KV_NAMESPACE_ID: ${{ needs.qa-huellas.outputs.kv }}
+          QA_SHA256_FIREBASE_PROJECT_ID: ${{ needs.qa-huellas.outputs.firebase_project_id }}
+          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.url }}
+          FIRST_DEPLOY: ${{ inputs.primer_despliegue }}
+          BUNDLE: ${{ steps.exportacion.outputs.paquete }}
+        run: |
+          set -uo pipefail
+          umask 077
+          temporary=$(mktemp -d)
+          config=wrangler.deploy.jsonc
+          trap 'rm -f -- "$config"; rm -rf -- "$temporary"' EXIT
+          node scripts/produccion.mjs configurar --salida "$config" >/dev/null || exit 1
+          bundle=$BUNDLE
+          if [[ -z "$bundle" ]]; then
+            echo "::error::Falta la ruta del paquete de JavaScript de la exportación. No se migró nada."
+            exit 1
+          fi
+          produccion() { node scripts/produccion.mjs "$@" --config "$config"; }
+          wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
+
+          # Sin subdominio workers.dev, el Worker no se puede publicar: se comprueba antes de tocar D1.
+          if ! node scripts/produccion.mjs revisar-subdominio | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::La cuenta de producción no tiene el subdominio workers.dev del origen. No se migró nada."
+            exit 1
+          fi
+
+          if ! wrangler deploy --dry-run >"$temporary/dry-run" 2>&1; then
+            echo "::error::Wrangler no pudo empaquetar el Worker y la web."
+            exit 1
+          fi
+          # Solo el error exacto de Worker inexistente cuenta como «nuevo»; cualquier otro error se detiene aquí.
+          if ! decision=$(produccion version-anterior); then
+            echo "::error::$decision"
+            exit 1
+          fi
+          previous=''
+          if [[ "$decision" == anterior=* ]]; then previous=${decision#anterior=}; fi
+          if [[ "$FIRST_DEPLOY" == 'true' && -n "$previous" ]]; then
+            echo "::error::Se marcó primer despliegue, pero el Worker ya tiene una versión activa. Vuelve a correr sin esa casilla. No se migró nada."
+            exit 1
+          fi
+          if [[ "$FIRST_DEPLOY" != 'true' && -z "$previous" ]]; then
+            echo "::error::Cloudflare dice que el Worker no existe. Si es el primer despliegue, marca esa casilla. No se migró nada."
+            exit 1
+          fi
+          if [[ -z "$previous" ]]; then
+            echo "::warning::Primer despliegue: no hay versión anterior; si falla, no hay rollback automático."
+          fi
+
+          # Antes de tocar D1: con migraciones pendientes, el último respaldo tiene que estar en ok y ser reciente.
+          # En el primer despliegue solo pasa si la base no tiene ninguna migración aplicada y su esquema real está vacío.
+          first=()
+          if [[ -z "$previous" ]]; then first=(--primer-despliegue si); fi
+          if ! produccion respaldo-antes-de-migrar "${first[@]}" | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::No se migró nada: la comprobación del respaldo antes de migrar falló (el motivo está en la línea FAIL de arriba). Guía 07, sección 3, paso 3."
+            exit 1
+          fi
+          if ! produccion revisar-migraciones | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::La revisión de migraciones pendientes no pasó. No se aplicó ninguna migración."
+            exit 1
+          fi
+          if ! wrangler d1 migrations apply DB --remote >"$temporary/migrate" 2>&1; then
+            echo "::error::Fallaron las migraciones D1 de producción. El Worker no se publicó."
+            exit 1
+          fi
+
+          origin=${PROD_EXPO_PUBLIC_API_URL%/}
+          probe() {
+            local path=$1 output=$2
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$origin$path") == 200 ]]
+          }
+          verified=false
+          if wrangler deploy >"$temporary/deploy" 2>&1 \
+            && produccion confirmar-version --registro "$temporary/deploy" | tee -a "$GITHUB_STEP_SUMMARY"; then
+            for attempt in 1 2 3 4 5; do
+              # La página tiene que servir el paquete de esta exportación, no el de la versión anterior.
+              if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
+                && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && grep -qF "$bundle" "$temporary/page"; then
+                verified=true
+                break
+              fi
+              if [[ "$attempt" != 5 ]]; then sleep 4; fi
+            done
+          fi
+          if [[ "$verified" == true ]]; then
+            echo "PASS producción. Versión nueva activa al 100 %, /health y página con el paquete nuevo." >> "$GITHUB_STEP_SUMMARY"
+            # El estado refleja la última corrida del cron (09:00 UTC); tras un primer despliegue no existe todavía.
+            if ! produccion estado-respaldo >>"$GITHUB_STEP_SUMMARY"; then
+              echo "::warning::El respaldo de producción necesita atención; revisa el resumen. «Vigilar respaldo de producción» lo revisa cada día."
+            fi
+            exit 0
+          fi
+          echo "::error::Falló la publicación o la verificación de producción."
+          if [[ -z "$previous" ]]; then
+            echo "FAIL producción. Primer despliegue sin versión anterior: no hay rollback; revisa el Worker en Cloudflare." >> "$GITHUB_STEP_SUMMARY"
+          elif wrangler rollback "$previous" --yes --message "Restauración automática de producción" >"$temporary/rollback" 2>&1; then
+            echo "FAIL producción. Wrangler restauró la versión anterior. Las migraciones D1 no se revierten." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Falló el rollback de producción. Revisa el despliegue en Cloudflare."
+            echo "FAIL producción. Rollback no confirmado." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 1

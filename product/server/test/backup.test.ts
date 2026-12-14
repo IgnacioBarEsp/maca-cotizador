@@ -200,6 +200,30 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     expect(manifest.tables.find(({ name }) => name === 'records')?.rows).toBeGreaterThan(0);
   });
 
+  it('una migración aplicada a mitad de la copia la deja sin manifiesto y nunca en ok (CX-65R4)', async () => {
+    await (await newClient()).engine.create('material', `mat-${crypto.randomUUID()}`, materialFields());
+    const before = await env.KV.get(STATUS_KEY);
+    const fake = '9999_migracion_ficticia.sql';
+    // Como si un despliegue migrara D1 mientras el cron copia: entre la primera página de records y el final.
+    const migrating = {
+      do: async (name: string, callback: () => Promise<unknown>) => {
+        const result = await callback();
+        if (name === 'records-0') await env.DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(fake).run();
+        return result;
+      },
+    } as unknown as WorkflowStep;
+    try {
+      await expect(runBackup(env, migrating, '2026-12-09')).rejects.toThrow(/esquema_cambio_durante_la_copia/);
+      expect(await env.KV.get(manifestKey('2026-12-09'))).toBeNull();
+      expect(await env.KV.get(STATUS_KEY)).toBe(before);
+      // Sin migración de por medio, la misma copia sí termina.
+      expect(await runBackup(env, step, '2026-12-08')).toBe('ok');
+      expect(await env.KV.get(manifestKey('2026-12-08'))).not.toBeNull();
+    } finally {
+      await env.DB.prepare('DELETE FROM d1_migrations WHERE name = ?').bind(fake).run();
+    }
+  });
+
   it('sin llave pública no escribe trozos y deja el estado sin_llave', async () => {
     for (const key of [undefined, env.TEST_BACKUP_PRIVATE_JWK, '{"kty":"RSA","n":"corta","e":"AQAB"}']) {
       expect(await runBackup({ ...env, BACKUP_PUBLIC_JWK: key }, step, '2026-12-10')).toBe('sin_llave');

@@ -1,0 +1,517 @@
+name: Publicar APK de PRODUCCIÓN (MACA)
+
+# APK de producción (#65). Separado a propósito de «Publicar APK de vista previa» (release-apk.yml), que sigue
+# igual: aquel compila con los valores del repositorio (QA) y firma con el entorno «qa»; este compila con
+# PROD_EXPO_PUBLIC_* y firma con PROD_ANDROID_*, ambos del entorno «produccion». Si falta un valor, es ERROR,
+# nunca SKIP. Solo se inicia a mano, desde main, con una etiqueta vX.Y.Z que apunte al mismo commit de main
+# que acaba de pasar las pruebas de producto.
+#
+# Secretos del entorno «produccion» (solo nombres):
+#   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL,
+#   PROD_ANDROID_KEYSTORE_BASE64, PROD_ANDROID_KEYSTORE_PASSWORD, PROD_ANDROID_KEY_ALIAS, PROD_ANDROID_KEY_PASSWORD
+# Para no compilar producción con valores de QA, cada huella sale del mismo lugar del que la toma release-apk.yml:
+# «qa-huellas-repositorio» (sin entorno, secretos del repositorio) saca el SHA-256 de la URL y de la llave web de
+# Firebase con las que compila el APK de QA, y «qa-huellas» (entorno «qa») la huella del certificado con el que lo
+# firma. Producción nunca ve los valores de QA. Si falta una referencia de QA, es ERROR. Además, la llave web de
+# producción tiene que ser del proyecto de Firebase del Worker (PROD_FIREBASE_PROJECT_ID).
+# Publica la Release «produccion-vX.Y.Z» (no es vista previa) con MACA-produccion-vX.Y.Z-arm64.apk y su SHA-256.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Etiqueta vX.Y.Z existente que coincide con app.json y apunta al último commit de main
+        required: true
+        type: string
+      confirmar:
+        description: 'Escribe produccion para confirmar'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maca-apk-produccion-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Pruebas de producto del commit a publicar
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/product.yml
+
+  qa-huellas-repositorio:
+    name: Huellas de la URL y la llave de QA (secretos del repositorio, como release-apk.yml)
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Sin entorno a propósito: el job «build» de release-apk.yml compila con los secretos del repositorio.
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      expo_public_api_url: ${{ steps.huellas.outputs.expo_public_api_url }}
+      expo_public_firebase_api_key: ${{ steps.huellas.outputs.expo_public_firebase_api_key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - id: huellas
+        working-directory: product/server
+        env:
+          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Falla nombrando lo que falte; imprime solo «nombre=sha256».
+          node scripts/produccion.mjs huellas-qa --tipo apk >> "$GITHUB_OUTPUT"
+
+  qa-huellas:
+    name: Huella del certificado de firma de QA (entorno qa, como release-apk.yml)
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # El job «sign-and-release» de release-apk.yml firma con el almacén del entorno «qa».
+    environment: qa
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      firma: ${{ steps.huellas.outputs.firma }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - id: huellas
+        working-directory: product/server
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          MACA_ALMACEN_CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MACA_ALMACEN_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode >"$temp/qa.p12" || [[ ! -s "$temp/qa.p12" ]]; then
+            echo "::error::Falta el almacén de firma de QA (ANDROID_KEYSTORE_BASE64) o no es base64 válido. No se compiló nada."
+            exit 1
+          fi
+          node scripts/produccion.mjs huella-firma --archivo "$temp/qa.p12" >> "$GITHUB_OUTPUT"
+
+  configuration:
+    name: Comprobar etiqueta y configuración de producción (error si falta)
+    needs: [qa-huellas-repositorio, qa-huellas]
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: produccion
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Verificar la forma de la etiqueta
+        # D-060: el repositorio es público. Ya no se exige que sea privado; la Release sale como borrador.
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Se necesita una etiqueta existente vX.Y.Z."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verificar que la etiqueta es el commit de main que se probó
+        run: |
+          set -euo pipefail
+          if ! tagged=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}"); then
+            echo "::error::La etiqueta $TAG no existe."
+            exit 1
+          fi
+          if [[ "$tagged" != "$GITHUB_SHA" ]]; then
+            echo "::error::La etiqueta $TAG no apunta al último commit de main (el que se probó en esta corrida). Etiqueta ese commit o vuelve a correr."
+            exit 1
+          fi
+          version=$(node -p "require('./product/app/app.json').expo.version")
+          if [[ "$TAG" != "v$version" ]]; then
+            echo "::error::La etiqueta debe coincidir con expo.version en product/app/app.json."
+            exit 1
+          fi
+          # gh release create ignora --target si la etiqueta de la Release ya existe: tiene que ser este commit.
+          if release_commit=$(git rev-parse --verify --quiet "refs/tags/produccion-$TAG^{commit}"); then
+            if [[ "$release_commit" != "$GITHUB_SHA" ]]; then
+              echo "::error::La etiqueta produccion-$TAG ya existe en otro commit. Prepara una versión nueva; no se compiló nada."
+              exit 1
+            fi
+          fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Comprobar valores de producción (error si faltan o son los de QA)
+        env:
+          PROD_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          PROD_ANDROID_KEYSTORE_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
+          PROD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
+          PROD_ANDROID_KEY_ALIAS: ${{ secrets.PROD_ANDROID_KEY_ALIAS }}
+          PROD_ANDROID_KEY_PASSWORD: ${{ secrets.PROD_ANDROID_KEY_PASSWORD }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          # Solo huellas de QA, de los jobs «qa-huellas-repositorio» y «qa-huellas»; producción nunca ve los valores.
+          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas-repositorio.outputs.expo_public_api_url }}
+          QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ needs.qa-huellas-repositorio.outputs.expo_public_firebase_api_key }}
+          QA_FIRMA_SHA256: ${{ needs.qa-huellas.outputs.firma }}
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          missing=()
+          for name in PROD_EXPO_PUBLIC_FIREBASE_API_KEY PROD_EXPO_PUBLIC_API_URL PROD_ANDROID_KEYSTORE_BASE64 \
+            PROD_ANDROID_KEYSTORE_PASSWORD PROD_ANDROID_KEY_ALIAS PROD_ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name//[[:space:]]/}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Falta configuración de producción: ${missing[*]}. No se compiló nada."
+            echo "FAIL APK de producción. Falta: ${missing[*]}." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if ! printf '%s' "$PROD_ANDROID_KEYSTORE_BASE64" | base64 --decode >"$temp/produccion.p12"; then
+            echo "::error::El almacén de firma de producción no es base64 válido. No se compiló nada."
+            exit 1
+          fi
+          # Compara el certificado, no el texto del almacén: el mismo certificado puede venir en otro archivo.
+          if ! firma=$(MACA_ALMACEN_CLAVE="$PROD_ANDROID_KEYSTORE_PASSWORD" MACA_ALMACEN_ALIAS="$PROD_ANDROID_KEY_ALIAS" \
+            node product/server/scripts/produccion.mjs huella-firma --archivo "$temp/produccion.p12"); then
+            echo "::error::No se pudo leer el certificado del almacén de producción (alias o contraseña). No se compiló nada."
+            exit 1
+          fi
+          PROD_FIRMA_SHA256=${firma#firma=} node product/server/scripts/produccion.mjs revisar-apk | tee -a "$GITHUB_STEP_SUMMARY"
+          # La llave web tiene que ser del proyecto de Firebase del Worker de producción.
+          node product/server/scripts/produccion.mjs revisar-firebase | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Exportar el certificado de firma (público)
+        # D-060: el APK sin firmar viaja cifrado para este certificado (ver «Cifrar el APK sin firmar»). El certificado
+        # no es secreto, pero mientras dure la corrida lo puede bajar cualquiera: su titular debe ser neutro (guía 07, 0.6).
+        env:
+          MACA_ALMACEN_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
+          MACA_ALMACEN_CLAVE: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
+          MACA_ALMACEN_ALIAS: ${{ secrets.PROD_ANDROID_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          mkdir -p "$RUNNER_TEMP/maca-certificado"
+          if ! printf '%s' "$MACA_ALMACEN_BASE64" | base64 --decode >"$temp/firma.p12" || [[ ! -s "$temp/firma.p12" ]]; then
+            echo "::error::El almacén de firma no es base64 válido. No se compiló nada."
+            exit 1
+          fi
+          if ! keytool -exportcert -rfc -keystore "$temp/firma.p12" -storetype PKCS12 -alias "$MACA_ALMACEN_ALIAS" \
+            -storepass:env MACA_ALMACEN_CLAVE >"$RUNNER_TEMP/maca-certificado/certificado.pem" 2>"$temp/keytool.log"; then
+            echo "::error::No se pudo leer el certificado del almacén de firma (alias o contraseña). No se compiló nada."
+            exit 1
+          fi
+          openssl x509 -in "$RUNNER_TEMP/maca-certificado/certificado.pem" -noout
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maca-certificado-firma-produccion
+          path: ${{ runner.temp }}/maca-certificado/certificado.pem
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    name: Compilar APK arm64 de producción sin firmar
+    needs: [ci, configuration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: produccion
+    env:
+      TAG: ${{ inputs.tag }}
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: product/app/package-lock.json
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK de Expo y React Native
+        run: |
+          # Con pipefail, yes muere por SIGPIPE (141) cuando sdkmanager termina; se conserva el resultado de sdkmanager.
+          { yes || true; } | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Generar Android y compilar release con valores de producción
+        working-directory: product/app
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          APP_VARIANT: produccion
+        run: |
+          npm ci
+          npx --no-install expo prebuild --platform android --no-install
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const file = 'android/app/build.gradle';
+          const source = readFileSync(file, 'utf8');
+          const start = source.indexOf('buildTypes {');
+          if (start < 0) throw new Error('No se encontró buildTypes en android/app/build.gradle.');
+          let depth = 0;
+          let end = -1;
+          for (let i = source.indexOf('{', start); i < source.length; i += 1) {
+            if (source[i] === '{') depth += 1;
+            if (source[i] === '}' && --depth === 0) { end = i + 1; break; }
+          }
+          if (end < 0) throw new Error('Bloque buildTypes incompleto.');
+          const block = source.slice(start, end);
+          const releaseStart = block.indexOf('release {');
+          if (releaseStart < 0) throw new Error('No se encontró buildTypes.release.');
+          let releaseDepth = 0;
+          let releaseEnd = -1;
+          for (let i = block.indexOf('{', releaseStart); i < block.length; i += 1) {
+            if (block[i] === '{') releaseDepth += 1;
+            if (block[i] === '}' && --releaseDepth === 0) { releaseEnd = i + 1; break; }
+          }
+          if (releaseEnd < 0) throw new Error('Bloque buildTypes.release incompleto.');
+          const release = block.slice(releaseStart, releaseEnd);
+          const unsignedRelease = release.replace(/^\s*signingConfig\s+signingConfigs\.[^\r\n]+\r?\n/gm, '');
+          if (/^\s*signingConfig\s+/m.test(unsignedRelease)) throw new Error('No se pudo retirar la configuración de firma de release.');
+          writeFileSync(file, source.slice(0, start) + block.slice(0, releaseStart) + unsignedRelease + block.slice(releaseEnd) + source.slice(end));
+          NODE
+          chmod +x android/gradlew
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - name: Comprobar APK sin firmar y arquitectura
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/maca-unsigned"
+          out="$RUNNER_TEMP/maca-unsigned/MACA-produccion-unsigned.apk"
+          cp product/app/android/app/build/outputs/apk/release/app-release-unsigned.apk "$out"
+          node product/app/scripts/check-16kb-alignment.mjs "$out"
+          package=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump packagename "$out")
+          if [[ "$package" != "com.residencia.maca" ]]; then
+            echo "::error::El APK salió con el paquete $package; se esperaba com.residencia.maca."
+            exit 1
+          fi
+          unzip -Z1 "$out" >"$RUNNER_TEMP/maca-unsigned/entries"
+          grep -q '^lib/arm64-v8a/.*\.so$' "$RUNNER_TEMP/maca-unsigned/entries"
+          if grep -E '^lib/[^/]+/.*\.so$' "$RUNNER_TEMP/maca-unsigned/entries" | grep -v '^lib/arm64-v8a/' > /dev/null; then
+            echo "::error::El APK contiene una ABI distinta de arm64-v8a."
+            exit 1
+          fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: maca-certificado-firma-produccion
+          path: ${{ runner.temp }}/maca-certificado
+      - name: Cifrar el APK sin firmar para la llave de firma
+        # D-060: con el repositorio público, cualquiera con sesión en GitHub baja los artefactos de una corrida. El APK
+        # sin firmar viaja cifrado (CMS, AES-256) para el certificado de firma: solo el job de firma, que tiene la llave
+        # privada, lo abre. El APK sin cifrar no sale de este job.
+        env:
+          APK_SIN_FIRMA: MACA-produccion-unsigned.apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/maca-unsigned"
+          if ! openssl cms -encrypt -binary -aes256 -outform DER -in "$dir/$APK_SIN_FIRMA" -out "$dir/$APK_SIN_FIRMA.cms" \
+            "$RUNNER_TEMP/maca-certificado/certificado.pem"; then
+            rm -f -- "$dir/$APK_SIN_FIRMA" "$dir/$APK_SIN_FIRMA.cms"
+            echo "::error::No se pudo cifrar el APK sin firmar; no se sube nada."
+            exit 1
+          fi
+          rm -f -- "$dir/$APK_SIN_FIRMA"
+          if [[ ! -s "$dir/$APK_SIN_FIRMA.cms" ]]; then
+            echo "::error::No se pudo cifrar el APK sin firmar."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maca-apk-produccion-cifrado
+          path: ${{ runner.temp }}/maca-unsigned/MACA-produccion-unsigned.apk.cms
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-and-release:
+    name: Firmar y publicar Release de producción
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: produccion
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+      RELEASE: produccion-${{ inputs.tag }}
+    steps:
+      - name: Verificar ausencia de Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            echo "::error::La Release $RELEASE ya existe. No se sobrescribe."
+            exit 1
+          fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: maca-apk-produccion-cifrado
+          path: ${{ runner.temp }}/maca-release
+      - name: Descifrar el APK sin firmar
+        env:
+          MACA_ALMACEN_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
+          MACA_ALMACEN_CLAVE: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
+          APK_SIN_FIRMA: MACA-produccion-unsigned.apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          dir="$RUNNER_TEMP/maca-release"
+          if ! printf '%s' "$MACA_ALMACEN_BASE64" | base64 --decode >"$temp/firma.p12" || [[ ! -s "$temp/firma.p12" ]]; then
+            echo "::error::El almacén de firma no es base64 válido."
+            exit 1
+          fi
+          # Un almacén de un JDK viejo puede usar cifrados que OpenSSL 3 solo lee con -legacy.
+          llave() { openssl pkcs12 -in "$temp/firma.p12" -nocerts -nodes -passin env:MACA_ALMACEN_CLAVE "$@" 2>/dev/null; }
+          if llave >/dev/null; then legacy=(); elif llave -legacy >/dev/null; then legacy=(-legacy); else
+            echo "::error::No se pudo leer la llave del almacén de firma (contraseña distinta de la del almacén o formato)."
+            exit 1
+          fi
+          # La llave privada pasa por una tubería: no se escribe en disco.
+          if ! openssl cms -decrypt -binary -inform DER -in "$dir/$APK_SIN_FIRMA.cms" -out "$dir/$APK_SIN_FIRMA" \
+            -inkey <(llave "${legacy[@]}"); then
+            echo "::error::No se pudo descifrar el APK con la llave de firma: el certificado de cifrado no corresponde a esta llave."
+            exit 1
+          fi
+          rm -f -- "$dir/$APK_SIN_FIRMA.cms"
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar herramientas de firma Android
+        run: |
+          # Con pipefail, yes muere por SIGPIPE (141) cuando sdkmanager termina; se conserva el resultado de sdkmanager.
+          { yes || true; } | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+      - name: Alinear, firmar y verificar APK
+        env:
+          PROD_ANDROID_KEYSTORE_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
+          PROD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
+          PROD_ANDROID_KEY_ALIAS: ${{ secrets.PROD_ANDROID_KEY_ALIAS }}
+          PROD_ANDROID_KEY_PASSWORD: ${{ secrets.PROD_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          unsigned="$RUNNER_TEMP/maca-release/MACA-produccion-unsigned.apk"
+          aligned="$temp/aligned.apk"
+          out="$RUNNER_TEMP/maca-release/MACA-$RELEASE-arm64.apk"
+          if ! printf '%s' "$PROD_ANDROID_KEYSTORE_BASE64" | base64 --decode >"$temp/produccion-signing.p12"; then
+            echo "::error::El almacén de firma de producción no es base64 válido."
+            exit 1
+          fi
+          "$build_tools/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
+          "$build_tools/zipalign" -c -P 16 -v 4 "$aligned"
+          if ! "$build_tools/apksigner" sign --ks "$temp/produccion-signing.p12" --ks-key-alias "$PROD_ANDROID_KEY_ALIAS" \
+            --ks-pass env:PROD_ANDROID_KEYSTORE_PASSWORD --key-pass env:PROD_ANDROID_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$out" "$aligned" >"$temp/sign.log" 2>&1; then
+            echo "::error::Falló la firma del APK de producción. Revisa el almacén, alias y contraseñas."
+            exit 1
+          fi
+          "$build_tools/apksigner" verify "$out"
+          "$build_tools/zipalign" -c -P 16 -v 4 "$out"
+          cd "$RUNNER_TEMP/maca-release"
+          sha256sum "MACA-$RELEASE-arm64.apk" >"MACA-$RELEASE-arm64.apk.sha256"
+      - name: Publicar Release de producción
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        working-directory: ${{ runner.temp }}/maca-release
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            echo "::error::La Release $RELEASE ya existe. No se sobrescribe."
+            exit 1
+          fi
+          # gh release create ignora --target si la etiqueta ya existe: si existe, tiene que ser este commit.
+          matches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE" --jq "map(select(.ref == \"refs/tags/$RELEASE\")) | length")
+          if [[ "$matches" != 0 ]]; then
+            tagged=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE" --jq .sha)
+            if [[ "$tagged" != "$GITHUB_SHA" ]]; then
+              echo "::error::La etiqueta $RELEASE ya existe en otro commit. No se publicó nada."
+              exit 1
+            fi
+          fi
+          sha256=$(cut -d ' ' -f 1 "MACA-$RELEASE-arm64.apk.sha256")
+          {
+            echo "APK de PRODUCCIÓN arm64 firmado y verificado. Usa los servicios de producción de MACA."
+            echo
+            echo "Versión: $TAG"
+            echo "Commit: $GITHUB_SHA"
+            echo "SHA-256: $sha256"
+          } >"Notas-$RELEASE.md"
+          # D-060: en un repositorio público una Release publicada la puede bajar cualquiera. Como borrador solo la
+          # ven quienes escriben en el repositorio; la etiqueta produccion-vX.Y.Z se crea al publicarla a mano.
+          if [[ "$REPO_PRIVATE" == true ]]; then
+            visibility=(--latest=false)
+            kind="Release privada"
+          else
+            visibility=(--draft)
+            kind="Release en borrador (repositorio público; solo la ve quien escribe en el repositorio)"
+          fi
+          gh release create "$RELEASE" "MACA-$RELEASE-arm64.apk" "MACA-$RELEASE-arm64.apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MACA $TAG · Producción" \
+            --notes-file "Notas-$RELEASE.md" "${visibility[@]}"
+          echo "PASS APK de producción. $kind $RELEASE con firma, alineación de 16 KB y SHA-256 verificados." >> "$GITHUB_STEP_SUMMARY"
+
+  limpiar-artefactos:
+    # CX-65R4: un job aparte, para que el APK cifrado y el certificado se borren también si falla la compilación y la
+    # firma ni arranca. Sin entorno ni checkout: solo lista y borra artefactos de esta ejecución.
+    name: Borrar los artefactos intermedios
+    needs: [configuration, build, sign-and-release]
+    if: ${{ always() && inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Borrar los artefactos intermedios
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "maca-apk-produccion-cifrado" or .name == "maca-certificado-firma-produccion") | .id')
+          count=0
+          for id in $ids; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            count=$((count + 1))
+          done
+          echo "Artefactos intermedios (maca-apk-produccion-cifrado y maca-certificado-firma-produccion) borrados de esta ejecución: $count."
