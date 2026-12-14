@@ -58,16 +58,16 @@
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin navegador en la nube: faltan las capturas de Edge con datos ficticios (orquestador).",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · Edge 360 × 800 con datos ficticios: «Ramo $520.00», «Envío $150.00», «Total $670.00» alineados a la derecha; test-order-receipt.mjs lo exige.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin navegador en la nube: faltan 360 × 800, 320 × 560 y 200 %, y un envío con costo en test-order-receipt.mjs (orquestador).",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md · Edge 320 × 560 y texto al 200 % con todo el texto escalado: sin palabras partidas en la tarjeta, folio de una línea y el pie no tapa el saldo.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -121,9 +121,9 @@
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md",
-      "justification": "La galería P-15 A′ es la referencia; falta compararla con capturas de la tarjeta (orquestador).",
+      "justification": null,
       "profileCondition": null
     },
     {

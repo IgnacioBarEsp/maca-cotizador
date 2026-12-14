@@ -46,8 +46,20 @@ Desde un contexto limpio en la nube, sobre `fa5f53c`: 0 Blocker, 0 Major, 5 Mino
 - Minor 2, la condición de modalidad sin prueba: corregido con una prueba en `receipt.test.ts` que falla con la mutación.
 - Minor 3, «Ramo» y «Envío» más fuertes que «Total»: corregido, las etiquetas van con `Body muted` (la letra de «Total») y la misma línea base; lo fija `designContract.test.ts`.
 - Minor 4, la propuesta decía que no había issue: corregido, #281 en la propuesta, la revisión de residencia y `readiness.json`.
-- Minor 5, el script de navegador del comprobante no tiene un envío con costo: abierto. Sin navegador en la nube no se puede correr ni comprobar; va con las capturas.
+- Minor 5, el script de navegador del comprobante no tiene un envío con costo: corregido en la PC. D1-0002 lleva $150.00 de envío y el recorrido exige «Ramo $520.00 Envío $150.00 Total $670.00».
 - Q1 («Envío» en la línea de entrega y en la suma), Q2 («Ramo» para cualquier producto) y Q3 (mitad visual sin ver): quedan para el orquestador.
+
+## Edge y crítica externa (orquestador, 13 de diciembre)
+
+- `test-order-receipt.mjs` en Edge: PASS. Pedido con envío de $150.00, suma exigida, tarjeta a 360 × 800 y 320 × 560 y, en una página aparte con todo el texto escalado, al 200 %: sin palabras partidas en la tarjeta y el pie no tapa el saldo al final. También pasan `test-order-detail.mjs`, `test-order-conversion.mjs` y `test-payment-recovery.mjs`, y 821 pruebas de Vitest más 1 nueva.
+- Defecto encontrado y corregido: al 200 % el folio grande «D1-0002» se partía en dos líneas. Ahora crece como un precio, hasta 1.2 veces (`EditorialFolio`), también en el detalle del pedido y sin envío.
+- Comparación con la galería: la tarjeta coincide con P-15 A′ (suma antes del total, cantidades alineadas a la derecha).
+- Crítica externa de Codex sobre `1fded85a`: 0 Blocker, 0 Major, 4 Minor y 1 Question. Gana A′: la clienta reconoce los $520.00 de su cotización y lee los $150.00 de envío antes del total.
+  - Minor, la guarda aceptaba un total fuera de los enteros exactos: corregido, el total también debe ser entero seguro, con prueba.
+  - Minor, el folio cambia también sin envío: aceptado a propósito; es el mismo tope de 1.2 de los precios (#190).
+  - Minor, el 200 % no comprobaba el saldo frente al pie: corregido en el recorrido.
+  - Minor, esta evidencia iba atrás del código: corregido aquí.
+  - Question, un importe largo que cae a la línea siguiente perdía la alineación: la cifra queda pegada a la derecha (`sumAmount`).
 
 ## Rollback
 

@@ -358,6 +358,13 @@ try {
   await setTextSize(page, 200);
   assert.deepEqual(await brokenWords(page, '[data-testid=receipt-card]'), [], 'comprobante al 200 %');
   await capture('comprobante-200');
+  // At the end of the scroll the fixed footer still leaves the balance in view (review of #281).
+  await page.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.scrollHeight > d.clientHeight) d.scrollTop = d.scrollHeight; });
+  await page.waitForTimeout(40);
+  const share200 = await button('Compartir').boundingBox();
+  const saldo200 = await text('Saldo · $670.00').boundingBox();
+  assert(share200 && saldo200 && saldo200.y + saldo200.height <= share200.y + 1, 'el pie no tapa el saldo al 200 %');
+  await capture('comprobante-200-fin');
   await large.close();
   page = shared;
 

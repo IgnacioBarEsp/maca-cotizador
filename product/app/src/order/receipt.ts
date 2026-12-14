@@ -18,7 +18,7 @@ export function receiptPhotoKey(order: OrderRecord, consent: boolean): string | 
 function shippingBreakdown(order: OrderRecord): { items: string; shipping: string } | null {
   const { itemsCents, shippingCents, totalCents } = order;
   if (order.modality !== 'envio' || !Number.isSafeInteger(shippingCents) || shippingCents <= 0) return null;
-  if (!Number.isSafeInteger(itemsCents) || itemsCents < 0 || itemsCents + shippingCents !== totalCents) return null;
+  if (!Number.isSafeInteger(itemsCents) || itemsCents < 0 || !Number.isSafeInteger(totalCents) || itemsCents + shippingCents !== totalCents) return null;
   return { items: formatMoney(itemsCents), shipping: formatMoney(shippingCents) };
 }
 

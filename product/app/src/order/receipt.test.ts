@@ -101,6 +101,11 @@ describe('P-15 A′: el comprobante suma Ramo y Envío cuando el envío tiene co
     expect(receiptText(receipt)).toContain('Total · $990.00');
   });
 
+  it('no suma con importes fuera del rango exacto de JavaScript (revisión de #281)', () => {
+    const huge = { ...order, itemsCents: Number.MAX_SAFE_INTEGER, shippingCents: 2, totalCents: Number.MAX_SAFE_INTEGER + 1 };
+    expect(receiptBreakdownLines(projectReceipt(huge, []))).toEqual([]);
+  });
+
   it('el desglose no saca costos internos ni la receta', () => {
     const output = receiptText(projectReceipt(shipped, deposit, 'Turno 1'));
     expect(output).not.toMatch(/_PRIVAD|90324|903\.24/);

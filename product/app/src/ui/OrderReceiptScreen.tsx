@@ -186,7 +186,7 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
                 return (
                   <View key={line} accessible style={styles.sumRow}>
                     <Body muted>{label}</Body>
-                    <Body>{amount}</Body>
+                    <View style={styles.sumAmount}><Body>{amount}</Body></View>
                   </View>
                 );
               })}
@@ -236,6 +236,8 @@ const styles = StyleSheet.create({
   // The amounts line up with the total below, so the card reads as a sum (P-15). The labels take the size of
   // «Total» and share its baseline, so the parts never look stronger than the result (review of #281).
   sumRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: space.sm },
+  // A long amount that drops to its own line stays at the right edge, under the total (review of #281, Q).
+  sumAmount: { marginLeft: 'auto' },
   paymentRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
   checkboxRow: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md,
