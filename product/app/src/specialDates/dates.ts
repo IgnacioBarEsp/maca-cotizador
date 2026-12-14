@@ -37,7 +37,6 @@ const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
 
 export const DEFAULT_SPECIAL_DATES: readonly SpecialDate[] = Object.freeze([
   Object.freeze({ id: 'san-valentin', name: 'San Valentín', month: 2, day: 14 }),
-  Object.freeze({ id: 'dia-mujer', name: 'Día de la Mujer', month: 3, day: 8 }),
   Object.freeze({ id: 'flores-amarillas', name: 'Día de las Flores Amarillas', month: 3, day: 21 }),
   Object.freeze({ id: 'dia-madres', name: 'Día de las Madres', month: 5, day: 10 }),
   Object.freeze({ id: 'graduaciones', name: 'Graduaciones', month: 6, day: 15 }),
@@ -197,6 +196,20 @@ function parseSaved(raw: string | null): unknown {
   }
 }
 
+/**
+ * «Día de la Mujer» (8 de marzo) came with the app until 14 December 2026; MACA does not celebrate it. A phone that kept it
+ * as it came loses it; one where she changed its name or day keeps it as her own date, so nothing she wrote is deleted.
+ */
+const RETIRED_DATE = Object.freeze({ id: 'dia-mujer', name: 'Día de la Mujer', month: 3, day: 8 });
+
+function withoutRetired(dates: readonly SpecialDate[]): SpecialDate[] {
+  return dates.flatMap((entry) => {
+    if (entry.id !== RETIRED_DATE.id) return [entry];
+    const untouched = entry.name === RETIRED_DATE.name && entry.month === RETIRED_DATE.month && entry.day === RETIRED_DATE.day && !entry.custom;
+    return untouched ? [] : [{ ...entry, custom: true }];
+  });
+}
+
 /** Every Mexican date is in the list: one that is missing comes back turned off. */
 function withEveryMexican(dates: readonly SpecialDate[]): SpecialDate[] {
   const missing = DEFAULT_SPECIAL_DATES.filter(({ id }) => !dates.some((entry) => entry.id === id));
@@ -218,11 +231,12 @@ const tidy = ({ id, name, month, day, custom, off }: SpecialDate): SpecialDate =
 function readState(raw: string): SpecialDatesState {
   const parsed = parseSaved(raw) as { version?: unknown; enabled?: unknown; dates?: unknown } | null;
   if (parsed && typeof parsed === 'object' && parsed.version === 2 && Array.isArray(parsed.dates)) {
-    const dates = sanitizeDates(parsed.dates).map(tidy);
-    const whole = dates.length === parsed.dates.length;
+    const readable = sanitizeDates(parsed.dates);
+    const dates = withoutRetired(readable).map(tidy);
+    const whole = readable.length === parsed.dates.length;
     return { enabled: parsed.enabled === true, dates: withEveryMexican(dates), ...(whole ? {} : { review: true }) };
   }
-  const rescued = sanitizeDates([...raw.matchAll(/\{[^{}]*\}/g)].map(([text]) => parseSaved(text))).map(tidy);
+  const rescued = withoutRetired(sanitizeDates([...raw.matchAll(/\{[^{}]*\}/g)].map(([text]) => parseSaved(text)))).map(tidy);
   if (rescued.length === 0) return { ...DEFAULT_SPECIAL_DATES_STATE, review: true };
   return { enabled: /"enabled"\s*:\s*true/.test(raw), dates: withEveryMexican(rescued), review: true };
 }
@@ -231,7 +245,7 @@ function readState(raw: string): SpecialDatesState {
 function fromOldKey(raw: string | null): SpecialDatesState {
   const parsed = parseSaved(raw) as { enabled?: unknown; dates?: unknown } | null;
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.dates)) return DEFAULT_SPECIAL_DATES_STATE;
-  const dates = sanitizeDates(parsed.dates).map(({ off: _, ...entry }) => tidy(entry));
+  const dates = withoutRetired(sanitizeDates(parsed.dates)).map(({ off: _, ...entry }) => tidy(entry));
   return { enabled: parsed.enabled === true, dates: withEveryMexican(dates) };
 }
 

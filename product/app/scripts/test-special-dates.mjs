@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { brokenWords, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -42,6 +43,7 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await page.route('**/*', (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
           await page.goto(url);
           await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
+          await page.getByRole('button', { name: /^Preferencias/ }).click();
           const reminders = page.getByRole('switch', { name: 'Fechas especiales' });
           await reminders.waitFor();
           assert.equal(await reminders.getAttribute('aria-checked'), 'false');
@@ -124,6 +126,55 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
         }
       });
     }
+
+    await suite.test('360×800: cada fecha apagada va plegada y el 8 de marzo ya no viene (P-29)', async () => {
+      const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+      page.setDefaultTimeout(8000);
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      try {
+        const url = 'http://127.0.0.1:' + server.address().port;
+        await page.route('**/*', (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
+        await page.goto(url);
+        await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
+        await page.getByRole('button', { name: /^Preferencias/ }).click();
+        const general = page.getByRole('switch', { name: 'Fechas especiales' });
+        await general.waitFor();
+        const shoot = async (name) => {
+          if (!captureDir) return;
+          await general.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: join(captureDir, name + '.png') });
+        };
+        // Con el general apagado ninguna fecha está encendida: solo se ve su nombre.
+        await page.getByRole('button', { name: /^Navidad, / }).waitFor();
+        assert.equal(await page.getByText('25 de diciembre', { exact: true }).count(), 0);
+        await shoot('fechas-colapso-real-general-apagado');
+        await general.click();
+        await general.and(page.locator('[aria-checked=true]')).waitFor();
+        await page.getByText('25 de diciembre', { exact: true }).waitFor();
+        const christmas = page.getByRole('switch', { name: 'Avisar de Navidad, 25 de diciembre' });
+        await christmas.click();
+        await christmas.and(page.locator('[aria-checked=false]')).waitFor();
+        // Apagada: nombre e interruptor, sin día ni «sin aviso». Las encendidas siguen con su día.
+        await page.getByRole('button', { name: /^Navidad, / }).waitFor();
+        assert.equal(await page.getByText('25 de diciembre', { exact: true }).count(), 0);
+        assert.equal(await page.getByText(/sin aviso/).count(), 0);
+        await page.getByRole('button', { name: /^Ver tus 6 fechas/ }).click();
+        assert.equal(await page.getByText('8 de marzo', { exact: true }).count(), 0);
+        assert.equal(await page.getByText('Día de la Mujer').count(), 0);
+        assert.ok(await page.getByText('14 de febrero', { exact: true }).count() > 0);
+        await shoot('fechas-colapso-real-100');
+        await setTextSize(page, 200);
+        assert.deepEqual(await brokenWords(page), []);
+        await shoot('fechas-colapso-real-200');
+        await setTextSize(page, 100);
+        await christmas.click();
+        await page.getByText('25 de diciembre', { exact: true }).waitFor();
+        assert.deepEqual(errors, []);
+      } finally {
+        await page.close();
+      }
+    });
   } finally {
     await browser?.close();
     await new Promise((ready) => server ? server.close(ready) : ready());
