@@ -17,36 +17,36 @@
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "Propuesta, diseño, specs, tareas, readiness y docs/residencia/evidence/E-077-excel-xlsx-p23.md.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-077-excel-xlsx-p23.md · Enlaces relativos al change y a la galería comprobados.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md → E-077 → tareas del change.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-077-excel-xlsx-p23.md · Resultados observados, pendientes y SKIP identificados.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "E-077 · Vitest app 1111; Edge recuperación 1 de 1 y catálogo 9 de 9.",
       "justification": null,
       "profileCondition": null
     },
@@ -73,44 +73,58 @@
     },
     {
       "id": "artifact-install-or-run-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "E-077 · Lectura XLSX mediante read-excel-file 9.3.25, sin red, según el Orquestador.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "compatibility-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "E-077 · Vitest app 1111 y shared 226; Edge recuperación 1 de 1 y catálogo 9 de 9.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "license-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "E-077 · read-excel-file 9.3.25, MIT.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "vitest-app",
       "status": "passed",
-      "evidence": "product/app · vitest run --pool=threads · 828 de 828 pruebas en 67 archivos.",
+      "evidence": "E-077 · Vitest app: 1111 pruebas.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "vitest-shared",
       "status": "passed",
-      "evidence": "product/shared · vitest run --pool=threads · 138 de 138 pruebas en 13 archivos.",
+      "evidence": "E-077 · Vitest shared: 226 pruebas.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "typescript-app",
       "status": "passed",
-      "evidence": "product/app · tsc --noEmit · código de salida 0, 0 errores.",
+      "evidence": "E-077 · tsc de app sin errores.",
       "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "typescript-shared",
+      "status": "passed",
+      "evidence": "E-077 · tsc de shared sin errores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "edge-excel-xlsx-preview",
+      "status": "pending",
+      "evidence": null,
+      "justification": "test-excel-xlsx-preview.mjs en curso.",
       "profileCondition": null
     }
   ],
@@ -118,9 +132,9 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/261",
+      "justification": "Enlace de #261 registrado en E-077.",
       "profileCondition": null
     },
     {
@@ -160,23 +174,23 @@
       "kind": "manual",
       "status": "pending",
       "ref": null,
-      "justification": null,
+      "justification": "Teclado pendiente. TalkBack y S21: SKIP, sin medir, en #254.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
       "status": "pending",
-      "ref": null,
-      "justification": null,
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "P-23 B registrado por delegación. Comparación con el recorrido de vista previa pendiente.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
       "status": "pending",
-      "ref": null,
-      "justification": null,
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "Rondas 1 y 2 de Sonnet registradas. Hallazgos restantes corregidos en dd2cade4 con P-23 B. Revisión final pendiente.",
       "profileCondition": null
     }
   ]

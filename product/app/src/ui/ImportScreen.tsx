@@ -534,7 +534,7 @@ export function ListReview({ review: { rowNames, result, reading } }: { review: 
     </View>
     {usedColumns.length > 0 && (
       <View style={styles.section}>
-        <Text style={styles.small}>Usé:</Text>
+        <Text style={type.strong}>Usé:</Text>
         {usedColumns.map(({ index, header, column }) => column && (
           <Body muted key={index}>{header.trim() || `Columna ${index + 1}`} → {importColumnLabels[column]}</Body>
         ))}
@@ -542,7 +542,7 @@ export function ListReview({ review: { rowNames, result, reading } }: { review: 
     )}
     {ignoredColumns.length > 0 && (
       <View style={styles.section}>
-        <Text style={styles.small}>Dejé fuera:</Text>
+        <Text style={type.strong}>Dejé fuera:</Text>
         {ignoredColumns.map(({ index, header, why }) => (
           <Body muted key={index}>{header.trim() || `Columna ${index + 1}`}: {why}</Body>
         ))}
@@ -589,12 +589,12 @@ const styles = StyleSheet.create({
   content: { paddingBottom: space.xxl },
   sourceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
   sourceName: { flexShrink: 1, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.text },
-  figure: { gap: 2 },
+  figure: { gap: space.xs },
   // The figure grows at most to 1.5× with large text, like the Catálogo title, so the plan still fits under it (#190).
   figureText: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.bigPrice.lineHeight, LARGE_TEXT) },
   small: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
   section: { gap: space.xs },
-  problem: { gap: 2 },
+  problem: { gap: space.xs },
   rowName: { fontFamily: fontAssets.serif, fontSize: scalableSize(18), lineHeight: scalableSize(24), color: color.ink },
   problemReason: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.danger },
   draftRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md, paddingVertical: space.sm },
