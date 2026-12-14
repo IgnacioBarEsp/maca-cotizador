@@ -54,10 +54,11 @@ for (const [file, publish, artifact, prerelease] of [
     });
 
     it('borra el APK cifrado de los artefactos aunque la firma falle', () => {
-      const job = text.slice(text.indexOf('\n  sign-and-release:'));
-      assert.match(job, /permissions:\n {6}contents: write\n {6}actions: write\n/);
+      // CX-65R4: el borrado vive en su propio job, que corre siempre (también si la compilación falla).
+      const job = text.slice(text.indexOf('\n  limpiar-artefactos:'));
+      assert.match(job, /\n {4}if: \$\{\{ always\(\)[^\n]*\}\}\n/);
+      assert.match(job, /permissions:\n {6}actions: write\n/);
       const block = step(job, 'Borrar los artefactos intermedios');
-      assert.match(block, /if: \$\{\{ always\(\) \}\}/);
       assert.ok(block.includes(`.name == "${artifact}"`), 'busca el artefacto equivocado');
       assert.match(block, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/actions\/artifacts\/\$id"/);
       const build = text.slice(text.indexOf('\n  build:'), text.indexOf('\n  sign-and-release:'));

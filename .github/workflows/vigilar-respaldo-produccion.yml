@@ -2,7 +2,7 @@ name: Vigilar respaldo de producción
 
 # Aviso de respaldo sin llave o viejo (#65), sin servicios de pago y sin publicar nada en /health.
 # Cada día, después del cron del Worker (09:00 UTC), lee la llave KV respaldo/estado de producción.
-# Si dice sin_llave o error, si no existe, si no se puede leer, o si la última copia buena tiene más de 48 horas:
+# Si dice sin_llave o error, si no existe, si no se puede leer, o si la última copia buena tiene 48 horas o más:
 #   1. el job «check» falla (corrida roja en Actions), y
 #   2. el job «aviso» abre UN issue «Respaldo de producción necesita atención», o le agrega un comentario si ya
 #      está abierto. GitHub avisa por correo y en la app a quien vigila el repositorio («Watch»: All Activity o

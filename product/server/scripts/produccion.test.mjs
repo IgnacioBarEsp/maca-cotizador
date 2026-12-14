@@ -365,12 +365,13 @@ describe('aviso de respaldo', () => {
     });
   });
 
-  it('avisa a las 48 h 1 min y no muestra filas', () => {
+  it('avisa a las 48 h exactas (límite exclusivo, CX-65R4) y no muestra filas', () => {
     const result = backupAlert(value({ estado: 'ok', id: '2026-12-09', en: '2026-12-09T14:59:00Z', filas: 99 }), now);
     assert.equal(result.alerta, true);
-    assert.match(result.mensaje, /hace 48 h 1 min, más de 48 h/);
+    assert.match(result.mensaje, /hace 48 h 1 min, de 48 h o más/);
     assert.ok(!result.mensaje.includes('99'));
-    assert.equal(backupAlert(value({ estado: 'ok', id: '2026-12-11', en: '2026-12-09T15:00:00Z' }), now).alerta, false);
+    assert.equal(backupAlert(value({ estado: 'ok', id: '2026-12-11', en: '2026-12-09T15:00:00Z' }), now).alerta, true);
+    assert.equal(backupAlert(value({ estado: 'ok', id: '2026-12-11', en: '2026-12-09T15:00:01Z' }), now).alerta, false);
   });
 
   it('avisa con una fecha en el futuro', () => {

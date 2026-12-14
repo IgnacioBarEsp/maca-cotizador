@@ -234,7 +234,6 @@ jobs:
     environment: qa
     permissions:
       contents: write
-      actions: write
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -369,10 +368,19 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "MACA $TAG · Vista previa" \
             --notes-file "Notas-$TAG.md" --prerelease "${visibility[@]}"
           echo "PASS APK. $kind publicada con firma, alineación de 16 KB y SHA-256 verificados." >> "$GITHUB_STEP_SUMMARY"
+
+  limpiar-artefactos:
+    # CX-65R4: un job aparte, para que el APK cifrado y el certificado se borren también si falla la compilación y la
+    # firma ni arranca. Sin entorno ni checkout: solo lista y borra artefactos de esta ejecución.
+    name: Borrar los artefactos intermedios
+    needs: [certificado, build, sign-and-release]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
       - name: Borrar los artefactos intermedios
-        # El APK sin firmar ya viaja cifrado; se borra igual, con el certificado, aunque la firma falle. Si este job ni
-        # arranca, caducan en 1 día.
-        if: ${{ always() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

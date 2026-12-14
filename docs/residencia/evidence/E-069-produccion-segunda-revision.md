@@ -128,3 +128,34 @@ Pruebas (copia local, almacenes y datos inventados):
 | Servidor: node --test | PASS, 129 de 129 |
 
 Revisión independiente de `80b6738` (subagente, contexto limpio): OK, 0 Blocker, 0 Major, 6 Minor. Probó el cifrado con almacenes de keytool (RSA y EC), almacenes antiguos (`-legacy`) y contraseñas con espacios y `$`. Corregidos: el error de cifrado ahora sí se imprime; el mensaje del despliegue ya no supone la causa; la guía explica cómo salir de un primer despliegue a medias y pide un titular neutro en el certificado (se puede bajar durante la corrida); ACTIVAR dice qué jobs leen el almacén; design.md ordenado; la prueba toma las migraciones del repositorio. Quedan como límites conocidos en design.md: un almacén con varias llaves falla cerrado, CMS sin integridad, borrado solo desde el job de firma.
+
+## Revisión de Codex CX-65R4 sobre `caab3a3` (Orquestador, 14 de diciembre)
+
+La rama `nube/produccion-piloto` se adelantó a `4492f123` (rama de #65 con `main` ya fusionado) antes de arreglar.
+
+| Hallazgo | Arreglo |
+|---|---|
+| Major: el primer despliegue acepta una D1 con todas las migraciones aplicadas («sin pendientes» devolvía 0 antes de evaluar la excepción), y con todas pendientes el historial no demuestra que la base esté vacía | `respaldo-antes-de-migrar --primer-despliegue si` se evalúa antes de «sin pendientes»: exige todas las migraciones del repositorio pendientes y el esquema real vacío (`sqlite_master` sin tablas, vistas, índices ni disparadores propios; D1 debe responder `success: true`). Si no, falla sin migrar. Imprime solo el número de objetos |
+| Minor: el redondeo a minutos acepta copias de 26 h exactas y 26 h 59 s | `backupAlert` compara milisegundos con límite exclusivo: 26 h exactas ya es vieja. Vale también para el vigilante de 48 h: `produccion.test.mjs` decía que 48 h exactas no avisaba; ahora avisa, y el mensaje dice «de 48 h o más» |
+| Minor: el cron puede copiar páginas a ambos lados de una migración y marcar la copia `ok` | El Workflow guarda al empezar la cuenta y la última fila de `d1_migrations` y las compara al final; si cambiaron, la copia queda sin manifiesto y en `error` (guía 06) |
+| Minor: si falla la compilación, la firma se omite y tampoco corre la limpieza de artefactos | Job aparte `limpiar-artefactos` en `release-apk.yml` y `apk-produccion.yml`: espera a todos los jobs, `if: always()`, solo `actions: write`, sin entorno, código ni secretos. El job de firma pierde `actions: write` |
+
+Revisión independiente de `aff6cf74` (subagente, contexto limpio): OK, 0 Blocker, 0 Major. Corregidos sus 4 Minor: el mensaje ya dice «objeto(s) del esquema», se exige `success: true`, el comentario del flujo de despliegue y esta evidencia. Su pregunta (tras una restauración, `respaldo/estado` describe la base anterior) queda en la guía 07, 6.3: lanzar el respaldo a mano antes del siguiente despliegue con migraciones. La guía 07, 6.3, también dice el orden en una cuenta nueva: base vacía, primer despliegue, luego el SQL.
+
+Pruebas (copia local, D1 local y datos inventados):
+
+| Comprobación | Resultado |
+| --- | --- |
+| `produccion-esquema.test.mjs` con `produccion.mjs` de `4492f123` | 5 de 5 fallan (antes del esquema real) |
+| `produccion-esquema.test.mjs` con `aff6cf74` | 4 de 6 fallan |
+| `produccion-codex.test.mjs` con `aff6cf74` | 3 de 18 fallan (límite de 26 h y limpieza en los dos flujos) |
+| `produccion-publico.test.mjs` con `aff6cf74` | 2 de 10 fallan (limpieza en los dos flujos) |
+| `backup.test.ts` con `backup.ts` de `aff6cf74` | 1 de 7 falla (copia que cruza una migración) |
+| Las cuatro después | pasan |
+| Servidor: tsc y Vitest | PASS, 241 de 241 |
+| Servidor: node --test | PASS, 136 de 136 |
+| `npm run openspec:validate`, `npm run debt:check` | PASS (21 de 21; deuda 4 de 5, sin deuda nueva) |
+| YAML de los flujos, `bash -n` de cada paso de los flujos de APK, enlaces de los `.md` que cambian | PASS, 0 rotos |
+| Pruebas con D1 local | WARN: Wrangler intentó contactar `workers.cloudflare.com` y el proxy lo negó; pasan igual |
+
+Sin despliegue, sin secretos ni recursos creados, sin PR.

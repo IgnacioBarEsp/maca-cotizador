@@ -136,10 +136,17 @@ for (const f of FLOWS) {
       assert.match(result.stdout, /::error::No se pudo leer el certificado/);
     });
 
-    it('borra los dos artefactos intermedios al terminar, aunque la firma falle', () => {
-      const del = stepText(job(text, 'sign-and-release'), 'Borrar los artefactos intermedios');
-      assert.match(del, /if: \$\{\{ always\(\) \}\}/);
+    it('borra los dos artefactos intermedios en un job aparte, aunque falle la compilación (CX-65R4)', () => {
+      const cleanup = job(text, 'limpiar-artefactos');
+      // Espera a todos los jobs que suben o usan artefactos y corre siempre, también si build falla y la firma se omite.
+      assert.match(cleanup, new RegExp(`needs: \\[${f.certJob}, build, sign-and-release\\]`));
+      assert.match(cleanup, /\n {4}if: \$\{\{ always\(\)( && [^\n]+)? \}\}\n/);
+      assert.match(cleanup, /permissions:\n {6}actions: write\n {4}steps:/);
+      assert.ok(!/environment:|actions\/checkout|secrets\./.test(cleanup), 'el job de limpieza no necesita entorno, código ni secretos');
+      const del = stepText(cleanup, 'Borrar los artefactos intermedios');
       assert.ok(del.includes(`.name == "${f.apk}"`) && del.includes(`.name == "${f.cert}"`));
+      assert.ok(!/Borrar los artefactos intermedios/.test(job(text, 'sign-and-release')), 'la firma ya no borra');
+      assert.ok(!/actions: write/.test(job(text, 'sign-and-release')), 'la firma ya no necesita actions: write');
     });
   });
 }
@@ -234,6 +241,14 @@ describe('deploy-produccion.yml: respaldo antes de migrar (Major 3)', () => {
     const used = runner(pending(ALL.slice(2)), ok('2026-12-14T09:05:00Z'));
     assert.equal(await main(['respaldo-antes-de-migrar', '--config', 'c', '--primer-despliegue', 'si'], { print: () => {}, run: used.run, now }), 1);
     await assert.rejects(main(['respaldo-antes-de-migrar', '--config', 'c', '--primer-despliegue', 'no'], { run: fresh.run, now }), /primer-despliegue solo acepta si/);
+  });
+
+  it('límite exclusivo en milisegundos: 26 h exactas y 26 h 59 s ya son viejas (CX-65R4)', async () => {
+    const at = (iso) => runner(pending(['0004_record_received.sql']), ok(iso)).run;
+    // now = 12:00:00 del 14.
+    assert.equal(await main(['respaldo-antes-de-migrar', '--config', 'c'], { print: () => {}, run: at('2026-12-13T10:00:01Z'), now }), 0);
+    assert.equal(await main(['respaldo-antes-de-migrar', '--config', 'c'], { print: () => {}, run: at('2026-12-13T10:00:00Z'), now }), 1);
+    assert.equal(await main(['respaldo-antes-de-migrar', '--config', 'c'], { print: () => {}, run: at('2026-12-13T09:00:01Z'), now }), 1);
   });
 
   it('el flujo lo comprueba después de saber si hay versión anterior y antes de tocar D1', () => {

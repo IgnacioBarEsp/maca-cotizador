@@ -307,7 +307,7 @@ describe('aviso de respaldo con mensajes fijos (Major 4)', () => {
   it('todo mensaje es una plantilla fija con fecha e id validados', () => {
     const templates = [
       /^ok: copia (?:mensual-)?\d{4}-\d{2}(?:-\d{2})? de hace \d+ h \d+ min$/,
-      /^la última copia buena \((?:mensual-)?\d{4}-\d{2}(?:-\d{2})?\) es de hace \d+ h \d+ min, más de \d+ h$/,
+      /^la última copia buena \((?:mensual-)?\d{4}-\d{2}(?:-\d{2})?\) es de hace \d+ h \d+ min, de \d+ h o más$/,
       /^error en la copia (?:mensual-)?\d{4}-\d{2}(?:-\d{2})? \(hace \d+ h \d+ min\): revisar el Workflow maca-respaldo$/,
       /^sin_llave \(hace \d+ h \d+ min\): el Worker desplegado no tiene BACKUP_PUBLIC_JWK válida; no hay respaldo$/,
       /^[^0-9\n]+$/,

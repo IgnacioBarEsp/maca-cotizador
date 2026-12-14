@@ -13,16 +13,20 @@ The production deployment SHALL run only on a manual request from main with the 
 - **THEN** the deployment fails before any D1 migration runs.
 
 #### Scenario: Migrations are pending and the last good backup is old
-- **WHEN** a migration is pending and the backup state is not ok, is unreadable, or is older than 26 hours
+- **WHEN** a migration is pending and the backup state is not ok, is unreadable, or is 26 hours old or older, measured to the millisecond
 - **THEN** the deployment fails before any D1 migration runs and says to run the backup by hand first.
 
 #### Scenario: A first deployment finds applied migrations
-- **WHEN** the deployment is marked as the first one and the database already has some migration applied
+- **WHEN** the deployment is marked as the first one and the database already has some migration applied, including all of them with none pending
 - **THEN** the deployment fails before any D1 migration runs.
 
 #### Scenario: A first deployment finds tables without a migration record
 - **WHEN** the deployment is marked as the first one, every migration is pending, and the real schema has a table, view, index or trigger, or cannot be read
 - **THEN** the deployment fails before any D1 migration runs.
+
+#### Scenario: The daily backup runs while the deployment migrates
+- **WHEN** a migration is applied between the start and the end of a daily or monthly backup copy
+- **THEN** that copy gets no manifest and the backup state is never recorded as ok for it.
 
 #### Scenario: A migration changes existing rows
 - **WHEN** a migration contains UPDATE with spaces around the dot or ON CONFLICT DO UPDATE without approval
@@ -56,7 +60,7 @@ The production APK SHALL be built only for a vX.Y.Z tag that matches the app ver
 - **WHEN** the production APK is published from a public repository
 - **THEN** the Release is created as a draft that only repository writers can see, and the summary says so.
 - **AND** no artifact holds a readable APK: the unsigned APK is uploaded encrypted to the signing certificate.
-- **AND** the signing job deletes the encrypted APK and certificate artifacts when it finishes, even if signing fails.
+- **AND** a separate cleanup job deletes the encrypted APK and certificate artifacts when the run ends, even if the build fails and signing never starts.
 
 ### Requirement: Backup watcher
 
@@ -102,7 +106,7 @@ A matching existing v-tag or a manual request for that tag SHALL build a signed 
 - **WHEN** the preview APK is published from a public repository
 - **THEN** the Release is created as a draft prerelease and the summary says it is a draft.
 - **AND** no artifact holds a readable APK: the unsigned APK is uploaded encrypted to the signing certificate.
-- **AND** the signing job deletes the encrypted APK and certificate artifacts when it finishes, even if signing fails.
+- **AND** a separate cleanup job deletes the encrypted APK and certificate artifacts when the run ends, even if the build fails and signing never starts.
 
 #### Scenario: Signing settings are missing
 - **WHEN** a signing secret or a public build value is absent

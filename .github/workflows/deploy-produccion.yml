@@ -248,7 +248,7 @@ jobs:
           fi
 
           # Antes de tocar D1: con migraciones pendientes, el último respaldo tiene que estar en ok y ser reciente.
-          # En el primer despliegue solo pasa si la base no tiene ninguna migración aplicada (base nueva).
+          # En el primer despliegue solo pasa si la base no tiene ninguna migración aplicada y su esquema real está vacío.
           first=()
           if [[ -z "$previous" ]]; then first=(--primer-despliegue si); fi
           if ! produccion respaldo-antes-de-migrar "${first[@]}" | tee -a "$GITHUB_STEP_SUMMARY"; then

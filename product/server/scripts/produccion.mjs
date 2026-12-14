@@ -581,12 +581,25 @@ export function backupAlert(read, now = new Date(), maxHours = 48) {
   if (minutes < -5) return { alerta: true, mensaje: 'ok con fecha en el futuro: reloj o estado inconsistente' };
   if (!id) return { alerta: true, mensaje: 'ok pero sin un identificador de copia válido' };
   const shown = `hace ${Math.floor(Math.max(minutes, 0) / 60)} h ${Math.max(minutes, 0) % 60} min`;
-  if (minutes > maxHours * 60) return { alerta: true, mensaje: `la última copia buena (${id}) es de ${shown}, más de ${maxHours} h` };
+  // Límite exclusivo en milisegundos: 26 h exactas ya es vieja (el redondeo a minutos dejaba pasar hasta 26 h 59 s).
+  if (now.getTime() - at >= maxHours * 3_600_000) return { alerta: true, mensaje: `la última copia buena (${id}) es de ${shown}, de ${maxHours} h o más` };
   return { alerta: false, mensaje: `ok: copia ${id} de ${shown}` };
 }
 
 /** Tables, views, indexes and triggers of the app (not SQLite's, D1's internal ones or d1_migrations). */
 export const USER_TABLES_SQL = "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view', 'index', 'trigger') AND substr(name, 1, 7) <> 'sqlite_' AND substr(name, 1, 4) <> '_cf_' AND name <> 'd1_migrations'";
+
+/** Rows of a `wrangler d1 execute --json` run, only when D1 reports success. */
+export function schemaRows(output) {
+  let first;
+  try {
+    first = JSON.parse(output)?.[0];
+  } catch {
+    throw new Error('salida_inesperada');
+  }
+  if (!first || first.success !== true || !Array.isArray(first.results)) throw new Error('salida_inesperada');
+  return first.results;
+}
 
 /** Migration file names in the repository, in order. */
 export function localMigrations(folder = join(SERVER, 'migrations')) {
@@ -813,10 +826,7 @@ export async function main(argv, { env = process.env, print = console.log, run =
       print('FAIL no se pudieron identificar las migraciones pendientes; no se migra sin saber si hace falta respaldo');
       return 1;
     }
-    if (!pending.length) {
-      print('PASS respaldo antes de migrar: sin migraciones pendientes, no se toca D1.');
-      return 0;
-    }
+    // El primer despliegue se evalúa antes de «sin pendientes»: una base con todas las migraciones aplicadas no es nueva.
     if (first === 'si') {
       const all = localMigrations();
       if (!(all.length && pending.length === all.length && all.every((name) => pending.includes(name)))) {
@@ -827,16 +837,20 @@ export async function main(argv, { env = process.env, print = console.log, run =
       // respaldo cargado antes de migrar) también sale «todo pendiente»: se mira el esquema real antes de saltar el respaldo.
       let tables;
       try {
-        tables = rowsFromJson(succeed(run(['d1', 'execute', 'DB', '--remote', '--json', '--command', USER_TABLES_SQL, '--config', config]), 'esquema'));
+        tables = schemaRows(succeed(run(['d1', 'execute', 'DB', '--remote', '--json', '--command', USER_TABLES_SQL, '--config', config]), 'esquema'));
       } catch {
         print('FAIL primer despliegue: no se pudo leer el esquema real de la base; no se migra sin saber si está vacía');
         return 1;
       }
       if (tables.length) {
-        print(`FAIL primer despliegue, pero la base tiene ${tables.length} tabla(s) o vista(s) aunque no registra migraciones: puede tener datos y no hay respaldo que la cubra`);
+        print(`FAIL primer despliegue, pero la base tiene ${tables.length} objeto(s) del esquema (tablas, vistas, índices o disparadores) aunque no registra migraciones: puede tener datos y no hay respaldo que la cubra`);
         return 1;
       }
       print(`PASS respaldo antes de migrar: primer despliegue sobre una base vacía (sin tablas y ${pending.length} migraciones pendientes); no hay datos que respaldar.`);
+      return 0;
+    }
+    if (!pending.length) {
+      print('PASS respaldo antes de migrar: sin migraciones pendientes, no se toca D1.');
       return 0;
     }
     const read = kvRead(run(['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', config]));

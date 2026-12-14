@@ -51,6 +51,8 @@ export interface BackupParams {
 
 interface Start {
   cutSeq: number;
+  /** Migrations applied when the copy started (CX-65R4): a copy that spans a migration is not marked ok. */
+  schema?: string;
   epoch: string;
   keyThumbprint: string;
   createdAt: string;
@@ -143,7 +145,7 @@ async function writeBackup(env: Env, step: WorkflowStep, id: string, prefix: '' 
     }
     const cut = await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) AS cut FROM change_log').first<{ cut: number }>();
     const { epoch } = await currentEpoch(env);
-    return { cutSeq: cut?.cut ?? 0, epoch, keyThumbprint: await keyThumbprint(publicJwk), createdAt };
+    return { cutSeq: cut?.cut ?? 0, epoch, keyThumbprint: await keyThumbprint(publicJwk), createdAt, schema: await schemaVersion(env) };
   });
   if (!start) return 'sin_llave';
   const anonymizeAt = isMonthlyId(id) ? start.createdAt : undefined;
@@ -163,6 +165,11 @@ async function writeBackup(env: Env, step: WorkflowStep, id: string, prefix: '' 
     }
     tables.push(entry);
   }
+
+  // CX-65R4: the cron may run while a deploy migrates D1, and its pages could then hold rows from both sides of the
+  // migration. Restoring needs the schema of one version, so such a copy gets no manifest and ends in error (guide 06).
+  const schemaAtEnd = await step.do(`${prefix}esquema-final`, () => schemaVersion(env));
+  if (start.schema !== undefined && schemaAtEnd !== start.schema) throw new Error('esquema_cambio_durante_la_copia');
 
   await step.do(`${prefix}manifiesto`, async () => {
     const manifest: BackupManifest = {
@@ -238,6 +245,12 @@ export async function pruneBackups(env: Env, currentId: string): Promise<number>
     }
   }
   return deleted;
+}
+
+/** How many migrations D1 has applied and the last one; it only changes when a migration runs. */
+export async function schemaVersion(env: Env): Promise<string> {
+  const row = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(name), \'\') AS last FROM d1_migrations').first<{ n: number; last: string }>();
+  return `${row?.n ?? 0}:${row?.last ?? ''}`;
 }
 
 async function usablePublicKey(env: Env): Promise<string | null> {

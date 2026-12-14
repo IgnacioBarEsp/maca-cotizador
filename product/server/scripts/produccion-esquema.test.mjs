@@ -3,6 +3,8 @@
 // Una base con tablas y sin ese registro (un SQL de respaldo cargado antes de migrar no trae d1_migrations,
 // backup-format.ts) pasaba como vacía. Ahora se mira el esquema real (sqlite_master) y debe estar vacío.
 // Falla con produccion.mjs de caab3a3/4492f123.
+// CX-65R4 (Codex sobre caab3a3), Major: con todas las migraciones aplicadas, «sin pendientes» devolvía 0 antes de
+// evaluar el primer despliegue. Ahora el primer despliegue se evalúa antes y una base migrada no cuenta como nueva.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -35,16 +37,16 @@ describe('primer despliegue: esquema real antes de saltar el respaldo', () => {
   };
 
   it('base con tablas y sin d1_migrations: falla sin migrar', async () => {
-    const d1 = fake({ status: 0, stdout: JSON.stringify([{ results: [{ type: 'table', name: 'records' }, { type: 'table', name: 'allowlist' }] }]) });
+    const d1 = fake({ status: 0, stdout: JSON.stringify([{ results: [{ type: 'table', name: 'records' }, { type: 'index', name: 'allowlist_idx' }], success: true }]) });
     const out = capture();
     assert.equal(await main(first, { print: out.print, run: d1.run }), 1);
-    assert.match(out.text(), /^FAIL primer despliegue, pero la base tiene 2 tabla\(s\)/m);
+    assert.match(out.text(), /^FAIL primer despliegue, pero la base tiene 2 objeto\(s\) del esquema/m);
     assert.ok(d1.calls.some((c) => c.includes('d1 execute DB --remote --json --command') && c.includes('sqlite_master')));
-    assert.ok(!/records|allowlist/.test(out.text()), 'no imprime nombres de la base en el resumen público');
+    assert.ok(!/records|allowlist_idx/.test(out.text()), 'no imprime nombres de la base en el resumen público');
   });
 
   it('esquema ilegible o salida rara: falla', async () => {
-    for (const schema of [{ status: 1, stderr: 'Authentication error' }, { status: 0, stdout: 'no es json' }, { status: 0, stdout: '[{}]' }]) {
+    for (const schema of [{ status: 1, stderr: 'Authentication error' }, { status: 0, stdout: 'no es json' }, { status: 0, stdout: '[{}]' }, { status: 0, stdout: JSON.stringify([{ results: [], success: false }]) }]) {
       const out = capture();
       assert.equal(await main(first, { print: out.print, run: fake(schema).run }), 1);
       assert.match(out.text(), /^FAIL primer despliegue: no se pudo leer el esquema real/m);
@@ -53,8 +55,21 @@ describe('primer despliegue: esquema real antes de saltar el respaldo', () => {
 
   it('base vacía de verdad: pasa', async () => {
     const out = capture();
-    assert.equal(await main(first, { print: out.print, run: fake({ status: 0, stdout: JSON.stringify([{ results: [] }]) }).run }), 0);
+    assert.equal(await main(first, { print: out.print, run: fake({ status: 0, stdout: JSON.stringify([{ results: [], success: true }]) }).run }), 0);
     assert.match(out.text(), /^PASS respaldo antes de migrar: primer despliegue sobre una base vacía/m);
+  });
+
+  it('base con todas las migraciones aplicadas: no es un primer despliegue, falla sin leer esquema ni respaldo', async () => {
+    const calls = [];
+    const run = (args) => {
+      calls.push(args.slice(0, 2).join(' '));
+      if (args[1] === 'migrations') return { status: 0, stdout: 'No migrations to apply!' };
+      throw new Error('no debe leer nada más');
+    };
+    const out = capture();
+    assert.equal(await main(first, { print: out.print, run }), 1);
+    assert.match(out.text(), /^FAIL primer despliegue, pero la base ya tiene migraciones aplicadas/m);
+    assert.deepEqual(calls, ['d1 migrations']);
   });
 
   it('la consulta ignora lo interno de SQLite y D1, y d1_migrations', () => {
@@ -62,7 +77,7 @@ describe('primer despliegue: esquema real antes de saltar el respaldo', () => {
     for (const internal of ["'sqlite_'", "'_cf_'", "'d1_migrations'"]) assert.ok(USER_TABLES_SQL.includes(internal), internal);
   });
 
-  it('en una D1 local: vacía pasa, con un SQL cargado antes de migrar falla, migrada pasa sin pendientes', { timeout: 180_000 }, async () => {
+  it('en una D1 local: vacía pasa, con un SQL cargado antes de migrar falla, migrada falla como primer despliegue y pasa en uno normal', { timeout: 180_000 }, async () => {
     const persist = join(work, 'd1-local');
     const wrangler = join(SERVER, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
     const env = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' };
@@ -79,12 +94,15 @@ describe('primer despliegue: esquema real antes de saltar el respaldo', () => {
     assert.equal(loaded.status, 0, loaded.stderr);
     const out = capture();
     assert.equal(await main(first, { print: out.print, run: local }), 1, out.text());
-    assert.match(out.text(), /^FAIL primer despliegue, pero la base tiene 1 tabla\(s\)/m);
+    assert.match(out.text(), /^FAIL primer despliegue, pero la base tiene 1 objeto\(s\) del esquema/m);
     assert.equal(local(['d1', 'execute', 'DB', '--remote', '--command', 'DROP TABLE allowlist', '--config', 'c']).status, 0);
     const migrated = local(['d1', 'migrations', 'apply', 'DB', '--remote', '--config', 'c']);
     assert.equal(migrated.status, 0, migrated.stderr);
-    const after = capture();
-    assert.equal(await main(first, { print: after.print, run: local }), 0, after.text());
-    assert.match(after.text(), /sin migraciones pendientes/);
+    const again = capture();
+    assert.equal(await main(first, { print: again.print, run: local }), 1, again.text());
+    assert.match(again.text(), /^FAIL primer despliegue, pero la base ya tiene migraciones aplicadas/m);
+    const normal = capture();
+    assert.equal(await main(['respaldo-antes-de-migrar', '--config', 'c'], { print: normal.print, run: local }), 0, normal.text());
+    assert.match(normal.text(), /sin migraciones pendientes/);
   });
 });
