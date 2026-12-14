@@ -1,15 +1,15 @@
 import { useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import { openScratchStore, storageLine } from '../platform/store';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Notice, Screen, Title, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, Notice, Screen, Title, useBack } from './kit';
 import { BowRule } from './OrderKit';
-import { color } from './theme';
+import { color, space, type } from './theme';
 
 const PLATFORM_NAMES: Partial<Record<typeof Platform.OS, string>> = { android: 'Android', ios: 'iOS', web: 'Web' };
 
-export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
+export function HelpScreen({ api, onDone, onReplayPrices }: { api: SessionApi; onDone: () => void; onReplayPrices?: () => void }) {
   const [contract, setContract] = useState<ContractResult[] | null>(null);
   const [running, setRunning] = useState(false);
   const [problem, setProblem] = useState(false);
@@ -48,8 +48,13 @@ export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => voi
         {linked && <Body>Código de este teléfono: {linked}</Body>}
         <Body>{storageLine}</Body>
         {api.web && <Body>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
-        {/* #137 (P-32): the welcome again; it ends with the tip on Cotizar. */}
-        <Button variant="quiet" label="Ver la bienvenida otra vez" onPress={api.replayWelcome} />
+        {/* #352 (P-39): «Volver a ver». The welcome ends with the tip on Cotizar (P-32); the price one opens Precios with its
+            line from the first step. Neither changes what this phone marked as seen. */}
+        <Text style={styles.section} accessibilityRole="header">Volver a ver</Text>
+        <ActionRows>
+          <ActionRow label="Bienvenida" go onPress={api.replayWelcome} />
+          {onReplayPrices && <ActionRow label="Cómo sale el precio" go onPress={onReplayPrices} />}
+        </ActionRows>
         <Body muted>Versión 0.6.1 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Body>
         <Button label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
         {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
@@ -61,3 +66,7 @@ export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => voi
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  section: { ...type.heading, marginTop: space.md },
+});

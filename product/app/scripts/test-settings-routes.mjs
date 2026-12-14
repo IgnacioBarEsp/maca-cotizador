@@ -235,10 +235,10 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
 
     await suite.test('E1 muestra una sola regla, calcula en vivo y conserva la primera fila', async () => {
       await prices(photo ? '?photo' : '');
-      if (photo) await page.getByAltText('Ramo de demostración', { exact: true }).evaluate((image) => image.decode());
+      // P-39 (#352): no photo; the caption names her own bouquet.
       assert.equal(await page.getByRole('slider').count(), 0);
       for (const oldText of ['Forma de calcular', 'Porcentajes corregidos']) assert.equal(await text(oldText).count(), 0);
-      await text('Ramo de demostración · te cuesta $200').waitFor();
+      await text('Con tu ramo «Ramo ficticio» · te cuesta $200').waitFor();
       await text('2.60').waitFor();
       await page.getByLabel('ganas $160', { exact: true }).waitFor();
       if (captures) {
@@ -282,7 +282,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await newName.getAttribute('placeholder'), 'Nombre');
       const added = slider('precio nuevo');
       assert.equal(await added.getAttribute('aria-valuetext'), 'costo × 1.75');
-      await text('Ramo de demostración · te cuesta $200').click();
+      await text('Con tu ramo «Ramo ficticio» · te cuesta $200').click();
       assert.equal(await newName.count(), 0);
       const row = button('Seleccionar Al 67 %');
       const point = await row.boundingBox();
@@ -291,7 +291,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await page.waitForTimeout(550);
       await page.mouse.up();
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre de Al 67 %');
-      await text('Ramo de demostración · te cuesta $200').click();
+      await text('Con tu ramo «Ramo ficticio» · te cuesta $200').click();
       const swipe = await row.boundingBox();
       await page.mouse.move(swipe.x + swipe.width - 32, swipe.y + swipe.height / 2);
       await page.mouse.down();
@@ -344,11 +344,11 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await at80.click();
       const inserted = button('Seleccionar Al 80 %');
       await inserted.waitFor();
-      assert.equal(await inserted.evaluate((node) => getComputedStyle(node.parentElement).backgroundColor), 'rgb(241, 229, 195)');
+      assert.equal(await inserted.evaluate((node) => getComputedStyle(node.parentElement.parentElement).backgroundColor), 'rgb(241, 229, 195)');
       assert.deepEqual((await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute('aria-label')))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 69 %', 'Seleccionar Al 67 %']);
       await page.waitForFunction(() => {
-        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
         return row && getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)';
       });
       await button('Guardar precios').click();
@@ -393,7 +393,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.deepEqual(await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute('aria-label'))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 67 %', 'Seleccionar Al 69 %']);
       await page.waitForFunction(() => {
-        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
         if (!row) return false;
         const faded = getComputedStyle(row).backgroundColor.match(/^rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)$/);
         return !!faded && Number(faded[1]) > 0 && Number(faded[1]) < 1;
@@ -536,7 +536,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
           if (count < 10) await withinViewport(button('Agregar precio'));
           await withinViewport(button('Calcular porcentaje'));
           if (withPhoto && captures) {
-            await page.getByLabel('Ramo de demostración', { exact: true }).waitFor();
+            await text('Con tu ramo «Ramo ficticio» · te cuesta $200').waitFor();
             await page.evaluate(() => document.fonts.ready.then(() => true));
             await mkdir(resolve(captures), { recursive: true });
             await page.screenshot({ path: join(resolve(captures), 'edge-e1-lista-larga.png'), animations: 'disabled' });
@@ -579,12 +579,12 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         assert.equal(await rows().count(), 10);
         assert.equal(await rows().nth(5).getAttribute('aria-label'), 'Seleccionar Al 80 %');
         await page.waitForFunction(() => {
-          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
           const background = row && getComputedStyle(row).backgroundColor;
           return background && background !== 'transparent' && !/^rgba\([^)]*, 0\)$/.test(background);
         }, undefined, { timeout: 1200 });
         await page.waitForFunction(() => {
-          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
           return row && /^rgba\([^)]*, 0\)$/.test(getComputedStyle(row).backgroundColor);
         }, undefined, { timeout: 3500 });
       }
@@ -615,7 +615,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         await button(/^Preferencias/).click();
         await text('Preferencias').waitFor();
         assert.deepEqual(await page.getByRole('switch').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
-          ['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento', 'Fechas especiales']); // P-21: «Fechas especiales» vive dentro de Preferencias
+          ['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento', 'Máxima seguridad', 'Fechas especiales']); // P-21: «Fechas especiales» vive dentro de Preferencias; P-30 suma «Máxima seguridad»
         const sounds = page.getByRole('switch', { name: 'Sonidos' });
         assert.equal(await sounds.getAttribute('aria-checked'), 'false');
         assert.equal(await sounds.getAttribute('aria-disabled'), 'true');

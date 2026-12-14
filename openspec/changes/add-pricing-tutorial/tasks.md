@@ -1,0 +1,24 @@
+## 1. Gate y propuesta
+
+- [x] 1.1 `npm run sdd:ready:propose -- --issue 352`: PASS; #352 enriquecida y en el Project.
+- [x] 1.2 Variante B elegida por delegación tras la crítica externa: `docs/residencia/ux/propuestas/tutoriales/ronda1.md` y la galería.
+
+## 2. App
+
+- [x] 2.1 `pricingTutorial.ts`: líneas al tocar, al soltar y de Calcular porcentaje; `pricingExamples` con hasta 5 ramos con costo.
+- [x] 2.2 `SettingsScreen.tsx` y `PriceEditor.tsx`: la línea y la regla dentro del bloque elegido, región viva `polite`, `reveal` al 200 %, «Entendido».
+- [x] 2.3 `PriceCalculator.tsx`: la línea dentro de su resultado mientras el tutorial está activo.
+- [x] 2.4 `firstRun.ts` y `useSession.ts`: marca `tutorialPrecios`; espera `firstTip` y conflictos; sin cuenta no se marca.
+- [x] 2.5 `HelpScreen.tsx`: «Volver a ver» sin tocar la marca. `clubFlorece.ts`: «faltan N para su d'tallito sorpresa».
+- [x] 2.6 Guarda de doble toque: editar, agregar, elegir o «Deshacer» la cancelan; «Deshacer» de descartar la arma.
+- [x] 2.7 `10-flujos.md` y `flows/registry.ts` (F-12, F-15).
+
+## 3. Evidencia
+
+- [x] 3.1 Vitest app `--pool=threads` 1282/1282, `src/flows` 9/9 y `tsc --noEmit` sin errores (14 dic).
+- [x] 3.2 Edge en verde: `test-tutorial-precios` 3/3 (incluye Calcular porcentaje), `test-settings-routes` 17/17, `test-settings-undo` 64/64 (F-12 = 3 toques), `test-web-pointer-358` 7/7 y `test-mobile-taps` 10/10.
+- [x] 3.3 G1 y D11: la prueba leía el fondo del `parentElement` del botón «Seleccionar», que ahora es la línea interna; apunta a la fila (`parentElement.parentElement`). La comprobación de «resaltado que se apaga» ya no pasa en falso.
+- [x] 3.4 Fallas previas de main: décima plaza y F-12 eran de la app (guarda de #358 que tiraba toques reales); «Sonidos» era de la prueba (faltaba «Máxima seguridad»).
+- [x] 3.5 Mutaciones 3/3 detectadas: sin esperar `firstTip`, replay que marca y sin cuenta que pide deslizar.
+- [ ] 3.6 TalkBack en el S21: la línea se anuncia sin mover el foco y la regla sigue `adjustable`. Pendiente declarado: requiere el teléfono físico.
+- [ ] 3.7 Revisión adversarial de otro asiento, con sus dos mitades (código y diseño).

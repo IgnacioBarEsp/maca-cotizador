@@ -247,6 +247,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'AjustesScreen', action: 'Precios y descuentos', result: 'La regla de precios', place: 'pantalla' },
         { screen: 'SettingsScreen', action: 'Editar un precio, «Quitar» con «Deshacer» o «Calcular porcentaje»', result: 'Los precios por guardar', place: 'dato' },
+        { screen: 'SettingsScreen', action: 'La primera vez, o desde Ayuda: tocar un precio y soltar la regla; «Cambiar» elige su ramo y «Entendido» cierra (P-39)', result: 'Una línea dentro de la fila elegida dice de dónde sale el precio y cuánto le queda', place: 'dato' },
         { screen: 'PriceCalculator', action: 'El porcentaje y «Agregar»', result: 'Un precio nuevo en la regla', place: 'pantalla' },
       ],
       taps: { usual: 3, long: null, source: 'recorrido' },
@@ -306,6 +307,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'PreferencesScreen', action: 'Modo, animaciones y sonidos', result: 'Ajustes', place: 'dato' },
         { screen: 'PreferencesScreen', action: '«Máxima seguridad»: activarla pide una clave nueva dos veces; quitarla pide la actual, en la hoja corta (P-30). En el teléfono confirma con huella o PIN', result: 'La clave y el bloqueo de 5 minutos, o abrir directo; los datos no cambian', place: 'hoja' },
         { screen: 'HelpScreen', action: '«Revisar que todo guarde bien»', result: 'El resultado de la revisión', place: 'pantalla' },
+        { screen: 'HelpScreen', action: '«Volver a ver» › «Bienvenida» o «Cómo sale el precio» (P-39)', result: 'La bienvenida, o Precios con su línea desde el paso 1; la marca de visto no cambia', place: 'pantalla' },
       ],
       taps: { usual: 1, long: 5, source: 'recorrido' },
       remember: 'Nada',

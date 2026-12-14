@@ -141,8 +141,8 @@ export function clubView(input: ClubInput): ClubView {
   const rule = full
     ? (window.endDate ? `Vigente al ${clubDate(window.endDate)}` : 'Jardín completo')
     : card.owed > 0
-      ? `El próximo pedido que llegue pagado y con el mínimo del Club repone esa flor · faltan ${missing} para otro regalo`
-      : `Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · ${plural(missing, 'falta', 'faltan')} ${missing}`;
+      ? `El próximo pedido que llegue pagado y con el mínimo del Club repone esa flor · faltan ${missing} para otro d'tallito sorpresa`
+      : `Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · ${plural(missing, 'falta', 'faltan')} ${missing} para su d'tallito sorpresa`;
   const rings: Ring[] = Array.from({ length: CLUB_FLORECE_CARD_SIZE }, (_, index) =>
     index < card.flowersOnCard ? (full ? 'dorado' : 'flor') : 'vacio');
   let undo: ClubView['undo'] = null;

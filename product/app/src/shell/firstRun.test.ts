@@ -28,3 +28,45 @@ describe('bienvenida del primer uso', () => {
     expect(welcomeFromMeta('si', 'no', null, null).tip).toBe(false);
   });
 });
+
+// #352 (P-39): the tutorial of Precios y descuentos.
+import { pricingTutorialMarks, pricingTutorialOn, tutorialSeenFromMeta, type PricingTutorialGate } from './firstRun';
+
+const gate = (over: Partial<PricingTutorialGate> = {}): PricingTutorialGate =>
+  ({ seen: false, replay: false, editable: true, firstTipPending: false, pendingReview: false, ...over });
+
+describe('tutorial de Precios y descuentos', () => {
+  it('se muestra la primera vez que Precios se puede editar y no espera otro aviso', () => {
+    expect(pricingTutorialOn(gate())).toBe(true);
+  });
+
+  it('visto, o mientras el meta carga, no se muestra solo', () => {
+    expect(pricingTutorialOn(gate({ seen: true }))).toBe(false);
+    expect(pricingTutorialOn(gate({ seen: null }))).toBe(false);
+  });
+
+  it('sin cuenta no aparece solo ni se marca como visto', () => {
+    expect(pricingTutorialOn(gate({ editable: false }))).toBe(false);
+    expect(pricingTutorialMarks({ replay: false, editable: false })).toBe(false);
+  });
+
+  it('espera al aviso de Cotizar y a los precios por revisar: un solo aviso a la vez', () => {
+    expect(pricingTutorialOn(gate({ firstTipPending: true }))).toBe(false);
+    expect(pricingTutorialOn(gate({ pendingReview: true }))).toBe(false);
+  });
+
+  it('desde Ayuda se abre siempre, incluso sin cuenta, y no cambia la marca', () => {
+    expect(pricingTutorialOn(gate({ replay: true, seen: true, editable: false, firstTipPending: true }))).toBe(true);
+    expect(pricingTutorialMarks({ replay: true, editable: true })).toBe(false);
+  });
+
+  it('«Entendido» lo marca cuando se abrió solo con Precios editable', () => {
+    expect(pricingTutorialMarks({ replay: false, editable: true })).toBe(true);
+  });
+
+  it('la marca vive en el meta y sobrevive en memoria al cambio de almacén', () => {
+    expect(tutorialSeenFromMeta('si', null)).toBe(true);
+    expect(tutorialSeenFromMeta(null, null)).toBe(false);
+    expect(tutorialSeenFromMeta(null, true)).toBe(true);
+  });
+});
