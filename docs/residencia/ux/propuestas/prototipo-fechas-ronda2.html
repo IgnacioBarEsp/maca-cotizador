@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- P-29 ronda 2 (crítica externa de Antigravity): Alt. 1 colapso por maestro y por lista · Alt. 2 fila resumen. Datos ficticios. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=360">
+<title>P-29 ronda 2 · Fechas especiales</title>
+<style>
+  body { margin: 0; background: #F5F1EA; color: #2E4A63; font: 15px/22px "Plus Jakarta Sans", system-ui, sans-serif; }
+  .screen { width: 360px; min-height: 800px; box-sizing: border-box; padding: 16px 20px; display: none; }
+  .screen:target, body:not(:has(:target)) #alt-1 { display: block; }
+  h1 { font: 28px/33px "Libre Caslon Text", Georgia, serif; margin: 8px 0 16px; }
+  .row { min-height: 56px; display: flex; align-items: center; gap: 12px; }
+  .grow { flex: 1; min-width: 0; }
+  .strong { font-weight: 600; }
+  .small { font-size: 13px; line-height: 19px; color: #5E6873; }
+  .sw { width: 36px; height: 20px; border-radius: 10px; background: #6F7C89; position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: #FFFDF9; }
+  .sw.on { background: #4A6D8C; } .sw.on::after { left: 18px; }
+  .split { width: 1px; height: 32px; background: #D9DAD7; }
+  .section { border-top: 1px solid #D9DAD7; padding-top: 8px; margin-top: 4px; }
+  .more { min-height: 48px; display: flex; align-items: center; gap: 8px; font: 18px/24px "Libre Caslon Text", Georgia, serif; }
+  .chev { color: #5E6873; }
+  .back { font-size: 15px; color: #4A6D8C; }
+  .tag { font-size: 11px; letter-spacing: 1.8px; text-transform: uppercase; color: #8A6A2F; }
+</style></head><body>
+<template id="prefs">
+  <div class="row"><div class="grow"><div class="strong">Vibración</div><div class="small">Respuesta suave al tocar botones</div></div><span class="sw on"></span></div>
+  <div class="row"><div class="grow"><div class="strong">Sonidos</div><div class="small">Ramos, envíos, pagos y entregas</div></div><span class="sw on"></span></div>
+  <div class="row"><div class="grow"><div class="strong">Avisos de pedidos</div><div class="small">Un día antes de cada entrega</div></div><span class="sw on"></span></div>
+  <div class="row"><div class="grow"><div class="strong">Reducir movimiento</div></div><span class="sw"></span></div>
+</template>
+
+<section class="screen" id="alt-1"><div class="tag">Alt. 1 · general encendido</div><h1>Preferencias</h1><div data-prefs></div>
+  <div class="section">
+    <div class="row"><div class="grow"><div class="strong">Fechas especiales</div><div class="small">5 con aviso · la próxima, Reyes Magos</div></div><span class="sw on"></span></div>
+    <div class="row"><div class="grow"><div class="strong">Reyes Magos</div><div class="small">6 de enero</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="row"><div class="grow"><div class="strong">San Valentín</div><div class="small">14 de febrero</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="row"><div class="grow"><div class="strong">Día de las Madres</div><div class="small">10 de mayo</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="more">Ver tus 7 fechas <span class="chev">›</span></div>
+    <div class="row strong">+ Agregar fecha</div>
+  </div>
+</section>
+
+<section class="screen" id="alt-1-apagado"><div class="tag">Alt. 1 · general apagado</div><h1>Preferencias</h1><div data-prefs></div>
+  <div class="section">
+    <div class="row"><div class="grow"><div class="strong">Fechas especiales</div><div class="small">Sin avisos</div></div><span class="sw"></span></div>
+  </div>
+</section>
+
+<section class="screen" id="alt-2"><div class="tag">Alt. 2 · fila resumen</div><h1>Preferencias</h1><div data-prefs></div>
+  <div class="section">
+    <div class="row"><div class="grow"><div class="strong">Fechas especiales</div><div class="small">5 con aviso · la próxima, Reyes Magos</div></div><span class="chev">›</span></div>
+  </div>
+</section>
+
+<section class="screen" id="alt-2-pantalla"><div class="tag">Alt. 2 · su pantalla</div><div class="back">‹ Preferencias</div><h1>Fechas especiales</h1>
+  <div class="row"><div class="grow"><div class="strong">Avisarme 7 días antes</div><div class="small">5 con aviso · la próxima, Reyes Magos</div></div><span class="sw on"></span></div>
+  <div class="section">
+    <div class="row"><div class="grow"><div class="strong">Navidad</div><div class="small">25 de diciembre</div></div><span class="split"></span><span class="sw"></span></div>
+    <div class="row"><div class="grow"><div class="strong">Reyes Magos</div><div class="small">6 de enero</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="row"><div class="grow"><div class="strong">San Valentín</div><div class="small">14 de febrero</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="row"><div class="grow"><div class="strong">Día de las Madres</div><div class="small">10 de mayo</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="row"><div class="grow"><div class="strong">Día del Padre</div><div class="small">21 de junio</div></div><span class="split"></span><span class="sw"></span></div>
+    <div class="row"><div class="grow"><div class="strong">Graduaciones</div><div class="small">1 de julio</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="row"><div class="grow"><div class="strong">Día de Muertos</div><div class="small">2 de noviembre</div></div><span class="split"></span><span class="sw on"></span></div>
+    <div class="row strong">+ Agregar fecha</div>
+  </div>
+</section>
+<script>for (const slot of document.querySelectorAll('[data-prefs]')) slot.append(document.getElementById('prefs').content.cloneNode(true));</script>
+</body></html>

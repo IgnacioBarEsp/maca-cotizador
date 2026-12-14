@@ -285,10 +285,10 @@ export const FLOWS: FlowRegistry = {
       id: 'F-14', name: 'Fechas especiales', tab: 'ajustes',
       trigger: 'Ajustes › Preferencias: «Fechas especiales», al final, y «Agregar fecha»; el recordatorio abre Precios con la promoción preparada',
       steps: [
-        { screen: 'PreferencesScreen', action: '«Agregar fecha», nombre y día en la hoja corta, y «Guardar fecha»', result: 'La fecha en la lista, con su interruptor; apagada se pliega a su nombre y su interruptor', place: 'hoja' },
+        { screen: 'PreferencesScreen', action: '«Agregar fecha», nombre y día en la hoja corta, y «Guardar fecha»', result: 'La fecha en la lista, con su día y su interruptor; con el general apagado la lista y «Agregar fecha» se ocultan', place: 'hoja' },
         { screen: 'SettingsScreen', action: 'La promoción preparada por el recordatorio', result: 'Los precios de la fecha', place: 'pantalla' },
       ],
-      taps: { usual: 4, long: null, source: 'codigo' },
+      taps: { usual: 4, long: 5, source: 'codigo' },
       remember: 'Nombre, día y mes',
       exit: '«Cancelar» antes de guardar; «Quitar fecha», solo en las suyas, con «Deshacer»; las de México se apagan y su día se devuelve con «Volver al …»',
       endState: 'La fecha guardada',

@@ -127,7 +127,7 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
       });
     }
 
-    await suite.test('360×800: cada fecha apagada va plegada y el 8 de marzo ya no viene (P-29)', async () => {
+    await suite.test('360×800: el general apagado oculta la lista y cada fecha dice su día (P-29 ronda 2)', async () => {
       const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
       page.setDefaultTimeout(8000);
       const errors = [];
@@ -145,31 +145,40 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await general.scrollIntoViewIfNeeded();
           await page.screenshot({ path: join(captureDir, name + '.png') });
         };
-        // Con el general apagado ninguna fecha está encendida: solo se ve su nombre.
-        await page.getByRole('button', { name: 'Navidad', exact: true }).waitFor();
-        assert.equal(await page.getByText('25 de diciembre', { exact: true }).count(), 0);
-        await shoot('fechas-colapso-real-general-apagado');
+        // Con el general apagado no queda nada que parezca activo: ni fechas, ni «Ver tus…», ni «Agregar fecha».
+        assert.equal(await page.getByRole('button', { name: /^Navidad/ }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Agregar fecha especial' }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: /^Ver tus/ }).count(), 0);
+        await shoot('fechas-ronda2-real-general-apagado');
         await general.click();
         await general.and(page.locator('[aria-checked=true]')).waitFor();
         await page.getByText('25 de diciembre', { exact: true }).waitFor();
         const christmas = page.getByRole('switch', { name: 'Avisar de Navidad, 25 de diciembre' });
         await christmas.click();
         await christmas.and(page.locator('[aria-checked=false]')).waitFor();
-        // Apagada: nombre e interruptor, sin día ni «sin aviso». Las encendidas siguen con su día.
-        await page.getByRole('button', { name: 'Navidad', exact: true }).waitFor();
-        assert.equal(await page.getByText('25 de diciembre', { exact: true }).count(), 0);
+        // Apagada sigue en su lugar y con su día: nada se mueve bajo el dedo (regla 10), sin «sin aviso».
+        const box = await page.getByRole('button', { name: 'Navidad, 25 de diciembre' }).boundingBox();
+        await page.getByText('25 de diciembre', { exact: true }).waitFor();
+        await christmas.click();
+        await christmas.and(page.locator('[aria-checked=true]')).waitFor();
+        assert.deepEqual(await page.getByRole('button', { name: 'Navidad, 25 de diciembre' }).boundingBox(), box);
+        await christmas.click();
+        await christmas.and(page.locator('[aria-checked=false]')).waitFor();
         assert.equal(await page.getByText(/sin aviso/).count(), 0);
         await page.getByRole('button', { name: /^Ver tus 6 fechas/ }).click();
         assert.equal(await page.getByText('8 de marzo', { exact: true }).count(), 0);
         assert.equal(await page.getByText('Día de la Mujer').count(), 0);
         assert.ok(await page.getByText('14 de febrero', { exact: true }).count() > 0);
-        await shoot('fechas-colapso-real-100');
+        await shoot('fechas-ronda2-real-100');
         await setTextSize(page, 200);
         assert.deepEqual(await brokenWords(page), []);
-        await shoot('fechas-colapso-real-200');
+        // Al 200 % «Fechas especiales» no pasa al título: es una preferencia más.
+        const size = (locator) => locator.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+        assert.ok(await size(page.getByText('Fechas especiales', { exact: true })) < await size(page.getByRole('heading', { name: 'Preferencias' }).first()));
+        await shoot('fechas-ronda2-real-200');
         await setTextSize(page, 100);
         await christmas.click();
-        await page.getByText('25 de diciembre', { exact: true }).waitFor();
+        await christmas.and(page.locator('[aria-checked=true]')).waitFor();
         assert.deepEqual(errors, []);
       } finally {
         await page.close();

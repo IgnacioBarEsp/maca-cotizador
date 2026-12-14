@@ -4,7 +4,7 @@
 
 «Ajustes» SHALL keep the special dates in «Preferencias», at its end (P-21): «Fechas especiales», a general switch, one datum and the list of upcoming Mexican dates, graduations and the florist's own dates, without instructional help lines or duplicate accents. The datum SHALL say how many dates send a reminder and which one will send it first, «Todas apagadas» or «Sin avisos».
 
-The general switch SHALL rule every reminder. While it is on, each date SHALL show its own switch; turning a date off SHALL stop its reminder, keep it in the list, folded to its name and its switch, and delete nothing. A date that is not turned on, and every date while the general switch is off, SHALL show only its name, without its day; the day SHALL appear when the date is on, and the line SHALL NOT say «sin aviso». «Día de la Mujer» (8 de marzo) SHALL NOT be one of the Mexican dates: a phone that saved it as it came SHALL stop offering it, and one where the florist changed its name or day SHALL keep it as her own date. While the general switch is off, no date SHALL show a switch and each one SHALL keep its choice for when it is turned on again. Where the platform has no reminders, the general switch SHALL be off and disabled and say «Solo en la app del teléfono».
+The general switch SHALL rule every reminder. While it is off, the list of dates, «Ver tus N fechas» and «Agregar fecha» SHALL be hidden. While it is on, each date SHALL show its name, its day and its own switch, whether it is on or off; turning a date off SHALL stop its reminder, keep it in its place with its day, move no other line and delete nothing, and the line SHALL NOT say «sin aviso». With more than three dates the list SHALL be folded to the next three that send a reminder, followed by «Ver tus N fechas». «Fechas especiales» SHALL use the same letter as the other preferences, so at 200 % text it never grows past the screen title. «Día de la Mujer» (8 de marzo) SHALL NOT be one of the Mexican dates: a phone that saved it as it came SHALL stop offering it, and one where the florist changed its name or day SHALL keep it as her own date. While the general switch is off, each date SHALL keep its choice for when it is turned on again. Where the platform has no reminders, the general switch SHALL be off and disabled and say «Solo en la app del teléfono».
 
 Adding or changing a date SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar fecha». An impossible day SHALL say why under its field. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, and its line SHALL become «Quitaste <fecha>.» with «Deshacer», without a timer, until she leaves «Ajustes», while the list has room for it; with the list full again «Deshacer» SHALL NOT be offered. The lock SHALL keep the sheet's text and the «Deshacer».
 
@@ -18,7 +18,7 @@ When enabled, the app SHALL schedule local device notifications (`maca-fechas-` 
 
 #### Scenario: Turning one date off
 - **WHEN** the florist turns off «Navidad» and later turns it on
-- **THEN** its reminder stops and the date stays in the list folded to «Navidad» and its switch, without its day
+- **THEN** its reminder stops and «Navidad» stays in its place with «25 de diciembre» and its switch, and no other line moves
 - **AND** turning it on schedules it again with the day it had.
 
 #### Scenario: «Día de la Mujer» is not a Mexican date
@@ -28,7 +28,7 @@ When enabled, the app SHALL schedule local device notifications (`maca-fechas-` 
 
 #### Scenario: Turning every reminder off
 - **WHEN** the florist turns off the general switch
-- **THEN** the datum says «Sin avisos», no date shows a switch and no date reminder stays scheduled
+- **THEN** the datum says «Sin avisos», the dates, «Ver tus N fechas» and «Agregar fecha» are hidden and no date reminder stays scheduled
 - **AND** turning it on again restores the choice of each date.
 
 #### Scenario: Removing her own date
