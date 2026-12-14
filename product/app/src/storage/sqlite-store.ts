@@ -11,6 +11,7 @@ import type {
   WipeOptions,
 } from '../../../shared/src/protocol/store';
 import { missingFailedOp, opRecordKey, recordKey, tombstoneKeys } from '../../../shared/src/protocol/store';
+import { clearedRecords, redactConflict, redactFailed } from '../../../shared/src/protocol/retention';
 import type { EntityName, Operation } from '../../../shared/src/protocol/types';
 
 // Native-only module (SQLCipher). The web build uses IndexedDB and never imports this file.
@@ -56,6 +57,27 @@ function toRecord(row: RecordRow): LocalRecord {
   };
 }
 
+interface ConflictRow {
+  op_id: string;
+  op: string;
+  current: string;
+}
+
+interface FailedRow {
+  local_seq: number;
+  op: string;
+  reason: string;
+  record: string | null;
+}
+
+function toConflict(row: ConflictRow): Conflict {
+  return { opId: row.op_id, op: JSON.parse(row.op) as Operation, current: JSON.parse(row.current) };
+}
+
+function toFailed(row: FailedRow): FailedOp {
+  return { localSeq: row.local_seq, op: JSON.parse(row.op) as Operation, reason: row.reason, record: row.record ? JSON.parse(row.record) : null };
+}
+
 async function putRecord(db: SQLite.SQLiteDatabase, record: LocalRecord): Promise<void> {
   await db.runAsync(
     'INSERT OR REPLACE INTO records (key, entity, id, revision, last_op_id, updated_by, seq, deleted, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -78,6 +100,22 @@ async function purgeTraces(db: SQLite.SQLiteDatabase, keys: Set<string>): Promis
     const rows = await db.getAllAsync<{ op_id: string; op: string }>(`SELECT op_id, op FROM ${table}`);
     for (const row of rows) {
       if (keys.has(opRecordKey(JSON.parse(row.op) as Operation))) await db.runAsync(`DELETE FROM ${table} WHERE op_id = ?`, row.op_id);
+    }
+  }
+}
+
+/** Takes the personal fields out of the conflicts and failed ops of anonymized records, in the caller's transaction. */
+async function redactTraces(db: SQLite.SQLiteDatabase, cleared: Map<string, LocalRecord>): Promise<void> {
+  if (cleared.size === 0) return;
+  for (const row of await db.getAllAsync<ConflictRow>('SELECT op_id, op, current FROM conflicts')) {
+    const clean = redactConflict(toConflict(row), cleared);
+    if (clean) await db.runAsync('UPDATE conflicts SET op = ?, current = ? WHERE op_id = ?', JSON.stringify(clean.op), JSON.stringify(clean.current), row.op_id);
+  }
+  for (const row of await db.getAllAsync<FailedRow>('SELECT local_seq, op, reason, record FROM failed')) {
+    const clean = redactFailed(toFailed(row), cleared);
+    if (clean) {
+      await db.runAsync('UPDATE failed SET op = ?, reason = ?, record = ? WHERE op_id = ?',
+        JSON.stringify(clean.op), clean.reason, clean.record ? JSON.stringify(clean.record) : null, clean.op.opId);
     }
   }
 }
@@ -140,6 +178,8 @@ export async function openEncryptedStore(name: string): Promise<OpenedStore> {
     await db.execAsync(`PRAGMA key = "x'${key}'"`);
     tables = 0;
   }
+  // Deleted rows are overwritten, not only marked free, so a cleared personal datum does not stay in the file (D-019).
+  await db.execAsync('PRAGMA secure_delete = ON');
   await db.execAsync(SCHEMA);
   return { store: new SqliteRecordStore(db), notice, freshDatabase: tables === 0 };
 }
@@ -186,7 +226,7 @@ export class SqliteRecordStore implements RecordStore {
     return this.serialized(() => this.db.closeAsync());
   }
 
-  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}, companions: LocalRecord[] = []): Promise<number> {
+  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string | null> = {}, companions: LocalRecord[] = []): Promise<number> {
     let localSeq = 0;
     // Serialized: no other statement can run on the connection while this transaction is open.
     await this.transaction(async () => {
@@ -219,20 +259,15 @@ export class SqliteRecordStore implements RecordStore {
   }
 
   async listFailed(): Promise<FailedOp[]> {
-    const rows = await this.serialized(() => this.db.getAllAsync<{ local_seq: number; op: string; reason: string; record: string | null }>(
+    const rows = await this.serialized(() => this.db.getAllAsync<FailedRow>(
       'SELECT local_seq, op, reason, record FROM failed ORDER BY local_seq',
     ));
-    return rows.map((row) => ({
-      localSeq: row.local_seq,
-      op: JSON.parse(row.op) as Operation,
-      reason: row.reason,
-      record: row.record ? JSON.parse(row.record) : null,
-    }));
+    return rows.map(toFailed);
   }
 
   async listConflicts(): Promise<Conflict[]> {
-    const rows = await this.serialized(() => this.db.getAllAsync<{ op_id: string; op: string; current: string }>('SELECT op_id, op, current FROM conflicts'));
-    return rows.map((row) => ({ opId: row.op_id, op: JSON.parse(row.op) as Operation, current: JSON.parse(row.current) }));
+    const rows = await this.serialized(() => this.db.getAllAsync<ConflictRow>('SELECT op_id, op, current FROM conflicts'));
+    return rows.map(toConflict);
   }
 
   async getMeta(key: string): Promise<string | null> {
@@ -253,6 +288,7 @@ export class SqliteRecordStore implements RecordStore {
       for (const record of commit.records) await putRecord(this.db, record);
       // Purge before adding: the commit's own conflicts and failed ops stay visible.
       await purgeTraces(this.db, tombstoneKeys(commit.records));
+      await redactTraces(this.db, clearedRecords([...commit.records, ...(commit.withheld ?? [])]));
       for (const conflict of commit.conflicts) {
         await this.db.runAsync(
           'INSERT OR REPLACE INTO conflicts (op_id, op, current) VALUES (?, ?, ?)',
@@ -271,16 +307,18 @@ export class SqliteRecordStore implements RecordStore {
           entry.record ? JSON.stringify(entry.record) : null,
         );
       }
+      await writeMeta(this.db, commit.meta ?? {});
       // Checked after the writes on purpose: the ROLLBACK undoes them.
       const missing = missingFailedOp(commit, inOutbox);
       if (missing) throw new Error('missing_pending_write');
     });
   }
 
-  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = []): Promise<void> {
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = [], withheld: LocalRecord[] = []): Promise<void> {
     await this.transaction(async () => {
       for (const record of records) await putRecord(this.db, record);
       await purgeTraces(this.db, tombstoneKeys(records));
+      await redactTraces(this.db, clearedRecords([...records, ...withheld]));
       for (const { opId, op, current } of conflicts) {
         await this.db.runAsync('INSERT OR REPLACE INTO conflicts (op_id, op, current) VALUES (?, ?, ?)',
           opId, JSON.stringify(op), JSON.stringify(current));

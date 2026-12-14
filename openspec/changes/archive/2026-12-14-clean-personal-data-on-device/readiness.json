@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 222,
+  "change": "clean-personal-data-on-device",
+  "surfaces": [
+    "auth-security",
+    "data-migration-sync",
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate clean-personal-data-on-device --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, deltas, tareas y E-058.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · 184 enlaces relativos en los .md que cambia la rama (E-058, README de evidencia, galería, 10-data-model, guía 04 y el change), 0 rotos; comprobado en la nube el 13 de diciembre de 2026.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · docs/residencia/evidence/README.md → E-058; ux/11-galeria.md fila P-10 → E-058; 10-data-model.md sección de retención → E-058 → diseño del change.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · E-058 separa PASS, PASS simulado y SKIP (Android y rollback); solo datos ficticios. Las revisiones nube de H1/H2 nombran lo que no se corrió.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · App 692, Worker 160 y Shared 132 en la primera ronda; tras H1/H2 y la tercera revisión, Shared 150 y App 836; recorrido en Edge. Sobre c26d01a en la nube: ver tarea 2.10.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · Sin controles nuevos: solo cambia el texto de un aviso que ya existía, en el mismo componente, y «Quitar aviso» conserva su lugar (revisión visual de E-058).",
+      "justification": "El lector de pantalla no se probó: queda en keyboard-and-assistive-technology-review.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · Aviso capturado en Edge a 360 × 800: tres líneas sin desborde, mismo patrón y familia de los demás avisos, ningún símbolo nuevo (tabla «Revisión visual»).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md#cierre-en-la-pc · test-device-retention.mjs en Edge: el aviso P-10 a 360 × 800 y a 320 × 640 con texto al 200 %, sin palabras partidas ni desborde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "Suite del Worker sin cambios en la autorización: 160 pruebas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · Desconexión por la cuenta y recarga en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md · Sin migración: la rama no cambia el esquema de IndexedDB ni de SQLite (diff contra main sin versiones ni tablas nuevas). El contrato común de limpieza corre en los tres almacenes con el esquema vigente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md#cierre-en-la-pc · Ensayo con fake-indexeddb: una base limpiada por #222 la abre el almacén de main sin datos personales, guarda un cambio nuevo y #222 la vuelve a abrir. Sin cambio de versión de la base.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · Contrato común en los tres almacenes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · Corte a mitad de la transacción, reintento y aviso quitado durante la limpieza.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "package.json y lockfiles sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido local del diff y archivos nuevos por firmas de credenciales y claves privadas, sin coincidencias. Capturas fuera del repositorio.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #222.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/proposal.md",
+      "justification": "Protocolo compartido, almacenes, apertura de sesión y el texto de un aviso; esquema y Worker vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+      "justification": "E-058, TLDR, diseño y la sección de retención de 10-data-model, leídos en tres revisiones adversariales (primera, H1/H2 y tercera).",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md",
+      "justification": "«Hallazgos de la revisión que no se corrigen aquí» y «Preguntas de la revisión»: foto en cola de un registro vencido, restos de una versión anterior, «recuperados» que el servidor ya no tiene y saldo pendiente (D-039). R1 de la tercera revisión queda como Minor previo.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Fila P-10, variante A elegida por delegación, comparada con la captura a 360 × 800 de E-058.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+      "justification": "Edge verificó el aviso como texto, «Quitar aviso» con nombre accesible y su «Deshacer» (P-07). TalkBack y el S21 quedan en SKIP, sin medir, en #254.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+      "justification": "Edición sin conexión rechazada con el aviso, desconexión y recarga, «Olvidé mi clave» y «Cancelar» en Edge con servidor simulado; aviso de grupo con un cambio vencido.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md",
+      "justification": "Datos personales que quedaban en el teléfono tras el plazo (rechazos, conflictos, «recuperados», imágenes). Solo el servidor decide el vencimiento para que un reloj atrasado no borre antes; IndexedDB puede conservar en disco valores ya borrados, cifrados, hasta compactar. Un teléfono que no sincroniza conserva el dato hasta recibir el registro limpio.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+      "justification": "Sin cambios de autorización ni de permisos: la suite del Worker pasa sin tocar auth; el teléfono solo limpia lo que el servidor ya anonimizó.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+      "justification": "Corte a mitad en SQLite revierte y el reintento termina; el cursor no avanza si la escritura falla; la desconexión interrumpida se termina al abrir. En Android físico queda para el lote del S21 (#254).",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "Los plazos son los de D-019, que no cambian; Ignacio delegó la entrega (D-051). La confirmación de MACA antes de cargar datos reales sigue como compuerta de #92, fuera de este cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/guia/06 RESPALDO Y RESTAURACION.md",
+      "justification": "El cambio no toca el respaldo ni su formato. El respaldo y la restauración del servidor siguen la guía 06 y E-063 (respaldo.test.mjs). Hueco anotado en el diseño: «recuperados» que el servidor ya no tiene no reciben la limpieza.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md",
+      "justification": "Los plazos no cambian (#97, D-039); el teléfono quita el dato vencido en la misma escritura del registro y no borra lo pendiente. H1 y H2 (conflicto order_exists y pedido rechazado sin guardar) corregidos; una lápida no cuenta como plazo vencido (tercera revisión).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+      "justification": "Primera: 0 Blocker, 2 Major (M1 corregido, M2 a #262). Segunda (nube, c2d3b86): 0 Blocker, 2 Major (H1 corregido aquí, H3 por #268). H1/H2 (nube, d8b763b): 1 Major (A1) corregido. Tercera (nube, 9cf821c): aprobado, 0 Blocker, 0 Major, 1 Minor previo (R1) y 3 Nit.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits de #222 y publicar un Worker nuevo hacia adelante. Regla de #268: corregir hacia adelante y no volver a un Worker anterior a #268 ni restaurar con un restaurador anterior. No hay migración ni cambio de formato en el teléfono: la versión anterior abre la misma base, y lo ya limpiado no vuelve.",
+    "status": "verified",
+    "evidence": "docs/residencia/guia/06 RESPALDO Y RESTAURACION.md",
+    "justification": "Ensayado el 13 de diciembre de 2026: la app anterior abre la base limpiada y sigue guardando. Regla de #268: se corrige hacia adelante, nunca con un Worker anterior."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
