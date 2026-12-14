@@ -110,6 +110,10 @@ async function customize(project) {
 
   const rootPath = join(project, 'src/shell/Root.tsx');
   let root = await readFile(rootPath, 'utf8');
+  // Por presupuesto is live since #48; this walkthrough measures the rows of each combination, so the URL decides.
+  const liveWays = `availableWays={{ presupuesto: () => { api.setMessage(''); setBudget({ amount: '' }); } }}`;
+  assert(root.includes(liveWays), 'Root debe encender «Por presupuesto» con availableWays.');
+  root = root.replace(liveWays, '');
   root = root.replace(
     `{tab === 'cotizar' && <HomeScreen api={api}`,
     `{tab === 'cotizar' && <HomeScreen api={api} availableWays={(globalThis as { __macaWays?: Record<string, () => void> }).__macaWays}`,

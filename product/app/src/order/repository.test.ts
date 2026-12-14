@@ -18,7 +18,7 @@ const numbers = storedNumbers(lines, [{ id: 'base', label: 'Base', multiplier: '
 const draft: QuoteDraft = {
   ...numbers, title: 'Ramo ficticio', id: null, base: null, entry: 'modelo', status: 'borrador', lines,
   modelId: null, variantId: null, clientId: null, useSeasonPrices: false, finalReason: null, shareImage: false,
-  finalPriceCents: 500, manualPriceReferenceCents: null,
+  finalPriceCents: 500, manualPriceReferenceCents: null, budgetCents: null,
 };
 const source = { kind: 'counter', id: 'quote-ficticia', draft } as const;
 const delivery = defaultDelivery(new Date(now));

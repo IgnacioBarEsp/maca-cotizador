@@ -12,7 +12,7 @@ import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
 import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
-import { draftFromRecord, editDraft, openBouquetQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord } from '../quote/repository';
+import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
@@ -24,6 +24,7 @@ import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
+import { BudgetScreen } from '../ui/BudgetScreen';
 import { OrderWizard } from '../ui/OrderWizard';
 import { StoreSale } from '../ui/StoreSale';
 import { OrdersScreen } from '../ui/OrdersScreen';
@@ -158,6 +159,8 @@ function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
   const [pickingBouquet, setPickingBouquet] = useState<{ clientId: string | null } | null>(null);
   const [history, setHistory] = useState(false);
+  // «Por presupuesto» (#48): the amount stays while the editor is open, so ‹ Por presupuesto finds it and its list.
+  const [budget, setBudget] = useState<{ amount: string } | null>(null);
   // Whose data is open. When the account leaves this phone or another one enters, what was being written goes with its
   // data: every screen that holds names, phones, notes or payments is tied to it (#250, second review).
   const dataScope = api.session?.dataScope;
@@ -224,6 +227,7 @@ function Shell({ api }: { api: SessionApi }) {
     setConversion(null);
     setCounterPicker(false);
     setPickingBouquet(null);
+    setBudget(null);
     setHistory(false);
     setQuote(null);
     setOrderNotice(notice ? { id: order.id, text: notice } : null);
@@ -233,7 +237,7 @@ function Shell({ api }: { api: SessionApi }) {
   const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.kind === 'create'
     && op.entityId !== current.id && (op.entityId === openOrderId || current.id === openOrderId));
   const openOrder = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? openOrderId));
-  const innerOpen = quote !== null || pickingBouquet !== null || counterPicker || conversion !== null || openOrderId !== null;
+  const innerOpen = quote !== null || pickingBouquet !== null || budget !== null || counterPicker || conversion !== null || openOrderId !== null;
   const hideTabs = innerOpen || history;
   const reminderReady = api.phase === 'lista' && api.orderData !== null;
   const openReminder = useRef<(ids: readonly string[]) => void>(() => {});
@@ -246,6 +250,7 @@ function Shell({ api }: { api: SessionApi }) {
     setConversion(null);
     setCounterPicker(false);
     setPickingBouquet(null);
+    setBudget(null);
     setHistory(false);
   };
   useEffect(() => {
@@ -262,6 +267,7 @@ function Shell({ api }: { api: SessionApi }) {
       setConversion(null);
       setCounterPicker(false);
       setPickingBouquet(null);
+      setBudget(null);
       setOpenOrderId(null);
       setHistory(false);
       setTab('ajustes');
@@ -281,6 +287,7 @@ function Shell({ api }: { api: SessionApi }) {
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={Platform.OS !== 'web' && hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
         <BackScope active={!hideTabs}>
           {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); setPickingBouquet({ clientId: null }); }}
+            availableWays={{ presupuesto: () => { api.setMessage(''); setBudget({ amount: '' }); } }}
             onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
           {tab === 'pedidos' && <OrdersScreen key={`${settingsScope}:${agendaKey}`} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen key={settingsScope} api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
@@ -306,7 +313,7 @@ function Shell({ api }: { api: SessionApi }) {
           savedNotice={orderNotice?.id === openOrder.id ? orderNotice.text : undefined}
           backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tabLabel}
           onBack={() => { setOpenOrderId(null); setOrderNotice(null); }}
-          onAgenda={() => { setOpenOrderId(null); setOrderNotice(null); setQuote(null); setHistory(false); setPickingBouquet(null); setTab('pedidos'); }} />
+          onAgenda={() => { setOpenOrderId(null); setOrderNotice(null); setQuote(null); setHistory(false); setPickingBouquet(null); setBudget(null); setTab('pedidos'); }} />
       ) : (
         <View style={styles.body}>
           <TabBack enabled={api.phase === 'lista'} onBack={() => setOpenOrderId(null)} />
@@ -331,9 +338,9 @@ function Shell({ api }: { api: SessionApi }) {
           }
         }} />
       ) : quote ? (
-        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : tabLabel}
+        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : budget ? 'Por presupuesto' : tabLabel}
           onBack={() => { api.setMessage(''); setQuote(null); }}
-          sentBackLabel={history ? 'Tus cotizaciones' : tabLabel} onSentBack={() => { api.setMessage(''); setPickingBouquet(null); setQuote(null); }}
+          sentBackLabel={history ? 'Tus cotizaciones' : tabLabel} onSentBack={() => { api.setMessage(''); setPickingBouquet(null); setBudget(null); setQuote(null); }}
           onConvert={(record) => { setQuote(record); startConversion({ kind: 'quote', id: record.id }); }}
           onCounter={(draft) => {
             setQuote(draft);
@@ -343,6 +350,19 @@ function Shell({ api }: { api: SessionApi }) {
         <BouquetPicker api={api} backLabel={pickingBouquet.clientId ? 'Clientes' : 'Cotizar'}
           onPick={(model) => begin(model, pickingBouquet.clientId)}
           onBack={() => { api.setMessage(''); setPickingBouquet(null); }} />
+      ) : budget ? (
+        <BudgetScreen api={api} amount={budget.amount} onChangeAmount={(amount) => setBudget({ amount })}
+          onBack={() => { api.setMessage(''); setBudget(null); }}
+          onPick={(option, budgetCents) => {
+            const model = api.catalog?.models.find(({ id }) => id === option.modelId);
+            if (!api.catalog || !model) return;
+            try {
+              setQuote(openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode));
+              api.setMessage('');
+            } catch {
+              api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
+            }
+          }} />
       ) : history ? null : (
         <BottomNav items={TABS} active={tab} onChange={(next) => {
           if (!canLeaveCurrentTab(next)) return;
