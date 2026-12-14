@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { passwordField, passwordFormErrors, privacyUrl } from './passwordForm';
+import { createSubmitGuard, passwordField, passwordFormErrors, privacyUrl, runOnce } from './passwordForm';
 
 describe('«Cambiar contraseña» y aviso de privacidad (#174, B-R2)', () => {
   it('revisa los tres campos antes de enviar y pone cada error bajo su campo', () => {
@@ -24,5 +24,21 @@ describe('«Cambiar contraseña» y aviso de privacidad (#174, B-R2)', () => {
     expect(privacyUrl('javascript:alert(1)')).toBeNull();
     expect(privacyUrl('https://ejemplo.invalid/a b')).toBeNull();
     expect(privacyUrl('  https://ejemplo.invalid/privacidad  ')).toBe('https://ejemplo.invalid/privacidad');
+  });
+
+  it('un doble toque o Enter más toque envía una sola vez (NUBE-174B)', async () => {
+    const guard = createSubmitGuard();
+    let release: () => void = () => {};
+    let calls = 0;
+    const task = () => { calls += 1; return new Promise<string>((resolve) => { release = () => resolve('listo'); }); };
+    const first = runOnce(guard, task);
+    const second = runOnce(guard, task);
+    expect(calls).toBe(1);
+    await expect(second).resolves.toBeUndefined();
+    release();
+    await expect(first).resolves.toBe('listo');
+    // Después de terminar (o de fallar) se puede volver a intentar.
+    await expect(runOnce(guard, () => Promise.reject(new Error('sin red')))).rejects.toThrow('sin red');
+    await expect(runOnce(guard, async () => 'otra vez')).resolves.toBe('otra vez');
   });
 });

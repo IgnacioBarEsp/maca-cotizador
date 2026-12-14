@@ -30,3 +30,26 @@ export function privacyUrl(value: string | undefined = process.env.EXPO_PUBLIC_P
   const url = value?.trim() ?? '';
   return /^https:\/\/[^\s]+$/.test(url) ? url : null;
 }
+
+/**
+ * One «Cambiar contraseña» at a time (NUBE-174B, m1): a double tap, or Enter plus a tap, lands before React re-renders
+ * with `saving`, so the state alone lets a second request out. The screen keeps one guard in a ref.
+ */
+export interface SubmitGuard {
+  busy: boolean;
+}
+
+export function createSubmitGuard(): SubmitGuard {
+  return { busy: false };
+}
+
+/** Runs `task` unless one is already running; a call made meanwhile returns `undefined` and sends nothing. */
+export async function runOnce<T>(guard: SubmitGuard, task: () => Promise<T>): Promise<T | undefined> {
+  if (guard.busy) return undefined;
+  guard.busy = true;
+  try {
+    return await task();
+  } finally {
+    guard.busy = false;
+  }
+}

@@ -58,7 +58,10 @@ export interface SavingSummaryInput extends SaveInput {
 export function savingSummary(input: SavingSummaryInput): SaveStatus {
   const base = saveStatus(input);
   const { linked, state, pending, notices, conflicts, lastSyncAt, clock } = input;
-  if (base.tone === 'warn' && notices > 0 && conflicts === notices) {
+  // A password, a disconnected phone or a required update outranks the conflict: the row must still ask for that
+  // action (review NUBE-174B, M1; scenario «Password to type again»).
+  const blocked = state === 'needs_password' || state === 'revoked' || state === 'update_required';
+  if (!blocked && base.tone === 'warn' && notices > 0 && conflicts === notices) {
     return { ...base, label: conflicts === 1 ? '1 cambio con conflicto' : `${conflicts} cambios con conflicto` };
   }
   if (base.tone === 'warn' || !linked) return base;

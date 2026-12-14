@@ -64,4 +64,11 @@ describe('fila «Guardado y avisos» (#174, B-R2)', () => {
     expect(savingSummary({ ...base, linked: false })).toMatchObject({ label: 'Guardado solo aquí', tone: 'calm' });
     expect(savingSummary({ ...base, pending: 2 })).toMatchObject({ label: 'Guardando 2 cambios…' });
   });
+  it('con un conflicto, la contraseña vencida, el teléfono desconectado o la actualización siguen pidiendo actuar', () => {
+    const conflict = { ...base, notices: 1, conflicts: 1 };
+    expect(savingSummary({ ...conflict, state: 'needs_password' })).toEqual({ label: 'Escribe otra vez tu contraseña', tone: 'warn', needsAction: true });
+    expect(savingSummary({ ...conflict, state: 'revoked' })).toEqual({ label: 'Entra otra vez con tu cuenta', tone: 'warn', needsAction: true });
+    expect(savingSummary({ ...conflict, state: 'revoked', revoked: 'account' })).toEqual({ label: 'Tu cuenta ya no tiene acceso', tone: 'warn', needsAction: true });
+    expect(savingSummary({ ...conflict, state: 'update_required' })).toEqual({ label: 'Actualiza la app para seguir guardando', tone: 'warn', needsAction: true });
+  });
 });

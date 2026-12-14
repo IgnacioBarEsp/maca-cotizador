@@ -1,9 +1,9 @@
 // «Cambiar contraseña» (#174, B-R2, P-25): a full view inside «Cuenta», not a sheet, because the keyboard and the
 // errors of three fields do not fit a short sheet at 360 × 800 (local exception to rule 9, recorded in P-25). Each field
 // has its own «Mostrar»; errors sit under their field; «Guardando…» while it works; a plain confirmation at the end.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
-import { passwordFormErrors, type PasswordChange } from './passwordForm';
+import { createSubmitGuard, passwordFormErrors, runOnce, type PasswordChange } from './passwordForm';
 import { useBack } from './back';
 import { ActionRow, ActionRows, Body, Button, Field, Notice, scalableSize, Screen, Title } from './kit';
 import { color, space, type } from './theme';
@@ -34,7 +34,15 @@ export function ChangePasswordScreen({ onChange, onDone }: {
   const [done, setDone] = useState(false);
   const refs = { current: useRef<TextInput>(null), next: useRef<TextInput>(null), repeat: useRef<TextInput>(null) };
   const confirmation = useRef<View>(null);
+  const heading = useRef<Text>(null);
+  // In a ref, not in state: a second tap or Enter arrives before the re-render that disables the button (NUBE-174B, m1).
+  const guard = useRef(createSubmitGuard()).current;
   useBack(() => { if (!saving) onDone(); });
+  // Opening the view moves focus to its title, so a screen reader starts at «Cambiar contraseña» (NUBE-174B, m3).
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => announce(heading.current));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const edit = (field: 'current' | 'next' | 'repeat', set: (value: string) => void) => (value: string) => {
     set(value);
@@ -42,8 +50,9 @@ export function ChangePasswordScreen({ onChange, onDone }: {
     setErrors((now) => (field === 'next' ? { ...now, next: undefined, repeat: undefined } : { ...now, [field]: undefined }));
   };
 
-  const submit = async () => {
-    if (saving) return;
+  const submit = () => runOnce(guard, send);
+
+  const send = async () => {
     setFormError('');
     const found = passwordFormErrors(current, next, repeat);
     setErrors(found);
@@ -79,7 +88,7 @@ export function ChangePasswordScreen({ onChange, onDone }: {
   return (
     <View style={styles.flex}>
       <Screen>
-        <Title>Cambiar contraseña</Title>
+        <Title focusRef={heading}>Cambiar contraseña</Title>
         {done ? (
           <View style={styles.block}>
             <View ref={confirmation} tabIndex={-1} accessible accessibilityRole="header" accessibilityLiveRegion="polite">

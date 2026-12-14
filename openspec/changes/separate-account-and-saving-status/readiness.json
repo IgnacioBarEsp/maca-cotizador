@@ -242,9 +242,9 @@
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
+      "status": "not-applicable",
       "ref": null,
-      "justification": "Gate approved-privacy-notice de Ignacio con la responsable de los datos.",
+      "justification": "El aviso de privacidad salió del alcance (nota de Orquestador en #174, 14 dic): gate manual approved-privacy-notice de Ignacio fuera de este change. Sin EXPO_PUBLIC_PRIVACY_URL https la fila no se muestra.",
       "profileCondition": null
     },
     {
@@ -258,9 +258,9 @@
     {
       "id": "privacy-and-retention-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "not-applicable",
       "ref": null,
-      "justification": "El aviso de privacidad depende del gate approved-privacy-notice.",
+      "justification": "Sin datos personales nuevos ni retención nueva: el cambio de contraseña va a Firebase y no se guarda. El aviso de privacidad es el gate approved-privacy-notice fuera de este change (nota en #174, 14 dic).",
       "profileCondition": null
     },
     {

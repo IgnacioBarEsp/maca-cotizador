@@ -57,12 +57,15 @@ export async function changePassword(
 }
 
 const PASSWORD_OFFLINE = 'No pude cambiar tu contraseña. Revisa tu internet y vuelve a intentar.';
+export const PASSWORD_ACCOUNT_GONE = 'Esta cuenta ya no está activa. Pide ayuda a quien administra.';
 
 function changePasswordMessage(code: string | undefined, reauth: boolean): string {
   if (code === 'INVALID_PASSWORD' || code === 'INVALID_LOGIN_CREDENTIALS') return 'Tu contraseña actual no es correcta.';
   if (code?.startsWith('WEAK_PASSWORD')) return 'La contraseña nueva necesita al menos 6 letras o números.';
   if (code?.startsWith('TOO_MANY_ATTEMPTS_TRY_LATER')) return 'Demasiados intentos. Espera unos minutos.';
   if (code === 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' || code === 'TOKEN_EXPIRED' || code === 'INVALID_ID_TOKEN') return 'Tu sesión venció. Entra de nuevo con tu contraseña actual y vuelve a intentar.';
+  // A disabled or deleted account is not a network problem: «Revisa tu internet» would send her to retry forever (NUBE-174B, m2).
+  if (code === 'USER_DISABLED' || code === 'USER_NOT_FOUND' || code === 'EMAIL_NOT_FOUND') return PASSWORD_ACCOUNT_GONE;
   return reauth ? 'No pude comprobar tu contraseña actual. Revisa tu internet y vuelve a intentar.' : 'No pude cambiar tu contraseña. Tu contraseña anterior sigue igual.';
 }
 

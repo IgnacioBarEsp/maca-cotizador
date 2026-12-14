@@ -17,12 +17,16 @@
 #171 (Cotizar sin barra, fusionado). #308 (diseño P-25, fusionado). `feat/cambiar-contrasena-identidad` (base).
 
 ## No objetivos
-Registro público, recuperación de contraseña, preguntas de Ayuda y cambios a cotizaciones. «Borrar mi cuenta» ya existía (P-21) y no cambia.
+Registro público, recuperación de contraseña, preguntas de Ayuda y cambios a cotizaciones. «Borrar mi cuenta» ya existía (P-21) y no cambia. El contenido y la aprobación del aviso de privacidad salen del alcance (nota de Orquestador en #174, 14 de diciembre de 2026): son el gate manual `approved-privacy-notice` de Ignacio, en «Te espera a ti». Este change solo pone la fila cuando el build trae `EXPO_PUBLIC_PRIVACY_URL` https.
+
+## Gates manuales
+- `pilot-invitation-route`: aprobado en #174; evidencia PR #294 (cuentas con rol).
+- `approved-privacy-notice`: fuera de este change (ver No objetivos).
 
 ## Riesgos
 - Credencial del teléfono desincronizada al cambiar la contraseña: no aplica; el teléfono guarda con su credencial de dispositivo, que el cambio no toca (ver [diseño](design.md)).
 - Avisos inaccesibles al quitar el banner: la fila «Guardado y avisos» dice el estado en rojo y abre los avisos.
-- Pregunta abierta para Orquestador: el brief pedía guardar el nuevo idToken en la sesión; la sesión no guarda tokens de Firebase (ver diseño).
+- idToken tras el cambio: resuelto por Orquestador (14 de diciembre de 2026). No hace falta guardarlo ni `renewCredential`: el servidor autentica solo con la credencial del dispositivo y Firebase se pide al enlazar, revocar o borrar (ver diseño).
 
 ## Rollback
 Revertir los commits de la rama. No hay migración ni cambio de servidor.

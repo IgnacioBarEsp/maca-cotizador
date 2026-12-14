@@ -35,4 +35,4 @@
 ## Límites conocidos
 
 - La sesión no guarda el idToken nuevo: no tiene dónde, porque guarda con la credencial del dispositivo. Se comprueba el uid antes y después del cambio. Pregunta abierta para Orquestador en el [diseño](../../../openspec/changes/separate-account-and-saving-status/design.md).
-- Gates manuales pendientes de Ignacio: `approved-privacy-notice` y `pilot-invitation-route`.
+- `pilot-invitation-route`: aprobado en #174 (evidencia PR #294). `approved-privacy-notice`: gate manual de Ignacio fuera de este change (nota en #174, 14 de diciembre de 2026).

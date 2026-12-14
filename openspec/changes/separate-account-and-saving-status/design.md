@@ -10,7 +10,7 @@ B-R2 de [P-25](../../../docs/residencia/ux/11-galeria.md), elegida por delegaci�
 - `Field` gana `reveal` («Mostrar»/«Ocultar» con nombre accesible propio) y `ActionRow` gana `go` (chevron).
 
 ## Contraseña y sesión
-El brief pedía guardar el nuevo idToken en la sesión. La sesión de MACA no guarda tokens de Firebase: el teléfono guarda con su credencial de dispositivo (`linkDevice`/`renewCredential`), que no cambia con la contraseña. Guardar el idToken no tendría quién lo leyera. En su lugar, `changePassword()` recibe `onProof`: tras comprobar la contraseña actual y antes de `accounts:update`, la sesión revisa que el uid de la prueba sea el de este teléfono; si no, se detiene sin cambiar nada. Después también revisa el uid del token nuevo. Pregunta para Orquestador: si quiere renovar la credencial tras el cambio, es `renewCredential` y va en otro cambio.
+El brief pedía guardar el nuevo idToken en la sesión. La sesión de MACA no guarda tokens de Firebase: el teléfono guarda con su credencial de dispositivo (`linkDevice`/`renewCredential`), que no cambia con la contraseña. Guardar el idToken no tendría quién lo leyera. En su lugar, `changePassword()` recibe `onProof`: tras comprobar la contraseña actual y antes de `accounts:update`, la sesión revisa que el uid de la prueba sea el de este teléfono; si no, se detiene sin cambiar nada. Después también revisa el uid del token nuevo. Respuesta de Orquestador (14 de diciembre de 2026): no hace falta `renewCredential`; `product/server/src/auth.ts` autentica solo con el hash de la credencial del dispositivo y Firebase solo se pide al enlazar, revocar o borrar. No guardar el idToken es correcto.
 
 ## Revisión adversarial (nube, 14 de diciembre de 2026)
 Código:
@@ -22,3 +22,13 @@ Diseño:
 - Sin banner, el aviso de contraseña vencida sigue a un toque: fila en rojo y fila «Escribir mi contraseña en Cuenta». PASS por código; SKIP en navegador.
 - 200 %: título y valor de las filas se apilan (`large`). SKIP en navegador.
 Bloqueadores 0, mayores 0 en lo que se pudo revisar; lo visual queda pendiente en Edge.
+
+## Aviso de privacidad y gates
+El aviso de privacidad salió del alcance (nota de Orquestador en #174, 14 de diciembre de 2026): `approved-privacy-notice` es un gate manual de Ignacio fuera de este change. El código no depende de él: `privacyUrl()` solo dibuja la fila con una `EXPO_PUBLIC_PRIVACY_URL` https. `pilot-invitation-route` está aprobado en #174 con el PR #294 como evidencia.
+
+## Revisión NUBE-174B (Opus, 14 de diciembre de 2026)
+- Major: `savingSummary()` cambiaba cualquier estado en rojo por «N cambio con conflicto» cuando todos los avisos eran conflictos, y la fila dejaba de pedir la contraseña, entrar otra vez o actualizar. Ahora la regla del conflicto no aplica con `needs_password`, `revoked` ni `update_required`. Corregido con prueba (escenario «Password to type again»).
+- Minor: doble toque o Enter más toque enviaba dos veces; ahora un guardia en `useRef` (`runOnce`) deja salir una sola petición. Corregido con prueba.
+- Minor: cuenta desactivada o inexistente decía «Revisa tu internet»; ahora «Esta cuenta ya no está activa. Pide ayuda a quien administra.». Corregido con prueba.
+- Minor: al abrir la vista, el foco va al título (`Title` con `focusRef`). SKIP en navegador.
+- Minor: «Mostrar» dice su estado (`checked` en nativo, `aria-pressed` en web). SKIP en lector de pantalla.

@@ -220,9 +220,11 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   return <Text style={type.eyebrow}>{children}</Text>;
 }
 
-export function Title({ children, size = 'display' }: { children: ReactNode; size?: 'display' | 'title' }) {
+export function Title({ children, size = 'display', focusRef }: { children: ReactNode; size?: 'display' | 'title'; focusRef?: Ref<Text> }) {
+  // With `focusRef` the title can take focus when its view opens (tabIndex -1 on web: focusable by code, not by Tab).
   return (
-    <Text style={size === 'display' ? styles.displayTitle : type.title} maxFontSizeMultiplier={size === 'display' ? TITLE_MAX_SCALE : undefined} accessibilityRole="header">
+    <Text ref={focusRef} {...(focusRef && Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : {})}
+      style={size === 'display' ? styles.displayTitle : type.title} maxFontSizeMultiplier={size === 'display' ? TITLE_MAX_SCALE : undefined} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -453,7 +455,10 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           onSubmitEditing={onSubmitEditing}
         />
         {reveal && secureTextEntry ? (
+          // A toggle: its state is spoken, not only its changing word (NUBE-174B, m4). Native reads `checked`; web,
+          // where aria-checked does not belong on a button, reads aria-pressed.
           <Pressable accessibilityRole="button" accessibilityLabel={`${shown ? 'Ocultar' : 'Mostrar'} (${label})`} onPress={() => setShown((now) => !now)}
+            accessibilityState={{ checked: shown }} {...(Platform.OS === 'web' ? ({ 'aria-pressed': shown } as object) : {})}
             style={styles.reveal} hitSlop={4}>
             <Text style={styles.revealText}>{shown ? 'Ocultar' : 'Mostrar'}</Text>
           </Pressable>

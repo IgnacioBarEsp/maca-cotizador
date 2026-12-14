@@ -2,7 +2,7 @@
 // lo que pasó, y nunca mandan la credencial del teléfono sin tenerla.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AccountClient, ACCOUNT_LEFT_FIREBASE, changePassword, SignUpError, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, requestAccess, signUpWithPassword,
+  AccountClient, ACCOUNT_LEFT_FIREBASE, changePassword, PASSWORD_ACCOUNT_GONE, SignUpError, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, requestAccess, signUpWithPassword,
 } from './identity';
 
 const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
@@ -104,6 +104,16 @@ describe('cambiar la contraseña (#174)', () => {
     await expect(changePassword('clave', 'a@e.test', 'actual1', 'nueva22')).rejects.toThrow('Demasiados intentos');
     vi.stubGlobal('fetch', steps([200, { idToken: 'p' }], [400, { error: { message: 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' } }]));
     await expect(changePassword('clave', 'a@e.test', 'actual1', 'nueva22')).rejects.toThrow('Tu sesión venció');
+  });
+
+  it('cuenta desactivada o inexistente dice que ya no está activa, no que revise internet (NUBE-174B)', async () => {
+    for (const code of ['USER_DISABLED', 'USER_NOT_FOUND', 'EMAIL_NOT_FOUND']) {
+      vi.stubGlobal('fetch', steps([400, { error: { message: code } }]));
+      await expect(changePassword('clave', 'a@e.test', 'actual1', 'nueva22')).rejects.toThrow(PASSWORD_ACCOUNT_GONE);
+      vi.stubGlobal('fetch', steps([200, { idToken: 'p' }], [400, { error: { message: code } }]));
+      await expect(changePassword('clave', 'a@e.test', 'actual1', 'nueva22')).rejects.toThrow(PASSWORD_ACCOUNT_GONE);
+    }
+    expect(PASSWORD_ACCOUNT_GONE).not.toContain('internet');
   });
 
   it('sin red dice que revise internet, en cualquiera de los dos pasos', async () => {
