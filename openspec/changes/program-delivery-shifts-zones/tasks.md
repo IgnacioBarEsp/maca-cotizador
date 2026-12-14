@@ -32,6 +32,13 @@
 - [x] 2b.12 Q1 de la cuarta re-revisión: si la lista se mueve bajo el candado durante el reintento (un pull entre la lectura y el candado), la escritura no se consume: vuelve a planearse sobre la lista nueva hasta 3 veces en la misma pasada; si sigue moviéndose, vuelve a su lugar en el meta sin sus preguntas y la siguiente sincronización la reintenta aunque no traiga conflictos nuevos (`hasDeliveryRetries`). En pantalla sigue siendo el rechazo «Los turnos cambiaron mientras guardabas».
 - [x] 2b.13 Re-revisión del arreglo Q1 (m-1 y m-2) y nit 5 de la cuarta re-revisión: la escritura reenviada toma su lugar en el meta; la pasada que reintenta por un pendiente redibuja; el dato de un ajuste de envío perdido dice el camino «Ajustes › Reglas de tus cotizaciones › …».
 
+## 2c. Preparación del archivo (nube, 14 de diciembre)
+
+- [x] 2c.1 Fusionar `sdd/issue-262-account-switch` archivado (`e93eea0`): choque solo en `evidence/README.md`, se conservan E-063 y E-072.
+- [x] 2c.2 Q-N1: la entrada de un guardado que espera el candado no se poda ni se confunde, y vuelve si se pierde (D-059; 2 pruebas en `product/server/test/delivery.test.ts`).
+- [x] 2c.3 Q-1: tope de 5 pasadas paradas por escritura; el aviso de conflicto se queda y las operaciones no se borran (D-059; 2 pruebas).
+- [x] 2c.4 Llenar `readiness.json` con las revisiones y el riesgo de D-057 en el rollback.
+
 ## 3. Evidencia
 
 - [x] 3.1 Demostrar que las pruebas nuevas fallan con el código de `main`.

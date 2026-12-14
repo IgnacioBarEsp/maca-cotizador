@@ -6,6 +6,7 @@ import {
 import {
   answerDeliveryQuestion,
   DELIVERY_OPS_META,
+  DELIVERY_RETRY_STOPS,
   DeliveryLockMovedError,
   DeliveryRefusedError,
   hasDeliveryRetries,
@@ -544,5 +545,102 @@ describe('re-revisión 4 en la nube de #95: la lista que se mueve bajo el candad
     await expect(save).rejects.toBeInstanceOf(DeliveryRefusedError);
     await expect(save).rejects.toThrow('Los turnos cambiaron mientras guardabas. Vuelve a intentarlo.');
     expect(await client.store.getMeta(DELIVERY_OPS_META)).toBeNull();
+  });
+});
+
+describe('archivo de #95: un guardado que espera al motor no pierde sus operaciones (Q-N1, D-059)', () => {
+  /** An engine whose `update` waits for `open` before taking the lock, as when a sync holds it. */
+  function waitingEngine(client: TestClient) {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    const waiting = Object.create(client.engine) as SyncEngine;
+    waiting.update = async (...args: Parameters<SyncEngine['update']>) => {
+      await gate;
+      return client.engine.update(...args);
+    };
+    return { engine: waiting, open };
+  }
+
+  const savedOps = async (client: TestClient) =>
+    JSON.parse((await client.store.getMeta(DELIVERY_OPS_META)) ?? '[]') as { opId: string | null; ops: DeliveryOp[] }[];
+
+  it('el reintento en segundo plano no poda la entrada de un guardado que todavía espera el candado', async () => {
+    const first = await device();
+    const second = await device();
+    // Un conflicto vivo hace que el reintento corra y pode el meta.
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: '2027-06-01' }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-06-02' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    const { engine, open } = waitingEngine(second);
+    const save = saveDeliveryOps({ store: second.store, engine }, [{ kind: 'zone-add', zone: { id: 'qn1-oriente', name: 'Zona Oriente ficticia', suggestedCents: 7000 }, index: 0 }], today);
+    // Espera a que el guardado deje su entrada y quede detrás del candado.
+    for (let tries = 0; tries < 50 && (await savedOps(second)).length < 2; tries += 1) await new Promise((resolve) => setTimeout(resolve, 1));
+    expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 1, questions: 0 });
+    open();
+    const { op } = await save;
+    const entry = (await savedOps(second)).find((saved) => saved.opId === op?.opId);
+    expect(entry?.ops.map(({ kind }) => kind)).toEqual(['zone-add']);
+    // Y si esa escritura también llega tarde, se reaplica en lugar de quedar como aviso suelto.
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-06-03' }], today);
+    await first.engine.sync();
+    await syncAndRebase(second);
+    await first.engine.sync();
+    expect((await rulesOf(first)).zones.map(({ id }) => id)).toContain('qn1-oriente');
+    expect((await rulesOf(first)).noDeliveryDates).toEqual(expect.arrayContaining(['2027-06-01', '2027-06-02', '2027-06-03']));
+    expect(await second.store.listConflicts()).toEqual([]);
+  });
+
+  it('si la entrada se pierde mientras la escritura espera al motor, vuelve con el opId de la escritura', async () => {
+    const client = await device();
+    const clearing = Object.create(client.engine) as SyncEngine;
+    clearing.update = async (...args: Parameters<SyncEngine['update']>) => {
+      await client.store.setMeta({ [DELIVERY_OPS_META]: null });
+      return client.engine.update(...args);
+    };
+    const { op } = await saveDeliveryOps({ store: client.store, engine: clearing }, [{ kind: 'date-add', date: '2027-06-04' }], today);
+    expect((await savedOps(client)).map((saved) => saved.opId)).toEqual([op?.opId]);
+  });
+});
+
+describe('archivo de #95: un error que se repite deja de reintentarse solo, con el aviso a la vista (Q-1, D-059)', () => {
+  it(`tras ${DELIVERY_RETRY_STOPS} pasadas que paran en la misma escritura, ya no se reintenta sola; el aviso y sus operaciones se quedan`, async () => {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: '2027-07-01' }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-07-02' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    // La tienda no puede leer el ajuste: cada pasada para igual (un ajuste que falta o una tienda que falla).
+    const getRecord = second.store.getRecord.bind(second.store);
+    second.store.getRecord = async () => { throw new Error('tienda sin el ajuste (ficticio)'); };
+    const broken = second.store;
+    for (let pass = 1; pass <= DELIVERY_RETRY_STOPS; pass += 1) {
+      expect(await hasDeliveryRetries(second.store)).toBe(true);
+      await expect(rebaseDeliveryConflicts({ store: broken, engine: second.engine }, today)).rejects.toThrow('tienda sin el ajuste');
+    }
+    expect(await hasDeliveryRetries(second.store)).toBe(false);
+    // El aviso de conflicto sigue en «Tu cuenta y este teléfono» y la operación no se borra.
+    expect(await second.store.listConflicts()).toHaveLength(1);
+    const meta = JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as { ops: DeliveryOp[]; stops: number }[];
+    expect(meta).toMatchObject([{ ops: [{ kind: 'date-add', date: '2027-07-01' }], stops: DELIVERY_RETRY_STOPS }]);
+    // Una pasada más ya no la toca ni lanza.
+    expect(await rebaseDeliveryConflicts({ store: broken, engine: second.engine }, today)).toEqual({ rebased: 0, questions: 0 });
+    expect(await second.store.listConflicts()).toHaveLength(1);
+    second.store.getRecord = getRecord;
+  });
+
+  it('el motor retirado por un cambio de cuenta no cuenta como pasada parada', async () => {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: '2027-07-03' }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2027-07-04' }], today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    await second.engine.retire();
+    for (let pass = 1; pass <= DELIVERY_RETRY_STOPS + 1; pass += 1) {
+      await expect(rebaseDeliveryConflicts(second, today)).rejects.toBeInstanceOf(LocalWriteScopeError);
+    }
+    expect(await hasDeliveryRetries(second.store)).toBe(true);
   });
 });

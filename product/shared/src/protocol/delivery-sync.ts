@@ -12,7 +12,7 @@ import {
 } from '../domain/delivery';
 import { validateRecord } from '../domain/dictionary';
 import { SETTING_ID } from '../domain/seed';
-import type { SyncEngine } from './engine';
+import { LocalWriteScopeError, type SyncEngine } from './engine';
 import type { RecordStore } from './store';
 import { changesDeliveryRules, DELIVERY_RULE_FIELDS, type Fields, type Operation } from './types';
 
@@ -53,6 +53,14 @@ export class DeliveryLockMovedError extends DeliveryRefusedError {
 /** Tries per write when the list keeps moving under the lock; past them the write waits for the next pass. */
 const LOCK_MOVED_TRIES = 3;
 
+/**
+ * Passes that may stop on the same write before the app stops trying it again by itself (Q-1 of the re-review of Q1,
+ * decided in design.md): an error that repeats (the setting gone, a store that fails) no longer retries every 12 s in
+ * silence. Past the cap the write keeps its operations and its conflict notice stays in «Tu cuenta y este teléfono»,
+ * as for any other write the account did not take; a new conflict still runs the other writes.
+ */
+export const DELIVERY_RETRY_STOPS = 5;
+
 export interface DeliveryDeps {
   store: RecordStore;
   engine: SyncEngine;
@@ -70,7 +78,35 @@ interface SavedOps {
   opId: string | null;
   key: string;
   ops: DeliveryOp[];
+  /** Passes that stopped on this write with no answer for it; at DELIVERY_RETRY_STOPS it is no longer retried alone. */
+  stops?: number;
 }
+
+/**
+ * Entries of saves still waiting for the engine (stored, not yet queued). The retry pass runs outside the screen's own
+ * lock, so it must not prune them or take them for an older write with the same patch (Q-N1 of the re-review of #95).
+ */
+const inFlight = new Set<string>();
+
+/**
+ * One read-modify-write of the meta at a time per store. The screen's save and the retry pass both rewrite the whole
+ * list; without this, one of them could write back a list read before the other's entry was added (Q-N1).
+ */
+const metaLocks = new WeakMap<RecordStore, Promise<void>>();
+async function withMetaLock<T>(store: RecordStore, change: () => Promise<T>): Promise<T> {
+  const before = metaLocks.get(store) ?? Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>((resolve) => { release = resolve; });
+  metaLocks.set(store, before.then(() => mine));
+  await before;
+  try {
+    return await change();
+  } finally {
+    release();
+  }
+}
+
+const stopsOf = (entry: SavedOps | undefined) => entry?.stops ?? 0;
 
 const patchKey = (fields: Fields): string =>
   JSON.stringify(DELIVERY_RULE_FIELDS.filter((field) => Object.hasOwn(fields, field)).map((field) => [field, fields[field]]));
@@ -108,6 +144,8 @@ async function keepWaiting(store: RecordStore, saved: readonly SavedOps[]): Prom
   const orphans = waiting.filter((op) => !known.has(op.opId)).map((op) => patchKey(op.fields));
   return saved.filter((entry) => {
     if (entry.opId) return ids.has(entry.opId);
+    // A save still waiting for the engine has no write queued yet: its entry stays (Q-N1).
+    if (inFlight.has(entry.ref)) return true;
     const index = orphans.indexOf(entry.key);
     if (index < 0) return false;
     orphans.splice(index, 1);
@@ -120,7 +158,7 @@ function entryOf(saved: readonly SavedOps[], op: Operation): number {
   const byId = saved.findIndex((entry) => entry.opId === op.opId);
   if (byId >= 0) return byId;
   const key = patchKey(op.fields);
-  return saved.findIndex((entry) => entry.opId === null && entry.key === key);
+  return saved.findIndex((entry) => entry.opId === null && entry.key === key && !inFlight.has(entry.ref));
 }
 
 /**
@@ -141,7 +179,7 @@ function inSavedOrder<T extends { op: Operation }>(saved: readonly SavedOps[], c
   for (const conflict of conflicts) {
     if (position.has(conflict)) continue;
     const key = patchKey(conflict.op.fields);
-    const index = saved.findIndex((entry, at) => entry.opId === null && entry.key === key && !taken.has(at));
+    const index = saved.findIndex((entry, at) => entry.opId === null && entry.key === key && !taken.has(at) && !inFlight.has(entry.ref));
     if (index < 0) continue;
     taken.add(index);
     position.set(conflict, index);
@@ -196,29 +234,40 @@ export async function saveDeliveryOps(
   if (problem) throw new DeliveryRefusedError(`No se pudo guardar: ${problem}.`);
   const key = patchKey(patch);
   const ref = newRef();
-  // Stored before the write is queued, so a sync that answers `stale_revision` right away still finds them.
-  const entries = await keepWaiting(deps.store, await readSavedOps(deps.store));
-  entries.splice(Math.min(at ?? entries.length, entries.length), 0, { ref, opId: null, key, ops: [...ops] });
-  await writeSavedOps(deps.store, entries);
-  let op: Operation;
+  const { store } = deps;
+  inFlight.add(ref);
   try {
-    op = await deps.engine.update('setting', SETTING_ID, patch, (current) => {
-      // The view may have moved between the read and the lock (a pull); the operations were planned on the earlier one.
-      if (patchKey(changedFields(current.fields, deliveryFields(applyDeliveryOps(readDeliveryRules(current.fields), ops).rules, today))) !== key) {
-        throw new DeliveryLockMovedError();
-      }
+    // Stored before the write is queued, so a sync that answers `stale_revision` right away still finds them.
+    await withMetaLock(store, async () => {
+      const entries = await keepWaiting(store, await readSavedOps(store));
+      entries.splice(Math.min(at ?? entries.length, entries.length), 0, { ref, opId: null, key, ops: [...ops] });
+      await writeSavedOps(store, entries);
     });
-  } catch (error) {
-    await writeSavedOps(deps.store, (await readSavedOps(deps.store)).filter((entry) => entry.ref !== ref));
-    throw error;
+    let op: Operation;
+    try {
+      op = await deps.engine.update('setting', SETTING_ID, patch, (current) => {
+        // The view may have moved between the read and the lock (a pull); the operations were planned on the earlier one.
+        if (patchKey(changedFields(current.fields, deliveryFields(applyDeliveryOps(readDeliveryRules(current.fields), ops).rules, today))) !== key) {
+          throw new DeliveryLockMovedError();
+        }
+      });
+    } catch (error) {
+      await withMetaLock(store, async () => writeSavedOps(store, (await readSavedOps(store)).filter((entry) => entry.ref !== ref)));
+      throw error;
+    }
+    await withMetaLock(store, async () => {
+      const saved = await readSavedOps(store);
+      const mine = saved.find((entry) => entry.ref === ref);
+      if (mine) mine.opId = op.opId;
+      // Its entry went missing while the write waited for the engine: it goes back, so a `stale_revision` answer still
+      // applies these operations again instead of leaving a bare conflict notice (Q-N1).
+      else saved.splice(Math.min(at ?? saved.length, saved.length), 0, { ref, opId: op.opId, key, ops: [...ops] });
+      await writeSavedOps(store, saved);
+    });
+    return { op, rules };
+  } finally {
+    inFlight.delete(ref);
   }
-  const saved = await readSavedOps(deps.store);
-  const mine = saved.find((entry) => entry.ref === ref);
-  if (mine) {
-    mine.opId = op.opId;
-    await writeSavedOps(deps.store, saved);
-  }
-  return { op, rules };
 }
 
 function rowSnapshot(fields: Fields, conflict: DeliveryConflict): DeliveryOp | null {
@@ -240,8 +289,24 @@ function rowSnapshot(fields: Fields, conflict: DeliveryConflict): DeliveryOp | n
 export async function hasDeliveryRetries(store: RecordStore): Promise<boolean> {
   const saved = await readSavedOps(store);
   if (saved.length === 0) return false;
-  return (await store.listConflicts()).some(({ op }) =>
-    op.entity === 'setting' && op.entityId === SETTING_ID && changesDeliveryRules(op.entity, op.fields) && entryOf(saved, op) >= 0);
+  return (await store.listConflicts()).some(({ op }) => {
+    if (!(op.entity === 'setting' && op.entityId === SETTING_ID && changesDeliveryRules(op.entity, op.fields))) return false;
+    const index = entryOf(saved, op);
+    // A write that stopped DELIVERY_RETRY_STOPS passes is not retried alone any more; its notice stays (Q-1).
+    return index >= 0 && stopsOf(saved[index]) < DELIVERY_RETRY_STOPS;
+  });
+}
+
+/** Counts one stopped pass on the write behind `op`; a store that cannot even count leaves it as it was. */
+async function countStop(store: RecordStore, op: Operation): Promise<void> {
+  await withMetaLock(store, async () => {
+    const saved = await readSavedOps(store);
+    const index = entryOf(saved, op);
+    if (index < 0) return;
+    const entry = saved[index] as SavedOps;
+    entry.stops = stopsOf(entry) + 1;
+    await writeSavedOps(store, saved);
+  }).catch(() => undefined);
 }
 
 /**
@@ -253,62 +318,80 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
   const stale = (await deps.store.listConflicts())
     .filter(({ op }) => op.entity === 'setting' && op.entityId === SETTING_ID && changesDeliveryRules(op.entity, op.fields));
   if (stale.length === 0) return { rebased: 0, questions: 0 };
-  const kept = await keepWaiting(deps.store, await readSavedOps(deps.store));
-  await writeSavedOps(deps.store, kept);
+  const kept = await withMetaLock(deps.store, async () => {
+    const waiting = await keepWaiting(deps.store, await readSavedOps(deps.store));
+    await writeSavedOps(deps.store, waiting);
+    return waiting;
+  });
   // Each write applied again lands on top of the one before: the last one saved has to be the last one applied.
   const conflicts = inSavedOrder(kept, stale);
   const questions = await readDeliveryQuestions(deps.store);
   let rebased = 0;
   let asked = 0;
   for (const conflict of conflicts) {
-    // A list that moved under the lock plans this write again on the new list, up to LOCK_MOVED_TRIES times (Q1).
-    for (let attempt = 1; ; attempt += 1) {
-      // An engine retired by an account change (#262) writes nothing: stop before taking any entry out of the meta.
-      deps.engine.assertWritable();
-      // Read each time: the write sent again below stores its own entry.
-      const saved = await readSavedOps(deps.store);
-      const index = entryOf(saved, conflict.op);
-      // Written by an earlier version of this app or before the meta existed: it stays an ordinary conflict notice.
-      if (index < 0) break;
-      const [entry] = saved.splice(index, 1) as [SavedOps];
-      const existing = await currentSetting(deps.store);
-      const result = applyDeliveryOps(readDeliveryRules(existing.fields), entry.ops);
-      const applied = entry.ops.filter((op) => !result.conflicts.some((found) => found.op === op));
-      const questionsBefore = questions.length;
-      const askedBefore = asked;
-      for (const found of result.conflicts) {
-        questions.push({ conflict: found, restore: rowSnapshot(conflict.op.fields, found) });
-        asked += 1;
-      }
-      await deps.store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null, [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
-      if (applied.length) {
-        try {
-          const again = await saveDeliveryOps(deps, applied, today, { at: index });
-          if (again.op) rebased += 1;
-        } catch (error) {
-          // Refused for what it asks: it stays an ordinary conflict notice, and the writes saved after it are still
-          // applied again (second re-review of #95, m-N2). A list that moved under the lock is not such an answer.
-          const moved = error instanceof DeliveryLockMovedError;
-          if (error instanceof DeliveryRefusedError && !moved) break;
-          // Anything else (the list moved under the lock, the engine retired mid-pass, the store) was not this write's
-          // answer: its operations go back where they were and its questions come off, so it is planned again as if this
-          // try never ran (m-C, Q1).
-          const back = await readSavedOps(deps.store);
-          back.splice(Math.min(index, back.length), 0, entry);
-          asked = askedBefore;
-          questions.splice(questionsBefore);
-          await deps.store.setMeta({
-            [DELIVERY_OPS_META]: JSON.stringify(back),
-            [DELIVERY_QUESTIONS_META]: questions.length ? JSON.stringify(questions) : null,
-          });
-          if (moved && attempt < LOCK_MOVED_TRIES) continue;
-          // Still moving, or not this write's answer: the pass stops here, so the writes saved after this one are not
-          // applied before it. The conflict stays, and `hasDeliveryRetries` makes the next sync try again.
-          throw error;
+    try {
+      // A list that moved under the lock plans this write again on the new list, up to LOCK_MOVED_TRIES times (Q1).
+      for (let attempt = 1; ; attempt += 1) {
+        // An engine retired by an account change (#262) writes nothing: stop before taking any entry out of the meta.
+        deps.engine.assertWritable();
+        const questionsBefore = questions.length;
+        const askedBefore = asked;
+        // Read each time: the write sent again below stores its own entry.
+        const taken = await withMetaLock(deps.store, async () => {
+          const saved = await readSavedOps(deps.store);
+          const index = entryOf(saved, conflict.op);
+          // Written by an earlier version of this app or before the meta existed, or already stopped DELIVERY_RETRY_STOPS
+          // passes (Q-1): it stays an ordinary conflict notice, with its operations kept.
+          if (index < 0 || stopsOf(saved[index]) >= DELIVERY_RETRY_STOPS) return null;
+          const [entry] = saved.splice(index, 1) as [SavedOps];
+          const existing = await currentSetting(deps.store);
+          const result = applyDeliveryOps(readDeliveryRules(existing.fields), entry.ops);
+          const applied = entry.ops.filter((op) => !result.conflicts.some((found) => found.op === op));
+          for (const found of result.conflicts) {
+            questions.push({ conflict: found, restore: rowSnapshot(conflict.op.fields, found) });
+            asked += 1;
+          }
+          await deps.store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null, [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
+          return { entry, index, applied };
+        });
+        if (!taken) break;
+        const { entry, index, applied } = taken;
+        if (applied.length) {
+          try {
+            const again = await saveDeliveryOps(deps, applied, today, { at: index });
+            if (again.op) rebased += 1;
+          } catch (error) {
+            // Refused for what it asks: it stays an ordinary conflict notice, and the writes saved after it are still
+            // applied again (second re-review of #95, m-N2). A list that moved under the lock is not such an answer.
+            const moved = error instanceof DeliveryLockMovedError;
+            if (error instanceof DeliveryRefusedError && !moved) break;
+            // Anything else (the list moved under the lock, the engine retired mid-pass, the store) was not this write's
+            // answer: its operations go back where they were and its questions come off, so it is planned again as if this
+            // try never ran (m-C, Q1).
+            asked = askedBefore;
+            questions.splice(questionsBefore);
+            await withMetaLock(deps.store, async () => {
+              const back = await readSavedOps(deps.store);
+              back.splice(Math.min(index, back.length), 0, entry);
+              await deps.store.setMeta({
+                [DELIVERY_OPS_META]: JSON.stringify(back),
+                [DELIVERY_QUESTIONS_META]: questions.length ? JSON.stringify(questions) : null,
+              });
+            });
+            if (moved && attempt < LOCK_MOVED_TRIES) continue;
+            // Still moving, or not this write's answer: the pass stops here, so the writes saved after this one are not
+            // applied before it. The conflict stays, and `hasDeliveryRetries` makes the next sync try again.
+            throw error;
+          }
         }
+        await deps.store.clearConflict(conflict.opId);
+        break;
       }
-      await deps.store.clearConflict(conflict.opId);
-      break;
+    } catch (error) {
+      // The pass stops on this write. An engine retired by an account change says nothing about the write; anything else
+      // counts, so an error that repeats stops being retried alone after DELIVERY_RETRY_STOPS passes (Q-1).
+      if (!(error instanceof LocalWriteScopeError)) await countStop(deps.store, conflict.op);
+      throw error;
     }
   }
   return { rebased, questions: asked };

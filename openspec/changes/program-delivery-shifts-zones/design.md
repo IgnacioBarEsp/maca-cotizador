@@ -40,6 +40,15 @@ Ninguna llave nueva de primer nivel. La app anterior filtra por `weekdays` y un 
 - La pregunta entre dos teléfonos (`deliveryQuestions` en la sesión) se muestra bajo la fila del turno o la zona y arriba de su hoja.
 - F-18 en `flows/registry.ts` y `10-flujos.md`; la pantalla de prueba `settings-routes.tsx` siembra `?turnos` en el mismo commit.
 
+## Preguntas abiertas decididas al preparar el archivo
+
+El orquestador pidió decidirlas aquí con el criterio de lo más seguro para los datos y, para el reintento, un tope de intentos con aviso. Quedan en [D-059](../../../docs/residencia/03-decisions.md).
+
+- **Q-N1 de la re-revisión: la poda de `keepWaiting` frente a un guardado que espera el candado.** Decidido: la entrada se conserva. `saveDeliveryOps` marca su entrada como en curso hasta que la escritura tiene `opId`; `keepWaiting` no la poda y `entryOf` e `inSavedOrder` no la toman por la de otra escritura con el mismo parche. Además, si al encolar la entrada ya no está (otra escritura del meta la pisó), vuelve con el `opId` de la escritura. Las lecturas y escrituras de `deliveryOps` pasan de una en una por almacén (`withMetaLock`), sin envolver nunca a `engine.update`, para no esperar al motor con el candado del meta.
+- **Q-1 de la re-revisión de Q1: un error que se repite hacía reintentar cada 12 s en silencio.** Decidido: tope de `DELIVERY_RETRY_STOPS` = 5 pasadas paradas por escritura, contadas en su entrada (`stops`). Cuenta toda pasada que para en esa escritura salvo `LocalWriteScopeError` (el motor retirado por un cambio de cuenta no dice nada de la escritura). Al llegar al tope, `hasDeliveryRetries` ya no la cuenta, el reintento la salta como si no tuviera operaciones y su aviso de conflicto común se queda en «Tu cuenta y este teléfono»; las operaciones siguen en el meta hasta que la florista quita el aviso. Si la tienda ni siquiera puede contar, el conteo no avanza y se sigue reintentando como antes: es el único caso sin tope.
+- **Q-2 de la re-revisión de Q1 (¿3 intentos por pasada bastan?).** Sin cambio: tres movimientos seguidos bajo el candado son muy raros, y si pasan, la pasada cuenta como parada y la siguiente reintenta, hasta el tope de Q-1.
+- **Q-N2 de la segunda re-revisión (riesgo de despliegue de D-057).** Decidido por el orquestador: publicar la app nueva en todos los teléfonos antes de que una tienda pase de 10 filas de turnos guardadas. Queda en el rollback de `readiness.json` y en E-072.
+
 ## Evidencia local
 
 Ver [E-072](../../../docs/residencia/evidence/E-072-delivery-rules-p11-part1.md).
