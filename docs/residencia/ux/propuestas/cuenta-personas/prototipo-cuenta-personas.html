@@ -1,0 +1,63 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Cuenta: Personas plegada (#355) · ronda 1</title>
+<!-- Ronda 1 de #355 (P-35). Tokens de product/app/src/ui/theme.ts; datos ficticios. ?v=a|b|c muestra una variante. -->
+<style>
+@font-face{font-family:Caslon;src:url(../../../../../product/app/assets/fonts/web/LibreCaslonText_400Regular.woff2)}
+@font-face{font-family:Jakarta;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_400Regular.woff2)}
+@font-face{font-family:Jakarta;font-weight:600;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_600SemiBold.woff2)}
+@font-face{font-family:Jakarta;font-weight:700;src:url(../../../../../product/app/assets/fonts/web/PlusJakartaSans_700Bold.woff2)}
+:root{--cream:#F5F1EA;--ink:#2E4A63;--blue:#4A6D8C;--text:#4A4A4A;--muted:#5E6873;--line:#D9DAD7;--danger:#9B2C2C;--paper:#FFFDF9}
+body{margin:0;background:#cfcfcf;font-family:Jakarta,sans-serif}
+.v{display:none;gap:24px;padding:24px;flex-wrap:wrap;align-items:flex-start}.v.on{display:flex}
+.cap{width:100%;font:13px monospace;color:var(--ink);margin:0}
+.ph{width:360px;height:800px;background:var(--cream);position:relative;overflow:hidden;color:var(--text);box-sizing:border-box;padding:0 20px;font-size:15px;line-height:22px}
+@media (max-width:420px){.v{padding:0;gap:0}.cap{display:none}}
+.back{color:var(--ink);font-weight:600;padding-top:16px;min-height:32px}
+h1{font:400 28px/33px Caslon,serif;color:var(--ink);margin:16px 0 12px}
+h2{font:400 18px/24px Caslon,serif;color:var(--ink);margin:20px 0 2px}
+.m{color:var(--muted)}.s{font-size:13px;line-height:19px;color:var(--muted)}
+.act{min-height:48px;display:flex;align-items:center;font-weight:600;color:var(--ink)}.act.b{color:var(--blue)}.act.d{color:var(--danger)}
+.go{display:flex;justify-content:space-between;align-items:center;min-height:56px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:16px}
+.go b{font:400 18px/24px Caslon,serif;color:var(--ink);display:block}
+.p{display:flex;align-items:center;justify-content:space-between;min-height:56px;border-bottom:1px solid var(--line)}
+.p b{font-weight:600;color:var(--ink);display:block}.dots{font-size:22px;color:var(--ink);width:48px;text-align:center}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--cream);border-radius:14px 14px 0 0;padding:20px;box-shadow:0 -800px 0 800px #2E4A6366}
+.menu{position:absolute;right:28px;top:250px;background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:0 16px;width:170px}
+.swipe{display:flex;min-height:56px;border-bottom:1px solid var(--line)}.swipe .c{flex:1;transform:translateX(-150px);background:var(--cream);display:flex;flex-direction:column;justify-content:center}
+.swipe .x{display:flex;margin-left:-150px}.swipe .x span{width:75px;display:flex;align-items:center;justify-content:center;color:var(--paper);font-weight:700;font-size:13px}
+</style>
+<body>
+<template id="cuenta"><div class="back">‹ Ajustes</div><h1>Cuenta</h1><h2>Lucía Ramírez</h2><div>Administradora: cambia todo y aprueba personas.</div>
+<div class="m">Lo que guardes aquí también lo ve el resto del equipo.</div>
+<div class="act">Cambiar contraseña</div><div class="act b">Cambiar de cuenta</div><div class="act b">Cerrar sesión</div>
+<div class="go"><div><b>Personas del taller · 6</b><span class="s">1 persona espera tu aprobación</span></div><span class="m">›</span></div></template>
+<template id="lista"><div class="back">‹ Cuenta</div><h1>Personas del taller</h1>
+<div class="s">Quien crea una cuenta espera aquí hasta que la apruebas.</div>
+<h2>Dora Ficticia</h2><div class="s">Pidió acceso el 13 de diciembre</div><div class="act">Revisar y aprobar</div>
+<div style="border-top:1px solid var(--line);margin-top:8px"></div>
+<slot-p></slot-p></template>
+<template id="people">
+<div class="p"><div><b>Lucía Ramírez (tú)</b><span class="s">Administradora</span></div><span class="m">›</span></div>
+<div class="p"><div><b>Andrea Soto</b><span class="s">Precios y catálogo</span></div><span class="m">›</span></div>
+<div class="p"><div><b>Mariana Cruz</b><span class="s">Solo cotizar</span></div><span class="m">›</span></div>
+<div class="p"><div><b>Sofía Méndez</b><span class="s">Pedidos y pagos</span></div><span class="m">›</span></div>
+<div class="p"><div><b>Elena Ruiz</b><span class="s">Solo cotizar</span></div><span class="m">›</span></div></template>
+
+<section class="v" id="a"><p class="cap">A · fila «Personas del taller · N» en Cuenta → su pantalla; cada persona una fila; sus acciones en su hoja</p>
+<div class="ph" data-s="cuenta"><slot-cuenta></slot-cuenta></div>
+<div class="ph" data-s="lista"><slot-lista></slot-lista></div>
+<div class="ph" data-s="hoja"><slot-lista></slot-lista><div class="sheet"><h2 style="margin-top:0">Andrea Soto</h2><div class="s">andrea@ejemplo.com</div><div>Puede cambiar precios y catálogo.</div><div class="act b">Cambiar permisos</div><div class="act d">Quitar acceso</div><div class="act b">Cerrar</div></div></div>
+</section>
+<section class="v" id="b"><p class="cap">B · misma fila y pantalla; acciones en un menú ⋮ por persona</p>
+<div class="ph" data-s="lista"><slot-lista></slot-lista><div class="menu"><div class="act b">Cambiar permisos</div><div class="act d">Quitar acceso</div></div></div>
+</section>
+<section class="v" id="c"><p class="cap">C · misma pantalla; deslizar a la izquierda muestra las acciones; tocar la fila abre lo mismo (alternativa visible)</p>
+<div class="ph" data-s="lista"><div class="back">‹ Cuenta</div><h1>Personas del taller</h1><div class="s">Desliza una persona para cambiar su acceso.</div>
+<div class="swipe"><div class="c"><b style="color:var(--ink)">Andrea Soto</b><span class="s">Precios y catálogo</span></div><div class="x"><span style="background:var(--blue)">Permisos</span><span style="background:var(--danger)">Quitar</span></div></div>
+<div class="p"><div><b>Mariana Cruz</b><span class="s">Solo cotizar</span></div><span class="m">›</span></div></div>
+</section>
+<script>
+const fill=(tag,id)=>document.querySelectorAll(tag).forEach(n=>n.replaceWith(document.getElementById(id).content.cloneNode(true)));
+fill('slot-cuenta','cuenta');fill('slot-lista','lista');fill('slot-p','people');
+const v=new URLSearchParams(location.search).get('v')||'a';document.getElementById(v).classList.add('on');
+</script>
+</body></html>

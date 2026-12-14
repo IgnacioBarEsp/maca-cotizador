@@ -157,8 +157,12 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
       await step('P-22: la administradora aprueba a quien espera, sin poder quitarse a sí misma', async () => {
         await account('?cuenta=admin');
         await text('Ana Ficticia').waitFor();
-        await text('Personas').waitFor();
+        // P-35 (#355): «Cuenta» folds «Personas» into one row that opens its own screen.
         await text('1 persona espera tu aprobación').waitFor();
+        assert.equal(await button('Quitar acceso').count(), 0, 'Cuenta ya no muestra a cada persona');
+        await shot('p35-cuenta');
+        await button(/^Personas del taller/).click();
+        await page.getByRole('heading', { name: 'Personas del taller' }).waitFor();
         await text('Correo sin confirmar: revisa que sea de alguien que conoces.').waitFor();
         await fits('personas');
         await shot('p22-personas');
@@ -167,7 +171,9 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         assert.equal(await button('Aprobar a Dora Ficticia').count(), 0, 'ya no espera');
         await headerClear('personas tras aprobar');
         // Three members besides herself can be removed; she cannot.
-        assert.equal(await button('Quitar acceso').count(), 3, 'cada persona menos ella tiene «Quitar acceso»');
+        assert.equal(await button('Quitar acceso').count(), 0, 'las acciones viven bajo la persona tocada');
+        await button(/^Dora Ficticia,/).click();
+        assert.equal(await button('Quitar acceso').count(), 1, 'solo la persona tocada muestra «Quitar acceso»');
         await shot('p22-aprobada');
       });
 
