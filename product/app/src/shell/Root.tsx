@@ -136,6 +136,8 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
       <Field label="Tu clave secreta" value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" error={weakness} onSubmitEditing={creating ? undefined : submit} />
       {creating && <Field label="Escríbela otra vez" value={repeat} onChangeText={setRepeat} secureTextEntry autoCapitalize="none" error={mismatch} onSubmitEditing={submit} />}
       <Button label={api.busy ? 'Abriendo…' : creating ? 'Crear clave y entrar' : 'Abrir'} onPress={submit} disabled={!ready || api.busy} />
+      {/* P-29: «Máxima seguridad» is optional, so a new key is never forced on her. */}
+      {creating && <Button variant="quiet" label="Entrar sin clave" onPress={() => void api.enterWithoutKey()} disabled={api.busy} />}
       {!creating && !forgetting && <Button variant="quiet" label="Olvidé mi clave" onPress={() => setForgetting(true)} />}
       {/* #204, alternative A: the confirmation sits on the cream, ordered by its text and rows. */}
       {forgetting && (

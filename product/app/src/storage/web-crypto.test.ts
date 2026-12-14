@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { contractCases } from '../../../shared/src/protocol/contract';
 import { IndexedDbRecordStore } from './indexeddb-store';
-import { PBKDF2_ITERATIONS, passphraseProblem, unlockWithPassphrase } from './web-crypto';
+import { AesGcmCodec, deriveKey, keyringExists, lockWithPassphrase, openWithDeviceKey, PBKDF2_ITERATIONS, passphraseProblem, unlockToDeviceKey, unlockWithPassphrase } from './web-crypto';
 
 // Review A3: D-020 on the web. Fewer iterations keep the suite fast; one case checks the default.
 const FAST = 1_000;
@@ -100,5 +100,91 @@ describe('cifrado web', () => {
     expect(keyring?.iterations).toBe(PBKDF2_ITERATIONS);
     expect(PBKDF2_ITERATIONS).toBe(600_000);
     expect(keyring?.salt).toHaveLength(16);
+  });
+});
+
+// P-29 «Máxima seguridad»: off by default, and turning it on or off never re-encrypts nor loses a record.
+describe('máxima seguridad', () => {
+  async function seeded(factory: IDBFactory, name: string, codec: Awaited<ReturnType<typeof unlockWithPassphrase>>) {
+    const store = await IndexedDbRecordStore.open(name, factory, codec);
+    await store.setMeta({ ramo: 'Ramo Aurora ficticio' });
+    store.close();
+  }
+  async function read(factory: IDBFactory, name: string, codec: Awaited<ReturnType<typeof unlockWithPassphrase>>) {
+    const store = await IndexedDbRecordStore.open(name, factory, codec);
+    try {
+      return await store.getMeta('ramo');
+    } finally {
+      store.close();
+    }
+  }
+
+  it('un navegador nuevo abre sin clave, con los datos cifrados por la llave de este navegador', async () => {
+    const factory = new IDBFactory();
+    const name = `sin-clave-${crypto.randomUUID()}`;
+    const first = await openWithDeviceKey(name, factory);
+    expect(first.fresh).toBe(true);
+    expect(await keyringExists(name, factory)).toBe(false);
+    await seeded(factory, name, first.codec);
+    expect(rawText(await readAll(factory, name, 'meta'))).not.toContain('Aurora');
+    const again = await openWithDeviceKey(name, factory);
+    expect(again.fresh).toBe(false);
+    expect(await read(factory, name, again.codec)).toBe('Ramo Aurora ficticio');
+  });
+
+  it('activarla envuelve la misma llave: pide la clave, la equivocada no abre y no se pierde nada', async () => {
+    const factory = new IDBFactory();
+    const name = `activar-${crypto.randomUUID()}`;
+    await seeded(factory, name, (await openWithDeviceKey(name, factory)).codec);
+    await expect(lockWithPassphrase(name, '123456789012', factory, FAST)).rejects.toThrow('letras');
+    await lockWithPassphrase(name, 'girasol-ficticio-7', factory, FAST);
+    expect(await keyringExists(name, factory)).toBe(true);
+    await expect(openWithDeviceKey(name, factory)).rejects.toThrow('clave');
+    await expect(unlockWithPassphrase(name, 'otra-clave-ficticia', factory, FAST)).rejects.toThrow('no es la correcta');
+    expect(await read(factory, name, await unlockWithPassphrase(name, 'girasol-ficticio-7', factory, FAST))).toBe('Ramo Aurora ficticio');
+    const keyring = await readAll(factory, `${name}-llave`, 'keyring');
+    expect(keyring.map((entry) => (entry as { id: string }).id)).toEqual(['lock']);
+  });
+
+  it('desactivarla pide la clave actual y devuelve la llave a este navegador sin borrar datos', async () => {
+    const factory = new IDBFactory();
+    const name = `desactivar-${crypto.randomUUID()}`;
+    await seeded(factory, name, (await openWithDeviceKey(name, factory)).codec);
+    await lockWithPassphrase(name, 'girasol-ficticio-7', factory, FAST);
+    await expect(unlockToDeviceKey(name, 'otra-clave-ficticia', factory)).rejects.toThrow('no es la correcta');
+    expect(await keyringExists(name, factory)).toBe(true);
+    await unlockToDeviceKey(name, 'girasol-ficticio-7', factory);
+    expect(await keyringExists(name, factory)).toBe(false);
+    const reopened = await openWithDeviceKey(name, factory);
+    expect(reopened.fresh).toBe(false);
+    expect(await read(factory, name, reopened.codec)).toBe('Ramo Aurora ficticio');
+  });
+
+  it('migración: un navegador con la clave de antes la conserva y puede quitarla sin perder datos', async () => {
+    const factory = new IDBFactory();
+    const name = `antes-${crypto.randomUUID()}`;
+    // The keyring of before #maxima-seguridad: the passphrase key seals the data itself, with no wrapped key.
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const legacy = new AesGcmCodec(await deriveKey('rosa-ficticia-48', salt, FAST));
+    await new Promise<void>((resolve, reject) => {
+      const open = factory.open(`${name}-llave`, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('keyring', { keyPath: 'id' });
+      open.onerror = () => reject(open.error);
+      open.onsuccess = async () => {
+        const check = await legacy.seal('maca-llave-ok');
+        const write = open.result.transaction('keyring', 'readwrite');
+        write.objectStore('keyring').put({ id: 'lock', salt, iterations: FAST, check });
+        write.oncomplete = () => { open.result.close(); resolve(); };
+      };
+    });
+    await seeded(factory, name, legacy);
+    expect(await keyringExists(name, factory)).toBe(true);
+    expect(await read(factory, name, await unlockWithPassphrase(name, 'rosa-ficticia-48', factory, FAST))).toBe('Ramo Aurora ficticio');
+    await unlockToDeviceKey(name, 'rosa-ficticia-48', factory);
+    const device = await openWithDeviceKey(name, factory);
+    expect(await read(factory, name, device.codec)).toBe('Ramo Aurora ficticio');
+    // And on again with a new key, still the same data.
+    await lockWithPassphrase(name, 'tulipan-ficticio-9', factory, FAST);
+    expect(await read(factory, name, await unlockWithPassphrase(name, 'tulipan-ficticio-9', factory, FAST))).toBe('Ramo Aurora ficticio');
   });
 });

@@ -112,10 +112,16 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
   };
 
+  // P-29: a new browser opens straight away; this walkthrough turns «Máxima seguridad» on to cover the key and forgetting it.
   await page.goto(origin);
-  await field('Tu clave secreta').fill(KEY);
+  await tab('Ajustes');
+  await page.getByRole('button', { name: /^Preferencias/ }).filter({ visible: true }).click();
+  await page.getByRole('switch', { name: 'Máxima seguridad' }).filter({ visible: true }).click();
+  await field('Tu clave nueva').fill(KEY);
   await field('Escríbela otra vez').fill(KEY);
-  await button('Crear clave y entrar').click();
+  await button('Activar').click();
+  await page.getByTestId('max-security-sheet').waitFor({ state: 'detached' });
+  await button('Regresar a Ajustes').click();
   await link();
   await tab('Clientes');
   await page.getByText('Alma Ficticia').first().waitFor();

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { forgetLocalData, openPlatformStore, passphraseExists } from './store';
+import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, writeMaxSecurity } from './store';
 
 // Web store with the real PBKDF2 cost; fake-indexeddb stands in for the browser.
 const withTimeout = <T>(promise: Promise<T>, ms: number) =>
@@ -20,5 +20,28 @@ describe('almacén web con frase de acceso', () => {
     expect(await second.store.getMeta('deviceCode')).toBeNull();
     await expect(openPlatformStore('frase ficticia uno')).rejects.toThrow('Esa clave no es la correcta.');
     await forgetLocalData(second.store);
+  }, 30_000);
+
+  it('P-29: sin «Máxima seguridad» abre sin clave; activarla y quitarla conserva los datos', async () => {
+    const first = await openPlatformStore();
+    expect(first.freshDatabase).toBe(true);
+    expect(await readMaxSecurity(first.freshDatabase)).toBe(false);
+    await first.store.setMeta({ deviceCode: 'D7' });
+    (first.store as unknown as { close(): void }).close();
+
+    await writeMaxSecurity(true, 'clave ficticia siete');
+    expect(await readMaxSecurity(false)).toBe(true);
+    await expect(openPlatformStore()).rejects.toThrow('Escribe tu clave secreta.');
+    const locked = await openPlatformStore('clave ficticia siete');
+    expect(locked.freshDatabase).toBe(false);
+    expect(await locked.store.getMeta('deviceCode')).toBe('D7');
+    (locked.store as unknown as { close(): void }).close();
+
+    await expect(writeMaxSecurity(false, 'otra clave ficticia')).rejects.toThrow('Esa clave no es la correcta.');
+    await writeMaxSecurity(false, 'clave ficticia siete');
+    const open = await openPlatformStore();
+    expect(open.freshDatabase).toBe(false);
+    expect(await open.store.getMeta('deviceCode')).toBe('D7');
+    await forgetLocalData(open.store);
   }, 30_000);
 });

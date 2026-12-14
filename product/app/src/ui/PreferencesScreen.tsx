@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { DevicePreferences } from '../platform/preferences-store';
 import { soundsSupported } from '../platform/sounds';
+import { usesPassphrase } from '../platform/store';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Notice, Screen, Title, Toggle, useBack } from './kit';
+import { MaxSecuritySheet } from './MaxSecuritySheet';
 import { BowRule } from './OrderKit';
 import { SpecialDates } from './SpecialDates';
 import { color, space } from './theme';
@@ -13,7 +15,16 @@ export function PreferencesScreen({ api, active = true, onDone }: { api: Session
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const writing = useRef(false);
-  useBack(onDone, api.phase === 'lista');
+  // P-29: on the web the switch opens a short sheet for the key; on the phone the system lock confirms the change.
+  const [securitySheet, setSecuritySheet] = useState<boolean | null>(null);
+  const [securityError, setSecurityError] = useState('');
+  useBack(onDone, api.phase === 'lista' && securitySheet === null);
+
+  function changeSecurity(on: boolean) {
+    setSecurityError('');
+    if (usesPassphrase) setSecuritySheet(on);
+    else void api.setMaxSecurity(on).catch((error: unknown) => setSecurityError(error instanceof Error ? error.message : 'No se pudo cambiar.'));
+  }
 
   async function save(patch: Partial<DevicePreferences>) {
     if (writing.current) return;
@@ -50,7 +61,13 @@ export function PreferencesScreen({ api, active = true, onDone }: { api: Session
           <Toggle label="Reducir movimiento" accessibilityLabel="Reducir movimiento"
             hint={motion === 'reducido' ? 'Menos animaciones en toda la app' : 'Igual que el teléfono'} value={motion === 'reducido'} disabled={saving}
             onChange={(value) => void save({ motion: value ? 'reducido' : 'sistema' })} />
+          <Toggle label="Máxima seguridad" value={api.maxSecurity} disabled={securitySheet !== null}
+            hint={api.maxSecurity
+              ? (usesPassphrase ? 'Clave al abrir y tras 5 minutos sin uso' : 'Huella o PIN al abrir y tras 5 minutos fuera')
+              : (usesPassphrase ? 'Abre sin clave en este navegador' : 'Abre sin huella ni PIN')}
+            onChange={changeSecurity} />
         </View>
+        {securityError !== '' && <Notice tone="error">{securityError}</Notice>}
         {error && <Notice tone="error">No se guardó la preferencia. Inténtalo otra vez.</Notice>}
         {reminders && api.reminderStatus === 'denied' && <Notice>Permite los avisos de MACA en los ajustes del teléfono para recibirlos.</Notice>}
         {api.reminderStatus === 'error' && <Notice>No pude actualizar los avisos. Revisa tus pedidos en la agenda.</Notice>}
@@ -59,6 +76,10 @@ export function PreferencesScreen({ api, active = true, onDone }: { api: Session
           <SpecialDates api={api} active={active} />
         </View>
       </Screen>
+      {securitySheet !== null && (
+        <MaxSecuritySheet turningOn={securitySheet} onClose={() => setSecuritySheet(null)}
+          onSubmit={(passphrase) => api.setMaxSecurity(securitySheet, passphrase)} />
+      )}
     </View>
   );
 }

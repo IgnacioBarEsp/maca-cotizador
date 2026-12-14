@@ -9,6 +9,7 @@ import type { Reminder, ReminderIdentity } from '../order/notifications';
 const state = vi.hoisted(() => ({
   transport: null as unknown,
   store: null as unknown,
+  maxSecurity: null as boolean | null,
   scheduled: [] as { id: string; orderIds: string[] }[],
   // Each reminder plan reads the phone's scheduled notices first; a test can count the plans and hold them there.
   plans: 0,
@@ -33,6 +34,9 @@ vi.mock('../platform/store', () => ({
   verifyPassphrase: async () => {},
   forgetLocalData: async () => {},
   openPlatformStore: async () => ({ store: state.store, freshDatabase: false }),
+  // P-29: an install that already existed keeps «Máxima seguridad» on until it is turned off.
+  readMaxSecurity: async (fresh: boolean) => state.maxSecurity ?? !fresh,
+  writeMaxSecurity: async (on: boolean) => { state.maxSecurity = on; },
 }));
 vi.mock('../platform/vault', () => ({
   readCredential: async () => 'credencial-ficticia',
@@ -127,6 +131,7 @@ async function mount(prepare?: (store: import('../../../shared/src/protocol/stor
     return getMeta(key);
   });
   state.store = store;
+  state.maxSecurity = null;
   const server = { records: [] as RemoteRecord[], cursor: 0, pulls: 0 };
   state.transport = {
     async push() {
@@ -264,6 +269,20 @@ function gate() {
 }
 
 describe('useSession montado con el motor de sincronización real (#233)', () => {
+  it('P-29: un teléfono que ya tenía MACA conserva «Máxima seguridad» y apagarla no toca los datos', async () => {
+    const { probe, server, until, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-9', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.phase === 'lista' && probe.api.orderData?.orders.length === 1);
+    expect(probe.api!.maxSecurity).toBe(true);
+    await probe.api!.setMaxSecurity(false);
+    await until(() => probe.api?.maxSecurity === false);
+    expect(state.maxSecurity).toBe(false);
+    expect(probe.api!.phase).toBe('lista');
+    expect(probe.api!.orderData?.orders.map((order) => order.id)).toEqual(['pedido-ficticio-9']);
+    await unmount();
+  });
+
   it('un sondeo de 12 s sin novedades no relee ni redibuja, pero la hora de la última sincronización avanza', async () => {
     const { probe, server, listRecords, until, poll, unmount } = await mount();
     server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));

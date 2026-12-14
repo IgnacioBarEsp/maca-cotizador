@@ -237,14 +237,13 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este navegador',
+      trigger: 'Abrir la app por primera vez en este navegador: abre directo, sin clave (P-29)',
       steps: [
-        { screen: 'Welcome', action: 'Crear la clave y entrar', result: 'Cotizar, vacío', place: 'pantalla' },
         { screen: 'HomeScreen', action: '«Agregar mis ramos»', result: 'El Catálogo', place: 'pantalla' },
       ],
-      taps: { usual: 3, long: null, source: 'recorrido' },
-      remember: 'La clave, que no se puede recuperar',
-      exit: 'Ninguna: sin clave no se entra',
+      taps: { usual: 1, long: null, source: 'recorrido' },
+      remember: 'Nada: la clave solo existe si se activa «Máxima seguridad» en Preferencias',
+      exit: 'Ninguna hace falta: se entra directo',
       endState: 'Dentro de la app',
     },
     {
@@ -283,6 +282,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'QuoteRulesScreen', action: 'Leer las reglas', result: 'Ajustes', place: 'pantalla' },
         { screen: 'PreferencesScreen', action: 'Modo, animaciones y sonidos', result: 'Ajustes', place: 'dato' },
+        { screen: 'PreferencesScreen', action: '«Máxima seguridad»: activarla pide una clave nueva dos veces; quitarla pide la actual, en la hoja corta (P-29). En el teléfono confirma con huella o PIN', result: 'La clave y el bloqueo de 5 minutos, o abrir directo; los datos no cambian', place: 'hoja' },
         { screen: 'HelpScreen', action: '«Revisar que todo guarde bien»', result: 'El resultado de la revisión', place: 'pantalla' },
       ],
       taps: { usual: 1, long: 5, source: 'recorrido' },
@@ -371,6 +371,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Descartar cambios', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir sin guardar; «Seguir editando» la deja' },
     { label: 'Descartar la carga', file: 'src/ui/ImportScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir de la carga a medias, con ‹ Catálogo o con otra pestaña (#264); «Seguir con la carga» la deja' },
     { label: 'Quitar … de …', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'inverso', how: 'El + de al lado lo regresa' },
+    { label: 'Quitar la clave', file: 'src/ui/MaxSecuritySheet.tsx', kind: 'borra', guard: 'inverso', how: 'No borra datos: pide la clave actual y el interruptor «Máxima seguridad» la vuelve a activar con una clave nueva (P-29)' },
     { label: 'Quitar la foto', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Cambia la ficha abierta; no se guarda hasta «Guardar»' },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre el formulario con «Confirmar cancelación»; «Volver a un estado anterior» lo regresa' },
     { label: 'Confirmar pedido', file: 'src/ui/OrderDetail.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es la confirmación de «Continuar sin anticipo», con el motivo escrito; «Volver al pedido» la deja' },

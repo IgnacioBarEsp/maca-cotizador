@@ -47,6 +47,8 @@ vi.mock('./useSavingSummary', () => ({ useSavingSummary: () => ({ label: 'Todo g
 vi.mock('./HelpScreen', () => ({}));
 vi.mock('./SettingsScreen', () => ({}));
 vi.mock('./SpecialDates', () => ({ SpecialDates: 'special-dates' }));
+vi.mock('./MaxSecuritySheet', () => ({ MaxSecuritySheet: 'max-security-sheet' }));
+vi.mock('../platform/store', () => ({ usesPassphrase: true }));
 vi.mock('./QuoteRulesScreen', () => ({}));
 vi.mock('../shell/useSession', () => ({ LOCAL_AUTHOR: 'local' }));
 vi.mock('./useImage', () => ({}));
@@ -107,7 +109,7 @@ describe('listeners de Atrás en Android', () => {
     const savePhonePreferences = vi.fn(async () => {});
     const view = PreferencesScreen({ api: { ...api, savePhonePreferences }, onDone() {} });
     const labels = elements(view).filter((element) => element.type === 'qa-switch').map((element) => element.props.label);
-    expect(labels).toEqual(['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento']);
+    expect(labels).toEqual(['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento', 'Máxima seguridad']);
     const toggle = elements(view).find((element) => element.props.label === 'Sonidos');
     expect(toggle?.props).toMatchObject({ disabled: false, value: true, hint: 'Ramos, envíos, pagos y entregas' });
     (toggle?.props.onChange as (value: boolean) => void)(false);
