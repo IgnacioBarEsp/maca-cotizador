@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutoriales por pantalla · ronda 1 (#352, P-39)</title>
+<!-- Prototipo de diseño, sin código de producto. Datos ficticios. Variantes: ?v=a | b1 | bnormal | b2 | b3 | bsin | bramo | c ; &z=2 simula texto al 200 %; &y=N simula el desplazamiento de «reveal». -->
+<style>
+  :root { --cream:#F5F1EA; --ink:#2E4A63; --blue:#4A6D8C; --text:#4A4A4A; --muted:#5E6873; --line:#D9DAD7;
+    --gold:#C9A227; --goldText:#755B00; --sel:#F1E5C3; --paper:#FFFDF9; --z:1; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#d8d4cc; font-family:system-ui,"Segoe UI",Roboto,sans-serif; }
+  .phone { width:360px; height:800px; margin:0; background:var(--cream); position:relative; overflow:hidden; color:var(--text); }
+  .scroll { position:absolute; inset:0 0 64px 0; overflow:hidden; padding:0 20px; }
+  .serif { font-family:Georgia,"Times New Roman",serif; }
+  .back { height:48px; display:flex; align-items:center; color:var(--ink); font-weight:600; font-size:calc(15px*var(--z)); }
+  h1 { font-family:Georgia,serif; font-weight:400; color:var(--ink); font-size:calc(28px*var(--z)); line-height:1.18; }
+  .titlerow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .q { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex:none; }
+  .q span { width:28px; height:28px; border:1.5px solid var(--ink); border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--ink); font-weight:700; font-size:15px; }
+  .photo { height:118px; margin-top:12px; border-radius:6px; background:
+     radial-gradient(circle at 30% 45%, #e9b8b8 0 18px, transparent 19px), radial-gradient(circle at 52% 38%, #f3d2c4 0 22px, transparent 23px),
+     radial-gradient(circle at 70% 50%, #e7c3cf 0 17px, transparent 18px), radial-gradient(circle at 45% 62%, #cfd9bf 0 26px, transparent 27px),
+     linear-gradient(#efe9df,#e6dfd2); }
+  .cap { font-size:calc(13px*var(--z)); line-height:1.46; color:var(--muted); margin-top:8px; display:flex; justify-content:space-between; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .cap a { color:var(--blue); font-weight:700; font-size:calc(15.5px*var(--z)); text-decoration:none; min-height:48px; display:inline-flex; align-items:center; }
+  .notice { margin-top:12px; padding-left:12px; border-left:2px solid var(--gold); font-size:calc(15px*var(--z)); line-height:1.47; color:var(--text); }
+  .notice b { font-weight:600; color:var(--ink); }
+  .notice .acts { display:flex; gap:20px; }
+  .notice .acts a { color:var(--blue); font-weight:700; font-size:calc(15.5px*var(--z)); min-height:48px; display:inline-flex; align-items:center; text-decoration:none; }
+  .table { margin-top:14px; }
+  .row { display:flex; justify-content:space-between; align-items:center; min-height:64px; padding:8px 10px; margin:0 -10px; border-radius:6px; }
+  .row.sel { background:var(--sel); }
+  .row .n { font-family:Georgia,serif; color:var(--ink); font-size:calc(18px*var(--z)); line-height:1.33; }
+  .row .m { font-size:calc(13px*var(--z)); color:var(--muted); line-height:1.46; }
+  .row .p { text-align:right; }
+  .row .p .v { font-family:Georgia,serif; color:var(--ink); font-size:calc(18px*var(--z)); }
+  .row .chev { color:var(--muted); margin-left:6px; }
+  .plus { display:flex; gap:8px; align-items:center; min-height:48px; color:var(--ink); font-weight:600; font-size:calc(15px*var(--z)); }
+  .chevrow { display:flex; justify-content:space-between; align-items:center; min-height:52px; color:var(--ink); font-family:Georgia,serif; font-size:calc(18px*var(--z)); }
+  .ruler { margin:6px 0 4px; }
+  .ruler .lab { font-size:calc(13px*var(--z)); color:var(--muted); display:flex; justify-content:space-between; }
+  .ruler .bar { position:relative; height:40px; margin-top:4px; background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 16px); border-bottom:1px solid var(--line); }
+  .ruler .k { position:absolute; top:0; bottom:-6px; width:3px; background:var(--gold); }
+  .ruler .k::after { content:""; position:absolute; bottom:-6px; left:-7px; width:17px; height:17px; border-radius:50%; background:var(--ink); }
+  .btn { margin-top:12px; min-height:48px; border:1.5px solid var(--ink); border-radius:24px; display:flex; align-items:center; justify-content:center; color:var(--ink); font-weight:700; font-size:calc(15.5px*var(--z)); }
+  .txt { color:var(--ink); font-weight:600; min-height:48px; display:flex; align-items:center; font-size:calc(15px*var(--z)); }
+  .how { margin-top:14px; }
+  .how .h { display:flex; justify-content:space-between; align-items:center; min-height:48px; color:var(--ink); font-weight:600; font-size:calc(15px*var(--z)); }
+  .how ol { list-style:none; }
+  .how li { display:flex; gap:10px; font-size:calc(15px*var(--z)); line-height:1.47; padding:3px 0; }
+  .how li i { font-style:normal; font-family:Georgia,serif; color:var(--goldText); width:16px; flex:none; }
+  .tabs { position:absolute; left:0; right:0; bottom:0; height:64px; background:var(--paper); border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; font-size:11px; color:var(--muted); }
+  .tabs .on { color:var(--ink); font-weight:700; }
+  .scrim { position:absolute; inset:0; background:rgba(46,74,99,.32); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--cream); border-radius:16px 16px 0 0; padding:10px 20px 24px; }
+  .sheet .grip { width:36px; height:4px; background:var(--line); border-radius:2px; margin:0 auto 10px; }
+  .sheet h2 { font-family:Georgia,serif; font-weight:400; color:var(--ink); font-size:calc(22px*var(--z)); }
+  .eq { display:flex; justify-content:space-between; font-size:calc(15px*var(--z)); line-height:1.47; padding:6px 0; border-bottom:1px solid var(--line); }
+  .eq:last-of-type { border:none; }
+  .eq .v { font-family:Georgia,serif; color:var(--ink); }
+  .pick { margin-top:4px; }
+  .pick .o { display:flex; justify-content:space-between; align-items:center; min-height:48px; font-size:calc(15px*var(--z)); color:var(--text); }
+  .pick .o.on { color:var(--ink); font-weight:600; }
+  .pick .o .ck { color:var(--ink); font-weight:700; }
+  .label { position:fixed; top:6px; left:6px; font:12px system-ui; color:#333; }
+  .notice.line { border-left-color:var(--line); }
+  .stage { display:flex; flex-direction:column; height:calc(190px*var(--z)); }
+  .stage .photo { flex:1 1 auto; min-height:28px; height:auto; }
+  .notice:focus { outline:none; }
+  .sheet .o { display:flex; justify-content:space-between; align-items:center; min-height:48px; font-size:calc(15px*var(--z)); border-bottom:1px solid var(--line); }
+  .sheet .o:last-child { border:none; }
+  .sheet .o.on { color:var(--ink); font-weight:600; }
+  .sheet .all { color:var(--blue); font-weight:700; min-height:48px; display:flex; align-items:center; font-size:calc(15.5px*var(--z)); }
+  .chosen { background:var(--sel); border-radius:6px; margin:0 -10px; padding:0 10px 8px; }
+  .chosen .row { margin:0; padding:8px 0; }
+  .explain { font-size:calc(15px*var(--z)); line-height:1.47; color:var(--text); }
+  .explain .acts a { color:var(--blue); font-weight:700; font-size:calc(15.5px*var(--z)); min-height:48px; display:inline-flex; align-items:center; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone"></div>
+<script>
+const qs = new URLSearchParams(location.search);
+const v = qs.get('v') || 'b1';
+if (qs.get('z')) document.documentElement.style.setProperty('--z', qs.get('z'));
+// Datos ficticios: ramo «Aurora» que cuesta $300; Normal × 2.6 = $780; Mayoreo 31 % menos; Promoción 20 % menos.
+const COST = 300;
+const money = (n) => '$' + Math.round(n);
+// P-39, ronda 3 (Gemini): la explicación vive dentro de la fila elegida, entre la fila y la regla graduada.
+// Sin filo, sin negritas, sin foto. Región viva «polite» que se anuncia al soltar; nunca se mueve el foco.
+const rowHtml = (name, sub, price) => `<div class="row"><div><div class="n">${name}</div><div class="m">${sub}</div></div>
+  <div class="p"><div class="v">${money(price)}</div><div class="m">ganas ${money(price-COST)}</div></div></div>`;
+const ruler = (label, pos, val) => `<div class="ruler" role="slider" aria-label="${label}" aria-valuetext="${val}"><div class="lab"><span>${label}</span><span class="serif" style="color:var(--ink)">${val}</span></div>
+  <div class="bar"><div class="k" style="left:${pos}%"></div></div></div>`;
+const explain = (text, ok) => `<div class="explain" aria-live="polite">${text}${ok?'<div class="acts"><a>Entendido</a></div>':''}</div>`;
+function table(o) {
+  const normal = o.normal || 780, may = o.may || 69;
+  const r = [
+    ['n', 'Normal', `tu costo × ${(normal/COST).toFixed(1)}`, normal],
+    ['m', 'Mayoreo', `al ${may} %  −${100-may} %`, normal*may/100],
+    ['p', 'Promoción', 'al 80 %  −20 %', normal*0.8],
+  ];
+  return '<div class="table">' + r.map(([id, n, sub, price]) => id === o.sel
+    ? `<div class="chosen">${rowHtml(n, sub, price)}${o.text ? explain(o.text, o.ok) : ''}${o.ruler || ''}</div>`
+    : rowHtml(n, sub, price)).join('') + '</div>';
+}
+const tail = `<div class="plus">+&nbsp; Agregar precio</div><div class="chevrow">Calcular porcentaje <span>›</span></div>`;
+const head = (q, photo) => `<div class="back">‹ Ajustes</div><div class="titlerow"><h1>Precios y descuentos</h1>${q?'<a class="q" aria-label="Cómo se calcula el precio"><span>?</span></a>':''}</div>${photo?'<div class="photo" role="img" aria-label="Ramo ficticio"></div>':''}`;
+const capDemo = `<div class="cap"><span>Ramo de demostración · te cuesta $300</span></div>`;
+const capMine = (open) => `<div class="cap"><span>Con tu ramo «Aurora» · te cuesta $300</span><a>${open ? 'Listo' : 'Cambiar'}</a></div>`;
+const V = {
+  a: head(false, true) + capDemo + `
+    <div class="how"><div class="h">¿Cómo se calcula? <span>⌃</span></div>
+      <ol><li><i>1</i>Tu ramo te cuesta $300: flores e insumos.</li>
+          <li><i>2</i>Normal es tu costo × 2.60: $780.</li>
+          <li><i>3</i>Mayoreo cobra el 69 % de Normal: $538.</li></ol></div>` + table({}) + tail,
+  b1: head(false) + capMine(false) + table({}) + tail,
+  bnormal: head(false) + capMine(false) + table({ sel: 'n',
+    text: 'Te cuesta $300 y Normal lo multiplica por 2.6: lo das en $780 y te quedan $480. Desliza para cambiarlo.',
+    ruler: ruler('Normal · tu costo ×', 52, '2.6') }) + tail,
+  b2: head(false) + capMine(false) + table({ sel: 'm',
+    text: 'Normal lo das en $780; Mayoreo le baja 31 %: lo das en $538 y te quedan $238. Desliza para cambiarlo.',
+    ruler: ruler('Mayoreo · al', 52, '69 %') }) + tail,
+  b3: head(false) + capMine(false) + table({ sel: 'm', may: 75,
+    text: 'Queda en $585 y te quedan $285.', ok: true, ruler: ruler('Mayoreo · al', 62, '75 %') }) +
+      `<div class="btn">Guardar precios</div><div class="txt">Descartar cambios</div>`,
+  bsin: head(false) + capDemo + table({ sel: 'm',
+    text: 'Normal lo das en $780; Mayoreo le baja 31 %: lo das en $538 y te quedan $238.', ok: true }) + tail,
+  bramo: head(false) + capMine(true) + `<div class="pick">
+      <div class="o on"><span>Aurora · $300</span><span class="ck">✓</span></div>
+      <div class="o"><span>Brisa · $220</span><span></span></div>
+      <div class="o"><span>Caléndula · $410</span><span></span></div>
+      <div class="o"><span>Dalia · $350</span><span></span></div>
+      <div class="o"><span>Estrella · $260</span><span></span></div></div>` + table({}),
+  c: head(true, true) + capDemo + table({}) + tail + `<div class="scrim"></div>
+    <div class="sheet"><div class="grip"></div><h2>Cómo sale el precio</h2>
+      <p class="cap" style="margin:4px 0 8px">Con el ramo de demostración</p>
+      <div class="eq"><span>Te cuesta</span><span class="v">$300</span></div>
+      <div class="eq"><span>Normal · costo × 2.60</span><span class="v">$780</span></div>
+      <div class="eq"><span>Mayoreo · al 69 % de Normal</span><span class="v">$538</span></div>
+      <div class="btn">Probarlo en mis precios</div></div>`,
+};
+document.getElementById('phone').innerHTML = `<div class="scroll">${V[v]}</div>` +
+  `<div class="tabs"><span>Cotizar</span><span>Pedidos</span><span>Clientes</span><span>Catálogo</span><span class="on">Ajustes</span></div>`;
+if (qs.get('y')) document.querySelector('.scroll').scrollTop = Number(qs.get('y')); // simula «reveal»: la fila elegida sube a la vista
+</script>
+</body>
+</html>
