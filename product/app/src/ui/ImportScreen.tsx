@@ -469,7 +469,6 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
             {web && <ActionRow label="Elegir archivo del catálogo completo" icon="file" tone="blue" onPress={() => void choose(true)} />}
             <ActionRow label="Pegar celdas" tone="blue" onPress={() => { clear(); setPasting(true); }} />
           </ActionRows>
-          <Body muted>Excel (.xlsx) o CSV</Body>
         </>}
 
         {pasting && <>
