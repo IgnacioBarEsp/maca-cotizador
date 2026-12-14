@@ -40,8 +40,8 @@
 
 Revertir el commit. No hay migración ni cambio de formato: la versión anterior abre la misma base. Lo ya limpiado no vuelve, igual que en el servidor.
 
-Regla de #268: si hay que revertir del lado del servidor, se corrige hacia adelante publicando un Worker nuevo; no se vuelve a un Worker anterior a #268 ni se restaura con un restaurador anterior ([guía 06](../../../docs/residencia/guia/06%20RESPALDO%20Y%20RESTAURACION.md)).
+Regla de #268: si hay que revertir del lado del servidor, se corrige hacia adelante publicando un Worker nuevo; no se vuelve a un Worker anterior a #268 ni se restaura con un restaurador anterior ([guía 06](../../../../docs/residencia/guia/06%20RESPALDO%20Y%20RESTAURACION.md)).
 
 ## Evidencia local
 
-11 de diciembre de 2026, datos ficticios. Detalle en [E-058](../../../docs/residencia/evidence/E-058-device-personal-data.md).
+11 de diciembre de 2026, datos ficticios. Detalle en [E-058](../../../../docs/residencia/evidence/E-058-device-personal-data.md).

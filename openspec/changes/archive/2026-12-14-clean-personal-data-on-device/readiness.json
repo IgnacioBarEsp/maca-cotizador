@@ -89,7 +89,7 @@
     {
       "id": "migration-forward-test",
       "status": "passed",
-      "evidence": "openspec/changes/clean-personal-data-on-device/design.md · Sin migración: la rama no cambia el esquema de IndexedDB ni de SQLite (diff contra main sin versiones ni tablas nuevas). El contrato común de limpieza corre en los tres almacenes con el esquema vigente.",
+      "evidence": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md · Sin migración: la rama no cambia el esquema de IndexedDB ni de SQLite (diff contra main sin versiones ni tablas nuevas). El contrato común de limpieza corre en los tres almacenes con el esquema vigente.",
       "justification": null,
       "profileCondition": null
     },
@@ -134,7 +134,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/clean-personal-data-on-device/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/proposal.md",
       "justification": "Gate de propuesta sin FAIL para #222.",
       "profileCondition": null
     },
@@ -142,7 +142,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/clean-personal-data-on-device/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/proposal.md",
       "justification": "Protocolo compartido, almacenes, apertura de sesión y el texto de un aviso; esquema y Worker vigentes.",
       "profileCondition": null
     },
@@ -158,7 +158,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/clean-personal-data-on-device/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md",
       "justification": "«Hallazgos de la revisión que no se corrigen aquí» y «Preguntas de la revisión»: foto en cola de un registro vencido, restos de una versión anterior, «recuperados» que el servidor ya no tiene y saldo pendiente (D-039). R1 de la tercera revisión queda como Minor previo.",
       "profileCondition": null
     },
@@ -190,7 +190,7 @@
       "id": "threat-model",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/clean-personal-data-on-device/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md",
       "justification": "Datos personales que quedaban en el teléfono tras el plazo (rechazos, conflictos, «recuperados», imágenes). Solo el servidor decide el vencimiento para que un reloj atrasado no borre antes; IndexedDB puede conservar en disco valores ya borrados, cifrados, hasta compactar. Un teléfono que no sincroniza conserva el dato hasta recibir el registro limpio.",
       "profileCondition": null
     },
@@ -230,7 +230,7 @@
       "id": "privacy-and-retention-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/clean-personal-data-on-device/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-clean-personal-data-on-device/design.md",
       "justification": "Los plazos no cambian (#97, D-039); el teléfono quita el dato vencido en la misma escritura del registro y no borra lo pendiente. H1 y H2 (conflicto order_exists y pedido rechazado sin guardar) corregidos; una lápida no cuenta como plazo vencido (tercera revisión).",
       "profileCondition": null
     },

@@ -11,4 +11,4 @@ En `main` (`715a1b0`), la retención de [#97](https://github.com/IgnacioBarEsp/m
 
 Las pruebas nuevas de `product/shared/test/retention-device.test.ts`, ejecutadas sobre una copia de `715a1b0`, fallan en 8 de 9 casos. El noveno, sin conexión no se borra nada, ya se cumplía.
 
-La app no tiene «Cerrar sesión». Los datos de una cuenta salen del dispositivo por tres vías que ya existen: la cuenta desconecta el teléfono ([ADR-001](../../../docs/residencia/08-architecture-decision.md), A18), se entra con otra cuenta, o se usa «Olvidé mi clave» en la web. Las tres borran la base, y la pantalla avisa antes cuando la decisión es de la florista.
+La app no tiene «Cerrar sesión». Los datos de una cuenta salen del dispositivo por tres vías que ya existen: la cuenta desconecta el teléfono ([ADR-001](../../../../docs/residencia/08-architecture-decision.md), A18), se entra con otra cuenta, o se usa «Olvidé mi clave» en la web. Las tres borran la base, y la pantalla avisa antes cuando la decisión es de la florista.
