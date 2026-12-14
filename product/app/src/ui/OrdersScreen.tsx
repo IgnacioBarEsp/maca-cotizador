@@ -8,7 +8,7 @@ import {
   type AgendaTab,
 } from '../order/agenda';
 import { paymentSummary, type Payment } from '../order/payments';
-import { rejectedOrderCapture, similarOrders, type OrderRecord } from '../order/repository';
+import { quoteOrder, rejectedOrderCapture, similarOrders, type OrderRecord } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { paymentReviews } from '../order/payments';
@@ -81,8 +81,16 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
   </View>;
 }
 
-export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
+/** Accepted quotes that still have no order: what «Apartar un pedido» opens (P-37 A, #353). */
+export function acceptedWithoutOrder(api: SessionApi): number {
+  const orders = api.orderData?.orders ?? [];
+  return (api.quoteData?.quotes ?? []).filter((quote) => quote.status === 'aceptada'
+    && !quoteOrder(quote.id, orders, api.conflicts, api.failed)?.order).length;
+}
+
+export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserve }: {
   api: SessionApi; onSale: () => void; onOpen: (id: string, backLabel?: string) => void; onRecover: (order: OrderRecord) => void; onQuote: () => void;
+  onReserve: (accepted: number) => void;
 }) {
   const [results, setResults] = useState(false);
   const [tab, setTab] = useState<AgendaTab>('hoy');
@@ -128,6 +136,16 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
           lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
         {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
         <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} onTab={setTab} />
+        {/* P-37 A (#353): an order is born from an accepted quote, so Pedidos names the way there, with how many wait. */}
+        {api.ordersEnabled && (() => {
+          const accepted = acceptedWithoutOrder(api);
+          return (
+            <View style={styles.reserve}>
+              <ChevronRow label="Apartar un pedido" onPress={() => onReserve(accepted)} />
+              {accepted > 0 && <Text style={styles.reserveNote}>{accepted === 1 ? '1 cotización aceptada sin pedido' : `${accepted} cotizaciones aceptadas sin pedido`}</Text>}
+            </View>
+          );
+        })()}
       </Screen>
     </View>
   );
@@ -227,5 +245,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
   rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   emptyWrap: { paddingVertical: space.lg },
+  reserve: { borderTopWidth: 1, borderTopColor: color.line, paddingBottom: space.sm },
+  reserveNote: { ...type.small, color: color.muted },
   saleRow: { alignItems: 'flex-end', marginTop: -space.sm },
 });

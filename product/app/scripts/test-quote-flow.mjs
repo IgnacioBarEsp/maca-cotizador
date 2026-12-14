@@ -110,6 +110,10 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await tap(page.getByRole('button', { name: /^Desde un ramo/ }));
       await tap(page.getByRole('button', { name: /Ramo de rosas de muestra/ }));
       await button('Ver la cotización para enviar').waitFor();
+      // P-37 A (#353): the next step is a full-width outline inside the margins, not loose text at the right.
+      const send = await target(button('Ver la cotización para enviar'));
+      assert.ok(send.x >= 19 && send.width >= page.viewportSize().width - 42, JSON.stringify(send));
+      await capture('00-editor-' + page.viewportSize().width);
     };
     /** Up to «Lista para enviar», with the shortcut that asks for the client on the way. */
     const openCard = async () => {

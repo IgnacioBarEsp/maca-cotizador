@@ -241,7 +241,7 @@ describe('Pedidos en el árbol renderizado', () => {
   });
 
   it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
-    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {} }));
+    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {}, onReserve() {} }));
     expect(agendaScreen).toContain('Hoy');
     expect(agendaScreen).toMatch(/<button>Resultados de (San Valentín|Día de las Madres)<\/button>/);
     expect(agendaScreen).not.toMatch(/<div data-divider="1"><button>Resultados de /);
@@ -259,6 +259,21 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(historyScreen).toContain('Ramo Esperando');
     expect(historyScreen).toContain('$680.00');
     expect(historyScreen).not.toContain('Otros estados');
+  });
+
+  it('nombra «Apartar un pedido» y cuenta las aceptadas sin pedido (P-37 A, #353)', () => {
+    const accepted = (id: string) => ({
+      id, clientId: 'c-1', modelId: null, title: 'Ramo Aceptado', status: 'aceptada',
+      validUntil: '2099-12-31', finalPriceCents: 52000, createdAt: now.toISOString(), createdBy: 'cuenta-ficticia',
+    }) as unknown as QuoteRecord;
+    const render = (quotes: QuoteRecord[]) => renderToStaticMarkup(createElement(OrdersScreen, {
+      api: { ...api, quoteData: { ...api.quoteData!, quotes } } as unknown as SessionApi,
+      onSale() {}, onOpen() {}, onRecover() {}, onQuote() {}, onReserve() {},
+    }));
+    expect(render([])).toContain('Apartar un pedido');
+    expect(render([])).not.toContain('sin pedido');
+    expect(render([accepted('q-a')])).toContain('1 cotización aceptada sin pedido');
+    expect(render([accepted('q-a'), accepted('q-b')])).toContain('2 cotizaciones aceptadas sin pedido');
   });
 
   it.each([[400, 'Falta cobrar', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)

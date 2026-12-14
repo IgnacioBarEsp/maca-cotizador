@@ -746,13 +746,16 @@ describe('contrato visual', () => {
     expect(styleOf('QuoteShareScreen.tsx', 'totalLabel')).toContain('...type.small');
   });
 
-  it('el editor usa el stepper de la casa, los nombres subrayados y una acción de texto', () => {
+  it('el editor usa el stepper de la casa, los nombres subrayados y el paso a lo ancho (P-37 A)', () => {
     const editor = source('QuoteFlow.tsx');
     expect(editor).toContain('<Title>Ajustar la cotización</Title>');
     expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
     expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
     expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver la cotización para enviar'/);
-    expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor|border/);
+    // P-37 A (#353): «Ver la cotización para enviar» is the only action of the editor, so it is a full-width outline, never filled.
+    expect(styleOf('QuoteFlow.tsx', 'send')).toMatch(/borderWidth: 1\.5, borderColor: color\.ink/);
+    expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor/);
+    expect(styleOf('QuoteFlow.tsx', 'footer')).toContain("alignItems: 'stretch'");
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
   });
 

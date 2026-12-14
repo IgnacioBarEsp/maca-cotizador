@@ -126,7 +126,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-06', name: 'Apartar el pedido', tab: 'cotizar',
-      trigger: '«Apartar el pedido» en la cotización aceptada',
+      trigger: '«Apartar el pedido» en la cotización aceptada; desde Pedidos, «Apartar un pedido» abre las aceptadas sin pedido (P-37, 3 toques hasta el formulario)',
       steps: [
         { screen: 'OrderWizard', action: 'Escribir la fecha y, según el pedido, editar entrega, destinataria, tarjeta y anticipo junto al total', result: 'La confirmación se habilita con los datos requeridos', place: 'dato' },
         { screen: 'OrderWizard', action: '«Confirmar pedido»', result: 'El pedido creado', place: 'dato' },

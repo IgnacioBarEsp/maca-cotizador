@@ -5,6 +5,7 @@ import { formatMoney, formatShopDate } from '../catalog/format';
 import type { ModelRecord } from '../catalog/repository';
 import { displayQuoteState, filterQuotes, HISTORY_FILTERS, type HistoryFilter } from '../quote/history';
 import type { QuoteRecord } from '../quote/repository';
+import { quoteOrder } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { CatalogRamoCard, catalogColumns } from './CatalogScreen';
@@ -108,9 +109,11 @@ export function QuoteList({ api, quotes, onOpen, now = new Date() }: {
   );
 }
 
-export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter = 'enviada' }: {
+export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter = 'enviada', backLabel = 'Cotizar', withoutOrder = false }: {
   api: SessionApi; onBack: () => void; onOpen: (quote: QuoteRecord) => void; active: boolean;
-  initialFilter?: HistoryFilter;
+  initialFilter?: HistoryFilter; backLabel?: string;
+  /** From Pedidos (P-37 A, #353): «Aceptadas» lists only the ones still waiting for their order. */
+  withoutOrder?: boolean;
 }) {
   const [filter, setFilter] = useState<HistoryFilter>(initialFilter);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -119,12 +122,14 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter 
   useBack(() => (menuOpen ? setMenuOpen(false) : onBack()), active && api.phase === 'lista');
   const clients = new Map(api.quoteData?.clients.map((client) => [client.id, client.name]));
   const bouquets = new Map(api.catalog?.models.map((model) => [model.id, model.name]));
-  const quotes = filterQuotes(api.quoteData?.quotes ?? [], query, filter, now, clients, bouquets);
+  const orders = api.orderData?.orders ?? [];
+  const quotes = filterQuotes(api.quoteData?.quotes ?? [], query, filter, now, clients, bouquets)
+    .filter((quote) => !withoutOrder || filter !== 'aceptada' || !quoteOrder(quote.id, orders, api.conflicts, api.failed)?.order);
   const searching = query.trim() !== '';
 
   return (
     <View style={styles.page}>
-      <BackBar label="Cotizar" onPress={onBack} />
+      <BackBar label={backLabel} onPress={onBack} />
       <Screen contentStyle={styles.content}>
         <TitleFilter
           label={FILTER_TITLES[filter]}
