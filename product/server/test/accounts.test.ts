@@ -176,16 +176,51 @@ describe('cuentas con roles (P-21)', () => {
       expect((await act(first, first.link.uid, { action: 'quitar' })).status).toBe(400);
     });
 
-    it('borrar la propia cuenta pide contraseña reciente, revoca sus teléfonos y no deja datos de la cuenta', async () => {
+    it('borrar la propia cuenta pide contraseña reciente, detiene sus teléfonos y no deja datos de la cuenta', async () => {
       const admin = await newClient();
       const helper = await collaborator(admin, []);
       const stale = await post('/api/v1/account/delete', { idToken: await signToken({ sub: helper.link.uid, authTimeOffsetSeconds: -600 }) });
       expect(stale.status).toBe(401);
       expect(await (await post('/api/v1/account/delete', { idToken: await signToken({ sub: helper.link.uid }) })).json()).toEqual({ deleted: true });
       expect(await env.DB.prepare('SELECT uid FROM accounts WHERE uid = ?').bind(helper.link.uid).first()).toBeNull();
-      const device = await env.DB.prepare('SELECT revoked_at FROM devices WHERE id = ?').bind(helper.link.deviceId).first<{ revoked_at: string | null }>();
-      expect(device?.revoked_at).not.toBeNull();
+      // Revoked by account, not as a device (D-054): a shared phone erases only her data, not work another account parked.
+      const after = await get('/api/v1/account', helper.link.credential);
+      expect(after.status).toBe(401);
+      expect(await after.json()).toMatchObject({ error: 'device_revoked', revoked: 'account' });
       expect((await callLink({ idToken: await signToken({ sub: helper.link.uid }) })).status).toBe(403);
+    });
+
+    it('quien fue rechazada o quitada puede volver a pedir acceso, sin los permisos que tenía', async () => {
+      const admin = await newClient();
+      const rejected = newUid();
+      await askToJoin(rejected);
+      expect((await act(admin, rejected, { action: 'rechazar' })).status).toBe(200);
+      expect(await (await askToJoin(rejected)).json()).toEqual({ status: 'pendiente' });
+      // Removed straight from the allowlist by the operator: her «activa» row becomes a request again.
+      const helper = await collaborator(admin, ['pedidos']);
+      await env.DB.prepare('DELETE FROM allowlist WHERE uid = ?').bind(helper.link.uid).run();
+      expect(await (await askToJoin(helper.link.uid)).json()).toEqual({ status: 'pendiente' });
+      const row = await env.DB.prepare('SELECT status, permissions FROM accounts WHERE uid = ?').bind(helper.link.uid).first();
+      expect(row).toEqual({ status: 'pendiente', permissions: '[]' });
+    });
+
+    it('aprobar una solicitud que ya no está no devuelve el acceso a nadie, y cambiar a quien ya se quitó no la crea', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, []);
+      await env.DB.prepare('DELETE FROM allowlist WHERE uid = ?').bind(helper.link.uid).run();
+      expect((await act(admin, helper.link.uid, { action: 'aprobar', role: 'colaboradora', permissions: [] })).status).toBe(404);
+      expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(helper.link.uid).first()).toBeNull();
+      expect((await act(admin, helper.link.uid, { action: 'cambiar', role: 'colaboradora', permissions: ['pedidos'] })).status).toBe(404);
+      expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(helper.link.uid).first()).toBeNull();
+    });
+
+    it('si el operador da de alta a alguien con solicitud pendiente, entra como administradora', async () => {
+      await newClient();
+      const uid = newUid();
+      await askToJoin(uid);
+      await allow(uid);
+      const link = await linkDevice(uid);
+      expect(await (await get('/api/v1/account', link.credential)).json()).toMatchObject({ role: 'admin' });
     });
   });
 

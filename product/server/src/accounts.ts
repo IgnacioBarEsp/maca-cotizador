@@ -38,7 +38,8 @@ export type RequestStatus = 'pendiente' | 'activa';
 
 /**
  * POST /api/v1/accounts/request: an account created in Firebase asks to join. It never links a device: it waits until an
- * administrator approves it. Asking again keeps one request and refreshes its name and e-mail.
+ * administrator approves it. Asking again keeps one request and refreshes its name and e-mail. A row of someone out of
+ * the allowlist (removed by the operator) becomes a request again, without the rights it had.
  */
 export async function requestAccess(env: Env, raw: unknown, now = Date.now()): Promise<{ status: RequestStatus }> {
   const body = objectOf(raw);
@@ -57,9 +58,12 @@ export async function requestAccess(env: Env, raw: unknown, now = Date.now()): P
      SELECT ?, ?, ?, ?, 'colaboradora', 'pendiente', '[]', ?
      WHERE EXISTS (SELECT 1 FROM accounts WHERE uid = ?) OR (SELECT COUNT(*) FROM accounts WHERE status = 'pendiente') < ?
      ON CONFLICT (uid) DO UPDATE SET name = excluded.name, email = excluded.email, email_verified = excluded.email_verified,
-       requested_at = excluded.requested_at WHERE accounts.status = 'pendiente'`,
+       requested_at = excluded.requested_at, status = 'pendiente', role = 'colaboradora', permissions = '[]', decided_at = NULL,
+       decided_by = NULL WHERE accounts.status = 'pendiente' OR accounts.uid NOT IN (SELECT uid FROM allowlist)`,
   ).bind(identity.uid, identity.email, name, identity.emailVerified ? 1 : 0, nowIso, identity.uid, PENDING_LIMIT).run();
   if (!result.meta.changes) {
+    // Approved between the two reads: she already has access.
+    if (await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(identity.uid).first()) return { status: 'activa' };
     throw new HttpError('rate_limited', { message: 'Hay muchas solicitudes esperando. Pide a una administradora que las revise.' });
   }
   return { status: 'pendiente' };
@@ -103,7 +107,7 @@ export async function listAccounts(env: Env, device: DeviceContext, now = Date.n
      UNION ALL
      SELECT uid, email, name, email_verified, role, status, permissions, requested_at FROM accounts
      WHERE status = 'pendiente' AND uid NOT IN (SELECT uid FROM allowlist)
-     ORDER BY 6 DESC, 7`,
+     ORDER BY 6 DESC, 8`,
   ).all<AccountRow>();
   return {
     accounts: results.map((row) => {
@@ -138,7 +142,10 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
           "UPDATE accounts SET status = 'activa', role = ?, permissions = ?, decided_at = ?, decided_by = ? WHERE uid = ? AND status = 'pendiente'",
         ).bind(role, JSON.stringify(permissions), nowIso, device.uid, uid),
         // Only a request just approved enters the allowlist: the same batch, so neither happens without the other.
-        env.DB.prepare("INSERT INTO allowlist (uid) SELECT uid FROM accounts WHERE uid = ? AND status = 'activa' ON CONFLICT (uid) DO NOTHING").bind(uid),
+        // decided_at and decided_by of this very approval: an old «activa» row out of the allowlist is not let back in.
+        env.DB.prepare(
+          "INSERT INTO allowlist (uid) SELECT uid FROM accounts WHERE uid = ? AND status = 'activa' AND decided_at = ? AND decided_by = ? ON CONFLICT (uid) DO NOTHING",
+        ).bind(uid, nowIso, device.uid),
       ]);
       if (!update?.meta.changes) throw new HttpError('not_found', { message: 'Esa solicitud ya no está.' });
       return { uid, status: 'activa' };
@@ -158,11 +165,15 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       // One statement: the last administrator never becomes a collaborator, even with two changes at once.
       const result = await env.DB.prepare(
         `INSERT INTO accounts (uid, role, status, permissions, decided_at, decided_by)
-         SELECT ?, ?, 'activa', ?, ?, ? WHERE ? = 'admin' OR (${ADMINS_BUT}) >= 1
+         SELECT ?, ?, 'activa', ?, ?, ? WHERE EXISTS (SELECT 1 FROM allowlist WHERE uid = ?) AND (? = 'admin' OR (${ADMINS_BUT}) >= 1)
          ON CONFLICT (uid) DO UPDATE SET role = excluded.role, permissions = excluded.permissions, decided_at = excluded.decided_at,
            decided_by = excluded.decided_by`,
-      ).bind(uid, role, JSON.stringify(permissions), nowIso, device.uid, role, uid).run();
-      if (!result.meta.changes) throw LAST_ADMIN();
+      ).bind(uid, role, JSON.stringify(permissions), nowIso, device.uid, uid, role, uid).run();
+      if (!result.meta.changes) {
+        // Removed meanwhile (quitar won the race) or the last administrator.
+        if (!(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(uid).first())) throw new HttpError('not_found', { message: 'Esa cuenta ya no está.' });
+        throw LAST_ADMIN();
+      }
       return { uid, status: 'activa' };
     }
     case 'quitar': {
@@ -186,7 +197,7 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
 
 /**
  * POST /api/v1/account/delete: she deletes her own account with a password typed in the last five minutes. Her access,
- * her row and her phones go; the shop's records she wrote stay, signed by an id that no longer names anyone. The app then
+ * her row go, and her phones stop at their next request (D-054); the shop's records she wrote stay, signed by an id that no longer names anyone. The app then
  * deletes the Firebase account with the same token. The last administrator cannot leave.
  */
 export async function deleteOwnAccount(env: Env, raw: unknown, now = Date.now()): Promise<{ deleted: true }> {
@@ -196,8 +207,8 @@ export async function deleteOwnAccount(env: Env, raw: unknown, now = Date.now())
       `DELETE FROM allowlist WHERE uid = ? AND (COALESCE((SELECT role FROM accounts WHERE uid = ?), 'admin') != 'admin' OR (${ADMINS_BUT}) >= 1)`,
     ).bind(uid, uid, uid),
     env.DB.prepare('DELETE FROM accounts WHERE uid = ? AND uid NOT IN (SELECT uid FROM allowlist)').bind(uid),
-    env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE uid = ? AND revoked_at IS NULL AND uid NOT IN (SELECT uid FROM allowlist)')
-      .bind(new Date(now).toISOString(), uid),
+    // Her phones are not revoked: out of the allowlist they get device_revoked with revoked: 'account' and erase only her
+    // data (D-054), so work another account parked on a shared phone stays (revisión independiente, M1).
   ]);
   if (!removed?.meta.changes && (await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(uid).first())) throw LAST_ADMIN();
   return { deleted: true };

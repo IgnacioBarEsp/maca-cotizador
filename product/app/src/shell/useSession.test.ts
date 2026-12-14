@@ -59,6 +59,7 @@ vi.mock('../sync/identity', () => ({
     change() { return Promise.reject(new Error('sin red')); }
   },
   REQUEST_SENT: 'solicitud enviada',
+  SignUpError: class extends Error { code?: string; },
 }));
 vi.mock('../web/web-platform', () => ({
   acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,

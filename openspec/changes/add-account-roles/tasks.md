@@ -13,7 +13,11 @@
 
 ## 3. Revisión
 
-- [ ] 3.1 Segunda revisión independiente en contexto limpio; Blockers y Majors corregidos.
+- [x] 3.1 Segunda revisión independiente en contexto limpio (Claude, subagente): 0 Blockers, 2 Majors, 6 Minors, 3 Nits.
+  - M1 borrar la cuenta revocaba sus teléfonos como dispositivo (un teléfono compartido borraba lo apartado de otra cuenta): ya no; sale del allowlist y recibe `revoked: 'account'` (D-054).
+  - M2 si la solicitud no llegaba, «Crear cuenta» e «Iniciar sesión» se mandaban una a la otra: con `EMAIL_EXISTS` la app entra con la misma contraseña y vuelve a pedir acceso.
+  - m3 «aprobar» y «cambiar» ya no devuelven el acceso a quien salió del allowlist; una fila huérfana vuelve a ser solicitud. m4 orden Worker → teléfono → Firebase y mensaje honesto. m5 borrar no deja lo perdido al restaurar ni lo apartado. m7 `alta-cuenta` sobre una solicitud da administradora. m8 el respaldo mensual pagina por filas leídas. Nit orden de `listAccounts`.
+  - Quedan: m6 (la app no oculta lo que la colaboradora no puede cambiar; el servidor lo rechaza y la app lo dice), nit del aviso de cierre de sesión que cuenta solo cambios, nit de fotos sin permiso `catalogo`.
 
 ## 4. Pendiente en la PC (Orquestador)
 

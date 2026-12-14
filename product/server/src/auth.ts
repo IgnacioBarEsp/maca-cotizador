@@ -70,10 +70,12 @@ async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number
     "SELECT l.uid AS allowed, a.status AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid",
   ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
   if (row?.allowed) {
-    // A founder added by the operator has no row yet: she is an administrator. Everyone else keeps her role.
+    // A founder added by the operator has no row yet, or only a request: she is an administrator. Everyone else keeps her role.
     await env.DB.prepare(
       `INSERT INTO accounts (uid, email, email_verified, role, status, decided_at) VALUES (?, ?, ?, 'admin', 'activa', ?)
-       ON CONFLICT (uid) DO UPDATE SET email = COALESCE(excluded.email, accounts.email), email_verified = excluded.email_verified, status = 'activa'`,
+       ON CONFLICT (uid) DO UPDATE SET email = COALESCE(excluded.email, accounts.email), email_verified = excluded.email_verified,
+         status = 'activa', role = CASE WHEN accounts.status = 'pendiente' THEN 'admin' ELSE accounts.role END,
+         permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END`,
     ).bind(identity.uid, identity.email, identity.emailVerified ? 1 : 0, new Date(now).toISOString()).run();
     return;
   }

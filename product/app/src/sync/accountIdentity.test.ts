@@ -2,7 +2,7 @@
 // lo que pasó, y nunca mandan la credencial del teléfono sin tenerla.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AccountClient, ACCOUNT_LEFT_FIREBASE, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, requestAccess, signUpWithPassword,
+  AccountClient, ACCOUNT_LEFT_FIREBASE, SignUpError, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, requestAccess, signUpWithPassword,
 } from './identity';
 
 const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
@@ -14,6 +14,9 @@ describe('crear cuenta y pedir acceso', () => {
     await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'secreto1')).resolves.toBe('token-ficticio');
     vi.stubGlobal('fetch', answer(400, { error: { message: 'EMAIL_EXISTS' } }));
     await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'secreto1')).rejects.toThrow('Ese correo ya tiene cuenta');
+    // The app asks again with the same password on this code instead of looping (revisión independiente, M2).
+    await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'secreto1')).rejects.toMatchObject({ code: 'EMAIL_EXISTS' });
+    await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'secreto1')).rejects.toBeInstanceOf(SignUpError);
     vi.stubGlobal('fetch', answer(400, { error: { message: 'WEAK_PASSWORD : Password should be at least 6 characters' } }));
     await expect(signUpWithPassword('clave', 'ana@ejemplo.test', '123')).rejects.toThrow('al menos 6');
     vi.stubGlobal('fetch', answer(400, { error: { message: 'OPERATION_NOT_ALLOWED' } }));

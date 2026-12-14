@@ -26,7 +26,7 @@ import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import {
-  AccountClient, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, signInWithPassword, signUpWithPassword,
+  AccountClient, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, signInWithPassword, SignUpError, signUpWithPassword,
 } from '../sync/identity';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
@@ -899,7 +899,16 @@ export function useSession() {
     setAccountNote('');
     let status: 'pendiente' | 'activa';
     try {
-      status = await requestAccess(API_BASE, await signUp(email, password), name);
+      let idToken: string;
+      try {
+        idToken = await signUp(email, password);
+      } catch (error) {
+        // The sign-in exists (a request that did not land, a refusal, or one forgotten after 30 days): with the same
+        // password she asks again instead of looping between «Crear cuenta» and «Iniciar sesión» (revisión, M2).
+        if (!(error instanceof SignUpError && error.code === 'EMAIL_EXISTS')) throw error;
+        idToken = await signIn(email, password);
+      }
+      status = await requestAccess(API_BASE, idToken, name);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No pude crear tu cuenta.');
       return false;
@@ -934,7 +943,7 @@ export function useSession() {
           // A deleted account keeps nothing aside: it can never send it. «Entering» as herself leaves nothing parked.
           const owner = await current.store.getMeta(UID_META);
           await switchAccount(current.store, {
-            park: mode === 'sign-out', enteringUid: mode === 'deleted' ? owner : null, restore: false,
+            park: mode === 'sign-out', enteringUid: mode === 'deleted' ? owner : null, restore: false, forget: mode === 'deleted',
             deviceMeta: installId ? { installId } : {},
           }, { ...switchVault(current.store), newId: () => Crypto.randomUUID(), now: () => new Date().toISOString() });
         } catch (error) {
@@ -958,17 +967,25 @@ export function useSession() {
    * «Borrar mi cuenta» (P-21): her password again, then the Worker forgets her and disconnects her phones, this phone
    * erases her data, and Firebase forgets her sign-in. The last administrator cannot: the Worker says so first.
    */
-  const deleteMyAccount = useCallback((password: string) => leaveAccount('deleted', async (current) => {
-    const email = await current.store.getMeta(EMAIL_META);
-    if (!email) throw new Error('No sé el correo de esta cuenta. Cierra sesión y vuelve a entrar antes de borrarla. No se borró nada.');
-    const idToken = await signIn(email, password);
-    if (tokenUid(idToken) !== (await current.store.getMeta(UID_META))) throw new Error(`${SAVED_ACCOUNT_CHANGED} No se borró nada.`);
-    await deleteServerAccount(API_BASE, idToken);
-    // MACA already forgot her: a failed Firebase delete leaves only a sign-in that opens nothing, and says so.
-    await deleteFirebaseAccount(FIREBASE_API_KEY, idToken).catch((error: unknown) => {
-      setMessage(error instanceof Error ? error.message : '');
+  const deleteMyAccount = useCallback(async (password: string) => {
+    let idToken: string | null = null;
+    const ok = await leaveAccount('deleted', async (current) => {
+      const email = await current.store.getMeta(EMAIL_META);
+      if (!email) throw new Error('No sé el correo de esta cuenta. Cierra sesión y vuelve a entrar antes de borrarla. No se borró nada.');
+      const token = await signIn(email, password);
+      if (tokenUid(token) !== (await current.store.getMeta(UID_META))) throw new Error(`${SAVED_ACCOUNT_CHANGED} No se borró nada.`);
+      await deleteServerAccount(API_BASE, token);
+      idToken = token;
     });
-  }), [leaveAccount]);
+    // In the designed order: the Worker, this phone, then Firebase. MACA already forgot her, so a failed Firebase delete
+    // leaves only a sign-in that opens nothing, and says so.
+    if (ok && idToken) {
+      await deleteFirebaseAccount(FIREBASE_API_KEY, idToken).catch((error: unknown) => {
+        setMessage(error instanceof Error ? error.message : '');
+      });
+    }
+    return ok;
+  }, [leaveAccount]);
 
   return {
     phase,

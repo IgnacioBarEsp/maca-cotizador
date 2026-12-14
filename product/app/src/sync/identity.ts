@@ -24,8 +24,15 @@ export async function signUpWithPassword(apiKey: string, email: string, password
     body: JSON.stringify({ email, password, returnSecureToken: true }),
   });
   const body = (await response.json().catch(() => ({}))) as { idToken?: string; error?: { message?: string } };
-  if (!response.ok || typeof body.idToken !== 'string') throw new Error(signUpMessage(body.error?.message));
+  if (!response.ok || typeof body.idToken !== 'string') throw new SignUpError(body.error?.message, signUpMessage(body.error?.message));
   return body.idToken;
+}
+
+/** A refused sign-up, with Firebase's code: EMAIL_EXISTS lets the app ask again with the same password (P-21). */
+export class SignUpError extends Error {
+  constructor(readonly code: string | undefined, message: string) {
+    super(message);
+  }
 }
 
 /** Deletes the Firebase account after the Worker forgot it (P-21). The token is the fresh one of the password asked. */
@@ -39,7 +46,7 @@ export async function deleteFirebaseAccount(apiKey: string, idToken: string): Pr
 }
 
 /** MACA forgot her, but the sign-in itself stayed: the next sign-up with that e-mail says it exists. */
-export const ACCOUNT_LEFT_FIREBASE = 'Tu cuenta ya no entra a MACA, pero no pude borrar tu correo y contraseña. Vuelve a intentarlo en «Cuenta».';
+export const ACCOUNT_LEFT_FIREBASE = 'Borré tu cuenta de MACA. Tu correo y contraseña quedaron registrados, pero ya no abren nada.';
 export const REQUEST_SENT = 'Listo: tu solicitud llegó a las administradoras. Cuando te aprueben, entra con «Iniciar sesión».';
 export const REQUEST_WAITS = 'Tu cuenta todavía espera a que una administradora la apruebe.';
 
@@ -121,7 +128,7 @@ export async function linkDevice(
   if (!response.ok && body.error === 'not_allowed' && body.account === 'pending') throw new Error(REQUEST_WAITS);
   if (!response.ok) {
     throw new Error(body.error === 'not_allowed'
-      ? 'Esta cuenta no tiene acceso a MACA. Si eres nueva, usa «Crear cuenta» para pedirlo.'
+      ? 'Esta cuenta no tiene acceso a MACA. Para pedirlo, usa «Crear cuenta» con el mismo correo y contraseña.'
       : 'No se pudo entrar con tu cuenta. Revisa tu internet y vuelve a intentar.');
   }
   return body;
@@ -135,7 +142,7 @@ function firebaseMessage(code: string | undefined): string {
 }
 
 function signUpMessage(code: string | undefined): string {
-  if (code === 'EMAIL_EXISTS') return 'Ese correo ya tiene cuenta. Usa «Iniciar sesión».';
+  if (code === 'EMAIL_EXISTS') return 'Ese correo ya tiene cuenta y la contraseña no coincide. Usa «Iniciar sesión».';
   if (code?.startsWith('WEAK_PASSWORD')) return 'La contraseña necesita al menos 6 letras o números.';
   if (code === 'INVALID_EMAIL') return 'Revisa el correo.';
   if (code === 'OPERATION_NOT_ALLOWED' || code === 'ADMIN_ONLY_OPERATION') return 'Todavía no se pueden crear cuentas desde MACA. Pide ayuda.';
