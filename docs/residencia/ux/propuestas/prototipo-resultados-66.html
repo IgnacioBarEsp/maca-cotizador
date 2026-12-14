@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Resultados · rondas 1 y 2 (#66)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Solo cifras ficticias. Tokens de theme.ts (08 §1). Tamaños en em: el marco .z2 pone 200 % y todo escala. */
+:root{--cream:#F5F1EA;--ink:#2E4A63;--blue:#4A6D8C;--text:#4A4A4A;--muted:#5E6873;--line:#D9DAD7;--gold:#C9A227;--goldText:#755B00;--paper:#FFFDF9}
+body{margin:0;background:#e6e2da;font-family:system-ui,sans-serif;padding:24px}
+.grid{display:grid;grid-template-columns:repeat(4,360px);gap:28px 24px;align-items:start}
+.cell p{font:12px system-ui;color:#555;margin:0 0 6px}
+.frame{width:360px;height:800px;background:var(--cream);overflow:auto;position:relative;color:var(--text);font-size:15px;line-height:1.47;display:flex;flex-direction:column}
+.frame.z2{font-size:30px;height:auto;min-height:800px;overflow:visible}
+.only .grid{display:block}.only .cell{display:none}.only .cell.on{display:block}.only .cell p{display:none}.only body,body.only{padding:0;background:var(--cream)}
+.bar{min-height:48px;display:flex;align-items:center;padding:0 20px;color:var(--blue);font-weight:600;flex:none}
+.scr{flex:1;padding:0 20px 28px}
+h1{font:400 1.867em/1.18 Georgia,serif;color:var(--ink);margin:.25em 0 .3em}
+h2{font:400 1.2em/1.33 Georgia,serif;color:var(--ink);margin:1.2em 0 .3em}
+.big{font:400 2.133em/1.19 Georgia,serif;color:var(--ink)}
+.t22{font:400 1.467em/1.27 Georgia,serif;color:var(--ink)}
+.small{font-size:.867em;line-height:1.46;color:var(--muted)}
+.row{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:.25em 0}
+.div .row{border-top:1px solid var(--line)}.div .row:last-child{border-bottom:1px solid var(--line)}
+.row .n{font:400 1.2em Georgia,serif;color:var(--ink)}
+.chk{width:1.4em;color:var(--ink);font-weight:700}
+.opt{flex:1;color:var(--ink);font:400 1.2em/1.33 Georgia,serif}
+.opt.off{color:var(--text);font:400 1em/1.47 system-ui}
+.tabs{display:flex;flex-wrap:wrap;gap:0 18px;border-bottom:1px solid var(--line);margin-bottom:.4em}
+.tab{min-height:48px;display:flex;align-items:center;color:var(--blue);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tab.sel{color:var(--ink);border-bottom-color:var(--goldText)}
+.meter{height:6px;background:var(--line);border-radius:3px;margin:.35em 0 .1em}.meter i{display:block;height:6px;background:var(--ink);border-radius:3px}
+.btn{display:block;width:100%;min-height:48px;border:1.5px solid var(--ink);border-radius:24px;background:none;color:var(--ink);font:700 1.03em system-ui;margin-top:1.4em}
+.sel-row{min-height:48px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--clientEditable,#7D8A96);color:var(--ink);font:400 1.2em Georgia,serif}
+.sel-row span.c{margin-left:auto;color:var(--muted);font:.8em system-ui}
+.sheet{margin-top:auto;background:var(--cream);border-top:1px solid var(--line);padding:12px 20px 20px;box-shadow:0 -1px 0 var(--line)}
+.dim{opacity:.45}
+.seas{all:unset;box-sizing:border-box;width:100%;min-height:48px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;padding:.2em 0;border-bottom:1px solid #7D8A96;color:var(--ink)}
+.seas .nm{font:400 1.2em/1.33 Georgia,serif}.seas .small{margin-left:0}
+a.row{color:inherit;text-decoration:none}
+.fld{min-height:48px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;border-bottom:1px solid #7D8A96;color:var(--ink)}
+.fld b{font:400 1.2em Georgia,serif}
+.lead{font:400 1.467em/1.36 Georgia,serif;color:var(--ink);margin:.3em 0 .2em}
+</style></head><body>
+<div class="grid" id="g"></div>
+<script>
+const D={
+ normal:{sold:'$41,850',n:22,st:[['Por apartar',2],['Apartados',5],['En preparación',4],['Entregados',11],['Cancelados',1]],sent:31,acc:19},
+ pocos:{sold:'$1,980',n:2,st:[['Apartados',1],['Entregados',1]],sent:3,acc:1},
+ vacio:{sold:null,n:0,st:[],sent:0,acc:0}
+};
+const SEA=[['San Valentín','Del 1 al 16 de febrero'],['Día de las Madres','Del 1 al 10 de mayo'],['Otra','Elegir fechas']];
+const pl=(n,a,b)=>n===1?a:b;
+const pct=(d)=>d.sent>=10?` · ${Math.round(d.acc/d.sent*100)} %`:'';
+const quoteLine=(d)=>`${d.acc} de ${d.sent} ${pl(d.sent,'cotización enviada se aceptó','cotizaciones enviadas se aceptaron')}`;
+const soldLine=(d)=>`${d.n} ${pl(d.n,'pedido','pedidos')}`;
+const empty=()=>`<div style="margin-top:1.2em"><div class="t22">Sin pedidos en San Valentín</div><div class="small">Del 1 al 16 de febrero</div><button class="btn">Cotizar un ramo</button></div>`;
+const bar='<div class="bar">‹ Atrás</div>';
+function A(d,s){
+ const seas=SEA.map((x,i)=>`<div class="row"><span class="chk">${i===0?'✓':''}</span><span class="opt ${i?'off':''}">${x[0]}</span>${i===2?'<span class="small">Elegir fechas ›</span>':''}</div>`).join('');
+ const body=s==='vacio'?empty():`
+  <div class="small" style="margin-top:1.2em">Vendiste</div><div class="big">${d.sold}</div><div class="small">${soldLine(d)}</div>
+  <h2>Pedidos por estado</h2><div class="${d.st.length>=4?'div':''}">${d.st.map(r=>`<div class="row"><span>${r[0]}</span><span class="n">${r[1]}</span></div>`).join('')}</div>
+  <h2>Cotizaciones</h2><div>${quoteLine(d)}${pct(d)}</div>`;
+ return `${bar}<div class="scr"><h1>Resultados</h1><div>${seas}</div><div class="small">${SEA[0][1]}</div>${body}</div>`;
+}
+function B(d,s){
+ const tabs=`<div class="tabs">${SEA.map((x,i)=>`<div class="tab ${i?'':'sel'}">${x[0]}</div>`).join('')}</div>`;
+ const w=Math.max(...d.st.map(r=>r[1]),1);
+ const body=s==='vacio'?empty():`
+  <h2>¿Cuánto vendí?</h2><div class="big">${d.sold}</div><div class="small">${soldLine(d)}</div>
+  <h2>¿En qué va cada pedido?</h2>${d.st.map(r=>`<div style="min-height:48px;padding:.3em 0"><div style="display:flex;justify-content:space-between"><span>${r[0]}</span><span class="n" style="font:400 1.2em Georgia,serif;color:var(--ink)">${r[1]}</span></div><div class="meter"><i style="width:${Math.round(r[1]/w*100)}%"></i></div></div>`).join('')}
+  <h2>¿Cuántas cotizaciones aceptaron?</h2><div class="big">${d.acc} de ${d.sent}</div><div class="meter"><i style="width:${d.sent?Math.round(d.acc/d.sent*100):0}%"></i></div><div class="small">${d.sent>=10?Math.round(d.acc/d.sent*100)+' % de las enviadas':'Enviadas en la temporada'}</div>`;
+ return `${bar}<div class="scr"><h1>Resultados</h1>${tabs}${body}</div>`;
+}
+function C(d,s,sheet){
+ const hoja=sheet?`<div class="sheet"><h2 style="margin-top:0">Temporada</h2>${SEA.map((x,i)=>`<div class="row"><span class="chk">${i===0?'✓':''}</span><span class="opt ${i?'off':''}">${x[0]}</span><span class="small">${x[1]}</span></div>`).join('')}</div>`:'';
+ const lead=s==='vacio'?'':`<p class="lead">Vendiste ${d.sold} en ${soldLine(d)}. ${d.acc} de ${d.sent} ${pl(d.sent,'cotización enviada se aceptó','cotizaciones enviadas se aceptaron')}.</p>`;
+ const body=s==='vacio'?empty():`${lead}
+  <h2>Pedidos</h2><div class="${d.st.length>=4?'div':''}">${d.st.map(r=>`<div class="row"><span>${r[0]}</span><span><span class="n">${r[1]}</span> <span class="small">›</span></span></div>`).join('')}</div>
+  <h2>Cotizaciones</h2><div class="row"><span>Aceptadas</span><span><span class="n">${d.acc}</span> <span class="small">›</span></span></div>`;
+ return `${bar}<div class="scr" style="${sheet?'flex:none':''}"><h1>Resultados</h1><div class="sel-row">San Valentín <span class="c">${SEA[0][1]} ▾</span></div>${sheet?'':body}${sheet?`<div class="dim">${body}</div>`:''}</div>${hoja}`;
+}
+const states=[['normal','Normal'],['pocos','Pocos datos'],['vacio','Vacío'],['200','Texto al 200 %']];
+let h='';
+for(const [k,fn] of [['a',A],['b',B],['c',C]]){
+ for(const [s,l] of states){
+  const d=s==='200'?D.normal:D[s], st=s==='200'?'normal':s;
+  h+=`<div class="cell" id="c-${k}-${s}"><p>${k.toUpperCase()} · ${l}</p><div class="frame ${s==='200'?'z2':''}" id="f-${k}-${s}">${fn(d,st)}</div></div>`;
+ }
+}
+h+=`<div class="cell" id="c-c-hoja"><p>C · Hoja de temporada</p><div class="frame" id="f-c-hoja">${C(D.normal,'normal',true)}</div></div>`;
+
+/* ---- Ronda 2: C2 (datos propios; no toca A, B ni C) ---- */
+const D2={
+ normal:{sold:'$41,850',n:22,por:'$3,200',st:[['Por apartar',2],['Apartados',6],['En preparación',4],['Entregados',12],['Cancelados',1]],sent:31,acc:19},
+ pocos:{sold:'$1,980',n:2,por:null,st:[['Apartados',1],['Entregados',1]],sent:3,acc:1},
+ vacio:{sold:null,n:0,por:null,st:[],sent:0,acc:0}
+};
+const SEA2=[['San Valentín','Entregas del 1 al 16 de febrero'],['Día de las Madres','Entregas del 1 al 10 de mayo'],['Otra','Entregas del 20 de febrero al 3 de marzo']];
+const ch=['<span aria-hidden="true">›</span>'];
+function C2(d,s,mode){
+ const si=mode==='otra'?2:0, nm=SEA2[si][0], dt=SEA2[si][1];
+ const seas=`<button class="seas" aria-label="Temporada: ${nm}. ${dt}. Cambiar"><span class="nm">${nm} <span aria-hidden="true">▾</span></span><span class="small">${dt}</span></button>`;
+ const emp=`<div style="margin-top:1.2em"><div class="t22">Sin pedidos en ${nm}</div><div class="small">${dt}</div><button class="btn">Cotizar un ramo</button></div>`;
+ const rows=d.st.map(r=>`<a class="row" href="#" aria-label="${r[0]}, ${r[1]} ${pl(r[1],'pedido','pedidos')}, ver"><span>${r[0]}</span><span><span class="n">${r[1]}</span> <span class="small" aria-hidden="true">›</span></span></a>`).join('');
+ const q=`<a class="row" href="#" aria-label="${d.acc} de ${d.sent} ${pl(d.sent,'enviada','enviadas')}${d.sent>=10?', '+Math.round(d.acc/d.sent*100)+' %':''}, ver"><span><span class="n">${d.acc} de ${d.sent}</span> ${pl(d.sent,'enviada','enviadas')}${pct(d)}</span><span class="small" aria-hidden="true">›</span></a>`;
+ const body=s==='vacio'?emp:`
+  <h2>¿Cuánto vendí?</h2><div class="big">${d.sold} · ${soldLine(d)}</div>${d.por?`<div class="small">${d.por} por apartar</div>`:''}
+  <h2>¿Cómo van los pedidos?</h2><div class="div">${rows}</div>
+  <h2>¿Cuántas cotizaciones se aceptaron?</h2><div class="div">${q}</div>`;
+ const hoja=mode==='otra'?`<div class="sheet"><h2 style="margin-top:0">Temporada</h2>${SEA2.map((x,i)=>`<div class="row"><span class="chk">${i===2?'✓':''}</span><span class="opt ${i!==2?'off':''}">${x[0]}</span>${i===2?'':`<span class="small">${x[1].replace('Entregas d','D')}</span>`}</div>`).join('')}
+  <div class="fld"><span class="small">Entregas desde</span><b>20 de febrero</b></div><div class="fld"><span class="small">Hasta</span><b>3 de marzo</b></div>
+  <div class="small" style="margin-top:.5em">Los pedidos cuentan por su fecha de entrega.</div><button class="btn" style="margin-top:.8em">Listo</button></div>`:'';
+ return `${bar}<div class="scr" style="${hoja?'flex:none':''}"><h1>Resultados</h1>${seas}${hoja?`<div class="dim">${body.split('<h2>¿Cómo')[0]}</div>`:body}${!hoja&&s!=='vacio'?'<div class="small" style="margin-top:1.4em">Los pedidos cuentan por su fecha de entrega.</div>':''}</div>${hoja}`;
+}
+function Ent(){
+ return `${bar.replace('‹ Atrás','')}<div class="scr"><h1>Pedidos</h1><div class="div"><a class="row" href="#" aria-label="Resultados de San Valentín, ver"><span class="opt" style="font-size:1.2em">Resultados de San Valentín</span><span class="small" aria-hidden="true">›</span></a></div>
+ <h2>Esta semana</h2><div class="div"><div class="row"><span>Ana Pérez · sáb 14</span><span class="small">Apartado</span></div><div class="row"><span>Lucía Ramos · dom 15</span><span class="small">En preparación</span></div><div class="row"><span>Marta Díaz · lun 16</span><span class="small">Por apartar</span></div></div></div>`;
+}
+for(const [s,l] of [['normal','Normal'],['pocos','Pocos datos'],['vacio','Vacío'],['200','Texto al 200 %'],['otra','Otra con sus fechas']]){
+ const d=D2[(s==='200'||s==='otra')?'normal':s];
+ h+=`<div class="cell" id="c-c2-${s}"><p>C2 · ${l}</p><div class="frame ${s==='200'?'z2':''}" id="f-c2-${s}">${C2(d,(s==='200'||s==='otra')?'normal':s,s==='otra'?'otra':'')}</div></div>`;
+}
+h+=`<div class="cell" id="c-c2-entrada"><p>C2 · Entrada en Pedidos</p><div class="frame" id="f-c2-entrada">${Ent()}</div></div>`;
+g.innerHTML=h;
+const only=location.hash.slice(1);
+if(only){document.body.classList.add('only');document.getElementById('c-'+only).classList.add('on');}
+</script></body></html>
