@@ -40,6 +40,8 @@ export interface Model {
   name: string;
   recipe: RecipeLine[];
   variants: Variant[];
+  /** Name of the recipe's own size (#359); without it the recipe is «Normal». */
+  sizeName?: string | null;
   active: boolean;
 }
 

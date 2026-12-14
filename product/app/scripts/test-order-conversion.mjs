@@ -248,6 +248,26 @@ try {
     await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
 
     await button('Regresar a Pedidos').click();
+    // P-37 A (#353): Pedidos names how an order is born and opens the accepted quotes without one, then comes back.
+    const reserve = button(/^Apartar un pedido/);
+    await reserve.scrollIntoViewIfNeeded();
+    await target(reserve);
+    await text(/^\d+ cotizaci(ón|ones) aceptadas? sin pedido$/).first().waitFor();
+    await capture('pedidos-apartar-un-pedido', reserve);
+    await scaleText();
+    // The search box of Pedidos already grows past 360 at 200 % (before P-37; it goes with the single search style of #353, item 6),
+    // so this checks the new row only.
+    const row = await reserve.boundingBox();
+    assert.ok(row && row.x >= 20 && row.x + row.width <= width - 19, 'La fila sale del margen al 200 %');
+    await assertUnclipped(reserve);
+    await capture('pedidos-apartar-texto-200', reserve);
+    await restoreText();
+    await reserve.click();
+    await button(/^Filtrar cotizaciones: Aceptadas/).waitFor();
+    assert.equal(await text('Ramo ficticio para recoger').count(), 0, 'La convertida no debe ofrecerse para apartar otra vez');
+    await capture('aceptadas-desde-pedidos');
+    await button('Regresar a Pedidos').click();
+    await reserve.waitFor();
     await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
     await openQuote('Rosas rojas de muestra');
     taps = 0;
