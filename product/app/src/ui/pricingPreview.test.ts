@@ -126,8 +126,8 @@ describe('vista previa de precios', () => {
 
   it('agrega «Al» solo a etiquetas que son un porcentaje completo', () => {
     const base = { id: 'x', multiplier: '1.8', percent: '80', isBase: false, isPromo: false };
-    expect(priceName({ ...base, label: '80 %' })).toBe('Al 80 %');
-    expect(priceName({ ...base, label: '80,5 %' })).toBe('Al 80,5 %');
+    expect(priceName({ ...base, label: '80 %' })).toBe('Al\u00a080\u00a0%');
+    expect(priceName({ ...base, label: '80,5 %' })).toBe('Al\u00a080,5\u00a0%');
     expect(priceName({ ...base, label: '14 de febrero' })).toBe('14 de febrero');
     expect(priceName({ ...base, label: '2x1 mayo' })).toBe('2x1 mayo');
   });

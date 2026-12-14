@@ -287,7 +287,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await page.mouse.down();
       await page.waitForTimeout(550);
       await page.mouse.up();
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre de Al 67 %');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre de Al\u00a067\u00a0%');
       await text('Ramo de demostración · te cuesta $200').click();
       const swipe = await row.boundingBox();
       await page.mouse.move(swipe.x + swipe.width - 32, swipe.y + swipe.height / 2);
@@ -343,9 +343,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await inserted.waitFor();
       assert.equal(await inserted.evaluate((node) => getComputedStyle(node.parentElement).backgroundColor), 'rgb(241, 229, 195)');
       assert.deepEqual((await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute('aria-label')))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 69 %', 'Seleccionar Al 67 %']);
+        nodes.map((node) => node.getAttribute('aria-label')))), ['Seleccionar Al\u00a0100\u00a0%', 'Seleccionar Al\u00a080\u00a0%', 'Seleccionar Al\u00a069\u00a0%', 'Seleccionar Al\u00a067\u00a0%']);
       await page.waitForFunction(() => {
-        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        const row = document.querySelector('[aria-label="Seleccionar Al\u00a080\u00a0%"]')?.parentElement;
         return row && getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)';
       });
       await button('Guardar precios').click();
@@ -377,7 +377,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await select('Al 69 %');
       const originalRuler = slider('Al 69 %');
       await page.waitForFunction(() => {
-        const scale = document.querySelector('[aria-label="Ajustar precio de Al 69 %"]');
+        const scale = document.querySelector('[aria-label="Ajustar precio de Al\u00a069\u00a0%"]');
         return scale?.getBoundingClientRect().height >= 48;
       });
       await originalRuler.press('ArrowLeft');
@@ -388,9 +388,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await at80.click();
       await inserted.waitFor();
       assert.deepEqual(await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute('aria-label'))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 67 %', 'Seleccionar Al 69 %']);
+        nodes.map((node) => node.getAttribute('aria-label'))), ['Seleccionar Al\u00a0100\u00a0%', 'Seleccionar Al\u00a080\u00a0%', 'Seleccionar Al\u00a067\u00a0%', 'Seleccionar Al\u00a069\u00a0%']);
       await page.waitForFunction(() => {
-        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        const row = document.querySelector('[aria-label="Seleccionar Al\u00a080\u00a0%"]')?.parentElement;
         if (!row) return false;
         const faded = getComputedStyle(row).backgroundColor.match(/^rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)$/);
         return !!faded && Number(faded[1]) > 0 && Number(faded[1]) < 1;
@@ -491,7 +491,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await select('Al 69 %');
       const originalRuler = slider('Al 69 %');
       await originalRuler.waitFor();
-      await page.waitForFunction(() => document.querySelector('[aria-label="Ajustar precio de Al 69 %"]')?.getBoundingClientRect().height >= 48);
+      await page.waitForFunction(() => document.querySelector('[aria-label="Ajustar precio de Al\u00a069\u00a0%"]')?.getBoundingClientRect().height >= 48);
       await originalRuler.press('ArrowRight');
       await text('1.85').waitFor();
       await select('Al 100 %');
@@ -574,14 +574,14 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         await inserted.waitFor();
         await withinViewport(inserted);
         assert.equal(await rows().count(), 10);
-        assert.equal(await rows().nth(5).getAttribute('aria-label'), 'Seleccionar Al 80 %');
+        assert.equal(await rows().nth(5).getAttribute('aria-label'), 'Seleccionar Al\u00a080\u00a0%');
         await page.waitForFunction(() => {
-          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          const row = document.querySelector('[aria-label="Seleccionar Al\u00a080\u00a0%"]')?.parentElement;
           const background = row && getComputedStyle(row).backgroundColor;
           return background && background !== 'transparent' && !/^rgba\([^)]*, 0\)$/.test(background);
         }, undefined, { timeout: 1200 });
         await page.waitForFunction(() => {
-          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          const row = document.querySelector('[aria-label="Seleccionar Al\u00a080\u00a0%"]')?.parentElement;
           return row && /^rgba\([^)]*, 0\)$/.test(getComputedStyle(row).backgroundColor);
         }, undefined, { timeout: 3500 });
       }

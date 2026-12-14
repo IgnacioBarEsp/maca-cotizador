@@ -81,7 +81,7 @@ describe('render del editor de cotización', () => {
     // Three lines of 1 tallo at $10.01 the package of 3 cost $10.01; Al 100 % is ×2.6 = $26.03 (fictitious).
     const markup = renderEditor(3, 2603, FACTORS);
     expect(markup).toContain('Precios de tu regla · te cuesta $10.01');
-    expect(markup).toContain('aria-label="al 100 %, $26.03" aria-checked="true"');
+    expect(markup).toContain('aria-label="al\u00a0100\u00a0%, $26.03" aria-checked="true"');
     expect(markup).toContain('aria-label="Mayoreo, $18.02" aria-checked="false"');
     expect(markup).toContain('aria-label="Evento, $17.52" aria-checked="false"');
     expect(markup.match(/aria-checked="true"/g)).toHaveLength(1);
@@ -92,7 +92,7 @@ describe('render del editor de cotización', () => {
   it('P-03: un precio escrito a mano no marca ningún precio de la regla y dice dónde queda', () => {
     const markup = renderEditor(3, 2200, FACTORS);
     expect(markup).not.toContain('aria-checked="true"');
-    expect(markup).toContain('Tu costo ×2.20 · Entre Mayoreo y al 100 %');
+    expect(markup).toContain('Tu costo ×2.20 · Entre Mayoreo y al\u00a0100\u00a0%');
   });
 
   it('P-03: un borrador antiguo con promoción marca la promoción que mostrará la tarjeta', () => {
