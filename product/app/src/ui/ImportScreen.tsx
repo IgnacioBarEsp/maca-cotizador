@@ -534,7 +534,7 @@ export function ListReview({ review: { rowNames, result, reading } }: { review: 
     </View>
     {usedColumns.length > 0 && (
       <View style={styles.section}>
-        <Text style={type.strong}>Usé:</Text>
+        <Text style={styles.groupLabel}>Usé:</Text>
         {usedColumns.map(({ index, header, column }) => column && (
           <Body muted key={index}>{header.trim() || `Columna ${index + 1}`} → {importColumnLabels[column]}</Body>
         ))}
@@ -542,7 +542,7 @@ export function ListReview({ review: { rowNames, result, reading } }: { review: 
     )}
     {ignoredColumns.length > 0 && (
       <View style={styles.section}>
-        <Text style={type.strong}>Dejé fuera:</Text>
+        <Text style={styles.groupLabel}>Dejé fuera:</Text>
         {ignoredColumns.map(({ index, header, why }) => (
           <Body muted key={index}>{header.trim() || `Columna ${index + 1}`}: {why}</Body>
         ))}
@@ -593,6 +593,7 @@ const styles = StyleSheet.create({
   // The figure grows at most to 1.5× with large text, like the Catálogo title, so the plan still fits under it (#190).
   figureText: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.bigPrice.lineHeight, LARGE_TEXT) },
   small: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
+  groupLabel: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), lineHeight: scalableSize(22) },
   section: { gap: space.xs },
   problem: { gap: space.xs },
   rowName: { fontFamily: fontAssets.serif, fontSize: scalableSize(18), lineHeight: scalableSize(24), color: color.ink },
