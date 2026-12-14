@@ -56,7 +56,7 @@ export function HelpScreen({ api, onDone, onReplayPrices }: { api: SessionApi; o
           <ChevronRow label="Bienvenida" onPress={api.replayWelcome} />
           {onReplayPrices && <ChevronRow label="Cómo sale el precio" onPress={onReplayPrices} />}
         </View>
-        <Body muted>Versión 0.6.1 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Body>
+        <Body muted>Versión 0.6.2 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Body>
         {/* Rule 4 and table 3: no longer the only action of Ayuda, so it is a text action, not a filled button. */}
         <TextAction label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
         {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
