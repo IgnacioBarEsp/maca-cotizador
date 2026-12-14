@@ -22,7 +22,7 @@ A material SHALL keep its base purchase and MAY persist purchase presentations, 
 
 #### Scenario: Missing presentation
 - **WHEN** a recipe line references a presentation the material does not have
-- **THEN** pricing fails with an error instead of using the base purchase.
+- **THEN** the line is priced with the material's base purchase and marked `presentationMissing`, so the recipe sheet and the quote still show the same cost and nothing crashes.
 
 #### Scenario: Deactivated or renamed presentation
 - **WHEN** a referenced presentation is deactivated or renamed

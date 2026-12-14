@@ -6,7 +6,7 @@ Reglas de dominio y validación de los campos sincronizados en `shared`.
 
 - La presentación es una compra: `unitsPerPackage` entero ≥ 1 y `packagePriceCents` entero ≥ 0 (cero es válido). `seasonPriceCents` opcional.
 - `purchaseFor(material, presentationId?, useSeason)` devuelve precio y unidades. Sin ID devuelve la compra base con la misma regla de temporada de siempre; así un insumo sin presentaciones no cambia.
-- Un ID inexistente lanza `MissingPresentationError` y una presentación con unidades o precio inválidos lanza `InvalidPresentationError`. Nunca se cae en silencio a la compra base, porque eso cambiaría el costo sin aviso.
+- Un ID inexistente (por ejemplo, llegado por sincronización desde otro teléfono) no rompe la ficha ni la cotización: la línea usa la compra base del material y queda marcada con `presentationMissing`, para que la interfaz pueda avisarlo; la ficha y la cotización siguen dando el mismo costo. Una presentación con unidades o precio inválidos lanza `InvalidPresentationError`, y el diccionario ya impide guardarla.
 - Una presentación desactivada no se ofrece (`selectablePresentations`) pero sigue calculando las recetas que la usan. Renombrar no cambia el ID.
 - El costo sigue el motor actual: `lineCost` multiplica cantidad por precio y divide entre unidades con `Rational`; el redondeo a centavos ocurre una vez, mitad hacia arriba. `unitCostCents` es solo para mostrar.
 
