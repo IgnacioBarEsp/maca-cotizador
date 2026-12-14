@@ -20,6 +20,8 @@ export const color = {
   softSage: '#EDF2E9',
   line: '#D9DAD7',
   lineStrong: '#BEC7CC',
+  // #174 (B-R2, NUBE-174D): the line under a field on flat cream, 3.14:1 (a white box with lineStrong was 1.53:1).
+  fieldLine: '#7D8A96',
   clientEditable: '#7D8A96',
   priceEditable: '#7D8A96',
   priceEditableSelected: '#5A6F81',

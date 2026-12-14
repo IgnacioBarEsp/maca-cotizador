@@ -1,6 +1,6 @@
 # E-079 — OWASP ASVS 5.0 nivel 1, revisión por control
 
-Evidencia documental del [issue #232](https://github.com/IgnacioBarEsp/maca-cotizador/issues/232), 14 de diciembre de 2026, sobre `main` en `0a903b5`. Revisión de código y configuración del repositorio, sin tocar producción ni QA. Fuente: OWASP ASVS 5.0.0 (JSON oficial del estándar), 70 requisitos de nivel 1. Contexto previo: [E-012](E-012-product-base-and-catalog.md) (modelo de amenazas y auditoría de dependencias), [E-054](E-054-security-hardening.md) (endurecimiento X-02), [E-076](E-076-cuentas-roles-p21-p22.md) (cuentas y roles) y los PR [#299](https://github.com/IgnacioBarEsp/maca-cotizador/pull/299), [#300](https://github.com/IgnacioBarEsp/maca-cotizador/pull/300), [#301](https://github.com/IgnacioBarEsp/maca-cotizador/pull/301) y [#319](https://github.com/IgnacioBarEsp/maca-cotizador/pull/319).
+Evidencia documental del [issue #232](https://github.com/IgnacioBarEsp/maca-cotizador/issues/232), 14 de diciembre de 2026, sobre `main` en `2178335` (incluye el PR [#311](https://github.com/IgnacioBarEsp/maca-cotizador/pull/311), cambio de contraseña). Revisión de código y configuración del repositorio, sin tocar producción ni QA. Fuente: OWASP ASVS 5.0.0 (JSON oficial del estándar), 70 requisitos de nivel 1. Contexto previo: [E-012](E-012-product-base-and-catalog.md) (modelo de amenazas y auditoría de dependencias), [E-054](E-054-security-hardening.md) (endurecimiento X-02), [E-076](E-076-cuentas-roles-p21-p22.md) (cuentas y roles) y los PR [#299](https://github.com/IgnacioBarEsp/maca-cotizador/pull/299), [#300](https://github.com/IgnacioBarEsp/maca-cotizador/pull/300), [#301](https://github.com/IgnacioBarEsp/maca-cotizador/pull/301) y [#319](https://github.com/IgnacioBarEsp/maca-cotizador/pull/319).
 
 Estados: **cumple**, **parcial**, **no cumple**, **no aplica** y **no verificado**. «No verificado» nunca cuenta como cumple. Las rutas son relativas a `product/` salvo las de `landing/` y `docs/`.
 
@@ -27,14 +27,14 @@ El encargo pedía V1–V4, V6–V8, V11–V14 y V16. Al cruzarlo con el JSON del
 
 | Estado | Controles |
 |---|---|
-| Cumple | 46 |
+| Cumple | 48 |
 | Parcial | 5 |
-| No cumple | 5 |
+| No cumple | 3 |
 | No aplica | 11 |
 | No verificado | 3 |
 | **Total** | **70** |
 
-Huecos: 0 Blocker, 2 Major, 6 Minor. Detalle en [Huecos](#huecos).
+Huecos: 0 Blocker, 2 Major, 5 Minor. Detalle en [Huecos](#huecos).
 
 ## V1 — Codificación y saneamiento
 
@@ -91,16 +91,16 @@ Huecos: 0 Blocker, 2 Major, 6 Minor. Detalle en [Huecos](#huecos).
 
 | Control | Estado | Evidencia | Nota |
 |---|---|---|---|
-| 6.1.1 Defensas contra abuso documentadas | parcial | [E-054](E-054-security-hardening.md); `docs/residencia/08-architecture-decision.md` | El límite del Worker está documentado. El límite de intentos de Firebase solo se menciona, sin la configuración que se espera de él. Hueco m5. |
-| 6.2.1 Contraseña de al menos 8 | no cumple | `app/src/ui/DeviceScreen.tsx:89,235` | La app acepta 6. La política de Firebase del proyecto no está en el repositorio. Hueco M1. |
-| 6.2.2 La usuaria puede cambiar su contraseña | no cumple | Búsqueda en `app/src/` | No existe en `main`. El PR [#311](https://github.com/IgnacioBarEsp/maca-cotizador/pull/311), en borrador, la añade y no se revisó aquí. Hueco m3. |
-| 6.2.3 El cambio pide la actual y la nueva | no cumple | — | Depende de 6.2.2. Hueco m3. |
-| 6.2.4 Contra las 3000 contraseñas más comunes | no cumple | `app/src/ui/DeviceScreen.tsx:89` | No hay lista de contraseñas comunes. Hueco M1. |
-| 6.2.5 Sin reglas de composición | cumple | `app/src/ui/DeviceScreen.tsx:89` | Solo se pide largo. |
-| 6.2.6 Campos enmascarados | cumple | `app/src/ui/DeviceScreen.tsx:220,235,236,285,332,456` | `secureTextEntry` en todos. |
-| 6.2.7 Pegar y gestores de contraseñas | cumple | `app/src/ui/DeviceScreen.tsx` | No se bloquea pegar ni el autocompletado. |
-| 6.2.8 Contraseña tal como se escribe | cumple | `app/src/shell/useSession.ts:116,121` | Se recorta el correo, no la contraseña. |
-| 6.3.1 Contra fuerza bruta y relleno de credenciales | no verificado | `app/src/sync/identity.ts:140,149` | La app traduce el bloqueo de Firebase (`TOO_MANY_ATTEMPTS_TRY_LATER`), pero el umbral vive en Firebase y no se pudo ver. El Worker limita por IP y por cuenta. Hueco m5. |
+| 6.1.1 Defensas contra abuso documentadas | parcial | [E-054](E-054-security-hardening.md); `docs/residencia/08-architecture-decision.md` | El límite del Worker está documentado. El límite de intentos de Firebase solo se menciona, sin la configuración que se espera de él. Hueco m4. |
+| 6.2.1 Contraseña de al menos 8 | no cumple | `app/src/ui/DeviceScreen.tsx:103,254`; `app/src/ui/passwordForm.ts:4,13` | La app acepta 6, al registrarse y al cambiarla. La política de Firebase del proyecto no está en el repositorio. Hueco M1. |
+| 6.2.2 La usuaria puede cambiar su contraseña | cumple | `app/src/ui/ChangePasswordScreen.tsx`; `app/src/shell/useSession.ts:1025-1041`; `app/src/sync/identity.ts:37-60` | «Cuenta › Cambiar contraseña», desde el PR #311. |
+| 6.2.3 El cambio pide la actual y la nueva | cumple | `app/src/ui/ChangePasswordScreen.tsx:112-116`; `app/src/sync/identity.ts:37-60` | Firebase vuelve a validar la actual antes de cambiarla y se comprueba que el token sea de la misma cuenta (`useSession.ts:1033-1035`). |
+| 6.2.4 Contra las 3000 contraseñas más comunes | no cumple | `app/src/ui/DeviceScreen.tsx:103`; `app/src/ui/passwordForm.ts:13` | No hay lista de contraseñas comunes. Hueco M1. |
+| 6.2.5 Sin reglas de composición | cumple | `app/src/ui/DeviceScreen.tsx:103`; `app/src/ui/passwordForm.ts:13` | Solo se pide largo. |
+| 6.2.6 Campos enmascarados | cumple | `app/src/ui/DeviceScreen.tsx:239,254,255,310,365,489`; `app/src/ui/ChangePasswordScreen.tsx:112-116` | `secureTextEntry` en todos; el cambio de contraseña deja mostrarla un momento. |
+| 6.2.7 Pegar y gestores de contraseñas | cumple | `app/src/ui/DeviceScreen.tsx`; `app/src/ui/ChangePasswordScreen.tsx:112-116` | No se bloquea pegar; el cambio declara `current-password` y `new-password` para los gestores. |
+| 6.2.8 Contraseña tal como se escribe | cumple | `app/src/shell/useSession.ts:119,124` | Se recorta el correo, no la contraseña. |
+| 6.3.1 Contra fuerza bruta y relleno de credenciales | no verificado | `app/src/sync/identity.ts:65,181,190` | La app traduce el bloqueo de Firebase (`TOO_MANY_ATTEMPTS_TRY_LATER`), pero el umbral vive en Firebase y no se pudo ver. El Worker limita por IP y por cuenta. Hueco m4. |
 | 6.3.2 Sin cuentas por defecto | cumple | `server/src/accounts.ts`; migraciones | Las cuentas nacen de una solicitud que aprueba una administradora. |
 | 6.4.1 Contraseñas iniciales generadas | no aplica | — | Cada persona elige la suya al registrarse. |
 | 6.4.2 Sin pistas ni preguntas secretas | cumple | `app/src/ui/DeviceScreen.tsx` | No existen. |
@@ -115,7 +115,7 @@ La sesión del Worker es una credencial de dispositivo: 32 bytes aleatorios, de 
 | 7.2.2 Tokens dinámicos | cumple | `server/src/auth.ts:127,232-235` | No se usan secretos fijos ni llaves de API como sesión. |
 | 7.2.3 Tokens de referencia únicos y aleatorios | cumple | `server/src/auth.ts:232-235` | `crypto.getRandomValues`, 256 bits; comparación en tiempo constante (`auth.ts:200`). |
 | 7.2.4 Token nuevo al autenticarse | cumple | `server/src/auth.ts:131,147` | Volver a vincular rota la credencial y la anterior deja de servir. |
-| 7.4.1 Cerrar sesión invalida la sesión | parcial | `app/src/shell/useSession.ts:952-989`; `server/src/auth.ts:205,215-230` | Cerrar sesión borra la credencial del teléfono, pero no la revoca en el servidor: sigue válida hasta los 30 días o hasta que alguien la revoque. Hueco m2. |
+| 7.4.1 Cerrar sesión invalida la sesión | parcial | `app/src/shell/useSession.ts:955-992`; `server/src/auth.ts:205,215-230` | Cerrar sesión borra la credencial del teléfono, pero no la revoca en el servidor: sigue válida hasta los 30 días o hasta que alguien la revoque. Hueco m2. |
 | 7.4.2 Cuenta desactivada cierra todas las sesiones | cumple | `server/src/auth.ts:203`; `server/src/accounts.ts:132-215` | Quitar o borrar una cuenta la saca de la lista permitida y cada dispositivo recibe `device_revoked` en su siguiente llamada. |
 
 ## V8 — Autorización
@@ -159,7 +159,7 @@ Los cinco cuentan como «no aplica» en el resultado.
 | Control | Estado | Evidencia | Nota |
 |---|---|---|---|
 | 12.1.1 Solo TLS 1.2 y 1.3 | no verificado | — | La versión mínima de TLS es un ajuste de la cuenta de Cloudflare y no está en el repositorio. |
-| 12.2.1 TLS en toda conexión | cumple | `app/src/shell/useSession.ts:44-59`; `landing/_headers` | La app solo acepta `https://` (salvo localhost en desarrollo); la web usa su mismo origen; la landing pide `upgrade-insecure-requests`. |
+| 12.2.1 TLS en toda conexión | cumple | `app/src/shell/useSession.ts:46-60`; `landing/_headers` | La app solo acepta `https://` (salvo localhost en desarrollo); la web usa su mismo origen; la landing pide `upgrade-insecure-requests`. |
 | 12.2.2 Certificados de confianza pública | no verificado | — | Los emite Cloudflare; no se comprobaron en vivo. |
 
 ## V13 — Configuración
@@ -172,14 +172,14 @@ Los cinco cuentan como «no aplica» en el resultado.
 
 | Control | Estado | Evidencia | Nota |
 |---|---|---|---|
-| 14.2.1 Datos sensibles fuera de la URL | cumple | `app/src/sync/identity.ts:9,21` | Contraseñas y tokens van en el cuerpo o en `Authorization`. La llave web de Firebase va en la URL por diseño de Google; es pública y no da acceso. |
-| 14.3.1 Limpiar datos al cerrar sesión | parcial | `app/src/shell/useSession.ts:952-989`; `app/src/shell/accountLink.ts:516-530` | La credencial se borra. El trabajo no enviado se guarda cifrado en el teléfono para no perderlo (D-054), así que no todo se limpia. Hueco m6. |
+| 14.2.1 Datos sensibles fuera de la URL | cumple | `app/src/sync/identity.ts:9,21,43,81` | Contraseñas y tokens van en el cuerpo o en `Authorization`. La llave web de Firebase va en la URL por diseño de Google; es pública y no da acceso. |
+| 14.3.1 Limpiar datos al cerrar sesión | parcial | `app/src/shell/useSession.ts:955-992`; `app/src/shell/accountLink.ts:516-530` | La credencial se borra. El trabajo no enviado se guarda cifrado en el teléfono para no perderlo (D-054), así que no todo se limpia. Hueco m5. |
 
 ## V15 — Código seguro y arquitectura
 
 | Control | Estado | Evidencia | Nota |
 |---|---|---|---|
-| 15.1.1 Plazos de corrección documentados | no cumple | [E-012](E-012-product-base-and-catalog.md) | Hay auditoría de dependencias, pero no plazos según el riesgo: solo «se revisa en #62». Hueco m4. |
+| 15.1.1 Plazos de corrección documentados | no cumple | [E-012](E-012-product-base-and-catalog.md) | Hay auditoría de dependencias, pero no plazos según el riesgo: solo «se revisa en #62». Hueco m3. |
 | 15.2.1 Componentes dentro de esos plazos | parcial | PR [#319](https://github.com/IgnacioBarEsp/maca-cotizador/pull/319); comentario del #232 | La app queda en 0 críticos y 2 altos (`zod` y `@expo/cli`, de las herramientas de compilación, fuera del paquete web). Sin plazos no se puede medir. Hueco M2. |
 | 15.3.1 Solo los campos necesarios | cumple | `server/src/accounts.ts:73-122` | Los correos solo se devuelven a administradoras. |
 
@@ -198,7 +198,7 @@ Algunas de estas comprobaciones son de nivel 2 o no están en el ASVS; se dejan 
 | Worker: límite de tasa | cumple | `server/src/index.ts:41,57,118-126`; `server/wrangler.app.jsonc`: 300 por 60 s, falla cerrado; `server/test/hardening.test.ts`, `server/test/wrangler-app.test.ts`. |
 | Worker: CORS | cumple | Ver 3.4.2 y 3.5.2. Si algún día la app web vive en otro origen, hará falta CORS con origen fijo. |
 | App: almacenamiento local | cumple | SQLCipher en el teléfono; en web, AES-GCM con llave derivada por PBKDF2 que nunca se guarda (`app/src/storage/web-crypto.ts`); `allowBackup: false`. |
-| App: HTTPS forzado | cumple | `app/src/shell/useSession.ts:44-59` ([#300](https://github.com/IgnacioBarEsp/maca-cotizador/pull/300)). |
+| App: HTTPS forzado | cumple | `app/src/shell/useSession.ts:46-60` ([#300](https://github.com/IgnacioBarEsp/maca-cotizador/pull/300)). |
 | App: secretos fuera del paquete | cumple | Solo dos variables `EXPO_PUBLIC_*`: la dirección del API y la llave web de Firebase, que es pública. `app/app.config.js` no lleva secretos. |
 | App web: CSP | cumple | `app/public/_headers`: `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`. |
 | Landing: CSP | cumple | `landing/_headers`: scripts con hash SHA-256, sin CDN ([E-054](E-054-security-hardening.md)). |
@@ -209,14 +209,13 @@ Algunas de estas comprobaciones son de nivel 2 o no están en el ASVS; se dejan 
 
 | Id | Clase | Controles | Hueco | Corrección sugerida |
 |---|---|---|---|---|
-| M1 | Major | 6.2.1, 6.2.4 | Contraseña mínima de 6 y sin lista de contraseñas comunes. | Subir a 8 en la app y en la política de Firebase; rechazar las 3000 más comunes al registrarse y al cambiarla. |
-| M2 | Major | 15.2.1 | 2 hallazgos altos en dependencias de compilación de la app; el criterio del #232 pide 0 altos abiertos. | Actualizar Expo a la siguiente versión mayor, o documentar la aceptación con plazo (ver m4). |
+| M1 | Major | 6.2.1, 6.2.4 | Contraseña mínima de 6 (registro y cambio) y sin lista de contraseñas comunes. | Subir a 8 en la app y en la política de Firebase; rechazar las 3000 más comunes al registrarse y al cambiarla. |
+| M2 | Major | 15.2.1 | 2 hallazgos altos en dependencias de compilación de la app; el criterio del #232 pide 0 altos abiertos. | Actualizar Expo a la siguiente versión mayor, o documentar la aceptación con plazo (ver m3). |
 | m1 | Minor | 3.4.1 | `/api/*` y `/health` sin HSTS ni `nosniff`. | Añadir los encabezados en `json()` y en las respuestas de texto del Worker. |
 | m2 | Minor | 7.4.1 | Cerrar sesión no revoca la credencial en el servidor. | Llamar a la revocación del propio dispositivo antes de borrar la credencial local. |
-| m3 | Minor | 6.2.2, 6.2.3 | No hay cambio de contraseña en `main`. | Terminar y revisar el PR #311. |
-| m4 | Minor | 15.1.1 | Sin plazos de corrección por riesgo. | Escribirlos en E-012 o en la guía de seguridad. |
-| m5 | Minor | 6.1.1, 6.3.1 | El límite de intentos de Firebase no está documentado ni comprobado. | Anotar qué ofrece Firebase y revisar su consola. |
-| m6 | Minor | 14.3.1 | El trabajo no enviado queda cifrado en el teléfono al cerrar sesión. | Riesgo aceptado por D-054; dejarlo escrito como tal. |
+| m3 | Minor | 15.1.1 | Sin plazos de corrección por riesgo. | Escribirlos en E-012 o en la guía de seguridad. |
+| m4 | Minor | 6.1.1, 6.3.1 | El límite de intentos de Firebase no está documentado ni comprobado. | Anotar qué ofrece Firebase y revisar su consola. |
+| m5 | Minor | 14.3.1 | El trabajo no enviado queda cifrado en el teléfono al cerrar sesión. | Riesgo aceptado por D-054; dejarlo escrito como tal. |
 
 Sin Blockers.
 
@@ -226,5 +225,5 @@ Sin Blockers.
 - Consola de Firebase: política de contraseñas, límite de intentos y protección contra enumeración de correos.
 - Ajustes de TLS y certificados de Cloudflare.
 - El APK nativo (ajustes de red, `allowBackup` ya compilado).
-- El contenido del PR #311.
+- Una revisión de seguridad completa del PR #311: solo se miró lo que toca a 6.2.2, 6.2.3, 6.2.6 y 6.2.7.
 - Los resultados de las pruebas del Worker: se citan por nombre y por [E-054](E-054-security-hardening.md); en esta revisión no se ejecutaron.

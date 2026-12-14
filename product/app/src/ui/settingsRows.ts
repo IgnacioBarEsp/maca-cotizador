@@ -8,7 +8,19 @@ import { baseFactor } from './labels';
 import { keepTogether } from '../catalog/format';
 import { firstPricingExample, pricingMoney } from './pricingPreview';
 
-export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'ayuda';
+export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'guardado' | 'ayuda';
+
+/** A row of Ajustes. `inline` rows (#174, B-R2) carry a short value beside the title that stacks under it at 200 %. */
+export interface SettingsRow {
+  page: SettingsPage;
+  title: string;
+  detail?: string;
+  value?: string;
+  badge?: string;
+  inline?: boolean;
+  /** 'warn' draws the value in the danger ink: something there needs the florist. */
+  tone?: 'ok' | 'calm' | 'warn';
+}
 
 export function preferenceSummary({ vibration, reminders, motion }: DevicePreferences, remindersReady: boolean): string {
   return [
@@ -37,13 +49,13 @@ function priceExample(catalog: Catalog | null) {
     : { value };
 }
 
-/** What the «Cuenta» row says (P-21): who is inside and how saving goes; for an administrator, requests waiting. */
-export function accountLine(
-  account: { name: string | null; role: Role } | null, linked: boolean, saving: string,
-): string {
-  if (!linked) return ['Sin cuenta', saving].filter(Boolean).join(' · ');
-  const who = account ? [account.name, ROLE_LABELS[account.role]].filter(Boolean).join(' · ') : 'Con tu cuenta';
-  return [who, saving].filter(Boolean).join(' · ');
+/**
+ * What the «Cuenta» row says (P-21, #174 B-R2): who is inside. The saving state left this row for «Guardado y avisos»,
+ * so the account and the phone's changes are two places (#174).
+ */
+export function accountLine(account: { name: string | null; role: Role } | null, linked: boolean): string {
+  if (!linked) return 'Sin cuenta';
+  return account ? [account.name, ROLE_LABELS[account.role]].filter(Boolean).join(' · ') || 'Con tu cuenta' : 'Con tu cuenta';
 }
 
 export function pendingBadge(pending: number | undefined): string | undefined {
@@ -53,15 +65,17 @@ export function pendingBadge(pending: number | undefined): string | undefined {
 
 export function settingsRows(
   catalog: Catalog | null, book: Pick<QuoteBook, 'validDays' | 'depositPercent'> | null,
-  account: string, badge?: string,
-): { page: SettingsPage; title: string; detail?: string; value?: string; badge?: string }[] {
+  account: string, badge?: string, saving?: { label: string; tone: 'ok' | 'calm' | 'warn' },
+): SettingsRow[] {
   const { validDays, depositPercent } = quoteRuleValues(book);
   return [
     { page: 'precios', title: 'Precios y descuentos', ...priceExample(catalog) },
     { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: `Vigencia ${validDays} días · anticipo ${depositPercent} %` },
     // P-21: the phone's own options stay folded inside; the row only says what is there.
     { page: 'preferencias', title: 'Preferencias', detail: 'Vibración, avisos y fechas especiales' },
-    { page: 'cuenta', title: 'Cuenta', detail: account, ...(badge ? { badge } : {}) },
+    // #174 (B-R2, P-25): «Cuenta» says who is inside; «Guardado y avisos» says how saving goes, one tap from its detail.
+    { page: 'cuenta', title: 'Cuenta', value: account, inline: true, ...(badge ? { badge } : {}) },
+    ...(saving ? [{ page: 'guardado' as const, title: 'Guardado y avisos', value: saving.label, inline: true, tone: saving.tone }] : []),
     { page: 'ayuda', title: 'Ayuda' },
   ];
 }

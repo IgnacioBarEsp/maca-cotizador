@@ -25,8 +25,9 @@ import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, v
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
+import { passwordField, type PasswordChange } from '../ui/passwordForm';
 import {
-  AccountClient, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, signInWithPassword, SignUpError, signUpWithPassword,
+  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, signInWithPassword, SignUpError, signUpWithPassword,
 } from '../sync/identity';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
@@ -68,7 +69,7 @@ const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
-const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Cuenta».';
+const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Guardado y avisos».';
 /** P-21: signing out keeps her unsent work aside on this phone, like a switch of account (P-13). */
 export const SIGNED_OUT = 'Cerraste sesión. Lo que guardes ahora se queda solo en este teléfono.';
 export const SIGNED_OUT_PARKED = 'Cerraste sesión. Lo que no se envió quedó apartado aquí; se envía cuando vuelvas a entrar.';
@@ -82,6 +83,8 @@ export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sig
 export const ASIDE_REVOKED = 'Este teléfono se había desconectado de tu cuenta, así que se borró lo tuyo que seguía solo aquí. Ya entraste con tu cuenta.';
 /** The e-mail saved with the parked work now opens another account (a deleted and created again account, Q1). */
 export const SAVED_ACCOUNT_CHANGED = 'Esa cuenta ya no es la que dejó esto aquí.';
+/** #174: the saved e-mail now opens another account (deleted and created again); its password is never changed from here. */
+export const PASSWORD_OTHER_ACCOUNT = 'El correo guardado en este teléfono ya abre otra cuenta. Cierra sesión y vuelve a entrar. No se cambió nada.';
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
@@ -1013,6 +1016,30 @@ export function useSession() {
     return ok;
   }, [leaveAccount]);
 
+  /**
+   * «Cambiar contraseña» (#174, B-R2): her current password proves who she is, then Firebase takes the new one. The proof
+   * must open the account inside this phone, or nothing changes. This phone keeps its own device credential, which a
+   * password change does not touch, so its saving and its unsent changes go on as they were. The new ID token is only
+   * checked: the session keeps no Firebase token at rest (D-054 keeps the device credential as the phone's key).
+   */
+  const changeMyPassword = useCallback(async (currentPassword: string, newPassword: string): Promise<PasswordChange> => {
+    const current = sessionRef.current;
+    if (!current?.linkedCode) return { ok: false, message: 'Entra con tu cuenta para cambiar tu contraseña.' };
+    if (!FIREBASE_API_KEY) return { ok: false, message: ACCOUNT_UNAVAILABLE };
+    const [email, uid] = await Promise.all([current.store.getMeta(EMAIL_META), current.store.getMeta(UID_META)]);
+    if (!email || !uid) return { ok: false, message: 'No sé el correo de esta cuenta. Cierra sesión y vuelve a entrar antes de cambiar tu contraseña. No se cambió nada.' };
+    try {
+      const token = await changePassword(FIREBASE_API_KEY, email, currentPassword, newPassword, (proof) => {
+        if (tokenUid(proof) !== uid) throw new Error(PASSWORD_OTHER_ACCOUNT);
+      });
+      if (tokenUid(token) !== uid) return { ok: false, message: 'Tu contraseña cambió, pero no pude confirmar la cuenta. Cierra sesión y vuelve a entrar con la nueva.' };
+      return { ok: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'No pude cambiar tu contraseña. Tu contraseña anterior sigue igual.';
+      return { ok: false, message, field: passwordField(message) };
+    }
+  }, []);
+
   return {
     phase,
     passphraseIsNew,
@@ -1059,6 +1086,7 @@ export function useSession() {
     register,
     signOut,
     deleteMyAccount,
+    changeMyPassword,
     switchPrompt,
     clearSwitchPrompt: () => setSwitchPrompt(null),
     returnToPrevious,
@@ -1088,3 +1116,5 @@ export function useSession() {
 }
 
 export type SessionApi = ReturnType<typeof useSession>;
+
+export type { PasswordChange };

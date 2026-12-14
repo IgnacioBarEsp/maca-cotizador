@@ -90,6 +90,68 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await shot('p21-ajustes');
       });
 
+      // #174 (B-R2, P-25): «Cuenta» and «Guardado y avisos» are two rows; «Cambiar contraseña» is a full view with
+      // «Mostrar» on each field, errors under their field and a plain confirmation. Fictitious data only (D-031).
+      await step('#174: «Guardado y avisos» aparte y «Cambiar contraseña» en Cuenta', async () => {
+        await ajustes('?cuenta=admin');
+        await button(/^Guardado y avisos/).waitFor();
+        // B-R2: the row says the time of the last read of the account, as the prototype («Todo guardado · 10:42»).
+        // The fixture's last read is 16:42 UTC, 10:42 a. m. in the shop (with non-breaking spaces).
+        await button(/^Guardado y avisos\. Todo guardado · 10:42\sa\.\sm\.$/).waitFor();
+        await shot('174-ajustes');
+        await button(/^Guardado y avisos/).click();
+        await page.getByRole('heading', { name: 'Guardado y avisos', exact: true }).waitFor();
+        assert.equal(await button('Cambiar contraseña').count(), 0, 'la contraseña no está en «Guardado y avisos»');
+        await fits('guardado y avisos');
+        await shot('174-guardado');
+        await button('Regresar a Ajustes').click();
+        await button(/^Cuenta/).click();
+        await page.getByRole('heading', { name: 'Cuenta', exact: true }).waitFor();
+        // Without EXPO_PUBLIC_PRIVACY_URL in the build the notice is not drawn (manual gate approved-privacy-notice).
+        assert.equal(await page.getByRole('link', { name: /Aviso de privacidad/ }).count(), 0, 'sin dirección no hay aviso de privacidad');
+        // B-R2: «Cambiar contraseña» stands apart from «Cambiar de cuenta» and «Cerrar sesión».
+        const change = await button('Cambiar contraseña').boundingBox();
+        const other = await button('Cambiar de cuenta').boundingBox();
+        assert.ok(change && other && other.y - (change.y + change.height) >= 12, '«Cambiar contraseña» va aparte');
+        await fits('cuenta 174');
+        await shot('174-cuenta');
+
+        await button('Cambiar contraseña').click();
+        await page.getByRole('heading', { name: 'Cambiar contraseña', exact: true }).waitFor();
+        // NUBE-174D: «‹ Cuenta» on top of the view and no fixed help under «Contraseña nueva» (its rule comes as its error).
+        const back = await button('Regresar a Cuenta').boundingBox();
+        const title = await page.getByRole('heading', { name: 'Cambiar contraseña', exact: true }).boundingBox();
+        assert.ok(back && title && back.y < title.y, '«‹ Cuenta» va arriba del título');
+        assert.equal(await text('Al menos 6 letras o números').count(), 0, 'sin ayuda fija bajo la contraseña nueva');
+        await button('Cambiar contraseña').click();
+        await text('Escribe tu contraseña actual.').waitFor();
+        await text('Escribe al menos 6 letras o números.').waitFor();
+        await fits('contraseña con errores');
+        await shot('174-contrasena-errores');
+        // A field with an error adds it to its name («Contraseña actual. Escribe tu contraseña actual.», review m8), so
+        // each field is found by the start of its name (NUBE-174C).
+        const current = page.getByRole('textbox', { name: /^Contraseña actual(\.|$)/ });
+        await current.fill('mala');
+        await button('Mostrar (Contraseña actual)').click();
+        // react-native-web gives a field without keyboardType no `type`; shown, it is a plain text box (NUBE-174E).
+        assert.notEqual(await current.getAttribute('type'), 'password', '«Mostrar» deja ver la contraseña actual');
+        assert.ok(await button('Ocultar (Contraseña actual)').count(), '«Mostrar» cambia a «Ocultar»');
+        await page.getByRole('textbox', { name: /^Contraseña nueva(\.|$)/ }).fill('nueva-ficticia');
+        await page.getByRole('textbox', { name: /^Repite la contraseña nueva(\.|$)/ }).fill('nueva-ficticia');
+        await button('Cambiar contraseña').click();
+        await text('Tu contraseña actual no es correcta.').waitFor();
+        await current.fill('vieja-ficticia');
+        await button('Cambiar contraseña').click();
+        await text('Contraseña cambiada.').waitFor();
+        await fits('contraseña cambiada');
+        await shot('174-contrasena-lista');
+        await button('Volver a Cuenta').click();
+        await button('Cambiar contraseña').waitFor();
+        await button('Cambiar contraseña').click();
+        await button('Regresar a Cuenta').click();
+        await button('Cambiar contraseña').waitFor();
+      });
+
       await step('P-22: la administradora aprueba a quien espera, sin poder quitarse a sí misma', async () => {
         await account('?cuenta=admin');
         await text('Ana Ficticia').waitFor();
