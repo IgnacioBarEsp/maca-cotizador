@@ -7,9 +7,9 @@
 
 ## 2. Pantalla (change posterior)
 
-- [ ] 2.1 Pantalla de fotos de referencia P-26 A2 en cotización y pedido.
-- [ ] 2.2 Cableado a la app y al Worker; alinear plazos de retención.
-- [ ] 2.3 Quitar EXIF y GPS en `product/app/src/platform/photo.ts` (líneas 45 y 68).
+- [x] 2.1 Pantalla de fotos de referencia P-26 A2 en cotización y pedido: `product/app/src/ui/ReferencePhotos.tsx` (modos cotización y pedido, visor) y `src/quote/referencePhotos.ts`; Vitest, recorrido de Edge `scripts/test-reference-photos.mjs` y capturas `docs/residencia/ux/propuestas/imagen-92-real-*.png` al 100 y 200 %. Aún no está montada en `DraftEditor` ni en `OrderDetail` (2.2).
+- [ ] 2.2 Cableado a la app y al Worker: montar `ReferencePhotos` en `DraftEditor` y `OrderDetail`, guardar las notas (hoy `imageKeys` solo guarda claves) y alinear plazos de retención. Revisar `receiptPhotoKey` (`src/order/receipt.ts`), que con consentimiento toma una clave de `imageKeys` del pedido.
+- [x] 2.3 Quitar EXIF y GPS en `product/app/src/platform/photo.ts` (líneas 45 y 68): `src/platform/imageMetadata.ts` quita APP1/APP13 de JPEG y EXIF/XMP de WebP; prueba `imageMetadata.test.ts`.
 
 ## 3. Evidencia
 
