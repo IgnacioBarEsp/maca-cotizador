@@ -1269,7 +1269,8 @@ El «Quitaste …» de las fechas dura hasta salir de Ajustes (`ui/SpecialDates.
 2. **P-21:** «Fechas especiales» ya no está al final de Ajustes; está dentro de «Preferencias» (`PreferencesScreen.tsx:59`). La fila dice «Vibración, avisos y fechas especiales» (`settingsRows.ts`).
 3. **#322 (P-27 C2):** nuevo 2.12, «Resultados de la temporada» (`SeasonResultsScreen.tsx`, `seasonResults.ts`, `season-report.ts`).
 4. **#310:** Ayuda pasa a 5.7 y dice «Versión 0.6.0».
-5. Sin cambio para la florista: #316 (ya estaba «Elegir archivo»), #324 y #327 (solo dominio, sin pantalla).
+5. **Pendiente de #326 (NUBE-232B, borrador sin fusionar):** si se fusiona, la contraseña pide al menos 8 y rechaza las comunes. Entonces hay que cambiar «al menos 6» en 0.2 y 5.5.
+6. Sin cambio para la florista: #316 (ya estaba «Elegir archivo»), #324 y #327 (solo dominio, sin pantalla).
 
 **H. Preguntas para que Ignacio cierre con Mayra y Stephanie esta semana (con la respuesta que sugiero)**
 
