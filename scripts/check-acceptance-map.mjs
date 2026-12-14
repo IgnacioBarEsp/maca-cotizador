@@ -11,6 +11,8 @@ export const SUMMARY_HEADING = 'Resumen por módulo';
 export const SCENARIOS_HEADING = '## Escenarios de las specs activas';
 
 const ID = /^CA-[A-Z]{3}-\d{2}$/;
+// Una evidencia que empieza así cubre solo una parte del escenario y no cuenta como cobertura.
+const PARTIAL_PREFIX = 'Parcial: ';
 const NOTHING = new Set(['', '—', '-']);
 const NEEDS_TESTS = new Set(['Automatizada', 'Parcial']);
 const NEEDS_GAP = new Set(['Parcial', 'Manual', 'Pendiente', 'Fuera de la suite']);
@@ -170,6 +172,7 @@ export function checkScenarios({ specs, mapText, readFile, isFile }) {
   const cache = new Map();
   let spec;
   let covered = 0;
+  let partial = 0;
   for (const line of sections[1].split(/\r?\n/)) {
     const heading = /^### \[([\w-]+)\]\(\.\.\/\.\.\/openspec\/specs\/([\w-]+)\/spec\.md\)$/.exec(line);
     if (heading) {
@@ -189,7 +192,8 @@ export function checkScenarios({ specs, mapText, readFile, isFile }) {
     const [requirement, title, evidence] = row;
     actual.get(spec).push([requirement, title]);
     if (evidence === 'sin cobertura') continue;
-    const references = evidence.split('<br>');
+    const isPartial = evidence.startsWith(PARTIAL_PREFIX);
+    const references = (isPartial ? evidence.slice(PARTIAL_PREFIX.length) : evidence).split('<br>');
     const valid = references.every((reference) => {
       const match = /^(Vitest|Edge|Manual) `([^\s`]+)` “([^”]+)”$/.exec(reference);
       if (!match) return false;
@@ -203,8 +207,10 @@ export function checkScenarios({ specs, mapText, readFile, isFile }) {
       }
       return cache.get(file).includes(excerpt.replaceAll('&#124;', '|'));
     });
-    if (valid) covered += 1;
-    else errors.push(`${spec} · ${title}: la evidencia no tiene una referencia válida o el texto citado cambió.`);
+    if (valid) {
+      if (isPartial) partial += 1;
+      else covered += 1;
+    } else errors.push(`${spec} · ${title}: la evidencia no tiene una referencia válida o el texto citado cambió.`);
   }
   for (const [name, scenarios] of expected) {
     const listed = actual.get(name) ?? [];
@@ -219,7 +225,10 @@ export function checkScenarios({ specs, mapText, readFile, isFile }) {
   if (!mapText.includes(`**${covered} de ${total} escenarios con cobertura**`)) {
     errors.push(`Actualiza el resumen a **${covered} de ${total} escenarios con cobertura**.`);
   }
-  return { errors, covered, total };
+  if (!mapText.includes(`${partial} con cobertura parcial`)) {
+    errors.push(`Actualiza el resumen a ${partial} con cobertura parcial.`);
+  }
+  return { errors, covered, partial, total };
 }
 
 export function checkRepository(root) {
@@ -248,6 +257,6 @@ if (invoked) {
     for (const message of result.errors) console.error(`- ${message}`);
     process.exitCode = 1;
   } else {
-    console.log(`PASS acceptance-map: ${result.covered} de ${result.total} escenarios con cobertura; ${result.rows} criterios por módulo inventariados.`);
+    console.log(`PASS acceptance-map: ${result.covered} de ${result.total} escenarios con cobertura (${result.partial} parciales); ${result.rows} criterios por módulo inventariados.`);
   }
 }

@@ -1,8 +1,8 @@
 # Cobertura de los criterios de aceptación
 
-**134 de 736 escenarios con cobertura** en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**131 de 736 escenarios con cobertura** y 3 con cobertura parcial en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
-Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título, o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
+Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
 ## Criterios por módulo de #36
 
@@ -543,7 +543,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Light web start with its fonts offline | A path the host would redirect | sin cobertura |
 | Light web start with its fonts offline | A font left out of the offline copy | sin cobertura |
 | Light web start with its fonts offline | A quiet poll | Vitest `product/app/src/shell/syncRefresh.test.ts` “el segundo sondeo sin novedades no redibuja, pero la hora avanza” |
-| Light web start with its fonts offline | A poll with news | Vitest `product/app/src/shell/syncRefresh.test.ts` “redibuja con una descarga, un envío o un cambio de permiso de pedidos” |
+| Light web start with its fonts offline | A poll with news | Parcial: Vitest `product/app/src/shell/syncRefresh.test.ts` “redibuja con una descarga, un envío o un cambio de permiso de pedidos” |
 | Light web start with its fonts offline | The read for the screens fails | sin cobertura |
 | Light web start with its fonts offline | An older read ends last | sin cobertura |
 | Light web start with its fonts offline | Phones keep their fonts | sin cobertura |
@@ -620,7 +620,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Convert accepted quote to order and counter sale | Conversion batch fails and retries | Vitest `product/server/test/orders.test.ts` “rolls back a failed counter batch and repeats the same canonical order on retry” |
 | Convert accepted quote to order and counter sale | Quote snapshot is forged | Vitest `product/server/test/orders.test.ts` “rejects forged inherited fields and keeps the quote reserved after deletion” |
 | Convert accepted quote to order and counter sale | Offline duplicate conversion of the same quote | Vitest `product/server/test/orders.test.ts` “allows only one of two conversions whose batches are prepared before either commits” |
-| Convert accepted quote to order and counter sale | Duplicate conversion after soft deletion | Vitest `product/server/test/orders.test.ts` “rejects forged inherited fields and keeps the quote reserved after deletion” |
+| Convert accepted quote to order and counter sale | Duplicate conversion after soft deletion | Parcial: Vitest `product/server/test/orders.test.ts` “rejects forged inherited fields and keeps the quote reserved after deletion” |
 | Unique offline folio and suffix review | Offline folio generation | sin cobertura |
 | Unique offline folio and suffix review | Repeated folio after device restore | Vitest `product/server/test/sync.test.ts` “acepta un folio repetido con sufijo y lo marca para revisión” |
 | Unique offline folio and suffix review | Practice-only folio | sin cobertura |
@@ -651,7 +651,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Agenda and confirmed supplies summary | Mixed package and unit quantities | sin cobertura |
 | Agenda and confirmed supplies summary | Incompatible recipe units | sin cobertura |
 | Agenda and confirmed supplies summary | Agenda timezone and cancelled history | Vitest `product/app/src/order/agenda.test.ts` “uses Monday–Sunday and separates today, tomorrow and upcoming days strictly while keeping dates on cancelled orders” |
-| Agenda and confirmed supplies summary | Operational details on an agenda card | Vitest `product/app/src/ui/OrdersComponents.test.ts` “trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra la modalidad de recolección en su fila” |
+| Agenda and confirmed supplies summary | Operational details on an agenda card | Parcial: Vitest `product/app/src/ui/OrdersComponents.test.ts` “trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra la modalidad de recolección en su fila” |
 | Agenda and confirmed supplies summary | Filtering the agenda from the title including upcoming days | sin cobertura |
 | Agenda and confirmed supplies summary | Closing the agenda filter with system Back | sin cobertura |
 | Agenda and confirmed supplies summary | Global agenda search across days and cancelled orders | Vitest `product/app/src/order/agenda.test.ts` “matches folio, suffix, customer and bouquet globally across days and cancelled orders” |

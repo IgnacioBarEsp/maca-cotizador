@@ -87,7 +87,7 @@ const catalogSpec = `### Requirement: Buscar
 #### Scenario: Por sinónimo
 #### Scenario: Sin coincidencias
 `;
-const scenarioMap = `**1 de 2 escenarios con cobertura**
+const scenarioMap = `**1 de 2 escenarios con cobertura** y 0 con cobertura parcial
 
 ${SCENARIOS_HEADING}
 
@@ -109,7 +109,7 @@ function runScenarios(mapText, source = catalogSpec) {
 }
 
 test('cuenta las referencias válidas y conserva los escenarios sin cobertura en el total', () => {
-  assert.deepEqual(runScenarios(scenarioMap), { errors: [], covered: 1, total: 2 });
+  assert.deepEqual(runScenarios(scenarioMap), { errors: [], covered: 1, partial: 0, total: 2 });
 });
 
 test('rechaza escenarios faltantes, duplicados y renombrados', () => {
@@ -117,6 +117,14 @@ test('rechaza escenarios faltantes, duplicados y renombrados', () => {
   assert.match(runScenarios(scenarioMap.replace(row, '')).errors.join('\n'), /Faltan: Sin coincidencias/);
   assert.match(runScenarios(scenarioMap.replace(row, `${row}\n${row}`)).errors.join('\n'), /3 filas, 2 esperadas/);
   assert.match(runScenarios(scenarioMap, catalogSpec.replace('Por sinónimo', 'Por nombre')).errors.join('\n'), /Faltan: Por nombre/);
+});
+
+test('una evidencia Parcial se valida pero no cuenta como cobertura', () => {
+  const partialMap = scenarioMap
+    .replace('**1 de 2 escenarios con cobertura** y 0', '**0 de 2 escenarios con cobertura** y 1')
+    .replace('| Vitest `product/shared', '| Parcial: Vitest `product/shared');
+  assert.deepEqual(runScenarios(partialMap), { errors: [], covered: 0, partial: 1, total: 2 });
+  assert.match(runScenarios(partialMap.replace('busca por sinónimo sin distinguir acentos', 'retirado')).errors.join('\n'), /referencia válida/);
 });
 
 test('rechaza evidencia rota y evita contarla como cobertura', () => {

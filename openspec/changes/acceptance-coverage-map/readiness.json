@@ -46,7 +46,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/62",
-      "justification": "gh quedó bloqueado por el proxy y el gate DoR por spawnSync gh EPERM. La tarea indicó seguir los WIP como fuente.",
+      "justification": "Issue #62. El enlace queda como pendiente de verificación en el gate DoR hasta que gh funcione fuera del proxy.",
       "profileCondition": null
     },
     {
