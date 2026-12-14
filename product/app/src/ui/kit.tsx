@@ -580,8 +580,10 @@ export function scalableSize(size: number): number {
   return Platform.OS === 'web' ? (`${size / 16}rem` as unknown as number) : size;
 }
 
-export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact, heading, bare }: {
+export function Toggle({ label, value, onChange, hint, disabled, unavailable, accessibilityLabel, compact, heading, bare }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
+  /** The switch cannot work here (a phone-only option on the web): the row looks off and its hint says why (#358). */
+  unavailable?: boolean;
   compact?: boolean;
   /** The switch is a row of the Ajustes board: its name in the serif of the other rows. */
   heading?: boolean;
@@ -589,7 +591,7 @@ export function Toggle({ label, value, onChange, hint, disabled, accessibilityLa
   bare?: boolean;
 }) {
   return (
-    <Pressable style={({ pressed }) => [styles.toggle, heading && styles.toggleHeading, bare && styles.toggleBare, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
+    <Pressable style={({ pressed }) => [styles.toggle, heading && styles.toggleHeading, bare && styles.toggleBare, unavailable && styles.toggleUnavailable, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
       onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
       {!bare && <View style={styles.flexText}>
@@ -1290,6 +1292,7 @@ export const styles = StyleSheet.create({
   switchTrackOff: { borderColor: color.switchOff, alignItems: 'flex-start' },
   switchThumbOn: { width: 18, height: 18, borderRadius: 9, backgroundColor: color.paper },
   switchThumbOff: { width: 14, height: 14, borderRadius: 7, marginLeft: 2, backgroundColor: color.switchOff },
+  toggleUnavailable: { opacity: 0.55 },
   toggleBare: { minWidth: 56, justifyContent: 'flex-end' },
   toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
