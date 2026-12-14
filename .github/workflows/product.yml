@@ -8,6 +8,12 @@ on:
   pull_request:
     paths:
       - "product/**"
+      - "spikes/**"
+      - "openspec/specs/**"
+      - "docs/residencia/11-acceptance-criteria.md"
+      - "docs/residencia/12-acceptance-coverage.md"
+      - "docs/residencia/evidence/**"
+      - "scripts/check-acceptance-map*.mjs"
       - ".github/workflows/product.yml"
   workflow_dispatch:
   # «Desplegar producción» y «Publicar APK de producción» corren estas mismas pruebas sobre el commit a publicar.
@@ -38,6 +44,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Acceptance coverage map
+        working-directory: .
+        run: node --test scripts/check-acceptance-map.test.mjs && node scripts/check-acceptance-map.mjs
 
   server:
     name: Sync Worker with D1 and KV (Node 24.18.0)
