@@ -1,6 +1,6 @@
 // D-060 (13 dic 2026): el repositorio es público. Los dos flujos de APK exigían un repositorio privado y se
 // negaban a compilar. Con el repositorio público siguen compilando, pero la Release queda como borrador: solo la ven
-// quienes escriben en el repositorio. El APK sin firmar se borra de los artefactos al firmar. Estas pruebas fallan con ae3b1d4.
+// quienes escriben en el repositorio. El APK intermedio (cifrado desde la revisión de Codex) se borra al firmar. Estas pruebas fallan con ae3b1d4.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,8 +20,8 @@ const step = (text, name) => {
 };
 
 for (const [file, publish, artifact, prerelease] of [
-  ['apk-produccion.yml', 'Publicar Release de producción', 'maca-apk-produccion-unsigned', false],
-  ['release-apk.yml', 'Publicar Release', 'maca-apk-unsigned', true],
+  ['apk-produccion.yml', 'Publicar Release de producción', 'maca-apk-produccion-cifrado', false],
+  ['release-apk.yml', 'Publicar Release', 'maca-apk-cifrado', true],
 ]) {
   describe(`${file} con el repositorio público (D-060)`, () => {
     const text = flow(file);
@@ -53,12 +53,12 @@ for (const [file, publish, artifact, prerelease] of [
       assert.match(block, /echo "PASS APK[^"]*\$kind[^"]*" >> "\$GITHUB_STEP_SUMMARY"/);
     });
 
-    it('borra el APK sin firmar de los artefactos aunque la firma falle', () => {
+    it('borra el APK cifrado de los artefactos aunque la firma falle', () => {
       const job = text.slice(text.indexOf('\n  sign-and-release:'));
       assert.match(job, /permissions:\n {6}contents: write\n {6}actions: write\n/);
-      const block = step(job, 'Borrar el APK sin firmar de los artefactos');
+      const block = step(job, 'Borrar los artefactos intermedios');
       assert.match(block, /if: \$\{\{ always\(\) \}\}/);
-      assert.ok(block.includes(`select(.name == "${artifact}")`), 'busca el artefacto equivocado');
+      assert.ok(block.includes(`.name == "${artifact}"`), 'busca el artefacto equivocado');
       assert.match(block, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/actions\/artifacts\/\$id"/);
       const build = text.slice(text.indexOf('\n  build:'), text.indexOf('\n  sign-and-release:'));
       const upload = build.slice(build.indexOf('actions/upload-artifact@'));

@@ -97,3 +97,20 @@ Pruebas (copia local, datos ficticios):
 | Pruebas con D1 local | WARN: Wrangler intentó contactar `workers.cloudflare.com` y el proxy lo negó; pasan igual |
 
 Sin despliegue, sin secretos ni recursos creados, sin PR.
+
+## Revisión final de Codex (Orquestador, 14 de diciembre)
+
+| Hallazgo | Arreglo |
+|---|---|
+| Major: el APK sin firmar se puede bajar de Actions con el repositorio público | Viaja cifrado (CMS, AES-256) para el certificado de firma del entorno; solo el job de firma lo descifra. Ningún artefacto sube un `.apk`. Se borran APK cifrado y certificado al terminar |
+| Major: el APK de QA sale en verde aunque falte su almacén de firma | `release-apk.yml`: falta de configuración o de un secreto `ANDROID_*` es error que lo nombra; ya no hay SKIP ni salidas `ready` |
+| Major: la base de producción se migra antes de comprobar el respaldo | `produccion.mjs respaldo-antes-de-migrar` en `deploy-produccion.yml` antes de `revisar-migraciones` y de aplicar: con pendientes exige `ok` de menos de 26 h; primer despliegue solo con la base sin migraciones |
+
+Pruebas (copia local, almacenes y datos inventados):
+
+| Comprobación | Resultado |
+| --- | --- |
+| `produccion-codex.test.mjs` con flujos y script de `d53ea93` | 9 de 9 fallan |
+| `produccion-codex.test.mjs` después | 17 de 17 pasan (cifrado y descifrado reales con `keytool` y `openssl`) |
+| Servidor: tsc y Vitest | PASS, 210 de 210 |
+| Servidor: node --test | PASS, 129 de 129 |

@@ -32,6 +32,10 @@
 //   node scripts/produccion.mjs revisar-migraciones --config <archivo>
 //       Lista las migraciones remotas pendientes y falla si alguna borra, cambia o renombra datos sin
 //       «-- destructiva-aprobada: <motivo>» en su primera línea.
+//   node scripts/produccion.mjs respaldo-antes-de-migrar --config <archivo> [--max-horas 26] [--primer-despliegue si]
+//       Antes de tocar D1: si hay migraciones pendientes, respaldo/estado tiene que estar en ok y tener menos de
+//       --max-horas (26 por omisión: el cron corre cada día). Sin pendientes, pasa. Con --primer-despliegue si,
+//       pasa solo si están pendientes todas las migraciones del repositorio (base nueva, sin datos que respaldar).
 //   node scripts/produccion.mjs confirmar-version --config <archivo> --registro <salida-de-wrangler-deploy>
 //       Comprueba que la versión que acaba de publicar wrangler deploy es la única activa al 100 %.
 //   node scripts/produccion.mjs estado-respaldo --config <archivo> [--max-horas 48]
@@ -43,7 +47,7 @@
 //       Comunes: --local si y --persistir-en <carpeta> para probar contra una D1 local.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { importPublicKey, isBackupId, keyThumbprint } from '../src/backup-format.ts';
@@ -133,6 +137,7 @@ const ALLOWED_OPTIONS = {
   'revisar-subdominio': [],
   'confirmar-version': ['config', 'registro'],
   'estado-respaldo': ['config', 'max-horas'],
+  'respaldo-antes-de-migrar': ['config', 'max-horas', 'primer-despliegue'],
   'lista-cuentas': ACCOUNT_OPTIONS,
   'alta-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar'],
   'baja-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar', 'dispositivos-sincronizados'],
@@ -579,6 +584,11 @@ export function backupAlert(read, now = new Date(), maxHours = 48) {
   return { alerta: false, mensaje: `ok: copia ${id} de ${shown}` };
 }
 
+/** Migration file names in the repository, in order. */
+export function localMigrations(folder = join(SERVER, 'migrations')) {
+  return readdirSync(folder).filter((name) => /^[\w.-]+\.sql$/.test(name)).sort();
+}
+
 /** Maps a `wrangler kv key get --text` run to a read for backupAlert. */
 export function kvRead({ status, stdout = '', stderr = '' }) {
   const text = stdout.trim();
@@ -787,6 +797,35 @@ export async function main(argv, { env = process.env, print = console.log, run =
     }
     print(`PASS versión publicada activa al 100 %: ${expected}`);
     return 0;
+  }
+  if (command === 'respaldo-antes-de-migrar') {
+    const maxHours = parsed['max-horas'] === undefined ? 26 : Number(parsed['max-horas']);
+    if (!Number.isInteger(maxHours) || maxHours < 1) throw new Error('max_horas_invalido');
+    const first = parsed['primer-despliegue'];
+    if (first !== undefined && first !== 'si') throw new Error('opcion_invalida:--primer-despliegue solo acepta si');
+    const listed = run(['d1', 'migrations', 'list', 'DB', '--remote', '--config', config]);
+    const pending = listed.status === 0 ? pendingMigrations(`${listed.stdout}\n${listed.stderr}`) : null;
+    if (pending === null) {
+      print('FAIL no se pudieron identificar las migraciones pendientes; no se migra sin saber si hace falta respaldo');
+      return 1;
+    }
+    if (!pending.length) {
+      print('PASS respaldo antes de migrar: sin migraciones pendientes, no se toca D1.');
+      return 0;
+    }
+    if (first === 'si') {
+      const all = localMigrations();
+      if (all.length && pending.length === all.length && all.every((name) => pending.includes(name))) {
+        print(`PASS respaldo antes de migrar: primer despliegue sobre una base sin migraciones (${pending.length} pendientes); no hay datos que respaldar.`);
+        return 0;
+      }
+      print('FAIL primer despliegue, pero la base ya tiene migraciones aplicadas: puede tener datos y no hay respaldo que la cubra');
+      return 1;
+    }
+    const read = kvRead(run(['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', config]));
+    const { alerta, mensaje } = backupAlert(read, now, maxHours);
+    print(`${alerta ? 'FAIL' : 'PASS'} respaldo antes de migrar (${pending.length} pendiente(s)): ${mensaje}`);
+    return alerta ? 1 : 0;
   }
   if (command === 'estado-respaldo') {
     const maxHours = parsed['max-horas'] === undefined ? 48 : Number(parsed['max-horas']);
