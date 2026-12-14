@@ -308,7 +308,7 @@ La Tabla 2.8 reúne los datos de la residencia.
 | Modalidad | Desarrollo remoto. Con la empresa se previeron confirmaciones a distancia (D-049), la medición de tiempos por formulario, la prueba de usabilidad, un piloto de alrededor de una semana y la capacitación |
 | Puesto | Residente a cargo del análisis, el diseño y la implementación del sistema |
 | Asesoría externa | La persona que designó la empresa en los formatos de la residencia; su nombre figura en la portada y su cargo consta en esos formatos |
-| Asesoría interna | Ricardo García Cruz, del ITESZ, asignado por la institución |
+| Asesoría interna | Ing. Ricardo García Cruz, del ITESZ, asignado por la institución |
 
 *Nota.* Elaboración propia a partir del capítulo I (introducción y sección 1.1.5) y de la decisión D-043 (Barboza Espinoza, 2026e).
 

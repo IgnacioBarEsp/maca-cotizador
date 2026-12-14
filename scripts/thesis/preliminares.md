@@ -68,9 +68,15 @@ THESISFRONTSTART
 AGRADECIMIENTOS
 :::
 
-Agradezco a Mayra y a Stephanie, floristas de MACA D’tallitos, por mostrarme su forma de trabajar, por responder mis preguntas con paciencia y por revisar las propuestas y demostraciones del sistema. Este proyecto se construyó a partir de su proceso y de su tiempo.
+Este trabajo no habría sido posible sin las personas que acompañaron la residencia desde el aula, la oficina y el taller.
 
-Agradezco a mi asesor interno, {{asesorInterno}}, por su guía y sus revisiones durante la residencia.
+A mi asesor interno, {{asesorInterno}}, le agradezco la confianza para trabajar con un enfoque poco habitual, su seguimiento puntual en cada revisión y la flexibilidad con la que acompañó los cambios de rumbo del proyecto.
+
+A las ingenieras Mayra y Stephanie, de MACA D’tallitos Florales, les agradezco haberme abierto las puertas de su taller. Compartieron su forma de cotizar, su hoja de cálculo y su manera de seguir cada pedido; respondieron con paciencia cada pregunta y revisaron cada avance con una mirada honesta. Este sistema se construyó a partir de su proceso, de su lenguaje y de su tiempo, y ese tiempo, en plena temporada de trabajo, es el apoyo que más valoro.
+
+Al Dr. Alberto Díaz Vázquez, coordinador de la carrera de Ingeniería en Tecnologías de la Información y las Comunicaciones, le agradezco su orientación en mi formación y su apoyo en los trámites institucionales a lo largo de este ciclo escolar.
+
+Por último, agradezco al Instituto Tecnológico de Estudios Superiores de Zamora la formación que hizo posible llegar a esta etapa.
 
 ::: {custom-style="Thesis Front Heading"}
 RESUMEN

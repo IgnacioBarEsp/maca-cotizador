@@ -26,7 +26,15 @@ import { color, fontAssets, radius, space, type } from './theme';
 import { useImageSource } from './useImage';
 
 type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'delivery-payment' | 'cancel' | 'payments' | 'payment-history' | 'receipt';
-const DELIVERY_STEPS = ['Armar', 'Listo', 'Entregar'];
+// P-41 (#349, goal gradient): an order is born reserved, so «Apartado» is the first stretch and fills on «Confirmado»;
+// «Armar» fills only once the bouquet is being made. «Falta anticipo» has no stretch filled yet.
+const DELIVERY_STEPS = ['Apartado', 'Armar', 'Listo', 'Entregar'];
+const STEP_OF: Partial<Record<OrderState, number>> = { confirmado: 0, en_produccion: 1, listo: 2, en_camino: 3, entregado: 4 };
+
+/** Which stretch of the order's bar is the current one; -1 before the deposit, 4 once delivered. */
+export function orderStep(state: OrderState): number {
+  return STEP_OF[state] ?? -1;
+}
 
 export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda, savedNotice }: {
   api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; onAgenda: () => void; savedNotice?: string;
@@ -53,7 +61,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const locked = busy || !api.ordersEnabled;
-  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Falta cobrar';
+  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Pagado' : 'Falta cobrar';
   const shipping = order.modality === 'envio';
   const timing = [agendaDayLabel(order, now), shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · ');
   const recipient = typeof order.fields.recipientName === 'string' ? order.fields.recipientName.trim() : '';
@@ -64,7 +72,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const recipientPhone = shipping && !order.fields.anonymizedAt && typeof order.fields.recipientPhone === 'string'
     ? visibleText(order.fields.recipientPhone) : '';
   const contactPhone = looksLikePhone(recipientPhone) ? completePhone(recipientPhone) : null;
-  const step = state === 'entregado' ? 3 : state === 'en_camino' ? 2 : state === 'listo' ? 1 : 0;
+  const step = orderStep(state);
   const correctable = api.ordersEnabled && earlier.length > 0;
   const cancelable = api.ordersEnabled && state !== 'entregado' && state !== 'cancelado';
   const paymentOpen = mode === 'payments' || mode === 'deposit' || mode === 'delivery-payment' || mode === 'payment-history';

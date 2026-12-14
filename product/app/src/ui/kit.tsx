@@ -1348,7 +1348,7 @@ export const styles = StyleSheet.create({
   photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
   photoArt: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
-  navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
+  navItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
   navMarkOn: { backgroundColor: color.ink },
   navText: { fontFamily: fontAssets.sansSemibold, fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), color: color.muted },
