@@ -13,21 +13,21 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec/changes/recover-rejected-sync-work/tasks.md · openspec:validate en modo estricto con el change abierto, en la nube el 13 de diciembre de 2026.",
+      "evidence": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/tasks.md · openspec:validate en modo estricto con el change abierto, en la nube el 13 de diciembre de 2026.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "openspec/changes/recover-rejected-sync-work/proposal.md · Propuesta, TLDR, línea base, diseño con la revisión adversarial, tareas, tres deltas, readiness, revisión de la residencia, E-064, E-070 y D-053 a D-056.",
+      "evidence": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/proposal.md · Propuesta, TLDR, línea base, diseño con la revisión adversarial, tareas, tres deltas, readiness, revisión de la residencia, E-064, E-070 y D-053 a D-056.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "openspec/changes/recover-rejected-sync-work/tasks.md · Enlaces relativos de TLDR, diseño y tareas a E-064 y E-070; E-070 enlaza la guía 06 y 03-decisions.",
+      "evidence": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/tasks.md · Enlaces relativos de TLDR, diseño y tareas a E-064 y E-070; E-070 enlaza la guía 06 y 03-decisions.",
       "justification": null,
       "profileCondition": null
     },
@@ -69,7 +69,7 @@
     {
       "id": "dependency-signal-review",
       "status": "passed",
-      "evidence": "openspec/changes/recover-rejected-sync-work/proposal.md · El diff de #262 contra main no cambia package.json ni lockfiles.",
+      "evidence": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/proposal.md · El diff de #262 contra main no cambia package.json ni lockfiles.",
       "justification": null,
       "profileCondition": null
     },
@@ -163,7 +163,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/recover-rejected-sync-work/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/proposal.md",
       "justification": "Issue #262.",
       "profileCondition": null
     },
@@ -171,7 +171,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/recover-rejected-sync-work/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/proposal.md",
       "justification": "App, shared, servidor (auth.ts y sync.ts, sin migración) y documentación; sin dependencias nuevas.",
       "profileCondition": null
     },
@@ -195,7 +195,7 @@
       "id": "threat-model",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/design.md",
       "justification": "Teléfono perdido o en otras manos (D-053), cuenta fuera del allowlist (D-054), datos de otra cuenta antes de verificar (D7), borrar lo apartado sin su dueña.",
       "profileCondition": null
     },
@@ -219,7 +219,7 @@
       "id": "contract-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/design.md",
       "justification": "D2 y D4: ACCEPTED_VERSION y revoked 'account' son compatibles hacia atrás.",
       "profileCondition": null
     },
@@ -235,7 +235,7 @@
       "id": "compatibility-decision",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/design.md",
       "justification": "Base web v2: una app vieja no abre en ese navegador; publicar la app nueva primero.",
       "profileCondition": null
     },
@@ -291,7 +291,7 @@
       "id": "adversarial-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/design.md",
       "justification": "Codex sobre 68bafea; Claude (nube) R1 a R4 en 262a y 262b, aprobadas con 0 Blocker y 0 Major abiertos.",
       "profileCondition": null
     }
@@ -304,7 +304,7 @@
   },
   "adversarialReview": {
     "status": "passed",
-    "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+    "ref": "openspec/changes/archive/2026-12-14-recover-rejected-sync-work/design.md",
     "blockers": 0,
     "majors": 0
   },

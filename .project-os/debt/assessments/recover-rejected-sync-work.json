@@ -3,34 +3,9 @@
   "flow": "recover-rejected-sync-work",
   "date": "2026-12-13",
   "kind": "feature",
-  "candidates": [
-    {
-      "title": "Lo apartado sin salida: cuenta sin credencial revocada, cuenta recreada y cuenta fuera del allowlist (#262)",
-      "artifact": "product/app/src/shell/accountLink.ts",
-      "source": "m3, Qa y Qb de la rerevisión 2 de 262b, decididos en D-058",
-      "category": "technical-debt",
-      "severity": "minor",
-      "critical": false,
-      "transversal": false,
-      "planOwner": "product-roadmap",
-      "consequence": "Los datos se conservan cifrados en el teléfono hasta que su dueña vuelve o se revoca el teléfono; la florista no tiene un botón para soltarlos en esos tres casos.",
-      "remediation": "Antes de abrir la app a más de una tienda, diseñar con 08 una salida visible para cada caso, con confirmación y prueba, o documentar la revocación en la guía 06 como única salida.",
-      "evidence": [
-        {
-          "type": "manual-observation",
-          "ref": "docs/residencia/evidence/E-070-account-switch-262b.md",
-          "date": "2026-12-13"
-        }
-      ],
-      "verification": {
-        "method": "Revisión del orquestador contra D-053, D-054 y las revisiones de 262b.",
-        "result": "Sin pérdida de datos; caso fuera del piloto de una tienda.",
-        "date": "2026-12-13"
-      }
-    }
-  ],
+  "result": "clean",
+  "candidates": [],
   "exceptions": [],
   "resolves": [],
-  "notes": "Avisos de lo rechazado, lo perdido al restaurar y el cambio de cuenta (#262). Cuatro rondas de revisión adversarial en la nube y cierre en Edge en la PC.",
-  "result": "debt"
+  "notes": "Avisos de lo rechazado, lo perdido al restaurar y el cambio de cuenta (#262). Cuatro rondas de revisión adversarial en la nube y cierre en Edge en la PC. m3, Qa y Qb de 262b no son deuda: D-058 decide conservar lo apartado sin un camino nuevo que borre; la salida existente es revocar el teléfono (guía 06). Se revisan si la app se abre a más de una tienda."
 }

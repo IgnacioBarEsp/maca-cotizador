@@ -2,8 +2,8 @@
 
 #262 junta dos partes ya implementadas y revisadas en ramas `nube/*`, hoy en `sdd/issue-262-account-switch` (`84041a0`, con `main` y #268 fusionados):
 
-- **262a, avisos** ([E-064](../../../docs/residencia/evidence/E-064-rejected-notices-262a.md)): M1, M2, M3 (P-18 B), n1, n2, q1, pago con fecha futura, aviso de pago o pedido igual y anulaciones.
-- **262b, cambio de cuenta** ([E-070](../../../docs/residencia/evidence/E-070-account-switch-262b.md)): ranura `aside`, `switchAccount`/`finishSwitch` con marca, P-13 C y D-053 a D-056.
+- **262a, avisos** ([E-064](../../../../docs/residencia/evidence/E-064-rejected-notices-262a.md)): M1, M2, M3 (P-18 B), n1, n2, q1, pago con fecha futura, aviso de pago o pedido igual y anulaciones.
+- **262b, cambio de cuenta** ([E-070](../../../../docs/residencia/evidence/E-070-account-switch-262b.md)): ranura `aside`, `switchAccount`/`finishSwitch` con marca, P-13 C y D-053 a D-056.
 
 Este change documenta lo hecho para pasar por el flujo SDD; no agrega código.
 

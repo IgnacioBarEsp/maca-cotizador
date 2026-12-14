@@ -311,6 +311,6 @@ D-054 a D-056 se revierten con su commit. El campo `revoked: 'account'` del serv
 - Comparación con la galería: la decisión, lo perdido al restaurar y lo apartado coinciden con P-13 C y P-18.
 - Reversa web, ensayada en Edge con IndexedDB real: la versión 1 guarda un pedido y una operación pendiente; la 2 los conserva y agrega `aside`; la app de la versión 1 recibe `VersionError` y no borra nada; la 2 vuelve a abrir con lo apartado intacto; borrando los datos del sitio, la 1 abre vacía para volver a vincular.
 - Barrido de secretos del diff: sin coincidencias.
-- m3, Qa y Qb: decididos en [D-058](../03-decisions.md) (se conserva lo apartado, sin camino nuevo que borre) y registrados como deuda.
+- m3, Qa y Qb: decididos en [D-058](../03-decisions.md) (se conserva lo apartado, sin camino nuevo que borre); no son deuda sino comportamiento decidido.
 - Pendiente fuera de este cambio: TalkBack y el teléfono, en #254.
 

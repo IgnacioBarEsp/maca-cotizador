@@ -1362,38 +1362,6 @@
         "flow": "redesign-order-detail-flow-gate-remediation",
         "evidence": "E-048: a 320 × 560 y con texto al 200 %, la fecha larga se ve completa en reposo y con foco; Intro formatea y termina la edición."
       }
-    },
-    {
-      "id": "debt-320d69abe661",
-      "title": "Lo apartado sin salida: cuenta sin credencial revocada, cuenta recreada y cuenta fuera del allowlist (#262)",
-      "description": "Lo apartado sin salida: cuenta sin credencial revocada, cuenta recreada y cuenta fuera del allowlist (#262)",
-      "category": "technical-debt",
-      "severity": "minor",
-      "transversal": false,
-      "critical": false,
-      "planOwner": "product-roadmap",
-      "artifact": "product/app/src/shell/accountLink.ts",
-      "consequence": "Los datos se conservan cifrados en el teléfono hasta que su dueña vuelve o se revoca el teléfono; la florista no tiene un botón para soltarlos en esos tres casos.",
-      "remediation": "Antes de abrir la app a más de una tienda, diseñar con 08 una salida visible para cada caso, con confirmación y prueba, o documentar la revocación en la guía 06 como única salida.",
-      "evidence": [
-        {
-          "type": "manual-observation",
-          "ref": "docs/residencia/evidence/E-070-account-switch-262b.md",
-          "date": "2026-12-13"
-        }
-      ],
-      "occurrences": [
-        {
-          "flow": "recover-rejected-sync-work",
-          "date": "2026-12-14"
-        }
-      ],
-      "issue": null,
-      "status": "open",
-      "exception": null,
-      "createdAt": "2026-12-14",
-      "updatedAt": "2026-12-14",
-      "resolution": null
     }
   ],
   "schemaVersion": 1
