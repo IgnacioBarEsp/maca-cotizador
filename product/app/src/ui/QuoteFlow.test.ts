@@ -73,7 +73,7 @@ describe('render del editor de cotización', () => {
     expect(markup).toContain('value="20.00"');
     expect(markup).toContain('ganas <div>$9.99</div>');
     expect(markup).toContain('Agregar flor o insumo');
-    expect(markup).toContain('Ver tarjeta');
+    expect(markup).toContain('Ver la cotización para enviar');
     expect(markup).not.toMatch(/Descartar|Guardar como ramo nuevo/);
   });
 

@@ -90,7 +90,7 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await page.getByRole('tab', { name: 'Clientes', exact: true }).click();
           await page.getByRole('button', { name: /Florista ficticia/ }).click();
           await page.getByRole('button', { name: /Cotización de prueba/ }).click();
-          await page.getByRole('button', { name: 'Ver tarjeta', exact: true }).click();
+          await page.getByRole('button', { name: 'Ver la cotización para enviar', exact: true }).click();
           const oldPrice = page.getByLabel(/Precio anterior/);
           await oldPrice.waitFor();
           assert.ok((await oldPrice.evaluate((price) => getComputedStyle(price).textDecorationLine)).includes('line-through'));

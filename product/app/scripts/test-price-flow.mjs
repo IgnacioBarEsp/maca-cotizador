@@ -97,7 +97,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       await page.getByRole('button', { name: /^Desde un ramo/ }).click();
       await page.getByRole('button', { name: /Ramo de rosas de muestra/ }).click();
       await price.waitFor();
-      await button('Para, Sin asignar').click();
+      await button('Para, Elige a la clienta').click();
       await button('Lía Ficticia, Nueva').click();
       await button('Para, Lía Ficticia').waitFor();
       await toTop();
@@ -119,7 +119,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       await capture('p03-inicio');
     });
 
-    await suite.test('caso usual: +3 rosas, quitar Eucalipto, segundo precio y Ver tarjeta', async () => {
+    await suite.test('caso usual: +3 rosas, quitar Eucalipto, segundo precio y Ver la cotización para enviar', async () => {
       await enter();
       const plus = button('Agregar uno de Rosas rojas');
       for (let i = 0; i < 3; i += 1) await tap(plus);
@@ -146,7 +146,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       assert.deepEqual(await rulePrices.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().y))), before);
       assert.equal(Number(await price.inputValue()), secondPrice);
       await capture('p03-segundo-precio');
-      await tap(button('Ver tarjeta'));
+      await tap(button('Ver la cotización para enviar'));
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
       counts.usual = taps;
       assert.ok(taps <= 7, String(taps));
@@ -180,7 +180,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       await button('Motivo, Cliente recurrente').waitFor();
       await noSideScroll();
       await capture('p03-motivo');
-      await tap(button('Ver tarjeta'));
+      await tap(button('Ver la cotización para enviar'));
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
       counts.long = taps;
       const state = await page.evaluate(() => globalThis.editorState());

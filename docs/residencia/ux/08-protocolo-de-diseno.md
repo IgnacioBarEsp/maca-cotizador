@@ -47,6 +47,7 @@ Viven en `product/app/src/ui/theme.ts`. Un prototipo usa solo tokens de ese arch
 
 La sans de 17 px de los prototipos de las pantallas 1 y 2 no es un token: un prototipo usa `body`.
 Mínimos: margen 20, objetivo táctil 48, contraste de texto 4.5:1 y de controles 3:1, legible con el texto al 200 %.
+En pantalla ancha, contenido y pestañas viven en una columna de 720 px centrada (P-36).
 Detalles de la casa (`product-experience`): fecha «8 de diciembre», con el año solo si no es el actual; hora «11:17 p. m.»;
 comillas «»; singular con 1; ninguna cifra sola en su línea.
 

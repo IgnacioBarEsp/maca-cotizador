@@ -18,7 +18,7 @@ import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import { ClientPicker } from './ClientsScreen';
 import { BackBar, Button, editableInputLine, editableLine, Notice, Photo, RecipeAddRow, RecipeRow, Screen, SearchBox, Stepper, Tap, TextAction, Title, Toggle, useBack, styles as kit } from './kit';
-import { referenceName, theUnit, unitPriceCents, unitWord } from './labels';
+import { percentDifference, referenceName, theUnit, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
@@ -466,7 +466,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
       )}
       <Screen contentStyle={styles.editorContent} footer={<View style={styles.footer}>
         <Tap ref={control('send')} instant style={styles.send} disabled={editorDisabled} onPress={() => void beforePreview()}>
-          <Text style={styles.sendText}>{busy ? 'Guardando…' : 'Ver tarjeta'}</Text>
+          <Text style={styles.sendText}>{busy ? 'Guardando…' : 'Ver la cotización para enviar'}</Text>
         </Tap>
       </View>}>
         <View testID="quote-editor" {...(Platform.OS === 'web' ? { inert: confirmDiscard } : { 'aria-hidden': confirmDiscard })}
@@ -612,7 +612,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
             )}
           </View>
           {showChecks && invalidQty && <Text style={styles.error}>Escribe una cantidad mayor que cero (hasta 7 decimales) en cada línea.</Text>}
-          <EditorRow controlRef={control('client')} disabled={editorDisabled} label="Para" value={client?.name ?? 'Sin asignar'} expanded={panel === 'client'} onPress={() => togglePanel('client')} />
+          <EditorRow controlRef={control('client')} disabled={editorDisabled} label="Para" value={client?.name ?? 'Elige a la clienta'} expanded={panel === 'client'} onPress={() => togglePanel('client')} />
           {panel === 'client' && (
             <>
               <ClientPicker api={api} onWriting={(writing) => { clientWriting.current = writing; setCreatingClient(writing); }}
@@ -658,7 +658,13 @@ function EditorRow({ label, value, expanded, disabled, controlRef, onPress }: {
     <Tap ref={controlRef} wide instant disabled={disabled} onPress={onPress} expanded={expanded}
       accessibilityLabel={`${label}, ${value}`} style={styles.option}>
       <Text style={type.small}>{label}</Text>
-      <Text numberOfLines={1} style={[type.strong, styles.name]}>{value}</Text>
+      {/* #353: «Para» opens the client list right here, so it carries the chevron that opens downward. */}
+      <View style={styles.rowValue}>
+        <Text numberOfLines={1} style={[type.strong, styles.name]}>{value}</Text>
+        <View style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}>
+          <Icon name="chevron" size={16} tint={color.muted} />
+        </View>
+      </View>
     </Tap>
   );
 }
@@ -766,10 +772,11 @@ function PriceChoices({ draft, disabled, onChoose }: { draft: QuoteDraft; disabl
       {draft.references.map((reference, index) => {
         const checked = reference === chosen;
         const name = referenceName(reference);
+        const difference = percentDifference(reference.label);
         return (
           <Tap key={`${reference.factorId}-${reference.isPromo ? 'promo' : 'regular'}`} ref={(node) => { controls.current[index] = node; }}
             wide instant accessibilityRole="radio" checked={checked} disabled={disabled}
-            accessibilityLabel={`${name}, ${formatMoney(reference.priceCents)}`}
+            accessibilityLabel={`${name}${difference ? ` (${difference})` : ''}, ${formatMoney(reference.priceCents)}`}
             tabIndex={index === tabStop ? 0 : -1}
             onPress={() => onChoose(reference.factorId)}
             onKeyDown={(event) => {
@@ -779,7 +786,7 @@ function PriceChoices({ draft, disabled, onChoose }: { draft: QuoteDraft; disabl
               event.preventDefault();
               setActive((index + delta + draft.references.length) % draft.references.length);
             }} style={styles.option}>
-            <Text style={[type.body, styles.flex]}>{name}</Text>
+            <Text style={[type.body, styles.flex]}>{name}{difference && <Text style={styles.difference}>{'  ' + difference}</Text>}</Text>
             <View style={styles.referencePrice}>
               <Text style={styles.referenceAmount}>{formatMoney(reference.priceCents)}</Text>
               <View style={styles.checkSlot}>{checked && <Icon name="check" size={16} />}</View>
@@ -829,6 +836,8 @@ const styles = StyleSheet.create({
   editorContent: { paddingTop: space.sm, paddingBottom: space.lg },
   footer: { paddingHorizontal: space.xl, alignItems: 'flex-end', backgroundColor: color.cream },
   send: { minHeight: TARGET, justifyContent: 'center' },
+  difference: { ...type.small, color: color.muted },
+  rowValue: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
   sendText: { ...type.button, color: color.blue },
   confirm: {
     marginHorizontal: space.xl, paddingVertical: space.sm,

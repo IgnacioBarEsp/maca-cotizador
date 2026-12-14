@@ -237,7 +237,7 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async (t) => {
       await amount().fill('900');
       await button(/^Ramo Sol,/).click();
       await text('Ajustar la cotización').waitFor();
-      await button('Ver tarjeta').click();
+      await button('Ver la cotización para enviar').click();
       await page.getByRole('button', { name: /Florista ficticia/ }).filter({ visible: true }).first().click();
       await text('Lista para enviar').waitFor();
       await button('Ya la mandé').click();

@@ -83,7 +83,7 @@ export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, onSc
             onLayout={({ nativeEvent }) => setAmountWidth(nativeEvent.layout.width)}>{'$' + (amount || '0')}</Text>
           <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.amountType}>$</Text>
           <TextInput maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} value={amount} onChangeText={onChangeAmount} autoFocus keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done"
-            selectTextOnFocus accessibilityLabel="Cuánto tiene la clienta" placeholder="0" placeholderTextColor={color.muted}
+            selectTextOnFocus accessibilityLabel="Cuánto tiene la clienta"
             style={[styles.amountType, styles.amountInput, { width: Math.max(TARGET, Math.min(AMOUNT_FIELD_MOST, Math.ceil(amountWidth) - 8)) }]} />
           <View style={[styles.underline, unreadable && styles.invalid, { width: Math.min(AMOUNT_FIELD_MOST + 20, amountWidth + 2) }]} />
           <Icon name="pencil" size={14} />

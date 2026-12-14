@@ -751,7 +751,7 @@ describe('contrato visual', () => {
     expect(editor).toContain('<Title>Ajustar la cotización</Title>');
     expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
     expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
-    expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver tarjeta'/);
+    expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver la cotización para enviar'/);
     expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor|border/);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
   });
