@@ -25,7 +25,7 @@ export default async function borrar(env) {
   await tab(page, 'Catálogo');
   await cap(page, 'insumo-1-antes', 'Borrar un insumo: la lista de insumos antes', () => go(page, 'Insumos'));
   await cap(page, 'insumo-2-ficha', 'Borrar un insumo: la ficha de «Rosa ficticia»', () => go(page, /^Lisianthus ficticio/, 800));
-  await cap(page, 'insumo-3-confirmar', 'Borrar un insumo: la confirmación', () => go(page, /^Borrar$/));
+  await cap(page, 'insumo-3-confirmar', 'Borrar un insumo: la confirmación', async () => { await go(page, 'Más detalles'); await go(page, /^Borrar$/); });
   await cap(page, 'insumo-4-despues', 'Borrar un insumo: después', () => go(page, /^Sí, borrar/, 1000));
   await close(page);
 
@@ -66,7 +66,7 @@ export default async function borrar(env) {
   page = await fresh();
   await tab(page, 'Pedidos');
   await cap(page, 'pago-1-detalle', 'Anular un pago: el detalle con sus pagos', () => go(page, /^Ver pedido D1-0002, /, 800));
-  await cap(page, 'pago-2-historial', 'Anular un pago: «Historial de pagos»', () => go(page, 'Historial de pagos'));
+  await cap(page, 'pago-2-historial', 'Anular un pago: «Historial de pagos»', () => async () => { await go(page, 'Anotar pago'); if (!(await page.getByRole('button', { name: 'Anular pago', exact: true }).first().isVisible())) await go(page, 'Historial de pagos'); });
   await cap(page, 'pago-3-confirmar', 'Anular un pago: «Anular pago» pide confirmar', () => go(page, /^Anular pago/));
   await cap(page, 'pago-4-despues', 'Anular un pago: después de «Confirmar anulación»', () => go(page, /^Confirmar anulación/, 1000));
   await close(page);
@@ -76,7 +76,7 @@ export default async function borrar(env) {
   await cap(page, 'precio-1-antes', 'Quitar un precio: Precios antes', async () => { await tab(page, 'Ajustes'); await go(page, /^Precios y descuentos/); });
   await cap(page, 'precio-2-quitar', 'Quitar un precio: la fila abierta para editar', () => go(page, /^Seleccionar Al 67/));
   await cap(page, 'precio-3-quitado', 'Quitar un precio: «Quitar» deja la línea con «Deshacer»', () => go(page, /^Quitar/, 700));
-  await cap(page, 'precio-4-deshacer', 'Quitar un precio: después de «Deshacer»', () => go(page, 'Deshacer', 700));
-  await cap(page, 'precio-5-descartar', 'Precios: «Descartar cambios»', () => go(page, /^Descartar cambios/, 700));
+  await cap(page, 'precio-4-descartar', 'Precios: «Descartar cambios» deja «Deshacer» en su lugar', () => go(page, /^Descartar cambios/, 700));
+  await cap(page, 'precio-5-deshacer', 'Precios: después de «Deshacer» los cambios vuelven', () => go(page, 'Deshacer', 700));
   await close(page);
 }

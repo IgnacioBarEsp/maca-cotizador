@@ -27,7 +27,6 @@
   "- `25-vacio-desde-un-ramo.png`: Cotizar › Desde un ramo, sin ramos",
   "- `26-vacio-por-presupuesto.png`: Cotizar › Por presupuesto, sin ramos",
   "- `27-carga-codigo-lento.png`: Primera carga con el código lento: pantalla en blanco antes de que arranque la app",
-  "- `28-carga-tipografias-lentas.png`: Arranque con las tipografías lentas",
   "- `29-carga-imagenes-lentas-cotizar.png`: Cotizar con las imágenes tardando (6 s): lo que se ve mientras llegan",
   "- `30-carga-imagenes-lentas-catalogo.png`: Catálogo con las imágenes tardando",
   "- `31-carga-imagenes-lentas-pulso.png`: Catálogo, 5 s después, con la espera larga (el esqueleto empieza a pulsar)",
@@ -42,7 +41,6 @@
   "- `40-confirmacion-salir-sin-guardar.png`: Ventana «¿Salir sin guardar los cambios?» con «Descartar cambios»",
   "- `41-hoja-agregar-clienta.png`: Hoja «Agregar clienta»",
   "- `42-hoja-anotar-pago.png`: Hoja «Anotar pago» del pedido",
-  "- `45-aviso-precios-tutorial.png`: Precios con el tutorial de primera vez",
   "- `46-imagen-cotizar-desde-un-ramo.png`: Acercamiento: tarjeta «Desde un ramo» de Cotizar",
   "- `47-imagen-cotizar-por-presupuesto.png`: Acercamiento: tarjeta «Por presupuesto» de Cotizar",
   "- `48-imagen-cotizar-ramo-especial.png`: Acercamiento: tarjeta «Ramo especial» de Cotizar",
@@ -57,12 +55,6 @@
   "- `57-dock-ajustes-activa.png`: Barra inferior con «Ajustes» activa",
   "- `58-dock-acercamiento-ajustes.png`: Acercamiento: la pestaña activa «Ajustes» (ícono, subrayado y texto)",
   "- `59-imagen-logo-bienvenida.png`: Acercamiento: logo de la bienvenida",
-  "- `60-mov-abrir-hoja-1-inicio.png`: Abrir la hoja «Agregar clienta»: cuadro al inicio",
-  "- `60-mov-abrir-hoja-2-mitad.png`: Abrir la hoja «Agregar clienta»: cuadro a la mitad",
-  "- `60-mov-abrir-hoja-3-final.png`: Abrir la hoja «Agregar clienta»: cuadro al final",
-  "- `63-mov-marcar-entregado-1-inicio.png`: Marcar entregado: cuadro al inicio",
-  "- `63-mov-marcar-entregado-2-mitad.png`: Marcar entregado: cuadro a la mitad",
-  "- `63-mov-marcar-entregado-3-final.png`: Marcar entregado: cuadro al final",
   "- `69-oscuro-inicio-con-preferencia-del-sistema-oscura.png`: Inicio con el navegador en modo oscuro: la app sigue en Día",
   "- `70-oscuro-preferencias-sin-modo.png`: Ajustes › Preferencias: no hay selector de modo Oscuro"
  ],
@@ -74,9 +66,5 @@
   "- Toast flotante: no existe. Los avisos son franjas dentro de la pantalla (Notice), y «Deshacer» es una línea (UndoLine) o un botón de texto.",
   "- Modo Oscuro: no existe en la versión 0.6.2 (no hay ningún selector ni paleta oscura en `src/`); la app ignora la preferencia oscura del sistema. Se muestran 2 capturas que lo prueban."
  ],
- "failures": [
-  "base/43: locator.click: Timeout 15000ms exceeded.",
-  "base/44: locator.click: Timeout 15000ms exceeded.",
-  "base/66: locator.click: Timeout 15000ms exceeded."
- ]
+ "failures": []
 }

@@ -35,11 +35,13 @@
   "- `232-flujo-f07-2-liquidar.png`: F-07 paso 2: «Liquidar restante»",
   "- `233-flujo-f07-3-fecha-y-nota.png`: F-07 paso 3: «Fecha y nota del pago»",
   "- `234-flujo-f07-4-guardado.png`: F-07 paso 4: pago guardado, saldo al día",
+  "- `235-flujo-f09-1-historial.png`: F-09: historial de pagos",
   "- `236-flujo-f09-2-marcar-entregado.png`: F-09 paso 3: «Marcar entregado» abre la hoja",
   "- `237-flujo-f09-3-hoja-cerrada.png`: F-09: la hoja de entrega cerrada con Escape",
   "- `238-flujo-f09b-1-cancelar-pedido.png`: F-09b: «Cancelar pedido» abre su hoja",
   "- `239-flujo-f09-4-comprobante.png`: F-09: el comprobante del pedido",
   "- `240-flujo-f10-1-lista.png`: F-10 paso 1: Clientes",
+  "- `241-flujo-f10-2-buscar.png`: F-10 paso 2: buscar a alguien que no está",
   "- `242-flujo-f10-3-agregar.png`: F-10 paso 3: la fila «+» con lo buscado abre la hoja",
   "- `243-flujo-f10-4-guardada.png`: F-10 paso 4: clienta guardada",
   "- `244-flujo-f10-5-ficha.png`: F-10 paso 5: la ficha",
@@ -70,8 +72,5 @@
   "- F-03b Fotos de referencia: previsto, sin integración en la app (componente aislado; `ReferencePhotos`).",
   "- F-13 y F-13b: se capturan en la parte de acceso (100-117)."
  ],
- "failures": [
-  "flujos/235-flujo-f09-1-historial: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]",
-  "flujos/241-flujo-f10-2-buscar: locator.fill: Timeout 15000ms exceeded. [Agregar clienta | Florista ficticia, 1 cotización | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]"
- ]
+ "failures": []
 }

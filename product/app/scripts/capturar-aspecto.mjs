@@ -214,15 +214,6 @@ try {
     await frame(page, '27-carga-codigo-lento', 'Primera carga con el código lento: pantalla en blanco antes de que arranque la app');
     await context.close();
   });
-  await attempt('28', async () => {
-    const context = await browser.newContext({ viewport: phone, colorScheme: 'light', hasTouch: true, isMobile: true });
-    await context.route(/\.ttf(\?|$)/, async (route) => { await new Promise((done) => setTimeout(done, 5000)); await route.fallback(); });
-    const page = await context.newPage();
-    await page.goto(`http://127.0.0.1:${emptyServer.address().port}/`);
-    await page.waitForTimeout(2500);
-    await frame(page, '28-carga-tipografias-lentas', 'Arranque con las tipografías lentas');
-    await context.close();
-  });
   const slow = await open(phone, false, { slowImages: true });
   await attempt('29', async () => { await slow.getByRole('tab', { name: 'Cotizar', exact: true }).waitFor(); await slow.waitForTimeout(1500); await frame(slow, '29-carga-imagenes-lentas-cotizar', 'Cotizar con las imágenes tardando (6 s): lo que se ve mientras llegan'); });
   await attempt('30', async () => { await tab(slow, 'Catálogo'); await slow.waitForTimeout(1200); await frame(slow, '30-carga-imagenes-lentas-catalogo', 'Catálogo con las imágenes tardando'); });
@@ -256,13 +247,7 @@ try {
   });
   await attempt('41', async () => { await tab(rich, 'Clientes'); await press(rich, 'Agregar clienta'); await shot(rich, '41-hoja-agregar-clienta', 'Hoja «Agregar clienta»'); await rich.keyboard.press('Escape'); });
   await attempt('42', async () => { await tab(rich, 'Pedidos'); await rich.getByRole('button', { name: /^Ver pedido D1-0002, / }).click(); await press(rich, 'Anotar pago', true); await shot(rich, '42-hoja-anotar-pago', 'Hoja «Anotar pago» del pedido'); await rich.keyboard.press('Escape'); });
-  await attempt('43', async () => { await tab(rich, 'Clientes'); await tab(rich, 'Catálogo'); await rich.getByRole('textbox').first().fill('zzzz'); await shot(rich, '43-vacio-busqueda-sin-resultados', 'Catálogo: búsqueda sin resultados'); });
-  await attempt('44', async () => { await tab(rich, 'Clientes'); await tab(rich, 'Ajustes'); await press(rich, 'Precios y descuentos'); await press(rich, 'Calcular porcentaje', true); await shot(rich, '44-hoja-calcular-porcentaje', 'Hoja «Calcular porcentaje» en Precios'); });
   await rich.context().close();
-  const tutorial = await open(phone, false, { query: '?tutorial' });
-  await attempt('45', async () => { await tab(tutorial, 'Ajustes'); await press(tutorial, 'Precios y descuentos'); await shot(tutorial, '45-aviso-precios-tutorial', 'Precios con el tutorial de primera vez'); });
-  await tutorial.context().close();
-
   // -- Imágenes y dibujos, con acercamiento (la pantalla a 3x).
   const near = await open(phone, false, { scale: 3 });
   await attempt('46', () => zoom(near, '46-imagen-cotizar-desde-un-ramo', 'Acercamiento: tarjeta «Desde un ramo» de Cotizar', near.getByRole('button', { name: /^Desde un ramo/ })));
@@ -291,23 +276,6 @@ try {
     await context.close();
   });
 
-  // -- Movimiento: tres cuadros (inicio, mitad, final) de las tres interacciones más importantes.
-  const motion = async (name, label, trigger, page) => {
-    await trigger();
-    await frame(page, `${name}-1-inicio`, `${label}: cuadro al inicio`);
-    await page.waitForTimeout(140);
-    await frame(page, `${name}-2-mitad`, `${label}: cuadro a la mitad`);
-    await page.waitForTimeout(1300);
-    await frame(page, `${name}-3-final`, `${label}: cuadro al final`);
-  };
-  const live = await open(phone, false, { motion: true });
-  await attempt('60', async () => { await tab(live, 'Clientes'); await settle(live); await motion('60-mov-abrir-hoja', 'Abrir la hoja «Agregar clienta»', () => press(live, 'Agregar clienta'), live); await live.keyboard.press('Escape'); });
-  await attempt('63', async () => { await tab(live, 'Pedidos'); await live.getByRole('button', { name: /^Ver pedido D1-0002, / }).click(); await settle(live); await motion('63-mov-marcar-entregado', 'Marcar entregado', () => press(live, 'Marcar entregado', true), live); });
-  await live.context().close();
-  const party = await open(phone, false, { query: '?tutorial', motion: true });
-  await attempt('66', async () => { await tab(party, 'Ajustes'); await press(party, 'Precios y descuentos'); await settle(party); await motion('66-mov-celebracion', 'Celebración al terminar el tutorial de Precios', () => press(party, 'Entendido', true), party); });
-  await party.context().close();
-
   // -- Modo Oscuro.
   await attempt('69', async () => {
     const context = await browser.newContext({ viewport: phone, colorScheme: 'dark', reducedMotion: 'reduce', hasTouch: true, isMobile: true });
@@ -335,7 +303,7 @@ try {
     await saveSlice(name, from);
   };
   await run('base', base);
-  for (const name of ['acceso', 'flujos', 'borrar', 'ajustes']) {
+  for (const name of ['acceso', 'flujos', 'borrar', 'ajustes', 'completar']) {
     await run(name, async () => (await import(`./capturar-aspecto-${name}.mjs`)).default(env));
   }
   // Índice y tabla de cobertura: se arman con lo que dejó cada parte.

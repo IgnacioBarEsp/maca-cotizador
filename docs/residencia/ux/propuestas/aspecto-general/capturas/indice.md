@@ -32,32 +32,40 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | Ajustes › Precios y descuentos | `401-ajustes-precios-y-descuentos.png` | existe |
 | Ajustes › Precios y descuentos › Cambiar el ramo del ejemplo | `402-ajustes-precios-y-descuentos-cambiar-el-ramo-del-ejemplo.png` | existe |
 | Ajustes › Precios y descuentos › Cambiar el ramo del ejemplo › Listo, cerrar tus ramos | `403-ajustes-precios-y-descuentos-cambiar-el-ramo-del-ejemplo-listo-cerrar-tus-ramos.png` | existe |
-| Ajustes › Precios y descuentos › Seleccionar Al 100 % | `404-ajustes-precios-y-descuentos-seleccionar-al-100.png` | existe |
-| Ajustes › Precios y descuentos › Seleccionar Al 69 % | `405-ajustes-precios-y-descuentos-seleccionar-al-69.png` | existe |
-| Ajustes › Precios y descuentos › Seleccionar Al 67 % | `406-ajustes-precios-y-descuentos-seleccionar-al-67.png` | existe |
-| Ajustes › Precios y descuentos › Agregar precio | `407-ajustes-precios-y-descuentos-agregar-precio.png` | existe |
-| Ajustes › Precios y descuentos › Agregar precio › Seleccionar precio nuevo | `408-ajustes-precios-y-descuentos-agregar-precio-seleccionar-precio-nuevo.png` | existe |
-| Ajustes › Precios y descuentos › Calcular porcentaje | `409-ajustes-precios-y-descuentos-calcular-porcentaje.png` | existe |
-| Ajustes › Precios y descuentos › Calcular porcentaje › Editar porcentaje 80 | `410-ajustes-precios-y-descuentos-calcular-porcentaje-editar-porcentaje-80.png` | existe |
-| Ajustes › Reglas de tus cotizaciones | `412-ajustes-reglas-de-tus-cotizaciones.png` | existe |
-| Ajustes › Reglas de tus cotizaciones › Días y horas de envío. Toda la semana · 2 fechas sin envío | `413-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana.png` | existe |
-| Ajustes › Reglas de tus cotizaciones › Días y horas de envío. Toda la semana ·  › Lunes: Mañana de lunes · 12:00 a 2:00 p. m., Tarde | `414-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-lunes-manana-de-lunes-12-00-a-2-00-p.png` | existe |
-| Ajustes › Reglas de tus cotizaciones › Zonas de envío. 4 zonas, de $90 a $250 | `419-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250.png` | existe |
-| Ajustes › Reglas de tus cotizaciones › Zonas de envío. 4 zonas, de $90 a $250 › Zona Centro, $90 | `420-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-centro-90.png` | existe |
-| Ajustes › Preferencias | `425-ajustes-preferencias.png` | existe |
-| Ajustes › Cuenta | `426-ajustes-cuenta.png` | existe |
-| Ajustes › Cuenta › Cambiar contraseña | `427-ajustes-cuenta-cambiar-contrasena.png` | existe |
-| Ajustes › Cuenta › Cambiar contraseña › Mostrar (Contraseña actual) | `428-ajustes-cuenta-cambiar-contrasena-mostrar-contrasena-actual.png` | existe |
-| Ajustes › Cuenta › Cambiar de cuenta | `431-ajustes-cuenta-cambiar-de-cuenta.png` | existe |
-| Ajustes › Cuenta › Personas del taller · 3 | `432-ajustes-cuenta-personas-del-taller-3.png` | existe |
-| Ajustes › Cuenta › Personas del taller · 3 › Aprobar a Dora Ficticia | `433-ajustes-cuenta-personas-del-taller-3-aprobar-a-dora-ficticia.png` | existe |
-| Ajustes › Guardado y avisos | `438-ajustes-guardado-y-avisos.png` | existe |
-| Ajustes › Ayuda | `439-ajustes-ayuda.png` | existe |
-| Ajustes › Ayuda › Bienvenida | `440-ajustes-ayuda-bienvenida.png` | existe |
-| Ajustes › Ayuda › Cómo sale el precio | `441-ajustes-ayuda-como-sale-el-precio.png` | existe |
-| Ajustes › Ayuda › Cómo sale el precio › Cambiar el ramo del ejemplo | `442-ajustes-ayuda-como-sale-el-precio-cambiar-el-ramo-del-ejemplo.png` | existe |
-| Ajustes › Ayuda › Revisar que todo guarde bien | `447-ajustes-ayuda-revisar-que-todo-guarde-bien.png` | existe |
-| Ajustes › Preferencias › «Máxima seguridad» (hoja de la clave) | `448-ajustes-preferencias-maxima-seguridad.png` | existe |
+| Ajustes › Reglas de tus cotizaciones | `404-ajustes-reglas-de-tus-cotizaciones.png` | existe |
+| Ajustes › Reglas de tus cotizaciones › Días y horas de envío. Toda la semana · 2 fechas sin envío | `405-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana.png` | existe |
+| Ajustes › Reglas de tus cotizaciones › Zonas de envío. 4 zonas, de $90 a $250 | `406-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250.png` | existe |
+| Ajustes › Preferencias | `407-ajustes-preferencias.png` | existe |
+| Ajustes › Cuenta | `408-ajustes-cuenta.png` | existe |
+| Ajustes › Cuenta › Cambiar contraseña | `409-ajustes-cuenta-cambiar-contrasena.png` | existe |
+| Ajustes › Cuenta › Cambiar de cuenta | `410-ajustes-cuenta-cambiar-de-cuenta.png` | existe |
+| Ajustes › Cuenta › Personas del taller · 3 | `411-ajustes-cuenta-personas-del-taller-3.png` | existe |
+| Ajustes › Guardado y avisos | `412-ajustes-guardado-y-avisos.png` | existe |
+| Ajustes › Ayuda | `413-ajustes-ayuda.png` | existe |
+| Ajustes › Ayuda › Bienvenida | `414-ajustes-ayuda-bienvenida.png` | existe |
+| Ajustes › Ayuda › Cómo sale el precio | `415-ajustes-ayuda-como-sale-el-precio.png` | existe |
+| Ajustes › Ayuda › Cómo sale el precio › Cambiar el ramo del ejemplo | `416-ajustes-ayuda-como-sale-el-precio-cambiar-el-ramo-del-ejemplo.png` | existe |
+| Ajustes › Ayuda › Revisar que todo guarde bien | `417-ajustes-ayuda-revisar-que-todo-guarde-bien.png` | existe |
+| Ajustes › Preferencias › «Máxima seguridad» (hoja de la clave) | `418-ajustes-preferencias-maxima-seguridad.png` | existe |
+| Precios: una fila elegida con su regla | `419-ajustes-precios-fila-69.png` | existe |
+| Precios: «Agregar precio» | `420-ajustes-precios-agregar.png` | existe |
+| Precios: «Calcular porcentaje» | `421-ajustes-precios-calcular.png` | existe |
+| Precios: el resultado de calcular, «Agregar …» | `422-ajustes-precios-calcular-agregar.png` | existe |
+| Días y horas de envío: el martes | `423-ajustes-turnos-martes.png` | existe |
+| Días y horas de envío: el sábado | `424-ajustes-turnos-sabado.png` | existe |
+| Días y horas de envío: el domingo | `425-ajustes-turnos-domingo.png` | existe |
+| Días y horas de envío: el lunes, con sus turnos | `426-ajustes-turnos-lunes.png` | existe |
+| Un día de envío: «Copiar a otros días» | `427-ajustes-turnos-copiar.png` | existe |
+| Un día de envío: «Agregar turno» | `428-ajustes-turnos-agregar.png` | existe |
+| Zonas de envío: una zona | `429-ajustes-zonas-norte.png` | existe |
+| Zonas de envío: «Agregar zona» | `430-ajustes-zonas-agregar.png` | existe |
+| Cuenta: «Cambiar contraseña» | `431-ajustes-cuenta-cambiar-contrasena.png` | existe |
+| Cuenta: contraseña nueva a la vista | `432-ajustes-cuenta-contrasena-mostrar.png` | existe |
+| Personas del taller: una administradora | `433-ajustes-personas-ana.png` | existe |
+| Personas del taller: una colaboradora | `434-ajustes-personas-berta.png` | existe |
+| Personas del taller: una solicitud pendiente | `435-ajustes-personas-dora.png` | existe |
+| Ayuda › Cómo sale el precio: se toca un precio | `436-ajustes-ayuda-precio-seleccion.png` | existe |
+| Ayuda › Cómo sale el precio: «Entendido» | `437-ajustes-ayuda-precio-entendido.png` | existe |
 | Inicio: «¿Qué cotizamos hoy?» con las tres maneras de cotizar | `01-inicio.png` | existe |
 | Inicio, con el texto al 200 % | `01-inicio-200.png` | existe |
 | Lista de cotizaciones (una aceptada, una borrador) | `02-cotizaciones-lista.png` | existe |
@@ -85,7 +93,6 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | Cotizar › Desde un ramo, sin ramos | `25-vacio-desde-un-ramo.png` | existe |
 | Cotizar › Por presupuesto, sin ramos | `26-vacio-por-presupuesto.png` | existe |
 | Primera carga con el código lento: pantalla en blanco antes de que arranque la app | `27-carga-codigo-lento.png` | existe |
-| Arranque con las tipografías lentas | `28-carga-tipografias-lentas.png` | existe |
 | Cotizar con las imágenes tardando (6 s): lo que se ve mientras llegan | `29-carga-imagenes-lentas-cotizar.png` | existe |
 | Catálogo con las imágenes tardando | `30-carga-imagenes-lentas-catalogo.png` | existe |
 | Catálogo, 5 s después, con la espera larga (el esqueleto empieza a pulsar) | `31-carga-imagenes-lentas-pulso.png` | existe |
@@ -100,7 +107,6 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | Ventana «¿Salir sin guardar los cambios?» con «Descartar cambios» | `40-confirmacion-salir-sin-guardar.png` | existe |
 | Hoja «Agregar clienta» | `41-hoja-agregar-clienta.png` | existe |
 | Hoja «Anotar pago» del pedido | `42-hoja-anotar-pago.png` | existe |
-| Precios con el tutorial de primera vez | `45-aviso-precios-tutorial.png` | existe |
 | Acercamiento: tarjeta «Desde un ramo» de Cotizar | `46-imagen-cotizar-desde-un-ramo.png` | existe |
 | Acercamiento: tarjeta «Por presupuesto» de Cotizar | `47-imagen-cotizar-por-presupuesto.png` | existe |
 | Acercamiento: tarjeta «Ramo especial» de Cotizar | `48-imagen-cotizar-ramo-especial.png` | existe |
@@ -115,12 +121,6 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | Barra inferior con «Ajustes» activa | `57-dock-ajustes-activa.png` | existe |
 | Acercamiento: la pestaña activa «Ajustes» (ícono, subrayado y texto) | `58-dock-acercamiento-ajustes.png` | existe |
 | Acercamiento: logo de la bienvenida | `59-imagen-logo-bienvenida.png` | existe |
-| Abrir la hoja «Agregar clienta»: cuadro al inicio | `60-mov-abrir-hoja-1-inicio.png` | existe |
-| Abrir la hoja «Agregar clienta»: cuadro a la mitad | `60-mov-abrir-hoja-2-mitad.png` | existe |
-| Abrir la hoja «Agregar clienta»: cuadro al final | `60-mov-abrir-hoja-3-final.png` | existe |
-| Marcar entregado: cuadro al inicio | `63-mov-marcar-entregado-1-inicio.png` | existe |
-| Marcar entregado: cuadro a la mitad | `63-mov-marcar-entregado-2-mitad.png` | existe |
-| Marcar entregado: cuadro al final | `63-mov-marcar-entregado-3-final.png` | existe |
 | Inicio con el navegador en modo oscuro: la app sigue en Día | `69-oscuro-inicio-con-preferencia-del-sistema-oscura.png` | existe |
 | Ajustes › Preferencias: no hay selector de modo Oscuro | `70-oscuro-preferencias-sin-modo.png` | existe |
 | Borrar un ramo: el catálogo antes | `300-borrar-ramo-1-antes.png` | existe |
@@ -129,6 +129,8 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | Borrar un ramo: el catálogo después (con «Deshacer» si lo hay) | `303-borrar-ramo-4-despues.png` | existe |
 | Borrar un insumo: la lista de insumos antes | `304-borrar-insumo-1-antes.png` | existe |
 | Borrar un insumo: la ficha de «Rosa ficticia» | `305-borrar-insumo-2-ficha.png` | existe |
+| Borrar un insumo: la confirmación | `306-borrar-insumo-3-confirmar.png` | existe |
+| Borrar un insumo: después | `307-borrar-insumo-4-despues.png` | existe |
 | Clientas: la lista; la app no ofrece borrar una clienta | `308-borrar-clienta-1-lista.png` | existe |
 | Clientas: su ficha, sin acción de borrar | `309-borrar-clienta-2-ficha.png` | existe |
 | Descartar una cotización: la lista antes | `310-borrar-cotizacion-1-lista.png` | existe |
@@ -144,10 +146,26 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | Cancelar un pedido: la hoja «Cancelar pedido» | `320-borrar-pedido-3-confirmar.png` | existe |
 | Cancelar un pedido: después de «Confirmar cancelación» | `321-borrar-pedido-4-despues.png` | existe |
 | Anular un pago: el detalle con sus pagos | `322-borrar-pago-1-detalle.png` | existe |
+| Anular un pago: «Historial de pagos» | `323-borrar-pago-2-historial.png` | existe |
 | Quitar un precio: Precios antes | `326-borrar-precio-1-antes.png` | existe |
 | Quitar un precio: la fila abierta para editar | `327-borrar-precio-2-quitar.png` | existe |
 | Quitar un precio: «Quitar» deja la línea con «Deshacer» | `328-borrar-precio-3-quitado.png` | existe |
-| Quitar un precio: después de «Deshacer» | `329-borrar-precio-4-deshacer.png` | existe |
+| Precios: «Descartar cambios» deja «Deshacer» en su lugar | `329-borrar-precio-4-descartar.png` | existe |
+| Precios: después de «Deshacer» los cambios vuelven | `330-borrar-precio-5-deshacer.png` | existe |
+| Arranque con el almacenamiento tardando 5 s: lo que se ve mientras abre | `28-carga-almacenamiento-lento.png` | existe |
+| Catálogo: búsqueda sin resultados | `500-completar-busqueda-catalogo.png` | existe |
+| Clientas: búsqueda sin resultados, con la fila «+» de lo buscado | `501-completar-busqueda-clientas.png` | existe |
+| Pedidos: búsqueda sin resultados | `502-completar-busqueda-pedidos.png` | existe |
+| Precios: al entrar, sin aviso (el tutorial espera a que se toque un precio) | `503-completar-precios-tutorial-entrada.png` | existe |
+| Precios: al tocar un precio, la línea del tutorial con «Entendido» | `504-completar-precios-tutorial-linea.png` | existe |
+| Precios: después de «Entendido» | `505-completar-precios-tutorial-entendido.png` | existe |
+| Precios: la hoja «Calcular porcentaje» | `506-completar-precios-calcular.png` | existe |
+| Abrir la hoja «Agregar clienta»: cuadro al inicio (30 ms) | `60-mov-abrir-hoja-1-inicio.png` | existe |
+| Abrir la hoja «Agregar clienta»: cuadro a la mitad (150 ms) | `60-mov-abrir-hoja-2-mitad.png` | existe |
+| Abrir la hoja «Agregar clienta»: cuadro al final (1,35 s) | `60-mov-abrir-hoja-3-final.png` | existe |
+| Marcar entregado: se abre la hoja de entrega: cuadro al inicio (30 ms) | `63-mov-marcar-entregado-1-inicio.png` | existe |
+| Marcar entregado: se abre la hoja de entrega: cuadro a la mitad (150 ms) | `63-mov-marcar-entregado-2-mitad.png` | existe |
+| Marcar entregado: se abre la hoja de entrega: cuadro al final (1,35 s) | `63-mov-marcar-entregado-3-final.png` | existe |
 | F-01 paso 1: Cotizar | `200-flujo-f01-1-cotizar.png` | existe |
 | F-01 paso 2: Desde un ramo, la lista de ramos | `201-flujo-f01-2-desde-un-ramo.png` | existe |
 | F-01 paso 3: Ajustar la cotización | `202-flujo-f01-3-editor.png` | existe |
@@ -183,11 +201,13 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | F-07 paso 2: «Liquidar restante» | `232-flujo-f07-2-liquidar.png` | existe |
 | F-07 paso 3: «Fecha y nota del pago» | `233-flujo-f07-3-fecha-y-nota.png` | existe |
 | F-07 paso 4: pago guardado, saldo al día | `234-flujo-f07-4-guardado.png` | existe |
+| F-09: historial de pagos | `235-flujo-f09-1-historial.png` | existe |
 | F-09 paso 3: «Marcar entregado» abre la hoja | `236-flujo-f09-2-marcar-entregado.png` | existe |
 | F-09: la hoja de entrega cerrada con Escape | `237-flujo-f09-3-hoja-cerrada.png` | existe |
 | F-09b: «Cancelar pedido» abre su hoja | `238-flujo-f09b-1-cancelar-pedido.png` | existe |
 | F-09: el comprobante del pedido | `239-flujo-f09-4-comprobante.png` | existe |
 | F-10 paso 1: Clientes | `240-flujo-f10-1-lista.png` | existe |
+| F-10 paso 2: buscar a alguien que no está | `241-flujo-f10-2-buscar.png` | existe |
 | F-10 paso 3: la fila «+» con lo buscado abre la hoja | `242-flujo-f10-3-agregar.png` | existe |
 | F-10 paso 4: clienta guardada | `243-flujo-f10-4-guardada.png` | existe |
 | F-10 paso 5: la ficha | `244-flujo-f10-5-ficha.png` | existe |
@@ -222,38 +242,13 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 | Toast flotante | sin captura | no existe: no existe. Los avisos son franjas dentro de la pantalla (Notice), y «Deshacer» es una línea (UndoLine) o un botón de texto. |
 | Modo Oscuro | sin captura | no existe: no existe en la versión 0.6.2 (no hay ningún selector ni paleta oscura en `src/`); la app ignora la preferencia oscura del sistema. Se muestran 2 capturas que lo prueban. |
 | Borrar una clienta | sin captura | no existe: no existe. La ficha solo edita nombre, canal, teléfono y notas; una ficha a medias no se guarda («Cancelar» en la hoja). |
+| Estado de carga de pantalla con esqueleto | sin captura | no existe: no existe; lo único que se ve mientras abre es «Abriendo MACA…» (28). |
 | F-03b Fotos de referencia | sin captura | no existe: previsto, sin integración en la app (componente aislado; `ReferencePhotos`). |
 | F-13 y F-13b | sin captura | no existe: se capturan en la parte de acceso (100-117). |
-| ajustes/411-ajustes-precios-y-descuentos-calcular-porcentaje-agregar-al-80-con-2-08 | sin captura | existe, no se pudo capturar |
-| ajustes/415-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-martes-manana-11-00-a-m-a-2-00-p-m-t | sin captura | existe, no se pudo capturar |
-| ajustes/416-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-miercoles-manana-11-00-a-m-a-2-00-p- | sin captura | existe, no se pudo capturar |
-| ajustes/417-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-jueves-manana-11-00-a-m-a-2-00-p-m-t | sin captura | existe, no se pudo capturar |
-| ajustes/418-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-viernes-manana-11-00-a-m-a-2-00-p-m- | sin captura | existe, no se pudo capturar |
-| ajustes/421-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-norte-150 | sin captura | existe, no se pudo capturar |
-| ajustes/422-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-poniente-180 | sin captura | existe, no se pudo capturar |
-| ajustes/423-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-sur-250 | sin captura | existe, no se pudo capturar |
-| ajustes/424-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-agregar-zona | sin captura | existe, no se pudo capturar |
-| ajustes/429-ajustes-cuenta-cambiar-contrasena-mostrar-contrasena-nueva | sin captura | existe, no se pudo capturar |
-| ajustes/430-ajustes-cuenta-cambiar-contrasena-mostrar-repite-la-contrasena-nueva | sin captura | existe, no se pudo capturar |
-| ajustes/434-ajustes-cuenta-personas-del-taller-3-rechazar | sin captura | existe, no se pudo capturar |
-| ajustes/435-ajustes-cuenta-personas-del-taller-3-ana-ficticia-tu-administradora-cambi | sin captura | existe, no se pudo capturar |
-| ajustes/436-ajustes-cuenta-personas-del-taller-3-carla-ficticia-administradora-cambia | sin captura | existe, no se pudo capturar |
-| ajustes/437-ajustes-cuenta-personas-del-taller-3-berta-ficticia-colaboradora-cotiza-r | sin captura | existe, no se pudo capturar |
-| ajustes/443-ajustes-ayuda-como-sale-el-precio-seleccionar-al-100 | sin captura | existe, no se pudo capturar |
-| ajustes/444-ajustes-ayuda-como-sale-el-precio-seleccionar-al-69 | sin captura | existe, no se pudo capturar |
-| ajustes/445-ajustes-ayuda-como-sale-el-precio-seleccionar-al-67 | sin captura | existe, no se pudo capturar |
-| ajustes/446-ajustes-ayuda-como-sale-el-precio-agregar-precio | sin captura | existe, no se pudo capturar |
-| base/43 | sin captura | existe, no se pudo capturar |
-| base/44 | sin captura | existe, no se pudo capturar |
-| base/66 | sin captura | existe, no se pudo capturar |
-| borrar/306-borrar-insumo-3-confirmar | sin captura | existe, no se pudo capturar |
-| borrar/307-borrar-insumo-4-despues | sin captura | existe, no se pudo capturar |
-| borrar/323-borrar-pago-2-historial | sin captura | existe, no se pudo capturar |
 | borrar/324-borrar-pago-3-confirmar | sin captura | existe, no se pudo capturar |
 | borrar/325-borrar-pago-4-despues | sin captura | existe, no se pudo capturar |
-| borrar/330-borrar-precio-5-descartar | sin captura | existe, no se pudo capturar |
-| flujos/235-flujo-f09-1-historial | sin captura | existe, no se pudo capturar |
-| flujos/241-flujo-f10-2-buscar | sin captura | existe, no se pudo capturar |
+| completar/64-mov-entregar-con-saldo | sin captura | existe, no se pudo capturar |
+| completar/66-mov-celebracion | sin captura | existe, no se pudo capturar |
 
 ## Capturas (una línea cada una)
 
@@ -337,12 +332,14 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 - `232-flujo-f07-2-liquidar.png`: F-07 paso 2: «Liquidar restante»
 - `233-flujo-f07-3-fecha-y-nota.png`: F-07 paso 3: «Fecha y nota del pago»
 - `234-flujo-f07-4-guardado.png`: F-07 paso 4: pago guardado, saldo al día
+- `235-flujo-f09-1-historial.png`: F-09: historial de pagos
 - `236-flujo-f09-2-marcar-entregado.png`: F-09 paso 3: «Marcar entregado» abre la hoja
 - `237-flujo-f09-3-hoja-cerrada.png`: F-09: la hoja de entrega cerrada con Escape
 - `238-flujo-f09b-1-cancelar-pedido.png`: F-09b: «Cancelar pedido» abre su hoja
 - `239-flujo-f09-4-comprobante.png`: F-09: el comprobante del pedido
 - `24-vacio-cotizaciones.png`: Lista de cotizaciones vacía
 - `240-flujo-f10-1-lista.png`: F-10 paso 1: Clientes
+- `241-flujo-f10-2-buscar.png`: F-10 paso 2: buscar a alguien que no está
 - `242-flujo-f10-3-agregar.png`: F-10 paso 3: la fila «+» con lo buscado abre la hoja
 - `243-flujo-f10-4-guardada.png`: F-10 paso 4: clienta guardada
 - `244-flujo-f10-5-ficha.png`: F-10 paso 5: la ficha
@@ -371,7 +368,7 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 - `265-flujo-f19-1-resultados.png`: F-19: Resultados de la temporada
 - `266-flujo-f16-1-recuperado.png`: F-16: «Se perdió al restaurar tu cuenta» (Cuenta)
 - `27-carga-codigo-lento.png`: Primera carga con el código lento: pantalla en blanco antes de que arranque la app
-- `28-carga-tipografias-lentas.png`: Arranque con las tipografías lentas
+- `28-carga-almacenamiento-lento.png`: Arranque con el almacenamiento tardando 5 s: lo que se ve mientras abre
 - `29-carga-imagenes-lentas-cotizar.png`: Cotizar con las imágenes tardando (6 s): lo que se ve mientras llegan
 - `30-carga-imagenes-lentas-catalogo.png`: Catálogo con las imágenes tardando
 - `300-borrar-ramo-1-antes.png`: Borrar un ramo: el catálogo antes
@@ -380,6 +377,8 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 - `303-borrar-ramo-4-despues.png`: Borrar un ramo: el catálogo después (con «Deshacer» si lo hay)
 - `304-borrar-insumo-1-antes.png`: Borrar un insumo: la lista de insumos antes
 - `305-borrar-insumo-2-ficha.png`: Borrar un insumo: la ficha de «Rosa ficticia»
+- `306-borrar-insumo-3-confirmar.png`: Borrar un insumo: la confirmación
+- `307-borrar-insumo-4-despues.png`: Borrar un insumo: después
 - `308-borrar-clienta-1-lista.png`: Clientas: la lista; la app no ofrece borrar una clienta
 - `309-borrar-clienta-2-ficha.png`: Clientas: su ficha, sin acción de borrar
 - `31-carga-imagenes-lentas-pulso.png`: Catálogo, 5 s después, con la espera larga (el esqueleto empieza a pulsar)
@@ -397,11 +396,13 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 - `320-borrar-pedido-3-confirmar.png`: Cancelar un pedido: la hoja «Cancelar pedido»
 - `321-borrar-pedido-4-despues.png`: Cancelar un pedido: después de «Confirmar cancelación»
 - `322-borrar-pago-1-detalle.png`: Anular un pago: el detalle con sus pagos
+- `323-borrar-pago-2-historial.png`: Anular un pago: «Historial de pagos»
 - `326-borrar-precio-1-antes.png`: Quitar un precio: Precios antes
 - `327-borrar-precio-2-quitar.png`: Quitar un precio: la fila abierta para editar
 - `328-borrar-precio-3-quitado.png`: Quitar un precio: «Quitar» deja la línea con «Deshacer»
-- `329-borrar-precio-4-deshacer.png`: Quitar un precio: después de «Deshacer»
+- `329-borrar-precio-4-descartar.png`: Precios: «Descartar cambios» deja «Deshacer» en su lugar
 - `33-aviso-catalogo-con-avisos.png`: Catálogo con cambios rechazados
+- `330-borrar-precio-5-deshacer.png`: Precios: después de «Deshacer» los cambios vuelven
 - `34-aviso-ajustes-cuenta-vinculada.png`: Ajustes con una cuenta vinculada y una solicitud esperando
 - `35-aviso-cuenta-recuperado-apartado.png`: Cuenta: «Se perdió al restaurar tu cuenta» y trabajo de otra cuenta apartado
 - `36-aviso-sin-conexion.png`: Guardado y avisos con el navegador sin conexión
@@ -413,40 +414,54 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 - `401-ajustes-precios-y-descuentos.png`: Ajustes › Precios y descuentos
 - `402-ajustes-precios-y-descuentos-cambiar-el-ramo-del-ejemplo.png`: Ajustes › Precios y descuentos › Cambiar el ramo del ejemplo
 - `403-ajustes-precios-y-descuentos-cambiar-el-ramo-del-ejemplo-listo-cerrar-tus-ramos.png`: Ajustes › Precios y descuentos › Cambiar el ramo del ejemplo › Listo, cerrar tus ramos
-- `404-ajustes-precios-y-descuentos-seleccionar-al-100.png`: Ajustes › Precios y descuentos › Seleccionar Al 100 %
-- `405-ajustes-precios-y-descuentos-seleccionar-al-69.png`: Ajustes › Precios y descuentos › Seleccionar Al 69 %
-- `406-ajustes-precios-y-descuentos-seleccionar-al-67.png`: Ajustes › Precios y descuentos › Seleccionar Al 67 %
-- `407-ajustes-precios-y-descuentos-agregar-precio.png`: Ajustes › Precios y descuentos › Agregar precio
-- `408-ajustes-precios-y-descuentos-agregar-precio-seleccionar-precio-nuevo.png`: Ajustes › Precios y descuentos › Agregar precio › Seleccionar precio nuevo
-- `409-ajustes-precios-y-descuentos-calcular-porcentaje.png`: Ajustes › Precios y descuentos › Calcular porcentaje
+- `404-ajustes-reglas-de-tus-cotizaciones.png`: Ajustes › Reglas de tus cotizaciones
+- `405-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana.png`: Ajustes › Reglas de tus cotizaciones › Días y horas de envío. Toda la semana · 2 fechas sin envío
+- `406-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250.png`: Ajustes › Reglas de tus cotizaciones › Zonas de envío. 4 zonas, de $90 a $250
+- `407-ajustes-preferencias.png`: Ajustes › Preferencias
+- `408-ajustes-cuenta.png`: Ajustes › Cuenta
+- `409-ajustes-cuenta-cambiar-contrasena.png`: Ajustes › Cuenta › Cambiar contraseña
 - `41-hoja-agregar-clienta.png`: Hoja «Agregar clienta»
-- `410-ajustes-precios-y-descuentos-calcular-porcentaje-editar-porcentaje-80.png`: Ajustes › Precios y descuentos › Calcular porcentaje › Editar porcentaje 80
-- `412-ajustes-reglas-de-tus-cotizaciones.png`: Ajustes › Reglas de tus cotizaciones
-- `413-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana.png`: Ajustes › Reglas de tus cotizaciones › Días y horas de envío. Toda la semana · 2 fechas sin envío
-- `414-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-lunes-manana-de-lunes-12-00-a-2-00-p.png`: Ajustes › Reglas de tus cotizaciones › Días y horas de envío. Toda la semana ·  › Lunes: Mañana de lunes · 12:00 a 2:00 p. m., Tarde
-- `419-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250.png`: Ajustes › Reglas de tus cotizaciones › Zonas de envío. 4 zonas, de $90 a $250
+- `410-ajustes-cuenta-cambiar-de-cuenta.png`: Ajustes › Cuenta › Cambiar de cuenta
+- `411-ajustes-cuenta-personas-del-taller-3.png`: Ajustes › Cuenta › Personas del taller · 3
+- `412-ajustes-guardado-y-avisos.png`: Ajustes › Guardado y avisos
+- `413-ajustes-ayuda.png`: Ajustes › Ayuda
+- `414-ajustes-ayuda-bienvenida.png`: Ajustes › Ayuda › Bienvenida
+- `415-ajustes-ayuda-como-sale-el-precio.png`: Ajustes › Ayuda › Cómo sale el precio
+- `416-ajustes-ayuda-como-sale-el-precio-cambiar-el-ramo-del-ejemplo.png`: Ajustes › Ayuda › Cómo sale el precio › Cambiar el ramo del ejemplo
+- `417-ajustes-ayuda-revisar-que-todo-guarde-bien.png`: Ajustes › Ayuda › Revisar que todo guarde bien
+- `418-ajustes-preferencias-maxima-seguridad.png`: Ajustes › Preferencias › «Máxima seguridad» (hoja de la clave)
+- `419-ajustes-precios-fila-69.png`: Precios: una fila elegida con su regla
 - `42-hoja-anotar-pago.png`: Hoja «Anotar pago» del pedido
-- `420-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-centro-90.png`: Ajustes › Reglas de tus cotizaciones › Zonas de envío. 4 zonas, de $90 a $250 › Zona Centro, $90
-- `425-ajustes-preferencias.png`: Ajustes › Preferencias
-- `426-ajustes-cuenta.png`: Ajustes › Cuenta
-- `427-ajustes-cuenta-cambiar-contrasena.png`: Ajustes › Cuenta › Cambiar contraseña
-- `428-ajustes-cuenta-cambiar-contrasena-mostrar-contrasena-actual.png`: Ajustes › Cuenta › Cambiar contraseña › Mostrar (Contraseña actual)
-- `431-ajustes-cuenta-cambiar-de-cuenta.png`: Ajustes › Cuenta › Cambiar de cuenta
-- `432-ajustes-cuenta-personas-del-taller-3.png`: Ajustes › Cuenta › Personas del taller · 3
-- `433-ajustes-cuenta-personas-del-taller-3-aprobar-a-dora-ficticia.png`: Ajustes › Cuenta › Personas del taller · 3 › Aprobar a Dora Ficticia
-- `438-ajustes-guardado-y-avisos.png`: Ajustes › Guardado y avisos
-- `439-ajustes-ayuda.png`: Ajustes › Ayuda
-- `440-ajustes-ayuda-bienvenida.png`: Ajustes › Ayuda › Bienvenida
-- `441-ajustes-ayuda-como-sale-el-precio.png`: Ajustes › Ayuda › Cómo sale el precio
-- `442-ajustes-ayuda-como-sale-el-precio-cambiar-el-ramo-del-ejemplo.png`: Ajustes › Ayuda › Cómo sale el precio › Cambiar el ramo del ejemplo
-- `447-ajustes-ayuda-revisar-que-todo-guarde-bien.png`: Ajustes › Ayuda › Revisar que todo guarde bien
-- `448-ajustes-preferencias-maxima-seguridad.png`: Ajustes › Preferencias › «Máxima seguridad» (hoja de la clave)
-- `45-aviso-precios-tutorial.png`: Precios con el tutorial de primera vez
+- `420-ajustes-precios-agregar.png`: Precios: «Agregar precio»
+- `421-ajustes-precios-calcular.png`: Precios: «Calcular porcentaje»
+- `422-ajustes-precios-calcular-agregar.png`: Precios: el resultado de calcular, «Agregar …»
+- `423-ajustes-turnos-martes.png`: Días y horas de envío: el martes
+- `424-ajustes-turnos-sabado.png`: Días y horas de envío: el sábado
+- `425-ajustes-turnos-domingo.png`: Días y horas de envío: el domingo
+- `426-ajustes-turnos-lunes.png`: Días y horas de envío: el lunes, con sus turnos
+- `427-ajustes-turnos-copiar.png`: Un día de envío: «Copiar a otros días»
+- `428-ajustes-turnos-agregar.png`: Un día de envío: «Agregar turno»
+- `429-ajustes-zonas-norte.png`: Zonas de envío: una zona
+- `430-ajustes-zonas-agregar.png`: Zonas de envío: «Agregar zona»
+- `431-ajustes-cuenta-cambiar-contrasena.png`: Cuenta: «Cambiar contraseña»
+- `432-ajustes-cuenta-contrasena-mostrar.png`: Cuenta: contraseña nueva a la vista
+- `433-ajustes-personas-ana.png`: Personas del taller: una administradora
+- `434-ajustes-personas-berta.png`: Personas del taller: una colaboradora
+- `435-ajustes-personas-dora.png`: Personas del taller: una solicitud pendiente
+- `436-ajustes-ayuda-precio-seleccion.png`: Ayuda › Cómo sale el precio: se toca un precio
+- `437-ajustes-ayuda-precio-entendido.png`: Ayuda › Cómo sale el precio: «Entendido»
 - `46-imagen-cotizar-desde-un-ramo.png`: Acercamiento: tarjeta «Desde un ramo» de Cotizar
 - `47-imagen-cotizar-por-presupuesto.png`: Acercamiento: tarjeta «Por presupuesto» de Cotizar
 - `48-imagen-cotizar-ramo-especial.png`: Acercamiento: tarjeta «Ramo especial» de Cotizar
 - `49-imagen-cotizar-encabezado-mono.png`: Acercamiento: encabezado de Cotizar con su moño separador
 - `50-imagen-pedido-ilustracion.png`: Acercamiento: ilustración del ramo en el detalle de un pedido
+- `500-completar-busqueda-catalogo.png`: Catálogo: búsqueda sin resultados
+- `501-completar-busqueda-clientas.png`: Clientas: búsqueda sin resultados, con la fila «+» de lo buscado
+- `502-completar-busqueda-pedidos.png`: Pedidos: búsqueda sin resultados
+- `503-completar-precios-tutorial-entrada.png`: Precios: al entrar, sin aviso (el tutorial espera a que se toque un precio)
+- `504-completar-precios-tutorial-linea.png`: Precios: al tocar un precio, la línea del tutorial con «Entendido»
+- `505-completar-precios-tutorial-entendido.png`: Precios: después de «Entendido»
+- `506-completar-precios-calcular.png`: Precios: la hoja «Calcular porcentaje»
 - `51-imagen-catalogo-lista.png`: Acercamiento: filas del catálogo con su ilustración
 - `52-imagen-mono-separador.png`: Acercamiento: moño que separa el título (Ayuda)
 - `53-dock-cotizar-activa.png`: Barra inferior con «Cotizar» activa
@@ -456,12 +471,12 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 - `57-dock-ajustes-activa.png`: Barra inferior con «Ajustes» activa
 - `58-dock-acercamiento-ajustes.png`: Acercamiento: la pestaña activa «Ajustes» (ícono, subrayado y texto)
 - `59-imagen-logo-bienvenida.png`: Acercamiento: logo de la bienvenida
-- `60-mov-abrir-hoja-1-inicio.png`: Abrir la hoja «Agregar clienta»: cuadro al inicio
-- `60-mov-abrir-hoja-2-mitad.png`: Abrir la hoja «Agregar clienta»: cuadro a la mitad
-- `60-mov-abrir-hoja-3-final.png`: Abrir la hoja «Agregar clienta»: cuadro al final
-- `63-mov-marcar-entregado-1-inicio.png`: Marcar entregado: cuadro al inicio
-- `63-mov-marcar-entregado-2-mitad.png`: Marcar entregado: cuadro a la mitad
-- `63-mov-marcar-entregado-3-final.png`: Marcar entregado: cuadro al final
+- `60-mov-abrir-hoja-1-inicio.png`: Abrir la hoja «Agregar clienta»: cuadro al inicio (30 ms)
+- `60-mov-abrir-hoja-2-mitad.png`: Abrir la hoja «Agregar clienta»: cuadro a la mitad (150 ms)
+- `60-mov-abrir-hoja-3-final.png`: Abrir la hoja «Agregar clienta»: cuadro al final (1,35 s)
+- `63-mov-marcar-entregado-1-inicio.png`: Marcar entregado: se abre la hoja de entrega: cuadro al inicio (30 ms)
+- `63-mov-marcar-entregado-2-mitad.png`: Marcar entregado: se abre la hoja de entrega: cuadro a la mitad (150 ms)
+- `63-mov-marcar-entregado-3-final.png`: Marcar entregado: se abre la hoja de entrega: cuadro al final (1,35 s)
 - `69-oscuro-inicio-con-preferencia-del-sistema-oscura.png`: Inicio con el navegador en modo oscuro: la app sigue en Día
 - `70-oscuro-preferencias-sin-modo.png`: Ajustes › Preferencias: no hay selector de modo Oscuro
 
@@ -476,45 +491,21 @@ Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scri
 - Toast flotante: no existe. Los avisos son franjas dentro de la pantalla (Notice), y «Deshacer» es una línea (UndoLine) o un botón de texto.
 - Modo Oscuro: no existe en la versión 0.6.2 (no hay ningún selector ni paleta oscura en `src/`); la app ignora la preferencia oscura del sistema. Se muestran 2 capturas que lo prueban.
 - Borrar una clienta: no existe. La ficha solo edita nombre, canal, teléfono y notas; una ficha a medias no se guarda («Cancelar» en la hoja).
+- Estado de carga de pantalla con esqueleto: no existe; lo único que se ve mientras abre es «Abriendo MACA…» (28).
 - F-03b Fotos de referencia: previsto, sin integración en la app (componente aislado; `ReferencePhotos`).
 - F-13 y F-13b: se capturan en la parte de acceso (100-117).
 
 ## Capturas fallidas o equivocadas en la última ejecución
 
-- ajustes/411-ajustes-precios-y-descuentos-calcular-porcentaje-agregar-al-80-con-2-08: locator.click: Timeout 15000ms exceeded. [Regresar a Ajustes | Cambiar el ramo del ejemplo | Seleccionar Al 100 % | Seleccionar Al 69 % | Seleccionar Al 67 % | Agregar precio | Calcular porcentaje | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/415-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-martes-manana-11-00-a-m-a-2-00-p-m-t: locator.click: Timeout 15000ms exceeded. [Regresar a Ajustes | Guardar reglas | Días y horas de envío. Toda la semana  | Zonas de envío. 4 zonas, de $90 a $250 | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/416-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-miercoles-manana-11-00-a-m-a-2-00-p-: locator.click: Timeout 15000ms exceeded. [Precios y descuentos. Te cuesta $600,  | Reglas de tus cotizaciones. Vigencia 3 | Preferencias. Vibración, avisos y fech | Cuenta. 1 por aprobar. Ana Ficticia ·  | Guardado y avisos. Todo guardado · 10: | Ayuda | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/417-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-jueves-manana-11-00-a-m-a-2-00-p-m-t: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/418-ajustes-reglas-de-tus-cotizaciones-dias-y-horas-de-envio-toda-la-semana-viernes-manana-11-00-a-m-a-2-00-p-m-: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/421-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-norte-150: locator.click: Timeout 15000ms exceeded. [Regresar a Ajustes | Guardar reglas | Días y horas de envío. Toda la semana  | Zonas de envío. 4 zonas, de $90 a $250 | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/422-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-poniente-180: locator.click: Timeout 15000ms exceeded. [Precios y descuentos. Te cuesta $600,  | Reglas de tus cotizaciones. Vigencia 3 | Preferencias. Vibración, avisos y fech | Cuenta. 1 por aprobar. Ana Ficticia ·  | Guardado y avisos. Todo guardado · 10: | Ayuda | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/423-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-zona-sur-250: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/424-ajustes-reglas-de-tus-cotizaciones-zonas-de-envio-4-zonas-de-90-a-250-agregar-zona: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/429-ajustes-cuenta-cambiar-contrasena-mostrar-contrasena-nueva: locator.click: Timeout 15000ms exceeded. [Regresar a Ajustes | Cambiar contraseña | Cambiar de cuenta | Cerrar sesión | Personas del taller · 3 | Borrar mi cuenta… | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/430-ajustes-cuenta-cambiar-contrasena-mostrar-repite-la-contrasena-nueva: locator.click: Timeout 15000ms exceeded. [Precios y descuentos. Te cuesta $600,  | Reglas de tus cotizaciones. Vigencia 3 | Preferencias. Vibración, avisos y fech | Cuenta. 1 por aprobar. Ana Ficticia ·  | Guardado y avisos. Todo guardado · 10: | Ayuda | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/434-ajustes-cuenta-personas-del-taller-3-rechazar: locator.click: Timeout 15000ms exceeded. [Regresar a Ajustes | Cambiar contraseña | Cambiar de cuenta | Cerrar sesión | Personas del taller · 4 | Borrar mi cuenta… | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/435-ajustes-cuenta-personas-del-taller-3-ana-ficticia-tu-administradora-cambi: locator.click: Timeout 15000ms exceeded. [Precios y descuentos. Te cuesta $600,  | Reglas de tus cotizaciones. Vigencia 3 | Preferencias. Vibración, avisos y fech | Cuenta. Ana Ficticia · Administradora | Guardado y avisos. Todo guardado · 10: | Ayuda | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/436-ajustes-cuenta-personas-del-taller-3-carla-ficticia-administradora-cambia: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/437-ajustes-cuenta-personas-del-taller-3-berta-ficticia-colaboradora-cotiza-r: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/443-ajustes-ayuda-como-sale-el-precio-seleccionar-al-100: locator.click: Timeout 15000ms exceeded. [Precios y descuentos. Te cuesta $600,  | Reglas de tus cotizaciones. Vigencia 3 | Preferencias. Vibración, avisos y fech | Cuenta. Ana Ficticia · Administradora | Guardado y avisos. Todo guardado · 10: | Ayuda | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/444-ajustes-ayuda-como-sale-el-precio-seleccionar-al-69: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/445-ajustes-ayuda-como-sale-el-precio-seleccionar-al-67: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- ajustes/446-ajustes-ayuda-como-sale-el-precio-agregar-precio: locator.click: Timeout 15000ms exceeded. [Desde un ramo. 5 ramos en tu catálogo | Por presupuesto | Ramo especial | Ver cotizaciones. 2 pendientes | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- base/43: locator.click: Timeout 15000ms exceeded.
-- base/44: locator.click: Timeout 15000ms exceeded.
-- base/66: locator.click: Timeout 15000ms exceeded.
-- borrar/306-borrar-insumo-3-confirmar: locator.click: Timeout 15000ms exceeded. [Regresar a Catálogo | Agregar una foto | Nombre, Lisianthus ficticio | Precio, $18.00 | Compra, Por pieza | Unidad en la receta, Tallos | Tipo, Flor | Precio de temporada, $30.00 | Se cobra con ganancia | Más detalles | Guardar insumo | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- borrar/307-borrar-insumo-4-despues: locator.click: Timeout 15000ms exceeded. [Regresar a Catálogo | Agregar una foto | Nombre, Lisianthus ficticio | Precio, $18.00 | Compra, Por pieza | Unidad en la receta, Tallos | Tipo, Flor | Precio de temporada, $30.00 | Se cobra con ganancia | Más detalles | Guardar insumo | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- borrar/323-borrar-pago-2-historial: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]
 - borrar/324-borrar-pago-3-confirmar: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]
 - borrar/325-borrar-pago-4-despues: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]
-- borrar/330-borrar-precio-5-descartar: locator.click: Timeout 15000ms exceeded. [Regresar a Ajustes | Cambiar el ramo del ejemplo | Seleccionar Al 100 % | Seleccionar Al 69 % | Seleccionar Al 67 % | Agregar precio | Calcular porcentaje | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
-- flujos/235-flujo-f09-1-historial: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]
-- flujos/241-flujo-f10-2-buscar: locator.fill: Timeout 15000ms exceeded. [Agregar clienta | Florista ficticia, 1 cotización | Cotizar | Pedidos | Clientes | Catálogo | Ajustes]
+- completar/64-mov-entregar-con-saldo: locator.click: Timeout 15000ms exceeded.
+- completar/66-mov-celebracion: locator.click: Timeout 15000ms exceeded.
+## Hallazgos de la segunda vuelta
 
-## Notas de revisión (contactos de todas las capturas)
-
-- Los fallos de `ajustes/` son del recorrido automático de subniveles: filas sueltas de turnos, zonas, personas y precios que no se pudieron reabrir tras volver; las pantallas padre y los subniveles principales sí están.
-- Los fallos de `borrar/` en insumo y pago: la ficha del insumo no mostró «Borrar» en la fixture y «Historial de pagos» no es un botón del detalle; quedan sin captura.
-- `base/45` y `base/66`: la bandera `?tutorial` de la fixture no muestra el tutorial de Precios, así que no hay captura del tutorial ni de la celebración; los cuadros de movimiento `60` y `63` salen iguales porque «Reducir movimiento» viene activado por defecto en Preferencias.
-- `28-carga-tipografias-lentas` muestra en realidad la bienvenida con la tipografía de reemplazo, no un estado de carga distinto.
+- **Movimiento (60, 63, 66):** los tres cuadros salen idénticos incluso con el reloj de la página controlado (30 ms, 150 ms y 1,35 s) y con el navegador en «sin preferencia de movimiento». En la web la hoja se ve ya abierta desde el primer cuadro. Además, el interruptor «Reducir movimiento» aparece activo al abrir Preferencias y no cambia al tocarlo en la fixture; conviene revisarlo en el teléfono.
+- **Celebración (66):** el tutorial de Precios solo ofrece «Entendido» al soltar la regla; con el teclado no aparece, así que no hay cuadros de la celebración. La línea del tutorial sí está (`504`, `ayuda-precio-seleccion`).
+- **Carga (28):** al tardar el almacenamiento la app muestra «Abriendo MACA…»; no hay esqueleto de pantalla (ver «Estados que no existen»).
+- **Borrar:** una clienta no se puede borrar y el insumo en uso no ofrece «Borrar» (ficha de «Rosa ficticia»); el pago se anula desde «Historial de pagos» dentro de «Anotar pago» y «Anular pago» pide confirmar en su lugar.
+- **Fallidas restantes:** `borrar/pago-3` y `pago-4` (el botón «Anular pago» no apareció en la fixture tras abrir el historial) y `64-mov-entregar-con-saldo` (el botón sigue desactivado sin los datos de entrega). El resto de los reintentos se capturó.
+- **F-16:** `266-flujo-f16-1-recuperado` muestra Cuenta sin el aviso «Se perdió al restaurar tu cuenta»; la bandera `?recuperado` de la fixture no basta para mostrarlo con `?cuenta=admin`.
