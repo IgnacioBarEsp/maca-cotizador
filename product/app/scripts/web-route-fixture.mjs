@@ -50,3 +50,15 @@ export async function serveRouteFixture(web) {
   await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
   return server;
 }
+
+/**
+ * #137 (P-32): a fresh browser without an account opens on the welcome. This taps «Usar sin cuenta, solo en este
+ * teléfono» when it shows and goes on otherwise: a browser that already left it, the secret key (P-30) or the tabs.
+ */
+export async function skipWelcome(page, timeout = 30_000) {
+  const welcome = page.getByRole('button', { name: 'Usar sin cuenta, solo en este teléfono', exact: true });
+  const tab = page.getByRole('tab').first();
+  const key = page.getByRole('textbox', { name: 'Tu clave secreta' });
+  await welcome.or(tab).or(key).first().waitFor({ timeout }).catch(() => undefined);
+  if (await welcome.isVisible()) await welcome.click();
+}

@@ -6,6 +6,7 @@ export const FLOWS: FlowRegistry = {
   screens: {
     Welcome: { file: 'src/shell/Root.tsx', name: 'Bienvenida, clave y «Hola de nuevo»' },
     Shell: { file: 'src/shell/Root.tsx', name: 'Pedido que ya no está disponible' },
+    FirstRunWelcome: { file: 'src/shell/FirstRunWelcome.tsx', name: 'Bienvenida del primer uso (P-32)' },
     HomeScreen: { file: 'src/ui/HomeScreen.tsx', name: 'Cotizar' },
     BouquetPicker: { file: 'src/ui/QuoteLists.tsx', name: 'Desde un ramo y Venta en tienda' },
     BudgetScreen: { file: 'src/ui/BudgetScreen.tsx', name: 'Por presupuesto' },
@@ -40,7 +41,7 @@ export const FLOWS: FlowRegistry = {
   flows: [
     {
       id: 'F-01', name: 'Cotizar desde un ramo', tab: 'cotizar',
-      trigger: 'Cotizar › «Desde un ramo»; también «Cotizar este ramo» en la ficha del ramo y «Cotizar» en la ficha de la clienta',
+      trigger: 'Cotizar › «Desde un ramo»; también «Cotizar a partir de este ramo» en la ficha del ramo y «Cotizar» en la ficha de la clienta',
       steps: [
         { screen: 'HomeScreen', action: 'Desde un ramo', result: 'La lista de ramos', place: 'pantalla' },
         { screen: 'BouquetPicker', action: 'Elegir el ramo', result: 'El editor con la receta y el precio', place: 'pantalla' },
@@ -228,10 +229,10 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-11b', name: 'Cotizar desde la ficha del ramo', tab: 'catalogo',
-      trigger: '«Cotizar este ramo ›» junto al precio de la ficha',
+      trigger: '«Cotizar a partir de este ramo», el contorno al pie de la ficha (P-33)',
       steps: [
         { screen: 'CatalogScreen', action: 'Abrir el ramo', result: 'Su ficha', place: 'pantalla' },
-        { screen: 'RamoScreen', action: '«Cotizar este ramo ›», o «Guardar y cotizar ›» con cambios', result: 'El editor', place: 'pantalla' },
+        { screen: 'RamoScreen', action: '«Cotizar a partir de este ramo», o «Guardar y cotizar» con cambios', result: 'El editor', place: 'pantalla' },
         { screen: 'DraftEditor', action: 'Seguir como F-01', result: 'La cotización', place: 'dato' },
       ],
       taps: { usual: 3, long: null, source: 'recorrido' },
@@ -254,14 +255,16 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este navegador: abre directo, sin clave (P-30)',
+      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Ver la bienvenida otra vez». Sin clave salvo «Máxima seguridad» (P-30)',
       steps: [
-        { screen: 'HomeScreen', action: '«Agregar mis ramos»', result: 'El Catálogo', place: 'pantalla' },
+        { screen: 'FirstRunWelcome', action: '«Entrar con mi cuenta»', result: 'Correo y contraseña en su lugar; la banda del logo se pliega', place: 'dato' },
+        { screen: 'FirstRunWelcome', action: 'Correo, contraseña (con «Mostrar») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace»', result: 'La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí»', place: 'dato' },
+        { screen: 'HomeScreen', action: '«Desde un ramo», junto al aviso', result: 'La lista de ramos, la primera acción real; el aviso se va', place: 'pantalla' },
       ],
-      taps: { usual: 1, long: null, source: 'recorrido' },
-      remember: 'Nada: la clave solo existe si se activa «Máxima seguridad» en Preferencias',
-      exit: 'Ninguna hace falta: se entra directo',
-      endState: 'Dentro de la app',
+      taps: { usual: 5, long: 7, source: 'recorrido' },
+      remember: 'El correo y la contraseña de su cuenta',
+      exit: '«Cancelar» cierra el formulario; «Usar sin cuenta, solo en este teléfono» entra sin cuenta (P-31); «Entendido» quita el aviso',
+      endState: 'Dentro de la app, en Cotizar',
     },
     {
       id: 'F-13b', name: 'Volver a entrar, olvidar la clave y Cuenta', tab: 'arranque',
@@ -411,7 +414,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Salir sin guardar los últimos cambios', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'confirmar', how: 'Está dentro de «¿Descartar este borrador?», junto a «Guardar borrador» y «Seguir editando»' },
     { label: 'Quitar', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'deshacer', how: '«Deshacer» ocupa el lugar de la línea quitada durante 5 segundos' },
     { label: 'Quitar …', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'deshacer', how: 'El nombre hablado del mismo «Quitar»' },
-    { label: 'Borrar este ramo', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Ventana de la casa con la confirmación' },
+    { label: 'Borrar ramo', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Desde ⋮, la ventana de la casa pide «Sí, borrar» (P-33)' },
     { label: 'Descartar cambios', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir sin guardar; «Seguir editando» la deja' },
     { label: 'Quitar', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita una línea o un tamaño de la ficha abierta; nada se guarda hasta «Guardar ramo»' },
     { label: 'Quitar … del ramo', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'El nombre hablado de «Quitar» la línea' },

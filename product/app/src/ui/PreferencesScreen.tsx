@@ -54,9 +54,9 @@ export function PreferencesScreen({ api, active = true, onDone }: { api: Session
           <Toggle label="Vibración" hint="Respuesta suave al tocar botones" value={vibration} disabled={saving}
             onChange={(value) => void save({ vibration: value })} />
           <Toggle label="Sonidos" hint={soundsSupported ? 'Ramos, envíos, pagos y entregas' : 'Solo en la app del teléfono'}
-            value={soundsSupported && sounds} disabled={saving || !soundsSupported}
+            value={soundsSupported && sounds} disabled={saving || !soundsSupported} unavailable={!soundsSupported}
             onChange={(value) => void save({ sounds: value })} />
-          <Toggle label="Avisos de pedidos" hint={reminderHint} value={api.remindersAvailable && reminders} disabled={saving || !api.remindersAvailable}
+          <Toggle label="Avisos de pedidos" hint={reminderHint} value={api.remindersAvailable && reminders} disabled={saving || !api.remindersAvailable} unavailable={!api.remindersAvailable}
             onChange={(value) => void save({ reminders: value })} />
           <Toggle label="Reducir movimiento" accessibilityLabel="Reducir movimiento"
             hint={motion === 'reducido' ? 'Menos animaciones en toda la app' : 'Igual que el teléfono'} value={motion === 'reducido'} disabled={saving}
@@ -64,7 +64,7 @@ export function PreferencesScreen({ api, active = true, onDone }: { api: Session
           <Toggle label="Máxima seguridad" value={api.maxSecurity} disabled={securitySheet !== null}
             hint={api.maxSecurity
               ? (usesPassphrase ? 'Clave al abrir y tras 5 minutos sin uso' : 'Huella o PIN al abrir y tras 5 minutos fuera')
-              : (usesPassphrase ? 'Quien abra este navegador ve tus precios' : 'Quien abra este teléfono ve tus precios')}
+              : 'Quien abra MACA aquí ve todo lo que guardas'}
             onChange={changeSecurity} />
         </View>
         {securityError !== '' && <Notice tone="error">{securityError}</Notice>}

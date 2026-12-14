@@ -85,6 +85,7 @@ Un patrón se usa solo donde dice «Sí». Parecerse a otra pantalla no es razó
 | Regla graduada | Elegir el porcentaje en Calcular porcentaje | Otros números |
 | Listón de conversión | La ficha de la clienta: cuántas cotizaciones se volvieron pedido | Otra cifra o adorno |
 | Foto del ramo arriba | El detalle de un ramo o de un pedido | Adorno en otras pantallas |
+| Menú ⋮ arriba a la derecha (P-33) | Las acciones raras de toda una ficha, como dejar de ofrecer o borrar un ramo; cada una abre la ventana de la casa nacida del ⋮ | La acción principal o frecuente, guardar, la acción de una sola fila, listas y pantallas de utilidad |
 | Moño | Bajo el título de Ajustes, Ayuda, Preferencias y Reglas; al cerrar la cinta de un pedido convertido; junto a «Clienta de casa» | Divisor o adorno en pantallas de trabajo |
 
 ## 4. Cómo se diseña

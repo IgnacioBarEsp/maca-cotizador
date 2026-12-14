@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { serveRouteFixture } from './web-route-fixture.mjs';
+import { serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
 
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.MACA_PLAYWRIGHT_MODULE)).href : 'playwright');
@@ -79,6 +79,7 @@ test('Máxima seguridad: apagada por defecto, se activa y se quita sin perder da
   let before;
   await t.test('un navegador nuevo abre directo, sin clave ni bloqueo', async () => {
     await page.goto(origin);
+    await skipWelcome(page);
     await home().waitFor({ timeout: 60000 });
     assert.equal(await page.getByRole('textbox', { name: 'Tu clave secreta' }).count(), 0);
     await capture('1-abre-directo');
@@ -94,6 +95,7 @@ test('Máxima seguridad: apagada por defecto, se activa y se quita sin perder da
     await openPreferences();
     assert.equal(await toggle().getAttribute('aria-checked'), 'false');
     await toggle().scrollIntoViewIfNeeded();
+    await page.getByText('Quien abra MACA aquí ve todo lo que guardas', { exact: true }).waitFor();
     await capture('2-preferencias-apagada');
     await toggle().click();
     await page.getByTestId('max-security-sheet').waitFor();
@@ -133,6 +135,9 @@ test('Máxima seguridad: apagada por defecto, se activa y se quita sin perder da
     await openPreferences();
     await toggle().click();
     await page.getByTestId('max-security-sheet').waitFor();
+    const sheet = page.getByTestId('max-security-sheet');
+    await sheet.getByRole('heading', { name: 'MACA abrirá sin clave', exact: true }).waitFor();
+    await sheet.getByText('Quien abra MACA aquí ve todo lo que guardas.', { exact: true }).waitFor();
     await field('Tu clave actual').fill('otra clave ficticia');
     await button('Quitar la clave').click();
     await page.getByText('Esa clave no es la correcta.').waitFor();

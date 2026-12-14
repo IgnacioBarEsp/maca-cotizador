@@ -14,6 +14,7 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
+import { skipWelcome } from './web-route-fixture.mjs';
 
 const raw = process.env.MACA_QA_URL?.trim() ?? '';
 const skip = raw === '' ? 'SKIP: falta MACA_QA_URL (el origen HTTPS de QA, mismo valor que EXPO_PUBLIC_API_URL).' : false;
@@ -140,6 +141,7 @@ test('QA en el navegador a 360 × 800, sin cuenta (#231)', { skip, timeout: 180_
     // P-30: «Máxima seguridad» is off by default, so a new browser opens straight into the app.
     await t.test('abre directo, sin clave', async () => {
       await page.goto(origin + '/');
+      await skipWelcome(page);
       await page.getByRole('heading', { name: /Qué cotizamos hoy/ }).first().waitFor({ timeout: 30_000 });
       assert.equal(await page.getByLabel('Tu clave secreta').count(), 0);
       // react-native-web draws the logo twice: the accessible div (role="img") and an inner <img> with the same alt.
@@ -172,6 +174,7 @@ test('QA en el navegador a 360 × 800, sin cuenta (#231)', { skip, timeout: 180_
     await t.test('una segunda pestaña avisa que MACA ya está abierta', async () => {
       const second = await context.newPage();
       await second.goto(origin + '/');
+      await skipWelcome(second);
       await second.getByRole('heading', { name: 'MACA ya está abierta en otra pestaña' }).waitFor({ timeout: 30_000 });
       await shot(second, 'otra-pestana');
       await second.close();
