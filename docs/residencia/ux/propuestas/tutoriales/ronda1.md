@@ -1,8 +1,8 @@
-# Tutoriales cortos por pantalla (#352) · ronda 1 · P-39
+# Tutoriales cortos por pantalla (#352) · rondas 1 a 3 · P-39
 
-Prototipo: [prototipo-tutoriales.html](prototipo-tutoriales.html) (`?v=a`, `b1`, `b2`, `b3`, `bsin`, `bramo`, `c`; `&z=2` simula
-el texto al 200 %). Capturas a 360 × 800: [A](ronda1-a.png) · [B al entrar](ronda1-b1.png) · [B paso 1](ronda1-b2.png) ·
-[B paso 1 al 200 %](ronda1-b2-200.png) · [B paso 2](ronda1-b3.png) · [B sin cuenta](ronda1-bsin.png) · [B elegir el ramo](ronda1-bramo.png) · [C](ronda1-c.png).
+Prototipo: [prototipo-tutoriales.html](prototipo-tutoriales.html) (`?v=a`, `b1`, `bnormal`, `b2`, `b3`, `bsin`, `bramo`, `c`; `&z=2` simula
+el texto al 200 %). Capturas a 360 × 800: [A](ronda1-a.png) · [B al entrar](ronda1-b1.png) · [B Normal](ronda1-bnormal.png) · [B Mayoreo](ronda1-b2.png) ·
+[B al 200 %](ronda1-b2-200.png) · [B al 200 % con `reveal`](ronda1-b2-200-reveal.png) · [B al soltar](ronda1-b3.png) · [B sin cuenta](ronda1-bsin.png) · [B elegir el ramo](ronda1-bramo.png) · [C](ronda1-c.png).
 Flujos: F-12 (Precios y Calcular porcentaje), F-10 (ficha de la clienta) y F-15 (Ayuda). Datos ficticios: el ramo «Aurora» cuesta $300, Normal es costo × 2.60, Mayoreo cobra el 69 % y Promoción el 80 %.
 
 ## 0. Antes de dibujar
@@ -25,13 +25,13 @@ cabeza.
 | Pantalla | ¿Tutorial? | Por qué |
 |---|---|---|
 | 20 Precios y descuentos, con Calcular porcentaje | **Sí** | Sev 3, fallan P2 y P3. Es un cálculo (costo × factor y luego un porcentaje) y es el ejemplo de Ignacio. |
-| 14 Ficha de la clienta · Club Florece | **Sí, de un paso** | Sev 2. «Juntar 8» no dice qué gana. Basta un aviso la primera vez que aparece la tarjeta, con el dato de esa clienta. |
-| 25 Ayuda | **Es la casa de «volver a ver»** | Sev 2: no hay una guía de uso. Se suma «Volver a ver» con Bienvenida, «Cómo sale el precio» y «El Club Florece». |
+| 14 Ficha de la clienta · Club Florece | No (ronda 3) | Sev 2. No hay ninguna cuenta que hacer: basta un dato fijo en la tarjeta, «3 de 8 pedidos para» y su beneficio de #199 (Gemini, Major). |
+| 25 Ayuda | **Es la casa de «volver a ver»** | Sev 2: no hay una guía de uso. Se suma «Volver a ver» con Bienvenida y «Cómo sale el precio». |
 | 26 Cotizar vacío | No | El aviso de P-32 ya está ahí. Uno más rompería la regla de un solo aviso. |
 | 29 y 30 Catálogo vacío | No | Se arregla con el vacío (punto 8 de #353): el vacío enseña con su única acción. |
 | 08 y 27 Pedidos | No | Lo que falta es una acción («Apartar un pedido ›», #353, punto 2), no una explicación. |
 | 11 Detalle del pedido | No | La cinta confunde por un error de dato («Armar» pintado antes de tiempo). Si se explica, se tapa el error. |
-| 04 y 05 Por presupuesto y Ramo especial | No | Se arreglan con nombres y con la ronda del foco. |
+| 04 y 05 Por presupuesto y Ramo especial | No, por ahora | Se arreglan con nombres y con la ronda del foco. Cuando 04 deje de estar «Muy pronto», se revisa si el saldo vivo basta sin aviso (Gemini, Question). |
 | Cuenta, Preferencias, Reglas, Guardado y avisos | No | Llevan nombres o datos, o ya tienen su ronda (#355, P-30). |
 
 ## 2. Variantes de estructura (Precios y descuentos)
@@ -48,35 +48,44 @@ Arriba de la tabla, abierta la primera vez y después plegada en una fila: tres 
 
 Rompe la regla 8 («ninguna línea de ayuda») y usa el dorado fuera de su papel. Se explica leyendo, no tocando.
 
-### B · Ejemplo vivo con su ramo, un aviso que avanza con lo que ella toca (elegida; ronda 2 tras la crítica)
+### B · Ejemplo vivo con su ramo, la explicación dentro de la fila que toca (elegida; ronda 3)
 
-- **Al entrar** ([captura](ronda1-b1.png)): no hay aviso. La leyenda dice «Con tu ramo «Aurora» · te cuesta $300», con
-  «Cambiar». «Cambiar» abre una hoja corta con 5 de sus ramos en filas con check y «Ver todos tus ramos»
-  ([captura](ronda1-bramo.png)).
-- **Paso 1, tras su primer toque** ([captura](ronda1-b2.png)): toca Mayoreo y la fila se pinta en crema dorado, como
-  hoy. El aviso dice «$780 al 69 % = $538. Ganas $238. Mueve el porcentaje y ves en cuánto lo vendes».
-- **Paso 2** ([captura](ronda1-b3.png)): mueve el porcentaje y el aviso dice «Ahora lo vendes en $585 y ganas $285»,
-  con «Entendido». No guarda nada por ella.
-- **Sin cuenta** ([captura](ronda1-bsin.png)): Precios no se edita. El paso 1 dice solo la cuenta, «$780 al 69 % =
-  $538. Ganas $238», y lleva «Entendido».
-- **Normal** no es un porcentaje. Si toca Normal, el paso 1 dice «$300 × 2.60 = $780. Ganas $480. Mueve el número y
-  ves en cuánto lo vendes». `[Local]`
+La estructura sigue siendo B: su ramo y un solo texto que avanza con lo que ella toca. La crítica de Gemini
+(`INFORME-GEMINI-371.md`) cambió **dónde vive el texto**: ya no es un `Notice` aparte, sino una línea dentro de la fila
+elegida, entre la fila y la regla graduada que pide mover.
 
-1. ¿Huecos o acciones lejos de lo que mueven? No. **El aviso toma su alto de la foto:** la foto se encoge y la tabla y
-   la regla quedan donde estaban (regla 10). En la captura, la tabla empieza en el mismo lugar en el paso 0 y en el 1.
-   El aviso queda sobre la tabla, a un dedo de la fila tocada. `[Local]` Al 200 % ([captura](ronda1-b2-200.png)), el
-   bloque crece con el texto, porque el mínimo de 200 % manda; el foco lleva el aviso a la vista.
-2. ¿Patrón fuera de su alcance? `Notice`, la fila en crema dorado y la regla graduada siguen en su alcance. La hoja
-   corta elige **un** dato, no 2 a 4 (tabla 3). Se acepta porque la otra opción, abrir la lista en el lugar, movía el
-   esqueleto (regla 10). `[Local]`
-3. ¿Un símbolo con dos significados? No. En Precios, el aviso lleva el filo `line`, no el dorado: el único dorado de la
-   pantalla es la fila elegida (reglas 5 y 6).
-4. ¿Misma familia? Sí: es la pantalla de referencia con un aviso.
+- **Al entrar** ([captura](ronda1-b1.png)): no hay aviso ni foto. La leyenda dice «Con tu ramo «Aurora» · te cuesta
+  $300», con «Cambiar». Las filas de Precios ya se tocan hoy, así que no se añade una invitación (regla 8 y crítica
+  INFORME-CRIT-371).
+- **Toca Normal** ([captura](ronda1-bnormal.png)): «Te cuesta $300 y Normal lo multiplica por 2.6: lo das en $780 y te
+  quedan $480. Desliza para cambiarlo». Así se ve de dónde sale $780.
+- **Toca Mayoreo** ([captura](ronda1-b2.png)): «Normal lo das en $780; Mayoreo le baja 31 %: lo das en $538 y te
+  quedan $238. Desliza para cambiarlo».
+- **Suelta la regla** ([captura](ronda1-b3.png)): en un descuento dice «Queda en $585 y te quedan $285»; en Normal,
+  «Queda en $840 y te quedan $540; Mayoreo y Promoción se ajustan solos». Lleva «Entendido» y no guarda nada por ella.
+- **Calcular porcentaje**, la primera vez que se abre: una línea igual dentro de su resultado, con el dato vivo («Lo das
+  en $X: es Normal con N % menos y te quedan $G»). Usa la misma marca que Precios y no es un tutorial aparte.
+- **Elegir el ramo** ([captura](ronda1-bramo.png)): «Cambiar» abre en su lugar hasta 5 de sus ramos con costo, los
+  cotizados más recientemente, en filas con check. «Listo» la cierra. No hay hoja ni «Ver todos».
+- **Sin cuenta** ([captura](ronda1-bsin.png)): Precios no se edita y el tutorial **no aparece solo ni se marca como
+  visto**. Abierto desde Ayuda, explica la fila tocada sin regla y con «Entendido». Aparece solo la primera vez que
+  Precios sea editable y no quede pendiente el aviso de Cotizar.
 
-**Accesibilidad:** el aviso es `role="status"` con `aria-live="polite"` (en la app, `accessibilityLiveRegion` y
-`AccessibilityInfo.announceForAccessibility`). Cada paso lleva el foco al aviso, sin dibujar un marco. Con Animaciones
-Reducidas, el aviso cambia de texto sin moverse y la foto se encoge sin transición. Si no toca nada, no hay tutorial;
-«Entendido» lo marca como visto y se vuelve a ver desde Ayuda.
+1. ¿Huecos o acciones lejos de lo que mueven? No: fila, explicación y regla forman un solo bloque. Al 200 %
+   ([sin desplazar](ronda1-b2-200.png) · [con `reveal`](ronda1-b2-200-reveal.png)), `reveal`, que ya existe en
+   `SettingsScreen.tsx`, sube el bloque elegido y fila, texto y regla caben juntos. Con Animaciones Reducidas, el
+   desplazamiento es instantáneo (`animated: false`).
+2. ¿Patrón fuera de su alcance? No. La fila en crema dorado es su patrón en su pantalla; ahora también lleva la regla y
+   su línea. Se quitó la foto del ramo, que estaba fuera de alcance según la tabla 3; la leyenda ya nombra el ramo.
+   `[Local]` La lista de ramos abierta en su lugar empuja la tabla hacia abajo, contra la regla 10. Se acepta porque
+   ella misma la abre, se cierra con un toque y la hoja corta no es para navegar (tabla 3).
+3. ¿Un símbolo con dos significados? No. La explicación no lleva filo, ni gris ni dorado: vive dentro de la fila
+   elegida, así que no suma una forma nueva. El dorado sigue siendo solo el de lo elegido. No hay negritas (regla 3).
+4. ¿Misma familia? Sí: es la pantalla de referencia, con una línea más en la fila elegida.
+
+**Accesibilidad:** la regla es `adjustable` (`increment` y `decrement`). La explicación es una región viva `polite`
+que se anuncia al tocar la fila y **al soltar** la regla, no mientras desliza. El foco no se mueve nunca, para no
+robarlo a la regla en TalkBack ni en VoiceOver.
 
 ### C · «?» junto al título que abre una hoja con el desglose
 
@@ -101,15 +110,32 @@ deja una línea fija. C esconde la ayuda tras un símbolo y usa la hoja fuera de
 
 - Si la florista no tiene ramos con costo, se usa el «Ramo de demostración» de hoy y desaparece «Cambiar».
 - El aviso no debe tapar a «Revisar un cambio de precios pendiente»: si hay conflictos o fallas, el tutorial espera.
-- Sin cuenta, Precios no se edita: el paso 1 lleva «Entendido» y el paso 2 no aparece.
+- Sin cuenta, el tutorial no aparece solo ni se marca como visto (ver B).
 
 ## 5. Respuestas a las Question de la crítica
 
 - **8 · ¿Calcular porcentaje lleva su propio paso?** No. Calcular porcentaje usa la misma regla graduada y la misma
   cuenta («al N % de Normal»). El paso 1 de Precios ya la enseña, así que otro tutorial la explicaría dos veces. Si en
   el S21 se ve que la florista no la entiende, se agrega ahí un aviso de un paso con la misma marca.
-- **9 · ¿Qué ve con más de 5 ramos?** La hoja muestra los 5 ramos con costo cotizados más recientemente y «Ver todos tus
-  ramos», que abre la lista completa con su buscador. El ramo elegido no cambia nada guardado.
-- **10 · ¿`reveal` existe de verdad?** Sí: `SettingsScreen.tsx` ya lleva `reveal`, `revealRow` y `scrollToReveal` para
-  traer una fila a la vista. Ya no hace falta para el aviso, porque ahora va arriba y recibe el foco. Se comprueba al
-  200 % en el S21 y en las capturas reales del change.
+- **9 · ¿Qué ve con más de 5 ramos?** Los 5 ramos con costo cotizados más recientemente, en su lugar (ronda 3: ni hoja
+  ni «Ver todos»). El ramo elegido no cambia nada de lo guardado.
+- **10 · ¿`reveal` existe de verdad?** Sí: `SettingsScreen.tsx` ya tiene `reveal`, `revealRow` y `scrollToReveal`. En
+  la ronda 3 sube el bloque de la fila elegida, con su texto y su regla, y el foco no se mueve
+  ([captura](ronda1-b2-200-reveal.png)). Se comprueba al 200 % en el S21.
+
+## 6. Ronda 3: crítica de Gemini (`INFORME-GEMINI-371.md`, «B con cambios»)
+
+Las dos críticas se contradicen en tres puntos, y aquí se decide cada uno:
+- **Aviso al entrar:** Gemini lo pide y INFORME-CRIT-371 lo quitó. **No hay aviso:** las filas ya se tocan y una
+  invitación sería una línea de ayuda (regla 8). Con eso se resuelve el Blocker 1, porque ronda1.md ya no promete
+  ese aviso.
+- **Filo del aviso:** INFORME-CRIT-371 pidió `line` y Gemini pide dorado. **Sin filo:** el texto vive dentro de la fila
+  elegida.
+- **Elegir el ramo:** INFORME-CRIT-371 pidió una hoja y Gemini la lista en su lugar. **Lista en su lugar**, con su
+  `[Local]` contra la regla 10, porque la hoja no es para navegar.
+
+Atendidos: los Blocker 2 (texto pegado a la regla y `reveal` al 200 %) y 3 (sin `.focus()`, región viva al soltar,
+regla `adjustable`). Los Major 1 (Club Florece sin tutorial, con su dato), 2 (Normal y Calcular porcentaje dicen de
+dónde sale $780), 3 (palabras de florista: «lo das en», «te quedan», «desliza»), 4 (sin hoja y sin foto) y 5 (sin
+cuenta no se marca como visto). Los Minor de negritas y de Animaciones Reducidas.
+Question de la barra al 200 %: el prototipo no escala las pestañas; el encuadre se comprueba en Expo con la barra real.

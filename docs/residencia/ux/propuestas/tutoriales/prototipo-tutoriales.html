@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tutoriales por pantalla · ronda 1 (#352, P-39)</title>
-<!-- Prototipo de diseño, sin código de producto. Datos ficticios. Variantes: ?v=a | b1 | b2 | b3 | bsin | bramo | c ; &z=2 simula texto al 200 %. -->
+<!-- Prototipo de diseño, sin código de producto. Datos ficticios. Variantes: ?v=a | b1 | bnormal | b2 | b3 | bsin | bramo | c ; &z=2 simula texto al 200 %; &y=N simula el desplazamiento de «reveal». -->
 <style>
   :root { --cream:#F5F1EA; --ink:#2E4A63; --blue:#4A6D8C; --text:#4A4A4A; --muted:#5E6873; --line:#D9DAD7;
     --gold:#C9A227; --goldText:#755B00; --sel:#F1E5C3; --paper:#FFFDF9; --z:1; }
@@ -72,6 +72,10 @@
   .sheet .o:last-child { border:none; }
   .sheet .o.on { color:var(--ink); font-weight:600; }
   .sheet .all { color:var(--blue); font-weight:700; min-height:48px; display:flex; align-items:center; font-size:calc(15.5px*var(--z)); }
+  .chosen { background:var(--sel); border-radius:6px; margin:0 -10px; padding:0 10px 8px; }
+  .chosen .row { margin:0; padding:8px 0; }
+  .explain { font-size:calc(15px*var(--z)); line-height:1.47; color:var(--text); }
+  .explain .acts a { color:var(--blue); font-weight:700; font-size:calc(15.5px*var(--z)); min-height:48px; display:inline-flex; align-items:center; text-decoration:none; }
 </style>
 </head>
 <body>
@@ -80,48 +84,56 @@
 const qs = new URLSearchParams(location.search);
 const v = qs.get('v') || 'b1';
 if (qs.get('z')) document.documentElement.style.setProperty('--z', qs.get('z'));
-// Datos ficticios: ramo «Aurora» que cuesta $300; Normal × 2.60 = $780; Mayoreo al 69 % de Normal; Promoción al 80 %.
-const COST = 300, NORMAL = 780;
-const rows = (sel, may) => `
-  <div class="table">
-    <div class="row"><div><div class="n">Normal</div><div class="m">costo × 2.60</div></div>
-      <div class="p"><div class="v">$${NORMAL}</div><div class="m">ganas $${NORMAL-COST}</div></div></div>
-    <div class="row ${sel==='m'?'sel':''}"><div><div class="n">Mayoreo</div><div class="m">al ${may} %  −${100-may} %</div></div>
-      <div class="p"><div class="v">$${Math.round(NORMAL*may/100)}</div><div class="m">ganas $${Math.round(NORMAL*may/100)-COST}</div></div></div>
-    <div class="row"><div><div class="n">Promoción</div><div class="m">al 80 %  −20 %</div></div>
-      <div class="p"><div class="v">$${Math.round(NORMAL*0.8)}</div><div class="m">ganas $${Math.round(NORMAL*0.8)-COST}</div></div></div>
-  </div>`;
-const ruler = (pos, val) => `<div class="ruler"><div class="lab"><span>Mayoreo · al</span><span class="serif" style="color:var(--ink)">${val} %</span></div>
+// Datos ficticios: ramo «Aurora» que cuesta $300; Normal × 2.6 = $780; Mayoreo 31 % menos; Promoción 20 % menos.
+const COST = 300;
+const money = (n) => '$' + Math.round(n);
+// P-39, ronda 3 (Gemini): la explicación vive dentro de la fila elegida, entre la fila y la regla graduada.
+// Sin filo, sin negritas, sin foto. Región viva «polite» que se anuncia al soltar; nunca se mueve el foco.
+const rowHtml = (name, sub, price) => `<div class="row"><div><div class="n">${name}</div><div class="m">${sub}</div></div>
+  <div class="p"><div class="v">${money(price)}</div><div class="m">ganas ${money(price-COST)}</div></div></div>`;
+const ruler = (label, pos, val) => `<div class="ruler" role="slider" aria-label="${label}" aria-valuetext="${val}"><div class="lab"><span>${label}</span><span class="serif" style="color:var(--ink)">${val}</span></div>
   <div class="bar"><div class="k" style="left:${pos}%"></div></div></div>`;
+const explain = (text, ok) => `<div class="explain" aria-live="polite">${text}${ok?'<div class="acts"><a>Entendido</a></div>':''}</div>`;
+function table(o) {
+  const normal = o.normal || 780, may = o.may || 69;
+  const r = [
+    ['n', 'Normal', `tu costo × ${(normal/COST).toFixed(1)}`, normal],
+    ['m', 'Mayoreo', `al ${may} %  −${100-may} %`, normal*may/100],
+    ['p', 'Promoción', 'al 80 %  −20 %', normal*0.8],
+  ];
+  return '<div class="table">' + r.map(([id, n, sub, price]) => id === o.sel
+    ? `<div class="chosen">${rowHtml(n, sub, price)}${o.text ? explain(o.text, o.ok) : ''}${o.ruler || ''}</div>`
+    : rowHtml(n, sub, price)).join('') + '</div>';
+}
 const tail = `<div class="plus">+&nbsp; Agregar precio</div><div class="chevrow">Calcular porcentaje <span>›</span></div>`;
-const head = (q, nophoto) => `<div class="back">‹ Ajustes</div><div class="titlerow"><h1>Precios y descuentos</h1>${q?'<a class="q" aria-label="Cómo se calcula el precio"><span>?</span></a>':''}</div>${nophoto?'':'<div class="photo" role="img" aria-label="Ramo ficticio Aurora"></div>'}`;
+const head = (q, photo) => `<div class="back">‹ Ajustes</div><div class="titlerow"><h1>Precios y descuentos</h1>${q?'<a class="q" aria-label="Cómo se calcula el precio"><span>?</span></a>':''}</div>${photo?'<div class="photo" role="img" aria-label="Ramo ficticio"></div>':''}`;
 const capDemo = `<div class="cap"><span>Ramo de demostración · te cuesta $300</span></div>`;
-const capMine = `<div class="cap"><span>Con tu ramo «Aurora» · te cuesta $300</span><a>Cambiar</a></div>`;
-// B (P-39, ronda 2): el aviso aparece tras el primer toque, bajo la leyenda; se anuncia y recibe el foco.
-const aviso = (html, ok) => `<div class="notice line" role="status" aria-live="polite" tabindex="-1">${html}${ok?'<div class="acts"><a>Entendido</a></div>':''}</div>`;
-// El aviso toma su alto de la foto: la tabla y la regla no se mueven (regla 10).
-const slot = (inner) => `<div class="stage"><div class="photo" role="img" aria-label="Ramo ficticio Aurora"></div>${capMine}${inner||''}</div>`;
+const capMine = (open) => `<div class="cap"><span>Con tu ramo «Aurora» · te cuesta $300</span><a>${open ? 'Listo' : 'Cambiar'}</a></div>`;
 const V = {
-  a: head(false) + capDemo + `
+  a: head(false, true) + capDemo + `
     <div class="how"><div class="h">¿Cómo se calcula? <span>⌃</span></div>
       <ol><li><i>1</i>Tu ramo te cuesta $300: flores e insumos.</li>
           <li><i>2</i>Normal es tu costo × 2.60: $780.</li>
-          <li><i>3</i>Mayoreo cobra el 69 % de Normal: $538.</li></ol></div>` + rows('', 69) + tail,
-  b1: head(false, true) + slot('') + rows('', 69) + tail,
-  b2: head(false, true) + slot(aviso('<b>$780 al 69 % = $538.</b> Ganas $238. Mueve el porcentaje y ves en cuánto lo vendes.', false)) + rows('m', 69) + ruler(52, '69'),
-  b3: head(false, true) + slot(aviso('Ahora lo vendes en <b>$585</b> y ganas <b>$285</b>.', true)) + rows('m', 75) + ruler(62, '75') +
+          <li><i>3</i>Mayoreo cobra el 69 % de Normal: $538.</li></ol></div>` + table({}) + tail,
+  b1: head(false) + capMine(false) + table({}) + tail,
+  bnormal: head(false) + capMine(false) + table({ sel: 'n',
+    text: 'Te cuesta $300 y Normal lo multiplica por 2.6: lo das en $780 y te quedan $480. Desliza para cambiarlo.',
+    ruler: ruler('Normal · tu costo ×', 52, '2.6') }) + tail,
+  b2: head(false) + capMine(false) + table({ sel: 'm',
+    text: 'Normal lo das en $780; Mayoreo le baja 31 %: lo das en $538 y te quedan $238. Desliza para cambiarlo.',
+    ruler: ruler('Mayoreo · al', 52, '69 %') }) + tail,
+  b3: head(false) + capMine(false) + table({ sel: 'm', may: 75,
+    text: 'Queda en $585 y te quedan $285.', ok: true, ruler: ruler('Mayoreo · al', 62, '75 %') }) +
       `<div class="btn">Guardar precios</div><div class="txt">Descartar cambios</div>`,
-  bsin: head(false, true) + slot(aviso('<b>$780 al 69 % = $538.</b> Ganas $238.', true)) + rows('m', 69) + tail,
-  bramo: head(false, true) + slot('') + rows('', 69) + tail + `<div class="scrim"></div>
-    <div class="sheet" role="dialog" aria-label="Elegir el ramo de ejemplo"><div class="grip"></div><h2>Ramo de ejemplo</h2>
-      <div style="margin-top:6px">
-      <div class="o on"><span>Aurora · $300</span><span>✓</span></div>
+  bsin: head(false) + capDemo + table({ sel: 'm',
+    text: 'Normal lo das en $780; Mayoreo le baja 31 %: lo das en $538 y te quedan $238.', ok: true }) + tail,
+  bramo: head(false) + capMine(true) + `<div class="pick">
+      <div class="o on"><span>Aurora · $300</span><span class="ck">✓</span></div>
       <div class="o"><span>Brisa · $220</span><span></span></div>
       <div class="o"><span>Caléndula · $410</span><span></span></div>
       <div class="o"><span>Dalia · $350</span><span></span></div>
-      <div class="o"><span>Estrella · $260</span><span></span></div></div>
-      <a class="all">Ver todos tus ramos</a></div>`,
-  c: head(true) + capDemo + rows('', 69) + tail + `<div class="scrim"></div>
+      <div class="o"><span>Estrella · $260</span><span></span></div></div>` + table({}),
+  c: head(true, true) + capDemo + table({}) + tail + `<div class="scrim"></div>
     <div class="sheet"><div class="grip"></div><h2>Cómo sale el precio</h2>
       <p class="cap" style="margin:4px 0 8px">Con el ramo de demostración</p>
       <div class="eq"><span>Te cuesta</span><span class="v">$300</span></div>
@@ -131,7 +143,7 @@ const V = {
 };
 document.getElementById('phone').innerHTML = `<div class="scroll">${V[v]}</div>` +
   `<div class="tabs"><span>Cotizar</span><span>Pedidos</span><span>Clientes</span><span>Catálogo</span><span class="on">Ajustes</span></div>`;
-document.querySelector('[role=status]')?.focus();
+if (qs.get('y')) document.querySelector('.scroll').scrollTop = Number(qs.get('y')); // simula «reveal»: la fila elegida sube a la vista
 </script>
 </body>
 </html>
