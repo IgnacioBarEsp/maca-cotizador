@@ -18,9 +18,10 @@ variante que mejor resuelve la tarea según:
 Si la variante de la casa es la mejor, se elige esa. Si la mejor rompe una de las diez reglas o un patrón, es una
 **excepción justificada** y compite igual: su fila de la galería dice alcance, motivo y evidencia, y si vale para toda la
 app la regla se reescribe (`[Global]`). Si una prueba de forma de `designContract.test.ts` fijaba la costumbre, se
-sustituye en el mismo change (paso 6). **Los mínimos no se rompen: se corrigen antes de elegir.** Margen, objetivo
-táctil, contraste y texto al 200 % son accesibilidad; una variante que falla uno se corrige y se captura otra vez antes
-de compararla. Nada más de este archivo, del arnés o de las capturas de ejemplo detiene el trabajo: todo se puede
+sustituye en el mismo change (paso 6). Dos cosas no compiten: **los mínimos y las cuatro preguntas se corrigen siempre
+antes de elegir.** Margen, objetivo táctil, contraste y texto al 200 % son accesibilidad; una variante que falla uno se
+corrige y se captura otra vez antes de compararla. **Ninguna excepción quita la reversión de un borrado o de un pago ni
+la confirmación de lo irreversible** (regla 9). Nada más de este archivo, del arnés o de las capturas de ejemplo detiene el trabajo: todo se puede
 auditar y mejorar.
 
 ## 1. Roles, tokens y mínimos
@@ -43,6 +44,7 @@ proponer un rol nuevo junto con su variante, con su valor en cada tema (§9) y s
 | Acento | `gold` `#C9A227` / `goldText` `#755B00` | Elegido, pagado o hecho (regla 5); `goldText` cuando es texto |
 | Foto | `photo` `#EFE5D8` | El marco de una foto mientras no está |
 | Carga | `skeleton` `#E3D6C4` | El bloque del skeleton sobre el marco (P-14) |
+| Interruptor apagado | `switchOff` `#6F7C89` | La pista de un interruptor apagado |
 | Peligro | `danger` `#9B2C2C` | Errores y cancelaciones |
 
 | Letra | Tamaño | Papel |
@@ -67,9 +69,11 @@ La escala es de partida: un papel nuevo se propone igual que un rol de color.
   4.52:1 y `blue` 4.34:1 (no pasa: ahí se usa `ink`). El dorado sobre la selección solo refuerza.
 - **Texto al 200 % efectivo** (escala del sistema o del navegador): nada se corta. La barra inferior y el riel también se
   prueban así: se permite reflujo, más altura o una navegación adaptada, siempre con los rótulos completos, el foco
-  visible y objetivos de 48.
+  visible y objetivos de 48. **Incumplimiento conocido:** la barra y el riel limitan hoy sus rótulos a 1.2×
+  (`ONE_LINE_MAX_SCALE` en `kit.tsx`); seguimiento en #392 y en la fila P-42 de la galería.
 - **Anchos (P-42).** Bajo 1024 px, columna a lo ancho con margen 20 y barra inferior. Desde 1024 px las pestañas pasan a
-  un riel a la izquierda, con margen exterior 16. El contenido es una columna de 720 px, el ancho de lectura: entre 1024
+  un riel a la izquierda, con margen exterior 16. El contenido es una columna de 720 px, el ancho de lectura por
+  defecto (no un mínimo: una pantalla de utilidad puede ser más estrecha, como los 460 de P-32): entre 1024
   y 1159 px el riel la desplaza a la derecha, y desde 1160 px se centra en la vista.
 
 Detalles de la casa (`product-experience`): fecha «8 de diciembre», con el año solo si no es el actual; hora «11:17 p. m.»;
@@ -129,15 +133,19 @@ alcance, un estado nuevo, un rol nuevo) sigue los pasos 0 a 6. Ante la duda, es 
    - ¿Algún patrón está fuera de su alcance, y si lo está, se justificó?
    - ¿Algún símbolo significa dos cosas?
    - ¿Se siente de la misma familia que Clientes y Precios y descuentos?
-   Lo que falle, y cualquier mínimo de §1, se corrige y se captura de nuevo antes de elegir.
+   Lo que falle en las cuatro preguntas, y cualquier mínimo de §1, se corrige siempre y se captura de nuevo antes de
+   elegir. Romper una regla o un patrón no es una falla si se justificó: compite como excepción.
 3. **Se elige y queda a la vista.** Por defecto elige el agente, por delegación: la recomendada, después de las cuatro
-   preguntas y de una **crítica independiente** (otra IA o un experto, en contexto limpio, sin la recomendación del
-   agente). Sus hallazgos quedan registrados con su clase (Blocker, Major, Minor, Question) y lo que se hizo con cada uno.
+   preguntas y, si el cambio es estructural, de una **crítica independiente** (otra IA o un experto, en contexto limpio, sin la recomendación del
+   agente); un ajuste lleva la revisión breve de arriba. Sus hallazgos quedan registrados con su clase (Blocker, Major, Minor, Question) y lo que se hizo con cada uno.
    Toda elección entra en la [galería](11-galeria.md) con su número fijo (P-NN), sus variantes, las críticas y el porqué;
    la fila nombra **exactamente** la variante elegida (letra y ronda, como «A′» o «B-R2») y enlaza su evidencia. El gate
-   lo comprueba en las delegadas. Ignacio la cambia cuando quiera («P-05: la C»); si ya eligió, manda su elección.
+   de archivo (`residency:state:check`) solo comprueba que la «Revisión visual» responda las cuatro preguntas, diga
+   quién eligió y, en las delegadas, cite un P-NN con fila en la galería; la ronda, la evidencia y la crítica las
+   verifica la revisión adversarial. Ignacio la cambia cuando quiera («P-05: la C»); si ya eligió, manda su elección.
 4. **Ronda 2, pulido.** Lo que pidió la crítica y lo que falló, con cambios que se notan, hasta resolver los Blocker y
-   Major. Si no cierra, se programa la mejor y la más simple queda de respaldo en la galería.
+   Major. **No se programa con un Blocker o un Major abierto:** si el pulido no los cierra, se vuelve a la ronda 1 o se
+   elige la variante más simple que no los tenga, y la otra queda de respaldo en la galería.
 5. **Cada corrección lleva etiqueta.** `[Local]` se anota en el archivo de esa pantalla. `[Global]` reemplaza a una de las diez reglas. Ante la duda, es local.
 6. **Se programa solo lo elegido.** La revisión adversarial lleva sus dos mitades; la de diseño usa las cuatro
    preguntas y los mínimos. La evidencia de un change `ui` lleva una fila «Revisión visual» con las cuatro preguntas
@@ -158,18 +166,20 @@ Todo lo que carga, se vacía o falla se diseña con su pantalla, no después.
 - **Carga.** Reserva el espacio final: nada salta cuando llega. Skeleton solo si anticipa la forma del contenido (P-14:
   marco quieto primero, pulso solo en esperas largas); si no, una línea de estado. Sin spinners repetidos.
 - **Error.** Dice qué pasó y qué hacer, junto a lo que falló, y conserva lo escrito.
-- **Avisos breves.** Baja prioridad: no tapan la acción, no llevan lo único que importa y el lector de pantalla los anuncia.
+- **Avisos breves.** Un aviso que pide actuar va junto al dato que lo provoca. Los demás son de baja prioridad: no tapan la acción, no llevan lo único que importa y el lector de pantalla los anuncia.
 - **Deshacer.** Junto al dato, de preferencia, o en un snackbar con tiempo suficiente y alcanzable con teclado.
 
 ## 6. Acceso
 
 Entrar, recuperar la cuenta y seguir sin cuenta son tres caminos con nombre propio; ninguno se esconde en otro. «Entrar»
 puede ir lleno como primario (P-32). Lo de este teléfono se lleva a la cuenta solo con una elección clara (P-43). Se
-comprueba con teclado, autocompletado de correo y contraseña, «Mostrar» y recuperación, con el texto al 200 %.
+comprueba con teclado, autocompletado de correo y contraseña, «Mostrar» y recuperación, con el texto al 200 %. Aquí se permite la ayuda necesaria (qué pasa con lo de este teléfono, cómo recuperar),
+aunque la regla 8 pida pocas palabras.
 
 ## 7. Íconos, fotos e ilustraciones
 
-- **Íconos.** Siempre con rótulo visible. Relleno o contorno solo si aclara la selección (relleno = elegido), no como adorno.
+- **Íconos.** Con rótulo visible, salvo el ⋮ (P-33), que lleva nombre accesible, y los decorativos, que se ocultan
+  al lector de pantalla. Relleno o contorno solo si aclara la selección (relleno = elegido), no como adorno.
 - **Fotos e ilustraciones.** Cada una tiene un propósito, un texto alternativo (o se marca decorativa), un respaldo si no
   carga y cuidado de privacidad: sin datos de clientas ni caras sin permiso. En zonas de trabajo, fotos reales del
   taller antes que imágenes generadas por IA.
@@ -184,7 +194,8 @@ visible.
 
 Se declaran dos temas: **Día** (los valores de §1) y **Oscuro**. Cada rol tiene un valor semántico por tema, y cada par
 se verifica sobre los fondos reales de ese tema. Oscuro aún no tiene valores en `theme.ts`: el change que lo programe
-define cada rol y adjunta la medición de sus pares (pregunta abierta de la auditoría v2).
+define cada rol y adjunta la medición de sus pares (pregunta abierta de la auditoría v2). Un
+cambio en Día no obliga a definir Oscuro.
 
 ## Pantallas de referencia
 

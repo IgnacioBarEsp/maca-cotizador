@@ -3,7 +3,7 @@
     "documentation",
     "harness-tooling"
   ],
-  "blueprintHash": "cbd67be481ed03d21676e11afb24c8396bf68f62385b335afe98bb754bd90dff",
+  "blueprintHash": "0b953b253dc535e954effd808a603abe349f955511bd3c99672db03115c68b12",
   "configurationHash": "3fc41ea72053531a4137c5612d9031089bcdb7751fc9bffb5f68d6ddb970075f",
   "files": {
     ".agents/skills/project-os/SKILL.md": {
@@ -35,11 +35,11 @@
       "sourceHash": "d19070e79f5629c9136df2bcb470b5b4bd4b634cd4739ba06466f25acf61a246"
     },
     ".claude/rules/project-os-ui-design.md": {
-      "hash": "ab398b17b53b45b5b8205f3647ccb940eea65b09c8ec3be2e247db910c03d370",
+      "hash": "8446c1d23fe62878c9eb2517ec216526957ce861d121c8ee05a45b050da1275a",
       "id": "path-rule-claude-code-ui-design",
       "owner": "constructor",
       "source": ".project-os/path-rules.json",
-      "sourceHash": "ab398b17b53b45b5b8205f3647ccb940eea65b09c8ec3be2e247db910c03d370"
+      "sourceHash": "8446c1d23fe62878c9eb2517ec216526957ce861d121c8ee05a45b050da1275a"
     },
     ".claude/rules/project-os-universal.md": {
       "hash": "823049d02bf2e821d2c8353bc1de3c9b2af3906a68ee8f24ed31cb7c8bf1e174",
@@ -105,11 +105,11 @@
       "sourceHash": "5d32e6697288d107b53b753a25522c9794fbd2147c78b6c07abeb595b6e11217"
     },
     ".cursor/rules/project-os-ui-design.mdc": {
-      "hash": "b87ca3b47701a541111e2369c708e7eadd5d01a76af197211f45955a01d009cf",
+      "hash": "32cd3b6cc46f45be42985d5d76d677be56adfae8f520db0e26183548249c855e",
       "id": "path-rule-cursor-ui-design",
       "owner": "constructor",
       "source": ".project-os/path-rules.json",
-      "sourceHash": "b87ca3b47701a541111e2369c708e7eadd5d01a76af197211f45955a01d009cf"
+      "sourceHash": "32cd3b6cc46f45be42985d5d76d677be56adfae8f520db0e26183548249c855e"
     },
     ".cursor/rules/project-os-universal.mdc": {
       "hash": "73305b7c2df87dd93e82dc8b9a63518420915438d07a8a4ca35eefc7d37987cc",
@@ -119,18 +119,18 @@
       "sourceHash": "73305b7c2df87dd93e82dc8b9a63518420915438d07a8a4ca35eefc7d37987cc"
     },
     ".cursor/rules/project-os.mdc": {
-      "hash": "608a73be3aa19d35fca0420056a5f2de1ad1bc2982ed9cff3dd274093130731e",
+      "hash": "9c7c2c82a9d097c73403c7f922900ff5fb5e6e42ee2e25870cea21f62529e861",
       "id": "cursor-rules",
       "owner": "constructor",
       "source": "core/harness/cursor/project-os.mdc",
-      "sourceHash": "608a73be3aa19d35fca0420056a5f2de1ad1bc2982ed9cff3dd274093130731e"
+      "sourceHash": "9c7c2c82a9d097c73403c7f922900ff5fb5e6e42ee2e25870cea21f62529e861"
     },
     ".github/copilot-instructions.md": {
-      "hash": "239b62eb07ed3a316a63be5b149816bf03f2530e573b01e85d0af3999b62ec8d",
+      "hash": "c95ad14490b9f49810922b78e9890b2ab824bf0a544c58d7aff6f14b14b2c6cc",
       "id": "copilot-instructions",
       "owner": "constructor",
       "source": "core/harness/copilot/copilot-instructions.md",
-      "sourceHash": "239b62eb07ed3a316a63be5b149816bf03f2530e573b01e85d0af3999b62ec8d"
+      "sourceHash": "c95ad14490b9f49810922b78e9890b2ab824bf0a544c58d7aff6f14b14b2c6cc"
     },
     ".github/instructions/project-os-documentation.instructions.md": {
       "hash": "fc3f0f81e3d23d2e09495302027e8b5b44fbb7c1f8831e2ef49e952f64d45f81",
@@ -154,11 +154,11 @@
       "sourceHash": "d891ef1530c19bf46bf15717a9b1a01b45ac46fc35c918190fbe526d94945d46"
     },
     ".github/instructions/project-os-ui-design.instructions.md": {
-      "hash": "00c8be5c7e104393fa09c665f402e45719f9334d96f4c155d0f966b1a3594149",
+      "hash": "d39840256c54175ce7fac47610cfb4f0ebed66bd173c2f64441aea4ab228c5b7",
       "id": "path-rule-github-copilot-ui-design",
       "owner": "constructor",
       "source": ".project-os/path-rules.json",
-      "sourceHash": "00c8be5c7e104393fa09c665f402e45719f9334d96f4c155d0f966b1a3594149"
+      "sourceHash": "d39840256c54175ce7fac47610cfb4f0ebed66bd173c2f64441aea4ab228c5b7"
     },
     ".github/instructions/project-os-universal.instructions.md": {
       "hash": "6a6748291d86a4c0ffcb42afbf19e01eb735e5b39a24fe6cf5b45d6650bf2f36",
@@ -232,11 +232,11 @@
       "sourceHash": "d8e397af03b5b032f21d0aa967086f0c78b33c87b76f2e9898ae0a144df7de02"
     },
     ".opencode/project-os.md": {
-      "hash": "dc9a9b498e15536cd6422a0486c2bf8303a1f1f4732b6181b2e0d8ea3949e30a",
+      "hash": "cc547dcfffdc8aa05ca2efee362ee09b717e06429f976b80fb72bfc83518a30b",
       "id": "opencode-guide",
       "owner": "constructor",
       "source": "core/harness/opencode/project-os.md",
-      "sourceHash": "dc9a9b498e15536cd6422a0486c2bf8303a1f1f4732b6181b2e0d8ea3949e30a"
+      "sourceHash": "cc547dcfffdc8aa05ca2efee362ee09b717e06429f976b80fb72bfc83518a30b"
     },
     ".project-constructor/config.json": {
       "hash": "3fc41ea72053531a4137c5612d9031089bcdb7751fc9bffb5f68d6ddb970075f",
@@ -406,7 +406,7 @@
       "sourceHash": "295eab6ebc83fc3b308084a3268244c0cb1fc247abcb5b626d02df1b7e408a33"
     },
     ".project-os/instructions.md": {
-      "hash": "bbd4263846e702d2bd50e7051ad1c60f786fc8ea40d8bc2b95ec9f009e646587",
+      "hash": "05fcc0fab618a08819a67ec7d6becadffba22b3d2b5b6462b153d2cfdfa8c020",
       "id": "project-instructions",
       "owner": "project",
       "seeded": true,
@@ -446,7 +446,7 @@
       "sourceHash": "30f432e141c0653223aa9c18594615a238ab8b5ca13cc929be68382b5069a159"
     },
     ".project-os/path-rules.json": {
-      "hash": "51b8b1e7f78eeea509869dd52e19fab408e4513921fe741a87f44aa6fac80a68",
+      "hash": "55e7efeb4ece00e291e86897b3dc9d55e92df954776cf4813d659461eb65c4ad",
       "id": "path-rules",
       "owner": "project",
       "seeded": true,
@@ -494,18 +494,18 @@
       "sourceHash": "f8e5bd7f3cccb32f249372df646637b69bee60456d3bb42013c8e6e7407bfc84"
     },
     "AGENTS.md": {
-      "hash": "c47c910feaa8670f311ecefa4dea18a12b6a87a391fc80c0af74abd76c121187",
+      "hash": "356a47109e0eb48c2d1a64b4da6c288d2418a9abaf8c4ecdbf8ce82163c1aa6b",
       "id": "agents",
       "owner": "constructor",
       "source": "core/AGENTS.md",
-      "sourceHash": "c47c910feaa8670f311ecefa4dea18a12b6a87a391fc80c0af74abd76c121187"
+      "sourceHash": "356a47109e0eb48c2d1a64b4da6c288d2418a9abaf8c4ecdbf8ce82163c1aa6b"
     },
     "CLAUDE.md": {
-      "hash": "30b28c4f4bdf5a9621b1d990791d2eef710b80b07c0c8114e0065663960f9f78",
+      "hash": "ac82d7357e2ec4eb7df35c14ab7563e7978ff14fabb4ae1a67fd344cbaf4cfc6",
       "id": "claude",
       "owner": "constructor",
       "source": "core/CLAUDE.md",
-      "sourceHash": "30b28c4f4bdf5a9621b1d990791d2eef710b80b07c0c8114e0065663960f9f78"
+      "sourceHash": "ac82d7357e2ec4eb7df35c14ab7563e7978ff14fabb4ae1a67fd344cbaf4cfc6"
     },
     "docs/engineering/COMPATIBILITY_MATRIX.md": {
       "hash": "c421dd0baad55f3ce890155ad8e6e5cc85ffe37b16e7579119b5394cb4e26ba8",
@@ -634,11 +634,11 @@
       "sourceHash": "24808cc31c7f70992a5c69df4a1b7321497ea4c4606e7ba2daa4a896544626a5"
     },
     "OPENCODE.md": {
-      "hash": "c073db695aada143123fcaf569f068eba11fd1bc96d4daa753a39478a379deec",
+      "hash": "945e23e6e8ca6184e1d63a28e0b52693096fdd9d1ff18955a0978d10213ea921",
       "id": "opencode",
       "owner": "constructor",
       "source": "core/OPENCODE.md",
-      "sourceHash": "c073db695aada143123fcaf569f068eba11fd1bc96d4daa753a39478a379deec"
+      "sourceHash": "945e23e6e8ca6184e1d63a28e0b52693096fdd9d1ff18955a0978d10213ea921"
     },
     "openspec/config.yaml": {
       "hash": "dbe13cef6731f5af8d4349213485f5a59bf0fcb1a24e8981c96a01b0ddf226e9",
@@ -673,7 +673,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-12-14T20-56-07-489Z-6c244786",
+  "lastTransaction": "tx-2026-12-14T21-03-49-856Z-a33deb18",
   "packageHash": "0e2827bcb999f8b696af5e4fc0fe87440d0a316d0afbbdbbe8a059aea9fa3f09",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

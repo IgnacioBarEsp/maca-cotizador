@@ -76,8 +76,9 @@ Anything visible in the app (screen, prototype, button, label, color or motion),
 proportional process. An adjustment (a value, text or alignment with no change of flow, scope or risk) gets a brief
 review with before and after evidence. A structural change compares variants, and a variant is chosen before any code:
 by delegation after the four questions and an independent critique whose findings are recorded, or by Ignacio. It is
-polished until its findings are resolved. Minimums are corrected before choosing; a justified exception to a rule or
-pattern competes, with scope, reason and evidence. Every choice is recorded in the gallery
+polished until its findings are resolved and is not coded while a Blocker or Major is open. The four questions and the
+minimums are always corrected before choosing; a justified exception to a rule or pattern competes, with scope, reason
+and evidence, but never removes undo for deletions and payments or confirmation of what is irreversible. Every choice is recorded in the gallery
 `docs/residencia/ux/11-galeria.md`, naming the exact variant and its evidence, and Ignacio can swap it at any time.
 Choose the best variant, weighing industry research and outside critiques above house habit. An adversarial review of
 a visible change always has both halves, code and design.
