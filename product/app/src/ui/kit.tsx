@@ -2,7 +2,7 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet,
   Text, TextInput, View, useWindowDimensions, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -562,8 +562,18 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
   );
 }
 
-// React Native Web paints the thumb of a switched-on Switch teal unless activeThumbColor is given (web-only prop).
-const webThumb = Platform.OS === 'web' ? ({ activeThumbColor: color.paper } as object) : {};
+/**
+ * The state of a Toggle, drawn by the house instead of the platform Switch (fix/modo-sin-cuenta): on, a full track with
+ * a paper thumb to the right; off, an empty track outlined in switchOff with a solid thumb to the left. Fill and side
+ * tell the state, not the colour alone, and the outline keeps 3:1 against cream and paper.
+ */
+export function SwitchMark({ value, tone = color.blue }: { value: boolean; tone?: string }) {
+  return (
+    <View style={[styles.switchTrack, value ? { backgroundColor: tone, borderColor: tone, alignItems: 'flex-end' } : styles.switchTrackOff]}>
+      <View style={value ? styles.switchThumbOn : styles.switchThumbOff} />
+    </View>
+  );
+}
 
 // Native text follows the system scale. On the web, rem honors the browser's text-size preference.
 export function scalableSize(size: number): number {
@@ -588,7 +598,7 @@ export function Toggle({ label, value, onChange, hint, disabled, accessibilityLa
       </View>}
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: compact ? color.ink : color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
+        <SwitchMark value={value} tone={compact ? color.ink : color.blue} />
       </View>
     </Pressable>
   );
@@ -1276,6 +1286,10 @@ export const styles = StyleSheet.create({
   displayTitle: { ...type.display, fontSize: cappedSize(type.display.fontSize, TITLE_MAX_SCALE), lineHeight: cappedSize(type.display.lineHeight, TITLE_MAX_SCALE) },
   toggleTitle: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
   toggleDatum: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
+  switchTrack: { width: 46, height: 28, borderRadius: 14, borderWidth: 2, padding: 3, justifyContent: 'center' },
+  switchTrackOff: { borderColor: color.switchOff, alignItems: 'flex-start' },
+  switchThumbOn: { width: 18, height: 18, borderRadius: 9, backgroundColor: color.paper },
+  switchThumbOff: { width: 14, height: 14, borderRadius: 7, marginLeft: 2, backgroundColor: color.switchOff },
   toggleBare: { minWidth: 56, justifyContent: 'flex-end' },
   toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },

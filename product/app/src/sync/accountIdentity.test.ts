@@ -18,7 +18,7 @@ describe('crear cuenta y pedir acceso', () => {
     await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'secreto1')).rejects.toMatchObject({ code: 'EMAIL_EXISTS' });
     await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'secreto1')).rejects.toBeInstanceOf(SignUpError);
     vi.stubGlobal('fetch', answer(400, { error: { message: 'WEAK_PASSWORD : Password should be at least 6 characters' } }));
-    await expect(signUpWithPassword('clave', 'ana@ejemplo.test', '123')).rejects.toThrow('al menos 6');
+    await expect(signUpWithPassword('clave', 'ana@ejemplo.test', '123')).rejects.toThrow('al menos 8');
     vi.stubGlobal('fetch', answer(400, { error: { message: 'OPERATION_NOT_ALLOWED' } }));
     await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'secreto1')).rejects.toThrow('Todavía no se pueden crear cuentas');
   });
@@ -99,7 +99,7 @@ describe('cambiar la contraseña (#174)', () => {
 
   it('nueva débil, demasiados intentos y sesión vencida dicen su mensaje', async () => {
     vi.stubGlobal('fetch', steps([200, { idToken: 'p' }], [400, { error: { message: 'WEAK_PASSWORD : Password should be at least 6 characters' } }]));
-    await expect(changePassword('clave', 'a@e.test', 'actual1', '123')).rejects.toThrow('al menos 6');
+    await expect(changePassword('clave', 'a@e.test', 'actual1', '123')).rejects.toThrow('al menos 8');
     vi.stubGlobal('fetch', steps([400, { error: { message: 'TOO_MANY_ATTEMPTS_TRY_LATER' } }]));
     await expect(changePassword('clave', 'a@e.test', 'actual1', 'nueva22')).rejects.toThrow('Demasiados intentos');
     vi.stubGlobal('fetch', steps([200, { idToken: 'p' }], [400, { error: { message: 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' } }]));

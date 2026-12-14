@@ -1,14 +1,14 @@
 // Web implementation. Metro picks store.native.ts on Android and iPhone.
-// The web store is IndexedDB encrypted with AES-GCM under a key derived from the user's passphrase (D-020):
-// the passphrase opens the app, and the key lives only in memory while the tab is open.
+// The web store is IndexedDB encrypted with AES-GCM (D-020). With «Máxima seguridad» on, the data key is wrapped by the
+// user's passphrase and lives only in memory while the tab is open; off (the default), it stays in this browser.
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
-import { keyringExists, unlockWithPassphrase } from '../storage/web-crypto';
+import { keyringExists, lockWithPassphrase, openWithDeviceKey, unlockToDeviceKey, unlockWithPassphrase, verifyWithPassphrase } from '../storage/web-crypto';
 
 const NAME = 'maca';
 
-export const storageLine = 'Tus datos están en este navegador, protegidos con tu clave secreta.';
-/** The web opens with a passphrase; the phone opens with PIN or biometrics (lock.native.ts). */
+export const storageLine = 'Tus datos están en este navegador, guardados y cifrados.';
+/** With «Máxima seguridad» the web opens with a passphrase; the phone opens with PIN or biometrics (lock.native.ts). */
 export const usesPassphrase = true;
 
 export interface PlatformStore {
@@ -21,20 +21,52 @@ export async function passphraseExists(): Promise<boolean> {
   return keyringExists(NAME);
 }
 
-/** Opens the encrypted store; the first call sets the passphrase. Throws "Frase de acceso incorrecta." */
+/**
+ * «Máxima seguridad» on the web is the passphrase itself: a browser that already had one keeps it on (migration), and a
+ * new one starts off. `freshDatabase` is not needed here.
+ */
+export async function readMaxSecurity(_freshDatabase: boolean): Promise<boolean> {
+  return keyringExists(NAME);
+}
+
+/** On: the passphrase wraps the data key. Off: the current passphrase gives the key back to this browser. */
+export async function writeMaxSecurity(on: boolean, passphrase = ''): Promise<void> {
+  if (on) await lockWithPassphrase(NAME, passphrase);
+  else await unlockToDeviceKey(NAME, passphrase);
+}
+
+/**
+ * Opens the encrypted store. With «Máxima seguridad» on it needs the passphrase ("Esa clave no es la correcta.");
+ * off, it opens with the key kept in this browser. A passphrase given without a keyring (after «Olvidé mi clave»)
+ * turns the option on.
+ */
 export async function openPlatformStore(passphrase?: string): Promise<PlatformStore> {
-  if (!passphrase) throw new Error('Escribe tu clave secreta.');
-  const fresh = !(await passphraseExists());
-  const codec = await unlockWithPassphrase(NAME, passphrase);
+  const locked = await keyringExists(NAME);
+  if (locked && !passphrase) throw new Error('Escribe tu clave secreta.');
+  let fresh = false;
+  let codec;
+  if (locked) codec = await unlockWithPassphrase(NAME, passphrase!);
+  else {
+    const device = await openWithDeviceKey(NAME);
+    fresh = device.fresh;
+    codec = device.codec;
+    if (passphrase) {
+      await lockWithPassphrase(NAME, passphrase);
+      codec = await unlockWithPassphrase(NAME, passphrase);
+    }
+  }
   const store = await IndexedDbRecordStore.open(NAME, indexedDB, codec);
-  // A new passphrase never reads data sealed with an old key: start from an empty store and link again.
+  // A new key never reads data sealed with an old one: start from an empty store and link again.
   if (fresh) await store.wipe();
   return { store, notice: null, freshDatabase: fresh };
 }
 
-/** Checks the passphrase again for the inactivity lock, without reopening the store. */
-export async function verifyPassphrase(passphrase: string): Promise<void> {
-  await unlockWithPassphrase(NAME, passphrase);
+/**
+ * Checks the passphrase again for the inactivity lock, without reopening the store. False when there is no passphrase
+ * any more (turned off elsewhere): it never creates one.
+ */
+export async function verifyPassphrase(passphrase: string): Promise<boolean> {
+  return verifyWithPassphrase(NAME, passphrase);
 }
 
 /**

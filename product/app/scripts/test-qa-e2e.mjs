@@ -137,34 +137,35 @@ test('QA en el navegador a 360 × 800, sin cuenta (#231)', { skip, timeout: 180_
     const failedAssets = [];
     context.on('response', (response) => { if (new URL(response.url()).origin === origin && response.status() >= 400) failedAssets.push(response.status() + ' ' + new URL(response.url()).pathname); });
 
-    await t.test('abre en la bienvenida para crear la clave', async () => {
+    // P-30: «Máxima seguridad» is off by default, so a new browser opens straight into the app.
+    await t.test('abre directo, sin clave', async () => {
       await page.goto(origin + '/');
-      await page.getByRole('heading', { name: 'Bienvenida a MACA' }).waitFor({ timeout: 30_000 });
+      await page.getByRole('heading', { name: /Qué cotizamos hoy/ }).first().waitFor({ timeout: 30_000 });
+      assert.equal(await page.getByLabel('Tu clave secreta').count(), 0);
       // react-native-web draws the logo twice: the accessible div (role="img") and an inner <img> with the same alt.
       // Only the div carries the explicit role and label, so this points at one element.
-      const logo = page.locator('[role="img"][aria-label="MACA D\'tallitos florales"]');
-      await logo.waitFor();
+      const logo = page.locator('[role="img"][aria-label="MACA D\'tallitos florales"]').filter({ visible: true });
+      await logo.first().waitFor();
       assert.equal(await logo.count(), 1, 'el logotipo debe aparecer una vez para los lectores de pantalla');
-      assert.equal(await page.getByLabel('Tu clave secreta').count(), 1);
-      assert.equal(await page.getByLabel('Escríbela otra vez').count(), 1);
-      const create = page.getByRole('button', { name: 'Crear clave y entrar' });
-      assert.equal(await create.isDisabled(), true, 'el botón debe esperar una clave válida');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'hay desplazamiento horizontal a 360 px');
-      await shot(page, 'bienvenida');
+      await shot(page, 'abre-directo');
     });
 
-    await t.test('avisa de una clave corta sin enviar nada', async () => {
-      const secret = page.getByLabel('Tu clave secreta');
+    await t.test('«Máxima seguridad» avisa de una clave corta sin enviar nada', async () => {
+      await page.getByRole('tab', { name: 'Ajustes' }).first().click();
+      await page.getByRole('button', { name: /^Preferencias/ }).first().click();
+      await page.getByRole('switch', { name: 'Máxima seguridad' }).first().click();
+      const secret = page.getByLabel('Tu clave nueva');
       await secret.fill('abc');
       await page.getByText(/Tu clave debe tener al menos \d+ letras o números\./).first().waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Crear clave y entrar' }).isDisabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Activar' }).isDisabled(), true);
       await shot(page, 'clave-corta');
-      await secret.fill('');
+      await page.getByRole('button', { name: 'Cancelar' }).first().click();
     });
 
     await t.test('usa las fuentes de la marca', async () => {
       assert.deepEqual(await missingFonts(page), [], 'fuentes que no cargaron');
-      const heading = await page.getByRole('heading', { name: 'Bienvenida a MACA' }).evaluate((node) => getComputedStyle(node).fontFamily);
+      const heading = await page.getByRole('heading', { name: 'Preferencias' }).first().evaluate((node) => getComputedStyle(node).fontFamily);
       assert.match(heading, /LibreCaslonText_400Regular/);
     });
 
@@ -191,7 +192,7 @@ test('QA en el navegador a 360 × 800, sin cuenta (#231)', { skip, timeout: 180_
       await context.setOffline(true);
       try {
         await page.reload();
-        await page.getByRole('heading', { name: 'Bienvenida a MACA' }).waitFor({ timeout: 30_000 });
+        await page.getByRole('heading', { name: /Qué cotizamos hoy/ }).first().waitFor({ timeout: 30_000 });
         assert.deepEqual(await missingFonts(page), [], 'fuentes que no cargaron sin conexión');
         await shot(page, 'sin-conexion');
         assert.deepEqual(errors.filter((error) => error.startsWith('pageerror')), []);

@@ -216,14 +216,14 @@ export const FLOWS: FlowRegistry = {
       id: 'F-11', name: 'Catálogo: Excel, insumos y ramos', tab: 'catalogo',
       trigger: 'La pestaña Catálogo, «+» y «Cargar desde Excel»',
       steps: [
-        { screen: 'CatalogScreen', action: '«Cargar desde Excel» abre el selector del sistema; Ramos o Insumos y «+»', result: 'El archivo elegido, o la ficha', place: 'pantalla' },
+        { screen: 'CatalogScreen', action: '«Cargar desde Excel» abre el selector del sistema; Ramos o Insumos y «+»', result: 'El archivo elegido, o la ficha; sin cuenta y sin ramos, «Entrar con mi cuenta» lleva a Ajustes › Cuenta (P-31)', place: 'pantalla' },
         { screen: 'ImportScreen', action: 'Leer el plan ya hecho y «Cargar 11 flores e insumos»', result: 'Insumos con lo nuevo primero, «Nuevo», «Deshacer» y «Agregar» en lo que quedó fuera', place: 'pantalla' },
         { screen: 'InsumoScreen', action: '«Agregar» abre la ficha con el nombre puesto; el precio y «Guardar insumo»', result: 'El insumo guardado', place: 'dato' },
         { screen: 'RamoScreen', action: 'Foto, receta, tamaños y «Guardar ramo»', result: 'El ramo guardado', place: 'dato' },
       ],
       taps: { usual: 3, long: 9, source: 'recorrido' },
       remember: 'El plan de la carga; lo nuevo y «Deshacer» hasta salir de Catálogo o la siguiente carga; los cambios del ramo hasta «Guardar ramo»',
-      exit: 'Antes de cargar, ‹ Catálogo o tocar otra pestaña con un plan a medias pide «Descartar la carga» o «Seguir con la carga»; después, «Deshacer» quita lo que entró; ‹ Atrás con cambios en una ficha pide «Descartar cambios» o «Seguir editando»; tocar otra pestaña con una ficha a medias pregunta lo mismo (#264)',
+      exit: 'Antes de cargar, ‹ Catálogo o tocar otra pestaña con un plan a medias pide «Descartar la carga» o «Seguir con la carga»; después, «Deshacer» quita lo que entró; ‹ Atrás con cambios en una ficha pide «Descartar cambios» o «Seguir editando»; tocar otra pestaña con una ficha a medias pregunta lo mismo (#264); un ramo nuevo sin nada escrito sale con un solo «‹ Catálogo», sin preguntar (P-31)',
       endState: 'Lo cargado en Insumos, marcado «Nuevo», o el ramo o el insumo en el catálogo',
     },
     {
@@ -254,14 +254,13 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este navegador',
+      trigger: 'Abrir la app por primera vez en este navegador: abre directo, sin clave (P-30)',
       steps: [
-        { screen: 'Welcome', action: 'Crear la clave y entrar', result: 'Cotizar, vacío', place: 'pantalla' },
         { screen: 'HomeScreen', action: '«Agregar mis ramos»', result: 'El Catálogo', place: 'pantalla' },
       ],
-      taps: { usual: 3, long: null, source: 'recorrido' },
-      remember: 'La clave, que no se puede recuperar',
-      exit: 'Ninguna: sin clave no se entra',
+      taps: { usual: 1, long: null, source: 'recorrido' },
+      remember: 'Nada: la clave solo existe si se activa «Máxima seguridad» en Preferencias',
+      exit: 'Ninguna hace falta: se entra directo',
       endState: 'Dentro de la app',
     },
     {
@@ -300,6 +299,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'QuoteRulesScreen', action: 'Leer las reglas', result: 'Ajustes', place: 'pantalla' },
         { screen: 'PreferencesScreen', action: 'Modo, animaciones y sonidos', result: 'Ajustes', place: 'dato' },
+        { screen: 'PreferencesScreen', action: '«Máxima seguridad»: activarla pide una clave nueva dos veces; quitarla pide la actual, en la hoja corta (P-30). En el teléfono confirma con huella o PIN', result: 'La clave y el bloqueo de 5 minutos, o abrir directo; los datos no cambian', place: 'hoja' },
         { screen: 'HelpScreen', action: '«Revisar que todo guarde bien»', result: 'El resultado de la revisión', place: 'pantalla' },
       ],
       taps: { usual: 1, long: 5, source: 'recorrido' },
@@ -388,6 +388,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Descartar cambios', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir sin guardar; «Seguir editando» la deja' },
     { label: 'Descartar la carga', file: 'src/ui/ImportScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir de la carga a medias, con ‹ Catálogo o con otra pestaña (#264); «Seguir con la carga» la deja' },
     { label: 'Quitar … de …', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'inverso', how: 'El + de al lado lo regresa' },
+    { label: 'Quitar la clave', file: 'src/ui/MaxSecuritySheet.tsx', kind: 'borra', guard: 'inverso', how: 'No borra datos: pide la clave actual y el interruptor «Máxima seguridad» la vuelve a activar con una clave nueva (P-30)' },
     { label: 'Quitar la foto', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Cambia la ficha abierta; no se guarda hasta «Guardar»' },
     { label: 'Quitar', file: 'src/ui/ReferencePhotos.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la foto de referencia de la cotización; «Foto quitada · Deshacer» la devuelve a su lugar, con su nota, hasta salir de la pantalla (P-26 A2)', issue: 92 },
     { label: 'Quitar foto …', file: 'src/ui/ReferencePhotos.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar»; el mismo «Deshacer» (P-26 A2)', issue: 92 },

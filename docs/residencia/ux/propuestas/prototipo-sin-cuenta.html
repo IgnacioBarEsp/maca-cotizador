@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo · Catálogo sin cuenta (P-31)</title>
+<!-- Ronda 1 de P-31: cómo explicar el modo sin cuenta. ?v=a, ?v=b o ?v=c. Solo tokens de product/app/src/ui/theme.ts. -->
+<style>
+  :root { --cream:#F5F1EA; --ink:#2E4A63; --blue:#4A6D8C; --text:#4A4A4A; --muted:#5E6873; --line:#D9DAD7; --paper:#FFFDF9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--cream); color:var(--text); font:15px/22px system-ui, sans-serif; }
+  .screen { width:100%; max-width:420px; min-height:100vh; margin:0 auto; padding:16px 20px 96px; display:flex; flex-direction:column; }
+  .brand { display:flex; justify-content:space-between; align-items:baseline; color:var(--muted); font-size:13px; }
+  .brand b { font:600 15px/22px Georgia, serif; color:var(--ink); letter-spacing:.08em; }
+  h1 { font:400 28px/33px Georgia, serif; color:var(--ink); margin:12px 0 4px; }
+  .seg { display:flex; gap:20px; margin:8px 0 12px; }
+  .seg span { font-weight:600; padding:12px 0; color:var(--muted); }
+  .seg span.on { color:var(--ink); border-bottom:2px solid var(--ink); }
+  .search { border-bottom:1px solid var(--line); color:var(--muted); padding:12px 0; }
+  .note { margin:12px 0 0; justify-content:space-between; gap:12px; align-items:center; }
+  .note a { color:var(--blue); font-weight:700; min-height:48px; display:flex; align-items:center; text-decoration:none; }
+  .empty { flex:1; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; padding:24px 0; }
+  .rose { width:120px; height:100px; background:radial-gradient(circle at 50% 40%, #E7B9B4 0 22%, #C98F8B 23% 34%, transparent 35%); }
+  .empty h2 { font:400 18px/24px Georgia, serif; color:var(--ink); margin:0; }
+  .outline { min-height:48px; padding:0 20px; border:1.5px solid var(--ink); border-radius:24px; color:var(--ink); font-weight:700; display:flex; align-items:center; }
+  .text { min-height:48px; color:var(--blue); font-weight:700; display:flex; align-items:center; }
+  .tabs { position:fixed; left:0; right:0; bottom:0; height:64px; background:var(--paper); border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; color:var(--muted); font-size:13px; }
+  .tabs .on { color:var(--ink); font-weight:600; }
+  [data-v] { display:none !important; }
+  body[data-show="a"] [data-v~="a"], body[data-show="b"] [data-v~="b"], body[data-show="c"] [data-v~="c"] { display:flex !important; }
+</style>
+</head>
+<body data-show="b">
+<div class="screen">
+  <div class="brand"><b>MACA</b><span data-v="a b">Guardado</span><span data-v="c">Sin cuenta · solo en este teléfono</span></div>
+  <h1>Catálogo</h1>
+  <p class="note" data-v="a"><span>Entra con tu cuenta para ver el catálogo del taller.</span><a href="#">Entrar</a></p>
+  <div class="seg" style="display:flex"><span class="on">Ramos</span><span>Flores e insumos</span></div>
+  <div class="search">Buscar un ramo</div>
+  <div class="empty" data-v="a c"><div class="rose"></div><h2>Aún no hay ramos</h2><span class="text">+ Nuevo ramo</span></div>
+  <div class="empty" data-v="b"><div class="rose"></div><h2>Tu catálogo del taller está en tu cuenta</h2>
+    <span class="outline">Entrar con mi cuenta</span><span class="text">Empezar uno aquí</span></div>
+</div>
+<nav class="tabs"><span>Cotizar</span><span>Pedidos</span><span>Clientes</span><span class="on">Catálogo</span><span>Ajustes</span></nav>
+<script>
+  const v = new URLSearchParams(location.search).get('v');
+  if (v === 'a' || v === 'b' || v === 'c') document.body.dataset.show = v;
+</script>
+</body>
+</html>

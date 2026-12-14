@@ -269,7 +269,9 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     name, description, photoKey, active, sizes,
     lines: lines.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note]),
   });
-  const dirty = model === null || snapshot !== initial;
+  // A new bouquet counts as changed only once something was written or chosen: blank, it leaves without asking.
+  const [blank] = useState(snapshot);
+  const dirty = model === null ? snapshot !== blank : snapshot !== initial;
 
   // Keep a clean bouquet synchronized if background sync updates it before the florist starts editing.
   useEffect(() => {
@@ -318,7 +320,10 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
       focus('delete');
       return;
     }
-    if (panel !== null) {
+    // The name field of a new bouquet stays in view while it is empty, so closing it would change nothing visible:
+    // «‹ Catálogo» goes on and leaves (or asks, if something was written).
+    if (panel === 'name' && name.trim() === '') setPanel(null);
+    else if (panel !== null) {
       const returnTarget = panel === 'add' ? 'add'
         : panel === 'photo' ? 'photoButton'
           : panel === 'name' ? 'nameButton'

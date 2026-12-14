@@ -4,7 +4,8 @@
 //   administrator, work of other accounts kept here, «Borrar mi cuenta…» apart, and the privacy notice at the end.
 // · «Guardado y avisos»: how saving goes on this phone, «Guardar todo ahora» and the changes that need review.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Linking, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
+import { newPasswordProblem } from '../../../shared/src/domain/password-rule';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatShopDate } from '../catalog/format';
 import { paymentReviews } from '../order/payments';
@@ -73,6 +74,9 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const [switching, setSwitching] = useState(false);
   const [name, setName] = useState('');
   const [repeat, setRepeat] = useState('');
+  // NUBE-232B (#232, M1): the rule of a new password shows under its field when she sends, never as fixed help.
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const signUpPassword = useRef<TextInput>(null);
   const [confirmLeave, setConfirmLeave] = useState<'salir' | 'borrar' | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
@@ -100,7 +104,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
   const showSignIn = (needsLink || switching) && !prompt && (linked !== null || mode === 'entrar');
   const showSignUp = !linked && !prompt && mode === 'crear';
-  const signUpReady = name.trim() !== '' && email.trim() !== '' && password.length >= 6 && password === repeat;
+  const signUpReady = name.trim() !== '' && email.trim() !== '' && password !== '' && password === repeat;
   // Orquestador M2 (#292): «Iniciar sesión» and «Crear cuenta» are one task each (rule 1). While a form is open the
   // screen shows only it: no «Este teléfono», no «Personas», no «Borrar mi cuenta», and what it answers sits under its
   // button, so nothing above the switch appears or goes and the title stays where it is.
@@ -157,6 +161,13 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
     }
   };
   const register = async () => {
+    // Checked before anything is sent: 8 or more and not a common one (ASVS 6.2.1, 6.2.4). Only a new password.
+    const problem = newPasswordProblem(password);
+    setPasswordError(problem);
+    if (problem) {
+      signUpPassword.current?.focus();
+      return;
+    }
     const ok = await api.register(name, email, password);
     if (ok) {
       setPassword('');
@@ -223,7 +234,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
             // Orquestador ronda 3 (#292): no «Sin cuenta» heading; the switch already says it, and at 360 × 800 its
             // height kept «Crear cuenta y pedir acceso» under the bottom bar.
             <>
-              {!prompt && <Segmented options={ACCESS_MODES} names={ACCESS_NAMES} value={mode} onChange={(next) => { setMode(next); api.setMessage(''); }} />}
+              {!prompt && <Segmented options={ACCESS_MODES} names={ACCESS_NAMES} value={mode} onChange={(next) => { setMode(next); setPasswordError(null); api.setMessage(''); }} />}
             </>
           )}
           {/* Orquestador ronda 3: the form keeps the tallest height it has had, so going from «Crear cuenta» back to
@@ -251,7 +262,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
             <>
               <Field label="Tu nombre" value={name} onChangeText={setName} autoCapitalize="words" />
               <Field label="Correo" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-              <Field label="Contraseña" hint="Al menos 6 letras o números" value={password} onChangeText={setPassword} secureTextEntry />
+              <Field label="Contraseña" value={password} onChangeText={(value) => { setPassword(value); setPasswordError(null); }} secureTextEntry
+                autoComplete="new-password" error={passwordError ?? undefined} inputRef={signUpPassword} />
               <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
                 error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
               <Button variant="outline" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />

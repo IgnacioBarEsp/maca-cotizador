@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "acceptance-coverage-map",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "El mapa de #62 inventaría los escenarios de las specs activas y conserva el cruce de los 62 criterios de #36. El CI comprueba el inventario y sus referencias. Las lagunas de evidencia quedan explícitas en el mapa."
+}

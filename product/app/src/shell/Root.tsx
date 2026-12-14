@@ -136,6 +136,8 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
       <Field label="Tu clave secreta" value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" error={weakness} onSubmitEditing={creating ? undefined : submit} />
       {creating && <Field label="Escríbela otra vez" value={repeat} onChangeText={setRepeat} secureTextEntry autoCapitalize="none" error={mismatch} onSubmitEditing={submit} />}
       <Button label={api.busy ? 'Abriendo…' : creating ? 'Crear clave y entrar' : 'Abrir'} onPress={submit} disabled={!ready || api.busy} />
+      {/* P-30: «Máxima seguridad» is optional, so a new key is never forced on her. */}
+      {creating && <Button variant="quiet" label="Entrar sin clave" onPress={() => void api.enterWithoutKey()} disabled={api.busy} />}
       {!creating && !forgetting && <Button variant="quiet" label="Olvidé mi clave" onPress={() => setForgetting(true)} />}
       {/* #204, alternative A: the confirmation sits on the cream, ordered by its text and rows. */}
       {forgetting && (
@@ -158,6 +160,9 @@ function TabBack({ enabled, onBack }: { enabled: boolean; onBack: () => void }) 
 
 function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
+  // P-31 B: «Entrar con mi cuenta» in an empty Catálogo opens Ajustes › Cuenta once; the key reopens it each time.
+  const [accountKey, setAccountKey] = useState(0);
+  const [accountPending, setAccountPending] = useState(false);
   const [pickingBouquet, setPickingBouquet] = useState<{ clientId: string | null } | null>(null);
   const [history, setHistory] = useState(false);
   // «Por presupuesto» (#48): the amount stays while the editor is open, so ‹ Por presupuesto finds it and its list.
@@ -331,13 +336,13 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'clientes' && <ClientsScreen key={settingsScope} api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
           {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} onQuote={begin}
-            onGuardChange={onCatalogGuard} />}
+            onGuardChange={onCatalogGuard} onOpenAccount={() => { api.setMessage(''); setAccountKey((count) => count + 1); setAccountPending(true); setTab('ajustes'); }} />}
           {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, !pricesVisible && styles.hidden]}
             aria-hidden={Platform.OS !== 'web' && !pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
-              <AjustesScreen key={settingsScope} api={api} status={status} onOpenQuote={openQuote}
+              <AjustesScreen key={`${settingsScope}:${accountKey}`} api={api} initialOpen={accountPending ? 'cuenta' : null} status={status} onOpenQuote={openQuote}
                 preparedPromo={preparedPromo} onConsumePreparedPromo={() => setPreparedPromo(null)}
-                active={!hideTabs && pricesVisible} onOpenPage={(page) => setKeepPricesScope(page === 'precios' ? settingsScope : null)}
+                active={!hideTabs && pricesVisible} onOpenPage={(page) => { setAccountPending(false); setKeepPricesScope(page === 'precios' ? settingsScope : null); }}
                 onOpenOrders={() => { setOpenOrderId(null); setOrderNotice(null); setTab('pedidos'); }} />
             </BackScope>
           </View>}
