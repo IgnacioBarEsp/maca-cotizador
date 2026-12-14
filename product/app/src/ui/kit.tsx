@@ -1066,6 +1066,9 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
   const anchorOf = useRef(anchor);
   anchorOf.current = anchor;
   const [place, setPlace] = useState<PhotoAnchor | null>(null);
+  const measureAnchor = (done: (next: PhotoAnchor) => void) => anchorOf.current()?.measureInWindow((x, y, width, height) => {
+    if (width > 0 && height > 0) done({ x, y, width, height, measured: true });
+  });
   // #381: the real height once the window lays out; until then it is estimated from the text scale.
   const [laidOut, setLaidOut] = useState<number | null>(null);
   const grow = useSharedValue(0);
@@ -1085,9 +1088,7 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
     };
     // Without a measure the window still opens, centred, so the veil never stays empty over the screen.
     const fallback = setTimeout(() => settle({ x: (screen.width - 40) / 2, y: (screen.height - 40) / 2, width: 40, height: 40, measured: false }), PHOTO_MEASURE_WAIT);
-    anchorOf.current()?.measureInWindow((x, y, width, height) => {
-      if (width > 0 && height > 0) settle({ x, y, width, height, measured: true });
-    });
+    measureAnchor(settle);
     return () => {
       settled = true;
       clearTimeout(fallback);
@@ -1104,6 +1105,15 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
     // The keyboard enters the window, not its red row.
     if (Platform.OS === 'web') requestAnimationFrame(() => (box.current as unknown as { focus?: () => void } | null)?.focus?.());
   }, [place, reduced, grow]);
+  // #387: the screen behind the veil can still settle after the first measure (large text re-wraps, the page scrolls),
+  // so the copy raised over the veil is placed again where the control really is, and the two never show apart.
+  useEffect(() => {
+    if (!open || place === null || !place.measured) return;
+    const again = () => measureAnchor((next) => setPlace((last) => (last !== null && Math.abs(last.x - next.x) < 1
+      && Math.abs(last.y - next.y) < 1 && Math.abs(last.width - next.width) < 1 && Math.abs(last.height - next.height) < 1 ? last : next)));
+    const timers = [60, 200, 500].map((wait) => setTimeout(again, wait));
+    return () => timers.forEach(clearTimeout);
+  }, [open, laidOut]);
   const veilStyle = useAnimatedStyle(() => ({ opacity: 0.22 * grow.value }));
   const windowStyle = useAnimatedStyle(() => (reduced
     ? { opacity: grow.value }

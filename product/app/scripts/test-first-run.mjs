@@ -1,7 +1,7 @@
 // #137 (P-32): the first use in Edge, on the web export, with a fresh browser and no account.
 // Welcome → «Entrar con mi cuenta» opens the form in place (band folded, «Mostrar», «Olvidé mi contraseña») →
 // «Cancelar» → «Usar sin cuenta, solo en este teléfono» → Cotizar with the one tip → «Entendido» → reload: no welcome →
-// Ajustes › Ayuda › «Ver la bienvenida otra vez» → «Volver a la app». Nothing is sent: no account is touched.
+// Ajustes › Ayuda › «Volver a ver» › «Bienvenida» → «Volver a la app». Nothing is sent: no account is touched.
 // Run: node --test scripts/test-first-run.mjs. MACA_PLAYWRIGHT_MODULE (Playwright without node_modules), MACA_TAPS_WEB
 // (an exported web folder) and MACA_FIRST_RUN_CAPTURES (folder for the 360 and 1280 px captures of the gallery).
 import assert from 'node:assert/strict';
@@ -102,7 +102,8 @@ test('Primer uso: bienvenida, entrar en su lugar, aviso y volver a verla', { tim
 
     await page.getByRole('tab', { name: 'Ajustes', exact: true }).tap();
     await page.getByText('Ayuda', { exact: true }).first().tap();
-    await button('Ver la bienvenida otra vez').tap();
+    await page.getByRole('heading', { name: 'Volver a ver', exact: true }).waitFor();
+    await button('Bienvenida').tap();
     await button('Volver a la app').waitFor();
     await button('Volver a la app').tap();
     await page.getByText(/^Empieza /).waitFor();

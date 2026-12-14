@@ -947,6 +947,8 @@ describe('contrato visual', () => {
     }
   });
 
+  // Legitimately heavy: each mutation copies a source file to a temp folder and re-reads every screen (~0.5 s alone), so
+  // under the whole suite on threads it passed the 5 s default. The explicit limit keeps the whole check, not a lighter one.
   it('fuera de Catálogo no vuelven las cajas blancas: ventana de la casa en la ficha del ramo, filas y aviso en línea (#201)', () => {
     expect(houseActionViolations(source)).toEqual([]);
     expect(SCREENS).toContain('../shell/Root.tsx');
@@ -977,8 +979,10 @@ describe('contrato visual', () => {
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
     }
-  });
+  }, 30_000);
 
+  // Legitimately heavy: each mutation copies a source file to a temp folder and re-reads every screen (~0.5 s alone), so
+  // under the whole suite on threads it passed the 5 s default. The explicit limit keeps the whole check, not a lighter one.
   it('avisos en línea, secciones sobre el crema y estados en el renglón, sin tarjetas ni píldoras (#204)', () => {
     expect(houseNoticeViolations(source)).toEqual([]);
     for (const [file, before, after, rule] of [
@@ -1006,7 +1010,7 @@ describe('contrato visual', () => {
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseNoticeViolations(read)).toContain(rule));
     }
-  });
+  }, 30_000);
 
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {
     expect(styleOf('kit.tsx', 'stepHit')).toMatch(/width: TARGET, height: TARGET/);

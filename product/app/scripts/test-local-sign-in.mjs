@@ -110,6 +110,12 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
     await button('Seguir sin cuenta').waitFor();
     await page.waitForTimeout(600);
     await capture('p40-real-ventana-360-200');
+    // The copy raised over the veil sits exactly on the original button (1 px), not offset from it.
+    const pair = await page.evaluate(() => [...document.querySelectorAll('[role=button]')]
+      .filter((node) => node.textContent?.trim() === 'Entrar con mi cuenta')
+      .map((node) => { const rect = node.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }; }));
+    assert.equal(pair.length, 2, 'el botón y su copia elevada sobre el velo');
+    for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(pair[0][key] - pair[1][key]) <= 1, `la copia elevada coincide con el botón en ${key}: ${JSON.stringify(pair)}`);
     // #381: on the web the house window learns the 200 % scale from 1 rem; it fits inside the screen or scrolls, so no
     // answer is cut at the bottom.
     await page.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').first().waitFor();
