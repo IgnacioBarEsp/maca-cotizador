@@ -4,12 +4,16 @@ import { META, type RecoveredRecord } from '../../../shared/src/protocol/engine'
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { ORDER_STATES, orderLabel, type OrderState } from '../../../shared/src/domain/order';
+import { readDeliveryRules, shownShifts } from '../../../shared/src/domain/delivery';
+import { localDate } from '../../../shared/src/domain/quote';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { formatMoney, formatShopClockTime, formatShopDate } from '../catalog/format';
 import type { MaterialRecord } from '../catalog/repository';
 import { isReversal, paymentAttempt } from '../order/payments';
 import { clientContactLine } from '../quote/clientRelationship';
+import { hoursText, noDeliveryDateText, upcomingDates, weekdaysText } from '../ui/deliveryRules';
 import { KIND_NAMES, phoneForDisplay, priceLine, theUnit, unitWord, type Kind } from '../ui/labels';
+import { pricingMoney } from '../ui/pricingPreview';
 import { SWITCH_COPY } from '../ui/switchCopy';
 
 export interface RecoveredEntry {
@@ -20,7 +24,8 @@ export interface RecoveredEntry {
    * What she needs to capture it again, one idea per line (revisión nube 262a, M1 and N1; re-revisión 2, m2): this copy
    * is the only one left, so what she types in the app for that record is here. Left out: what the app fills by itself
    * (dates of each step, history, folio review), what she cannot type in this version (budget, preparation time,
-   * delivery medium, shifts, zones and other delivery rules) and photos. It holds personal data, so it is drawn
+   * delivery medium) and photos. Shifts, days without delivery and zones are typed in this version, so they are shown
+   * (#95, m-B). It holds personal data, so it is drawn
    * only on this phone, under its row; the label stays without it.
    */
   detail?: string[];
@@ -108,36 +113,70 @@ function recipeOfQuote(lines: unknown): string {
 }
 
 /**
- * What she can change of the shop's settings, in the words of Precios y descuentos and the quote rules, keyed by field
- * (N1). A price that is a promotion says so (re-revisión 2, m1). The rest of the record (shifts, zones, retention…) is
- * not typed in the app in this version, so there is nothing to recapture; a branch that lets her type it adds it here.
+ * What she can change of the shop's settings, in the words of each screen where she types it, keyed by field (N1). A
+ * price that is a promotion says so (re-revisión 2, m1). Shifts, dates without delivery and zones are typed in this
+ * branch (#95), so they are here too (re-revisión 3 de #95, m-B): each shift shown in «Días y horas de envío» with its
+ * hours and days, each upcoming date and each zone with its cost. A list the copy emptied says so, since that is what
+ * the account lacks. The rest of the record (retention, lead times, earlier shifts hidden behind the one that replaced
+ * them…) is not typed in the app, so there is nothing to recapture.
  */
-function settingLines(fields: Fields): Map<string, string> {
+function settingLines(fields: Fields, now: Date): Map<string, string[]> {
   const prices = list(fields.factors)
     .map((item) => `${text(item.label)} ×${text(item.multiplier)}${item.isPromo === true ? ' (promoción)' : ''}`).join(', ');
   const deposit = count(fields.depositPercent);
   const valid = count(fields.quoteValidDays);
-  const lines: [string, string][] = [
-    ['factors', prices ? `Precios: ${prices}` : ''],
-    ['depositPercent', deposit !== null ? `Anticipo para reservar: ${deposit} %` : ''],
-    ['quoteValidDays', valid !== null ? `Las cotizaciones valen ${valid} días` : ''],
+  const rules = readDeliveryRules(fields);
+  const today = localDate(now);
+  const shifts = shownShifts(rules.shifts).map((shift) => {
+    const days = weekdaysText(shift);
+    return `Turno «${text(shift.label)}»: ${hoursText(text(shift.start), text(shift.end))}, ${days.charAt(0).toLowerCase()}${days.slice(1)}`;
+  });
+  const dates = upcomingDates(rules.noDeliveryDates, today).map((date) => noDeliveryDateText(date, today));
+  const zones = rules.zones.map((zone) => {
+    const cost = cents(zone.suggestedCents);
+    return `Zona «${text(zone.name)}»${cost !== null ? `: ${pricingMoney(cost)}` : ''}`;
+  });
+  const has = (field: string) => typeof fields[field] === 'string';
+  const lines: [string, string[]][] = [
+    ['factors', prices ? [`Precios: ${prices}`] : []],
+    ['depositPercent', deposit !== null ? [`Anticipo para reservar: ${deposit} %`] : []],
+    ['quoteValidDays', valid !== null ? [`Las cotizaciones valen ${valid} días`] : []],
+    ['shifts', has('shifts') ? shifts.length ? shifts : ['Turnos: ninguno'] : []],
+    ['noDeliveryDates', has('noDeliveryDates') ? [`Días sin envío: ${dates.length ? dates.join(', ') : 'ninguno'}`] : []],
+    ['zones', has('zones') ? zones.length ? zones : ['Zonas: ninguna'] : []],
   ];
-  return new Map(lines.filter(([, line]) => line !== ''));
+  return new Map(lines.filter(([, shown]) => shown.length > 0));
 }
 
 /** The keys of the lines of a setting she has to type again: the ones that differ from the account's (N1). */
-function settingChanges(fields: Fields, account: Fields | null): [string, string][] {
-  const before = account ? settingLines(account) : new Map<string, string>();
-  return [...settingLines(fields)].filter(([key, line]) => !account || before.get(key) !== line);
+function settingChanges(fields: Fields, account: Fields | null, now: Date): [string, string[]][] {
+  const before = account ? settingLines(account, now) : new Map<string, string[]>();
+  return [...settingLines(fields, now)].filter(([key, shown]) => !account || before.get(key)?.join('\n') !== shown.join('\n'));
 }
 
-const PRICES_PLACE = 'Precios y descuentos';
+/**
+ * m1: prices are typed in Precios y descuentos, the deposit and how long a quote lasts in the quote rules; m-B (#95):
+ * shifts and dates without delivery in «Días y horas de envío», zones in «Zonas de envío». Both open from «Reglas de tus
+ * cotizaciones», so changes in more than one of those three go there; with prices too, to Ajustes, which opens both.
+ */
+const SETTING_PLACES: Record<string, string> = {
+  factors: 'Precios y descuentos', depositPercent: 'Reglas de tus cotizaciones', quoteValidDays: 'Reglas de tus cotizaciones',
+  shifts: 'Días y horas de envío', noDeliveryDates: 'Días y horas de envío', zones: 'Zonas de envío',
+};
 const RULES_PLACE = 'Reglas de tus cotizaciones';
-/** m1: prices are typed in Precios y descuentos, the deposit and how long a quote lasts in the quote rules. */
-function settingPlace(changes: readonly [string, string][]): string {
-  const prices = changes.some(([key]) => key === 'factors');
-  const rules = changes.some(([key]) => key !== 'factors');
-  return prices && rules ? 'Ajustes' : rules ? RULES_PLACE : PRICES_PLACE;
+/**
+ * The way to a screen that does not open from Ajustes itself (re-revisión 4, nit 5): «Días y horas de envío» and «Zonas
+ * de envío» open from «Reglas de tus cotizaciones». Prices and the quote rules are rows of Ajustes, named as they are.
+ */
+function placePath(place: string): string {
+  return place === SETTING_PLACES.shifts || place === SETTING_PLACES.zones ? `Ajustes › ${RULES_PLACE} › ${place}` : place;
+}
+function settingPlace(changes: readonly [string, string[]][]): string {
+  const places = new Set(changes.map(([key]) => SETTING_PLACES[key] ?? 'Ajustes'));
+  // Nothing she types changed: the row names no screen of its own (re-revisión 3, nit of the setting with no lines).
+  if (places.size === 0) return 'Ajustes';
+  if (places.size === 1) return [...places][0]!;
+  return places.has(SETTING_PLACES.factors!) || places.has('Ajustes') ? 'Ajustes' : RULES_PLACE;
 }
 
 const QUOTE_STATES: Record<string, string> = {
@@ -228,7 +267,7 @@ async function detail({ entity, fields }: RecoveredRecord, find: Lookup, now: Da
     if (text(fields.notes)) push(`Nota: ${text(fields.notes)}`);
   } else if (entity === 'setting') {
     // A setting always exists in the account: only what this copy changed has to be typed again.
-    for (const [, line] of settingChanges(fields, account)) push(line);
+    for (const [, shown] of settingChanges(fields, account, now)) shown.forEach(push);
   }
   return lines;
 }
@@ -263,7 +302,7 @@ export async function readRecovered(store: RecordStore, now = new Date()): Promi
   return Promise.all(raw.filter((entry) => !entry.deleted).map(async (entry) => {
     // N2: the account gave it back in the version of the copy; what is lost is this phone's change.
     const account = await saved(entry.entity, entry.id);
-    const place = entry.entity === 'setting' ? settingPlace(settingChanges(entry.fields, account)) : undefined;
+    const place = entry.entity === 'setting' ? settingPlace(settingChanges(entry.fields, account, now)) : undefined;
     return {
       entity: entry.entity, id: entry.id, label: place ?? label(entry), detail: await detail(entry, find, now, account),
       inAccount: account !== null, ...(unchecked && account === null && { unchecked: true }), ...(place && { place }),
@@ -357,7 +396,7 @@ export function recoveredSection(
       }
       if (inAccount) {
         const datum = detail.length > 0
-          ? `Tu cuenta tiene otra versión, en ${place ?? PLACES[entity]}: compárala y corrige lo que falte.`
+          ? `Tu cuenta tiene otra versión, en ${placePath(place ?? PLACES[entity])}: compárala y corrige lo que falte.`
           : 'Tu cuenta tiene otra versión; lo que cambió no se escribe en la app, así que no hay nada que corregir.';
         return { ...base, action: `Quitar la copia de ${about}`, datum,
           text: `La copia de ${about} se borra al salir de aquí.`, spoken: `conservar la copia de ${about}` };

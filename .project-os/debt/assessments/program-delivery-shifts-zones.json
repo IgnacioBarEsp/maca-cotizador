@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "program-delivery-shifts-zones",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Turnos, días sin envío y zonas (#95, P-11 B′). Cuatro rondas de revisión adversarial en la nube, la de Q1 y la independiente de D-059; recorrido test-delivery-rules.mjs en Edge en la PC. No son deuda: el tope de 10 a la vista y 30 guardadas (D-057) y su riesgo con la app anterior, que se cubre publicando la app nueva en todos los teléfonos antes de pasar de 10 filas (rollback); el guardado en espera y el tope de reintentos (D-059); fechas sin envío que la app anterior no conoce (D-018). Los textos técnicos `bad_fields:shifts:tamaño` y `bad_fields:registro:tamaño` solo salen con 30 filas de nombres de 120 caracteres de 3 bytes o con todas las listas llenas a la vez; no se guarda nada y queda escrito en E-072. Se revisan si la app se abre a más de una tienda."
+}
