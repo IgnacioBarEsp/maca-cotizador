@@ -164,6 +164,26 @@ try {
   await button('Quitar tamaño Chico').click();
   assert.equal(await page.getByRole('textbox', { name: 'Nombre del tamaño 3' }).count(), 0);
 
+  // #359 (P-38): el tamaño de la receta. «Grande» ya es otro tamaño y queda apagado; elegir una palabra la pone en
+  // dorado y la fila de la receta la lleva en lugar de «Normal»; tocarla otra vez la quita.
+  const recipeSize = page.getByRole('radiogroup', { name: 'Tamaño de la receta' });
+  const sizeWord = (name, checked) => recipeSize.getByRole('radio', { name, exact: true, ...(checked === undefined ? {} : { checked }) });
+  assert.equal(await recipeSize.getByRole('radio', { checked: true }).count(), 0);
+  assert.equal(await sizeWord('Grande, ya es otro tamaño').getAttribute('aria-disabled'), 'true');
+  await text('Normal').waitFor();
+  await sizeWord('Chico').click();
+  await sizeWord('Chico', true).waitFor();
+  assert.equal(await text('Normal').count(), 0);
+  assert((await sizeWord('Chico').boundingBox())?.height >= 48);
+  await sizeWord('Chico').click();
+  await sizeWord('Chico', false).waitFor();
+  await text('Normal').waitFor();
+  await sizeWord('Mediano').click();
+  await sizeWord('Mediano', true).waitFor();
+  await recipeSize.scrollIntoViewIfNeeded();
+  await capture('tamano-receta-100');
+  await capture('tamano-receta-200', 2);
+
   // P-33: ⋮ abre la ventana de la casa con «Dejar de ofrecerlo» y «Borrar ramo» en rojo; borrar pide «Sí, borrar», y
   // Escape o tocar fuera no borran (#201).
   const menuButton = button('Ofrecer o borrar el ramo');
@@ -234,6 +254,7 @@ try {
   await text('Se guardó «Ramo editado».').waitFor();
   await page.getByRole('button', { name: /Ramo editado/ }).click();
   assert.equal(await page.getByRole('textbox', { name: 'Nombre del tamaño 2' }).inputValue(), 'Deluxe');
+  await page.getByRole('radiogroup', { name: 'Tamaño de la receta' }).getByRole('radio', { name: 'Mediano', exact: true, checked: true }).waitFor();
   assert.equal(await page.getByRole('textbox', { name: 'Veces que cambia Grande' }).inputValue(), '2');
   assert.equal(await page.getByRole('textbox', { name: 'Cantidad de Eucalipto ficticio en manojo' }).inputValue(), '2.5');
 

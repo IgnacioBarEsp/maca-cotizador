@@ -350,6 +350,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     photoKey: opt(text(200)),
     recipe: req(jsonList(isRecipeLine, 1, LIST_MAX_ITEMS)),
     variants: opt(jsonList(isVariant, 0, 10, uniqueIds)),
+    // Name of the recipe's own size (Chico, Mediano or Grande; #359). Optional: older records have none.
+    sizeName: opt(text(SHORT_TEXT_MAX)),
     active: req(bool),
   },
   client: {
