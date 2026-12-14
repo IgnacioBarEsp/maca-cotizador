@@ -1,0 +1,192 @@
+name: Vigilar respaldo de producción
+
+# Aviso de respaldo sin llave o viejo (#65), sin servicios de pago y sin publicar nada en /health.
+# Cada día, después del cron del Worker (09:00 UTC), lee la llave KV respaldo/estado de producción.
+# Si dice sin_llave o error, si no existe, si no se puede leer, o si la última copia buena tiene más de 48 horas:
+#   1. el job «check» falla (corrida roja en Actions), y
+#   2. el job «aviso» abre UN issue «Respaldo de producción necesita atención», o le agrega un comentario si ya
+#      está abierto. GitHub avisa por correo y en la app a quien vigila el repositorio («Watch»: All Activity o
+#      Custom > Issues); la guía 07 pide que MACA y quien la apoye lo vigilen. Cuando vuelve a estar bien, el
+#      mismo job comenta y cierra el issue.
+# El issue y el resumen muestran solo el estado, la fecha y la edad, nunca filas ni valores de secretos.
+# Usa el GITHUB_TOKEN de la corrida, así que sigue funcionando después del traspaso sin tokens personales.
+# Para leer KV usa PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV, un token que solo puede leer Workers KV de la cuenta de
+# producción (guía 07); nunca el token de despliegue. El issue solo lleva los mensajes fijos de produccion.mjs.
+#
+# No corre hasta que alguien crea la variable de repositorio PRODUCCION_ACTIVA = true; así, al fusionarse,
+# no falla cada día ni crea el entorno «produccion» antes de tiempo.
+# Para probar el aviso antes de encenderlo: correrlo a mano con «probar_aviso». Abre y cierra un issue de prueba,
+# sin leer producción ni usar secretos, y así quien vigila el repositorio comprueba que le llegan los avisos.
+# El issue real se reconoce por una marca fija en su texto (comentario HTML), no por su título.
+
+on:
+  schedule:
+    # 14:17 UTC = 08:17 en la Ciudad de México: cinco horas después del cron del respaldo.
+    - cron: '17 14 * * *'
+  workflow_dispatch:
+    inputs:
+      probar_aviso:
+        description: 'Solo probar el aviso: abre y cierra un issue de prueba, sin leer producción'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maca-produccion-respaldo
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Revisar respaldo/estado de producción
+    if: vars.PRODUCCION_ACTIVA == 'true' && !inputs.probar_aviso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: produccion
+    outputs:
+      alerta: ${{ steps.estado.outputs.alerta }}
+      mensaje: ${{ steps.estado.outputs.mensaje }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: product/server/package-lock.json
+      - run: npm ci
+        working-directory: product/server
+      - name: Leer respaldo/estado (falla si está viejo, sin llave, con error, ausente o ilegible)
+        id: estado
+        working-directory: product/server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+          PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+          PROD_WORKER_NAME: ${{ secrets.PROD_WORKER_NAME }}
+          PROD_D1_DATABASE_NAME: ${{ secrets.PROD_D1_DATABASE_NAME }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
+          PROD_KV_NAMESPACE_ID: ${{ secrets.PROD_KV_NAMESPACE_ID }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+        run: |
+          set -uo pipefail
+          umask 077
+          config="$RUNNER_TEMP/wrangler.deploy.jsonc"
+          trap 'rm -f -- "$config"' EXIT
+          alert() {
+            echo "alerta=true" >> "$GITHUB_OUTPUT"
+            echo "mensaje=$1" >> "$GITHUB_OUTPUT"
+            echo "::error::$1 Runbook 06, sección de comprobación, y guía 07, sección del respaldo."
+            exit 1
+          }
+          # También avisa si la configuración o la llave pública dejaron de estar en GitHub: el próximo despliegue fallaría.
+          # Solo valida; no arma la copia de despliegue.
+          if ! node scripts/produccion.mjs revisar-configuracion >/dev/null 2>&1; then
+            alert 'ALERTA respaldo: la configuración de producción en GitHub está incompleta o la llave pública no es válida'
+          fi
+          if [[ -z "${CLOUDFLARE_API_TOKEN//[[:space:]]/}" ]]; then
+            alert 'ALERTA respaldo: falta el secreto PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV'
+          fi
+          # Copia mínima: nombre, cuenta y KV. Sin D1 ni variables.
+          if ! node scripts/produccion.mjs configurar-lectura --salida "$config" >/dev/null 2>&1; then
+            alert 'ALERTA respaldo: no se pudo armar la configuración de lectura de KV'
+          fi
+          line=$(node scripts/produccion.mjs estado-respaldo --config "$config" --max-horas 48)
+          status=$?
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          if (( status != 0 )); then alert "${line:-ALERTA respaldo: no se pudo revisar el respaldo}"; fi
+          echo "alerta=false" >> "$GITHUB_OUTPUT"
+          echo "mensaje=$line" >> "$GITHUB_OUTPUT"
+
+  aviso:
+    name: Abrir, actualizar o cerrar el issue del respaldo
+    needs: check
+    if: always() && needs.check.result != 'skipped' && needs.check.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Avisar en un solo issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ needs.check.result }}
+          ALERTA: ${{ needs.check.outputs.alerta }}
+          MENSAJE: ${{ needs.check.outputs.mensaje }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title='Respaldo de producción necesita atención'
+          # Marca fija: si alguien cambia el título, el aviso sigue siendo el mismo issue.
+          marker='<!-- maca-aviso-respaldo-produccion -->'
+          # Todas las páginas: con más de 100 issues abiertos del bot, el aviso podría estar en otra.
+          number=$(gh api --paginate "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "map(select(.pull_request == null and ((.body // \"\") | contains(\"$marker\")))) | .[].number" | head -n 1)
+          # Solo los mensajes fijos de produccion.mjs llegan al issue; cualquier otra cosa se cambia por un texto fijo.
+          pattern='^(ALERTA|PASS) respaldo: '
+          if [[ ! "$MENSAJE" =~ $pattern || "$MENSAJE" == *[@\<\>\[\]\`]* || "$MENSAJE" == *http* ]]; then
+            MENSAJE=''
+          fi
+          if [[ "$RESULT" == success && "$ALERTA" == false ]]; then
+            if [[ -n "$number" ]]; then
+              gh api "repos/$REPO/issues/$number/comments" -f body="Resuelto: ${MENSAJE:-el respaldo volvió a estar bien}. Corrida: $RUN_URL" >/dev/null
+              gh api -X PATCH "repos/$REPO/issues/$number" -f state=closed -f state_reason=completed >/dev/null
+              echo "Issue #$number cerrado: el respaldo volvió a estar bien." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
+          reason=${MENSAJE:-La revisión falló o dio un mensaje inesperado; abre la corrida para ver el paso que falló.}
+          body=$(printf '%s\n\n%s\n\n%s\n\n%s\n' \
+            "$marker" \
+            "Estado: $reason" \
+            "Qué hacer: guía 07 (sección del respaldo) y runbook 06. Mientras siga así, puede no haber copia reciente de los datos de producción." \
+            "Corrida: $RUN_URL")
+          if [[ -n "$number" ]]; then
+            gh api "repos/$REPO/issues/$number/comments" -f body="$body" >/dev/null
+            echo "Se agregó un comentario al issue #$number." >> "$GITHUB_STEP_SUMMARY"
+          else
+            number=$(gh api "repos/$REPO/issues" -f title="$title" -f body="$body" --jq .number)
+            echo "Se abrió el issue #$number." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  prueba-aviso:
+    name: Probar el aviso (abre y cierra un issue de prueba)
+    if: inputs.probar_aviso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Sin entorno ni secretos: no lee producción. Solo comprueba que el aviso llega a quien vigila el repositorio.
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir y cerrar el issue de prueba
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Otra marca: el issue de prueba nunca se confunde con el aviso real.
+          marker='<!-- maca-aviso-respaldo-prueba -->'
+          body=$(printf '%s\n\n%s\n\n%s\n' \
+            "$marker" \
+            "Prueba del aviso de respaldo de producción. Si te llegó este aviso, también te llegará el real. No hay que hacer nada." \
+            "Corrida: $RUN_URL")
+          number=$(gh api "repos/$REPO/issues" -f title='Prueba: aviso de respaldo de producción' -f body="$body" --jq .number)
+          sleep 20
+          gh api "repos/$REPO/issues/$number/comments" -f body='Prueba terminada: este issue se cierra solo.' >/dev/null
+          gh api -X PATCH "repos/$REPO/issues/$number" -f state=closed -f state_reason=completed >/dev/null
+          echo "Issue de prueba #$number abierto y cerrado. Quien vigila el repositorio debió recibir los dos avisos." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,71 @@
+## ADDED Requirements
+
+### Requirement: Manual production deployment
+
+The production deployment SHALL run only on a manual request from main with the confirmation text and the produccion environment. It SHALL check that the account's workers.dev subdomain serves the production origin and check the web export before touching D1, apply migrations through the destructive-change gate, verify health and the web shell, and attempt rollback when verification fails.
+
+#### Scenario: The web export is incomplete
+- **WHEN** the export lacks the app root or its linked JavaScript bundle
+- **THEN** the deployment fails before any D1 migration runs.
+
+#### Scenario: The account has no workers.dev subdomain
+- **WHEN** Cloudflare reports no subdomain for the production account, or the origin is not the Worker on it
+- **THEN** the deployment fails before any D1 migration runs.
+
+#### Scenario: A migration changes existing rows
+- **WHEN** a migration contains UPDATE with spaces around the dot or ON CONFLICT DO UPDATE without approval
+- **THEN** the gate reports it as destructive and the deployment stops.
+
+### Requirement: Required QA separation
+
+Every production deployment and production APK SHALL compare its configuration with QA references that are all required. Each QA reference SHALL be read from the same place QA uses it: the qa environment for the deployment and the APK signing certificate, and repository secrets for the values the QA APK is built with. Identifiers SHALL be compared after trimming and lowercasing, URLs by origin, and signing keys by the SHA-256 fingerprint of the certificate. The production Firebase web key SHALL differ from QA's and belong to the Worker's Firebase project.
+
+#### Scenario: A QA reference is missing
+- **WHEN** any QA reference is absent
+- **THEN** the run fails and names the missing variable without its value.
+
+#### Scenario: The Firebase web key belongs to another project
+- **WHEN** Firebase reports a project for the production web key other than the Worker's project
+- **THEN** the run fails without printing the key.
+
+#### Scenario: Production signs with the QA certificate
+- **WHEN** the production keystore holds the same certificate as QA, even in another file or with another password
+- **THEN** the APK run fails before building.
+
+### Requirement: Production APK release
+
+The production APK SHALL be built only for a vX.Y.Z tag that matches the app version and points to the tested main commit. An existing production tag on another commit SHALL stop the run. Android SDK installation failures SHALL fail the step.
+
+#### Scenario: The production tag already exists elsewhere
+- **WHEN** produccion-vX.Y.Z already points to a different commit
+- **THEN** the run fails before building and again before publishing.
+
+### Requirement: Backup watcher
+
+The backup watcher SHALL read KV with a read-only token and SHALL write only fixed messages with a validated backup identifier and date to the alert issue. It SHALL find the open alert issue across all pages by a fixed marker in its body. A manual test SHALL open and close a separate test issue without reading production, so the alert can be tried before it is turned on.
+
+#### Scenario: The stored state carries free text
+- **WHEN** respaldo/estado holds an unknown status, an invalid identifier or an invalid date
+- **THEN** the issue receives a fixed message that does not copy the stored text.
+
+#### Scenario: Someone renames the alert issue
+- **WHEN** the open alert issue has a different title
+- **THEN** the watcher still finds it by its marker and comments on it instead of opening another.
+
+### Requirement: Allowlist removal and addition
+
+Removing an account SHALL revoke its active devices and remove it from the allowlist in one operation, revoking first, and SHALL check both results even when the account is no longer listed. Adding an account SHALL be refused while it still has active devices from an unfinished removal.
+
+#### Scenario: A previous removal stopped halfway
+- **WHEN** an account is missing from the allowlist but has active devices
+- **THEN** adding it fails without inserting anything
+- **AND** repeating the removal revokes those devices.
+
+### Requirement: Separate test app package
+
+The QA preview APK SHALL use the package com.residencia.maca.qa with its own name and icon, so it installs beside the production app.
+
+#### Scenario: The first QA build after the change
+- **WHEN** a tester installs the new QA APK
+- **THEN** it appears as a separate app that starts empty
+- **AND** the old app must be synced before it is removed.

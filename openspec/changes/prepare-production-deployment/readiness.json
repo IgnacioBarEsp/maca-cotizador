@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 65,
+  "change": "prepare-production-deployment",
+  "surfaces": [
+    "documentation",
+    "infra-deploy",
+    "auth-security",
+    "data-migration-sync",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "npm run openspec:validate: 19 de 19, incluido este change (11 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Guía 07 actualizada en nube/234-produccion (3b1a5cb) y guion del S21 en nube/254-guion-s21 (49e631b).",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Sin comprobador de enlaces corrido sobre este change.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "E-069 aún no está en el índice de evidencia; se agrega al fusionar con main.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Pruebas con datos inventados; los flujos y la guía nombran secretos solo por nombre.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Barrido del diff: sin valores de secretos; keytool usa -storepass:env.",
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "produccion-correcciones.test.mjs: baja a medias y alta bloqueada, con D1 local.",
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Un dispositivo de una baja a medias no revive al dar de alta la cuenta (prueba local con D1).",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Sin dependencias nuevas de npm.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Compuerta de migraciones con casos nuevos de UPDATE y ON CONFLICT DO UPDATE.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "not-applicable",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "El change no trae migraciones de D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Baja en una operación: revoca y quita, y comprueba ambas cosas aunque la cuenta ya no esté.",
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Repetir la baja tras un corte revoca los dispositivos que quedaron.",
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Pruebas de separación de QA, llave de Firebase y subdominio con respuestas simuladas; YAML de los flujos parseado. Sin llamadas reales a Google ni Cloudflare.",
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Sin corrida del flujo; actionlint y shellcheck en SKIP, bash -n en verde.",
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "El flujo verifica /health al publicar; no se ha publicado.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "wrangler rollback documentado en design.md; no ejecutado.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "App: Vitest 675 de 675 y tsc sin errores; contraste de la banda PRUEBAS 5.0:1 (prueba qa-icon-contrast).",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Banda PRUEBAS: texto blanco sobre #BF4926, 5.0:1 (mínimo 4.5:1), medido en los dos PNG por qa-icon-contrast.test.mjs.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Se revisa en el S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "not-applicable",
+      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Sin cambios de pantallas.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/65",
+      "justification": "Issue de producción.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+      "justification": "Segunda revisión del Orquestador: 0 Blocker, 5 Major, 9 Minor; los 5 Major y 5 Minor corregidos. Falta su revisión de la rama completa.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/prepare-production-deployment/tasks.md",
+      "justification": "Las tareas 1.1 a 3.2 cubren las superficies; falta que otra persona lo confirme en la revisión de la rama.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/prepare-production-deployment/design.md",
+      "justification": "Riesgos escritos en design.md (producción apuntando a QA, texto de producción en un issue); sin revisión aparte.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/prepare-production-deployment/design.md",
+      "justification": "El vigilante pide un token de solo lectura de KV; no se ha creado ni probado con Cloudflare.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/server/scripts/produccion-correcciones.test.mjs",
+      "justification": "Prueba con D1 local: repetir la baja tras un corte revoca los dispositivos que quedaron.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/guia/07 PRODUCCION Y TRASPASO.md",
+      "justification": "MACA confirma la retención antes de datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/guia/07 PRODUCCION Y TRASPASO.md",
+      "justification": "Ensayo de restauración en base aparte, en el traspaso.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/guia/07 PRODUCCION Y TRASPASO.md",
+      "justification": "Pendiente de MACA.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/guia/07 PRODUCCION Y TRASPASO.md",
+      "justification": "La guía marca qué hace Ignacio y qué hace MACA; nadie más la ha leído todavía.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/prepare-production-deployment/design.md",
+      "justification": "Las decisiones están escritas en design.md: 0.6.0 en vez de mover v0.5.0, paquete de pruebas aparte y límites conocidos.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/prepare-production-deployment/proposal.md",
+      "justification": "Sin servicios de pago ni dependencias nuevas; MACA no lo ha aprobado.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/guia/07 PRODUCCION Y TRASPASO.md",
+      "justification": "Hasta el primer despliegue.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/prepare-production-deployment/design.md",
+      "justification": "Hasta el primer despliegue.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/guion-s21-254.md",
+      "justification": "«MACA pruebas» frente a la app anterior en el S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/guion-s21-254.md",
+      "justification": "TalkBack en el S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/guion-s21-254.md",
+      "justification": "La app de pruebas empieza vacía; se anota en el S21.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "wrangler rollback del Worker si falla la verificación y revertir el PR; sin migración de datos.",
+    "status": "pending",
+    "evidence": "openspec/changes/prepare-production-deployment/design.md",
+    "justification": "Comandos documentados; sin ensayo hasta el primer despliegue."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+    "blockers": 0,
+    "majors": 4
+  },
+  "exceptions": []
+}

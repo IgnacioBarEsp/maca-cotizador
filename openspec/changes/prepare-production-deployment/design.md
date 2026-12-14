@@ -1,0 +1,35 @@
+## Context
+Producción vive en la cuenta de Cloudflare de MACA y QA en la de desarrollo. El riesgo principal es que un secreto mal copiado haga que producción apunte a QA, o al revés. La segunda revisión del Orquestador pidió que esa comparación no dependa de cómo se escriben los valores.
+
+## Goals / Non-Goals
+- Goals: un despliegue manual, verificable y reversible; separación de QA que no se pueda saltar; operaciones de cuentas que no queden a medias.
+- Non-Goals: desplegar, crear recursos o secretos, cambiar el Worker o su protocolo.
+
+## Decisions
+- **Huellas de QA en un job del entorno `qa`.** Los valores de QA nunca salen de ese entorno: el job publica solo su SHA-256 después de normalizarlos (IDs y nombres sin espacios y en minúsculas, URL reducida a su origen, llave web tal cual). Si falta una referencia, falla y nombra la variable.
+- **Certificado, no almacén.** `huella-firma` lee el almacén con `keytool -storepass:env` y devuelve la huella SHA-256 del certificado. El mismo certificado en otro archivo o con otra contraseña se detecta.
+- **Baja en una sola operación.** `wrangler d1 execute --command "<revocar>; <quitar>"`, primero la revocación. Si se corta, la cuenta sigue en el allowlist con los dispositivos revocados y la baja se repite. El alta se niega si la cuenta no está pero tiene dispositivos activos.
+- **Avisos de texto fijo.** `backupAlert` solo arma mensajes de una lista fija con un identificador validado (`AAAA-MM-DD` o `mensual-AAAA-MM`) y una fecha ISO estricta. El flujo vuelve a filtrar el mensaje antes de escribir en el issue.
+- **Token de solo lectura.** El vigilante usa `PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV` y una configuración mínima (nombre, cuenta y KV).
+- **0.6.0.** Se sube la versión en vez de mover `v0.5.0`, que ya apunta a otro commit.
+- **Paquete de pruebas.** `release-apk.yml` firma `com.residencia.maca.qa`; por eso el primer APK de pruebas se instala aparte y no como actualización.
+
+- **Cada huella del mismo lugar que la usa.** El despliegue toma las de QA del entorno `qa`, como `deploy-qa.yml`. El APK toma la URL y la llave web de los secretos del repositorio (job sin entorno), como el job `build` de `release-apk.yml`, y la huella del certificado del entorno `qa`, como su job de firma.
+- **Llave de Firebase frente a QA y al Worker.** `revisar-firebase` falla si la llave de producción es la de QA o si Firebase dice que es de otro proyecto que `PROD_FIREBASE_PROJECT_ID`. Consulta `GET identitytoolkit.googleapis.com/v1/projects?key=…` con el origen de producción como `Referer`.
+- **Subdominio antes de D1.** `revisar-subdominio` lee `GET /accounts/{id}/workers/subdomain` con el token de despliegue y exige que el origen sea `<Worker>.<subdominio>.workers.dev`, antes de revisar y aplicar migraciones.
+- **Aviso con marca fija.** El issue real lleva `<!-- maca-aviso-respaldo-produccion -->` y se busca por esa marca. `probar_aviso` abre y cierra un issue de prueba con otra marca, sin entorno ni secretos, antes de encender `PRODUCCION_ACTIVA`.
+
+## Risks / Trade-offs
+- La llave web de Firebase podría estar restringida por paquete (inferido que no): se confirma al iniciar sesión en «MACA pruebas» (guía 07, 2.4).
+- `actionlint` y `shellcheck` no se pudieron instalar: los pasos se revisaron con `bash -n` y pruebas de texto (SKIP no cuenta como PASS).
+
+## Known Limits
+- Que Identity Toolkit devuelva `projectId` a una llamada con solo la llave web es inferido de la referencia de Google; si no lo devuelve, `revisar-firebase` falla con un mensaje fijo y la guía 07 explica la comprobación a mano. No se probó contra Google.
+- Que el token de despliegue pueda leer el subdominio sale de la referencia de Cloudflare (Workers Scripts Write lo permite); no se probó contra Cloudflare.
+- Las respuestas de Google y Cloudflare se simulan en las pruebas; ningún flujo se ha ejecutado.
+- El generador de los íconos de prueba (Python con Pillow) no está en el repositorio; los PNG sí, y su contraste tiene prueba.
+- Los demás Minor de la segunda revisión (4) y de la tercera (6) quedan como límites conocidos, por decisión del Orquestador: no se corrigen en este change. Su lista está en las revisiones del Orquestador.
+
+## Migration Plan
+1. Fusionar el PR. 2. Ignacio crea el entorno `produccion` y sus secretos (guía 07, 2.3). 3. Etiqueta `v0.6.0` en el commit de `main`. 4. `deploy-produccion.yml` y luego `apk-produccion.yml`.
+Reversa: el flujo intenta `wrangler rollback` si falla la verificación; las migraciones destructivas necesitan aprobación; el PR se revierte sin migración de datos.

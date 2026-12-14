@@ -10,6 +10,8 @@ on:
       - "product/**"
       - ".github/workflows/product.yml"
   workflow_dispatch:
+  # «Desplegar producción» y «Publicar APK de producción» corren estas mismas pruebas sobre el commit a publicar.
+  workflow_call:
 
 permissions:
   contents: read
