@@ -2,7 +2,7 @@
 
 ### Requirement: Special date reminders
 
-«Ajustes» SHALL keep the special dates on its own page (`Ajustes A`), as the last row of the board: «Fechas especiales», a general switch, one datum and the list of upcoming Mexican dates, graduations and the florist's own dates, without instructional help lines or duplicate accents. The datum SHALL say how many dates send a reminder and which one will send it first, «Todas apagadas» or «Sin avisos».
+«Ajustes» SHALL keep the special dates in «Preferencias», at its end (P-21): «Fechas especiales», a general switch, one datum and the list of upcoming Mexican dates, graduations and the florist's own dates, without instructional help lines or duplicate accents. The datum SHALL say how many dates send a reminder and which one will send it first, «Todas apagadas» or «Sin avisos».
 
 The general switch SHALL rule every reminder. While it is on, each date SHALL show its own switch; turning a date off SHALL stop its reminder, keep it in the list, folded to its name and its switch, and delete nothing. A date that is not turned on, and every date while the general switch is off, SHALL show only its name, without its day; the day SHALL appear when the date is on, and the line SHALL NOT say «sin aviso». «Día de la Mujer» (8 de marzo) SHALL NOT be one of the Mexican dates: a phone that saved it as it came SHALL stop offering it, and one where the florist changed its name or day SHALL keep it as her own date. While the general switch is off, no date SHALL show a switch and each one SHALL keep its choice for when it is turned on again. Where the platform has no reminders, the general switch SHALL be off and disabled and say «Solo en la app del teléfono».
 
@@ -13,13 +13,18 @@ Dates saved by an earlier version SHALL be brought in once, only while this vers
 When enabled, the app SHALL schedule local device notifications (`maca-fechas-` prefix, separate from order reminders `maca-pedidos-`) 7 days before each date that is turned on at `09:00` (`America/Mexico_City`), and tapping a notification — including cold start — SHALL open «Ajustes → Precios y descuentos» with a draft promotional price prefilled and selected without auto-saving (`Aviso A`).
 
 #### Scenario: Ajustes displays Fechas especiales switch and upcoming dates inline
-- **WHEN** the florist opens «Ajustes»
-- **THEN** «Fechas especiales» appears after the other rows, with its switch, its datum and the upcoming dates directly in «Ajustes» (`Ajustes A`), keeping at most 12 visible elements at rest and 0 instructional help lines.
+- **WHEN** the florist opens «Ajustes → Preferencias»
+- **THEN** «Fechas especiales» appears at the end of «Preferencias» (P-21), with its switch, its datum and the upcoming dates, keeping at most 12 visible elements at rest and 0 instructional help lines.
 
 #### Scenario: Turning one date off
 - **WHEN** the florist turns off «Navidad» and later turns it on
 - **THEN** its reminder stops and the date stays in the list folded to «Navidad» and its switch, without its day
 - **AND** turning it on schedules it again with the day it had.
+
+#### Scenario: «Día de la Mujer» is not a Mexican date
+- **WHEN** the florist opens the dates on a phone that saved «Día de la Mujer» (8 de marzo) as it came, or on a new one
+- **THEN** the list does not offer it
+- **AND** where she changed its name or its day, it stays as her own date.
 
 #### Scenario: Turning every reminder off
 - **WHEN** the florist turns off the general switch

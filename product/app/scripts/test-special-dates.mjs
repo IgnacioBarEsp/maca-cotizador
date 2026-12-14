@@ -146,7 +146,7 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await page.screenshot({ path: join(captureDir, name + '.png') });
         };
         // Con el general apagado ninguna fecha está encendida: solo se ve su nombre.
-        await page.getByRole('button', { name: /^Navidad, / }).waitFor();
+        await page.getByRole('button', { name: 'Navidad', exact: true }).waitFor();
         assert.equal(await page.getByText('25 de diciembre', { exact: true }).count(), 0);
         await shoot('fechas-colapso-real-general-apagado');
         await general.click();
@@ -156,7 +156,7 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
         await christmas.click();
         await christmas.and(page.locator('[aria-checked=false]')).waitFor();
         // Apagada: nombre e interruptor, sin día ni «sin aviso». Las encendidas siguen con su día.
-        await page.getByRole('button', { name: /^Navidad, / }).waitFor();
+        await page.getByRole('button', { name: 'Navidad', exact: true }).waitFor();
         assert.equal(await page.getByText('25 de diciembre', { exact: true }).count(), 0);
         assert.equal(await page.getByText(/sin aviso/).count(), 0);
         await page.getByRole('button', { name: /^Ver tus 6 fechas/ }).click();
