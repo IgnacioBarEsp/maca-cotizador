@@ -70,22 +70,26 @@ Rama `nube/produccion-piloto` desde `main` en `66ec825`, con `nube/65-deploy-pro
 | Repositorio público (D-060): `release-apk.yml` y `apk-produccion.yml` exigían un repositorio privado y se negaban a compilar | Ya no lo exigen; con el repositorio público la Release sale en borrador (solo la ve quien escribe en el repositorio) y el resumen lo dice |
 | Migración nueva en main, `0004_record_received.sql` | `revisar-migraciones` sobre 0001 a 0004: ninguna marcada como destructiva |
 | Guía 07 escrita para un repositorio privado | 0.6, 2.3, 2.4, 3.2, 4.4 y 9 al día; nueva sección 10, ruta corta del piloto |
+| Revisión independiente (subagente): el APK sin firmar queda como artefacto, y en un repositorio público lo baja cualquiera con sesión | El job de firma lo borra al terminar, aunque la firma falle (`actions: write`, `if: always()`). Ventana: los minutos de la firma; si ese job no arranca, caduca en 1 día |
+| Misma revisión: `residency:state:check` falla por la tabla «Revisión visual» y readiness no lo decía | Readiness lo dice; tarea 3.7 abierta para el Orquestador (necesita el protocolo de diseño) |
+| Misma revisión, menores: prueba del resumen débil; «pre-release privada» en README y ACTIVAR; «lunes 15»; «14 secretos»; sin pasos para el almacén de firma de producción; orden de vincular teléfonos; etiqueta v0.6.0 dispara la vista previa | Corregidos en la guía, README, ACTIVAR y la prueba |
 
 Pruebas (copia local, datos ficticios):
 
 | Comprobación | Resultado |
 | --- | --- |
 | `produccion-publico.test.mjs` con los flujos de `ae3b1d4` | 6 de 8 fallan |
-| `produccion-publico.test.mjs` después | 8 de 8 pasan |
+| `produccion-publico.test.mjs` con los flujos de `b00ac5e` (sin borrar el artefacto) | 2 de 10 fallan |
+| `produccion-publico.test.mjs` después | 10 de 10 pasan |
 | Servidor: tsc y Vitest | PASS, 210 de 210 |
-| Servidor: node --test | PASS, 110 de 110 |
+| Servidor: node --test | PASS, 112 de 112 |
 | App: tsc y Vitest | PASS, 978 de 978 |
 | App: node --test | PASS, 22 de 22 |
 | Shared: Vitest | PASS, 156 de 156 |
-| YAML de los 9 flujos y `bash -n` de sus 67 pasos `run` | PASS |
+| YAML de los 9 flujos y `bash -n` de sus 69 pasos `run` | PASS |
 | `npm run openspec:validate` | PASS, 21 de 21 |
 | `npm run debt:check` | PASS |
-| Enlaces relativos de los `.md` que cambian | PASS, 133 de 133 |
+| Enlaces relativos de los `.md` que cambian | PASS, 0 rotos |
 | `actionlint`, `shellcheck` | SKIP (no instalados) |
 | `sdd:ready:propose -- --issue 65` | FAIL: el gate consulta el issue por GraphQL, que esta copia no puede usar; correrlo en la PC |
 | `residency:state:check` | FAIL: falta la tabla «Revisión visual» del ícono de «MACA pruebas» (superficie ui) |

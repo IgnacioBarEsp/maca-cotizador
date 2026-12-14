@@ -156,6 +156,7 @@ jobs:
     environment: qa
     permissions:
       contents: write
+      actions: write
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -269,3 +270,16 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "MACA $TAG · Vista previa" \
             --notes-file "Notas-$TAG.md" --prerelease "${visibility[@]}"
           echo "PASS APK. $kind publicada con firma, alineación de 16 KB y SHA-256 verificados." >> "$GITHUB_STEP_SUMMARY"
+      - name: Borrar el APK sin firmar de los artefactos
+        # D-060: con el repositorio público, un artefacto lo baja cualquiera con sesión en GitHub. El APK sin firmar
+        # solo vive mientras se firma; este paso lo borra aunque la firma falle. Si el trabajo ni arranca, caduca en 1 día.
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "maca-apk-unsigned") | .id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
+          echo "Artefacto maca-apk-unsigned borrado de la ejecución."

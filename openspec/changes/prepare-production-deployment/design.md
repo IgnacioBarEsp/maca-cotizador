@@ -31,6 +31,7 @@ Producción vive en la cuenta de Cloudflare de MACA y QA en la de desarrollo. El
 - Los demás Minor de la segunda revisión (4) y de la tercera (6) quedan como límites conocidos, por decisión del Orquestador: no se corrigen en este change. Su lista está en las revisiones del Orquestador.
 
 - Con el repositorio público (D-060), la Release en borrador es una decisión de la rama `nube/produccion-piloto`: conserva lo que hacía la Release en el repositorio privado (solo la ven quienes escriben). Que un borrador no cree su etiqueta hasta publicarse y que `GITHUB_TOKEN` con `contents: write` lo vea con `gh release view` sale de la documentación de GitHub; no se probó contra GitHub.
+- El APK sin firmar sigue pasando de un job a otro como artefacto. Con el repositorio público lo baja cualquiera con sesión en GitHub mientras exista: el job de firma lo borra al terminar (`actions: write`, `if: always()`), pero queda a la vista los minutos de la firma, y si ese job no arranca caduca en 1 día. Lleva lo mismo que el APK firmado (origen y llave web de Firebase, públicos). Firmar en el mismo job evitaría el artefacto, pero metería los secretos de firma en el job que corre los scripts del repositorio; no se hace. Que `actions: write` baste para borrar el artefacto de la propia corrida sale de la documentación de GitHub; no se probó.
 
 ## Migration Plan
 1. Fusionar el PR. 2. Ignacio crea el entorno `produccion` y sus secretos (guía 07, 2.3). 3. Etiqueta `v0.6.0` en el commit de `main`. 4. `deploy-produccion.yml` y luego `apk-produccion.yml`.

@@ -1,6 +1,6 @@
 // D-060 (13 dic 2026): el repositorio es público. Los dos flujos de APK exigían un repositorio privado y se
 // negaban a compilar. Con el repositorio público siguen compilando, pero la Release queda como borrador: solo la ven
-// quienes escriben en el repositorio, igual que antes con el repositorio privado. Estas pruebas fallan con ae3b1d4.
+// quienes escriben en el repositorio. El APK sin firmar se borra de los artefactos al firmar. Estas pruebas fallan con ae3b1d4.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,9 +19,9 @@ const step = (text, name) => {
   return next < 0 ? text.slice(start) : text.slice(start, start + 1 + next);
 };
 
-for (const [file, publish] of [
-  ['apk-produccion.yml', 'Publicar Release de producción'],
-  ['release-apk.yml', 'Publicar Release'],
+for (const [file, publish, artifact, prerelease] of [
+  ['apk-produccion.yml', 'Publicar Release de producción', 'maca-apk-produccion-unsigned', false],
+  ['release-apk.yml', 'Publicar Release', 'maca-apk-unsigned', true],
 ]) {
   describe(`${file} con el repositorio público (D-060)`, () => {
     const text = flow(file);
@@ -35,17 +35,32 @@ for (const [file, publish] of [
       assert.match(text, /\^v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$/);
     });
 
-    it('publica como borrador cuando el repositorio es público', () => {
+    it('publica como borrador solo cuando el repositorio es público', () => {
       const block = step(text, publish);
       assert.match(block, /REPO_PRIVATE: \$\{\{ github\.event\.repository\.private \}\}/);
-      assert.match(block, /if \[\[ "\$REPO_PRIVATE" == true \]\]; then/);
-      assert.match(block, /visibility=\(--draft\)/);
+      const privado = block.match(/if \[\[ "\$REPO_PRIVATE" == true \]\]; then\n([\s\S]*?)\n\s*else\n([\s\S]*?)\n\s*fi/);
+      assert.ok(privado, 'falta la rama privado/público');
+      assert.ok(!/--draft/.test(privado[1]), 'la rama privada no debe crear borrador');
+      assert.match(privado[2], /visibility=\(--draft\)/);
       assert.match(block, /gh release create [^\n]*\\\n[^\n]*\\\n[^\n]*"\$\{visibility\[@\]\}"/);
+      if (prerelease) assert.match(block, /--prerelease "\$\{visibility\[@\]\}"/);
+      else assert.ok(!/--prerelease/.test(block), 'producción no es pre-release');
     });
 
     it('el resumen dice si quedó como borrador', () => {
       const block = step(text, publish);
-      assert.match(block, /borrador/);
+      assert.match(block, /kind="Release en borrador[^"]*"/);
+      assert.match(block, /echo "PASS APK[^"]*\$kind[^"]*" >> "\$GITHUB_STEP_SUMMARY"/);
+    });
+
+    it('borra el APK sin firmar de los artefactos aunque la firma falle', () => {
+      const job = text.slice(text.indexOf('\n  sign-and-release:'));
+      assert.match(job, /permissions:\n {6}contents: write\n {6}actions: write\n/);
+      const block = step(job, 'Borrar el APK sin firmar de los artefactos');
+      assert.match(block, /if: \$\{\{ always\(\) \}\}/);
+      assert.ok(block.includes(`select(.name == "${artifact}")`), 'busca el artefacto equivocado');
+      assert.match(block, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/actions\/artifacts\/\$id"/);
+      assert.ok(text.includes(`name: ${artifact}`), 'el nombre no coincide con el que se sube');
     });
   });
 }

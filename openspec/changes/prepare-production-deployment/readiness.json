@@ -28,7 +28,7 @@
       "id": "relative-link-check",
       "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Comprobador local de enlaces relativos sobre los .md que cambian frente a main 66ec825: 133 enlaces, 0 rotos (14 dic 2026).",
+      "justification": "Comprobador local de enlaces relativos sobre los .md que cambian frente a main 66ec825: 0 enlaces rotos (14 dic 2026, después de la revisión independiente).",
       "profileCondition": null
     },
     {
@@ -147,7 +147,7 @@
       "id": "visual-check-when-configured",
       "status": "pending",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Se revisa en el S21.",
+      "justification": "Se revisa en el S21. residency:state:check falla mientras falte la tabla «Revisión visual» del ícono de «MACA pruebas» (superficie ui): necesita el protocolo de diseño (galería y elección), tarea 3.7, Orquestador en PC.",
       "profileCondition": null
     },
     {

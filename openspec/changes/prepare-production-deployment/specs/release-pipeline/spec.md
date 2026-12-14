@@ -43,6 +43,7 @@ The production APK SHALL be built only for a vX.Y.Z tag that matches the app ver
 #### Scenario: The repository is public
 - **WHEN** the production APK is published from a public repository
 - **THEN** the Release is created as a draft that only repository writers can see, and the summary says so.
+- **AND** the signing job deletes the unsigned APK artifact when it finishes, even if signing fails.
 
 ### Requirement: Backup watcher
 
@@ -87,6 +88,7 @@ A matching existing v-tag or a manual request for that tag SHALL build a signed 
 #### Scenario: The repository is public
 - **WHEN** the preview APK is published from a public repository
 - **THEN** the Release is created as a draft prerelease and the summary says it is a draft.
+- **AND** the signing job deletes the unsigned APK artifact when it finishes, even if signing fails.
 
 #### Scenario: Signing settings are missing
 - **WHEN** a signing secret is absent

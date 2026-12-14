@@ -20,5 +20,7 @@
 - [x] 3.2 Descripción del PR escrita en [pr-description.md](pr-description.md), sin abrir el PR.
 - [x] 3.5 Rama al día con `main` en `66ec825` (`nube/produccion-piloto`, 14 dic): las migraciones 0001 a 0004 pasan la compuerta; pruebas de la suite completa en verde ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
 - [x] 3.6 Repositorio público (D-060): los dos flujos de APK ya no exigen repositorio privado y publican la Release en borrador; pruebas que fallaban antes y pasan después; guía 07 al día con la ruta corta del piloto.
+- [x] 3.8 Con el repositorio público, el job de firma borra el APK sin firmar de los artefactos al terminar, aunque la firma falle; pruebas que fallaban antes y pasan después.
 - [ ] 3.3 Revisión final del Orquestador sobre la rama completa.
 - [ ] 3.4 Primer despliegue real y ensayo de reversa (Ignacio).
+- [ ] 3.7 Tabla «Revisión visual» del ícono de «MACA pruebas» con el protocolo de diseño (galería y elección), para que pase `residency:state:check` (Orquestador, PC).
