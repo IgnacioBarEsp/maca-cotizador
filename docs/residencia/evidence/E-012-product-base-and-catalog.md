@@ -149,3 +149,20 @@ El mismo revisor volvió a correr las tres suites y sus scripts de la primera pa
 
 - **Prueba en el Galaxy S21 y con dos dispositivos reales.** Necesita el entorno de prueba desplegado y una cuenta de Firebase, que llegan en el bloque del cotizador (24 de noviembre al 1 de diciembre, D-043). Este change cubre la sincronización entre dos dispositivos con las pruebas del Worker en `workerd`. La prueba en el teléfono, con TalkBack, la suite de contrato en el dispositivo y la alineación de 16 KB del APK, pasa al change del cotizador.
 - **Medición de CPU del pull.** Miniflare no mide el tiempo de CPU de producción; se mide en el entorno de prueba desplegado.
+
+## Corrección de la auditoría de la app (#232, 14 de diciembre de 2026)
+
+Corrige la afirmación de #301 de «0 vulnerabilidades de producción»: `npm audit --omit=dev` en `product/app` reportaba 13 hallazgos (8 moderados, 4 altos, 1 crítico). Los 13 viven en la cadena de herramientas (`expo` los declara como dependencias), no en el código que llega al APK o al bundle web.
+
+| Paquete | Gravedad | Cadena | Resultado |
+|---|---|---|---|
+| `cross-spawn` | crítico | CLI y Metro | Corregido (7.1.5) con `npm audit fix` |
+| `node-forge` | alto | servidor de desarrollo de la CLI | Corregido (1.4.5) |
+| `ws` | alto | Metro | Corregido (7.5.15 y 8.23.2) |
+| `terser` | moderado | minificador del bundle | Corregido (5.51.4) |
+| `zod` 3.25.76 | alto | `@expo/cli` (validación de configuración propia) | **Queda**: el arreglo exige zod 4.6.6, otra versión mayor que `@expo/cli` 57 no acepta. Solo herramienta, no entra al bundle |
+| `@expo/cli` | alto | hereda `zod` | **Queda**, por la misma causa |
+| `glob`, `minimatch`, `@expo/fingerprint`, `expo` | moderado | CLI y configuración | **Queda**: el arreglo propone `expo@52` (bajar de SDK, rechazado) |
+| `css-what`, `css-select`, `react-native-svg` | moderado | análisis de CSS dentro de SVG | **Queda**: el arreglo propone `react-native-svg@10` (rebaja de mayor). La app no usa `SvgXml`, `SvgCss` ni `SvgUri` con SVG ajenos |
+
+Después: 9 hallazgos (7 moderados, 2 altos, 0 críticos), todos de herramientas. Se aplicó `npm audit fix` sin `--force` y sin `overrides`. Verificación: `tsc --noEmit` limpio, `vitest run --pool=threads` 1147/1147 y `export:web:local` correcto. Se reevalúan al subir de SDK de Expo y en la puerta de seguridad previa al despliegue (#62).
