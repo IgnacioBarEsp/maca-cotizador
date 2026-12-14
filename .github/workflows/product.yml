@@ -22,6 +22,12 @@ on:
 permissions:
   contents: read
 
+# Un push nuevo al mismo pull request cancela la corrida vieja, que ya no es evidencia de nada (auditoría del flujo).
+# Llamada desde otro workflow, el grupo es su run_id: nunca se cancela ni choca con el grupo de quien la llama.
+concurrency:
+  group: product-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   shared:
     name: Shared protocol and domain (Node 24.18.0)

@@ -110,3 +110,5 @@ Las recetas, costos, fotografías, contactos, audios y archivos originales perma
 ## Cómo se trabaja
 
 Cada cambio relevante sigue el flujo SDD del repositorio: issue → preparación → propuesta OpenSpec → implementación → pruebas y revisión adversarial → revisión de las seis guías → archivo/sincronización → PR/CI → cierre. La arquitectura de producción está en el [ADR-001](08-architecture-decision.md), aprobado por Ignacio el 3 de octubre de 2026 (#88).
+
+La [auditoría del flujo del 14 de diciembre de 2026](../engineering/auditoria-flujo/README.md) compara este método con la industria, mide su costo en CI y tokens, y deja las mejoras pendientes con su clase.
