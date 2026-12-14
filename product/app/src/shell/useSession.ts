@@ -26,6 +26,7 @@ import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { passwordField, type PasswordChange } from '../ui/passwordForm';
+import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
   AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
 } from '../sync/identity';
@@ -65,9 +66,6 @@ function requireApiBase(): string {
   return API_BASE;
 }
 const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
-/** #137 (P-32): «si» once the welcome was seen on this phone; the first tip on Cotizar, «si» until «Entendido». */
-const WELCOME_META = 'welcomeSeen';
-const FIRST_TIP_META = 'firstTip';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
 const updateReminders = createReminderController(orderNotificationPlatform);
@@ -1104,7 +1102,7 @@ export function useSession() {
 
   // #137 (P-32): the welcome the first time on this phone without an account, and the one tip on Cotizar after it.
   // Kept in this phone's meta; the tip survives the store change of a sign-in in memory.
-  const [welcome, setWelcome] = useState<{ seen: boolean; tip: boolean } | null>(null);
+  const [welcome, setWelcome] = useState<WelcomeState | null>(null);
   const [welcomeReplay, setWelcomeReplay] = useState(false);
   useEffect(() => {
     if (!session) {
@@ -1114,7 +1112,7 @@ export function useSession() {
     let live = true;
     void Promise.all([session.store.getMeta(WELCOME_META), session.store.getMeta(FIRST_TIP_META)])
       .then(([seen, tip]) => {
-        if (live) setWelcome((now) => ({ seen: seen === 'si' || Boolean(session.linkedCode) || (now?.seen ?? false), tip: tip === 'si' || (now?.tip ?? false) }));
+        if (live) setWelcome((now) => welcomeFromMeta(seen, tip, session.linkedCode, now));
       })
       .catch(() => { if (live) setWelcome((now) => now ?? { seen: true, tip: false }); });
     return () => { live = false; };
@@ -1142,7 +1140,7 @@ export function useSession() {
     passphraseIsNew,
     /** #137 (P-32): loaded once the store opens, so the welcome never flashes the tabs first. */
     welcomeReady: welcome !== null,
-    welcomeOpen: welcomeReplay || (welcome !== null && !welcome.seen && !session?.linkedCode),
+    welcomeOpen: welcomeIsOpen(welcome, session?.linkedCode, welcomeReplay),
     welcomeReplay,
     firstTip: welcome?.tip ?? false,
     finishWelcome,

@@ -82,7 +82,7 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
             </>
           ) : (
             <>
-              <Field line label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" autoFocus />
+              <Field line label="Correo de tu cuenta" value={email} onChangeText={(value) => { setEmail(value); setReset(null); }} autoCapitalize="none" keyboardType="email-address" autoComplete="email" autoFocus />
               <Field line label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry reveal autoComplete="current-password" onSubmitEditing={() => void enter()} />
               <Button label={api.busy ? 'Entrando…' : 'Entrar'} busy={api.busy} onPress={() => void enter()} disabled={!ready} />
               {api.message !== '' && <Notice tone="error">{api.message}</Notice>}

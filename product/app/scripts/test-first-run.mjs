@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
+import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
 import { serveRouteFixture } from './web-route-fixture.mjs';
 
 const app = resolve(import.meta.dirname, '..');
@@ -51,6 +52,7 @@ test('Primer uso: bienvenida, entrar en su lugar, aviso y volver a verla', { tim
     await wide.close();
 
     const context = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    await scaleEveryText(context);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -59,6 +61,21 @@ test('Primer uso: bienvenida, entrar en su lugar, aviso y volver a verla', { tim
     await page.getByText('Bienvenida a MACA').waitFor({ timeout: 20_000 });
     assert.equal(await page.getByRole('tab', { name: 'Cotizar', exact: true }).count(), 0, 'la bienvenida va antes de las pestañas');
     await shot(page, 'ronda2-real-360-bienvenida.png');
+    // Every control of the welcome is at least 48 px tall, and at 200 % nothing breaks a word or leaves the screen.
+    const tall = async (names) => {
+      for (const name of names) {
+        const box = await button(name).boundingBox();
+        assert.ok(box && box.height >= 48, `${name}: ${box?.height} px`);
+      }
+    };
+    const fits = async () => {
+      await setTextSize(page, 200);
+      assert.deepEqual(await brokenWords(page), []);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada se sale de lado al 200 %');
+      await setTextSize(page, 100);
+    };
+    await tall(['Entrar con mi cuenta', 'Usar sin cuenta, solo en este teléfono']);
+    await fits();
 
     await button('Entrar con mi cuenta').tap();
     await page.getByLabel('Correo de tu cuenta').fill('rosa@ejemplo.mx');
@@ -67,6 +84,8 @@ test('Primer uso: bienvenida, entrar en su lugar, aviso y volver a verla', { tim
     await button('Olvidé mi contraseña').tap();
     await button('Enviarme el enlace').waitFor();
     await shot(page, 'ronda2-real-360-entrar.png');
+    await tall(['Entrar', 'Mostrar (Contraseña)', 'Enviarme el enlace', 'Cancelar']);
+    await fits();
     await button('Cancelar').tap();
 
     await button('Usar sin cuenta, solo en este teléfono').tap();
