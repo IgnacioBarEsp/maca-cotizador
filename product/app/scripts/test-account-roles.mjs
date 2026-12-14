@@ -175,6 +175,16 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await button(/^Dora Ficticia,/).click();
         assert.equal(await button('Quitar acceso').count(), 1, 'solo la persona tocada muestra «Quitar acceso»');
         await shot('p22-aprobada');
+        // Permisos: la propia fila no ofrece «Quitar acceso»; en otra, pide confirmación antes de quitar.
+        await button(/^Ana Ficticia/).click();
+        assert.equal(await button('Quitar acceso').count(), 0, 'la propia fila no ofrece «Quitar acceso»');
+        await button(/^Dora Ficticia,/).click();
+        await button('Quitar acceso').click();
+        await page.getByLabel(/^¿Quitar el acceso de Dora/).filter({ visible: true }).first().waitFor();
+        await button('Conservar').waitFor();
+        await page.getByText('Dora Ficticia', { exact: false }).filter({ visible: true }).first().waitFor();
+        await button('Conservar').click();
+        assert.ok(await button(/^Dora Ficticia,/).count() >= 1, 'sin confirmar, Dora sigue con acceso');
       });
 
       await step('P-21: la colaboradora ve lo que puede cambiar y no ve «Personas»', async () => {
@@ -184,6 +194,8 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         // Orquestador M1 (#292): it also says what she cannot change.
         await text('Catálogo, precios y reglas los cambia una administradora.').waitFor();
         assert.equal(await page.getByText('Personas', { exact: true }).count(), 0, 'sin Personas');
+        assert.equal(await button(/^Personas del taller/).count(), 0, 'la colaboradora no ve la fila «Personas del taller»');
+        assert.equal(await button('Quitar acceso').count() + await button(/^Aprobar a /).count(), 0, 'la colaboradora no puede quitar ni aprobar');
         assert.ok(await button('Cerrar sesión').isVisible(), '«Cerrar sesión» a la vista');
         assert.ok(await button('Cambiar de cuenta').isVisible(), '«Cambiar de cuenta» a la vista');
         await fits('colaboradora');
