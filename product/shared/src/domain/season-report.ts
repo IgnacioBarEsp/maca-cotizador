@@ -29,7 +29,13 @@ const ORDER_GROUP = {
   cancelado: 'cancelados',
 } as const satisfies Record<OrderState, string>;
 
-type OrderGroup = (typeof ORDER_GROUP)[OrderState];
+export type SeasonOrderGroup = (typeof ORDER_GROUP)[OrderState];
+type OrderGroup = SeasonOrderGroup;
+
+/** El grupo de florista de un estado (P-27 C2): la pantalla lista los pedidos de una fila con el mismo reparto. */
+export function seasonOrderGroup(state: OrderState): SeasonOrderGroup {
+  return ORDER_GROUP[state];
+}
 
 export interface SeasonReport {
   start: string;
@@ -41,7 +47,7 @@ export interface SeasonReport {
   quotes: { sent: number; accepted: number; acceptancePercent: number | null };
 }
 
-function seasonDates(season: Season, today: Date): Pick<SeasonReport, 'start' | 'end'> {
+export function seasonDates(season: Season, today: Date): Pick<SeasonReport, 'start' | 'end'> {
   if (season.kind === 'otra') return { start: season.start, end: season.end };
   const year = localDate(today).slice(0, 4);
   return season.kind === 'san-valentin'

@@ -325,7 +325,7 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); setPickingBouquet({ clientId: null }); }}
             availableWays={quoteWays}
             onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-          {tab === 'pedidos' && <OrdersScreen key={`${settingsScope}:${agendaKey}`} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
+          {tab === 'pedidos' && <OrdersScreen key={`${settingsScope}:${agendaKey}`} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} onQuote={() => setTab('cotizar')} />}
           {tab === 'clientes' && <ClientsScreen key={settingsScope} api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
           {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} onQuote={begin}

@@ -30,6 +30,7 @@ export const FLOWS: FlowRegistry = {
     QuoteRulesScreen: { file: 'src/ui/QuoteRulesScreen.tsx', name: 'Reglas de tus cotizaciones' },
     PreferencesScreen: { file: 'src/ui/PreferencesScreen.tsx', name: 'Preferencias' },
     HelpScreen: { file: 'src/ui/HelpScreen.tsx', name: 'Ayuda' },
+    SeasonResultsScreen: { file: 'src/ui/SeasonResultsScreen.tsx', name: 'Resultados de la temporada' },
     DeviceScreen: { file: 'src/ui/DeviceScreen.tsx', name: 'Cuenta' },
     DeliveryScreen: { file: 'src/ui/DeliveryScreen.tsx', name: 'Días y horas de envío' },
     ZonesScreen: { file: 'src/ui/ZonesScreen.tsx', name: 'Zonas de envío' },
@@ -329,10 +330,11 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-19', name: 'Ver resultados de la temporada', tab: 'pedidos',
-      trigger: 'Pedidos › «Resultados de San Valentín» (#66, ronda 2, variante C2: la pantalla aún no existe)',
+      trigger: 'Pedidos › «Resultados de San Valentín» o «Resultados de Día de las Madres», según la última temporada que empezó (#66, P-27 C2)',
       steps: [
-        { screen: 'OrdersScreen', action: '«Resultados de San Valentín»', result: 'La temporada vigente con lo vendido, los pedidos por estado y las cotizaciones aceptadas', place: 'pantalla' },
-        { screen: 'OrdersScreen', action: 'Elegir la temporada: San Valentín, Día de las Madres u Otra con sus dos fechas y «Listo»', result: 'Las mismas tres respuestas para esa temporada, o el estado vacío con «Cotizar un ramo»', place: 'dato' },
+        { screen: 'OrdersScreen', action: '«Resultados de …»', result: 'Resultados con la temporada vigente: lo vendido, los pedidos por estado y las cotizaciones aceptadas', place: 'pantalla' },
+        { screen: 'SeasonResultsScreen', action: 'Elegir la temporada: San Valentín, Día de las Madres u Otra con sus dos fechas y «Listo»', result: 'Las mismas tres respuestas para esa temporada, o el estado vacío con «Cotizar un ramo»', place: 'hoja' },
+        { screen: 'SeasonResultsScreen', action: 'Una fila de estado, como «Apartados»', result: 'Los pedidos de ese estado en la temporada; cada uno abre su ficha', place: 'pantalla' },
       ],
       taps: { usual: 2, long: 6, source: 'codigo' },
       remember: 'La temporada elegida mientras la pantalla está abierta; nada se escribe ni se guarda',
