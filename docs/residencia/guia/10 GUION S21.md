@@ -9,7 +9,7 @@ Issue [#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254), 14 de 
 
 ## 0. Antes de empezar
 
-- [ ] **APK de QA instalado** en el S21 (la app de QA, no la de MACA real). Si el teléfono tiene un APK con otra firma, antes de desinstalarlo toca «Guardar todo ahora» en Ajustes › Cuenta y espera a que no queden cambios sin enviar ([ACTIVAR_DESPLIEGUE_Y_RELEASES](../../engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md), paso de la pre-release). Compara el SHA256 del APK con su archivo `.sha256`.
+- [ ] **APK de QA instalado** en el S21 (la app de QA, no la de MACA real). Antes de desinstalar o reinstalar cualquier APK, siempre toca «Guardar todo ahora» en Ajustes › Cuenta y espera a que no queden cambios sin enviar ([ACTIVAR_DESPLIEGUE_Y_RELEASES](../../engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md), paso de la pre-release). Compara el SHA256 del APK con su archivo `.sha256`.
 - [ ] **Datos ficticios.** Catálogo y clientas de QA. Nada de personas reales, ni en nombres, teléfonos ni fotos.
 - [ ] **TalkBack apagado** (Ajustes › Accesibilidad). No lo enciendas con `adb`: no es seguro. La parte de TalkBack se prueba a mano en la sección 12, encendido desde Ajustes.
 - [ ] **Batería** al 50 % o más, sin ahorro de energía, y WhatsApp instalado con un chat propio de prueba.
@@ -105,7 +105,7 @@ Pestaña Clientes.
 
 ## 7. Catálogo, Excel y selector de archivos (F-11; P-04, P-23; #138)
 
-Antes: copia al teléfono un `.xlsx` **real** (el catálogo de la florista con datos ficticios o una copia sin precios reales) y un `.csv` ficticio.
+Antes: copia al teléfono un `.xlsx` hecho en Excel **solo con datos ficticios** (flores y precios inventados; nunca el catálogo real) y un `.csv` ficticio.
 
 | # | Paso | Qué tocar | Debe verse | Resultado |
 |---|---|---|---|---|
