@@ -68,10 +68,11 @@ test('Club Florece en Edge a 360 × 800', { timeout: 300_000 }, async (suite) =>
       const text = await cardText();
       assert.match(text, /3 de 8/);
       assert.match(text, /d'tallitos · hasta el 31 de diciembre/);
-      assert.match(text, /Pedido entregado y pagado completo, de \$500 o más sin envío · faltan 5/);
+      assert.match(text, /Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · faltan 5/);
       assert.doesNotMatch(text, /2026|Canjear|Deshacer|ver pedido|No cuenta/);
+      assert.doesNotMatch(text, /\$|entregado|cancelado/);
       const body = await page.locator('body').innerText();
-      for (const motive of ["sumó 1 d'tallito", 'aún no se entrega', 'faltan $200.00 por pagar', 'menos de $500 sin envío', 'fuera de las fechas del Club']) {
+      for (const motive of ["sumó 1 d'tallito", 'aún no se entrega', 'falta terminar de pagar', 'pedido sin el mínimo del Club', 'fuera de las fechas del Club']) {
         assert.ok(body.includes(motive), motive);
       }
       await capture('ficha');

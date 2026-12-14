@@ -36,7 +36,7 @@ export function ClubFloreceCard({ view, busy, error, onRedeem, onUndo }: {
     <View testID="club-florece" accessibilityRole="summary" accessibilityLabel={view.label} style={styles.card}>
       {view.undo && <View accessibilityLiveRegion="polite" style={styles.undo}>
         <Text style={styles.undoLine}>{view.undo.line}</Text>
-        <Tap accessibilityLabel={`Deshacer canje de la ${view.undo.line.replace(' canjeada', '').toLowerCase()}`}
+        <Tap accessibilityLabel={view.undo.label}
           disabled={busy} onPress={() => onUndo(view.undo!.id)} style={styles.undoTap} instant>
           <Text style={styles.undoText}>Deshacer</Text>
         </Tap>

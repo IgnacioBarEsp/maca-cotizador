@@ -3,12 +3,10 @@
 // redemptions this phone made. The Worker has no `redemption` entity yet (task 3.3 of redeem-club-florece-once), so a
 // redemption lives in this phone's store (meta) and nothing on the server protects it: the copy never says otherwise.
 import {
-  CLUB_FLORECE_CARD_SIZE, CLUB_FLORECE_MIN_ITEMS_CENTS, clubCard, flowerVerdict, isGiftOrderId, planRedemption,
+  CLUB_FLORECE_CARD_SIZE, clubCard, flowerVerdict, isGiftOrderId, planRedemption,
   planUndoRedemption, type ClubOrder, type ClubPayment, type ClubRedemption, type ClubWindow, type GiftState,
 } from '../../../shared/src/domain/club-florece';
-import { orderBalance } from '../../../shared/src/domain/order';
 import type { RecordStore } from '../../../shared/src/protocol/store';
-import { formatMoney } from '../catalog/format';
 
 /** Device meta with this phone's redemptions, until the sync entity exists (3.3). */
 export const CLUB_META = 'clubFloreceRedemptions';
@@ -97,7 +95,7 @@ export interface ClubView {
   canRedeem: boolean;
   notice: string | null;
   /** The latest redemption, only while «Deshacer» applies: latest card, gift state known and not delivered. */
-  undo: { id: string; line: string } | null;
+  undo: { id: string; line: string; label: string } | null;
   owed: number;
   label: string;
 }
@@ -139,13 +137,12 @@ export function clubView(input: ClubInput): ClubView {
   const countRest = full ? " d'tallitos · jardín completo"
     : card.owed > 0 ? ` d'tallitos · debe ${card.owed} ${plural(card.owed, "d'tallito", "d'tallitos")}`
       : open ? ` d'tallitos${until ? ' · ' + until : ''}` : " d'tallitos · el Club ya cerró";
-  const minimum = formatMoney(CLUB_FLORECE_MIN_ITEMS_CENTS).replace(/\.00$/, '');
   const missing = CLUB_FLORECE_CARD_SIZE - card.flowersOnCard + card.owed;
   const rule = full
     ? (window.endDate ? `Vigente al ${clubDate(window.endDate)}` : 'Jardín completo')
     : card.owed > 0
-      ? `El próximo pedido entregado y pagado (${minimum} o más sin envío) repone esa flor · faltan ${missing} para otro regalo`
-      : `Pedido entregado y pagado completo, de ${minimum} o más sin envío · ${plural(missing, 'falta', 'faltan')} ${missing}`;
+      ? `El próximo pedido que llegue pagado y con el mínimo del Club repone esa flor · faltan ${missing} para otro regalo`
+      : `Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · ${plural(missing, 'falta', 'faltan')} ${missing}`;
   const rings: Ring[] = Array.from({ length: CLUB_FLORECE_CARD_SIZE }, (_, index) =>
     index < card.flowersOnCard ? (full ? 'dorado' : 'flor') : 'vacio');
   let undo: ClubView['undo'] = null;
@@ -155,13 +152,14 @@ export function clubView(input: ClubInput): ClubView {
       clientIds: input.clientIds, redemptions, id: active.id, now: input.today, orders,
       giftState: giftState(active.giftOrderId, input.orders, input.synced),
     });
-    if (plan.ok) undo = { id: active.id, line: `Tarjeta ${active.cardNumber} canjeada` };
+    if (plan.ok) undo = { id: active.id, line: `Tarjeta ${active.cardNumber} canjeada`, label: `Deshacer canje de la tarjeta ${active.cardNumber}` };
   }
   const label = `Club Florece, tarjeta ${card.cardNumber}, ${count} d'tallitos`
     + (full ? ', jardín completo' : '') + (card.owed > 0 ? `, debe ${card.owed}` : '');
   return {
     cardNumber: card.cardNumber, title, count, countRest, rings, rule, full, canRedeem: card.canRedeem,
-    notice: card.canRedeem ? 'El canje se guarda solo en este teléfono' : null,
+    // Persistent while a redemption can be made or undone: it lives only in this phone's meta (no dismiss control).
+    notice: card.canRedeem || undo ? 'El canje se guarda solo en este teléfono' : null,
     undo, owed: card.owed, label,
   };
 }
@@ -173,19 +171,20 @@ function lastActive(clientIds: readonly string[], redemptions: readonly ClubRede
   return mine.sort((a, b) => b.cardNumber - a.cardNumber || b.attempt - a.attempt)[0] ?? null;
 }
 
-/** Why one order of the profile counts or not, as the history row says it (no manual «No cuenta»). */
+/**
+ * Why one order of the profile counts or not, as the history row says it (no manual «No cuenta»).
+ * The profile never shows amounts or order states (Clientes privacy rule, C-04): no «$», no «entregado»
+ * or «cancelado»; the card's rule follows the same limit.
+ */
 export function clubMotive(order: ClubOrderInput, payments: readonly ClubPaymentInput[], window: ClubWindow = CLUB_WINDOW): string | null {
   const verdict = flowerVerdict(clubOrders([order])[0]!, payments, window);
   switch (verdict) {
     case 'cuenta': return "sumó 1 d'tallito";
     case 'no_entregado': return 'aún no se entrega';
-    case 'bajo_minimo': return `menos de ${formatMoney(CLUB_FLORECE_MIN_ITEMS_CENTS).replace(/\.00$/, '')} sin envío`;
-    case 'falta_pago': {
-      const balance = orderBalance(order.totalCents, payments.filter((payment) => payment.orderId === order.id));
-      return `faltan ${formatMoney(balance)} por pagar`;
-    }
+    case 'bajo_minimo': return 'pedido sin el mínimo del Club';
+    case 'falta_pago': return 'falta terminar de pagar';
     case 'fuera_de_fechas': return 'fuera de las fechas del Club';
-    case 'cancelado': return "cancelado · no suma d'tallito";
+    case 'cancelado': return "se canceló · no suma d'tallito";
     case 'regalo': return "d'tallito sorpresa · no suma d'tallito";
     case 'borrado': return null;
   }

@@ -24,7 +24,7 @@ describe('clubView', () => {
     expect(view.count).toBe('3 de 8');
     expect(view.countRest).toBe(" d'tallitos · hasta el 31 de diciembre");
     expect(view.rings).toEqual(['flor', 'flor', 'flor', 'vacio', 'vacio', 'vacio', 'vacio', 'vacio']);
-    expect(view.rule).toBe('Pedido entregado y pagado completo, de $500 o más sin envío · faltan 5');
+    expect(view.rule).toBe('Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · faltan 5');
     expect(view.canRedeem).toBe(false);
     expect(view.notice).toBeNull();
     expect(view.undo).toBeNull();
@@ -50,7 +50,7 @@ describe('clubView', () => {
     const view = clubView(input(eight, { stored }));
     expect(view.title).toBe('Club Florece · tarjeta 2');
     expect(view.count).toBe('0 de 8');
-    expect(view.undo).toEqual({ id: 'cf-c1-1', line: 'Tarjeta 1 canjeada' });
+    expect(view.undo).toEqual({ id: 'cf-c1-1', line: 'Tarjeta 1 canjeada', label: 'Deshacer canje de la tarjeta 1' });
     // Unknown gift (something waits to be sent): no «Deshacer» (Minor 4).
     expect(clubView(input(eight, { stored, synced: false })).undo).toBeNull();
   });
@@ -96,7 +96,7 @@ describe('clubView', () => {
     expect(view.owed).toBe(1);
     expect(view.count).toBe('0 de 8');
     expect(view.countRest).toBe(" d'tallitos · debe 1 d'tallito");
-    expect(view.rule).toBe('El próximo pedido entregado y pagado ($500 o más sin envío) repone esa flor · faltan 9 para otro regalo');
+    expect(view.rule).toBe('El próximo pedido que llegue pagado y con el mínimo del Club repone esa flor · faltan 9 para otro regalo');
     expect(view.undo).toBeNull();
   });
 
@@ -118,10 +118,10 @@ describe('clubMotive: the reason comes from flowerVerdict, never a manual «No c
   it.each([
     [order('a'), paid(order('a')), "sumó 1 d'tallito"],
     [order('b', { state: 'listo' }), paid(order('b')), 'aún no se entrega'],
-    [order('c', { itemsCents: 45000, totalCents: 45000 }), paid(order('c', { totalCents: 45000 })), 'menos de $500 sin envío'],
-    [order('d'), [{ orderId: 'd', amountCents: 48000 }], 'faltan $200.00 por pagar'],
+    [order('c', { itemsCents: 45000, totalCents: 45000 }), paid(order('c', { totalCents: 45000 })), 'pedido sin el mínimo del Club'],
+    [order('d'), [{ orderId: 'd', amountCents: 48000 }], 'falta terminar de pagar'],
     [order('e', { createdAt: '2026-02-18T18:00:00Z' }), paid(order('e')), 'fuera de las fechas del Club'],
-    [order('f', { state: 'cancelado' }), [], "cancelado · no suma d'tallito"],
+    [order('f', { state: 'cancelado' }), [], "se canceló · no suma d'tallito"],
     [order('cf-c1-1-r1'), [], "d'tallito sorpresa · no suma d'tallito"],
   ])('%#', (o, payments, text) => {
     expect(clubMotive(o, payments)).toBe(text);

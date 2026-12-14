@@ -37,6 +37,14 @@ describe('ClubFloreceCard', () => {
     expect(html).not.toContain('No cuenta');
   });
 
+  it('never shows an amount or an order state (Clientes privacy rule, C-04)', () => {
+    const owed = orders(8).map((o, i) => (i === 7 ? { ...o, state: 'cancelado' as const } : o));
+    for (const html of [draw(orders(3)), draw(orders(8)), draw(owed, { stored: [{ id: 'cf-c1-1', clientId: 'c1', cardNumber: 1, attempt: 1, giftOrderId: 'cf-c1-1-r1', redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'f', undoneAt: null }] })]) {
+      expect(html).not.toContain('$');
+      expect(html).not.toMatch(/entregado|cancelado|saldo/i);
+    }
+  });
+
   it('8 de 8: one redeem action and the notice', () => {
     const html = draw(orders(8));
     expect(html.match(/<button/g)).toHaveLength(1);
@@ -49,6 +57,7 @@ describe('ClubFloreceCard', () => {
     const html = draw(orders(8), { stored });
     expect(html).toContain('Tarjeta 1 canjeada');
     expect(html).toContain('aria-label="Deshacer canje de la tarjeta 1"');
+    expect(html).toContain('El canje se guarda solo en este teléfono');
     expect(html).not.toMatch(/solo deshace|sincroniz/);
   });
 });
