@@ -24,8 +24,6 @@ const defaultEdge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.ex
 const edge = process.env.MACA_EDGE_BINARY ?? (existsSync(defaultEdge) ? defaultEdge : undefined);
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
-// Fictitious, made for this walkthrough only.
-const KEY = 'ficticia-tulipan-azul-toques';
 
 async function exportWeb(folder) {
   if (process.env.MACA_TAPS_WEB) return resolve(process.env.MACA_TAPS_WEB);
@@ -88,9 +86,6 @@ test('Toques en el teléfono sin cuenta: las cinco pestañas responden al dedo',
     const selected = (name) => tab(name).and(page.locator('[aria-selected=true]')).waitFor({ timeout: 5000 });
 
     await page.goto(url);
-    await page.getByLabel('Tu clave secreta').fill(KEY);
-    await page.getByLabel('Escríbela otra vez').fill(KEY);
-    await page.getByLabel('Escríbela otra vez').press('Enter');
     await selected('Cotizar');
 
     await suite.test('la barra de pestañas cambia con tap y con un dedo que se mueve', async () => {
