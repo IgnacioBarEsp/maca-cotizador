@@ -35,6 +35,7 @@ import type { Env } from './env';
 import {
   RETENTION_KINDS,
   RETENTION_MAX_PAGES,
+  hasTrackingMark,
   readPeriods,
   RETENTION_MAX_IMAGE_DELETES,
   retentionCutoffs,
@@ -87,6 +88,13 @@ export async function runRetention(env: Env, step: WorkflowStep): Promise<void> 
         await writeRetentionStatus(env, { estado: 'sin_plazos', en: at });
         return null;
       }
+      // #268: without the mark of migration 0004 the retention would read data written by the new code as old and could
+      // clear it by the phone's date alone. It pauses and says so; the backup goes on (guide 06).
+      if (!(await hasTrackingMark(env))) {
+        console.error('retencion: falta received_since_seq; la retención se pausa hasta corregir la migración 0004');
+        await writeRetentionStatus(env, { estado: 'sin_marcador', en: at });
+        return null;
+      }
       return { at, cut: retentionCutoffs(periods, new Date(at)) };
     });
     if (!plan) return;
@@ -104,13 +112,14 @@ export async function runRetention(env: Env, step: WorkflowStep): Promise<void> 
         const page = await step.do(`retencion-${kind}-${index}`, () => retentionPage(env, kind, plan.cut, after, plan.at, budget));
         totals[kind] += page.anonymized;
         imageBudget -= page.deleted;
-        if (page.outOfBudget) incomplete = true;
+        // A record skipped because it changed meanwhile, or its client became busy, is read again by the next run.
+        if (page.outOfBudget || page.skipped > 0) incomplete = true;
         if (!page.full) break;
         after = page.lastRowid;
       }
     }
     await step.do('retencion-estado', async () => {
-      // «incompleto»: the page limit or the image budget left work for the next run.
+      // «incompleto»: the page limit, the image budget or a skipped record left work for the next run.
       const estado = incomplete ? 'incompleto' : 'ok';
       await writeRetentionStatus(env, { estado, en: new Date().toISOString(), clientas: totals.client, pedidos: totals.order, cotizaciones: totals.quote });
       return true;
@@ -140,7 +149,9 @@ async function writeBackup(env: Env, step: WorkflowStep, id: string, prefix: '' 
   const anonymizeAt = isMonthlyId(id) ? start.createdAt : undefined;
 
   const tables: TableEntry[] = [];
-  for (const table of BACKUP_TABLES) {
+  // meta after records (#268): an anonymization between the two reads then leaves its images either in the copied
+  // record or on the copied pending list, never in neither. Restoring does not depend on the order.
+  for (const table of [...BACKUP_TABLES.filter((name) => name !== 'meta'), 'meta' as const]) {
     const entry: TableEntry = { name: table, rows: 0, chunks: [] };
     for (let index = 0, after = 0; ; index += 1) {
       const page = await step.do(`${prefix}${table}-${index}`, () => backupPage(env, id, table, index, after, anonymizeAt));

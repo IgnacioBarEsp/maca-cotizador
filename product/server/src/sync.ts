@@ -13,7 +13,7 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -21,6 +21,7 @@ import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
+import { lastWrite, lastWriteAfterTracking, receivedInstants } from './retention';
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -55,6 +56,12 @@ interface RecordRow {
   created_seq: number;
   deleted_at: string | null;
   fields: string;
+  /** Server instants of the retention dates (#268); never sent to devices. Absent in pull pages. */
+  received?: string | null;
+  /** Server instant of the last write when it came after migration 0004 (#268); only rows read by readRow. */
+  received_fallback?: string | null;
+  /** Server instant of the last write, whatever code made it (#268); only rows read by readRow. */
+  last_write?: string | null;
 }
 
 interface Plan {
@@ -200,15 +207,16 @@ async function planOperation(
   const touchSeq = (entity: EntityName, id: string) =>
     env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, id);
   const insertRecord = (fields: Fields, dependency?: { entity: EntityName; id: string; revision?: number }) => {
+    const received = receivedInstants(op.entity, null, fields, null, nowIso);
     const value = dependency
       ? 'CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = ? AND id = ? AND deleted_at IS NULL AND (? IS NULL OR revision = ?)) THEN ? END'
       : '?';
     const parameters = dependency ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null] : [];
     // A missing prerequisite inserts NULL into the NOT NULL fields column, aborting the entire batch.
     return env.DB.prepare(
-      `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
-       VALUES (?, ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ${value}) RETURNING *`,
-    ).bind(op.entity, op.entityId, op.opId, device.code, ...parameters, JSON.stringify(fields));
+      `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+       VALUES (?, ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ${value}, ?) RETURNING *`,
+    ).bind(op.entity, op.entityId, op.opId, device.code, ...parameters, JSON.stringify(fields), received);
   };
   // Must directly follow the conditional UPDATE: aborts the batch when that UPDATE changed no row.
   const guard = () => env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0');
@@ -216,7 +224,7 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      const createProblem = validateRecord(op.entity, op.fields);
+      const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
@@ -240,13 +248,16 @@ async function planOperation(
         ).bind(device.code, nowIso, op.entityId, payment.id);
         const checkout = env.DB.prepare(
           `WITH marker(seq) AS MATERIALIZED (SELECT last_insert_rowid())
-           INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
+           INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
            SELECT 'order', ?1, 1, ?2, ?3, seq - 1, seq - 1, NULL,
-             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL) THEN ?6 END
+             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL) THEN ?6 END, ?9
            FROM marker
-           UNION ALL SELECT 'payment', ?7, 1, ?2, ?3, seq, seq, NULL, ?8 FROM marker
+           UNION ALL SELECT 'payment', ?7, 1, ?2, ?3, seq, seq, NULL, ?8, NULL FROM marker
            RETURNING *`,
-        ).bind(op.entityId, op.opId, device.code, op.fields.quoteId, order.quoteRevision, JSON.stringify(order.fields), payment.id, JSON.stringify(payment.fields));
+        ).bind(
+          op.entityId, op.opId, device.code, op.fields.quoteId, order.quoteRevision, JSON.stringify(order.fields), payment.id, JSON.stringify(payment.fields),
+          receivedInstants('order', null, order.fields, null, nowIso),
+        );
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
         return { statements: [...prefix, checkout, ...order.extra], returnedRecord: prefix.length };
       }
@@ -290,7 +301,7 @@ async function planOperation(
         if (event) merged.deliveryHistory = JSON.stringify([...deliveriesOf(before), event]);
       }
       // The server validates the resulting record, not only the patch (10-data-model §1).
-      const mergedProblem = validateRecord(op.entity, merged);
+      const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
       if (op.entity === 'quote') {
         const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso));
@@ -304,8 +315,13 @@ async function planOperation(
         statements: [
           applied,
           env.DB.prepare(
-            'UPDATE records SET fields = ?, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
-          ).bind(JSON.stringify(merged), op.opId, device.code, op.entity, op.entityId, current.revision),
+            'UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
+          ).bind(
+            JSON.stringify(merged),
+            // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
+            receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+            op.opId, device.code, op.entity, op.entityId, current.revision,
+          ),
           guard(),
           log(op.entity, op.entityId, 'update'),
           touchSeq(op.entity, op.entityId),
@@ -326,7 +342,7 @@ async function planOperation(
       const statements = [
         applied,
         env.DB.prepare(
-          "UPDATE records SET deleted_at = ?, fields = '{}', revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL",
+          "UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL",
         ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision),
         guard(),
         log(op.entity, op.entityId, 'delete'),
@@ -382,7 +398,7 @@ async function planOperation(
           applied,
           env.DB.prepare('INSERT INTO client_alias (alias_id, target_id) VALUES (?, ?)').bind(drop.id, keep.id),
           env.DB.prepare(
-            "UPDATE records SET deleted_at = ?, fields = '{}', revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL",
+            "UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL",
           ).bind(nowIso, op.opId, device.code, drop.id, drop.revision),
           guard(),
           log('client', drop.id, 'merge'),
@@ -443,6 +459,7 @@ async function prepareOrder(
       return invalid(op, 'bad_quote_origin', null);
     }
     const counterProblem = validateRecord('quote', accepted)
+      ?? newImpossibleInstant('quote', before, accepted)
       ?? auditDateProblem(accepted, now, 'createdAt')
       ?? (before
         ? (changedImmutableField('quote', before, accepted) ? 'immutable_quote' : validateQuoteUpdate(before, accepted, now))
@@ -452,14 +469,14 @@ async function prepareOrder(
     if (quote) {
       // A stale revision must abort, even if another writer changed the draft to an accepted quote.
       quoteWrites.push(env.DB.prepare(
-        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL THEN ? END,
+        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL THEN ? END, received = ?,
          revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid() WHERE entity = 'quote' AND id = ?`,
-      ).bind(quoteRevision, JSON.stringify(accepted), op.opId, device.code, quoteId));
+      ).bind(quoteRevision, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null, quote.last_write ?? null), op.opId, device.code, quoteId));
     } else {
       quoteWrites.push(env.DB.prepare(
-        `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
-         VALUES ('quote', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?)`,
-      ).bind(quoteId, op.opId, device.code, JSON.stringify(accepted)));
+        `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+         VALUES ('quote', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?)`,
+      ).bind(quoteId, op.opId, device.code, JSON.stringify(accepted), receivedInstants('quote', null, accepted, null, nowIso)));
     }
     quoteRevision += 1;
   }
@@ -553,7 +570,7 @@ function auditDateProblem(fields: Fields, now: number, ...names: string[]): stri
 }
 
 function paymentProblem(fields: Fields, uid: string, nowIso: string): string | null {
-  const problem = validateRecord('payment', fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
+  const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
   if (problem) return problem;
   if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
   return String(fields.effectiveDate) > localDate(new Date(nowIso)) ? 'bad_fields:effectiveDate:futuro' : null;
@@ -730,7 +747,8 @@ async function isApplied(env: Env, opId: string): Promise<boolean> {
 
 async function readRow(env: Env, entity: EntityName, id: string): Promise<RecordRow | null> {
   return env.DB.prepare(
-    'SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields FROM records WHERE entity = ? AND id = ?',
+    `SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received,
+       ${lastWriteAfterTracking('records')} AS received_fallback, ${lastWrite('records')} AS last_write FROM records WHERE entity = ? AND id = ?`,
   )
     .bind(entity, id)
     .first<RecordRow>();
