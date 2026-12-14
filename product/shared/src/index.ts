@@ -10,3 +10,4 @@ export * from './domain/delivery';
 export * from './domain/catalog-import';
 export * from './domain/accounts';
 export * from './domain/club-florece';
+export * from './domain/reference-photos';
