@@ -205,7 +205,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   // What the screen asked of the session, so the walkthrough checks the keep went with the e-mail she typed.
   const [links, setLinks] = useState<{ email: string; keepUnsent: boolean }[]>([]);
   browser.accountFixture = () => ({
-    recovered: recovered.map(({ label }) => label), parked: parked.map(({ uid }) => uid), switchPrompt: switchPrompt !== null, links,
+    recovered: recovered.filter(({ hidden }) => !hidden).map(({ label }) => label), parked: parked.map(({ uid }) => uid), switchPrompt: switchPrompt !== null, links,
   });
   const specialDates = useSyncExternalStore(dateStore.subscribe, dateStore.getSnapshot);
   useEffect(() => { void dateStore.load(); }, []);
@@ -292,6 +292,15 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     recovered,
     dismissRecovered: async (entity: string, id: string) => {
       setRecovered((current) => current.filter((entry) => entry.entity !== entity || entry.id !== id));
+      return true;
+    },
+    // P-19 B: hides the row and keeps it, like the session does with META.recoveredHidden.
+    hideRecovered: async (entity: string, id: string) => {
+      setRecovered((current) => current.map((entry) => (entry.entity === entity && entry.id === id ? { ...entry, hidden: true } : entry)));
+      return true;
+    },
+    showHiddenRecovered: async () => {
+      setRecovered((current) => current.map(({ hidden: _hidden, ...entry }) => entry));
       return true;
     },
     switchPrompt,

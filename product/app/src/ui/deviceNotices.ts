@@ -85,6 +85,8 @@ export function quoteProblem(reason: string): string | undefined {
   const [, field, detail] = reason.split(':');
   if (field === 'lines' && detail === 'tamaño') return 'La receta ocupa más de 16 KB. Quita algunas líneas o acorta las notas.';
   if (field === 'registro' && detail === 'tamaño') return 'La cotización es demasiado grande. Quita algunas líneas o acorta las notas.';
+  // sync-perdidas, m5: she did choose; the account erased that client meanwhile.
+  if (field === 'clientId' && detail === 'borrada') return 'La clienta que elegiste ya no está en Clientes. Elige otra y vuelve a guardar.';
   switch (field) {
     case 'clientId': return 'Primero elige para quién es la cotización.';
     case 'finalReason': return 'Escribe el motivo de ese precio antes de continuar.';

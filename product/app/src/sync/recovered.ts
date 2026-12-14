@@ -1,7 +1,7 @@
 // Records the account lost when the server went back to a copy (#262, M3). The engine keeps them in META.recovered
 // for the florist to capture again; before this nothing in the app read them, so they were invisible.
-import { META, type RecoveredRecord } from '../../../shared/src/protocol/engine';
-import type { RecordStore } from '../../../shared/src/protocol/store';
+import { META, hiddenKeys, type RecoveredRecord } from '../../../shared/src/protocol/engine';
+import { recordKey, type RecordStore } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { ORDER_STATES, orderLabel, type OrderState } from '../../../shared/src/domain/order';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
@@ -36,6 +36,8 @@ export interface RecoveredEntry {
   unchecked?: boolean;
   /** Where she compares a setting, by what changed (re-revisión 2 nube 262a, m1); the other entities have one place. */
   place?: string;
+  /** She marked it «Ya lo capturé» (P-19): the copy stays on this phone, the row leaves the list until she shows it. */
+  hidden?: boolean;
 }
 
 const NAMES: Record<EntityName, string> = {
@@ -260,6 +262,7 @@ export async function readRecovered(store: RecordStore, now = new Date()): Promi
     const lost = raw.find((entry) => entry.entity === entity && entry.id === id && !entry.deleted);
     return lost ? lost.fields : saved(entity, id);
   };
+  const hidden = new Set(hiddenKeys(await store.getMeta(META.recoveredHidden)));
   return Promise.all(raw.filter((entry) => !entry.deleted).map(async (entry) => {
     // N2: the account gave it back in the version of the copy; what is lost is this phone's change.
     const account = await saved(entry.entity, entry.id);
@@ -267,6 +270,7 @@ export async function readRecovered(store: RecordStore, now = new Date()): Promi
     return {
       entity: entry.entity, id: entry.id, label: place ?? label(entry), detail: await detail(entry, find, now, account),
       inAccount: account !== null, ...(unchecked && account === null && { unchecked: true }), ...(place && { place }),
+      ...(hidden.has(recordKey(entry.entity, entry.id)) && { hidden: true }),
     };
   }));
 }
@@ -274,7 +278,29 @@ export async function readRecovered(store: RecordStore, now = new Date()): Promi
 /** «Borrar …»: the copy leaves the list, and with it the only trace of that record. */
 export async function dismissRecovered(store: RecordStore, entity: EntityName, id: string): Promise<void> {
   const kept = (await readRaw(store)).filter((entry) => entry.entity !== entity || entry.id !== id);
-  await store.setMeta({ [META.recovered]: kept.length > 0 ? JSON.stringify(kept) : null });
+  const key = recordKey(entity, id);
+  const hidden = hiddenKeys(await store.getMeta(META.recoveredHidden)).filter((other) => other !== key);
+  await store.setMeta({
+    [META.recovered]: kept.length > 0 ? JSON.stringify(kept) : null,
+    [META.recoveredHidden]: hidden.length > 0 ? JSON.stringify(hidden) : null,
+  });
+}
+
+/**
+ * «Ya lo capturé» (sync-perdidas, P-19): the row leaves the list and the copy stays on this phone, so nothing saved
+ * after a restore is erased by one tap. Only a record that is in the list can be hidden.
+ */
+export async function hideRecovered(store: RecordStore, entity: EntityName, id: string): Promise<void> {
+  if (!(await readRaw(store)).some((entry) => entry.entity === entity && entry.id === id)) return;
+  const key = recordKey(entity, id);
+  const hidden = hiddenKeys(await store.getMeta(META.recoveredHidden));
+  if (hidden.includes(key)) return;
+  await store.setMeta({ [META.recoveredHidden]: JSON.stringify([...hidden, key]) });
+}
+
+/** «Volver a mostrarlos» (P-19 B): every record she hid comes back to the list. */
+export async function showHiddenRecovered(store: RecordStore): Promise<void> {
+  await store.setMeta({ [META.recoveredHidden]: null });
 }
 
 /**
@@ -284,7 +310,13 @@ export async function dismissRecovered(store: RecordStore, entity: EntityName, i
  */
 export async function recoveredMeta(store: RecordStore): Promise<Record<string, string>> {
   const raw = await readRaw(store);
-  return raw.length > 0 ? { [META.recovered]: JSON.stringify(raw), [META.restorePull]: '1' } : {};
+  if (raw.length === 0) return {};
+  // P-19: what she already marked «Ya lo capturé» stays hidden after the wipe.
+  const hidden = hiddenKeys(await store.getMeta(META.recoveredHidden));
+  return {
+    [META.recovered]: JSON.stringify(raw), [META.restorePull]: '1',
+    ...(hidden.length > 0 && { [META.recoveredHidden]: JSON.stringify(hidden) }),
+  };
 }
 
 /**
@@ -305,7 +337,17 @@ export interface RecoveredSection {
   rows: {
     key: string; entity: EntityName; id: string; label: string; detail: string[];
     action: string | null; datum: string; tone: 'danger'; text: string; spoken: string;
+    /**
+     * «Ya lo capturé» (sync-perdidas, P-19 B), only on a row whose copy is the only one: it hides the row and keeps the
+     * copy, with its own «Deshacer» line. Null on the other rows, where «Quitar la copia» or the account read applies.
+     */
+    hide: { label: string; text: string; spoken: string } | null;
   }[];
+  /**
+   * How many she marked «Ya lo capturé» (P-19 B), with the line that says they stay on this phone and the step that
+   * shows them again; null when she hid none. Nothing hidden is out of her reach.
+   */
+  hidden: { text: string; action: string } | null;
 }
 
 /** Her own name for a record without one, as P-07's notices say it: «Borrar este ramo». */
@@ -329,17 +371,28 @@ export function recoveredSection(
   { signIn = false, deciding = false }: { signIn?: boolean; deciding?: boolean } = {},
 ): RecoveredSection | null {
   if (entries.length === 0) return null;
+  const hiddenCount = entries.filter((entry) => entry.hidden).length;
+  const hidden = hiddenCount === 0 ? null : {
+    text: hiddenCount === 1
+      ? 'Marcaste 1 registro como ya capturado; su copia sigue guardada en este teléfono.'
+      : `Marcaste ${hiddenCount} registros como ya capturados; sus copias siguen guardadas en este teléfono.`,
+    action: hiddenCount === 1 ? 'Volver a mostrarlo' : 'Volver a mostrarlos',
+  };
+  const visible = entries.filter((entry) => !entry.hidden);
   // A copy with nothing she types differently (a setting whose change is not typed in the app) asks to correct nothing.
-  const changed = entries.some((entry) => entry.inAccount && (entry.detail?.length ?? 0) > 0);
-  const unchecked = entries.some((entry) => entry.unchecked);
+  const changed = visible.some((entry) => entry.inAccount && (entry.detail?.length ?? 0) > 0);
+  const unchecked = visible.some((entry) => entry.unchecked);
   return {
     heading: 'Se perdió al restaurar tu cuenta',
-    intro: unchecked
+    hidden,
+    intro: visible.length === 0
+      ? 'Tu cuenta volvió a una copia anterior. Ya capturaste lo que quedó en este teléfono.'
+      : unchecked
       ? 'Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono; antes de volver a capturarlo, conéctate para revisar qué tiene tu cuenta.'
       : changed
         ? 'Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono: vuelve a capturar lo que falta y corrige lo que tu cuenta tiene distinto.'
         : 'Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono para que lo vuelvas a capturar.',
-    rows: entries.map(({ entity, id, label, detail = [], inAccount, unchecked: notRead, place }) => {
+    rows: visible.map(({ entity, id, label, detail = [], inAccount, unchecked: notRead, place }) => {
       // A setting is named by where it is typed (m1); its own name in an action stays «este ajuste».
       const about = entity === 'setting' || label === NAMES[entity] ? NAMELESS[entity] : label.charAt(0).toLowerCase() + label.slice(1);
       const capital = about.charAt(0).toUpperCase() + about.slice(1);
@@ -353,17 +406,19 @@ export function recoveredSection(
           : signIn
             ? 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».'
             : 'Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».';
-        return { ...base, action: null, datum, text: '', spoken: '' };
+        return { ...base, action: null, datum, text: '', spoken: '', hide: null };
       }
       if (inAccount) {
         const datum = detail.length > 0
           ? `Tu cuenta tiene otra versión, en ${place ?? PLACES[entity]}: compárala y corrige lo que falte.`
           : 'Tu cuenta tiene otra versión; lo que cambió no se escribe en la app, así que no hay nada que corregir.';
         return { ...base, action: `Quitar la copia de ${about}`, datum,
-          text: `La copia de ${about} se borra al salir de aquí.`, spoken: `conservar la copia de ${about}` };
+          text: `La copia de ${about} se borra al salir de aquí.`, spoken: `conservar la copia de ${about}`, hide: null };
       }
       return { ...base, action: `Borrar ${about}`, datum: 'Solo está en este teléfono.',
-        text: `${capital} se borra al salir de aquí.`, spoken: `conservar ${about}` };
+        text: `${capital} se borra al salir de aquí.`, spoken: `conservar ${about}`,
+        hide: { label: 'Ya lo capturé', text: `${capital} se quita de la lista al salir de aquí; su copia sigue en este teléfono.`,
+          spoken: `dejar ${about} en la lista` } };
     }),
   };
 }

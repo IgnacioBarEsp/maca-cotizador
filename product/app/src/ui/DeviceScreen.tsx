@@ -257,12 +257,27 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                 {/* m3: no action until the account is read after the restore; the datum says how to read it. */}
                 {row.action !== null && (
                   <ActionRows>
-                    <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
+                    {/* P-19 B: «Ya lo capturé» first, because it keeps the copy; «Borrar …» stays in danger ink below it. */}
+                    {row.hide && (
+                      <ActionRow ref={control(row.key)} label={row.hide.label}
+                        onPress={() => { const hide = row.hide!; takeAway(row.key, { text: hide.text, spoken: hide.spoken, about: row.key, write: () => api.hideRecovered(row.entity, row.id, dataScope) }); }} />
+                    )}
+                    {/* Focus comes back to the row's first step after «Deshacer», never straight to «Borrar». */}
+                    <ActionRow ref={row.hide ? undefined : control(row.key)} label={row.action} tone={row.tone}
                       onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
                   </ActionRows>
                 )}
               </View>
             ))}
+            {/* P-19 B: what she marked «Ya lo capturé» is never out of reach; one step brings it back to the list. */}
+            {lost.hidden && (
+              <View style={styles.entry}>
+                <Text style={type.small}>{lost.hidden.text}</Text>
+                <ActionRows>
+                  <ActionRow label={lost.hidden.action} onPress={() => { void api.showHiddenRecovered(dataScope); }} />
+                </ActionRows>
+              </View>
+            )}
           </View>
         )}
 

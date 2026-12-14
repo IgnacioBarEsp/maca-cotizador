@@ -107,6 +107,16 @@ function tombstone(entity: EntityName, id: string): LocalRecord {
   return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
 }
 
+/** The keys in META.recoveredHidden, or none when it is missing or unreadable (P-19). */
+export function hiddenKeys(raw: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export const ORDERS_PAUSED = 'Pedidos está en pausa un momento; tus cotizaciones siguen funcionando';
 
 function isOrderWrite(entity: EntityName): boolean {
@@ -126,6 +136,11 @@ export const META = {
    * does not know which of the recovered records the account still has.
    */
   restorePull: 'restorePull',
+  /**
+   * Keys (`entity:id`) of recovered records she marked «Ya lo capturé» (sync-perdidas, P-19): the copy stays in
+   * `recovered`, only the row leaves the list. A later restore that loses the record again shows it again.
+   */
+  recoveredHidden: 'recoveredHidden',
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
@@ -283,6 +298,19 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      // A quote or an order never points at an erased client (sync-perdidas, m5).
+      if (entity === 'client') {
+        const names = (fields: Fields) => fields.clientId === id;
+        const inOp = (op: Operation) => op.entity !== 'client' && (names(op.fields) || Boolean(op.counterQuote && names(op.counterQuote.fields)));
+        const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
+        // Also what waits for review (rejected, in conflict) or to be captured again after a restore: it may still be saved.
+        const used = (await this.store.listRecords()).some((record) => !record.deleted && record.entity !== 'client' && names(record.fields))
+          || (await this.store.listPending()).some(({ op }) => inOp(op))
+          || (await this.store.listFailed()).some(({ op }) => inOp(op))
+          || (await this.store.listConflicts()).some(({ op }) => inOp(op))
+          || recovered.some((entry) => !entry.deleted && entry.entity !== 'client' && names(entry.fields));
+        if (used) throw new Error('Esta clienta tiene cotizaciones o pedidos; no se puede borrar.');
+      }
       const op = this.op(entity, id, 'delete', {});
       // The copy kept in "recuperados" and its reference images go in the same transaction as the deletion (D-019).
       const deleted = { ...existing, deleted: true, fields: {} };
@@ -341,6 +369,18 @@ export class SyncEngine {
 
   sync(): Promise<SyncReport> {
     return this.serialize(() => this.syncInternal(false));
+  }
+
+  /**
+   * Runs a read-modify-write of the restore-lost list (META.recovered and META.recoveredHidden) in the engine's queue,
+   * so a sync that changes epoch cannot interleave with it (sync-perdidas, P-19).
+   */
+  withRecoveredList<T>(work: () => Promise<T>): Promise<T> {
+    // Like any write: once the app retires this engine for another account, the list is no longer hers to change.
+    return this.serialize(async () => {
+      this.assertWritable();
+      return work();
+    });
   }
 
   /**
@@ -580,6 +620,10 @@ export class SyncEngine {
         return at && !entry.deleted ? { ...entry, fields: anonymizeFields(entry.entity, entry.fields, at) } : entry;
       });
     if (JSON.stringify(kept) !== JSON.stringify(recovered)) meta[META.recovered] = JSON.stringify(kept);
+    // P-19: a hidden mark of a record that left the list goes with it.
+    const hidden = hiddenKeys(await this.store.getMeta(META.recoveredHidden));
+    const hiddenKept = hidden.filter((key) => !deleted.has(key));
+    if (hiddenKept.length !== hidden.length) meta[META.recoveredHidden] = hiddenKept.length > 0 ? JSON.stringify(hiddenKept) : null;
 
     const before = await this.store.listRecords();
     const conflicts = await this.store.listConflicts();
@@ -679,6 +723,11 @@ export class SyncEngine {
       ...previous,
       ...lost.map((record) => ({ entity: record.entity, id: record.id, deleted: record.deleted, fields: record.fields })),
     ];
+    // P-19: a record this restore loses again comes back to the list, even if she had marked an older copy «Ya lo capturé».
+    const hidden = hiddenKeys(await this.store.getMeta(META.recoveredHidden));
+    const stillHidden = hidden.filter((key) => !lostKeys.has(key));
+    const hiddenAfterRestore: Record<string, string | null> = stillHidden.length === hidden.length ? {}
+      : { [META.recoveredHidden]: stillHidden.length > 0 ? JSON.stringify(stillHidden) : null };
     const keep = records.filter(
       (record) => record.seq === 0 || (record.seq <= restoredAtSeq && pendingKeys.has(recordKey(record.entity, record.id))),
     );
@@ -689,6 +738,7 @@ export class SyncEngine {
         [META.cursor]: '0',
         [META.recovered]: JSON.stringify(recovered),
         [META.restorePull]: '1',
+        ...hiddenAfterRestore,
         [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,

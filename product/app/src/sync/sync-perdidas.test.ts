@@ -1,5 +1,6 @@
 // Pérdidas al sincronizar, lado de la app (revisión 2026-12-11, rama nube/sync-perdidas).
-// Estas pruebas describen lo que la florista debería poder ver y recuperar. M1, M2 y M3 se corrigieron en #262.
+// Estas pruebas describen lo que la florista debería poder ver y recuperar. M1, M2 y M3 se corrigieron en #262;
+// «Ya lo capturé» (P-19 B) llegó en nube/sync-perdidas-v2.
 // Datos ficticios; ningún dato real de MACA.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +12,7 @@ import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/t
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import { failedChangeNotice } from '../ui/deviceNotices';
-import { dismissRecovered, readRecovered, recoveredSection } from './recovered';
+import { dismissRecovered, hideRecovered, readRecovered, recoveredMeta, recoveredSection, showHiddenRecovered } from './recovered';
 
 const orderFields = {
   quoteId: 'quote', folio: 'D1-0007', origin: 'propio', description: 'Ramo de prueba',
@@ -126,6 +127,53 @@ describe('pérdidas al sincronizar en la app', () => {
     expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id, dataScope)');
     expect(screen).toContain('row.detail.map(');
     expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('readRecovered(store)');
-    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('dismissRecovered(current.store, entity, id), { dataScope, background: true, failure: NOTICE_FAILED }');
+    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('current.engine.withRecoveredList(() => dismissRecovered(current.store, entity, id)), { dataScope, background: true, failure: NOTICE_FAILED }');
+  });
+
+  it('«Ya lo capturé» (P-19 B) quita la fila sin borrar la copia, dice cuántas ocultó y las vuelve a mostrar', async () => {
+    // Decidido al rehacer sync-perdidas sobre main: nada guardado tras una restauración se borra con un toque que no lo dice.
+    const store = new MemoryRecordStore();
+    const lost = [
+      { entity: 'order', id: 'o1', deleted: false, fields: orderFields },
+      { entity: 'client', id: 'c1', deleted: false, fields: { name: 'Clienta ficticia' } },
+    ];
+    await store.setMeta({ [META.recovered]: JSON.stringify(lost) });
+
+    const before = recoveredSection(await readRecovered(store));
+    expect(before?.hidden).toBeNull();
+    // Solo en una fila cuya copia es la única, y con su propio «Deshacer», que dice que la copia sigue.
+    expect(before?.rows[0]).toMatchObject({
+      action: 'Borrar pedido D1-0007',
+      hide: { label: 'Ya lo capturé', text: 'Pedido D1-0007 se quita de la lista al salir de aquí; su copia sigue en este teléfono.', spoken: 'dejar pedido D1-0007 en la lista' },
+    });
+
+    await hideRecovered(store, 'order', 'o1');
+    await hideRecovered(store, 'order', 'no-existe');
+    expect(await store.getMeta(META.recovered)).toBe(JSON.stringify(lost));
+    expect(JSON.parse((await store.getMeta(META.recoveredHidden))!)).toEqual(['order:o1']);
+    const after = recoveredSection(await readRecovered(store));
+    expect(after?.rows.map((row) => row.label)).toEqual(['Ficha «Clienta ficticia»']);
+    expect(after?.hidden).toEqual({ text: 'Marcaste 1 registro como ya capturado; su copia sigue guardada en este teléfono.', action: 'Volver a mostrarlo' });
+
+    // Lo oculto viaja con la copia cuando el teléfono se borra al cambiar de cuenta (P-13).
+    expect(await recoveredMeta(store)).toMatchObject({ [META.recoveredHidden]: JSON.stringify(['order:o1']) });
+
+    // Con todo oculto la sección sigue ahí: nada queda fuera de su alcance.
+    await hideRecovered(store, 'client', 'c1');
+    const all = recoveredSection(await readRecovered(store));
+    expect(all).toMatchObject({ rows: [], hidden: { action: 'Volver a mostrarlos' }, intro: 'Tu cuenta volvió a una copia anterior. Ya capturaste lo que quedó en este teléfono.' });
+
+    await showHiddenRecovered(store);
+    expect(recoveredSection(await readRecovered(store))?.rows).toHaveLength(2);
+
+    // Borrar una copia oculta también olvida que estaba oculta.
+    await hideRecovered(store, 'order', 'o1');
+    await dismissRecovered(store, 'order', 'o1');
+    expect(await store.getMeta(META.recoveredHidden)).toBeNull();
+
+    // La pantalla dibuja la acción y la línea de lo oculto, con la cuenta del toque (D-056).
+    const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
+    expect(screen).toContain('write: () => api.hideRecovered(row.entity, row.id, dataScope)');
+    expect(screen).toContain('api.showHiddenRecovered(dataScope)');
   });
 });
