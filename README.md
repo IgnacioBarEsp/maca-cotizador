@@ -14,7 +14,7 @@ Aplicación web y Android para mantener un catálogo floral, calcular precios y 
 | Pedidos | Agenda, estados, entrega y recordatorios. [E-017](docs/residencia/evidence/E-017-build-orders.md) |
 | Nuevo orden de la app y Ajustes | Cinco pestañas y la importación de Excel en Catálogo. [E-019](docs/residencia/evidence/E-019-reorganize-app-settings.md) |
 | Despliegue de producción | Preparado, sin desplegar: flujos manuales separados de QA, vigilante del respaldo y alta de cuentas; pasos en la [guía 07](<docs/residencia/guia/07 PRODUCCION Y TRASPASO.md>). [E-069](docs/residencia/evidence/E-069-produccion-segunda-revision.md) |
-| Seguridad (OWASP ASVS 5.0, nivel 1) | Revisión por control en código: 0 Blocker, 2 Major y 5 Minor; sin comprobación en vivo. [E-079](docs/residencia/evidence/E-079-asvs-nivel-1.md) |
+| Seguridad (OWASP ASVS 5.0, nivel 1) | Revisión por control en código: 0 Blocker, 2 Major (uno corregido en el PR #326, otro riesgo aceptado) y 6 Minor; sin comprobación en vivo. [E-079](docs/residencia/evidence/E-079-asvs-nivel-1.md) |
 
 El [índice de residencia](docs/residencia/README.md) reúne el plan y la evidencia. La visión y la hoja de ruta al 18 de diciembre están en el issue [#144](https://github.com/IgnacioBarEsp/maca-cotizador/issues/144).
 
