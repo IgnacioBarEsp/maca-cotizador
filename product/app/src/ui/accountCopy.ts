@@ -26,5 +26,6 @@ export const ACCESS_HELP = {
     ? (pending === 1 ? 'Un cambio está solo en este teléfono; al entrar, se reemplaza con lo de la cuenta.'
       : `${pending} cambios están solo en este teléfono; al entrar, se reemplazan con lo de la cuenta.`)
     : 'Sin cuenta, lo que guardes se queda solo en este teléfono; al entrar, se reemplaza con lo de la cuenta.'),
-  crear: 'Una administradora aprueba tu cuenta y elige qué puedes cambiar. Hasta entonces no entras a la cuenta del taller.',
+  // Two lines at 360 px (ronda 3): «Listo…» under the button already says she waits until she is approved.
+  crear: 'Una administradora aprueba tu cuenta y elige qué puedes cambiar.',
 } as const;

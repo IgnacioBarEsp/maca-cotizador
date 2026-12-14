@@ -88,6 +88,10 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   // screen shows only it: no «Este teléfono», no «Personas», no «Borrar mi cuenta», and what it answers sits under its
   // button, so nothing above the switch appears or goes and the title stays where it is.
   const formOpen = showSignIn || showSignUp;
+  const [formHeight, setFormHeight] = useState(0);
+  useLayoutEffect(() => {
+    if (!formOpen) setFormHeight(0);
+  }, [formOpen]);
   const lost = recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
   const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
@@ -179,6 +183,8 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
       <View style={styles.header}>
         <BackBar label="Ajustes" onPress={onDone} />
       </View>
+      {/* Ronda 3: the scrolling part is clipped under the opaque header, so no text can show over «‹ Ajustes». */}
+      <View style={styles.body}>
       <Screen>
         <Title>Cuenta</Title>
         {!formOpen && showMessage && <Notice tone="error">{api.message}</Notice>}
@@ -192,13 +198,19 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
               <Body muted>Lo que guardes aquí también lo ve el resto del equipo.</Body>
             </>
           ) : (
+            // Orquestador ronda 3 (#292): no «Sin cuenta» heading; the switch already says it, and at 360 × 800 its
+            // height kept «Crear cuenta y pedir acceso» under the bottom bar.
             <>
-              <Heading>Sin cuenta</Heading>
               {!prompt && <Segmented options={ACCESS_MODES} names={ACCESS_NAMES} value={mode} onChange={(next) => { setMode(next); api.setMessage(''); }} />}
-              {/* Rule 8: one help line, the one for the open task. */}
-              {!prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}
             </>
           )}
+          {/* Orquestador ronda 3: the form keeps the tallest height it has had, so going from «Crear cuenta» back to
+              «Iniciar sesión» does not shorten the page under a scrolled screen and the title does not jump. */}
+          {formOpen && (
+          <View style={[styles.account, { minHeight: formHeight }]}
+            onLayout={(event) => { const tall = Math.ceil(event.nativeEvent.layout.height); setFormHeight((known) => Math.max(known, tall)); }}>
+          {/* Rule 8: one help line, the one for the open task. */}
+          {!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}
           {showSignIn && (
             <>
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
@@ -224,6 +236,8 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
             </>
+          )}
+          </View>
           )}
           {linked && !needsLink && !switching && !prompt && (
             <ActionRows>
@@ -446,6 +460,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
         )}
 
       </Screen>
+      </View>
     </View>
   );
 }
@@ -455,5 +470,6 @@ const styles = StyleSheet.create({
   section: { gap: space.md },
   entry: { gap: space.sm },
   decision: { gap: space.md },
-  header: { backgroundColor: color.cream, zIndex: 1 },
+  header: { backgroundColor: color.cream, zIndex: 2 },
+  body: { flex: 1, overflow: 'hidden', zIndex: 0 },
 });

@@ -21,6 +21,8 @@
 
 - [x] 3.2 Ronda 2 de Orquestador (#292), en `sdd/cuentas-roles`: M1 la colaboradora ve lo que cambia una administradora; M2 «Iniciar sesión» y «Crear cuenta» como una tarea (sin «Este teléfono», una línea de ayuda, aviso bajo su botón); m3 contorno desactivado legible, cabecera con crema, interruptores ≥ 48 px; m4 «Correo sin confirmar» como aviso, rechazar libera el tope (prueba), notas de respaldos y 0005 en `design.md`; fotos sin `catalogo` se quedan (decisión 12); pregunta 5 en la decisión 11.
 
+- [x] 3.3 Ronda 3 de Orquestador (Edge 14/17): cabecera opaca sobre la parte que se desplaza, recortada debajo; sin «Sin cuenta» y ayuda de «Crear cuenta» en dos líneas para que su botón quede arriba de la barra inferior a 360 × 800; el formulario guarda su altura mayor para que el título no salte al volver a «Iniciar sesión». El recorrido de Edge revisa que nada se dibuje encima de «‹ Ajustes».
+
 ## 4. Pendiente en la PC (Orquestador)
 
 - [ ] 4.1 Issue y `sdd:ready:propose -- --issue N` (en la nube `gh` no tiene GraphQL); `readiness.json`.

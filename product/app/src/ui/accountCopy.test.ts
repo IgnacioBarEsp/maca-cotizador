@@ -30,7 +30,10 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
 
   it('una sola línea de ayuda, la de la tarea abierta', () => {
     expect(device).not.toContain('<Notice tone="warn">Todavía no entras con tu cuenta');
-    expect(device).toContain("{!prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}");
+    expect(device).toContain("{!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}");
+    // Ronda 3: two lines at 360 px, and no «Sin cuenta» heading above the switch.
+    expect(ACCESS_HELP.crear).toBe('Una administradora aprueba tu cuenta y elige qué puedes cambiar.');
+    expect(device).not.toContain('<Heading>Sin cuenta</Heading>');
     expect(device.match(/ACCESS_HELP\.crear/g)).toHaveLength(1);
     expect(ACCESS_HELP.entrar(0)).toMatch(/^Sin cuenta, lo que guardes se queda solo en este teléfono/);
     expect(ACCESS_HELP.entrar(1)).toMatch(/^Un cambio está solo en este teléfono; al entrar, se reemplaza/);
@@ -55,9 +58,16 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
     expect(device).not.toContain("setMode('entrar');");
   });
 
-  it('la cabecera lleva el crema de la pantalla', () => {
-    expect(device).toContain('header: { backgroundColor: color.cream, zIndex: 1 },');
-    expect(device).toMatch(/<View style=\{styles\.header\}>\s*<BackBar label="Ajustes"/);
+  it('la cabecera es opaca y lo que se desplaza queda recortado debajo de ella (ronda 3)', () => {
+    expect(device).toContain('header: { backgroundColor: color.cream, zIndex: 2 },');
+    expect(device).toContain("body: { flex: 1, overflow: 'hidden', zIndex: 0 },");
+    expect(device).toMatch(/<View style=\{styles\.header\}>\s*<BackBar label="Ajustes" onPress=\{onDone\} \/>\s*<\/View>\s*\{\/\*[^*]*\*\/\}\s*<View style=\{styles\.body\}>\s*<Screen>/);
+  });
+
+  it('el formulario guarda su altura mayor: volver a «Iniciar sesión» no acorta la página ni mueve el título (ronda 3)', () => {
+    expect(device).toMatch(/\{formOpen && \(\s*<View style=\{\[styles\.account, \{ minHeight: formHeight \}\]\}/);
+    expect(device).toContain('setFormHeight((known) => Math.max(known, tall))');
+    expect(device).toMatch(/if \(!formOpen\) setFormHeight\(0\);/);
   });
 });
 

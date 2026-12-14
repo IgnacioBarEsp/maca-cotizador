@@ -58,6 +58,24 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
           .filter(([, tall]) => tall < 47.5));
         assert.deepEqual(small, [], `${name}: controles de menos de 48 px`);
       };
+      // Ronda 3 (#292): nothing paints over «‹ Ajustes»; the topmost element across the header is the header's own.
+      const headerClear = async (name) => {
+        const covered = await page.evaluate(() => {
+          const back = [...document.querySelectorAll('[aria-label="Regresar a Ajustes"]')].find((node) => node.getClientRects().length);
+          if (!back) return ['sin «‹ Ajustes»'];
+          const bar = back.parentElement.parentElement;
+          const box = bar.getBoundingClientRect();
+          const found = [];
+          for (const x of [box.left + 8, box.left + box.width / 2, box.right - 8]) {
+            for (const y of [box.top + 4, box.top + box.height / 2, box.bottom - 2]) {
+              const top = document.elementFromPoint(x, y);
+              if (top && !bar.contains(top) && !top.contains(bar)) found.push(`${Math.round(x)},${Math.round(y)}: ${top.textContent?.slice(0, 30)}`);
+            }
+          }
+          return found;
+        });
+        assert.deepEqual(covered, [], `${name}: algo se dibuja encima de «‹ Ajustes»`);
+      };
       const shot = async (name) => {
         if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${width}-${percent}.png`), fullPage: true });
       };
@@ -83,6 +101,7 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await button('Aprobar a Dora Ficticia').click();
         await page.getByText('Dora Ficticia', { exact: true }).filter({ visible: true }).first().waitFor();
         assert.equal(await button('Aprobar a Dora Ficticia').count(), 0, 'ya no espera');
+        await headerClear('personas tras aprobar');
         // Three members besides herself can be removed; she cannot.
         assert.equal(await button('Quitar acceso').count(), 3, 'cada persona menos ella tiene «Quitar acceso»');
         await shot('p22-aprobada');
@@ -103,7 +122,7 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
 
       await step('P-21: sin cuenta, «Crear cuenta» pide nombre, correo y la contraseña dos veces', async () => {
         await account('');
-        await text('Sin cuenta').waitFor();
+        await page.getByRole('tab', { name: 'Iniciar sesión', exact: true }).waitFor();
         await page.getByRole('tab', { name: 'Crear cuenta', exact: true }).click();
         await page.getByRole('textbox', { name: 'Tu nombre', exact: true }).fill('Dora Ficticia');
         await page.getByRole('textbox', { name: 'Correo', exact: true }).fill('dora@ejemplo.test');
@@ -111,6 +130,7 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         assert.ok(await button('Crear cuenta y pedir acceso').isDisabled(), 'sin repetir la contraseña no se envía');
         await page.getByLabel('Repite la contraseña', { exact: true }).filter({ visible: true }).fill('clave-ficticia');
         await fits('crear cuenta');
+        await headerClear('crear cuenta');
         // Orquestador M2 (#292): one task on the screen, and at 360 × 800 its button shows without scrolling.
         assert.equal(await page.getByText('Este teléfono', { exact: true }).count(), 0, 'sin «Este teléfono» al crear cuenta');
         if (percent === 100) {
@@ -125,6 +145,8 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         const sent = await button('Crear cuenta y pedir acceso').boundingBox();
         const note = await text(/^Listo: tu solicitud llegó a las administradoras/).boundingBox();
         assert.ok(sent && note && note.y > sent.y, '«Listo…» va debajo de «Crear cuenta y pedir acceso»');
+        // Bring the switch into view first, as her finger would: what is measured is the switch itself, not the scroll.
+        await page.getByRole('tab', { name: 'Iniciar sesión', exact: true }).scrollIntoViewIfNeeded();
         const title = await page.getByRole('heading', { name: 'Cuenta', exact: true }).boundingBox();
         await page.getByRole('tab', { name: 'Iniciar sesión', exact: true }).click();
         await page.getByRole('textbox', { name: 'Correo de tu cuenta', exact: true }).waitFor();
