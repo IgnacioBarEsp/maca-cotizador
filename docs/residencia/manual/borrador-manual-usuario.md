@@ -1,11 +1,11 @@
 # Manual de MACA para floristas (borrador v2)
 
-Borrador para el issue #68. Está escrito según `main` 1bd5eb6 del 12 dic 2026 (app versión 0.5.0). La versión anterior (v1) se escribió contra `715a1b0` del 11 de diciembre.
+Borrador para el issue #68. Está escrito según `main` d560836 del 14 dic 2026 (app versión 0.6.0). Antes se escribió contra `1bd5eb6` (0.5.0, 12 dic) y el v1 contra `715a1b0` (11 dic).
 
 - Los nombres de botones y pantallas están copiados del código.
 - Todos los nombres de clientas, ramos, folios y precios son inventados.
 - **[VERIFICAR]** marca lo que no se pudo confirmar en el código. Hay que revisarlo en el teléfono o decidirlo con MACA. La lista completa está al final, en «Notas para quien revise».
-- Las fotos de pantalla son de la app en Edge, a 360 px, con datos ficticios (13 de diciembre de 2026).
+- Las fotos de pantalla son de la app en Edge, a 360 px, con datos ficticios (13 de diciembre de 2026). Las de Ajustes (13) y Cuenta (16) son de la 0.5.0 y hay que tomarlas otra vez; donde falta foto dice **[CAPTURA]**.
 
 ---
 
@@ -40,6 +40,7 @@ Borrador para el issue #68. Está escrito según `main` 1bd5eb6 del 12 dic 2026 
    - 2.9 Regresar un pedido a un paso anterior
    - 2.10 Pedidos y pagos por revisar
    - 2.11 Avisos de pedidos en el teléfono
+   - 2.12 Resultados de la temporada
 3. Clientes
    - 3.1 Buscar a una clienta
    - 3.2 Agregar una clienta nueva
@@ -60,7 +61,8 @@ Borrador para el issue #68. Está escrito según `main` 1bd5eb6 del 12 dic 2026 
    - 5.3 Reglas de tus cotizaciones
    - 5.4 Preferencias
    - 5.5 Cuenta
-   - 5.6 Ayuda
+   - 5.6 Guardado y avisos
+   - 5.7 Ayuda
 6. Si algo sale mal
 
 ---
@@ -421,7 +423,7 @@ Toca una fila para ver su detalle.
 - Si dice **«Pedidos está en pausa un momento; tus cotizaciones siguen funcionando»**, tu teléfono todavía no termina de recibir lo de tu cuenta. Mientras tanto no puedes apartar pedidos, anotar pagos ni registrar ventas, pero sí cotizar. Pasa sobre todo justo después de entrar con tu cuenta. Para que se quite:
   1. Revisa que tengas internet.
   2. Deja MACA abierta un momento. Se pone al día sola cada pocos segundos, al abrirla y cuando regresa el internet.
-  3. Si no se quita, ve a Ajustes › **«Cuenta»** y, abajo, en **«Este teléfono»**, toca **«Guardar todo ahora»** (5.5).
+  3. Si no se quita, ve a Ajustes › **«Guardado y avisos»** y toca **«Guardar todo ahora»** (5.6).
   4. Si sigue igual, avisa a Ignacio: puede ser un problema del servidor de la cuenta.
 
 ### 2.2 Apartar un pedido desde una cotización aceptada
@@ -637,6 +639,30 @@ A veces un pedido no se puede guardar en la cuenta. Por ejemplo, si tu socia bor
 - No avisa de pedidos en «Falta anticipo».
 
 **Si no te llegan:** revisa que el teléfono deje a MACA mandar avisos. La app dice: «Permite los avisos de MACA en los ajustes del teléfono para recibirlos.»
+
+### 2.12 Resultados de la temporada
+
+Sirve para ver cómo te fue en una temporada fuerte: cuánto vendiste, cómo van los pedidos y cuántas cotizaciones te aceptaron.
+
+1. En **Pedidos**, debajo del día, toca **«Resultados de Día de las Madres»**. De febrero a abril dice **«Resultados de San Valentín»**.
+2. Arriba ves la temporada y sus fechas, por ejemplo «Entregas del 1 al 10 de mayo». Para ver otra, toca el nombre y elige en **«Temporada»**:
+   - **«San Valentín»** (entregas del 1 al 16 de febrero);
+   - **«Día de las Madres»** (entregas del 1 al 10 de mayo);
+   - **«Otra»** («Tú eliges las fechas»): escribe **«Entregas desde»** y **«Hasta»**, por ejemplo «20 de febrero» y «3 de marzo», y toca **«Listo»**.
+   Para cerrar sin cambiar, toca **«Cancelar»**.
+3. La pantalla contesta tres preguntas:
+   - **«¿Cuánto vendí?»**: el total y cuántos pedidos, por ejemplo «$12,400 · 9 pedidos». Si hay pedidos que aún esperan anticipo, debajo dice cuánto falta, por ejemplo «$1,800 por apartar».
+   - **«¿Cómo van los pedidos?»**: cuántos hay en **«Por apartar»**, **«Apartados»**, **«Armando»**, **«Entregados»** y **«Cancelados»**. Toca una fila para ver esos pedidos.
+   - **«¿Cuántas cotizaciones se aceptaron?»**: por ejemplo «7 de 10 enviadas · 70 %».
+4. Para volver, toca **«‹ Pedidos»**.
+
+**Cómo cuenta:**
+- «Los pedidos cuentan por su fecha de entrega.» Un pedido de San Valentín que apartaste en enero cuenta en San Valentín.
+- Lo vendido no incluye los cancelados ni los que siguen en «Por apartar».
+- Las cotizaciones cuentan por el día en que las enviaste.
+- Si no hay pedidos en esas fechas, dice «Sin pedidos en …» y ofrece **«Cotizar un ramo»**.
+
+[CAPTURA: Resultados de la temporada con datos ficticios.]
 
 ---
 
@@ -884,15 +910,16 @@ Toca la pestaña **Ajustes**. Arriba dice **«Ajustes»** y, al lado, **«Taller
 |---|---|---|
 | **«Precios y descuentos»** | «Te cuesta $200, lo vendes en $500» y «× 2.50 sobre tu costo» | 5.1 |
 | **«Reglas de tus cotizaciones»** | «Vigencia 5 días · anticipo 40 %» | 5.3 |
-| **«Preferencias»** | «Vibra · con avisos · según el teléfono» | 5.4 |
-| **«Cuenta»** | «Todo guardado» o «1 por aprobar» | 5.5 |
-| **«Ayuda»** | — | 5.6 |
+| **«Preferencias»** | «Vibración, avisos y fechas especiales» | 5.4 y 5.2 |
+| **«Cuenta»** | Quién entró, por ejemplo «Ana Ficticia · Administradora», o «Sin cuenta». Si alguien pidió entrar, «1 por aprobar». | 5.5 |
+| **«Guardado y avisos»** | Cómo va el guardado, por ejemplo «Todo guardado · 10:42» o «1 aviso por revisar» | 5.6 |
+| **«Ayuda»** | — | 5.7 |
 
-Hasta abajo está **«Fechas especiales»** (5.2).
+Las **«Fechas especiales»** ahora están dentro de **«Preferencias»** (5.2).
 
-Si hay algo que revisar, arriba sale «Hay 2 avisos por revisar en «Cuenta».» con **«Abrir Cuenta»**.
+![Ajustes (foto de la versión 0.5.0; falta la fila «Guardado y avisos»)](img/13-ajustes.png)
 
-![Ajustes con las cinco filas y Fechas especiales](img/13-ajustes.png)
+[CAPTURA nueva: Ajustes con las seis filas de la versión 0.6.0.]
 
 ### 5.1 Precios y descuentos
 
@@ -953,7 +980,7 @@ Sirven para que MACA te avise **una semana antes** de una fecha en que se venden
 **Lo que ya viene:** siete fechas de México: San Valentín, Día de la Mujer, Día de las Flores Amarillas, Día de las Madres, Graduaciones, Día de Muertos y Navidad. Vienen **apagadas**.
 
 **Encender los avisos:**
-1. En Ajustes, baja hasta **«Fechas especiales»**.
+1. En Ajustes, toca **«Preferencias»** y baja hasta **«Fechas especiales»**.
 2. Enciende su interruptor. Debajo dice, por ejemplo, «7 con aviso · próxima: Navidad».
 3. Salen las tres fechas más cercanas. Para ver todas, toca **«Ver tus 7 fechas»**.
 4. Cada fecha tiene su propio interruptor. Apágalo para no recibir ese aviso. La fecha dice entonces «· sin aviso».
@@ -1021,7 +1048,7 @@ Sale «Guardé la vigencia y el anticipo de tus cotizaciones.».
 
 ### 5.4 Preferencias
 
-Son cuatro interruptores. Cada cambio se guarda solo, en este teléfono.
+Son cuatro interruptores. Cada cambio se guarda solo, en este teléfono. Debajo de ellos están las **«Fechas especiales»** (5.2).
 
 | Interruptor | Qué hace |
 |---|---|
@@ -1037,14 +1064,9 @@ Son cuatro interruptores. Cada cambio se guarda solo, en este teléfono.
 
 ### 5.5 Cuenta
 
-Aquí entras o creas tu cuenta, ves si todo está guardado, cierras sesión, cambias de cuenta, borras tu cuenta y, si eres administradora, apruebas quién entra al taller.
+Aquí entras o creas tu cuenta, cambias tu contraseña, cierras sesión, cambias de cuenta, borras tu cuenta y, si eres administradora, apruebas quién entra al taller. Lo de guardar está aparte, en **«Guardado y avisos»** (5.6).
 
-**Qué dice la fila en Ajustes** (junto al nombre y tu rol, por ejemplo «Ana Ficticia · Administradora · Todo guardado»):
-- «Todo guardado» → todo está en la cuenta.
-- «Guardando 2 cambios…» o «3 por enviar al tener internet» → falta que terminen de subir.
-- «Guardado solo aquí» → no has entrado con tu cuenta.
-- «1 por aprobar» → hay solicitudes esperando en **«Personas»** (solo llega este aviso dentro de la app; no llega correo).
-- «1 aviso por revisar» → hay un cambio pendiente de revisar abajo.
+**Qué dice la fila en Ajustes:** quién entró, con su rol, por ejemplo «Ana Ficticia · Administradora». Si no has entrado, dice «Sin cuenta». Si alguien pidió entrar, al lado sale «1 por aprobar» (solo llega este aviso dentro de la app; no llega correo).
 
 **Entrar o crear cuenta:** arriba hay dos opciones, **«Iniciar sesión»** y **«Crear cuenta»**.
 - Si ya tienes acceso, escribe tu correo y contraseña y toca **«Entrar con mi cuenta»**.
@@ -1058,14 +1080,20 @@ Aquí entras o creas tu cuenta, ves si todo está guardado, cierras sesión, cam
 - **Colaboradora** (por ejemplo, Dora Ficticia): cotiza y registra clientas. Puede además cambiar **«Catálogo, precios y reglas»** y **«Pedidos y pagos»** si una administradora se lo permite. Sin permiso, esas cosas las cambia una administradora.
 - **Administradora** (por ejemplo, Ana Ficticia): cambia todo y administra **«Personas»**.
 
-**Cerrar sesión, cambiar de cuenta y borrar tu cuenta:**
-- **Cerrar sesión:** toca **«Cerrar sesión»**. La app pregunta; confirma con **«Cerrar sesión»** o toca **«Seguir dentro»**. Si hay cambios sin enviar, la pregunta lo dice: se quedan en este teléfono hasta que vuelvas a entrar. Antes puedes subirlos con **«Guardar todo ahora»**.
+**Cambiar tu contraseña:**
+1. Toca **«Cambiar contraseña»**.
+2. Escribe **«Contraseña actual»**, **«Contraseña nueva»** (al menos 6 letras o números) y **«Repite la contraseña nueva»**. Con **«Mostrar»** ves lo que escribiste.
+3. Toca **«Cambiar contraseña»**. Mientras tanto dice «Guardando…».
+4. Sale «Contraseña cambiada.» y «Usa la nueva la próxima vez que entres con tu cuenta. Este teléfono sigue guardando como antes.» Toca **«Volver a Cuenta»**.
+
+Si algo falla, la pantalla dice qué corregir, por ejemplo «No es igual a la contraseña nueva.» o «La contraseña nueva es igual a la actual.». Sin internet dice «Sin conexión. Vuelve a intentarlo cuando tengas internet.». Si dice «No pude cambiar tu contraseña. Tu contraseña anterior sigue igual.», sigue usando la anterior. Para salir sin cambiar nada, toca **«Cancelar»** o **«‹ Cuenta»**.
+
+**Cerrar sesión, cambiar de cuenta y borrar tu cuenta** (están aparte, debajo de «Cambiar contraseña»):
+- **Cerrar sesión:** toca **«Cerrar sesión»**. La app pregunta; confirma con **«Cerrar sesión»** o toca **«Seguir dentro»**. Si hay cambios sin enviar, la pregunta lo dice: se quedan en este teléfono hasta que vuelvas a entrar. Antes puedes subirlos con **«Guardar todo ahora»** (5.6).
 - **Cambiar de cuenta:** toca **«Cambiar de cuenta»**, escribe el otro correo y contraseña y toca **«Entrar con mi cuenta»** (o **«Cancelar»**). Lo que no se había enviado de la cuenta anterior no se borra: la app te pregunta qué hacer con ello.
 - **Borrar mi cuenta:** abajo, toca **«Borrar mi cuenta…»**, escribe **«Tu contraseña»** y toca **«Borrar mi cuenta»**. La app pregunta «¿Borrar tu cuenta? No se puede deshacer.»: **«Conservar»** o **«Borrar»**. Tu correo y contraseña dejan de servir y este teléfono borra lo tuyo; lo que guardaste en la cuenta del taller se queda.
 
-**Este teléfono:** toca **«Guardar todo ahora»** para subir lo pendiente al instante. Debajo dice cuántos cambios faltan por enviar.
-
-**Avisos por revisar:** si un cambio chocó o no pudo guardarse, salen bajo **«Cambios que no se pudieron guardar»** o **«Cambios al mismo tiempo»**. Usa **«Revisar en Precios y descuentos»**, **«Abrir cotización»**, **«Quitar aviso»**, **«Borrar …»** o **«Entendido»**. Se aplican al salir de la pantalla y mientras sigas aquí puedes tocar **«Deshacer»**.
+**Aviso de privacidad:** hasta abajo puede salir **«Aviso de privacidad»**. Se abre en el navegador. Si dice «No pude abrir el aviso de privacidad. Revisa tu internet.», revisa tu conexión. [VERIFICAR con MACA: el enlace solo sale si la versión instalada trae la dirección del aviso.]
 
 #### Personas (solo administradoras)
 
@@ -1078,15 +1106,42 @@ En **Ajustes** › **«Cuenta»** aparece **«Personas»**. Cuando alguien pide 
 5. **«Cambiar permisos»:** en la fila de cada persona activa. Ajusta los interruptores y toca **«Guardar permisos»** (o **«Cancelar»**).
 6. **«Quitar acceso»:** abre una ventana que pregunta antes; **«Conservar»** va primero. Si confirmas, esa persona sale del taller y su teléfono borra lo suyo la próxima vez que se conecte; lo que ya guardó en la cuenta se queda. No sale esta opción en tu propia fila.
 
-![Cuenta con estado de guardado y sección Personas](img/16-cuenta.png)
+![Cuenta y Personas (foto de la versión 0.5.0; el estado de guardado ya no está aquí)](img/16-cuenta.png)
 
-### 5.6 Ayuda
+[CAPTURA nueva: Cuenta de la versión 0.6.0, con «Cambiar contraseña».]
+
+### 5.6 Guardado y avisos
+
+Aquí ves si lo que hiciste ya llegó a la cuenta del taller. Llegas desde Ajustes › **«Guardado y avisos»**, o tocando el estado de guardado de la barra de arriba.
+
+Arriba dice cómo va y, debajo, «No hay nada pendiente.» o, por ejemplo, «3 cambios por enviar.».
+
+| Lo que dice | Qué quiere decir | Qué hacer |
+|---|---|---|
+| «Todo guardado · 10:42» | Todo está en la cuenta; la hora es la última vez que se guardó. | Nada. |
+| «Guardando 2 cambios…» | Está subiendo. | Espera. |
+| «Sin conexión · 3 en espera» o «Sin respuesta · 3 en espera» | No hay internet, o el servidor no contesta. Lo tuyo está en el teléfono. | Espera a tener internet. Sube solo. |
+| «Guardado solo aquí» | No has entrado con tu cuenta. | Entra en **«Cuenta»** (5.5). |
+| «Escribe otra vez tu contraseña» | La cuenta pide tu contraseña de nuevo. | Toca **«Escribir mi contraseña en Cuenta»**. |
+| «Entra otra vez con tu cuenta» | Este teléfono se desconectó de la cuenta. | Entra otra vez en **«Cuenta»**. |
+| «Tu cuenta ya no tiene acceso» | Una administradora te quitó el acceso. | Habla con ella. |
+| «Actualiza la app para seguir guardando» | Hay una versión nueva. | Instala la versión nueva (6). |
+| «1 cambio con conflicto» | Tú y tu socia cambiaron lo mismo a la vez. | Revisa abajo. |
+| «1 aviso por revisar» | Un cambio chocó o no se pudo guardar. | Revisa abajo. |
+
+**Guardar todo ahora:** toca **«Guardar todo ahora»** para subir lo pendiente al instante.
+
+**Avisos por revisar:** si un cambio chocó o no pudo guardarse, salen bajo **«Cambios que no se pudieron guardar»** o **«Cambios al mismo tiempo»**. Usa **«Revisar en Precios y descuentos»**, **«Abrir cotización»**, **«Quitar aviso»**, **«Borrar …»** o **«Entendido»**. Se aplican al salir de la pantalla y mientras sigas aquí puedes tocar **«Deshacer»**.
+
+[CAPTURA: Guardado y avisos con un aviso por revisar.]
+
+### 5.7 Ayuda
 
 1. En Ajustes, toca **«Ayuda»**.
 2. Arriba ves:
    - «Código de este teléfono: …», si ya entraste con tu cuenta;
    - dónde están tus datos, por ejemplo «Tus datos están en este teléfono, protegidos y cifrados.»;
-   - la versión, por ejemplo «Versión 0.5.0 · Android».
+   - la versión, por ejemplo «Versión 0.6.0 · Android».
 3. Si algo no se guarda bien, toca **«Revisar que todo guarde bien»**. Mientras revisa dice «Revisando».
 4. Al terminar dice, por ejemplo, «12 de 12 revisiones pasan.».
 
@@ -1110,9 +1165,9 @@ Cuando pidas ayuda, di la versión que sale aquí.
 | «Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.» | Instala la versión nueva. [VERIFICAR con MACA: la app solo da el aviso; hay que decidir desde dónde instalan la versión nueva.] |
 | «Esto ya no existe: tu socia lo borró.» | Tu socia borró eso al mismo tiempo. Habla con ella antes de volver a crearlo. |
 | «Tu socia cambió esta cotización. Revísala.» | Vale lo que hizo tu socia. Revisa la cotización antes de seguir. |
-| «Hay N avisos por revisar en «Cuenta».» | Ve a Ajustes y toca «Abrir Cuenta» (5.5). |
+| «2 avisos por revisar» en el guardado | Ve a Ajustes › «Guardado y avisos» (5.6). |
 | «El pedido ya no está disponible. Revisa tus avisos en Ajustes.» | Ese pedido ya no existe. Revisa los avisos en Ajustes. |
-| Una pantalla se queda en blanco o la app se cierra | Cierra MACA y ábrela otra vez. Si sigue, avisa a Ignacio por WhatsApp al 351 121 3162, con una foto de la pantalla y la versión de Ayuda (5.6). |
+| Una pantalla se queda en blanco o la app se cierra | Cierra MACA y ábrela otra vez. Si sigue, avisa a Ignacio por WhatsApp al 351 121 3162, con una foto de la pantalla y la versión de Ayuda (5.7). |
 
 ---
 
@@ -1159,17 +1214,18 @@ Cuando pidas ayuda, di la versión que sale aquí.
 4. **Entrar con la cuenta reemplaza lo local:** el aviso de `DeviceScreen.tsx` lo dice. El manual lo pone como «Cuidado». Conviene confirmarlo con Ignacio antes de dar el manual.
 5. **Textos que P-06 deja para #63:** «Quedó por responder.» y «Vencida · del 10 de diciembre» (E-057, aceptado). El manual los usa tal cual.
 
-**D. Lista de [VERIFICAR] (3 marcas en el texto; el contacto de soporte se resolvió el 13 de diciembre)**
+**D. Lista de [VERIFICAR] (4 marcas en el texto; el contacto de soporte se resolvió el 13 de diciembre)**
 
 1. 1.5: si WhatsApp recibe la imagen y el texto, o solo la imagen. Es el Minor 2 aceptado en E-057 y no se ha medido en el teléfono.
 2. 1.5: que al volver de WhatsApp, en el Galaxy S21, diga «Por responder». E-057 lo deja en SKIP para #254.
 3. 6: la app solo avisa «Hay una versión nueva de MACA…» (`useSession.ts:544`); desde dónde se instala lo decide MACA con Ignacio (el APK sale como prerelease, ver manual técnico).
+4. 5.5: el enlace «Aviso de privacidad» solo sale si la versión trae la dirección del aviso (`EXPO_PUBLIC_PRIVACY_URL`, `ui/passwordForm.ts:29`). Hay que decidir si se publica.
 
 Resuelto el 14 dic: cada persona crea su propia cuenta y una administradora la aprueba (P-21), así que ya no hay que repartir correo y contraseña.
 
-Resuelto: el soporte es Ignacio por WhatsApp al 351 121 3162, el mismo contacto de Ayuda (5.6 y 6).
+Resuelto: el soporte es Ignacio por WhatsApp al 351 121 3162, el mismo contacto de Ayuda (5.7 y 6).
 
-**E. Capturas:** las 16 marcas tienen su foto en `img/`, tomadas de los recorridos de Edge con datos ficticios. Algunas vienen de la rama con turnos y «Por presupuesto» (#95, #48), que se publican antes del piloto.
+**E. Capturas:** las 16 marcas tienen su foto en `img/`, tomadas de los recorridos de Edge con datos ficticios. Algunas vienen de la rama con turnos y «Por presupuesto» (#95, #48), que se publican antes del piloto. Con la 0.6.0 faltan 4: Ajustes con seis filas (cambia 13), Cuenta con «Cambiar contraseña» (cambia 16), Guardado y avisos (nueva) y Resultados de la temporada (nueva). Están marcadas **[CAPTURA]** en el texto.
 
 **F. Comprobación de textos de botón contra el código** (grep en `product/app/src`, 12 dic). Se encontraron los 24 textos:
 
@@ -1206,3 +1262,18 @@ Además se confirmaron textos de mensajes:
 - «Por guardar en tu cuenta» (`ui/OrdersScreen.tsx:33`).
 
 El «Quitaste …» de las fechas dura hasta salir de Ajustes (`ui/SpecialDates.tsx:23`).
+
+**G. Qué cambió al alinear con la 0.6.0 (`main` d560836, 14 dic)**
+
+1. **#311 (#174, B-R2):** la fila «Cuenta» dice quién entró («Nombre · Rol» o «Sin cuenta») y el guardado pasó a su propia fila y pantalla, «Guardado y avisos» (nuevo 5.6, `DeviceScreen.tsx` con `view='guardado'`, textos en `saveStatus.ts`). Se quitó el aviso «Hay N avisos por revisar en «Cuenta».» con «Abrir Cuenta», que ya no existe (`AjustesScreen.tsx:65`). 2.1 y la tabla de 6 apuntan a la nueva pantalla. 5.5 suma «Cambiar contraseña» (`ChangePasswordScreen.tsx`) y «Aviso de privacidad».
+2. **P-21:** «Fechas especiales» ya no está al final de Ajustes; está dentro de «Preferencias» (`PreferencesScreen.tsx:59`). La fila dice «Vibración, avisos y fechas especiales» (`settingsRows.ts`).
+3. **#322 (P-27 C2):** nuevo 2.12, «Resultados de la temporada» (`SeasonResultsScreen.tsx`, `seasonResults.ts`, `season-report.ts`).
+4. **#310:** Ayuda pasa a 5.7 y dice «Versión 0.6.0».
+5. Sin cambio para la florista: #316 (ya estaba «Elegir archivo»), #324 y #327 (solo dominio, sin pantalla).
+
+**H. Preguntas para que Ignacio cierre con Mayra y Stephanie esta semana (con la respuesta que sugiero)**
+
+1. **¿Desde dónde instalan las versiones nuevas?** Sugerencia: para el piloto, Ignacio les manda por WhatsApp el enlace del APK de cada versión y ellas lo instalan; la app solo avisa «Hay una versión nueva…». Una tienda puede esperar a después del piloto.
+2. **¿Se publica el aviso de privacidad?** Sugerencia: sí, antes de que entren más personas, porque la app guarda nombres y teléfonos de clientas. Ignacio publica el texto y la dirección va en la versión del piloto; así aparece el enlace en Cuenta.
+3. **¿Quién hace las dos pruebas del Galaxy S21 (qué llega por WhatsApp y si vuelve en «Por responder»)?** Sugerencia: Mayra o Stephanie, el día del piloto, mandando una cotización de prueba al teléfono del taller y diciendo qué llegó. Con eso se quitan las dos marcas de 1.5.
+4. **¿Las fechas de las temporadas les sirven?** La app usa San Valentín del 1 al 16 de febrero y Día de las Madres del 1 al 10 de mayo. Sugerencia: dejarlas así y usar «Otra» cuando quieran otro rango; cambiarlas solo si ellas cuentan su temporada distinto.
