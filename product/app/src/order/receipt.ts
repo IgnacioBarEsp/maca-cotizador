@@ -38,7 +38,7 @@ export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: 
     shipping: breakdown?.shipping ?? null,
     total: formatMoney(order.totalCents),
     paid: 'Pagado · ' + formatMoney(paid),
-    balance: balance === 0n ? 'Liquidado ✓' : (balance < 0n ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(balance < 0n ? -balance : balance),
+    balance: balance === 0n ? 'Pagado ✓' : (balance < 0n ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(balance < 0n ? -balance : balance),
     photoKey: chosenPhotoKey && !referenceImages(order.fields).includes(chosenPhotoKey) ? chosenPhotoKey : null,
   };
 }

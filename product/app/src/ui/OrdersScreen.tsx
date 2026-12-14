@@ -158,6 +158,17 @@ function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
   return <Body muted>{lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>;
 }
 
+/**
+ * What the right of an agenda row says (P-41, #349). Gold only for «Pagado», nothing left (rule 5); «Falta $X» never,
+ * and neither «Pagado de más», which is money to give back, not something done.
+ */
+export function agendaAmount(state: OrderRecord['state'], balance: bigint): { amount: string; paid: boolean } {
+  if (state === 'cancelado') return { amount: 'Cancelado', paid: false };
+  if (balance > 0n) return { amount: 'Falta ' + formatMoney(balance), paid: false };
+  if (balance < 0n) return { amount: 'Pagado de más ' + formatMoney(-balance), paid: false };
+  return { amount: 'Pagado', paid: true };
+}
+
 export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
   api: SessionApi; tab: AgendaTab; query: string; now: Date; onOpen: (id: string) => void; onTab?: (tab: AgendaTab) => void;
 }) {
@@ -215,9 +226,7 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
           showDay ? labelForDay(order) : null,
           order.practice ? 'Práctica' : order.pending ? 'Por guardar' : null,
         ].filter(Boolean).join(' · ');
-        const amount = order.state === 'cancelado' ? 'Cancelado'
-          : balance === 0n ? 'Pagado' : balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : 'Falta ' + formatMoney(balance);
-        const paid = order.state !== 'cancelado' && balance <= 0n;
+        const { amount, paid } = agendaAmount(order.state, balance);
         return (
           <Tap key={order.id} wide instant
             accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}${time ? `, ${time}` : ''}, ${detail}, ${amount}`}

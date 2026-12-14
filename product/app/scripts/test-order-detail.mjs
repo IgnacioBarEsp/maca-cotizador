@@ -421,7 +421,7 @@ try {
   await page.getByRole('heading', { name: 'Entregado', exact: true }).waitFor();
   assert.deepEqual(await button('Ver comprobante').boundingBox(), firstAction);
   assert.equal(await button('Anotar pago').count(), 0);
-  await text('Liquidado').waitFor();
+  await text('Pagado').waitFor();
   await text('$0.00').waitFor();
   await capture('04-entregado');
   await button('Ver pagos').click();

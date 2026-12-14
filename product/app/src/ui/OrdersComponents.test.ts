@@ -14,7 +14,7 @@ import { OrderDetail, orderStep } from './OrderDetail';
 import { TextAction } from './kit';
 import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
 import { StoreSale } from './StoreSale';
-import { acceptedWithoutOrder, AgendaResults, OrdersScreen } from './OrdersScreen';
+import { acceptedWithoutOrder, agendaAmount, AgendaResults, OrdersScreen } from './OrdersScreen';
 import { QuoteHistoryScreen } from './QuoteLists';
 
 vi.mock('react-native', () => ({
@@ -308,6 +308,16 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(rows([payment(400)], 'cancelado')).not.toContain('Confirmado');
   });
 
+  it('el dorado de la agenda solo dice «Pagado», con saldo en cero (P-41, regla 5)', () => {
+    for (const state of ['pendiente_anticipo', 'confirmado', 'en_produccion', 'listo', 'en_camino', 'entregado'] as const) {
+      expect(agendaAmount(state, 600n)).toEqual({ amount: 'Falta $6.00', paid: false });
+      expect(agendaAmount(state, 0n)).toEqual({ amount: 'Pagado', paid: true });
+      expect(agendaAmount(state, -200n)).toEqual({ amount: 'Pagado de más $2.00', paid: false });
+    }
+    expect(agendaAmount('cancelado', 0n)).toEqual({ amount: 'Cancelado', paid: false });
+    expect(agendaAmount('cancelado', 600n)).toEqual({ amount: 'Cancelado', paid: false });
+  });
+
   it('la barra del pedido empieza en «Apartado» y llena «Armar» solo al armar (P-41, #349)', () => {
     expect([orderStep('pendiente_anticipo'), orderStep('confirmado'), orderStep('en_produccion'), orderStep('listo'),
       orderStep('en_camino'), orderStep('entregado')]).toEqual([-1, 0, 1, 2, 3, 4]);
@@ -315,7 +325,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toMatch(/>Apartado<.*>Armar<.*>Listo<.*>Entregar</);
   });
 
-  it.each([[400, 'Falta cobrar', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
+  it.each([[400, 'Falta cobrar', false], [1000, 'Pagado', true], [1200, 'Pagado de más', true]] as const)
     ('muestra el saldo de un pedido con %s centavos y controla Liquidar restante', (amount, label, disabled) => {
       const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
