@@ -1,5 +1,6 @@
 // MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
+import { guardedMeasure } from './measureGuard';
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet,
@@ -1121,16 +1122,16 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
   useEffect(() => {
     if (!open || !placed || !measuredPlace) return;
     // One token per opening: a measure that was already asked when the window closes (or reopens) writes nothing.
-    let current = true;
-    const again = () => measureAnchor((next) => current && setPlace((last) => (last !== null && Math.abs(last.x - next.x) < 1
+    const guard = guardedMeasure<PhotoAnchor>(measureAnchor, (next) => setPlace((last) => (last !== null && Math.abs(last.x - next.x) < 1
       && Math.abs(last.y - next.y) < 1 && Math.abs(last.width - next.width) < 1 && Math.abs(last.height - next.height) < 1 ? last : next)));
+    const again = guard.run;
     const timers = [60, 200, 500].map((wait) => setTimeout(again, wait));
     // Later scrolls of the screen behind (web): measured once per frame.
     let frame = 0;
     const onScroll = () => { if (frame === 0) frame = requestAnimationFrame(() => { frame = 0; again(); }); };
     if (Platform.OS === 'web') document.addEventListener('scroll', onScroll, true);
     return () => {
-      current = false;
+      guard.stop();
       timers.forEach(clearTimeout);
       if (frame !== 0) cancelAnimationFrame(frame);
       if (Platform.OS === 'web') document.removeEventListener('scroll', onScroll, true);
