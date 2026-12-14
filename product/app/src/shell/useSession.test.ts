@@ -46,7 +46,10 @@ vi.mock('../sync/http-transport', () => ({
       return state.transport as object;
     }
   },
-  UnlinkedTransport: class {},
+  UnlinkedTransport: class {
+    async push() { throw new Error('sin red'); }
+    async pull() { throw new Error('sin red'); }
+  },
 }));
 vi.mock('../sync/identity', () => ({
   DeviceRevokedError: state.DeviceRevokedError,
@@ -189,6 +192,8 @@ fakeDocument.createTextNode = () => fakeNode(3);
 fakeDocument.createComment = () => fakeNode(8);
 
 beforeEach(() => {
+  vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://maca.example');
+  vi.stubGlobal('__DEV__', true);
   state.answer = null;
   state.signIn = async () => '';
   state.linkDevice = async () => { throw new Error('sin red'); };
@@ -199,9 +204,55 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, document: fakeDocument, window: { document: fakeDocument, HTMLIFrameElement: function FakeIframe() {} } });
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.resetModules();
   for (const key of ['document', 'window', 'IS_REACT_ACT_ENVIRONMENT']) delete (globalThis as Record<string, unknown>)[key];
+});
+
+describe('native API configuration', () => {
+  it.each([
+    [undefined, true],
+    ['http://maca.example', true],
+    ['http://localhost.maca.example', true],
+    ['http://localhost@host.example', true],
+    ['http://127.0.0.1:8787', false],
+    ['https://', true],
+  ])('keeps credentials offline for %s (development: %s)', async (url, development) => {
+    vi.stubEnv('EXPO_PUBLIC_API_URL', url);
+    vi.stubGlobal('__DEV__', development);
+    const signIn = vi.fn(async () => 'token-ficticio');
+    state.signIn = signIn;
+    const { probe, server, act, until, unmount } = await mount();
+    try {
+      await until(() => probe.api?.phase === 'lista');
+      expect(probe.api?.session?.linkedCode).toBe('D3');
+      expect(probe.api?.session?.accounts).toBeNull();
+      expect(probe.api?.session?.images).toBeNull();
+      await act(async () => {
+        expect(await probe.api?.link('maca@example.com', 'clave-ficticia')).toBe(false);
+      });
+      expect(signIn).not.toHaveBeenCalled();
+      expect(server.pulls).toBe(0);
+    } finally {
+      await unmount();
+    }
+  });
+
+  it.each(['https://maca.example', 'http://localhost:8787', 'http://127.0.0.1:8787'])(
+    'uses the API at %s in development',
+    async (url) => {
+      vi.stubEnv('EXPO_PUBLIC_API_URL', url);
+      const { probe, until, unmount } = await mount();
+      try {
+        await until(() => probe.api?.phase === 'lista');
+        expect(probe.api?.session?.accounts).not.toBeNull();
+      } finally {
+        await unmount();
+      }
+    },
+  );
 });
 
 function gate() {

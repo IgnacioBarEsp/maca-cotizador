@@ -42,8 +42,27 @@ import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferen
 import { localDate } from '../../../shared/src/domain/quote';
 import { createLastPullStore, deliveryRetryDue, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
 
+function nativeApiBase(value: string | undefined): string | null {
+  if (!value || /[\s\\?#]/.test(value)) return null;
+  const secure = /^https:\/\/[^/@]+(?:\/|$)/.test(value);
+  const loopback = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/.test(value);
+  if (!secure && !(loopback && __DEV__)) return null;
+  try {
+    new URL(value);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 // On the web the Worker serves the app, so the API is on the same origin.
-const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
+const API_BASE = Platform.OS === 'web' ? '' : nativeApiBase(process.env.EXPO_PUBLIC_API_URL);
+const ACCOUNT_UNAVAILABLE = 'No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.';
+
+function requireApiBase(): string {
+  if (API_BASE === null) throw new Error(ACCOUNT_UNAVAILABLE);
+  return API_BASE;
+}
 const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
@@ -93,7 +112,7 @@ export interface WebInfo {
 
 /** Signs in to the account and returns its token. */
 async function signIn(email: string, password: string): Promise<string> {
-  if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
+  if (!FIREBASE_API_KEY) throw new Error(ACCOUNT_UNAVAILABLE);
   return signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
 }
 
@@ -119,8 +138,12 @@ async function startSession(store: RecordStore, dataScope = Crypto.randomUUID())
     // Without its credential the device keeps its account and its outbox: it asks for the password (#262).
     let deviceCredential: string | null = local.kind === 'linked' ? local.credential : null;
     if (local.kind === 'needs-password') await store.setMeta({ [META.syncState]: 'needs_password' });
-    const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
+    if (API_BASE === null) {
+      const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId, deviceCode }, newId);
+      return { dataScope, store, engine, linkedCode: deviceCode, author, images: null, accounts: null };
+    }
+    const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const engine = new SyncEngine(store, transport, { deviceId, deviceCode }, newId);
     return {
       dataScope, store, engine, linkedCode: deviceCode, author, images: transport,
@@ -647,6 +670,7 @@ export function useSession() {
       try {
         return await run(async (current) => {
           current.engine.assertWritable();
+          const apiBase = requireApiBase();
           const idToken = await signIn(email, password);
           const deviceId = await current.store.getMeta('deviceId');
           // One random id per installation, saved before the request: a retry after a lost response
@@ -679,7 +703,7 @@ export function useSession() {
           if (first.kind === 'renew' && current.renewCredential) {
             setSwitchPrompt(null);
             await current.renewCredential(async () => {
-              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: first.deviceId, installId });
+              const linked = await linkDevice(apiBase, idToken, { relinkDeviceId: first.deviceId, installId });
               if (sessionRef.current !== current) throw new LocalWriteScopeError();
               current.engine.assertWritable();
               await saveCredential(current.store, linked.credential);
@@ -710,14 +734,14 @@ export function useSession() {
             let waiting = plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
             let linked: Awaited<ReturnType<typeof linkDevice>>;
             try {
-              linked = await linkDevice(API_BASE, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
+              linked = await linkDevice(apiBase, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
             } catch (error) {
               if (!waiting || !(error instanceof DeviceRevokedError) || sessionRef.current !== current) throw error;
               // D-054: her parked work belongs to a device revoked meanwhile; it can never be sent, and a revoked device
               // erases what it kept (D-053). She enters as a new device instead of staying stuck here, and it goes in the
               // last write of the switch: if this second link or the switch fails, nothing was erased and the next try
               // lands here again (rerevisión 2 de 262b, m2).
-              linked = await linkDevice(API_BASE, idToken, { installId });
+              linked = await linkDevice(apiBase, idToken, { installId });
               if (sessionRef.current !== current) throw new LocalWriteScopeError();
               revokedAside = waiting.uid;
               waiting = undefined;
@@ -899,6 +923,7 @@ export function useSession() {
     setAccountNote('');
     let status: 'pendiente' | 'activa';
     try {
+      const apiBase = requireApiBase();
       let idToken: string;
       try {
         idToken = await signUp(email, password);
@@ -908,7 +933,7 @@ export function useSession() {
         if (!(error instanceof SignUpError && error.code === 'EMAIL_EXISTS')) throw error;
         idToken = await signIn(email, password);
       }
-      status = await requestAccess(API_BASE, idToken, name);
+      status = await requestAccess(apiBase, idToken, name);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No pude crear tu cuenta.');
       return false;
@@ -970,11 +995,12 @@ export function useSession() {
   const deleteMyAccount = useCallback(async (password: string) => {
     let idToken: string | null = null;
     const ok = await leaveAccount('deleted', async (current) => {
+      const apiBase = requireApiBase();
       const email = await current.store.getMeta(EMAIL_META);
       if (!email) throw new Error('No sé el correo de esta cuenta. Cierra sesión y vuelve a entrar antes de borrarla. No se borró nada.');
       const token = await signIn(email, password);
       if (tokenUid(token) !== (await current.store.getMeta(UID_META))) throw new Error(`${SAVED_ACCOUNT_CHANGED} No se borró nada.`);
-      await deleteServerAccount(API_BASE, token);
+      await deleteServerAccount(apiBase, token);
       idToken = token;
     });
     // In the designed order: the Worker, this phone, then Firebase. MACA already forgot her, so a failed Firebase delete
