@@ -22,3 +22,9 @@
 - [ ] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
 - [ ] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador).
 - [ ] 2.5 Gate de archivo.
+
+## 3. Preparación del archivo (nube, 14 de diciembre)
+
+- [x] 3.1 Fusionar `nube/49-ramo-especial` (`e469c2f`) sobre `nube/48-archivo` (con `main` 50106f5 y #95): sin choques. Shared 197, Worker 240, App 1067; `tsc` sin errores.
+- [x] 3.2 Decidir Q2, m3, m4 y m5 con el criterio de lo más seguro para los datos (diseño); Q1, Q-a y Q3 quedan para la PC.
+- [x] 3.3 Llenar `readiness.json`, ensayar el rollback de datos con el validador de `main` y la evaluación de deuda.

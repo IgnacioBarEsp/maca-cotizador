@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "program-special-bouquet",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Ramo especial (#49, P-09 A). Revisión nube CAMBIOS corregida, re-revisión APROBADA y re-revisión del arreglo m-1 APROBADA, 0 Blocker y 0 Major abiertos; recorrido test-special-flow.mjs en Edge en la PC. No son deuda porque ninguna pierde lo guardado: Q2 (borrador duplicado si falla la relectura) y m5 (llave por el tamaño con que se abrió) dejan un borrador de más a la vista; m4 es un cambio visible. m3 (la lista escrita de la tarjeta vive en la memoria hasta enviar; si la app se cierra vuelve la generada) es un límite conocido para un change aparte, porque pide un campo nuevo en el diccionario y en el Worker; el orquestador decide si lo registra como deuda."
+}

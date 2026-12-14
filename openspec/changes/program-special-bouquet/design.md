@@ -12,6 +12,17 @@
 - **200 %** (revisión de Orquestador). Desde 150 % de texto, `RecipeRow` pone − cantidad + debajo del nombre y el precio, y no corta nombres ni detalles; `Stepper` saca la unidad de su lugar fijo bajo el número. Vale también para la receta del editor y de Ramo. Solo el monto va junto en el detalle («$18.00 el tallo» se parte entre palabras).
 - **Ganancia al 200 %** (Orquestador): topa en 1.2× como el precio final.
 
+## Preguntas abiertas decididas al preparar el archivo
+
+El orquestador pidió decidirlas con el criterio de lo más seguro para los datos (14 de diciembre de 2026). Ninguna cambia el código: ninguna pierde lo guardado.
+
+- **Q2 de la revisión nube #49 (borrador duplicado si falla la relectura).** Sin cambio. Si la relectura tras guardar falla, «Seguir» abre otro borrador; el primero queda guardado y a la vista en las cotizaciones, y se puede borrar a mano. Un duplicado no pierde nada, y reabrir sin poder releer podría pisar uno que no se ve. Es improbable y no se reprodujo.
+- **m5 (la llave de «Por presupuesto» es el tamaño con que se abrió).** Sin cambio, por la misma razón: si la florista cambia el tamaño en el editor, elegir otra vez un tamaño reabre el borrador ya cambiado o abre otro; los dos quedan guardados.
+- **m3 (la lista escrita de la tarjeta vive en la memoria hasta enviar).** Sin cambio en #49: guardarla con el borrador pide un campo nuevo en el diccionario y en el Worker, que hoy rechaza `shareDescription` en un borrador. Si la app se cierra antes de enviar, vuelve la lista generada desde la receta; la cotización y su receta no se pierden. Queda como límite conocido para un change aparte; el orquestador decide si lo registra como deuda.
+- **m4 («Armar uno desde cero» no sale sin ramos con precio).** Sin cambio: no toca datos, y mostrarlo es un cambio visible que pide su pasada de diseño.
+- **Q1 y Q-a (el «+» al pasar a plural o a «½» al 200 %).** Se miden en Edge (tarea 2.4).
+- **Q3 (sin prueba de comportamiento de `leaveEditor`).** Sigue abierta: el regex de `settingsRoutes.test.ts` la cubre solo de texto. No cambia datos; se anota para la PC.
+
 ## Fuera de este cambio
 
 - Foto de referencia (#92) y cargos libres.
