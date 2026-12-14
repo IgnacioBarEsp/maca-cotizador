@@ -21,7 +21,7 @@ import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
 import { saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
-import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
+import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, usesPassphrase, verifyPassphrase, writeMaxSecurity } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
@@ -187,6 +187,13 @@ const NO_QUESTIONS: DeliveryQuestion[] = [];
 export function useSession() {
   const [phase, setPhase] = useState<Phase>('cargando');
   const [passphraseIsNew, setPassphraseIsNew] = useState(false);
+  // «Máxima seguridad» (P-30): off by default; on, the key or the phone lock at start and after five minutes.
+  const [maxSecurity, setMaxSecurityState] = useState(false);
+  const maxSecurityRef = useRef(false);
+  const rememberMaxSecurity = useCallback((on: boolean) => {
+    maxSecurityRef.current = on;
+    setMaxSecurityState(on);
+  }, []);
   const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof readSessionSnapshot>> | null>(null);
   const session = snapshot?.session ?? null;
   const [reminderStatus, setReminderStatus] = useState<ReminderStatus>('off');
@@ -355,6 +362,7 @@ export function useSession() {
       }
       if (opened.notice) setMessage(opened.notice);
       await adopt(await startSession(opened.store));
+      return opened.freshDatabase;
     },
     [adopt],
   );
@@ -373,13 +381,23 @@ export function useSession() {
     const start = async () => {
       if (usesPassphrase) {
         await Promise.all([phonePreferences.load(), phoneSpecialDates.load()]);
-        setPassphraseIsNew(!(await passphraseExists()));
-        if (!cancelled) setPhase('frase');
+        // A browser that already has a key keeps «Máxima seguridad» on; a new one opens straight away.
+        if (await passphraseExists()) {
+          rememberMaxSecurity(true);
+          setPassphraseIsNew(false);
+          if (!cancelled) setPhase('frase');
+          return;
+        }
+        await open();
+        if (!cancelled) setPhase('lista');
         return;
       }
-      await open();
+      const fresh = await open();
       if (cancelled) return;
-      if (lockSupported) {
+      const on = await readMaxSecurity(fresh);
+      rememberMaxSecurity(on);
+      if (cancelled) return;
+      if (lockSupported && on) {
         setPhase('bloqueada');
         await requestUnlock();
       } else {
@@ -401,17 +419,24 @@ export function useSession() {
     return () => {
       cancelled = true;
     };
-  }, [open, requestUnlock]);
+  }, [open, requestUnlock, rememberMaxSecurity]);
 
   const submitPassphrase = useCallback(
     async (passphrase: string) => {
       setBusy(true);
       setMessage('');
       try {
-        if (sessionRef.current) await verifyPassphrase(passphrase);
-        else await open(passphrase);
+        if (sessionRef.current) {
+          // Review M1 of #337: with no passphrase left (turned off in another window) nothing is created from the lock
+          // screen; the state is read again and MACA opens as the option now says.
+          if (!(await verifyPassphrase(passphrase)) && !(await passphraseExists())) {
+            rememberMaxSecurity(false);
+            setMessage('Se quitó la clave en otra ventana: MACA abre sin clave.');
+          }
+        } else await open(passphrase);
         lastActivity.current = Date.now();
         setPassphraseIsNew(false);
+        if (!sessionRef.current || (await passphraseExists())) rememberMaxSecurity(true);
         setPhase('lista');
       } catch (error) {
         setMessage(floristError(error, 'No pude abrir con esa clave. Revísala y vuelve a intentar.'));
@@ -419,8 +444,41 @@ export function useSession() {
         setBusy(false);
       }
     },
-    [open],
+    [open, rememberMaxSecurity],
   );
+
+  /**
+   * Turns «Máxima seguridad» on or off without touching the data: on the web the same data key is wrapped by the new
+   * passphrase or handed back to this browser; on the phone the system lock is asked first. Throws a florist's message.
+   */
+  const setMaxSecurity = useCallback(async (on: boolean, passphrase = '') => {
+    if (on === maxSecurityRef.current) return;
+    if (!usesPassphrase) {
+      const result = await unlock();
+      if (result === 'cancelado') throw new Error('No se cambió: no se confirmó el bloqueo del teléfono.');
+      if (on && result === 'sin-bloqueo-del-sistema') throw new Error('El teléfono no tiene PIN ni huella. Configura uno y vuelve a intentarlo.');
+    }
+    await writeMaxSecurity(on, passphrase);
+    lastActivity.current = Date.now();
+    rememberMaxSecurity(on);
+  }, [rememberMaxSecurity]);
+
+  /** P-30: after «Olvidé mi clave», the welcome also lets her in without a key («Máxima seguridad» off). */
+  const enterWithoutKey = useCallback(async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await open();
+      lastActivity.current = Date.now();
+      setPassphraseIsNew(false);
+      rememberMaxSecurity(false);
+      setPhase('lista');
+    } catch (error) {
+      setMessage(floristError(error, 'No pude abrir MACA. Vuelve a intentarlo.'));
+    } finally {
+      setBusy(false);
+    }
+  }, [open, rememberMaxSecurity]);
 
   const forgetPassphrase = useCallback(async () => {
     const open = sessionRef.current;
@@ -431,19 +489,20 @@ export function useSession() {
       await updateReminders(false, []);
       await cleanShareCache(true).catch(() => {});
       await forgetLocalData(open?.store);
+      rememberMaxSecurity(false);
       setPassphraseIsNew(true);
-      setMessage('Se borró lo de este navegador. Crea una clave nueva y vuelve a entrar con tu cuenta.');
+      setMessage('Se borró lo de este navegador. Crea una clave nueva o entra sin clave, y vuelve a entrar con tu cuenta.');
     } catch {
       setMessage('No pude borrar lo guardado aquí. Cierra las otras ventanas de MACA y recarga la página.');
     }
     setPhase('frase');
-  }, []);
+  }, [rememberMaxSecurity]);
 
   // Lock after five minutes away from the app on both platforms; on the web also after five minutes without a click or
   // a key, because a browser tab can stay open on a shared computer. The phone has its own screen timeout, so it does
   // not count touches (review M2). The lock covers the screens without unmounting them: unsaved edits survive.
   useEffect(() => {
-    if (phase !== 'lista') return;
+    if (phase !== 'lista' || !maxSecurity) return;
     const lock = () => setPhase(usesPassphrase ? 'frase' : 'bloqueada');
     const touch = () => {
       lastActivity.current = Date.now();
@@ -474,7 +533,7 @@ export function useSession() {
         window.removeEventListener('keydown', touch);
       }
     };
-  }, [phase, requestUnlock]);
+  }, [phase, requestUnlock, maxSecurity]);
 
   const run = useCallback(
     async (
@@ -1043,6 +1102,9 @@ export function useSession() {
   return {
     phase,
     passphraseIsNew,
+    /** P-30: «Máxima seguridad», off by default. */
+    maxSecurity,
+    setMaxSecurity,
     session,
     catalog: snapshot?.catalog ?? null,
     quoteData: snapshot?.quoteData ?? null,
@@ -1105,6 +1167,7 @@ export function useSession() {
     discardParked,
     setMessage,
     submitPassphrase,
+    enterWithoutKey,
     forgetPassphrase,
     requestUnlock,
     sync,
