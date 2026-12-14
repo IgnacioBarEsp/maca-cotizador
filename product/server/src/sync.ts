@@ -3,6 +3,7 @@ import {
   PROTOCOL_VERSION,
   PULL_PAGE_LIMIT,
   changesPricing,
+  changesDeliveryRules,
   folioNumber,
   isProtected,
   normalizePhone,
@@ -290,8 +291,11 @@ async function planOperation(
       if (pricing && (op.protocolVersion !== PROTOCOL_VERSION || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
         return invalid(op, 'bad_fields:factors:par', current);
       }
-      if (isProtected(op.entity) || pricing) {
-        if (pricing && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      // Shifts, zones and dates without delivery (P-11, #95) follow the same path as prices: a stale write is a conflict,
+      // and the device applies its row operations again on the newer list.
+      const delivery = changesDeliveryRules(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery) {
+        if ((pricing || delivery) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.

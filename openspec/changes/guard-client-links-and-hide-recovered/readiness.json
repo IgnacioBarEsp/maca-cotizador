@@ -123,23 +123,23 @@
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: foco tras «Deshacer» revisado en el código; falta el recorrido en Edge y el lector de pantalla (tareas 4.2 y 4.3, en la PC).",
+      "status": "passed",
+      "evidence": "test-account-switch.mjs en Edge (Orquestador, PC, 13 de diciembre, 49f0e3c4): 37 de 37 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos P-19 B de Antigravity (AG-288); capturas fuera del repo.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: faltan capturas de «Tu cuenta» contra P-19 B; la nube no tiene navegador (tarea 4.2).",
+      "status": "passed",
+      "evidence": "test-account-switch.mjs en Edge (Orquestador, PC, 13 de diciembre, 49f0e3c4): 37 de 37 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos P-19 B de Antigravity (AG-288); capturas fuera del repo.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: falta el recorrido a 360 × 800 y 320 × 640 con texto al 200 % (tarea 4.2).",
+      "status": "passed",
+      "evidence": "test-account-switch.mjs en Edge (Orquestador, PC, 13 de diciembre, 49f0e3c4): 37 de 37 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos P-19 B de Antigravity (AG-288); capturas fuera del repo.",
+      "justification": null,
       "profileCondition": null
     }
   ],
@@ -235,17 +235,17 @@
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/ux/11-galeria.md",
-      "justification": "SKIP: foco tras «Deshacer» revisado en el código; sin lector de pantalla ni Edge en la nube (tareas 4.2 y 4.3).",
+      "justification": "Edge recorre por roles y nombres accesibles; el nombre accesible del botón no lleva el word joiner. TalkBack y el S21 quedan en SKIP, sin medir, en #254.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/ux/11-galeria.md",
-      "justification": "SKIP: comparar capturas de Edge con P-19 B (tarea 4.2).",
+      "justification": "Capturas de Edge contra P-19 B de la galería: «Ya lo capturé» primero, «Borrar …» en rojo, foco de vuelta y «Volver a mostrarlos».",
       "profileCondition": null
     },
     {
@@ -253,7 +253,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-075-client-links-hide-recovered-p19.md",
-      "justification": "Claude (nube), revisor independiente: CAMBIOS (2 Major, 3 Minor, 2 Nit), todo corregido con prueba.",
+      "justification": "PC (13 de diciembre): revisión Sonnet de código y diseño, 2 Major arreglados por Codex (CX-288F); re-revisión Sonnet de 49f0e3c4: 0 Blocker y 0 Major. Límites conocidos: rechazo «en_uso» con aviso genérico (la app ya lo impide en local); lo anulado también bloquea el borrado, como en retention.ts.",
       "profileCondition": null
     }
   ],

@@ -16,7 +16,7 @@ Las ampliaciones del 29 de septiembre de 2026 vienen de [E-007](evidence/E-007-m
 | Modelos y recetas | Crear un modelo, editar de manera permanente su foto, nombre, flores, insumos y cantidades, y reutilizar su receta en cotizaciones futuras. |
 | Precio de venta | Ver el costo y los precios de referencia con factores configurables, fijar el precio final y conocer el factor efectivo resultante, con un motivo opcional (D-012). |
 | Cotizar de tres formas | Partir de un modelo, construir un ramo desde cero o comenzar desde el presupuesto del cliente. |
-| Cotizar por presupuesto | Ver los modelos cuyo presupuesto cae entre su referencia mínima y la base, con el último precio cobrado como dato, y ajustar una opción para acercarla a lo que pide el cliente (D-012). |
+| Cotizar por presupuesto | Ver los modelos y sus tamaños cuyo precio más bajo normal de la regla, sin promociones, no pasa del presupuesto (también los que al 100 % quedan por debajo), con el último precio cobrado como dato, y ajustar una opción para acercarla a lo que pide el cliente. Se cobra el presupuesto o el 100 %, lo que sea menor (D-012, CA-COT-05, #48). |
 | Cambios especiales | Conservar un ajuste solo dentro de una cotización o guardarlo como un nuevo modelo reutilizable. |
 | Precios relacionados | Recalcular de forma automática los modelos afectados por un cambio de precio, con confirmación o aviso y una opción avanzada para excluir modelos seleccionados. Una cotización en borrador conserva sus precios y avisa si quedaron desactualizados (D-012). |
 | Clientes | Consultar la ficha mínima de cada cliente (nombre, teléfono, canal y notas) con su historial de cotizaciones y pedidos, fusionar fichas duplicadas y registrar descuentos manuales con motivo (D-013). |

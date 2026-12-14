@@ -6,7 +6,7 @@ import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, keepTogether, moneyInput, parseMoney } from '../catalog/format';
 import { shiftHours } from '../order/agenda';
 import { suggestedAdvance } from '../order/payments';
-import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
+import { convertOrder, defaultDelivery, offeredShifts, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
@@ -141,8 +141,8 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 
   const validDate = isValidCalendarDate(input.deliveryDate);
   const pastDate = validDate && input.deliveryDate < localDate(today);
-  const day = validDate ? new Date(input.deliveryDate + 'T12:00:00Z').getUTCDay() : -1;
-  const availableShifts = day >= 0 ? (api.orderData?.shifts ?? []).filter(({ weekdays }) => weekdays.includes(day)) : [];
+  // A shift turned off and a date without delivery offer nothing (P-11, #95); the list goes by start time.
+  const availableShifts = validDate ? offeredShifts(api.orderData, input.deliveryDate) : [];
   const selectedShift = availableShifts.find(({ id }) => id === input.shiftId);
 
   const shippingOrder = input.modality === 'envio';

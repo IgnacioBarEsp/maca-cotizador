@@ -28,7 +28,7 @@ describe('momentos con sonido (#116)', () => {
     expect(share).toMatch(/successHaptic\(\);\n\s+playSound\('firma'\);/);
     // The return of the share sheet tells nothing, so the pluck belongs to «Ya la mandé» alone, once it is written (P-06).
     expect(share.match(/playSound\(/g)).toHaveLength(1);
-    expect(share).toMatch(/const sentElsewhere = [^}]*changeStatus\('enviada'\)\) return;[^}]*successHaptic\(\);\n\s+playSound\('firma'\);/);
+    expect(share).toMatch(/const sentElsewhere = [\s\S]*?changeStatus\('enviada', \{ at \}\)\) return;[^}]*successHaptic\(\);\n\s+playSound\('firma'\);/);
     expect(share.match(/successHaptic\(\)/g)).toHaveLength(2); // The other one is «Ya aceptó».
   });
 

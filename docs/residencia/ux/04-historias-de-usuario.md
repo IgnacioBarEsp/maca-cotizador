@@ -32,9 +32,9 @@ Los datos de los ejemplos son sintéticos. Las personas están en [01 Protoperso
 
 ### HU-04 — Cotizar por presupuesto
 **Como** florista, **quiero** capturar el presupuesto del cliente y ver los modelos que caben en él, **para** proponer opciones rápido.
-- Aparece cada modelo cuya referencia mínima es menor o igual al presupuesto, y cuya referencia base es mayor o igual.
+- Aparece cada modelo, y cada tamaño, cuya referencia normal más baja (sin promociones) es menor o igual al presupuesto, también los que al 100 % quedan por debajo. Se cobra el presupuesto o el 100 %, lo que sea menor.
 - Cada modelo muestra, como dato, el último precio cobrado por él.
-- Si ningún modelo cabe, se muestran los más cercanos y la opción de ajustar la receta.
+- Si ningún modelo entra, se muestran los 3 más cercanos; al elegir uno, la receta se ajusta en el editor, que dice cuánto se pasa.
 - **Respaldo:** D-012. **Issue:** #48.
 
 ### HU-05 — No enviar precios desactualizados

@@ -23,9 +23,11 @@ async function customize(project) {
     "import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';",
     "import { editDraft, loadQuotes, openBouquetQuote, saveClient, saveDraft, transitionQuote } from '../../src/quote/repository';",
   ).replace(
-    "  now: () => '2026-11-30T00:00:00Z',",
-    "  now: (() => { let tick = 0; return () => new Date(Date.parse('2026-11-30T17:00:00Z') + (tick++) * 60000).toISOString(); })(),",
+    // The fixture writes «store, newId, now: …» on one line (#249): without the two spaces the clock does advance.
+    "now: () => '2026-11-30T00:00:00Z',",
+    "now: (() => { let tick = 0; return () => new Date(Date.parse('2026-11-30T17:00:00Z') + (tick++) * 60000).toISOString(); })(),",
   );
+  assert(patched.includes('let tick = 0'), 'el reloj del recorrido avanza');
   patched = patched.replace(
     "  const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };",
     `  await store.setMeta({ ordersCapability: 'orders-v1' });
