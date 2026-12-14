@@ -59,14 +59,14 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "product/shared/test/club-florece.test.ts · Dos teléfonos: mismo id de canje y de regalo; el segundo create recibe id_in_use como en sync.ts y adopta el guardado. PROTOCOL_VERSION no cambia.",
+      "evidence": "product/shared/test/club-florece.test.ts · Dos teléfonos y dos fichas unidas: mismo id de canje y de regalo; mergeRedemptions deja uno por tarjeta del grupo. El Worker aún no tiene la entidad redemption (tarea 3.3); el pedido-regalo es un order y la regla create de sync.ts guarda uno por id. PROTOCOL_VERSION no cambia.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "product/shared/test/club-florece.test.ts · ya_canjeada, tarjeta_equivocada, jardin_incompleto, fuera_de_fechas, no_es_la_ultima, regalo_entregado, ids imposibles. Mutación: sin ya_canjeada fallan 2 pruebas.",
+      "evidence": "product/shared/test/club-florece.test.ts · ya_canjeada, tarjeta_equivocada, jardin_incompleto, fuera_de_fechas, no_es_la_ultima, regalo_desconocido, regalo_entregado, ids imposibles. Mutación (199B): 11 mutantes, 11 muertos.",
       "justification": null,
       "profileCondition": null
     },
@@ -151,7 +151,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/redeem-club-florece-once/design.md",
-      "justification": "Usa la regla actual id_in_use del create; la entidad redemption queda para el change de sync.",
+      "justification": "No cambia el contrato del Worker. El Worker no protege el registro del canje (no hay entidad redemption: tarea 3.3); el pedido-regalo usa la regla actual id_in_use de order, que el motor hoy reporta como fallida.",
       "profileCondition": null
     },
     {

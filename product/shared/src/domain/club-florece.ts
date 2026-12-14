@@ -1,15 +1,21 @@
 // Club Florece MACA (#199): the loyalty card of 8 «d'tallitos». Domain only: no screen, no sync entity yet.
 // Flowers are derived from orders and payments and are never stored. Only a redemption is stored, one per card.
 //
-// The double-gift bug this module closes: at 8 of 8 the same full card could be redeemed twice (two taps, or two
-// phones offline that sync later). The rules below make a redemption idempotent:
-// - A redemption is keyed by the client and the card number the florist saw (`redemptionId`), never by "the next card".
-//   A second tap with the same card number finds the first redemption and is rejected.
-// - The gift order id is derived from the redemption (`giftOrderIdFor`), so two phones create the same two ids. The
-//   server already answers a second `create` of an existing id with `id_in_use` and the stored record (sync.ts), as it
-//   does for a second reversal of one payment (`already_reversed`): the second phone adopts the stored redemption and
-//   no second gift exists. `resolveRedemptionRace` and `mergeRedemptions` describe that outcome for the app.
-// - Undo is allowed only on the latest active card; it returns the 8 flowers to the card and cancels its gift order.
+// The double-gift bug this module closes: at 8 of 8 the same full card could be redeemed twice (two taps, two phones
+// offline that sync later, or the same person redeemed from two merged client cards). The rules below make a
+// redemption idempotent in the domain:
+// - A redemption belongs to the group of merged client cards (`clientIds`), never to one card of the group. Its id is
+//   `redemptionId(cardHolder(clientIds), cardNumber)` and `mergeRedemptions` joins every client of the group, so two
+//   phones that opened two cards of one person still meet on one redemption.
+// - It carries the card number the florist saw, never "the next card". A second tap finds the first redemption.
+// - The gift order id is derived from the redemption (`giftOrderIdFor`), so two phones write the same gift id.
+// - Undo is allowed only on the latest active card, with a known gift state, and only before the gift is delivered.
+//
+// What the server does NOT do yet (task 3.3, the sync change): the Worker has no `redemption` entity, so nothing on
+// the server rejects a second redemption record. Until then the guarantee is: both phones write the same ids, and
+// whenever the records meet, `mergeRedemptions` keeps one per card. The gift order is an `order`, and the Worker's
+// create rule already stores only one order per id; the app still has to treat that second `id_in_use` as adopted
+// (the sync engine reports it as failed today). `resolveRedemptionRace` is the rule for when the entity exists.
 
 import type { OrderState } from './order';
 import { orderBalance } from './order';
@@ -43,8 +49,9 @@ export interface ClubPayment {
 }
 
 export interface ClubRedemption {
-  /** `redemptionId(clientId, cardNumber)`: the same on every phone. */
+  /** `redemptionId(cardHolder(clientIds), cardNumber)`: the same on every phone that knows the same group. */
   id: string;
+  /** The card holder of the group when it was redeemed; any client of the group finds it. */
   clientId: string;
   /** 1 for the first full card, 2 for the second, … */
   cardNumber: number;
@@ -74,6 +81,16 @@ export function redemptionId(clientId: string, cardNumber: number): string {
   const id = `cf-${clientId}-${cardNumber}`;
   if (id.length > ID_MAX) throw new RangeError('redemptionId');
   return id;
+}
+
+/**
+ * The client id that names a group of merged client cards: the smallest id. It needs no knowledge of which card
+ * survived the merge, so every phone that knows the same group builds the same redemption id.
+ */
+export function cardHolder(clientIds: readonly string[]): string {
+  const holder = [...clientIds].sort()[0];
+  if (holder === undefined) throw new RangeError('clientIds');
+  return holder;
 }
 
 export function giftOrderIdFor(redemption: string, attempt: number): string {
@@ -114,30 +131,57 @@ export function flowerVerdict(
 }
 
 /**
- * One effective redemption per client and card. Two records for the same card (two phones that wrote different ids,
- * or an import) never give two gifts: the earliest stays and the others are reported so the app cancels their gifts.
+ * One effective redemption per group and card. `groupOf` maps a client id to its group (by default each client is its
+ * own group); `clubCard`, `planRedemption` and `planUndoRedemption` pass the group of merged cards, so two records of
+ * one person never give two gifts. Never decided by a phone's clock:
+ * - the same record twice (a pull that repeats it) keeps its newest state: the higher attempt, and at the same attempt
+ *   the undone copy (undo is the only later change of one attempt);
+ * - two records for the same card (two cards of one person, an import, a phone that did not know the merge yet) keep
+ *   one: the active one, then the one with the group's own id, then the smallest id. The others are reported in
+ *   `merged` so the app cancels their gifts (never a delivered one: that is the app's check, see design.md).
  */
-export function mergeRedemptions(redemptions: readonly ClubRedemption[]): { kept: ClubRedemption[]; merged: ClubRedemption[] } {
-  const byCard = new Map<string, ClubRedemption>();
-  const merged: ClubRedemption[] = [];
-  const earlier = (a: ClubRedemption, b: ClubRedemption) =>
-    a.redeemedAt < b.redeemedAt || (a.redeemedAt === b.redeemedAt && a.id < b.id);
+export function mergeRedemptions(
+  redemptions: readonly ClubRedemption[],
+  groupOf: (clientId: string) => string = (clientId) => clientId,
+): { kept: ClubRedemption[]; merged: ClubRedemption[] } {
+  // 1. The same record twice (a pull that repeats it) keeps its newest state.
+  const byId = new Map<string, ClubRedemption>();
   for (const redemption of redemptions) {
-    const key = `${redemption.clientId}\u0000${redemption.cardNumber}`;
-    const current = byCard.get(key);
-    if (!current) byCard.set(key, redemption);
-    else if (current.id === redemption.id) {
-      // The same record twice (a pull that repeats it): keep the newest state of it.
-      if (redemption.attempt > current.attempt || (redemption.attempt === current.attempt && (redemption.undoneAt ?? '') > (current.undoneAt ?? ''))) {
-        byCard.set(key, redemption);
-      }
-    } else if (earlier(redemption, current)) {
-      merged.push(current);
-      byCard.set(key, redemption);
-    } else merged.push(redemption);
+    const current = byId.get(redemption.id);
+    const newer = !current || redemption.attempt > current.attempt
+      || (redemption.attempt === current.attempt && redemption.undoneAt !== null && current.undoneAt === null);
+    if (newer) byId.set(redemption.id, redemption);
   }
-  const kept = [...byCard.values()].sort((a, b) => a.cardNumber - b.cardNumber);
+  // 2. One record per group and card; the order the records arrived in never matters.
+  const byCard = new Map<string, ClubRedemption[]>();
+  for (const redemption of byId.values()) {
+    const key = `${groupOf(redemption.clientId)}\u0000${redemption.cardNumber}`;
+    byCard.set(key, [...(byCard.get(key) ?? []), redemption]);
+  }
+  const kept: ClubRedemption[] = [];
+  const merged: ClubRedemption[] = [];
+  for (const records of byCard.values()) {
+    const first = records[0]!;
+    const own = `cf-${groupOf(first.clientId)}-${first.cardNumber}`;
+    const rank = (r: ClubRedemption) => `${r.undoneAt === null ? 0 : 1}${r.id === own ? 0 : 1}${r.id}`;
+    const [winner, ...losers] = [...records].sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
+    kept.push(winner!);
+    merged.push(...losers);
+  }
+  kept.sort((a, b) => a.cardNumber - b.cardNumber);
   return { kept, merged };
+}
+
+/** The group of merged client cards as `groupOf` for `mergeRedemptions`; clients outside it keep their own group. */
+export function groupOfClients(clientIds: readonly string[]): (clientId: string) => string {
+  const clients = new Set(clientIds);
+  const holder = cardHolder(clientIds);
+  return (clientId) => (clients.has(clientId) ? holder : clientId);
+}
+
+function ownRedemptions(clientIds: readonly string[], redemptions: readonly ClubRedemption[]): ClubRedemption[] {
+  const clients = new Set(clientIds);
+  return mergeRedemptions(redemptions.filter((redemption) => clients.has(redemption.clientId)), groupOfClients(clientIds)).kept;
 }
 
 export interface ClubCard {
@@ -149,7 +193,10 @@ export interface ClubCard {
   flowersOnCard: number;
   /** Flowers taken back after a redemption (an order that counted was cancelled or unpaid). */
   owed: number;
-  /** The card in hand; a redemption must carry this number. */
+  /**
+   * The card in hand; a redemption must carry this number. It is the lowest card with no active redemption, so a hole
+   * left by two phones (one undid card 1 while another, offline, redeemed card 2) is filled first instead of blocking.
+   */
   cardNumber: number;
   /** The full card can be redeemed today. */
   canRedeem: boolean;
@@ -168,21 +215,24 @@ export interface ClubCardInput {
 
 export function clubCard(input: ClubCardInput): ClubCard {
   const clients = new Set(input.clientIds);
-  const own = mergeRedemptions(input.redemptions.filter((redemption) => clients.has(redemption.clientId))).kept;
+  const active = ownRedemptions(input.clientIds, input.redemptions).filter((redemption) => redemption.undoneAt === null);
   const giftOrderIds = new Set(input.redemptions.map((redemption) => redemption.giftOrderId));
   const countingOrderIds = input.orders
     .filter((order) => order.clientId !== null && clients.has(order.clientId))
     .filter((order) => flowerVerdict(order, input.payments, input.window, giftOrderIds) === 'cuenta')
     .map((order) => order.id);
   const earned = countingOrderIds.length;
-  const redeemed = own.filter((redemption) => redemption.undoneAt === null).length;
+  const redeemed = active.length;
+  const taken = new Set(active.map((redemption) => redemption.cardNumber));
+  let cardNumber = 1;
+  while (taken.has(cardNumber)) cardNumber += 1;
   const balance = earned - redeemed * CLUB_FLORECE_CARD_SIZE;
   return {
     earned,
     redeemed,
     flowersOnCard: Math.min(Math.max(balance, 0), CLUB_FLORECE_CARD_SIZE),
     owed: Math.max(-balance, 0),
-    cardNumber: redeemed + 1,
+    cardNumber,
     canRedeem: balance >= CLUB_FLORECE_CARD_SIZE && insideWindow(input.today, input.window),
     countingOrderIds,
   };
@@ -195,65 +245,72 @@ export type RedeemPlan =
   | { ok: false; reason: RedeemProblem; existing?: ClubRedemption };
 
 /**
- * Plans the redemption of the card the florist saw (`cardNumber`). A second tap, or a second phone that already
- * pulled the first redemption, gets `ya_canjeada` and the existing record instead of a second gift.
+ * Plans the redemption of the card the florist saw (`cardNumber`) for the group of merged client cards in `clientIds`,
+ * whichever card of the group is open. A second tap, or a second phone that already pulled the first redemption, gets
+ * `ya_canjeada` and the existing record instead of a second gift.
  */
-export function planRedemption(
-  input: ClubCardInput & { clientId: string; cardNumber: number; now: string; by: string },
-): RedeemPlan {
-  const id = redemptionId(input.clientId, input.cardNumber);
-  const existing = mergeRedemptions(input.redemptions.filter((redemption) => redemption.clientId === input.clientId)).kept
-    .find((redemption) => redemption.cardNumber === input.cardNumber);
+export function planRedemption(input: ClubCardInput & { cardNumber: number; now: string; by: string }): RedeemPlan {
+  const holder = cardHolder(input.clientIds);
+  const id = redemptionId(holder, input.cardNumber);
+  const existing = ownRedemptions(input.clientIds, input.redemptions).find((redemption) => redemption.cardNumber === input.cardNumber);
   if (existing && existing.undoneAt === null) return { ok: false, reason: 'ya_canjeada', existing };
   const card = clubCard(input);
   if (!insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
   if (card.cardNumber !== input.cardNumber) return { ok: false, reason: 'tarjeta_equivocada' };
   if (!card.canRedeem) return { ok: false, reason: 'jardin_incompleto' };
   const attempt = existing ? existing.attempt + 1 : 1;
+  const redemption = existing?.id ?? id;
   return {
     ok: true,
     kind: existing ? 'rehacer' : 'crear',
     redemption: {
-      id: existing?.id ?? id,
-      clientId: input.clientId,
+      id: redemption,
+      clientId: existing?.clientId ?? holder,
       cardNumber: input.cardNumber,
       redeemedAt: input.now,
       redeemedBy: input.by,
       attempt,
-      giftOrderId: giftOrderIdFor(existing?.id ?? id, attempt),
+      giftOrderId: giftOrderIdFor(redemption, attempt),
       undoneAt: null,
     },
   };
 }
 
-export type UndoProblem = 'no_existe' | 'ya_deshecha' | 'no_es_la_ultima' | 'regalo_entregado';
+export type UndoProblem = 'no_existe' | 'ya_deshecha' | 'no_es_la_ultima' | 'regalo_desconocido' | 'regalo_entregado';
 
 /**
- * Undoes a redemption: only the latest active card, and only while its gift has not been delivered. The 8 flowers go
- * back to the card in hand and the app cancels `cancelGiftOrderId`.
+ * What the app knows of the gift order before an undo: its state, `sin_pedido` when the app checked after a sync and
+ * the gift order does not exist, or null when it does not know. Unknown is never treated as "not delivered".
  */
-export function planUndoRedemption(
-  redemptions: readonly ClubRedemption[],
-  id: string,
-  now: string,
-  giftState: OrderState | null,
-): { ok: true; redemption: ClubRedemption; cancelGiftOrderId: string } | { ok: false; reason: UndoProblem } {
-  const target = redemptions.find((redemption) => redemption.id === id);
-  if (!target) return { ok: false, reason: 'no_existe' };
-  const kept = mergeRedemptions(redemptions.filter((redemption) => redemption.clientId === target.clientId)).kept;
-  const current = kept.find((redemption) => redemption.id === id);
+export type GiftState = OrderState | 'sin_pedido' | null;
+
+/**
+ * Undoes a redemption: only the latest active card of the group, only with a known gift state, and only while its gift
+ * has not been delivered. The 8 flowers go back to the card in hand and the app cancels `cancelGiftOrderId` (cancel,
+ * never delete: a deleted id answers a later create with `gone`; a redo uses a new attempt and a new gift id anyway).
+ */
+export function planUndoRedemption(input: {
+  clientIds: readonly string[];
+  redemptions: readonly ClubRedemption[];
+  id: string;
+  now: string;
+  giftState: GiftState;
+}): { ok: true; redemption: ClubRedemption; cancelGiftOrderId: string } | { ok: false; reason: UndoProblem } {
+  const kept = ownRedemptions(input.clientIds, input.redemptions);
+  const current = kept.find((redemption) => redemption.id === input.id);
   if (!current) return { ok: false, reason: 'no_existe' };
   if (current.undoneAt !== null) return { ok: false, reason: 'ya_deshecha' };
   const latest = kept.filter((redemption) => redemption.undoneAt === null).at(-1);
-  if (latest?.id !== id) return { ok: false, reason: 'no_es_la_ultima' };
-  if (giftState === 'entregado') return { ok: false, reason: 'regalo_entregado' };
-  return { ok: true, redemption: { ...current, undoneAt: now }, cancelGiftOrderId: current.giftOrderId };
+  if (latest?.id !== input.id) return { ok: false, reason: 'no_es_la_ultima' };
+  if (input.giftState === null) return { ok: false, reason: 'regalo_desconocido' };
+  if (input.giftState === 'entregado') return { ok: false, reason: 'regalo_entregado' };
+  return { ok: true, redemption: { ...current, undoneAt: input.now }, cancelGiftOrderId: current.giftOrderId };
 }
 
 /**
- * What a phone does when the server answers its redemption with `id_in_use` (another phone redeemed the same card
- * first): it adopts the stored record. Its own gift order is the same id unless the attempts differ; then the app
- * cancels its local gift so only one gift exists.
+ * For the sync change (task 3.3), once the Worker has a `redemption` entity that answers a second create with
+ * `id_in_use` and the stored record: the phone adopts the stored record. Its own gift order is the same id unless the
+ * attempts differ; then the app cancels its local gift so only one gift exists. No server answers this way today.
  */
 export function resolveRedemptionRace(
   local: ClubRedemption,
