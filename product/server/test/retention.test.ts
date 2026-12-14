@@ -65,6 +65,8 @@ describe('retención y anonimización (#97)', () => {
     const cancelled = deliveredOrder(40, { state: 'cancelado', cancelledAt: ago(40), cancelOutcome: 'ninguno' });
     const [oldId, recentId, cancelledId] = ['p-vencido', 'p-reciente', 'p-cancelado'];
     for (const [id, fields] of [[oldId, old], [recentId, recent], [cancelledId, cancelled]] as const) {
+      const [key] = JSON.parse(String(fields.imageKeys)) as [string];
+      fields.imageNotes = JSON.stringify({ [key]: 'Diseño de ficción' });
       await put('order', id, fields);
       for (const key of JSON.parse(String(fields.imageKeys)) as string[]) await env.KV.put(`img:${key}`, 'imagen');
     }
@@ -76,11 +78,13 @@ describe('retención y anonimización (#97)', () => {
     for (const id of [oldId, cancelledId]) {
       const fields = await fieldsOf('order', id);
       for (const key of PERSONAL_FIELDS.order ?? []) expect(fields).not.toHaveProperty(key);
+      expect(fields).not.toHaveProperty('imageNotes');
       expect(fields).toMatchObject({ folio: 'D3-0120', totalCents: 125, notes: 'Sin espinas', anonymizedAt: expect.any(String) });
       expect(validateRecord('order', fields)).toBeNull();
       expect(JSON.stringify(fields)).not.toMatch(/Ficticia|Portón|Feliz|Hermana|\+5235/);
     }
     expect((await fieldsOf('order', recentId)).recipientName).toBe('Destinataria Ficticia');
+    expect((await fieldsOf('order', recentId)).imageNotes).toBe(recent.imageNotes);
     expect(await env.KV.get(`img:${(JSON.parse(String(old.imageKeys)) as string[])[0]}`)).toBeNull();
     expect(await env.KV.get(`img:${(JSON.parse(String(recent.imageKeys)) as string[])[0]}`)).toBe('imagen');
     expect(JSON.parse((await env.KV.get(RETENTION_STATUS_KEY)) ?? '{}')).toMatchObject({ estado: 'ok', pedidos: 2 });
@@ -90,11 +94,13 @@ describe('retención y anonimización (#97)', () => {
     const local = await device.store.getRecord('order', oldId);
     expect(local?.fields.anonymizedAt).toEqual(expect.any(String));
     expect(local?.fields).not.toHaveProperty('recipientName');
+    expect(local?.fields).not.toHaveProperty('imageNotes');
 
     const revision = (await serverRecord('order', oldId))?.revision ?? 0;
     const budget = new QueryBudget();
     const send = (fields: Fields) => push({ ...env, DB: countingDb(env.DB, budget) } as Env, deviceOf(device), [operation(device, 'order', oldId, fields, revision)], budget, Date.now());
     expect((await send({ recipientName: 'Otra Vez' })).results[0]).toMatchObject({ status: 'invalid', reason: 'anonymized' });
+    expect((await send({ imageNotes: String(old.imageNotes) })).results[0]).toMatchObject({ status: 'invalid', reason: 'anonymized' });
     expect((await send({ notes: 'Nota de producción' })).results[0]).toMatchObject({ status: 'applied' });
 
     // A second run the same day changes nothing.

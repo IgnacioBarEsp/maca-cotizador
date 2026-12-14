@@ -64,6 +64,7 @@ describe('datos para compartir', () => {
     const privateFields = {
       photos: [{ key: 'llave-privada', note: 'nota privada' }],
       imageKeys: '["llave-privada"]',
+      imageNotes: '{"llave-privada":"nota privada"}',
       shareImage: true,
       sharePhotoKey: 'llave-privada',
       photoUrl: 'https://example.invalid/llave-privada',

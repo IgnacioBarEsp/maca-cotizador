@@ -1,5 +1,5 @@
 # Línea base
 
-En `main` no hay reglas compartidas de la imagen de referencia. `product/app/src/platform/photo.ts` comprime las imágenes (a 400 KB como máximo) y `product/server/src/retention.ts` purga imágenes en el Worker con sus propios plazos. `quote.ts` aporta `addDays`, `localDate`, `isExpired` y `QuoteStatus`. D-022 dice que la imagen es de uso interno y que no se incluye en lo compartido salvo que la usuaria lo elija.
+Al empezar esta implementación, `main` ya tenía las reglas compartidas de foto y nota, el componente P-26 A2 y la retirada de metadatos EXIF/GPS. El componente todavía no estaba montado. Cotización y pedido sincronizaban las claves mediante `imageKeys`. Los plazos configurables de `product/server/src/retention.ts` siguen la [spec activa de modelo de datos](../../specs/product-data-model/spec.md).
 
-La rama trae el commit `91095a57`: `product/shared/src/domain/reference-photos.ts`, su export en `index.ts` y `product/shared/test/reference-photos.test.ts`. La pantalla, el cableado a la app y al Worker, y la limpieza de EXIF y GPS no existen.
+El comprobante ya usa una clave separada `sharePhotoKey` con consentimiento. El montaje del componente y la decisión sobre el calendario de borrado están en [Tareas](tasks.md).

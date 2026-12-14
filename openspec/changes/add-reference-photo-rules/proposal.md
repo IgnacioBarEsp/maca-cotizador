@@ -7,6 +7,7 @@ Issue: [#92](https://github.com/IgnacioBarEsp/maca-cotizador/issues/92). Diseño
 ## What Changes
 
 - `reference-photos.ts` (hecho, con pruebas): límite de 3 con etiqueta «N de 3»; nota opcional de hasta 80 caracteres y texto alternativo; `photosToPurge` devuelve las claves vencidas sin uso restante; `shareablePayload` elige campos explícitos y deja fuera las fotos.
+- `imageNotes` en el contrato compartido y en el Worker. Las notas pasan de la cotización aceptada al pedido y se anonimizan con sus fotos bajo la política de retención vigente.
 
 ## Supuestos (MACA puede corregirlos)
 
@@ -15,9 +16,8 @@ Issue: [#92](https://github.com/IgnacioBarEsp/maca-cotizador/issues/92). Diseño
 
 ## Non-goals
 
-- La pantalla de fotos de referencia.
-- Quitar EXIF y GPS (tarea futura en `photo.ts`, líneas 45 y 68).
-- Alinear los plazos del Worker con el dominio.
+- Montar el componente de fotos de referencia en la app.
+- Cambiar los plazos de borrado antes de que Ignacio o MACA decida el calendario.
 - Resolver la contradicción sobre compartir con consentimiento (ver `design.md`).
 
 ## Capabilities
@@ -28,4 +28,4 @@ Issue: [#92](https://github.com/IgnacioBarEsp/maca-cotizador/issues/92). Diseño
 
 ## Impact
 
-`product/shared/src/domain/reference-photos.ts` (+ prueba) y `product/shared/src/index.ts`. Sin esquema, sincronización, Worker ni dependencias nuevas. Revertir el PR basta como rollback.
+`product/shared` y `product/server` validan un campo opcional en el JSON sincronizado. Se conservan los esquemas físicos de almacenamiento. El [diseño](design.md#rollback) describe la reversión antes y después de habilitar escrituras de notas.

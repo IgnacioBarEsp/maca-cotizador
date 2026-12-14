@@ -27,6 +27,61 @@ async function quoteDraft(client: TestClient, patch: Fields = {}) {
 }
 
 describe('cotizaciones y clientes en el Worker', () => {
+  it('sincroniza notas solo para sus fotos y conserva las restantes si se editan únicamente las claves', async () => {
+    const client = await newClient();
+    const first = 'a'.repeat(32);
+    const second = 'b'.repeat(32);
+    const imageKeys = JSON.stringify([first, second]);
+    const note = 'á'.repeat(79) + '🌹';
+    const imageNotes = JSON.stringify({ [first]: note, [second]: 'Tamaño pequeño' });
+    const draft = await quoteDraft(client, { imageKeys });
+
+    for (const [patch, reason] of [
+      [{ imageNotes: JSON.stringify({ [first]: note + 'é' }) }, 'bad_fields:imageNotes:texto'],
+      [{ imageNotes: JSON.stringify({ ['c'.repeat(32)]: 'Otra foto' }) }, 'bad_fields:imageNotes:referencia'],
+      [{ imageKeys: JSON.stringify([first, second, 'c'.repeat(32), 'd'.repeat(32)]) }, 'bad_fields:imageKeys:lista'],
+    ] as const) {
+      expect(await pushOne(client, 'quote', draft.id, 'update', patch, 1))
+        .toMatchObject({ status: 'invalid', reason, record: { revision: 1 } });
+    }
+    expect(await pushOne(client, 'quote', draft.id, 'update', { imageNotes }, 1))
+      .toMatchObject({ status: 'applied', record: { revision: 2 } });
+    const keptNotes = JSON.stringify({ [first]: note });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { imageKeys: JSON.stringify([first]) }, 2))
+      .toMatchObject({ status: 'applied', record: { revision: 3, fields: { imageNotes: keptNotes } } });
+    expect(await client.transport.pull(0, client.link.epoch)).toMatchObject({
+      status: 200, body: { records: expect.arrayContaining([expect.objectContaining({
+        id: draft.id, fields: expect.objectContaining({ imageNotes: keptNotes }),
+      })]) },
+    });
+    const cleared = await pushOne(client, 'quote', draft.id, 'update', { imageKeys: null }, 3);
+    expect(cleared).toMatchObject({ status: 'applied' });
+    expect(cleared?.record?.fields).not.toHaveProperty('imageNotes');
+  });
+
+  it('traspasa al pedido las notas de la cotización aceptada, incluso cuando la conversión omite el campo', async () => {
+    const client = await newClient();
+    const key = 'a'.repeat(32);
+    const imageNotes = JSON.stringify({ [key]: 'Pétalos pequeños' });
+    const quote = await quoteDraft(client, { clientId: 'cliente-ficticio', imageKeys: JSON.stringify([key]), imageNotes });
+    const sent = { status: 'enviada', sentAt, validUntil };
+    const accepted = { status: 'aceptada', acceptedAt: answeredAt };
+    expect(await pushOne(client, 'quote', quote.id, 'update', sent, 1)).toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', quote.id, 'update', accepted, 2)).toMatchObject({ status: 'applied' });
+    const fields = orderFields(client, quote.id, { ...quote.fields, ...sent, ...accepted }, {
+      folio: `${client.link.deviceCode}-0001`,
+    });
+    const orderId = crypto.randomUUID();
+    expect(await pushOne(client, 'order', orderId, 'create', {
+      ...fields, imageNotes: JSON.stringify({ [key]: 'Nota distinta' }),
+    })).toMatchObject({ status: 'invalid', reason: 'quote_snapshot:imageNotes' });
+    delete fields.imageNotes;
+    expect(await pushOne(client, 'order', orderId, 'create', fields))
+      .toMatchObject({ status: 'applied', record: { fields: { imageNotes } } });
+    expect(await pushOne(client, 'order', orderId, 'update', { imageNotes: null }, 1))
+      .toMatchObject({ status: 'invalid', reason: 'immutable_field:imageNotes' });
+  });
+
   it('accepts the v0.2.1 quote envelope and sends its frozen quote on a v1 pull', async () => {
     const client = await newClient();
     const id = crypto.randomUUID();
