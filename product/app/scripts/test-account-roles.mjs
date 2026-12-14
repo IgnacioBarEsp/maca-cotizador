@@ -122,10 +122,10 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         const back = await button('Regresar a Cuenta').boundingBox();
         const title = await page.getByRole('heading', { name: 'Cambiar contraseña', exact: true }).boundingBox();
         assert.ok(back && title && back.y < title.y, '«‹ Cuenta» va arriba del título');
-        assert.equal(await text('Al menos 6 letras o números').count(), 0, 'sin ayuda fija bajo la contraseña nueva');
+        assert.equal(await text(/^Al menos \d+ letras o números/).count(), 0, 'sin ayuda fija bajo la contraseña nueva');
         await button('Cambiar contraseña').click();
         await text('Escribe tu contraseña actual.').waitFor();
-        await text('Escribe al menos 6 letras o números.').waitFor();
+        await text('Usa al menos 8 letras o números.').waitFor();
         await fits('contraseña con errores');
         await shot('174-contrasena-errores');
         // A field with an error adds it to its name («Contraseña actual. Escribe tu contraseña actual.», review m8), so
@@ -188,7 +188,21 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await page.getByRole('tab', { name: 'Crear cuenta', exact: true }).click();
         await page.getByRole('textbox', { name: 'Tu nombre', exact: true }).fill('Dora Ficticia');
         await page.getByRole('textbox', { name: 'Correo', exact: true }).fill('dora@ejemplo.test');
-        await page.getByLabel('Contraseña', { exact: true }).filter({ visible: true }).fill('clave-ficticia');
+        // NUBE-232B (#232, E-079 M1): 8 o más y no una común; la regla sale bajo su campo al enviar, sin ayuda fija.
+        assert.equal(await text(/^Al menos \d+ letras o números/).count(), 0, 'sin ayuda fija bajo la contraseña');
+        const signUpPassword = page.getByLabel(/^Contraseña(\.|$)/).filter({ visible: true });
+        const signUpRepeat = page.getByLabel('Repite la contraseña', { exact: true }).filter({ visible: true });
+        await signUpPassword.fill('corta12');
+        await signUpRepeat.fill('corta12');
+        await button('Crear cuenta y pedir acceso').click();
+        await text('Usa al menos 8 letras o números.').waitFor();
+        await signUpPassword.fill('Password');
+        assert.equal(await text('Usa al menos 8 letras o números.').count(), 0, 'escribir quita el error');
+        await signUpRepeat.fill('Password');
+        await button('Crear cuenta y pedir acceso').click();
+        await text('Esa contraseña es muy común; elige otra.').waitFor();
+        await shot('p21-crear-comun');
+        await signUpPassword.fill('clave-ficticia');
         assert.ok(await button('Crear cuenta y pedir acceso').isDisabled(), 'sin repetir la contraseña no se envía');
         await page.getByLabel('Repite la contraseña', { exact: true }).filter({ visible: true }).fill('clave-ficticia');
         await fits('crear cuenta');

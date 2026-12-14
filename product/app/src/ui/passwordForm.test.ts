@@ -3,16 +3,24 @@ import { createSubmitGuard, passwordField, passwordFormErrors, privacyUrl, runOn
 
 describe('«Cambiar contraseña» y aviso de privacidad (#174, B-R2)', () => {
   it('revisa los tres campos antes de enviar y pone cada error bajo su campo', () => {
-    expect(passwordFormErrors('', '', '')).toEqual({ current: 'Escribe tu contraseña actual.', next: 'Escribe al menos 6 letras o números.' });
-    expect(passwordFormErrors('vieja1', 'corta', 'corta')).toEqual({ next: 'Escribe al menos 6 letras o números.' });
-    expect(passwordFormErrors('vieja12', 'vieja12', 'vieja12')).toEqual({ next: 'La contraseña nueva es igual a la actual.' });
-    expect(passwordFormErrors('vieja12', 'nueva12', 'nueva13')).toEqual({ repeat: 'No es igual a la contraseña nueva.' });
-    expect(passwordFormErrors('vieja12', 'nueva12', 'nueva12')).toEqual({});
+    expect(passwordFormErrors('', '', '')).toEqual({ current: 'Escribe tu contraseña actual.', next: 'Usa al menos 8 letras o números.' });
+    expect(passwordFormErrors('vieja1', 'corta', 'corta')).toEqual({ next: 'Usa al menos 8 letras o números.' });
+    expect(passwordFormErrors('vieja123', 'vieja123', 'vieja123')).toEqual({ next: 'La contraseña nueva es igual a la actual.' });
+    expect(passwordFormErrors('vieja123', 'nueva-ficticia', 'nueva-ficticia2')).toEqual({ repeat: 'No es igual a la contraseña nueva.' });
+    expect(passwordFormErrors('vieja123', 'nueva-ficticia', 'nueva-ficticia')).toEqual({});
+  });
+
+  it('pide 8 o más y rechaza una común al cambiarla, aunque la actual tenga 6 (NUBE-232B, E-079 M1)', () => {
+    // Una cuenta con contraseña de 6 sigue entrando: la regla solo mira la nueva.
+    expect(passwordFormErrors('vieja1', 'nueva12', 'nueva12')).toEqual({ next: 'Usa al menos 8 letras o números.' });
+    expect(passwordFormErrors('vieja1', 'Password1', 'Password1')).toEqual({ next: 'Esa contraseña es muy común; elige otra.' });
+    expect(passwordFormErrors('vieja1', 'contraseña', 'contraseña')).toEqual({ next: 'Esa contraseña es muy común; elige otra.' });
+    expect(passwordFormErrors('vieja1', 'rama-de-olivo', 'rama-de-olivo')).toEqual({});
   });
 
   it('lleva el mensaje del servicio al campo del que habla; lo demás va sobre el botón', () => {
     expect(passwordField('Tu contraseña actual no es correcta.')).toBe('current');
-    expect(passwordField('La contraseña nueva necesita al menos 6 letras o números.')).toBe('next');
+    expect(passwordField('La contraseña nueva necesita al menos 8 letras o números.')).toBe('next');
     expect(passwordField('Tu sesión venció. Entra de nuevo con tu contraseña actual y vuelve a intentar.')).toBeUndefined();
     expect(passwordField('No pude cambiar tu contraseña. Tu contraseña anterior sigue igual.')).toBeUndefined();
   });
