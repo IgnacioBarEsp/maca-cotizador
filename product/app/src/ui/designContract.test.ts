@@ -1045,8 +1045,8 @@ describe('contrato visual', () => {
       expect(hasAgendaListFilterContract(agenda + `${forbidden} />`)).toBe(false);
     }
     expect(hasHistoryListFilterContract(history + 'Otros estados')).toBe(false);
-    expect(source('HomeScreen.tsx')).toContain('Ver todas');
-    expect(source('HomeScreen.tsx')).toContain('accessibilityLabel="Ver todas las cotizaciones"');
+    expect(source('HomeScreen.tsx')).toContain("title: 'Ver cotizaciones'");
+    expect(source('HomeScreen.tsx')).not.toContain('Ver todas');
     expect(source('HomeScreen.tsx')).not.toMatch(/<(?:Eyebrow|Tag|Card)\b/);
     expect(source('../shell/Root.tsx')).not.toContain('<BrandBar');
   });

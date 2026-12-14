@@ -17,6 +17,7 @@ import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
+import { isPendingQuote } from '../quote/history';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
 import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, Title, type NavItem } from '../ui/kit';
 import { failedGroups } from '../ui/deviceNotices';
@@ -349,7 +350,8 @@ function Shell({ api }: { api: SessionApi }) {
         </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={Platform.OS !== 'web' && innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
-        <QuoteHistoryScreen key={settingsScope} api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote} initialFilter="todas" />
+        <QuoteHistoryScreen key={settingsScope} api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote}
+          initialFilter={(api.quoteData?.quotes ?? []).some(isPendingQuote) ? 'pendientes' : 'todas'} />
       </View>}
       {openOrderId ? (openOrder ? (
         <OrderDetail key={`${settingsScope}:${openOrder.id}`} api={api} order={openOrder} recovered={Boolean(conflict)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterQuotes } from './history';
+import { filterQuotes, HISTORY_FILTERS } from './history';
 import type { QuoteRecord } from './repository';
 
 describe('quote history filtering', () => {
@@ -32,5 +32,21 @@ describe('quote history filtering', () => {
     const elapsedMs = performance.now() - start;
     expect(matches).toHaveLength(500);
     expect(elapsedMs).toBeLessThan(50);
+  });
+});
+
+describe('«Pendientes» en la lista de cotizaciones (P-34, #356)', () => {
+  const q = (id: string, status: QuoteRecord['status'], createdAt: string, validUntil: string | null) =>
+    ({ id, title: `Ramo ${id}`, status, createdAt, sentAt: status === 'enviada' ? createdAt : null, validUntil, clientId: null, modelId: null } as unknown as QuoteRecord);
+  it('reúne borradores, por responder y vencidas en ese orden y deja fuera las respondidas', () => {
+    const now = new Date('2026-12-14T12:00:00Z');
+    const quotes = [
+      q('borrador', 'borrador', '2026-12-13T10:00:00Z', null),
+      q('vencida', 'enviada', '2026-12-01T10:00:00Z', '2026-12-04'),
+      q('aceptada', 'aceptada', '2026-12-10T10:00:00Z', '2099-12-31'),
+      q('espera', 'enviada', '2026-12-12T10:00:00Z', '2099-12-31'),
+    ];
+    expect(filterQuotes(quotes, '', 'pendientes', now, new Map(), new Map()).map((quote) => quote.id)).toEqual(['espera', 'vencida', 'borrador']);
+    expect(HISTORY_FILTERS[0]).toBe('pendientes');
   });
 });
