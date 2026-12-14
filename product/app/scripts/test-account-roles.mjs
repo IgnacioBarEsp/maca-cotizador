@@ -133,9 +133,11 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         const current = page.getByRole('textbox', { name: /^Contraseña actual(\.|$)/ });
         await current.fill('mala');
         await button('Mostrar (Contraseña actual)').click();
-        // react-native-web gives a field without keyboardType no `type`; shown, it is a plain text box (NUBE-174E).
-        assert.notEqual(await current.getAttribute('type'), 'password', '«Mostrar» deja ver la contraseña actual');
-        assert.ok(await button('Ocultar (Contraseña actual)').count(), '«Mostrar» cambia a «Ocultar»');
+        // react-native-web gives a field without keyboardType no `type`; shown, it is a plain text box. Both halves are
+        // required: the field stops being a password and the button says «Ocultar» (NUBE-174E).
+        assert.ok(await current.getAttribute('type') !== 'password'
+          && await button('Ocultar (Contraseña actual)').count() === 1,
+        '«Mostrar» deja ver la contraseña actual y el botón dice «Ocultar»');
         await page.getByRole('textbox', { name: /^Contraseña nueva(\.|$)/ }).fill('nueva-ficticia');
         await page.getByRole('textbox', { name: /^Repite la contraseña nueva(\.|$)/ }).fill('nueva-ficticia');
         await button('Cambiar contraseña').click();

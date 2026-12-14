@@ -461,8 +461,9 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           autoCorrect={false}
           multiline={multiline}
           onSubmitEditing={onSubmitEditing}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          // Only the `line` variant paints the focus, so only it keeps that state; the others do not re-render on focus (NUBE-174E).
+          onFocus={line ? () => setFocused(true) : undefined}
+          onBlur={line ? () => setFocused(false) : undefined}
         />
         {reveal && secureTextEntry ? (
           // Its word says the state: «Mostrar» or «Ocultar». No checked or pressed state besides, or a screen reader says
