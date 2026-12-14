@@ -63,18 +63,25 @@ export interface LinkInput {
   keepUnsent: boolean;
   /** Accounts whose work waits aside on this phone. */
   parkedUids: readonly string[];
+  /** The florist confirmed that what she did without an account is erased on entering (P-40, #374). */
+  discardLocal?: boolean;
 }
 
 export type LinkPlan =
   | { kind: 'renew'; deviceId: string }
   /** Links this account; `park` keeps the current account's unsent work aside, `restore` brings this account's back. */
   | { kind: 'first-link'; park: boolean; restore: boolean }
-  | { kind: 'confirm-switch'; unsent: number };
+  | { kind: 'confirm-switch'; unsent: number }
+  /** A phone without an account holds work of its own: nothing is erased until she confirms (P-40, #374). */
+  | { kind: 'confirm-local'; unsent: number };
 
 /** What a sign-in does with the data already on the phone. Nothing unsent is ever erased here (#262, P-13). */
 export function planLink(input: LinkInput): LinkPlan {
   const restore = input.signedInUid !== null && input.parkedUids.includes(input.signedInUid);
-  // A phone in local mode holds fictitious data only (it never synchronizes): a first link replaces them.
+  // Since «Usar sin cuenta» (P-31, P-32) a phone without an account holds the florist's own work, which a first link
+  // erases: she sees what goes and confirms it first (P-40, #374).
+  if (!input.deviceId && input.unsent > 0 && !input.discardLocal) return { kind: 'confirm-local', unsent: input.unsent };
+  // Otherwise a first link starts from a clean store.
   if (!input.deviceId || !input.canRenew || input.syncState === 'revoked') return { kind: 'first-link', park: false, restore };
   // An unknown account on either side counts as the same: the Worker refuses to renew another account's device.
   const sameAccount = input.storedUid === null || input.signedInUid === null || input.storedUid === input.signedInUid;
@@ -87,6 +94,11 @@ export function planLink(input: LinkInput): LinkPlan {
 export function switchWarning(unsent: number): string {
   const changes = unsent === 1 ? 'un cambio' : `${unsent} cambios`;
   return `Esta cuenta es otra. En este teléfono hay ${changes} de la cuenta anterior sin enviar: elige qué hacer con ${unsent === 1 ? 'él' : 'ellos'}.`;
+}
+
+/** Starts with «Ya» so floristError shows it as written; the window of the account screen names what goes (P-40). */
+export function localWarning(unsent: string): string {
+  return `Ya hay trabajo sin cuenta en este teléfono (${unsent}). Al entrar se borra: elige qué hacer.`;
 }
 
 /** The e-mail of a Firebase ID token, read without verifying it; it only names the account on screen. */

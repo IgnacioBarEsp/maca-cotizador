@@ -272,7 +272,7 @@ export const FLOWS: FlowRegistry = {
       trigger: 'Volver a abrir el navegador; Ajustes › Cuenta',
       steps: [
         { screen: 'Welcome', action: '«Abrir» con la clave o «Olvidé mi clave»', result: 'Dentro, o la confirmación de borrar lo de este navegador', place: 'dato' },
-        { screen: 'DeviceScreen', action: 'Entrar con mi cuenta y revisar avisos', result: 'La cuenta vinculada', place: 'pantalla' },
+        { screen: 'DeviceScreen', action: 'Entrar con mi cuenta y revisar avisos; con algo hecho sin cuenta, la ventana dice qué se borra (P-40)', result: 'La cuenta vinculada', place: 'pantalla' },
         { screen: 'DeviceScreen', action: '«Crear cuenta»: nombre, correo y contraseña dos veces, y «Crear cuenta y pedir acceso» (P-21)', result: 'La solicitud espera a una administradora; no entra hasta que la aprueban', place: 'dato' },
         { screen: 'DeviceScreen', action: '«Cerrar sesión» o «Cambiar de cuenta»; con algo sin enviar, la ventana lo dice (P-21)', result: 'El teléfono sin cuenta, con lo no enviado apartado, o el formulario para entrar con otra', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Una administradora toca «Personas del taller · N», con quién espera aprobación', result: 'La pantalla «Personas del taller», una fila por persona', place: 'pantalla' },
@@ -387,6 +387,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Deshacer la carga de …', file: 'src/ui/CatalogScreen.tsx', kind: 'borra', guard: 'inverso', how: 'Quita solo lo que entró en esa carga y sigue igual a la hoja; lo que cambiaste después o ya usa un ramo se queda como está y el aviso lo nombra. Lo quitado es idéntico a su fila: cargar el mismo archivo otra vez lo devuelve' },
     { label: 'Borrar mi cuenta…', file: 'src/ui/DeviceScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Solo abre su contraseña y «Cancelar»; no borra nada (P-21)' },
     { label: 'Borrar mi cuenta', file: 'src/ui/DeviceScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Pide la contraseña y abre la ventana de la casa con «Conservar» primero, que dice cuántos cambios sin enviar se pierden. La última administradora no puede: el servidor lo dice antes de borrar nada (P-21)' },
+    { label: 'Borrar de este teléfono y entrar', file: 'src/ui/accountCopy.ts', kind: 'borra', guard: 'confirmar', how: 'Es la respuesta de la ventana que nace bajo «Entrar con mi cuenta» en un teléfono sin cuenta con algo sin enviar, debajo de «Seguir sin cuenta» y de la línea que dice qué se borra; tocar fuera la cierra sin borrar. Un borrado sin copia no tiene Deshacer (P-40)' },
     { label: 'Borrar', file: 'src/ui/DeviceScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la respuesta de la ventana de «Borrar mi cuenta», debajo de «Conservar»; tocar fuera, volver o Escape la cierran sin borrar (P-21)' },
     { label: 'Quitar acceso', file: 'src/ui/PeopleSection.tsx', kind: 'borra', guard: 'confirmar', how: 'Ventana de la casa con «Conservar» primero; dice que su teléfono borra lo suyo al conectarse y que lo guardado en la cuenta se queda. No aparece en la propia fila, y la última administradora no se puede quitar (P-22)' },
     { label: 'Borrar', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Ventana de la casa con la confirmación' },

@@ -1,0 +1,139 @@
+// P-40 (#374) in Edge: a florist uses MACA without an account, saves a client, and then signs in. Before anything is
+// erased the house window born from «Entrar con mi cuenta» names what goes; «Seguir sin cuenta» keeps it, and only
+// «Borrar de este teléfono y entrar» links. A fictitious server answers in page.route; fictitious data only (D-031).
+// Run: node --test scripts/test-local-sign-in.mjs. MACA_PLAYWRIGHT_MODULE, MACA_TAPS_WEB (an exported web folder built
+// with EXPO_PUBLIC_FIREBASE_API_KEY=ficticia) and MACA_LOCAL_SIGN_IN_CAPTURES (folder for the 360 × 800 captures).
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { scaleEveryText, setTextSize } from './large-text.mjs';
+import { serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
+
+const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
+  ? pathToFileURL(resolve(process.env.MACA_PLAYWRIGHT_MODULE)).href : 'playwright');
+const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const captureDir = process.env.MACA_LOCAL_SIGN_IN_CAPTURES;
+const app = resolve(import.meta.dirname, '..');
+const author = { createdBy: 'socia', createdAt: '2024-01-10T00:00:00.000Z' };
+
+test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { timeout: 600000 }, async (t) => {
+  const folder = await mkdtemp(join(await realpath(tmpdir()), 'maca-local-sign-in-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  let web = process.env.MACA_TAPS_WEB && resolve(process.env.MACA_TAPS_WEB);
+  if (!web) {
+    web = join(folder, 'web');
+    await promisify(execFile)(process.execPath, [join(app, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', web],
+      { cwd: app, windowsHide: true, maxBuffer: 1 << 26, env: { ...process.env, EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_FIREBASE_API_KEY: 'ficticia' } });
+  }
+  const server = await serveRouteFixture(web);
+  const browser = await chromium.launch({ executablePath: edge, headless: true });
+  t.after(async () => { await browser.close(); server.close(); });
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  await scaleEveryText(context);
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const calls = { link: 0 };
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route(/^https?:/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname === 'identitytoolkit.googleapis.com') return route.fulfill({ json: { idToken: 'ficticio' } });
+    if (url.origin !== origin) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    if (url.pathname === '/api/v1/link') {
+      calls.link += 1;
+      return route.fulfill({ json: { deviceId: '00000000-0000-4000-8000-000000000374', deviceCode: 'D7', uid: 'socia', credential: 'ficticia', epoch: 'e1', folioHighWater: 0, protocolVersion: 3 } });
+    }
+    if (url.pathname === '/api/v1/push') return route.fulfill({ json: { results: [] } });
+    const cursor = Number(url.searchParams.get('cursor'));
+    const records = cursor >= 2 ? [] : [{ entity: 'client', id: 'clienta-374', revision: 2, lastOpId: null, updatedBy: 'D0', seq: 2, deleted: false,
+      fields: { ...author, name: 'Alma Ficticia', phone: '+523510000374', channel: 'whatsapp' } }];
+    return route.fulfill({ json: { records, nextCursor: Math.max(cursor, 2), hasMore: false, folioHighWater: 0, epoch: 'e1', capabilities: [] } });
+  });
+  const button = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
+  const field = (name) => page.getByRole('textbox', { name, exact: true }).filter({ visible: true });
+  const tab = (name) => page.getByRole('tab', { name }).filter({ visible: true }).click();
+  const capture = async (name) => {
+    if (!captureDir) return;
+    await mkdir(captureDir, { recursive: true });
+    await page.screenshot({ path: join(captureDir, name + '.png') });
+  };
+  const tryToEnter = async () => {
+    await tab('Ajustes');
+    await page.getByRole('button', { name: /^Cuenta/ }).filter({ visible: true }).click();
+    await field('Correo de tu cuenta').fill('socia@ejemplo.test');
+    await field('Contraseña').fill('ficticia');
+    await button('Entrar con mi cuenta').click();
+  };
+
+  await page.goto(origin);
+  await skipWelcome(page);
+  await tab('Clientes');
+  await button('Agregar clienta').click();
+  await field('Nombre').fill('Rosa Sin Cuenta');
+  await button('Guardar clienta').click();
+  await page.getByText('Rosa Sin Cuenta').first().waitFor();
+
+  await t.test('la ventana nombra lo que se borra y no vincula nada', async () => {
+    await tryToEnter();
+    const window = page.getByRole('dialog', { name: '¿Entrar y borrar lo de este teléfono? Lo hecho sin cuenta (1 clienta) no pasa a tu cuenta.' });
+    await window.waitFor();
+    await button('Seguir sin cuenta').waitFor();
+    await button('Borrar de este teléfono y entrar').waitFor();
+    assert.equal(calls.link, 0);
+    // Ronda 2: what goes is a visible line (Gemini M-1), the help line names it without «cambio» (M-2).
+    await window.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').waitFor();
+    await page.getByText('En este teléfono, sin cuenta: 1 clienta.').first().waitFor();
+    // M-3: the window opens below the button, so the choice nearest the thumb keeps her work.
+    const enter = await page.getByRole('button', { name: 'Entrar con mi cuenta' }).first().boundingBox();
+    const stay = await button('Seguir sin cuenta').boundingBox();
+    const erase = await button('Borrar de este teléfono y entrar').boundingBox();
+    assert.ok(stay.y > enter.y && erase.y > stay.y, 'Seguir sin cuenta queda entre el botón y la opción que borra');
+    await page.waitForTimeout(600);
+    await capture('p40-real-ventana-360');
+    // At 200 % the window opens again from the button, as it would for her with large text.
+    await page.keyboard.press('Escape');
+    await button('Seguir sin cuenta').waitFor({ state: 'detached' });
+    await setTextSize(page, 200);
+    await button('Entrar con mi cuenta').scrollIntoViewIfNeeded();
+    await button('Entrar con mi cuenta').click();
+    await button('Seguir sin cuenta').waitFor();
+    await page.waitForTimeout(600);
+    await capture('p40-real-ventana-360-200');
+    // Known limit (P-40 ronda 2): on the web the house window does not learn the 200 % scale, so it can run past the
+    // bottom; the capture keeps the evidence and the window still names what goes.
+    await page.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').first().waitFor();
+    await page.keyboard.press('Escape');
+    await setTextSize(page, 100);
+    await button('Entrar con mi cuenta').click();
+    await window.waitFor();
+  });
+
+  await t.test('«Seguir sin cuenta» deja todo como estaba', async () => {
+    await button('Seguir sin cuenta').click();
+    await button('Borrar de este teléfono y entrar').waitFor({ state: 'detached' });
+    assert.equal(calls.link, 0);
+    await tab('Clientes');
+    await page.getByText('Rosa Sin Cuenta').first().waitFor();
+  });
+
+  await t.test('«Borrar de este teléfono y entrar» entra y trae lo de la cuenta', async () => {
+    await tryToEnter();
+    await button('Borrar de este teléfono y entrar').click();
+    await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    assert.equal(calls.link, 1);
+    await tab('Clientes');
+    await page.getByText('Alma Ficticia').first().waitFor();
+    assert.equal(await page.getByText('Rosa Sin Cuenta').count(), 0);
+    await capture('p40-real-dentro-360');
+  });
+
+  assert.deepEqual(errors, []);
+});

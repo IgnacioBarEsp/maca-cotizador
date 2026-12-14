@@ -12,6 +12,7 @@ import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import { recoveredSection } from '../sync/recovered';
 import type { SessionApi } from '../shell/useSession';
+import { describeUnsent, summarizeUnsent } from '../shell/accountLink';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
 import { syncStateName } from './saveStatus';
@@ -20,7 +21,7 @@ import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Hea
 import { ChangePasswordScreen } from './ChangePasswordScreen';
 import { useSavingSummary } from './useSavingSummary';
 import { privacyUrl } from './passwordForm';
-import { ACCESS_HELP, limitsLine, rightsLine } from './accountCopy';
+import { ACCESS_HELP, LOCAL_COPY, limitsLine, rightsLine } from './accountCopy';
 import { PEOPLE_COPY, PeopleScreen } from './PeopleSection';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
@@ -86,6 +87,20 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const deleteRow = useRef<View>(null);
   const parkedRows = useRef(new Map<string, View>()).current;
   const decision = useRef<View>(null);
+  const enterButton = useRef<View>(null);
+  const signUpButton = useRef<View>(null);
+  // P-40 ronda 2 (Gemini M-2): what waits on a phone without an account, in her words («2 cotizaciones y 1 clienta»).
+  const [localWork, setLocalWork] = useState('');
+  const localStore = !api.session?.linkedCode ? api.session?.store : undefined;
+  useEffect(() => {
+    let live = true;
+    if (!localStore || api.pending === 0) setLocalWork('');
+    else void summarizeUnsent(localStore).then((summary) => { if (live) setLocalWork(describeUnsent(summary)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [localStore, api.pending]);
+  // P-40: the window belongs to the tap that opened it; a screen opened later starts without it, as a stray decision does.
+  const clearLocalPrompt = api.clearLocalPrompt;
+  useEffect(() => { clearLocalPrompt(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useBack(onDone, api.phase === 'lista' && !passwordOpen && !peopleOpen);
   const linked = api.session?.linkedCode ?? null;
   // #262 (Orquestador): the decision lives in the session, but what finishes it lives here: the e-mail and password of
@@ -117,7 +132,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   }, [formOpen]);
   const lost = recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
-  const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
+  const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading)) && api.localPrompt === null;
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
   const today = new Date();
@@ -153,10 +168,10 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
     return notice && <UndoLine key={key} text={notice.text} spoken={notice.spoken} controlRef={control(key)} onUndo={() => { undo(key); focus(key); }} />;
   };
 
-  const link = async (keepUnsent = false) => {
+  const link = async (keepUnsent = false, discardLocal = false) => {
     setAsker({ kind: 'form' });
     api.clearAccountNote();
-    const ok = await api.link(email, password, { keepUnsent });
+    const ok = await api.link(email, password, { keepUnsent, discardLocal });
     if (ok) {
       setPassword('');
       setSwitching(false);
@@ -252,12 +267,14 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
           <View style={[styles.account, { minHeight: formHeight }]}
             onLayout={(event) => { const tall = Math.ceil(event.nativeEvent.layout.height); setFormHeight((known) => Math.max(known, tall)); }}>
           {/* Rule 8: one help line, the one for the open task. */}
-          {!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}
+          {!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(localWork)}</Body>}
           {showSignIn && (
             <>
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
+              <View ref={enterButton} collapsable={false}>
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
               {switching && !needsLink && (
@@ -275,12 +292,27 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
                 autoComplete="new-password" error={passwordError ?? undefined} inputRef={signUpPassword} />
               <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
                 error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
+              <View ref={signUpButton} collapsable={false}>
               <Button variant="outline" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />
+              </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
             </>
           )}
           </View>
+          )}
+          {/* P-40 (#374, ronda 2): nothing done without an account is erased until she reads what goes and chooses it. It
+              opens below the button that asked, so the choice nearest the thumb keeps her work (Gemini M-3), from «Entrar»
+              or from «Crear cuenta» when the account is already active (revisión de código). */}
+          {api.localPrompt !== null && (
+            <ConfirmWindow open anchor={() => enterButton.current ?? signUpButton.current} side="below" disabled={api.busy}
+              label={LOCAL_COPY.label(api.localPrompt.unsent)} note={LOCAL_COPY.note(api.localPrompt.unsent)}
+              raised={<Button variant="outline" label={mode === 'crear' ? 'Crear cuenta y pedir acceso' : 'Entrar con mi cuenta'} onPress={() => undefined} disabled />}
+              choices={[
+                { label: LOCAL_COPY.stay, onPress: () => { api.setMessage(''); } },
+                { label: LOCAL_COPY.erase, danger: true, onPress: () => void link(false, true) },
+              ]}
+              onClose={() => api.clearLocalPrompt()} />
           )}
           {linked && !needsLink && !switching && !prompt && (
             // B-R2: «Cambiar contraseña» leads to its own view; the session actions sit apart from it (risky actions apart).

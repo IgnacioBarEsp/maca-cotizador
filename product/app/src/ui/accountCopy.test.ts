@@ -30,14 +30,15 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
 
   it('una sola línea de ayuda, la de la tarea abierta', () => {
     expect(device).not.toContain('<Notice tone="warn">Todavía no entras con tu cuenta');
-    expect(device).toContain("{!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}");
+    expect(device).toContain("{!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(localWork)}</Body>}");
     // Ronda 3: two lines at 360 px, and no «Sin cuenta» heading above the switch.
     expect(ACCESS_HELP.crear).toBe('Una administradora aprueba tu cuenta y elige qué puedes cambiar.');
     expect(device).not.toContain('<Heading>Sin cuenta</Heading>');
     expect(device.match(/ACCESS_HELP\.crear/g)).toHaveLength(1);
-    expect(ACCESS_HELP.entrar(0)).toMatch(/^Sin cuenta, lo que guardes se queda solo en este teléfono/);
-    expect(ACCESS_HELP.entrar(1)).toMatch(/^Un cambio está solo en este teléfono; al entrar, se reemplaza/);
-    expect(ACCESS_HELP.entrar(3)).toMatch(/^3 cambios están solo en este teléfono; al entrar, se reemplazan/);
+    expect(ACCESS_HELP.entrar('')).toMatch(/^Sin cuenta, lo que guardes se queda solo en este teléfono/);
+    // P-40 ronda 2 (Gemini M-2): the data in her words, without «cambio».
+    expect(ACCESS_HELP.entrar('1 clienta')).toBe('En este teléfono, sin cuenta: 1 clienta.');
+    expect(ACCESS_HELP.entrar('2 cotizaciones y 1 clienta')).not.toMatch(/cambio/);
   });
 
   it('con un formulario abierto no aparecen «Personas» ni «Borrar mi cuenta»; el guardado vive en su propia vista (#174)', () => {
@@ -53,7 +54,8 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
     for (const button of ["'Entrar con mi cuenta'} onPress", "'Crear cuenta y pedir acceso'} onPress"]) {
       const at = device.indexOf(button);
       const after = device.slice(at, at + 500);
-      expect(after).toMatch(/\/>\s*\{showMessage && <Notice tone="error">\{api\.message\}<\/Notice>\}\s*\{api\.accountNote !== '' && <Notice>\{api\.accountNote\}<\/Notice>\}/);
+      // P-40: «Entrar con mi cuenta» sits in the View that anchors its window; the notices still follow it.
+      expect(after).toMatch(/\/>\s*(?:<\/View>\s*)?\{showMessage && <Notice tone="error">\{api\.message\}<\/Notice>\}\s*\{api\.accountNote !== '' && <Notice>\{api\.accountNote\}<\/Notice>\}/);
     }
     // After sending the request she stays on «Crear cuenta», so «Listo…» sits under the button that sent it.
     expect(device).not.toContain("setMode('entrar');");

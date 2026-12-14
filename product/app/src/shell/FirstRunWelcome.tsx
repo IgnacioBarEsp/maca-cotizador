@@ -2,6 +2,7 @@
 // The brand and one line, all on the left edge; «Entrar con mi cuenta» (filled, the only action of a utility screen) opens the e-mail and the
 // password in their place, with «Mostrar» and «Olvidé mi contraseña». The band folds while she types, so the keyboard
 // never covers «Entrar». On a wide window it is a centered 460 px column instead of a stretched phone (Gemini, AG-32).
+import { LOCAL_COPY } from '../ui/accountCopy';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GoldDrawing } from '../ui/OrderKit';
@@ -34,10 +35,10 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
   const wide = useWindowDimensions().width >= WIDE;
   const ready = email.trim() !== '' && password !== '';
 
-  const enter = async () => {
+  const enter = async (discardLocal = false) => {
     if (api.busy || !ready) return;
     api.setMessage('');
-    const ok = await api.link(email, password);
+    const ok = await api.link(email, password, { discardLocal });
     if (ok) {
       setPassword('');
       await api.finishWelcome();
@@ -86,6 +87,8 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
               <Field line label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry reveal autoComplete="current-password" onSubmitEditing={() => void enter()} />
               <Button label={api.busy ? 'Entrando…' : 'Entrar'} busy={api.busy} onPress={() => void enter()} disabled={!ready} />
               {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+              {/* P-40 (#374): the session never erases work done without an account unless she chooses it here too. */}
+              {api.localPrompt && <Button variant="quiet" label={LOCAL_COPY.erase} onPress={() => void enter(true)} disabled={api.busy} />}
               {!forgot ? (
                 <Button variant="quiet" label={WELCOME_COPY.forgot} onPress={() => setForgot(true)} />
               ) : (

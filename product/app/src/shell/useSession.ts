@@ -35,7 +35,7 @@ import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, reque
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
   countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, onlyLost, planLink, readLocalLink, readParked, summarizeUnsent,
-  switchAccount, switchWarning, tokenEmail, tokenUid, UID_META,
+  switchAccount, switchWarning, localWarning, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
 import { dismissRecovered, hideRecovered, readRecovered, showHiddenRecovered } from '../sync/recovered';
 import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
@@ -219,6 +219,8 @@ export function useSession() {
    * how much waits and a masked e-mail: the account signing in has not proved it is the previous one (#262, Codex).
    */
   const [switchPrompt, setSwitchPrompt] = useState<{ account: string | null; needsEmail: boolean; unsent: string } | null>(null);
+  /** What a sign-in would erase on a phone without an account, until she chooses (P-40, #374). */
+  const [localPrompt, setLocalPrompt] = useState<{ unsent: string } | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
   // Shop day and time of the last order reminder plan: a quiet poll plans again when the day changes or the clock
@@ -724,7 +726,7 @@ export function useSession() {
   const link = useCallback(
     async (
       email: string, password: string,
-      { keepUnsent = false, expectUid, emailSaved = false }: { keepUnsent?: boolean; expectUid?: string; emailSaved?: boolean } = {},
+      { keepUnsent = false, expectUid, emailSaved = false, discardLocal = false }: { keepUnsent?: boolean; expectUid?: string; emailSaved?: boolean; discardLocal?: boolean } = {},
     ): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
@@ -759,10 +761,18 @@ export function useSession() {
             unsent: await countUnsent(current.store),
             keepUnsent,
             parkedUids: (await readParked(current.store)).map((entry) => entry.uid),
+            discardLocal,
           });
           // Renew on the same engine so neither a sync with the old credential nor a new queue can race it. The same
           // account keeps its data, so nothing has to stop first.
           const first = await planNow();
+          if (first.kind === 'confirm-local') {
+            // Nothing is linked, retired or erased: the account screen asks with the count in her words (P-40, #374).
+            const unsent = describeUnsent(await summarizeUnsent(current.store));
+            setLocalPrompt({ unsent });
+            throw new Error(localWarning(unsent));
+          }
+          setLocalPrompt(null);
           if (first.kind === 'renew' && current.renewCredential) {
             setSwitchPrompt(null);
             await current.renewCredential(async () => {
@@ -792,6 +802,13 @@ export function useSession() {
               throw new Error(switchWarning(plan.unsent));
             }
             setSwitchPrompt(null);
+            if (plan.kind === 'confirm-local') {
+              // Work saved between the two counts: the window opens again with the new count; the catch below starts
+              // a fresh engine, so nothing stays retired (revisión de código P-40).
+              const unsent = describeUnsent(await summarizeUnsent(current.store));
+              setLocalPrompt({ unsent });
+              throw new Error(localWarning(unsent));
+            }
             if (plan.kind === 'renew') throw new Error('No pude volver a abrir tu cuenta. Vuelve a intentarlo.');
             // This account's own work kept aside earlier goes back to its device, so the server accepts it as that device's.
             let waiting = plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
@@ -1196,6 +1213,8 @@ export function useSession() {
     changeMyPassword,
     switchPrompt,
     clearSwitchPrompt: () => setSwitchPrompt(null),
+    localPrompt,
+    clearLocalPrompt: () => setLocalPrompt(null),
     returnToPrevious,
     signInParked,
     parked: snapshot?.parked ?? [],
