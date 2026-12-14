@@ -225,6 +225,9 @@ export async function saveDeliveryOps(
 ): Promise<{ op: Operation | null; rules: DeliveryRules }> {
   const existing = await currentSetting(deps.store);
   const { rules, conflicts } = applyDeliveryOps(readDeliveryRules(existing.fields), ops);
+  // A write applied again was planned on the list read a moment ago: any conflict now means that list moved (a save on
+  // screen landed in between), so it is planned again on the new one instead of ending as a bare notice (D-059).
+  if (at !== undefined && conflicts.length) throw new DeliveryLockMovedError();
   const full = conflicts.find((conflict) => conflict.kind === 'full');
   if (full) throw new DeliveryRefusedError('La lista ya está llena: quita una fila para agregar otra.');
   if (conflicts.length) throw new DeliveryRefusedError('Esto cambió en el otro teléfono mientras lo editabas. Ábrelo de nuevo para ver lo que quedó.');
@@ -252,9 +255,13 @@ export async function saveDeliveryOps(
         }
       });
     } catch (error) {
-      await withMetaLock(store, async () => writeSavedOps(store, (await readSavedOps(store)).filter((entry) => entry.ref !== ref)));
+      // The engine's own answer is what the caller acts on (m-C, Q1): a store that also fails here does not hide it.
+      await withMetaLock(store, async () => writeSavedOps(store, (await readSavedOps(store)).filter((entry) => entry.ref !== ref)))
+        .catch(() => undefined);
       throw error;
     }
+    // The write is queued: a store that cannot note its opId leaves a bare conflict notice at worst, never the same
+    // operations applied twice by a pass that would put the old entry back (D-059).
     await withMetaLock(store, async () => {
       const saved = await readSavedOps(store);
       const mine = saved.find((entry) => entry.ref === ref);
@@ -263,7 +270,7 @@ export async function saveDeliveryOps(
       // applies these operations again instead of leaving a bare conflict notice (Q-N1).
       else saved.splice(Math.min(at ?? saved.length, saved.length), 0, { ref, opId: op.opId, key, ops: [...ops] });
       await writeSavedOps(store, saved);
-    });
+    }).catch(() => undefined);
     return { op, rules };
   } finally {
     inFlight.delete(ref);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
 import {
-  MAX_SHIFTS, planShiftAdd, planShiftEdit, planShiftRemove, planShiftUnreplace, planZoneRemove, readDeliveryRules, type DeliveryOp,
+  deliveryFields, MAX_SHIFTS, planShiftAdd, planShiftEdit, planShiftRemove, planShiftUnreplace, planZoneRemove, readDeliveryRules, type DeliveryOp,
 } from '../../shared/src/domain/delivery';
 import {
   answerDeliveryQuestion,
@@ -639,6 +639,36 @@ describe('archivo de #95: las preguntas no se pisan entre el reintento y una res
     const left = await readDeliveryQuestions(second.store);
     expect(left).toHaveLength(1);
     expect(left[0]!.conflict).toMatchObject({ id: 't1' });
+  });
+  it('un guardado en pantalla que cae entre la lectura del reintento y su escritura no deja la escritura como aviso suelto', async () => {
+    const first = await seededDevice();
+    const second = await device();
+    await saveDeliveryOps(first, await endOf(first, 't1', '15:00'), today);
+    await saveDeliveryOps(second, await endOf(second, 't2', '20:00'), today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    // Justo después de que el reintento saca su entrada del meta, la pantalla quita t2 en este teléfono.
+    const setMeta = second.store.setMeta.bind(second.store);
+    let fired = false;
+    second.store.setMeta = async (entries) => {
+      await setMeta(entries);
+      if (fired || !(DELIVERY_OPS_META in entries) || !('deliveryQuestions' in entries)) return;
+      fired = true;
+      const record = (await second.store.getRecord('setting', SETTING_ID))!;
+      const rules = readDeliveryRules(record.fields);
+      const after = deliveryFields({ ...rules, shifts: rules.shifts.filter((shift) => shift.id !== 't2') }, today);
+      const patch = Object.fromEntries(Object.entries(after).filter(([field, value]) => record.fields[field] !== value));
+      await second.engine.update('setting', SETTING_ID, patch);
+    };
+    try {
+      expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 0, questions: 1 });
+    } finally {
+      second.store.setMeta = setMeta;
+    }
+    expect(fired).toBe(true);
+    expect(await second.store.listConflicts()).toEqual([]);
+    expect((await readDeliveryQuestions(second.store))[0]!.conflict).toMatchObject({ id: 't2', kind: 'removed' });
+    expect(await hasDeliveryRetries(second.store)).toBe(false);
   });
 });
 

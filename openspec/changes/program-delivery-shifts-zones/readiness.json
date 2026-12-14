@@ -12,7 +12,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec validate --all --strict: 21 de 21, incluido program-delivery-shifts-zones (tercera re-revisión).",
+      "evidence": "openspec:validate --all --strict sobre nube/95-archivo (14 de diciembre), incluido program-delivery-shifts-zones.",
       "justification": null,
       "profileCondition": null
     },
@@ -67,23 +67,23 @@
     },
     {
       "id": "observability-smoke",
-      "status": "not-applicable",
-      "evidence": "",
-      "justification": "Sin registros ni métricas nuevas; los conflictos usan el canal de conflictos existente.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md · Sin registros ni métricas nuevas: los conflictos de turnos usan el canal de conflictos existente y el aviso de «Tu cuenta y este teléfono». Worker probado en workerd local con Vitest (server 233 de 233 en nube/95-archivo). El Worker de QA se comprueba al publicar.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-forward-test",
-      "status": "not-applicable",
-      "evidence": "",
-      "justification": "Sin migración: el seed de 0003_seed_setting.sql sigue siendo válido con el nuevo validador.",
+      "status": "passed",
+      "evidence": "openspec/changes/program-delivery-shifts-zones/proposal.md · Sin migración ni cambio de esquema: el seed de 0003_seed_setting.sql sigue siendo válido con el validador nuevo (product/server/test/delivery.test.ts parte del seed). Los turnos apagados sin días son válidos para la app anterior.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
-      "status": "not-applicable",
-      "evidence": "",
-      "justification": "Sin migración. Rollback descrito en la propuesta.",
+      "status": "pending",
+      "evidence": null,
+      "justification": "SKIP: sin migración, pero D-057 tiene costo al volver atrás: con más de 10 filas de turnos guardadas, un Worker o una app anteriores rechazan cualquier guardado de ajustes (bad_fields:shifts:lista). El ensayo de volver atrás va con el gate de archivo en la PC.",
       "profileCondition": null
     },
     {
@@ -96,36 +96,36 @@
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve. Re-revisión N1: se reaplica en el orden de guardado aunque la tienda liste los conflictos por opId o al revés. Segunda re-revisión m-N2: un «Deshacer» reaplicado que no cabe se pregunta y la zona guardada después sí entra; una escritura que el validador rechaza queda como aviso y no corta el reintento. Tercera re-revisión m-C: un motor retirado (cambio de cuenta) a media pasada no consume las operaciones guardadas; la entrada vuelve al meta sin sus preguntas y la siguiente pasada reaplica fecha y zona (3 pruebas en product/server/test/delivery.test.ts). Cuarta re-revisión Q1: la lista que se mueve bajo el candado no consume la escritura; se replanea hasta 3 veces y, si sigue moviéndose, vuelve al meta y la siguiente sincronización la reintenta (hasDeliveryRetries; 3 pruebas en product/server/test/delivery.test.ts y 1 en product/app/src/shell/deliveryRetry.test.ts).",
+      "evidence": "product/server/test/delivery.test.ts: dos teléfonos con filas distintas convergen; mismo dato pregunta; zona quitada vuelve. Re-revisión N1: se reaplica en el orden de guardado aunque la tienda liste los conflictos por opId o al revés. Segunda re-revisión m-N2: un «Deshacer» reaplicado que no cabe se pregunta y la zona guardada después sí entra; una escritura que el validador rechaza queda como aviso y no corta el reintento. Tercera re-revisión m-C: un motor retirado (cambio de cuenta) a media pasada no consume las operaciones guardadas; la entrada vuelve al meta sin sus preguntas y la siguiente pasada reaplica fecha y zona (3 pruebas en product/server/test/delivery.test.ts). Cuarta re-revisión Q1: la lista que se mueve bajo el candado no consume la escritura; se replanea hasta 3 veces y, si sigue moviéndose, vuelve al meta y la siguiente sincronización la reintenta (hasDeliveryRetries; 3 pruebas en product/server/test/delivery.test.ts y 1 en product/app/src/shell/deliveryRetry.test.ts). Archivo (D-059): un guardado que espera al motor no pierde sus operaciones (Q-N1, 2 pruebas); tope de 5 pasadas paradas con el aviso a la vista (Q-1, 2 pruebas); las preguntas no se pisan entre el reintento y una respuesta en pantalla (1 prueba); un guardado en pantalla entre la lectura del reintento y su escritura se vuelve a planear (1 prueba). Las 6 fallan con el código anterior al arreglo.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (12, con m-N1) y App 965 pruebas en 76 archivos con flowContract en verde (F-18 registrado; desde la segunda re-revisión también compara los conteos de 10-flujos con el registro). Tercera re-revisión m-B: product/app/src/sync/recovered.test.ts muestra turnos, días sin envío y zonas de un ajuste perdido al restaurar y manda a su pantalla.",
+      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (12, con m-N1) y App 987 pruebas en 77 archivos (nube/95-archivo) con flowContract en verde (F-18 registrado; desde la segunda re-revisión también compara los conteos de 10-flujos con el registro). Tercera re-revisión m-B: product/app/src/sync/recovered.test.ts muestra turnos, días sin envío y zonas de un ajuste perdido al restaurar y manda a su pantalla.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
       "status": "pending",
-      "evidence": "product/app/scripts/test-delivery-rules.mjs mide controles de 48 px, palabras partidas y desborde a 360 y 320 px, también con texto al 200 %. Escrito en la nube sin navegador: falta correrlo (Orquestador).",
-      "justification": "Sin pantallas nuevas en la parte 1; se mide con la parte 2.",
+      "evidence": "product/app/scripts/test-delivery-rules.mjs en Edge (Orquestador, punta de #49, 14 de diciembre): pasó, con controles de 48 px, sin palabras partidas ni desborde a 360 y 320 px y con texto al 200 %.",
+      "justification": "SKIP: el script no recorre los avisos de D-057, la pregunta de lista llena (m-N2) ni la fila de Tu cuenta (m-B); quedan en la tarea 2b.5, en la PC.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
       "status": "pending",
-      "evidence": "Capturas con MACA_DELIVERY_CAPTURE_DIR en test-delivery-rules.mjs a 360, 320 y 200 % (Orquestador).",
-      "justification": "Capturas a 360, 320 y 200 % con la parte 2 (Orquestador).",
+      "evidence": null,
+      "justification": "SKIP: falta confirmar las capturas de MACA_DELIVERY_CAPTURE_DIR de la corrida en Edge y comparar con P-11 en 11-galeria; con la tarea 2b.5 en la PC.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
       "status": "pending",
-      "evidence": "test-delivery-rules.mjs a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador).",
-      "justification": "Con la parte 2.",
+      "evidence": "test-delivery-rules.mjs en Edge a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador, punta de #49): pasó.",
+      "justification": "SKIP: falta la tarea 2b.5 (avisos de D-057, m-N2 y m-B) a esos tamaños; la nube no tiene navegador.",
       "profileCondition": null
     },
     {
@@ -147,39 +147,127 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/program-delivery-shifts-zones/proposal.md",
-      "justification": "Readiness del issue #95 a cargo de Orquestador; sdd:ready:propose no corre en la nube (GraphQL bloqueado).",
+      "justification": "Issue #95.",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/program-delivery-shifts-zones/proposal.md",
-      "justification": "Datos de setting, Worker, protocolo compartido y asistente del pedido; pantallas en la parte 2.",
+      "justification": "Datos de setting, validador del Worker, protocolo compartido (reintento de turnos), asistente del pedido y pantallas de P-11; sin dependencias nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
+      "justification": "E-072, TLDR, diseño, tareas y D-057 y D-059 revisados en la nube al preparar el archivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-057 (10 a la vista, 30 guardados) y D-059 (guardado en espera y tope de reintentos); Q-N1, Q-1, Q-2 y Q-N2 decididas en el diseño.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/program-delivery-shifts-zones/design.md",
+      "justification": "baseRevision solo en las reglas de entrega; PROTOCOL_VERSION no cambia; stale_revision reaplica las mismas operaciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/program-delivery-shifts-zones/design.md",
+      "justification": "D-057 y Q-N2: publicar la app nueva en todos los teléfonos antes de pasar de 10 filas de turnos guardadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
+      "justification": "Probado en workerd local con Vitest; el Worker de QA se publica al fusionar y su comprobación corre en deploy-qa.yml.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-057 y D-059 por delegación de Ignacio (11 de diciembre, «lo más seguro para los datos»); Q-N2 decidida por el orquestador. Los turnos y zonas son ajustes de la tienda, sin datos personales.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
+      "justification": "m-B: un ajuste perdido al restaurar muestra turnos, fechas y zonas en Tu cuenta (recovered.test.ts); respaldo node --test 7 de 7 en nube/95-archivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/program-delivery-shifts-zones/proposal.md",
+      "justification": "Turnos, fechas sin envío y zonas son ajustes de la tienda; no guardan datos de clientas. Pruebas y capturas con datos ficticios (D-031).",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
+      "justification": "Sin cuenta («Entra con tu cuenta…»), lista llena, conflicto con el otro teléfono (pregunta o aviso), reintento sin conexión cada 12 s y tope de 5 pasadas con el aviso a la vista (D-059).",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
+      "justification": "SKIP: Edge recorrió los flujos principales con roles y nombres (test-delivery-rules.mjs); sin lector de pantalla ni la tarea 2b.5. Queda para la PC o el lote del S21 (#254).",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "SKIP: comparar las capturas de Edge con P-11 de la galería; va con la tarea 2b.5 en la PC.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
-      "justification": "Revisión adversarial y Codex a cargo de Orquestador.",
+      "justification": "Claude (nube): revisión R1 CAMBIOS, R2, R3 y R4 APROBADO; re-revisión de Q1 APROBADO; revisión de pruebas APROBADO; revisión independiente de D-059 CAMBIOS → corregido; re-revisión de D-059 APROBADO con 2 arreglos. 0 Blocker y 0 Major abiertos.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir los commits antes de publicar. Tras publicar, el Worker anterior vuelve a aceptar escrituras sin baseRevision y los turnos apagados siguen siendo válidos para la app anterior porque no tienen días. Con D-057, si ya hay más de 10 filas de turnos guardadas, volver a un Worker o una app anteriores hace que cualquier guardado de ajustes falle con bad_fields:shifts:lista hasta quitar filas a mano; revertir D-057 antes de publicar no tiene ese costo.",
+    "strategy": "Revertir los commits antes de publicar. Tras publicar, el Worker anterior vuelve a aceptar escrituras sin baseRevision y los turnos apagados siguen siendo válidos para la app anterior porque no tienen días. Riesgo de D-057: publicar la app nueva en todos los teléfonos antes de que una tienda pase de 10 filas de turnos guardadas; una app anterior a #95 con más de 10 filas no puede guardar precios hasta actualizarse. Si ya hay más de 10 filas, volver a un Worker o a una app anteriores hace que cualquier guardado de ajustes falle con bad_fields:shifts:lista hasta quitar filas a mano; revertir D-057 antes de publicar no tiene ese costo. D-059 se revierte con su commit: solo cambia el meta del teléfono.",
     "status": "pending",
-    "evidence": "openspec/changes/program-delivery-shifts-zones/proposal.md",
-    "justification": "Sin ensayo en un entorno publicado."
+    "evidence": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
+    "justification": "SKIP: sin ensayo de volver atrás en un entorno publicado; va con el gate de archivo en la PC."
   },
   "adversarialReview": {
-    "status": "pending",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
-    "blockers": null,
-    "majors": null
+    "blockers": 0,
+    "majors": 0
   },
   "exceptions": []
 }

@@ -37,8 +37,9 @@
 - [x] 2c.1 Fusionar `sdd/issue-262-account-switch` archivado (`e93eea0`): choque solo en `evidence/README.md`, se conservan E-063 y E-072.
 - [x] 2c.2 Q-N1: la entrada de un guardado que espera el candado no se poda ni se confunde, y vuelve si se pierde (D-059; 2 pruebas en `product/server/test/delivery.test.ts`).
 - [x] 2c.3 Q-1: tope de 5 pasadas paradas por escritura; el aviso de conflicto se queda y las operaciones no se borran (D-059; 2 pruebas).
-- [x] 2c.5 Revisión independiente de D-059: Major 1 (preguntas bajo el mismo candado) y Major 2 (prueba de Q-N1 sin depender del respaldo) corregidos con prueba.
 - [x] 2c.4 Llenar `readiness.json` con las revisiones y el riesgo de D-057 en el rollback.
+- [x] 2c.5 Revisión independiente de D-059: Major 1 (preguntas bajo el mismo candado) y Major 2 (prueba de Q-N1 sin depender del respaldo) corregidos con prueba.
+- [x] 2c.6 Re-revisión de D-059: APROBADO. Su Minor (un guardado en pantalla entre la lectura del reintento y su escritura dejaba la escritura como aviso suelto) y su Nit (un error de la tienda tapaba el del motor; una escritura encolada podía reaplicarse dos veces) corregidos con prueba.
 
 ## 3. Evidencia
 
