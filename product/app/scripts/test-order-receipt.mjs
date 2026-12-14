@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
+import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
 
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
@@ -56,8 +57,8 @@ async function customize(project) {
   const today = new Date();
   const todayDate = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
   const order = (id: string, folio: string, description: string, quoteId: string, imageKeys?: string[], includePrivate = true): OrderRecord => ({
-    id, folio, quoteId, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
-    totalCents: 52000, state: 'confirmado', stateHistory: [], modality: 'recoleccion', deliveryDate: todayDate, shiftId: null,
+    id, folio, quoteId, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 15000,
+    totalCents: 67000, state: 'confirmado', stateHistory: [], modality: 'envio', deliveryDate: todayDate, shiftId: 'turno-ficticio',
     deliveryTime: null, createdAt: deps.now(), createdBy: deps.author, pending: false, practice: false,
     lines: includePrivate ? [{ type: 'ajuste', label: 'RECETA_CENTINELA', amountCents: 90324, applyFactor: false } as unknown as OrderRecord['lines'][number]] : draft.lines,
     fields: includePrivate ? {
@@ -92,7 +93,7 @@ async function customize(project) {
         folioReview: item.folioReview, origin: item.origin, description: item.description,
         lines: JSON.stringify(item.lines), itemsCents: item.itemsCents, shippingCents: item.shippingCents,
         totalCents: item.totalCents, modality: item.modality, deliveryDate: item.deliveryDate,
-        state: item.state, stateHistory: JSON.stringify(item.stateHistory), ...item.fields,
+        state: item.state, stateHistory: JSON.stringify(item.stateHistory), address: 'CALLE_CENTINELA_123', shiftId: item.shiftId, ...item.fields,
       },
     }], {});
   }
@@ -294,6 +295,10 @@ try {
   assert.equal(await page.getByLabel('Foto elegida para el comprobante').count(), 0);
   assert.equal(await text('Folio del pedido').count(), 0);
   await waitShareReady('Compartir');
+  // An order with shipping shows what the bouquet and the shipping add up to before the total (#281, P-15).
+  const sum = (await page.getByTestId('receipt-card').innerText()).replace(/\s+/g, ' ');
+  assert.match(sum, /Ramo \$520\.00 Envío \$150\.00 Total \$670\.00/, 'Ramo y Envío suman el total');
+  assert.equal(/CENTINELA/.test(sum), false, 'la dirección del envío no sale en el comprobante');
   await capture('comprobante-reposo');
 
   // 3. Activar casilla por Espacio y clic -> muestra foto; luego capturar a 360x800 y 320x560 con escala normal y aumentada.
@@ -321,7 +326,7 @@ try {
   });
   await page.waitForTimeout(40);
   const btnAfterScroll = await button('Compartir').boundingBox();
-  const saldoBox = await text('Saldo · $520.00').boundingBox();
+  const saldoBox = await text('Saldo · $670.00').boundingBox();
   assert(btnAfterScroll && saldoBox && saldoBox.y + saldoBox.height <= btnAfterScroll.y + 1, 'El pie fijo no debe tapar el saldo al final del desplazamiento');
   await capture('comprobante-320');
 
@@ -335,9 +340,26 @@ try {
   });
   await page.waitForTimeout(30);
   const btnAfterZoom = await button('Compartir').boundingBox();
-  const saldoAfterZoom = await text('Saldo · $520.00').boundingBox();
+  const saldoAfterZoom = await text('Saldo · $670.00').boundingBox();
   assert(btnAfterZoom && saldoAfterZoom && saldoAfterZoom.y + saldoAfterZoom.height <= btnAfterZoom.y + 1);
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+
+  // Text at 200 % with every px size scaled, as on the phone, in a page of its own (the scaling would also grow the
+  // PNG this walkthrough measures): Ramo, Envío and Total keep each amount whole (#281).
+  const shared = page;
+  const large = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+  await scaleEveryText(large);
+  page = await large.newPage();
+  await page.goto(url + '/?photo');
+  await tab('Pedidos').click();
+  await page.getByRole('button', { name: /D1-0002/ }).click();
+  await button('Comprobante del pedido').click();
+  await text('Comprobante del pedido').waitFor();
+  await setTextSize(page, 200);
+  assert.deepEqual(await brokenWords(page, '[data-testid=receipt-card]'), [], 'comprobante al 200 %');
+  await capture('comprobante-200');
+  await large.close();
+  page = shared;
 
   // 4. Alternancias rápidas (incluyendo dos clics en un mismo tick y repeat de Espacio ignorado), inspección de PNG/privacidad y doble toque.
   await page.evaluate(() => {
@@ -413,7 +435,7 @@ try {
   await text('Pago anotado.').waitFor();
   await button('Comprobante del pedido').click();
   await text('Pagado · $200.00').waitFor();
-  await text('Saldo · $320.00').waitFor();
+  await text('Saldo · $470.00').waitFor();
 
   // 6. Recuperación ante error de decodificación <img> vuelve a comprobante usable sin foto.
   await page.goto(url + '/?photo&corrupt-photo');
