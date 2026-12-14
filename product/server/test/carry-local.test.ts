@@ -29,7 +29,7 @@ async function localWork(user: TestClient) {
   await engine.createOrder(ids.order, { ...orderFields(local, ids.quote, quote, { deliveryDate: '2027-01-15' }), state: 'confirmado' }, undefined,
     { id: ids.first, fields: paymentFields(local, ids.order, 500) });
   // A later change with her name in its audit: «by» must become the account too.
-  await engine.update('order', ids.order, { ruleOverrides: JSON.parse(String(confirmOrderFields(local).ruleOverrides)).length ? confirmOrderFields(local).ruleOverrides : '[]' });
+  await engine.update('order', ids.order, { ruleOverrides: String(confirmOrderFields(local).ruleOverrides) });
   // A wrong payment, then its reversal: they travel in the order she saved them.
   await engine.appendPayment(ids.wrong, paymentFields(local, ids.order, 5000));
   await engine.appendPayment(ids.voided, paymentFields(local, ids.order, -5000, { reverses: ids.wrong }));

@@ -114,9 +114,14 @@ test('P-43: llevar lo de este teléfono a mi cuenta', { timeout: 600000 }, async
     await setTextSize(page, 200);
     await button('Entrar con mi cuenta').scrollIntoViewIfNeeded();
     await button('Entrar con mi cuenta').click();
+    // #381 (P-42): the window fits inside the screen or scrolls; each choice is reached whole and measures 48 px.
+    const dialog = await page.getByRole('dialog').filter({ visible: true }).last().boundingBox();
+    assert.ok(dialog.y >= 0 && dialog.y + dialog.height <= 800, `la ventana cabe (${dialog.y} + ${dialog.height})`);
+    await page.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).first().waitFor();
     for (const name of ['Seguir sin cuenta', 'Llevarlo a mi cuenta', 'Borrar de este teléfono y entrar']) {
+      await button(name).scrollIntoViewIfNeeded();
       const box = await button(name).boundingBox();
-      assert.ok(box.height >= 48, `${name} al 200 %: ${box.height} px`);
+      assert.ok(box.height >= 48 && box.y >= 0 && box.y + box.height <= 800, `${name} al 200 %: ${box.y} + ${box.height}`);
     }
     await page.waitForTimeout(600);
     await capture('p43-real-ventana-360-200');

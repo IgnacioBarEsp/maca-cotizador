@@ -12,6 +12,8 @@ P-40 (#375) evitó que entrar borrara sin preguntar lo hecho sin cuenta, pero la
 | Pagos | Viajan con su pedido (`initialPayment`) o como pago propio, en el orden en que se guardaron; el Worker valida que el pedido exista. |
 | Folios | `L0-0001` se renumera con el código del dispositivo nuevo después de su `folioHighWater`; si se repitiera, el Worker agrega sufijo y lo marca para revisar. |
 | Fotos | Viajan todas las de la cola: subir una foto de más no daña; perder la de una cotización sí. |
+| Rechazo del Worker (autor, rol, referencia que no viajó) | Lo llevado se envía como el dispositivo nuevo **antes** de borrar; un rechazo o una respuesta que no llega no borra nada y descarta la copia. El autor `local` se reescribe con el uid de la cuenta. |
+| Trabajo apartado de la misma cuenta | Se fusiona como el mismo dispositivo; uno revocado bloquea. |
 | Corte de red | La copia se escribe aparte antes de borrar; el cambio de cuenta corre desde su marca (#262). Un corte deja el teléfono como estaba o termina desde la copia. Cada cambio conserva su `opId`, así que un reintento no duplica ni en el teléfono ni en el Worker. |
 | Cambios a datos de muestra | Un cambio a un registro que no nació en el teléfono no tiene dónde caer: se queda fuera y se nombra. |
 | Trabajo apartado de un dispositivo revocado | No se mezcla: «Llevarlo» se rechaza con un aviso y nada se borra (D-054 sigue igual). |

@@ -15,4 +15,6 @@
 - [x] 3.2 Edge en puerto aleatorio: `test-carry-local` (nuevo) 1/1 con la clienta enviada una vez como el dispositivo nuevo, `test-local-sign-in` 4/4, `test-first-run` 1/1, `test-account-switch` 37/37.
 - [x] 3.3 Mutaciones sobre `carryLocalWork`: sin reescribir `deviceId` (2 fallan), sin saltar `opId` ya copiado (2 fallan), llevando todo sin filtro (7 fallan). Las tres detectadas.
 - [x] 3.4 `openspec validate carry-local-work-to-account --strict`: válido (14 dic).
-- [ ] 3.5 Crítica de Gemini (`propuestas/P-43/tarea-gemini.md`) y revisión adversarial de otro asiento, código y diseño.
+- [x] 3.6 Ronda 2 (#384): autor, envío antes de borrar, pagos `append`, lote contestado en partes, copia descartada, registros releídos, ventana con pregunta y dos líneas. Vitest app 1314/1314, `src/flows` 9/9, tsc; server vitest 290/290 con `test/carry-local.test.ts` (Worker real, mezcla completa y colaboradora sin permisos); Edge `test-carry-local` 4/4, `test-local-sign-in` 5/5 (360 × 300), `test-account-switch` 37/37, `test-account-roles` 21/21, `test-wide-desktop` 7/7. `test-first-run` FAIL: «Ver la bienvenida otra vez» ya no existe en `src` tras #380 (Ayuda); ajeno a este cambio.
+- [x] 3.5 Crítica de Gemini (`propuestas/P-43/INFORME-GEMINI-384.md`), atendida en P-43 ronda 2.
+- [ ] 3.7 Revisión adversarial de otro asiento, código y diseño (`propuestas/P-43/tarea-gemini.md`) y revisión adversarial de otro asiento, código y diseño.
