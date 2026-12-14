@@ -9,6 +9,8 @@ export interface MaterialLine {
   packagePriceCents: number;
   unitsPerPackage: number;
   applyFactor: boolean;
+  /** Set when the recipe named a presentation that no longer exists; the base purchase priced the line. */
+  presentationMissing?: true;
 }
 
 export interface AdjustmentLine {

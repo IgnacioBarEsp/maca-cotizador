@@ -106,6 +106,7 @@ export function recipeLines(model: Model, materials: Map<string, Material>, vari
       packagePriceCents: purchase.packagePriceCents,
       unitsPerPackage: purchase.unitsPerPackage,
       applyFactor: material.applyFactor,
+      ...(purchase.presentationMissing ? { presentationMissing: true as const } : {}),
     };
   });
 }
