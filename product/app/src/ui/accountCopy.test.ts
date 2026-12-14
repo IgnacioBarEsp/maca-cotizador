@@ -53,7 +53,8 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
     for (const button of ["'Entrar con mi cuenta'} onPress", "'Crear cuenta y pedir acceso'} onPress"]) {
       const at = device.indexOf(button);
       const after = device.slice(at, at + 500);
-      expect(after).toMatch(/\/>\s*\{showMessage && <Notice tone="error">\{api\.message\}<\/Notice>\}\s*\{api\.accountNote !== '' && <Notice>\{api\.accountNote\}<\/Notice>\}/);
+      // P-40: «Entrar con mi cuenta» sits in the View that anchors its window; the notices still follow it.
+      expect(after).toMatch(/\/>\s*(?:<\/View>\s*)?\{showMessage && <Notice tone="error">\{api\.message\}<\/Notice>\}\s*\{api\.accountNote !== '' && <Notice>\{api\.accountNote\}<\/Notice>\}/);
     }
     // After sending the request she stays on «Crear cuenta», so «Listo…» sits under the button that sent it.
     expect(device).not.toContain("setMode('entrar');");

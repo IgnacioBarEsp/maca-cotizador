@@ -509,6 +509,8 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     },
     switchPrompt,
     clearSwitchPrompt: () => setSwitchPrompt(null),
+    localPrompt: null,
+    clearLocalPrompt: () => undefined,
     returnToPrevious: async (password: string) => {
       if (!password) return false;
       setSwitchPrompt(null);

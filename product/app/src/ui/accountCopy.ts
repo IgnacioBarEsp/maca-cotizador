@@ -29,3 +29,11 @@ export const ACCESS_HELP = {
   // Two lines at 360 px (ronda 3): «Listo…» under the button already says she waits until she is approved.
   crear: 'Una administradora aprueba tu cuenta y elige qué puedes cambiar.',
 } as const;
+
+/** P-40 (#374): the house window born from «Entrar con mi cuenta» on a phone with work done without an account. */
+export const LOCAL_COPY = {
+  label: (unsent: string) => `¿Entrar y borrar lo de este teléfono? Lo hecho sin cuenta (${unsent}) no pasa a tu cuenta.`,
+  stay: 'Seguir sin cuenta',
+  /** The window shows only its choices (the label is spoken): the choice that erases names what goes. */
+  erase: (unsent: string) => `Entrar y borrar ${unsent}`,
+} as const;

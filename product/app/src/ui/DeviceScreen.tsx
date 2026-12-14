@@ -20,7 +20,7 @@ import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Hea
 import { ChangePasswordScreen } from './ChangePasswordScreen';
 import { useSavingSummary } from './useSavingSummary';
 import { privacyUrl } from './passwordForm';
-import { ACCESS_HELP, limitsLine, rightsLine } from './accountCopy';
+import { ACCESS_HELP, LOCAL_COPY, limitsLine, rightsLine } from './accountCopy';
 import { PEOPLE_COPY, PeopleScreen } from './PeopleSection';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
@@ -86,6 +86,10 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const deleteRow = useRef<View>(null);
   const parkedRows = useRef(new Map<string, View>()).current;
   const decision = useRef<View>(null);
+  const enterButton = useRef<View>(null);
+  // P-40: the window belongs to the tap that opened it; a screen opened later starts without it, as a stray decision does.
+  const clearLocalPrompt = api.clearLocalPrompt;
+  useEffect(() => { clearLocalPrompt(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useBack(onDone, api.phase === 'lista' && !passwordOpen && !peopleOpen);
   const linked = api.session?.linkedCode ?? null;
   // #262 (Orquestador): the decision lives in the session, but what finishes it lives here: the e-mail and password of
@@ -117,7 +121,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   }, [formOpen]);
   const lost = recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
-  const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
+  const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading)) && api.localPrompt === null;
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
   const today = new Date();
@@ -153,10 +157,10 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
     return notice && <UndoLine key={key} text={notice.text} spoken={notice.spoken} controlRef={control(key)} onUndo={() => { undo(key); focus(key); }} />;
   };
 
-  const link = async (keepUnsent = false) => {
+  const link = async (keepUnsent = false, discardLocal = false) => {
     setAsker({ kind: 'form' });
     api.clearAccountNote();
-    const ok = await api.link(email, password, { keepUnsent });
+    const ok = await api.link(email, password, { keepUnsent, discardLocal });
     if (ok) {
       setPassword('');
       setSwitching(false);
@@ -257,9 +261,22 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
             <>
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
+              <View ref={enterButton} collapsable={false}>
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
+              {/* P-40 (#374): what she did without an account is erased only after she reads what goes and chooses it. */}
+              {api.localPrompt !== null && (
+              <ConfirmWindow open anchor={() => enterButton.current} side="above" disabled={api.busy}
+                label={LOCAL_COPY.label(api.localPrompt?.unsent ?? '')}
+                raised={<Button variant="outline" label="Entrar con mi cuenta" onPress={() => undefined} />}
+                choices={[
+                  { label: LOCAL_COPY.stay, onPress: () => { api.setMessage(''); } },
+                  { label: LOCAL_COPY.erase(api.localPrompt?.unsent ?? ''), danger: true, onPress: () => void link(false, true) },
+                ]}
+                onClose={() => api.clearLocalPrompt()} />
+              )}
               {switching && !needsLink && (
                 <ActionRows>
                   <ActionRow label="Cancelar" disabled={api.busy} onPress={() => { setSwitching(false); setPassword(''); api.setMessage(''); }} />
