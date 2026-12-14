@@ -28,6 +28,8 @@ export async function pickNativeSheet(): Promise<PickedSheetFile | null> {
     if (Array.isArray(file)) throw new Error('Expected a single picked file');
     return { name: nativeSheetFileName(file), size: file.size, type: file.type, text: () => file.text(), bytes: () => file.bytes() };
   } catch (error) {
+    // expo-file-system 57.0.7 cancels with PickerCancelledException (Android, ERR_PICKER_CANCELLED) or
+    // FilePickingCancelledException (iOS, ERR_FILE_PICKING_CANCELLED); both codes match below.
     if (typeof error === 'object' && error !== null && 'code' in error && /CANCEL(?:LED|ED)/i.test(String(error.code))) return null;
     throw error;
   }
