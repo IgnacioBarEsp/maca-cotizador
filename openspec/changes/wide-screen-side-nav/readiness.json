@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 348,
+  "change": "wide-screen-side-nav",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/wide-screen-side-nav/tasks.md · openspec validate wide-screen-side-nav --strict.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/wide-screen-side-nav/proposal.md · Propuesta, TLDR, línea base, tareas, delta y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente en CI.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-42 enlaza el change y las capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/wide-screen-side-nav/tasks.md · Solo datos ficticios; PASS y pendientes separados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/wide-screen-side-nav/tasks.md · El diff no agrega credenciales ni variables.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/wide-screen-side-nav/proposal.md · El diff no cambia package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/wide-screen-side-nav/tasks.md · Vitest, src/flows y tsc en verde; Edge test-wide-desktop 6/6 y test-local-sign-in 4/4; 3/3 mutaciones muertas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/scripts/test-wide-desktop.mjs · Riel con role tablist vertical, pestañas de 48 px; ventana al 200 % dentro de la pantalla.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/P-42/p42-real-cotizar-1280.png · Real a 1280 y 360; ronda 1 A, B y C; P-42 por delegación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/P-42/p381-ventana-360-200.png · 360 al 200 %, 768, 1024, 1280 y 1440 en Edge.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/348",
+      "justification": "#348 enriquecida y en el Project; #381 incluida.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/wide-screen-side-nav/proposal.md",
+      "justification": "Pestañas en pantalla ancha y la ventana de la casa; pruebas y documentación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/wide-screen-side-nav/tasks.md",
+      "justification": "Revisión de otro asiento pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/wide-screen-side-nav/brownfield-baseline.md",
+      "justification": "Escenario de polish-batch-one (pestañas de 720 px) modificado aquí.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Prototipo de ronda 1 y capturas de la app real a 1280 y 360.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-wide-desktop.mjs",
+      "justification": "Pestañas del riel con rol tab y aria-selected probadas en Edge; el foco entra a la ventana como antes.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/wide.test.ts",
+      "justification": "Sin estados nuevos; ventana sin espacio a ningún lado probada por su fórmula.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos ni esquema que deshacer.",
+    "status": "verified",
+    "evidence": "openspec/changes/wide-screen-side-nav/proposal.md",
+    "justification": "Solo UI y documentación."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/wide-screen-side-nav/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
