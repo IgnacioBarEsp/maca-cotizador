@@ -3,7 +3,7 @@
 import { META, hiddenKeys } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { recordKey } from '../../../shared/src/protocol/store';
-import { formatFolio, type EntityName, type Operation } from '../../../shared/src/protocol/types';
+import { formatFolio, PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type EntityName, type Fields, type OpResult, type Operation } from '../../../shared/src/protocol/types';
 import { pendingImages } from '../catalog/images';
 import { recoveredMeta } from '../sync/recovered';
 
@@ -102,7 +102,7 @@ export function switchWarning(unsent: number): string {
 
 /** Starts with «Ya» so floristError shows it as written; the window of the account screen names what goes (P-40). */
 export function localWarning(unsent: string): string {
-  return `Ya hay trabajo sin cuenta en este teléfono (${unsent}). Al entrar se borra: elige qué hacer.`;
+  return `Ya hay trabajo sin cuenta en este teléfono (${unsent}): elige si llevarlo a tu cuenta, seguir sin cuenta o borrarlo.`;
 }
 
 /** The e-mail of a Firebase ID token, read without verifying it; it only names the account on screen. */
@@ -309,6 +309,8 @@ export interface ParkedWork {
   /** The rows of `recovered` she marked «Ya lo capturé» (P-19 B): they stay hidden when she comes back. */
   recoveredHidden?: string | null;
   summary: UnsentSummary;
+  /** What «Llevarlo a mi cuenta» put here (P-43): it leaves again if she erases instead (revisión #384, m1). */
+  carried?: { opIds: string[]; photos: string[] };
 }
 
 /**
@@ -576,7 +578,7 @@ async function carrySplit(store: RecordStore): Promise<{ carried: Operation[]; l
   for (const op of ops) {
     const key = recordKey(op.entity, op.entityId);
     // A change to a record that was not created here (the house's sample data) has nothing to land on in the account.
-    if (CARRIED.includes(op.entity) && (op.kind === 'create' || born.has(key))) {
+    if (CARRIED.includes(op.entity) && (op.kind === 'create' || op.kind === 'append' || born.has(key))) {
       born.add(key);
       carried.push(op);
     } else left.push(op);
@@ -585,12 +587,15 @@ async function carrySplit(store: RecordStore): Promise<{ carried: Operation[]; l
 }
 
 /** In her words: what goes to the account and what stays out, for the window that asks (P-43). */
-export async function describeCarry(store: RecordStore): Promise<{ unsent: string; left: string; canCarry: boolean }> {
+export async function describeCarry(store: RecordStore): Promise<{ unsent: string; carried: string; left: string; canCarry: boolean }> {
   const { carried, left } = await carrySplit(store);
   return {
     unsent: describeUnsent(await summarizeUnsent(store)),
+    // Photos are named with the records they belong to; one that travels alone is not her work (Gemini B-1).
+    carried: carried.length > 0 ? describeUnsent(summarize(carried, await opRecords(store, carried), 0)) : '',
     left: left.length > 0 ? describeUnsent(summarize(left, await opRecords(store, left), 0)) : '',
-    canCarry: carried.length > 0 || (await pendingImages(store)) > 0,
+    // With nothing of hers to take, the window is P-40's (Gemini M-2).
+    canCarry: carried.length > 0,
   };
 }
 
@@ -605,53 +610,145 @@ export interface CarryTarget {
 }
 
 export const CARRY_REVOKED = 'Esta cuenta tiene trabajo apartado de un teléfono que ya no tiene acceso. Entra sin llevarlo y vuelve a intentarlo.';
+/** Starts with «No» so floristError shows it as written. Nothing was erased: the phone keeps her work. */
+export const carryRefused = (count: number) =>
+  `No pude llevar ${count === 1 ? 'un cambio' : `${count} cambios`} a tu cuenta. No se borró nada: sigue en este teléfono.`;
+
+/** The author of what she does without an account (LOCAL_AUTHOR in useSession). */
+export const LOCAL_AUTHOR_ID = 'local';
 
 /**
- * Copies her work without an account into the aside of the account entering, rewritten as its new device: each change
- * keeps its id, so the server, which takes every id once, never applies it twice, and an order gets a folio of the
- * device. Nothing is erased here: the switch that follows wipes the phone and puts this copy back in the outbox from its
- * mark, so a cut at any point either leaves her work untouched or finishes from the copy. Running it again adds nothing.
- * Null when nothing travels.
+ * The same fields with the account as their author (revisión #384, Blocker): the Worker takes a client, quote, order or
+ * payment only from its own uid (createdBy, deliveryCapturedBy, and «by» in stateHistory, ruleOverrides and deliveries).
+ */
+export function reauthor(fields: Fields, uid: string): Fields {
+  const swap = (value: unknown, key: string): unknown => {
+    if (value === LOCAL_AUTHOR_ID && (key === 'by' || key.endsWith('By'))) return uid;
+    if (Array.isArray(value)) return value.map((item) => swap(item, ''));
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, swap(v, k)]));
+    return value;
+  };
+  const out: Fields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value === 'string' && (value.startsWith('[') || value.startsWith('{')) && value.includes(`"${LOCAL_AUTHOR_ID}"`)) {
+      try {
+        out[key] = JSON.stringify(swap(JSON.parse(value), key));
+        continue;
+      } catch {
+        // Not JSON: kept as written.
+      }
+    }
+    out[key] = swap(value, key) as Fields[string];
+  }
+  return out;
+}
+
+const reauthorOp = (op: Operation, uid: string): Operation => ({
+  ...op,
+  fields: reauthor(op.fields, uid),
+  ...(op.counterQuote ? { counterQuote: { ...op.counterQuote, fields: reauthor(op.counterQuote.fields, uid) } } : {}),
+  ...(op.initialPayment ? { initialPayment: { ...op.initialPayment, fields: reauthor(op.initialPayment.fields, uid) } } : {}),
+});
+
+/**
+ * Copies her work without an account into the aside of the account entering, rewritten as its new device and author:
+ * each change keeps its id, so the server, which takes every id once, never applies it twice, and an order gets a folio
+ * of the device. Nothing is erased here. The records are read again each time, so a retry carries what she edited
+ * after a cut (revisión #384, m2). Null when nothing travels.
  */
 export async function carryLocalWork(store: RecordStore, target: CarryTarget): Promise<ParkedWork | null> {
   const { carried } = await carrySplit(store);
-  const photos = await queuedPhotos(store);
-  if (carried.length === 0 && photos.length === 0) return null;
+  // Only photos a carried record names travel: one of a bouquet that stays out would wait forever (Gemini B-1).
+  const named = JSON.stringify(carried.map((op) => [op.fields, op.counterQuote?.fields ?? null]));
+  const photos = (await queuedPhotos(store)).filter((photo) => named.includes(photo.key));
+  if (carried.length === 0) return null;
   const aside = await readAside(store);
   const existing = aside.parked.find((entry) => entry.uid === target.uid);
   if (existing && existing.deviceId !== target.deviceId) throw new Error(CARRY_REVOKED);
-  const known = new Set(existing ? opIdsOf(existing) : []);
+  const before = new Map((existing?.ops ?? []).map((op) => [op.opId, op]));
   const local = await opRecords(store, carried);
   let high = Math.max(target.folioServerHigh, Number(existing?.folioLocalHigh ?? '0') || 0);
+  // An order keeps the folio it got the first time.
   const folios = new Map<string, string>();
-  const ops: Operation[] = [];
+  for (const op of before.values()) if (op.entity === 'order' && typeof op.fields.folio === 'string') folios.set(op.entityId, op.fields.folio);
   const records = new Map((existing?.records ?? []).map((record) => [recordKey(record.entity, record.id), record]));
+  const ops: Operation[] = [];
   for (const op of carried) {
-    if (known.has(op.opId)) continue;
+    const known = before.get(op.opId);
+    if (known) {
+      ops.push(known);
+      before.delete(op.opId);
+      continue;
+    }
     let fields = op.fields;
     if (op.entity === 'order' && typeof fields.folio === 'string') {
       const folio = folios.get(op.entityId) ?? formatFolio(target.deviceCode, (high += 1));
       folios.set(op.entityId, folio);
       fields = { ...fields, folio };
     }
-    ops.push({ ...op, deviceId: target.deviceId, fields });
-    const key = recordKey(op.entity, op.entityId);
-    const record = local.get(key);
-    if (record && !records.has(key)) {
-      const folio = folios.get(op.entityId);
-      records.set(key, folio ? { ...record, fields: { ...record.fields, folio } } : record);
-    }
+    ops.push(reauthorOp({ ...op, deviceId: target.deviceId, fields }, target.uid));
+  }
+  for (const [key, record] of local) {
+    const folio = record.entity === 'order' ? folios.get(record.id) : undefined;
+    records.set(key, {
+      ...record, updatedBy: record.updatedBy === LOCAL_AUTHOR_ID ? target.uid : record.updatedBy,
+      fields: reauthor(folio ? { ...record.fields, folio } : record.fields, target.uid),
+    });
   }
   const keptPhotos = new Map((existing?.photos ?? []).map((photo) => [photo.key, photo]));
-  for (const photo of photos) if (!keptPhotos.has(photo.key)) keptPhotos.set(photo.key, photo);
-  const allOps = [...(existing?.ops ?? []), ...ops];
+  for (const photo of photos) keptPhotos.set(photo.key, photo);
+  // Work this account had kept aside before stays first, as it was.
+  const allOps = [...before.values(), ...ops];
+  const carriedIds = new Set([...(existing?.carried?.opIds ?? []), ...carried.map((op) => op.opId)]);
   const entry: ParkedWork = {
     uid: target.uid, email: existing?.email ?? target.email, deviceId: target.deviceId, deviceCode: target.deviceCode,
     folioLocalHigh: String(high), parkedAt: existing?.parkedAt ?? target.now,
     ops: allOps, failed: existing?.failed ?? [], records: [...records.values()], conflicts: existing?.conflicts ?? [],
     photos: [...keptPhotos.values()], recovered: existing?.recovered ?? null, recoveredHidden: existing?.recoveredHidden ?? null,
     summary: summarize([...allOps, ...(existing?.failed ?? []).map((failed) => failed.op)], records, keptPhotos.size, existing?.conflicts ?? [], recoveredCount(existing?.recovered ?? null)),
+    carried: { opIds: [...carriedIds], photos: [...new Set([...(existing?.carried?.photos ?? []), ...photos.map((photo) => photo.key)])] },
   };
   await writeAside(store, { ...aside, parked: [...aside.parked.filter((item) => item.uid !== target.uid), entry] });
   return entry;
+}
+
+/**
+ * Sends the carried changes as the new device before anything is erased (revisión #384, Blocker): the phone is wiped
+ * only once the account took every one. Returns the changes it refused; a change it already had counts as taken.
+ */
+export async function sendCarried(entry: ParkedWork, epoch: string, push: (request: { protocolVersion: number; epoch: string; ops: Operation[] }) => Promise<OpResult[]>): Promise<OpResult[]> {
+  const ids = new Set(entry.carried?.opIds ?? []);
+  const ops = entry.ops.filter((op) => ids.has(op.opId));
+  const refused: OpResult[] = [];
+  // The Worker may answer only the first changes of a batch (its query budget): the rest go again, in order, and a
+  // change never answered counts as not arrived, so nothing is erased (revisión #384, prueba con el Worker real).
+  let waiting = ops;
+  while (waiting.length > 0) {
+    const batch = waiting.slice(0, PUSH_BATCH_LIMIT);
+    const results = await push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: batch });
+    const answered = new Set(results.map((result) => result.opId));
+    refused.push(...results.filter((result) => result.status !== 'applied' && result.status !== 'duplicate'));
+    if (!batch.some((op) => answered.has(op.opId))) break;
+    waiting = waiting.filter((op) => !answered.has(op.opId));
+  }
+  refused.push(...waiting.map((op): OpResult => ({ opId: op.opId, status: 'invalid', record: null, reason: 'sin_respuesta' })));
+  return refused;
+}
+
+/** Takes back what «Llevarlo a mi cuenta» put aside, when she erases or stays instead (revisión #384, m1). */
+export async function dropCarried(store: RecordStore): Promise<void> {
+  const aside = await readAside(store);
+  if (!aside.parked.some((entry) => entry.carried)) return;
+  const parked = aside.parked.flatMap((entry) => {
+    if (!entry.carried) return [entry];
+    const ids = new Set(entry.carried.opIds);
+    const keys = new Set(entry.carried.photos);
+    const ops = entry.ops.filter((op) => !ids.has(op.opId));
+    const photos = entry.photos.filter((photo) => !keys.has(photo.key));
+    const kept = new Set(ops.map((op) => recordKey(op.entity, op.entityId)));
+    const { carried: _gone, ...rest } = entry;
+    const left: ParkedWork = { ...rest, ops, photos, records: entry.records.filter((record) => kept.has(recordKey(record.entity, record.id))) };
+    return ops.length + left.failed.length + left.conflicts.length + photos.length > 0 || left.recovered !== null ? [left] : [];
+  });
+  await writeAside(store, { ...aside, parked });
 }

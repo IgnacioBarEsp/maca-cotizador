@@ -88,6 +88,8 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
               <Button label={api.busy ? 'Entrando…' : 'Entrar'} busy={api.busy} onPress={() => void enter()} disabled={!ready} />
               {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
               {/* P-40 (#374): the session never erases work done without an account unless she chooses it here too. */}
+              {/* Revisión #384: the welcome offers the same three ways, the one that changes nothing first. */}
+              {api.localPrompt && <Button variant="quiet" label={LOCAL_COPY.stay} onPress={() => { api.clearLocalPrompt(); api.setMessage(''); void api.finishWelcome(); }} disabled={api.busy} />}
               {api.localPrompt?.canCarry && <Button variant="quiet" label={LOCAL_COPY.carry} onPress={() => void enter(false, true)} disabled={api.busy} />}
               {api.localPrompt && <Button variant="quiet" label={LOCAL_COPY.erase} onPress={() => void enter(true)} disabled={api.busy} />}
               {!forgot ? (

@@ -35,12 +35,13 @@ export const LOCAL_COPY = {
   label: (unsent: string) => `¿Entrar y borrar lo de este teléfono? Lo hecho sin cuenta (${unsent}) no pasa a tu cuenta.`,
   /** P-40 ronda 2 (Gemini M-1, revisión de código): the data is a visible line; the verbs stay short at 200 %. */
   note: (unsent: string) => `Lo de este teléfono no pasa a tu cuenta: ${unsent}.`,
-  carryLabel: (unsent: string) => `¿Llevar lo de este teléfono a tu cuenta? Lo hecho sin cuenta: ${unsent}.`,
-  carryNote: (unsent: string) => `Hecho sin cuenta: ${unsent}.`,
+  /** P-43 ronda 2 (Gemini M-3): the question heads the window; the count is already in the help line behind it. */
+  carryLabel: (unsent: string) => `¿Qué hago con lo hecho sin cuenta? En este teléfono: ${unsent}.`,
+  /** Gemini M-2: what goes and what is erased, each on its own line. */
+  carryNote: (carried: string, left: string) =>
+    ['¿Qué hago con lo hecho sin cuenta?', `Pasa a tu cuenta: ${carried}.`, ...(left ? [`No pasa y se borra aquí: ${left}.`] : [])].join('\n'),
   stay: 'Seguir sin cuenta',
   /** P-43 (#374, ronda B de P-40): her work goes to the account; prices stay out and the window says so. */
   carry: 'Llevarlo a mi cuenta',
-  /** What does not travel, named with its count: the account keeps its own prices. */
-  left: (left: string) => `No pasa a tu cuenta: ${left}; tu cuenta conserva sus precios.`,
   erase: 'Borrar de este teléfono y entrar',
 } as const;

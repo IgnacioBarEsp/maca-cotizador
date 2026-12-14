@@ -35,7 +35,7 @@ import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, reque
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
   countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, onlyLost, planLink, readLocalLink, readParked, summarizeUnsent,
-  switchAccount, switchWarning, localWarning, carryLocalWork, describeCarry, CARRY_REVOKED, tokenEmail, tokenUid, UID_META,
+  switchAccount, switchWarning, localWarning, carryLocalWork, describeCarry, CARRY_REVOKED, carryRefused, dropCarried, sendCarried, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
 import { dismissRecovered, hideRecovered, readRecovered, showHiddenRecovered } from '../sync/recovered';
 import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
@@ -220,7 +220,7 @@ export function useSession() {
    */
   const [switchPrompt, setSwitchPrompt] = useState<{ account: string | null; needsEmail: boolean; unsent: string } | null>(null);
   /** What a sign-in would erase on a phone without an account, until she chooses (P-40, #374). */
-  const [localPrompt, setLocalPrompt] = useState<{ unsent: string; left: string; canCarry: boolean } | null>(null);
+  const [localPrompt, setLocalPrompt] = useState<{ unsent: string; carried: string; left: string; canCarry: boolean } | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
   // Shop day and time of the last order reminder plan: a quiet poll plans again when the day changes or the clock
@@ -793,8 +793,11 @@ export function useSession() {
           await syncRun.current;
           let dataScope = current.dataScope;
           let revokedAside: string | undefined;
+          let carriedNote = '';
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
+            // A copy «Llevarlo a mi cuenta» left aside before a cut never travels unless she chooses it again (revisión #384, m1).
+            if (!deviceId && !carryLocal) await dropCarried(current.store);
             const plan = await planNow();
             if (plan.kind === 'confirm-switch') {
               // Nothing is linked or erased: the florist goes back to the previous account or keeps its work aside.
@@ -840,6 +843,22 @@ export function useSession() {
                 })
               : null;
             if (plan.kind === 'first-link' && plan.carry === true && revokedAside !== undefined) throw new Error(CARRY_REVOKED);
+            if (carried) {
+              // The account takes every carried change before the phone is wiped: a refusal (author, role, a reference that
+              // did not travel) erases nothing (revisión #384, Blocker; Gemini B-1). Taken twice is answered as a duplicate.
+              const transport = new HttpTransport(apiBase, () => linked.credential);
+              const refused = await sendCarried(carried, linked.epoch, async (request) => {
+                const response = await transport.push(request);
+                if (response.status !== 200 || !('results' in response.body)) throw new Error('No pude llegar a tu cuenta. No se borró nada: vuelve a intentarlo.');
+                return response.body.results;
+              });
+              if (refused.length > 0) {
+                await dropCarried(current.store);
+                throw new Error(carryRefused(refused.length));
+              }
+              const renumbered = carried.ops.filter((op) => op.entity === 'order' && op.kind === 'create' && carried.carried?.opIds.includes(op.opId));
+              if (renumbered.length > 0) carriedNote = renumbered.length === 1 ? `Tu pedido tiene folio nuevo: ${String(renumbered[0]!.fields.folio)}.` : `Tus ${renumbered.length} pedidos tienen folio nuevo, desde ${String(renumbered[0]!.fields.folio)}.`;
+            }
             dataScope = Crypto.randomUUID();
             await switchAccount(current.store, {
               park: plan.park,
@@ -865,6 +884,8 @@ export function useSession() {
           if (!(await adopt(next, current))) throw new LocalWriteScopeError();
           syncSoon();
           if (revokedAside !== undefined) setMessage(ASIDE_REVOKED);
+          // Gemini M-4: a folio she may have shared changed; she reads the new one once.
+          else if (carriedNote) setMessage(carriedNote);
         });
       } finally {
         linking.current = false;

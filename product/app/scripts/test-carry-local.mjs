@@ -19,7 +19,8 @@ const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_CARRY_LOCAL_CAPTURES;
 const app = resolve(import.meta.dirname, '..');
-const author = { createdBy: 'socia', createdAt: '2024-01-10T00:00:00.000Z' };
+const author_ = { createdBy: 'socia', createdAt: '2024-01-10T00:00:00.000Z' };
+const DEVICE = '00000000-0000-4000-8000-000000000374';
 
 test('P-43: llevar lo de este teléfono a mi cuenta', { timeout: 600000 }, async (t) => {
   const folder = await mkdtemp(join(await realpath(tmpdir()), 'maca-carry-local-'));
@@ -40,6 +41,8 @@ test('P-43: llevar lo de este teléfono a mi cuenta', { timeout: 600000 }, async
   const origin = 'http://127.0.0.1:' + server.address().port;
   const calls = { link: 0 };
   const pushed = [];
+  const seen = new Set();
+  let refuse = true;
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route(/^https?:/, async (route) => {
@@ -54,13 +57,22 @@ test('P-43: llevar lo de este teléfono a mi cuenta', { timeout: 600000 }, async
     }
     if (url.pathname === '/api/v1/push') {
       const ops = request.postDataJSON().ops ?? [];
-      pushed.push(...ops);
-      // Every change is taken once; the server answers a repeated id as a duplicate (applied_ops).
-      return route.fulfill({ json: { epoch: 'e1', results: ops.map((op) => ({ opId: op.opId, status: 'applied', record: { entity: op.entity, id: op.entityId, revision: 1, lastOpId: op.opId, updatedBy: 'D7', seq: 3, deleted: false, fields: { ...author, ...op.fields } } })) } });
+      // Like the Worker (sync.ts): a client, quote, order or payment is taken only from the account's own uid, and from
+      // this device; refuse switches every answer to a refusal, to prove that a refused batch erases nothing.
+      const results = ops.map((op) => {
+        const author = op.entity === 'payment' || ['client', 'quote', 'order'].includes(op.entity) && op.kind === 'create' ? op.fields?.createdBy : 'socia';
+        const problem = refuse ? 'sin_permiso' : op.deviceId !== DEVICE ? 'device_mismatch' : author !== 'socia' ? 'bad_fields:createdBy:autor' : null;
+        if (problem) return { opId: op.opId, status: 'invalid', record: null, reason: problem };
+        if (!seen.has(op.opId)) pushed.push(op);
+        const status = seen.has(op.opId) ? 'duplicate' : 'applied';
+        seen.add(op.opId);
+        return { opId: op.opId, status, record: { entity: op.entity, id: op.entityId, revision: 1, lastOpId: op.opId, updatedBy: 'D7', seq: 3, deleted: false, fields: { ...author_, ...op.fields } } };
+      });
+      return route.fulfill({ json: { epoch: 'e1', results } });
     }
     const cursor = Number(url.searchParams.get('cursor'));
     const records = cursor >= 2 ? [] : [{ entity: 'client', id: 'clienta-374', revision: 2, lastOpId: null, updatedBy: 'D0', seq: 2, deleted: false,
-      fields: { ...author, name: 'Alma Ficticia', phone: '+523510000374', channel: 'whatsapp' } }];
+      fields: { ...author_, name: 'Alma Ficticia', phone: '+523510000374', channel: 'whatsapp' } }];
     return route.fulfill({ json: { records, nextCursor: Math.max(cursor, 2), hasMore: false, folioHighWater: 0, epoch: 'e1', capabilities: [] } });
   });
   const button = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
@@ -87,15 +99,48 @@ test('P-43: llevar lo de este teléfono a mi cuenta', { timeout: 600000 }, async
   await button('Guardar clienta').click();
   await page.getByText('Rosa Sin Cuenta').first().waitFor();
 
-  await t.test('«Llevarlo a mi cuenta» entra y lleva la clienta una sola vez, como el teléfono nuevo', async () => {
+  await t.test('la ventana: la pregunta arriba, «Seguir sin cuenta» junto al pulgar, tres opciones de 48 px también al 200 %', async () => {
     await tryToEnter();
-    await button('Llevarlo a mi cuenta').waitFor();
+    await page.getByRole('dialog', { name: '¿Qué hago con lo hecho sin cuenta? En este teléfono: 1 clienta.' }).waitFor();
     assert.equal(calls.link, 0);
+    const boxes = [];
+    for (const name of ['Seguir sin cuenta', 'Llevarlo a mi cuenta', 'Borrar de este teléfono y entrar']) boxes.push(await button(name).boundingBox());
+    assert.ok(boxes[0].y < boxes[1].y && boxes[1].y < boxes[2].y, 'Seguir, Llevarlo, Borrar');
+    for (const box of boxes) assert.ok(box.height >= 48, `objetivo de ${box.height} px`);
     await page.waitForTimeout(600);
     await capture('p43-real-ventana-360');
+    await page.keyboard.press('Escape');
+    await button('Seguir sin cuenta').waitFor({ state: 'detached' });
+    await setTextSize(page, 200);
+    await button('Entrar con mi cuenta').scrollIntoViewIfNeeded();
+    await button('Entrar con mi cuenta').click();
+    for (const name of ['Seguir sin cuenta', 'Llevarlo a mi cuenta', 'Borrar de este teléfono y entrar']) {
+      const box = await button(name).boundingBox();
+      assert.ok(box.height >= 48, `${name} al 200 %: ${box.height} px`);
+    }
+    await page.waitForTimeout(600);
+    await capture('p43-real-ventana-360-200');
+    await page.keyboard.press('Escape');
+    await setTextSize(page, 100);
+  });
+
+  await t.test('un lote rechazado no borra nada: la clienta sigue en el teléfono', async () => {
+    await button('Entrar con mi cuenta').click();
+    await button('Llevarlo a mi cuenta').click();
+    await page.getByText('No pude llevar un cambio a tu cuenta. No se borró nada: sigue en este teléfono.').first().waitFor();
+    assert.equal(pushed.length, 0);
+    await tab('Clientes');
+    await page.getByText('Rosa Sin Cuenta').first().waitFor();
+    assert.equal(await page.getByText('Alma Ficticia').count(), 0);
+    refuse = false;
+  });
+
+  await t.test('«Llevarlo a mi cuenta» entra y lleva la clienta una sola vez, como el teléfono nuevo', async () => {
+    await tryToEnter();
     await button('Llevarlo a mi cuenta').click();
     await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
-    assert.equal(calls.link, 1);
+    // The refused try linked once too: the Worker gives the same device back to the same install.
+    assert.equal(calls.link, 2);
     const rosa = pushed.filter((op) => op.entity === 'client' && op.fields?.name === 'Rosa Sin Cuenta');
     assert.equal(rosa.length, 1, 'la clienta viaja una sola vez');
     assert.equal(rosa[0].deviceId, '00000000-0000-4000-8000-000000000374');

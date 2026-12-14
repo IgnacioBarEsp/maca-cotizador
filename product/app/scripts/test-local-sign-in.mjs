@@ -83,7 +83,7 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
 
   await t.test('la ventana nombra lo que se borra y no vincula nada', async () => {
     await tryToEnter();
-    const window = page.getByRole('dialog', { name: '¿Llevar lo de este teléfono a tu cuenta? Lo hecho sin cuenta: 1 clienta.' });
+    const window = page.getByRole('dialog', { name: '¿Qué hago con lo hecho sin cuenta? En este teléfono: 1 clienta.' });
     await window.waitFor();
     await button('Seguir sin cuenta').waitFor();
     await button('Borrar de este teléfono y entrar').waitFor();
@@ -91,7 +91,7 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
     // Ronda 2: what goes is a visible line (Gemini M-1), the help line names it without «cambio» (M-2).
     // P-43: «Llevarlo a mi cuenta» comes first; with only a client nothing stays out, so the line just names it.
     await button('Llevarlo a mi cuenta').waitFor();
-    await window.getByText('Hecho sin cuenta: 1 clienta.').waitFor();
+    await window.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).waitFor();
     await page.getByText('En este teléfono, sin cuenta: 1 clienta.').first().waitFor();
     // M-3: the window opens below the button, so the choice nearest the thumb keeps her work.
     const enter = await page.getByRole('button', { name: 'Entrar con mi cuenta' }).first().boundingBox();
@@ -111,7 +111,7 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
     await capture('p40-real-ventana-360-200');
     // Known limit (P-40 ronda 2): on the web the house window does not learn the 200 % scale, so it can run past the
     // bottom; the capture keeps the evidence and the window still names what goes.
-    await page.getByText('Hecho sin cuenta: 1 clienta.').first().waitFor();
+    await page.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).first().waitFor();
     await page.keyboard.press('Escape');
     await setTextSize(page, 100);
     await button('Entrar con mi cuenta').click();

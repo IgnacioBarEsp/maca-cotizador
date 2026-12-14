@@ -8,7 +8,7 @@ import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/t
 import { keepImage } from '../catalog/images';
 import { LOCAL_COPY } from '../ui/accountCopy';
 import {
-  CARRY_REVOKED, carryLocalWork, describeCarry, finishSwitch, planLink, readParked, switchAccount, UID_META,
+  CARRY_REVOKED, carryLocalWork, describeCarry, dropCarried, finishSwitch, LOCAL_AUTHOR_ID, planLink, readParked, reauthor, sendCarried, switchAccount, UID_META,
   type CarryTarget, type LinkInput, type SwitchDeps, type SwitchInput,
 } from './accountLink';
 
@@ -30,13 +30,18 @@ async function save(store: RecordStore, operation: Operation) {
 async function localPhone(): Promise<MemoryRecordStore> {
   const store = new MemoryRecordStore();
   await store.setMeta({ installId: 'instalacion-1', [META.folioLocalHigh]: '1' });
-  await save(store, op('op-clienta', 'client', 'clienta-1', { name: 'Rosa Sin Cuenta' }));
-  await save(store, op('op-cotizacion', 'quote', 'cotizacion-1', { clientId: 'clienta-1', status: 'aceptada' }));
-  await save(store, { ...op('op-pedido', 'order', 'pedido-1', { quoteId: 'cotizacion-1', folio: 'L0-0001' }), initialPayment: { id: 'pago-1', fields: { orderId: 'pedido-1', amountCents: 35000 } } });
+  await save(store, op('op-clienta', 'client', 'clienta-1', { name: 'Rosa Sin Cuenta', createdBy: 'local' }));
+  await save(store, op('op-cotizacion', 'quote', 'cotizacion-1', { clientId: 'clienta-1', status: 'aceptada', createdBy: 'local', sharePhotoKey: 'foto-1' }));
+  await save(store, { ...op('op-pedido', 'order', 'pedido-1', {
+    quoteId: 'cotizacion-1', folio: 'L0-0001', createdBy: 'local',
+    stateHistory: JSON.stringify([{ from: 'pendiente_anticipo', to: 'confirmado', by: 'local', at: '2026-12-14T11:00:00Z' }]),
+  }), initialPayment: { id: 'pago-1', fields: { orderId: 'pedido-1', amountCents: 35000, createdBy: 'local' } } });
   await save(store, op('op-clienta-2', 'client', 'clienta-1', { phone: '5550000000' }, 'update'));
   await save(store, op('op-precio', 'setting', 'settings', { factorA: 2.6 }, 'update'));
   await save(store, op('op-muestra', 'quote', 'cotizacion-muestra', { title: 'Ramo de muestra' }, 'update'));
   await keepImage(store, 'foto-1', { type: 'image/jpeg', base64: 'Zm90byBmaWN0aWNpYQ==' });
+  // A photo of a bouquet that stays out: no carried record names it.
+  await keepImage(store, 'foto-ramo-local', { type: 'image/jpeg', base64: 'cmFtbyBmaWN0aWNpbw==' });
   return store;
 }
 
@@ -94,8 +99,11 @@ describe('P-43: qué viaja', () => {
     const store = await localPhone();
     const carryText = await describeCarry(store);
     expect(carryText.canCarry).toBe(true);
+    expect(carryText.carried).toBe('1 pedido, 1 pago, 1 clienta y 1 cotización');
     expect(carryText.left).toBe('1 cotización y 1 cambio de precios');
-    expect(LOCAL_COPY.left(carryText.left)).toBe('No pasa a tu cuenta: 1 cotización y 1 cambio de precios; tu cuenta conserva sus precios.');
+    expect(LOCAL_COPY.carryNote(carryText.carried, carryText.left).split('\n')).toEqual([
+      '¿Qué hago con lo hecho sin cuenta?', 'Pasa a tu cuenta: 1 pedido, 1 pago, 1 clienta y 1 cotización.', 'No pasa y se borra aquí: 1 cotización y 1 cambio de precios.',
+    ]);
     expect(LOCAL_COPY.carry).toBe('Llevarlo a mi cuenta');
   });
 
@@ -192,5 +200,84 @@ describe('P-43: la fusión entra entera, una sola vez', () => {
     }] }));
     await expect(carryLocalWork(store, target)).rejects.toThrow(CARRY_REVOKED);
     expect((await readParked(store))[0]!.deviceId).toBe('otro-dispositivo');
+  });
+});
+
+describe('Revisión #384: autor, envío antes de borrar, copia que no viaja', () => {
+  it('every author is the account: createdBy, «by» in the history and in the payment inside the order', async () => {
+    const store = await localPhone();
+    const entry = (await carryLocalWork(store, target))!;
+    const text = JSON.stringify([entry.ops, entry.records]);
+    expect(text).not.toContain(`"${LOCAL_AUTHOR_ID}"`);
+    expect(text).not.toContain(`\\"by\\":\\"${LOCAL_AUTHOR_ID}\\"`);
+    const order = entry.ops.find((item) => item.entity === 'order')!;
+    expect(order.fields.createdBy).toBe(ANA);
+    expect(JSON.parse(String(order.fields.stateHistory))[0].by).toBe(ANA);
+    expect(order.initialPayment?.fields.createdBy).toBe(ANA);
+    expect(reauthor({ name: 'local', createdBy: 'local' }, ANA)).toEqual({ name: 'local', createdBy: ANA });
+  });
+
+  it('a refused change leaves the phone as it was: the switch never runs', async () => {
+    const store = await localPhone();
+    const entry = (await carryLocalWork(store, target))!;
+    const refused = await sendCarried(entry, 'e1', async ({ ops }) => ops.map((item) => ({
+      opId: item.opId, status: item.entity === 'payment' || item.entity === 'order' ? 'invalid' as const : 'applied' as const, record: null, reason: 'sin_permiso',
+    })));
+    expect(refused.map((result) => result.opId)).toEqual(['op-pedido']);
+    await dropCarried(store);
+    expect(await readParked(store)).toEqual([]);
+    expect((await outbox(store)).map((item) => item.deviceId)).toEqual(Array(6).fill('local'));
+  });
+
+  it('a change the account already had counts as taken, in batches of the push limit', async () => {
+    const store = await localPhone();
+    const entry = (await carryLocalWork(store, target))!;
+    const sizes: number[] = [];
+    const many = { ...entry, ops: Array.from({ length: 45 }, (_, n) => ({ ...entry.ops[0]!, opId: `op-${n}` })), carried: { opIds: Array.from({ length: 45 }, (_, n) => `op-${n}`), photos: [] } };
+    expect(await sendCarried(many, 'e1', async ({ ops }) => { sizes.push(ops.length); return ops.map((item) => ({ opId: item.opId, status: 'duplicate' as const, record: null })); })).toEqual([]);
+    expect(sizes).toEqual([20, 20, 5]);
+  });
+
+  it('a change the Worker never answers counts as not arrived', async () => {
+    const entry = (await carryLocalWork(await localPhone(), target))!;
+    let calls = 0;
+    const refused = await sendCarried(entry, 'e1', async ({ ops }) => {
+      calls += 1;
+      // It answers only the first change each time, and nothing once a single change is left.
+      return ops.length > 1 ? [{ opId: ops[0]!.opId, status: 'applied' as const, record: null }] : [];
+    });
+    expect(refused.map((result) => `${result.opId}:${result.reason}`)).toEqual(['op-clienta-2:sin_respuesta']);
+    expect(calls).toBe(4);
+  });
+
+  it('erasing after a cut drops the copy, and keeps work the account had parked before', async () => {
+    const store = await localPhone();
+    const earlier: Operation = { ...op('op-antes', 'client', 'clienta-antes', { name: 'Clienta apartada' }), deviceId: DEVICE };
+    await store.setAside(JSON.stringify({ parked: [{
+      uid: ANA, email: null, deviceId: DEVICE, deviceCode: 'D7', folioLocalHigh: '20', parkedAt: target.now, ops: [earlier], failed: [], records: [], conflicts: [], photos: [], recovered: null,
+      summary: { orders: [], payments: 0, clients: ['Clienta apartada'], quotes: 0, catalog: 0, photos: 0, recovered: 0 },
+    }] }));
+    await carryLocalWork(store, target);
+    await dropCarried(store);
+    const [kept] = await readParked(store);
+    expect(kept!.ops.map((item) => item.opId)).toEqual(['op-antes']);
+    expect(kept!.photos).toEqual([]);
+  });
+
+  it('a retry carries what she edited after the cut, with the same folio', async () => {
+    const store = await localPhone();
+    await carryLocalWork(store, target);
+    await store.saveLocalMutation({
+      entity: 'client', id: 'clienta-1', revision: 0, lastOpId: 'op-clienta-3', updatedBy: 'local', seq: 0, deleted: false, fields: { name: 'Rosa Editada', createdBy: 'local' },
+    }, op('op-clienta-3', 'client', 'clienta-1', { name: 'Rosa Editada' }, 'update'));
+    const entry = (await carryLocalWork(store, { ...target, folioServerHigh: 40 }))!;
+    expect(entry.ops.map((item) => item.opId)).toEqual([...CARRIED, 'op-clienta-3']);
+    expect(entry.records.find((record) => record.id === 'clienta-1')?.fields.name).toBe('Rosa Editada');
+    expect(entry.ops.find((item) => item.entity === 'order')?.fields.folio).toBe('D7-0013');
+  });
+
+  it('a photo no carried record names stays out', async () => {
+    const entry = (await carryLocalWork(await localPhone(), target))!;
+    expect(entry.photos.map((photo) => photo.key)).toEqual(['foto-1']);
   });
 });
