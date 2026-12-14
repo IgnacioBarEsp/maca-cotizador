@@ -13,7 +13,8 @@ import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, 
 import { syncStateName } from './saveStatus';
 import { parkedWords, SWITCH_COPY } from './switchCopy';
 import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Segmented, Title, useBack, styles as kit } from './kit';
-import { PeopleSection, rightsLine } from './PeopleSection';
+import { ACCESS_HELP, limitsLine, rightsLine } from './accountCopy';
+import { PeopleSection } from './PeopleSection';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
 import { useDeferredNotices } from './useDeferredNotices';
@@ -83,6 +84,10 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const showSignIn = (needsLink || switching) && !prompt && (linked !== null || mode === 'entrar');
   const showSignUp = !linked && !prompt && mode === 'crear';
   const signUpReady = name.trim() !== '' && email.trim() !== '' && password.length >= 6 && password === repeat;
+  // Orquestador M2 (#292): «Iniciar sesión» and «Crear cuenta» are one task each (rule 1). While a form is open the
+  // screen shows only it: no «Este teléfono», no «Personas», no «Borrar mi cuenta», and what it answers sits under its
+  // button, so nothing above the switch appears or goes and the title stays where it is.
+  const formOpen = showSignIn || showSignUp;
   const lost = recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
   const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
@@ -135,7 +140,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
     if (ok) {
       setPassword('');
       setRepeat('');
-      setMode('entrar');
+      // The «Listo…» note stays under the button that sent the request (Orquestador M2); «Iniciar sesión» is one tap.
     }
   };
   const deleteAccount = async () => {
@@ -170,23 +175,28 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
 
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <BackBar label="Ajustes" onPress={onDone} />
+      {/* Orquestador m3 (#292): the way back has the screen's own cream under it, so nothing shows through at 200 %. */}
+      <View style={styles.header}>
+        <BackBar label="Ajustes" onPress={onDone} />
+      </View>
       <Screen>
         <Title>Cuenta</Title>
-        {showMessage && <Notice tone="error">{api.message}</Notice>}
-        {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
+        {!formOpen && showMessage && <Notice tone="error">{api.message}</Notice>}
+        {!formOpen && api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
         <View style={styles.account}>
           {linked ? (
             <>
               <Heading>{api.account?.name ?? 'Tu cuenta'}</Heading>
               {api.account && <Body>{rightsLine(api.account)}</Body>}
+              {api.account && limitsLine(api.account) !== '' && <Body>{limitsLine(api.account)}</Body>}
               <Body muted>Lo que guardes aquí también lo ve el resto del equipo.</Body>
             </>
           ) : (
             <>
               <Heading>Sin cuenta</Heading>
-              <Notice tone="warn">Todavía no entras con tu cuenta: lo que guardes se queda solo en este teléfono, y se reemplaza con lo de la cuenta cuando entres.</Notice>
               {!prompt && <Segmented options={ACCESS_MODES} names={ACCESS_NAMES} value={mode} onChange={(next) => { setMode(next); api.setMessage(''); }} />}
+              {/* Rule 8: one help line, the one for the open task. */}
+              {!prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}
             </>
           )}
           {showSignIn && (
@@ -194,6 +204,8 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              {showMessage && <Notice tone="error">{api.message}</Notice>}
+              {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
               {switching && !needsLink && (
                 <ActionRows>
                   <ActionRow label="Cancelar" disabled={api.busy} onPress={() => { setSwitching(false); setPassword(''); api.setMessage(''); }} />
@@ -209,7 +221,8 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
               <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
                 error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
               <Button variant="outline" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />
-              <Body muted>Una administradora aprueba tu cuenta y elige qué puedes cambiar. Hasta entonces no entras a la cuenta del taller.</Body>
+              {showMessage && <Notice tone="error">{api.message}</Notice>}
+              {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
             </>
           )}
           {linked && !needsLink && !switching && !prompt && (
@@ -267,8 +280,9 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           )}
         </View>
 
-        {linked && api.account?.role === 'admin' && !prompt && <PeopleSection api={api} active={active} />}
+        {linked && api.account?.role === 'admin' && !prompt && !formOpen && <PeopleSection api={api} active={active} />}
 
+        {!formOpen && (
         <View style={styles.section}>
           <Heading>Este teléfono</Heading>
           {linked && !needsLink && !prompt && (
@@ -281,6 +295,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             {api.report ? ` Estado: ${syncStateName(api.report)}.` : ''}
           </Body>
         </View>
+        )}
 
         {/* P-13: work of other accounts kept on this phone. Only that account can send it or erase it: both ask for its
             password, and erasing asks again in the house window with «Conservar» first (#262, Codex). */}
@@ -400,7 +415,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
         )}
 
         {/* P-21: at the bottom and in red, behind her password and a question that says what goes. */}
-        {linked && !prompt && (
+        {linked && !prompt && !formOpen && (
           <View style={styles.section}>
             <Heading>Borrar mi cuenta</Heading>
             <Body muted>Tu correo y contraseña dejan de servir en MACA y este teléfono borra lo tuyo. Lo que guardaste en la cuenta del taller se queda.</Body>
@@ -440,4 +455,5 @@ const styles = StyleSheet.create({
   section: { gap: space.md },
   entry: { gap: space.sm },
   decision: { gap: space.md },
+  header: { backgroundColor: color.cream, zIndex: 1 },
 });

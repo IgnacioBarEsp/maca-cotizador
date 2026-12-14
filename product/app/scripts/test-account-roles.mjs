@@ -92,6 +92,8 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await account('?cuenta=colaboradora');
         await text('Berta Ficticia').waitFor();
         await text(/^Colaboradora: cotiza, registra clientas y cambia pedidos y pagos/).waitFor();
+        // Orquestador M1 (#292): it also says what she cannot change.
+        await text('Catálogo, precios y reglas los cambia una administradora.').waitFor();
         assert.equal(await page.getByText('Personas', { exact: true }).count(), 0, 'sin Personas');
         assert.ok(await button('Cerrar sesión').isVisible(), '«Cerrar sesión» a la vista');
         assert.ok(await button('Cambiar de cuenta').isVisible(), '«Cambiar de cuenta» a la vista');
@@ -109,11 +111,26 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         assert.ok(await button('Crear cuenta y pedir acceso').isDisabled(), 'sin repetir la contraseña no se envía');
         await page.getByLabel('Repite la contraseña', { exact: true }).filter({ visible: true }).fill('clave-ficticia');
         await fits('crear cuenta');
+        // Orquestador M2 (#292): one task on the screen, and at 360 × 800 its button shows without scrolling.
+        assert.equal(await page.getByText('Este teléfono', { exact: true }).count(), 0, 'sin «Este teléfono» al crear cuenta');
+        if (percent === 100) {
+          await page.evaluate(() => document.querySelectorAll('*').forEach((node) => { if (node.scrollTop) node.scrollTop = 0; }));
+          const box = await button('Crear cuenta y pedir acceso').boundingBox();
+          assert.ok(box && box.y + box.height <= height, `«Crear cuenta y pedir acceso» se ve sin desplazar (${box?.y}+${box?.height} de ${height})`);
+        }
         await shot('p21-crear');
         await button('Crear cuenta y pedir acceso').click();
         await text(/^Listo: tu solicitud llegó a las administradoras/).waitFor();
+        // The note sits under the button that sent the request, not above the title.
+        const sent = await button('Crear cuenta y pedir acceso').boundingBox();
+        const note = await text(/^Listo: tu solicitud llegó a las administradoras/).boundingBox();
+        assert.ok(sent && note && note.y > sent.y, '«Listo…» va debajo de «Crear cuenta y pedir acceso»');
+        const title = await page.getByRole('heading', { name: 'Cuenta', exact: true }).boundingBox();
         await page.getByRole('tab', { name: 'Iniciar sesión', exact: true }).click();
         await page.getByRole('textbox', { name: 'Correo de tu cuenta', exact: true }).waitFor();
+        assert.equal(await page.getByText('Este teléfono', { exact: true }).count(), 0, 'sin «Este teléfono» al iniciar sesión');
+        const titleAfter = await page.getByRole('heading', { name: 'Cuenta', exact: true }).boundingBox();
+        assert.equal(Math.round(titleAfter?.y ?? -1), Math.round(title?.y ?? -2), 'el título no salta al cambiar a «Iniciar sesión»');
         await shot('p21-entrar');
       });
 

@@ -19,6 +19,8 @@
   - m3 «aprobar» y «cambiar» ya no devuelven el acceso a quien salió del allowlist; una fila huérfana vuelve a ser solicitud. m4 orden Worker → teléfono → Firebase y mensaje honesto. m5 borrar no deja lo perdido al restaurar ni lo apartado. m7 `alta-cuenta` sobre una solicitud da administradora. m8 el respaldo mensual pagina por filas leídas. Nit orden de `listAccounts`.
   - Quedan: m6 (la app no oculta lo que la colaboradora no puede cambiar; el servidor lo rechaza y la app lo dice), nit del aviso de cierre de sesión que cuenta solo cambios, nit de fotos sin permiso `catalogo`.
 
+- [x] 3.2 Ronda 2 de Orquestador (#292), en `sdd/cuentas-roles`: M1 la colaboradora ve lo que cambia una administradora; M2 «Iniciar sesión» y «Crear cuenta» como una tarea (sin «Este teléfono», una línea de ayuda, aviso bajo su botón); m3 contorno desactivado legible, cabecera con crema, interruptores ≥ 48 px; m4 «Correo sin confirmar» como aviso, rechazar libera el tope (prueba), notas de respaldos y 0005 en `design.md`; fotos sin `catalogo` se quedan (decisión 12); pregunta 5 en la decisión 11.
+
 ## 4. Pendiente en la PC (Orquestador)
 
 - [ ] 4.1 Issue y `sdd:ready:propose -- --issue N` (en la nube `gh` no tiene GraphQL); `readiness.json`.

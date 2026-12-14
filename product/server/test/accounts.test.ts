@@ -100,6 +100,21 @@ describe('cuentas con roles (P-21)', () => {
       expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-espera-0'").first()).toBeNull();
     });
 
+    it('con el tope lleno, rechazar una solicitud libera su lugar (Orquestador m4, #292)', async () => {
+      const admin = await newClient();
+      await env.DB.batch(Array.from({ length: PENDING_LIMIT }, (_, index) =>
+        env.DB.prepare("INSERT INTO accounts (uid, name, status, requested_at) VALUES (?, 'Ficticia', 'pendiente', ?)")
+          .bind(`uid-relleno-${index}`, new Date().toISOString())));
+      const late = newUid();
+      expect((await askToJoin(late)).status).toBe(429);
+      expect((await act(admin, 'uid-relleno-0', { action: 'rechazar' })).status).toBe(200);
+      expect(await (await askToJoin(late)).json()).toEqual({ status: 'pendiente' });
+      // One place per person: asking again does not take a second one.
+      expect(await (await askToJoin(late)).json()).toEqual({ status: 'pendiente' });
+      const { count } = (await env.DB.prepare("SELECT COUNT(*) AS count FROM accounts WHERE status = 'pendiente'").first<{ count: number }>())!;
+      expect(count).toBe(PENDING_LIMIT);
+    });
+
     it('una cuenta ya autorizada que vuelve a pedir entrada no cambia nada', async () => {
       const admin = await newClient();
       expect(await (await post('/api/v1/accounts/request', { idToken: await signToken({ sub: admin.link.uid }), name: 'Otra' })).json())
