@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Ayuda · rondas 1 y 2 (#175)</title>
+<style>
+:root{--cream:#F5F1EA;--ink:#2E4A63;--blue:#4A6D8C;--text:#4A4A4A;--muted:#5E6873;--line:#D9DAD7;--gold:#C9A227;--goldText:#755B00}
+body{margin:0;background:#e6e2da;font-family:system-ui,sans-serif;display:flex;gap:24px;padding:24px;flex-wrap:wrap}
+.lbl{font:12px system-ui;color:#555;margin:0 0 6px}
+.frame{width:360px;height:800px;background:var(--cream);overflow:hidden;position:relative;color:var(--text);font-size:15px;line-height:22px;display:flex;flex-direction:column}
+.bar{height:48px;display:flex;align-items:center;padding:0 20px;color:var(--blue);font-weight:600;flex:none}
+.scr{flex:1;overflow:auto;padding:0 20px 24px}
+h1{font:400 28px/33px Georgia,serif;color:var(--ink);margin:8px 0 6px}
+h2{font:400 18px/24px Georgia,serif;color:var(--ink);margin:0}
+.bow{display:flex;align-items:center;gap:10px;margin:0 0 18px}.bow i{flex:1;height:1px;background:var(--line)}
+.bow b{color:var(--gold);font-size:16px;font-weight:400}
+.row{border-top:1px solid var(--line);}.row:last-of-type{border-bottom:1px solid var(--line)}
+.q{min-height:48px;padding:12px 0;display:flex;align-items:center;gap:10px;cursor:pointer;width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit}
+.q h2{flex:1}.chev{color:var(--muted);font-size:14px;transition:transform .15s}.open .chev{transform:rotate(90deg)}
+.a{display:none;padding:0 0 14px}.open .a{display:block}.a p{margin:0 0 8px}
+.link{color:var(--blue);font-weight:700;font-size:15.5px;background:none;border:0;padding:0;min-height:48px;cursor:pointer}
+.small{font-size:13px;line-height:19px;color:var(--muted)}
+.btn{display:block;width:100%;min-height:48px;border:1.5px solid var(--ink);border-radius:24px;background:none;color:var(--ink);font:700 15.5px system-ui;cursor:pointer}
+.sec{margin-top:22px}
+.fold{margin-top:22px;border-top:1px solid var(--line)}
+.fold .a{padding-bottom:6px}
+.fb{margin-top:8px;font-size:13px;color:var(--muted)}
+.num{font:400 18px Georgia,serif;color:var(--muted);width:20px}
+.sub{font-size:13px;line-height:19px;color:var(--muted)}
+.view{display:none;flex-direction:column;flex:1}.view.on{display:flex}
+#fA2 { font-size: .9375rem; line-height: 1.47; }
+#fA2 .view { min-height: 0; }
+#fA2 .bar {
+  align-self: flex-start;
+  min-height: 48px;
+  height: auto;
+  border: 0;
+  background: none;
+  font: 600 .9375rem/1.47 system-ui;
+  cursor: pointer;
+}
+#fA2 h1 { font-size: 1.75rem; line-height: 1.18; }
+#fA2 h2 { font-size: 1.125rem; line-height: 1.33; }
+#fA2 .bow b { font-size: 1rem; }
+#fA2 .q { font: inherit; color: var(--ink); justify-content: space-between; }
+#fA2 .chev { font: 400 .875rem/1 system-ui; transition: none; }
+#fA2 [aria-expanded="true"] .chev { transform: rotate(90deg); }
+#fA2 .a { display: block; }
+#fA2 [hidden] { display: none; }
+#fA2 .small { font: inherit; color: var(--text); }
+#fA2 .num { font: 400 1.125rem/1.33 Georgia, serif; color: var(--ink); width: auto; }
+#fA2 .btn, #fA2 .link {
+  font: 700 .96875rem/1.42 system-ui;
+  padding-block: .25em;
+  text-align: left;
+}
+#fA2 .btn { text-align: center; padding-inline: .75em; }
+#fA2 .link { display: inline-flex; align-items: center; }
+#fA2 .fallback { margin-top: 8px; }
+#fA2 .fallback p { margin: 0 0 6px; }
+#fA2 .copy { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+#fA2 .availability { margin: 8px 0 0; }
+#fA2 .sec { margin-top: 16px; }
+#fA2 .fold { margin-top: 14px; }
+#fA2 #a2-diagnostic { scroll-margin-block-start: 8px; }
+#fA2 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+</style></head><body>
+<script>
+const Q=[
+["¿Dónde veo mis cotizaciones pendientes?","En Cotizar, bajo las tres formas, aparece «Pendientes» con las últimas 3: borradores, enviadas y vencidas. Toca una para seguirla. Para ver el resto, toca «Ver todas».",null,"Pendientes"],
+["¿Cómo comparto una cotización?","Abre la cotización y toca «Enviar». Se abre la hoja de compartir del teléfono con la tarjeta; tú eliges a quién y cuándo. Si la imagen no se prepara, el botón dice «Enviar texto». Para repetirlo, «Enviar otra vez».",null,"Compartir"],
+["¿Puedo trabajar sin internet?","Lo que anotas se guarda en este teléfono. Para enviar a la clienta sí necesitas conexión. Abajo, en «Diagnóstico del teléfono», puedes ver si todo guarda bien.",null,"Sin internet"],
+["¿Cómo cambio la vigencia y el anticipo?","En Ajustes, abre «Reglas de tus cotizaciones». Vigencia de 1 a 60 días; anticipo de 0 a 100 %. Toca «Guardar reglas». Aplica a las cotizaciones nuevas. Requiere haber entrado en «Cuenta».","Ir a Reglas de tus cotizaciones","Vigencia y anticipo"]];
+const bar=(t='‹ Ajustes')=>`<div class="bar">${t}</div>`;
+const head=`<h1>Ayuda</h1><div class="bow"><i></i><b>✿</b><i></i></div>`;
+const diag=`<div class="fold row" style="border-bottom:1px solid var(--line)"><button class="q" onclick="tg(this)"><h2>Diagnóstico del teléfono</h2><span class="chev">›</span></button><div class="a"><p class="small">Código de este teléfono: ABCD-1234<br>Guardado en este teléfono · Funciona sin internet: sí<br>Versión 0.5.0 · Android</p><button class="link">Revisar que todo guarde bien</button></div></div>`;
+const contact=(extra='')=>`<button class="btn" onclick="this.nextElementSibling.style.display='block'">Contactar a Ignacio</button><div class="fb" style="display:none">No pude abrir WhatsApp. Copia el número y escríbele desde tu teléfono. <b style="color:var(--blue)">Copiar número</b></div>`;
+function tg(b){const r=b.parentElement,was=r.classList.contains('open');if(r.dataset.one)document.querySelectorAll('#'+r.closest('.frame').id+' [data-one]').forEach(x=>x.classList.remove('open'));r.classList.toggle('open',!was)}
+const frames={};
+// A: preguntas completas en el lugar, contacto al final, diagnóstico plegado
+frames.A=bar()+`<div class="scr">${head}${Q.map((q,i)=>`<div class="row ${i==1?'open':''}" data-one="1"><button class="q" onclick="tg(this)"><h2>${q[0]}</h2><span class="chev">›</span></button><div class="a"><p>${q[1]}</p>${q[2]?`<button class="link">${q[2]}</button>`:''}</div></div>`).join('')}
+<div class="sec">${contact()}</div>${diag}</div>`;
+// B: Contacto primero como respuesta a "¿no encuentras tu duda?" y preguntas cortas numeradas, una abierta; sin chevrón, número en serif
+frames.B=bar()+`<div class="scr">${head}<p style="margin:0 0 4px">¿Algo no sale? Escríbele a Ignacio.</p>${contact()}
+<div class="sec"></div>${Q.map((q,i)=>`<div class="row ${i==3?'open':''}" data-one="1"><button class="q" onclick="tg(this)"><span class="num">${i+1}</span><h2>${q[3]}</h2><span class="chev">›</span></button><div class="a" style="padding-left:30px"><p class="small" style="color:var(--muted);margin-bottom:6px">${q[0]}</p><p>${q[1]}</p>${q[2]?`<button class="link">${q[2]}</button>`:''}</div></div>`).join('')}${diag}</div>`;
+// C: temas que abren su propia pantalla
+frames.C=`<div class="view on" id="cl">${bar()}<div class="scr">${head}${Q.map((q,i)=>`<div class="row"><button class="q" onclick="cOpen(${i})"><div style="flex:1"><h2>${q[3]}</h2><div class="sub">${q[0]}</div></div><span class="chev">›</span></button></div>`).join('')}
+<div class="sec">${contact()}</div>${diag}</div></div><div class="view" id="cd"></div>`;
+function cOpen(i){const d=document.getElementById('cd');d.innerHTML=`<div class="bar" onclick="cBack()" style="cursor:pointer">‹ Ayuda</div><div class="scr"><h1 style="font-size:22px;line-height:28px">${Q[i][0]}</h1><p>${Q[i][1]}</p>${Q[i][2]?`<button class="link">${Q[i][2]}</button>`:''}</div>`;document.getElementById('cl').classList.remove('on');d.classList.add('on')}
+function cBack(){document.getElementById('cd').classList.remove('on');document.getElementById('cl').classList.add('on')}
+const names={A:'A · Preguntas completas que se abren en el lugar (aprobada 2 dic)',B:'B · Contacto arriba, temas numerados',C:'C · Lista de temas, cada uno en su pantalla'};
+for(const k of ['A','B','C'])document.body.insertAdjacentHTML('beforeend',`<div><p class="lbl">${names[k]}</p><div class="frame" id="f${k}">${frames[k]}</div></div>`);
+const supportNumber = '+52 000 000 0000';
+
+function a2Disclosure(id, title, content) {
+  return `<section class="row">
+    <h2><button id="${id}" class="q" type="button" aria-expanded="false" aria-controls="${id}-body">
+      <span>${title}</span><span class="chev" aria-hidden="true">›</span>
+    </button></h2>
+    <div id="${id}-body" class="a" hidden>${content}</div>
+  </section>`;
+}
+
+frames.A2 = `
+  <div id="a2-help" class="view on">
+    <button class="bar" type="button" data-a2-view="settings" aria-label="Volver a Ajustes">‹ Ajustes</button>
+    <main class="scr" aria-labelledby="a2-title">
+      <h1 id="a2-title" tabindex="-1">Ayuda</h1>
+      <div class="bow" aria-hidden="true"><i></i><b>✿</b><i></i></div>
+      ${Q.map(([question, answer, rulesLink], index) => {
+        const response = index === 2
+          ? `<p>Para enviar a la clienta necesitas conexión. El guardado sin internet está por confirmar.</p>
+             <a class="link" href="#a2-diagnostic">Ir al diagnóstico del teléfono</a>`
+          : `<p>${answer}</p>${rulesLink ? `<button class="link" type="button" data-a2-view="rules">${rulesLink}</button>` : ''}`;
+        return a2Disclosure(`a2-question-${index}`, question, response);
+      }).join('')}
+      <section class="sec" aria-label="Contacto">
+        <button class="btn" id="a2-contact" type="button" aria-controls="a2-fallback" aria-describedby="a2-availability">Contactar a Ignacio</button>
+        <p class="small availability" id="a2-availability">WhatsApp requiere conexión a internet.</p>
+        <div class="fallback" id="a2-fallback" hidden>
+          <p class="small">Si WhatsApp no abre, copia el número ficticio de este prototipo.</p>
+          <div class="copy">
+            <span class="num" id="a2-number">${supportNumber}</span>
+            <button class="link" id="a2-copy" type="button">Copiar</button>
+          </div>
+        </div>
+        <div class="small" id="a2-status" role="status"></div>
+      </section>
+      <div class="fold">
+        ${a2Disclosure('a2-diagnostic', 'Diagnóstico del teléfono',
+          '<p class="small">Datos de ejemplo<br>Código del teléfono: ABCD-1234<br>Versión 0.5.0 · Android</p>')}
+      </div>
+    </main>
+  </div>
+  <div id="a2-settings" class="view" hidden>
+    <div class="scr">
+      <h1 tabindex="-1">Ajustes</h1>
+      <div class="bow" aria-hidden="true"><i></i><b>✿</b><i></i></div>
+      <button class="link" type="button" data-a2-view="help">Ayuda</button>
+    </div>
+  </div>
+  <div id="a2-rules" class="view" hidden>
+    <button class="bar" type="button" data-a2-view="help" aria-label="Volver a Ayuda">‹ Ayuda</button>
+    <div class="scr">
+      <h1 tabindex="-1">Reglas de tus cotizaciones</h1>
+      <div class="bow" aria-hidden="true"><i></i><b>✿</b><i></i></div>
+      <p>Vigencia de 1 a 60 días. Anticipo de 0 a 100 %.</p>
+    </div>
+  </div>`;
+document.body.insertAdjacentHTML('beforeend',
+  `<div><p class="lbl">A2 · Preguntas abiertas en el lugar</p><div class="frame" id="fA2">${frames.A2}</div></div>`);
+
+const a2 = document.getElementById('fA2');
+function setA2Disclosure(button, expanded) {
+  button.setAttribute('aria-expanded', String(expanded));
+  document.getElementById(button.getAttribute('aria-controls')).hidden = !expanded;
+}
+a2.querySelectorAll('[aria-expanded]').forEach(button => {
+  button.addEventListener('click', () => setA2Disclosure(button, button.getAttribute('aria-expanded') === 'false'));
+});
+
+a2.querySelector('[href="#a2-diagnostic"]').addEventListener('click', event => {
+  event.preventDefault();
+  const diagnostic = document.getElementById('a2-diagnostic');
+  setA2Disclosure(diagnostic, true);
+  diagnostic.focus({preventScroll: true});
+  diagnostic.scrollIntoView({block: 'start'});
+});
+
+let a2ReturnControl;
+a2.querySelectorAll('[data-a2-view]').forEach(button => {
+  button.addEventListener('click', () => {
+    const current = button.closest('.view');
+    const destination = document.getElementById(`a2-${button.dataset.a2View}`);
+    current.hidden = true;
+    current.classList.remove('on');
+    destination.hidden = false;
+    destination.classList.add('on');
+    if (button.dataset.a2View === 'help') {
+      (a2ReturnControl ?? destination.querySelector('h1')).focus();
+      return;
+    }
+    a2ReturnControl = button;
+    destination.querySelector('h1').focus();
+  });
+});
+
+const a2Contact = document.getElementById('a2-contact');
+const a2Fallback = document.getElementById('a2-fallback');
+const a2Status = document.getElementById('a2-status');
+let a2ContactTimer;
+function revealA2Number() {
+  window.clearTimeout(a2ContactTimer);
+  window.removeEventListener('focus', revealA2Number);
+  if (!a2Fallback.hidden) return;
+  a2Fallback.hidden = false;
+  a2Status.textContent = `Número ficticio disponible para copiar: ${supportNumber}.`;
+}
+a2Contact.addEventListener('click', () => {
+  if (!navigator.onLine) {
+    revealA2Number();
+    return;
+  }
+  let whatsapp;
+  try {
+    whatsapp = window.open('about:blank', '_blank');
+    if (!whatsapp) {
+      revealA2Number();
+      return;
+    }
+    whatsapp.opener = null;
+    whatsapp.location.replace(`https://wa.me/${supportNumber.replace(/\D/g, '')}`);
+  } catch {
+    whatsapp?.close();
+    revealA2Number();
+    return;
+  }
+  // Una pestaña externa no puede confirmar si WhatsApp abrió el chat.
+  window.clearTimeout(a2ContactTimer);
+  window.addEventListener('focus', revealA2Number, {once: true});
+  a2ContactTimer = window.setTimeout(() => {
+    if (document.hasFocus() || whatsapp.closed) revealA2Number();
+  }, 1200);
+});
+document.getElementById('a2-copy').addEventListener('click', async () => {
+  a2Status.textContent = '';
+  try {
+    await navigator.clipboard.writeText(supportNumber);
+    a2Status.textContent = 'Número copiado.';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById('a2-number'));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    a2Status.textContent = 'Número seleccionado. Usa la opción de copiar de tu dispositivo.';
+  }
+});
+</script></body></html>
