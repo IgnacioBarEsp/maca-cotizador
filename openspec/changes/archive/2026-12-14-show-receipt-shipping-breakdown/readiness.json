@@ -98,7 +98,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/show-receipt-shipping-breakdown/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-14-show-receipt-shipping-breakdown/proposal.md",
       "justification": "receipt.ts, OrderReceiptScreen.tsx y sus pruebas. Sin cambios en datos guardados, esquema, sincronización ni Worker.",
       "profileCondition": null
     },
@@ -106,7 +106,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/show-receipt-shipping-breakdown/design.md",
+      "ref": "openspec/changes/archive/2026-12-14-show-receipt-shipping-breakdown/design.md",
       "justification": "Diseño, propuesta, TLDR, delta y galería describen la fila de dos columnas que dibuja el código; E-071 anota la corrida sobre ea07e93.",
       "profileCondition": null
     },

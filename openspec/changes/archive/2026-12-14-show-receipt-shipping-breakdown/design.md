@@ -29,7 +29,7 @@ El texto compartido dice «Ramo · $800.00», «Envío · $150.00» y «Total ·
 
 ## Evidencia local
 
-Ver [E-071](../../../docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md).
+Ver [E-071](../../../../docs/residencia/evidence/E-071-receipt-shipping-breakdown-p15.md).
 
 ## Pendiente
 
