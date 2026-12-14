@@ -35,7 +35,7 @@ Los secretos aparecen solo por nombre. No ejecuta el traspaso: lo describe.
 7. **Gates que siguen en pie:**
    - D-019 y D-039: sin datos personales reales hasta que MACA confirme los plazos de retención.
    - D-039 y D-036: el catálogo y las recetas reales solo en las cuentas de MACA y después del ensayo de restauración.
-   - D-041: el registro y el borrado de cuentas deshabilitados en el Firebase de producción.
+   - D-041, actualizado por el change de cuentas con rol (#292, `2026-12-14-add-account-roles`): el registro y el borrado de cuentas quedan **activos** en el Firebase de producción, porque la colaboradora crea su cuenta desde la app y puede borrarla. La puerta es el allowlist: una cuenta nueva solo pide acceso, y entra cuando una administradora la aprueba en Cuenta › Personas (§11).
 
 ---
 
@@ -43,7 +43,7 @@ Los secretos aparecen solo por nombre. No ejecuta el traspaso: lo describe.
 
 1. **[MACA]** Crear un correo dedicado con verificación en dos pasos y un gestor de contraseñas.
 2. **[MACA]** Crear la cuenta de Cloudflare a nombre de MACA, con ese correo y verificación en dos pasos. Plan gratuito, sin tarjeta (D-037).
-3. **[MACA]** Crear el proyecto de Firebase de producción a su nombre. **[Ignacio + MACA]** Activar el acceso con correo y contraseña. Deshabilitar el registro y el borrado de cuentas por las usuarias (D-041). Crear las dos cuentas de Mayra y Stephanie y anotar su `uid`.
+3. **[MACA]** Crear el proyecto de Firebase de producción a su nombre. **[Ignacio + MACA]** Activar el acceso con correo y contraseña. Dejar **activos** el registro y el borrado de cuentas por las usuarias: los usa la app desde #292 (ver §11; antes D-041 los deshabilitaba). Crear las dos cuentas de Mayra y Stephanie y anotar su `uid`.
 4. **[Ignacio]** Invitar a Ignacio como miembro temporal de la cuenta de Cloudflare y del proyecto de Firebase, solo durante la entrega (runbook 06, tabla de accesos).
 5. **[Ignacio + MACA] Llaves de respaldo.** En `product/server` (requiere `npm ci` en esa carpeta, que instala lo que lista el proyecto):
 
@@ -185,7 +185,7 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
 ## 3. Despliegue a producción, paso a paso
 
 1. **[agente]** Confirmar que el último despliegue de QA dice **PASS** en Actions → Desplegar QA. **(nube/65)** Las pruebas de producto corren dentro del propio flujo de producción, sobre el commit que se publica.
-2. **[Ignacio]** Revisar las migraciones pendientes (`product/server/migrations`: hoy 0001 a 0004; las cuatro pasan `revisar-migraciones` sin marcas, comprobado el 14 de diciembre). Política expand/contract. **(nube/65)** `produccion.mjs revisar-migraciones` ignora comentarios y textos y bloquea `DROP TABLE/VIEW/INDEX/TRIGGER/COLUMN`, `ALTER TABLE ... DROP/RENAME`, `DELETE FROM`, `UPDATE ... SET` (también `UPDATE main . tabla`, con alias o con el nombre entre comillas), `INSERT ... ON CONFLICT ... DO UPDATE`, `REPLACE` y `TRUNCATE` sin la primera línea `-- destructiva-aprobada: <motivo>`. Si no entiende la salida de Wrangler o falta el archivo de una pendiente, se detiene.
+2. **[Ignacio]** Revisar las migraciones pendientes (`product/server/migrations`: hoy 0001 a 0005; las cinco pasan la revisión expand/contract sin marcas. 0005 (`accounts`, #292) solo crea la tabla y copia el allowlist como administradoras; comprobado el 14 de diciembre). Política expand/contract. **(nube/65)** `produccion.mjs revisar-migraciones` ignora comentarios y textos y bloquea `DROP TABLE/VIEW/INDEX/TRIGGER/COLUMN`, `ALTER TABLE ... DROP/RENAME`, `DELETE FROM`, `UPDATE ... SET` (también `UPDATE main . tabla`, con alias o con el nombre entre comillas), `INSERT ... ON CONFLICT ... DO UPDATE`, `REPLACE` y `TRUNCATE` sin la primera línea `-- destructiva-aprobada: <motivo>`. Si no entiende la salida de Wrangler o falta el archivo de una pendiente, se detiene.
 3. **[Ignacio] Desplegar con Actions → «Desplegar producción»** **(nube/65)**. Solo se inicia a mano y solo desde `main`:
 
    ```sh
@@ -369,9 +369,9 @@ Con la app, sin comandos, solo se revoca **un dispositivo**: `POST /api/v1/devic
 - [ ] Ensayo de restauración en base aparte: conteos iguales.
 - [ ] `/health` = `ok` y `/` con `id="root"` y el paquete nuevo en el origen de producción (`PASS producción`).
 - [ ] Versión activa anotada para rollback.
-- [ ] Dos cuentas dadas de alta con `alta-cuenta` (`PASS alta`).
+- [ ] Una cuenta administradora dada de alta con `alta-cuenta` (`PASS alta`); las demás pidieron acceso desde la app y una administradora las aprobó (§11).
 - [ ] `PRODUCCION_ACTIVA = true` después del primer `ok`; el vigilante corrió en verde; quien recibe los avisos vigila el repositorio y vio abrirse y cerrarse el issue de `probar_aviso`.
-- [ ] Registro y borrado de cuentas deshabilitados en Firebase; cuenta fuera del allowlist rechazada.
+- [ ] Registro y borrado de cuentas activos en Firebase (§11); una cuenta sin aprobar recibe «pendiente» y no sincroniza.
 - [ ] APK de producción publicado con `apk-produccion.yml` (primera Release `produccion-v0.6.0`, en borrador con el repositorio público); apunta al origen de producción, su certificado no es el de QA y su SHA-256 coincide.
 - [ ] Vigilante con `PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV` (solo lectura de KV), no con el token de despliegue.
 - [ ] «MACA pruebas» inicia sesión con la cuenta de QA (llave de Firebase sin restricción por paquete).
@@ -386,12 +386,28 @@ Orden mínimo para que Mayra y Stephanie usen producción el miércoles. Cada pa
 
 0. **Decisión [Ignacio], antes de todo:** ¿existen ya la cuenta de Cloudflare y el proyecto de Firebase **a nombre de MACA** (D-023)? Sin ellos no hay producción: el catálogo real solo entra en las cuentas de MACA (D-039). Si no estarán el martes 15, el piloto no puede usar el catálogo real. Lo que se haga entonces (moverlo de fecha, o un piloto en QA con el catálogo de prueba) lo decide Ignacio; esta guía no lo prepara.
 1. **[Orquestador, PC] Fusionar la rama** `nube/produccion-piloto`: revisión final (tarea 3.3 del change), Edge si aplica, PR y CI en verde. Fusionar a `main` despliega QA solo (`deploy-qa.yml`, con rollback automático). Después, etiqueta `v0.6.0` en ese commit de `main` (2.4). Esa etiqueta también dispara `release-apk.yml`: sale la Release de vista previa `v0.6.0` («MACA pruebas»), en borrador. Es normal y no estorba a producción.
-2. **[MACA + Ignacio] Cuentas y llaves** (sección 1): correo, Cloudflare, Firebase de producción con registro y borrado deshabilitados, las dos cuentas con su `uid` y las llaves de respaldo con `verificar-llave`.
+2. **[MACA + Ignacio] Cuentas y llaves** (sección 1): correo, Cloudflare, Firebase de producción con registro y borrado activos (§11), las dos cuentas con su `uid` y las llaves de respaldo con `verificar-llave`.
 3. **[Ignacio] Recursos y GitHub** (2.1 y 2.3): D1, KV, subdominio `workers.dev`, token de despliegue y token de solo lectura de KV; entorno `produccion` con regla «solo `main`» **antes** de los secretos; el entorno `qa` debe permitir `main`. Almacén de firma de producción nuevo y sus cuatro secretos `PROD_ANDROID_*` (2.4).
 4. **[Ignacio] Primer despliegue** con `primer_despliegue=true` (3.3). Anotar la versión activa (3.4). Con la base recién creada pasa la comprobación de respaldo; en despliegues siguientes con migraciones nuevas hará falta un respaldo `ok` de menos de 26 h (3.3).
 5. **[Ignacio] Respaldo sin esperar al cron** (4.3) y comprobarlo (4.1 y 4.2: `ok` y `keyThumbprint` igual a la huella de MACA). Si no, esperar al cron de las 03:00 de la Ciudad de México.
 6. **[Ignacio + MACA] Ensayo de restauración** en base aparte (sección 5). Es el requisito para cargar el catálogo real (D-036, D-039).
-7. **[Ignacio] Alta de las dos cuentas** (3.5) con `alta-cuenta`. La prueba de la cuenta fuera del allowlist (3.7, D-041) puede hacerse ya en la web de producción (el origen `workers.dev` del Worker) con una cuenta que no se dio de alta: tiene que recibir `not_allowed` (inferido: la web usa el mismo inicio de sesión que la app). Si se prefiere, se hace en el paso 8 con el APK.
+7. **[Ignacio] Alta de la primera administradora** (3.5) con `alta-cuenta`; la segunda persona crea su cuenta en la app y la administradora la aprueba (§11). La prueba de la cuenta fuera del allowlist (3.7, D-041) puede hacerse ya en la web de producción (el origen `workers.dev` del Worker) con una cuenta que no se dio de alta: tiene que recibir `not_allowed` (inferido: la web usa el mismo inicio de sesión que la app). Si se prefiere, se hace en el paso 8 con el APK.
 8. **[Ignacio + Mayra y Stephanie] APK de producción y teléfonos** con `apk-produccion.yml` (2.4). Queda en borrador: bajarlo con la sesión de Ignacio y comprobar su SHA-256. En cada teléfono que tenga el APK de QA viejo (`com.residencia.maca` con firma de QA): **sincronizar primero** y luego desinstalarlo, porque bloquea el de producción y desinstalar borra lo local (guion del S21, #254). Después instalar el de producción y **vincular el teléfono de cada persona con su cuenta** (3.7). Sin este paso nadie puede usar producción el miércoles.
 9. **[Ignacio] Vigilante:** `probar_aviso=true`, Watch de quien recibe los avisos y, después del primer `ok`, `PRODUCCION_ACTIVA = true` (4.4).
 10. **[Ignacio + MACA] Catálogo real** (#43), solo después de 6. **Datos personales reales** (clientas y destinatarios) solo después de que MACA confirme los plazos de retención (D-019, D-029, D-039); hasta entonces, el piloto usa el catálogo real y pedidos sin datos personales reales.
+
+---
+
+## 11. Cuentas con rol en producción (#292)
+
+Desde el change `2026-12-14-add-account-roles` el acceso tiene dos partes: **Firebase** dice quién es la persona y **el allowlist de D1** dice si entra. La tabla `accounts` guarda el rol (administradora o colaboradora), los permisos y las solicitudes.
+
+1. **[MACA + Ignacio] Firebase de producción:** acceso con correo y contraseña **activo**, con registro y borrado de cuentas por las usuarias también activos. Si el registro estuviera apagado, nadie podría crear su cuenta desde la app.
+2. **[Ignacio] Migración 0005** con el despliegue (3.3): `revisar-migraciones` la lista como pendiente sin marcas. Crea `accounts` y convierte en administradoras activas a las cuentas que ya estaban en el allowlist. En un primer despliegue la base está vacía, así que no copia nada.
+3. **[Ignacio] La primera administradora:** `alta-cuenta --uid <uid>` (3.5). Una cuenta del allowlist sin fila en `accounts` cuenta como administradora (`src/accounts.ts`). El `uid` se toma de Firebase (Authentication → Users) después de que ella cree su cuenta en la app.
+4. **[Colaboradora]** Crea su cuenta en la app (Ajustes › Cuenta › Crear cuenta). La app pide acceso y queda en «pendiente».
+5. **[Administradora]** En Ajustes › Cuenta › Personas la aprueba, elige rol y permisos, y desde ese momento la colaboradora vincula su teléfono. Rechazar borra la solicitud. Las solicitudes de más de 30 días se olvidan solas y hay un tope de 20 en espera.
+6. **Quitar acceso:** desde Personas («Conservar» va primero), o `baja-cuenta` (§7) si no hay ninguna administradora con teléfono.
+7. **Borrar la cuenta propia** (la persona, desde Cuenta): primero el Worker, luego el teléfono, luego Firebase. Si Firebase falla, queda un acceso de Firebase huérfano que ya no entra a MACA; se borra a mano en Authentication → Users.
+8. **Correo sin confirmar** solo muestra un aviso: no bloquea la aprobación. El aviso por correo de las solicitudes nuevas no existe; la administradora ve el número en Ajustes.
+
