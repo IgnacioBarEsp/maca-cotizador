@@ -7,6 +7,7 @@
 # las URLs absolutas de index.html (og:url, og:image, canonical y JSON-LD)
 # y el <loc> de sitemap.xml. El CSP usa 'self', así que no depende del dominio.
 
+# Instagram está permitido en script-src para cargar embed.js en la vista Redes.
 # script-src (X-02, #247): model-viewer y el decodificador Draco viven en vendor/
 # con la versión en la ruta, así que no se permite ningún CDN. Los tres <script>
 # en línea de index.html van por hash sha256 en lugar de 'unsafe-inline';
