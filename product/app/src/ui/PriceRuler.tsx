@@ -17,7 +17,7 @@ const marks = Array.from({ length: STEPS + 1 }, (_, index) => index);
 const position = (value: string) => Math.max(0, Math.min(STEPS, (Number(value) * 100 - MIN) / STEP));
 const easing = Easing.bezier(0.2, 0.7, 0.2, 1);
 
-export function PriceRuler({ priceId, name, value, reduced, vibration, onTouch, onChange, onRemove }: {
+export function PriceRuler({ priceId, name, value, reduced, vibration, onTouch, onChange, onRelease, onRemove }: {
   priceId: string;
   name: string;
   value: string;
@@ -25,6 +25,8 @@ export function PriceRuler({ priceId, name, value, reduced, vibration, onTouch, 
   vibration: boolean;
   onTouch: () => void;
   onChange: (value: string) => void;
+  /** #352: she let go (a drag ends, or one step from the keyboard or the screen reader). */
+  onRelease?: () => void;
   onRemove?: () => void;
 }) {
   const [width, setWidth] = useState(0);
@@ -32,8 +34,8 @@ export function PriceRuler({ priceId, name, value, reduced, vibration, onTouch, 
   const offset = useSharedValue(step);
   const entrance = useSharedValue(0);
   const lastId = useRef(priceId);
-  const current = useRef({ reduced, vibration, onTouch, onChange, step });
-  current.current = { reduced, vibration, onTouch, onChange, step };
+  const current = useRef({ reduced, vibration, onTouch, onChange, onRelease, step });
+  current.current = { reduced, vibration, onTouch, onChange, onRelease, step };
   const drag = useRef({ start: 0, last: 0 });
   useEffect(() => {
     entrance.value = withTiming(1, { duration: reduced ? 150 : 260, easing, reduceMotion: ReduceMotion.Never });
@@ -72,6 +74,7 @@ export function PriceRuler({ priceId, name, value, reduced, vibration, onTouch, 
     const previous = current.current.step;
     const next = delta > 0 ? Math.floor(previous) + 1 : Math.ceil(previous) - 1;
     change(next, previous);
+    current.current.onRelease?.();
   }
 
   const gesture = useMemo(() => PanResponder.create({
@@ -86,6 +89,8 @@ export function PriceRuler({ priceId, name, value, reduced, vibration, onTouch, 
       if (Math.abs(state.dx) < SPACING / 2 && drag.current.last === drag.current.start) return;
       drag.current.last = change(Math.round(drag.current.start - state.dx / SPACING), drag.current.last);
     },
+    onPanResponderRelease: () => current.current.onRelease?.(),
+    onPanResponderTerminate: () => current.current.onRelease?.(),
     onPanResponderTerminationRequest: () => false,
   }), [offset]);
 

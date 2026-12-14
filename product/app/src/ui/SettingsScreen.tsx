@@ -1,11 +1,12 @@
 import { randomUUID } from 'expo-crypto';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { MAX_PRICES, priceNameKey, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { saveFactors } from '../catalog/repository';
+import { pricingTutorialMarks, pricingTutorialOn } from '../shell/firstRun';
 import type { SessionApi } from '../shell/useSession';
 import { promoDraftLabel } from '../specialDates/dates';
 import { Icon } from './art';
@@ -15,10 +16,11 @@ import { beyondPreview, previewRows } from './longList';
 import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
 import { PriceRuler } from './PriceRuler';
-import { baseFirst, compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, withPriceBack, type PriceDraft } from './pricingPreview';
+import { baseFirst, compilePriceDraft, failedPricingDraft, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, withPriceBack, type PriceDraft } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
+import { pricingExamples, tutorialReleaseLine, tutorialTapLine } from './pricingTutorial';
+import { useTextScale } from './textScale';
 import { UndoLine, useControlFocus } from './UndoLine';
-import { useImage } from './useImage';
 
 type Edit = PriceDraft & { seen: WorkshopPricing; initialPrices: WorkshopPrice[]; conflictId?: string; failedId?: string };
 type Removed = { price: WorkshopPrice; index: number };
@@ -36,13 +38,17 @@ const changeCount = ({ initialPrices }: Edit, prices: readonly WorkshopPrice[]) 
   }).length;
 };
 
-export function SettingsScreen({ api, onDone, active = true, preparedPromo = null, onConsumePreparedPromo, onDirtyChange }: {
+export function SettingsScreen({ api, onDone, active = true, preparedPromo = null, onConsumePreparedPromo, onDirtyChange,
+  tutorialReplay = false, onTutorialEnd }: {
   api: SessionApi;
   onDone: () => void;
   active?: boolean;
   preparedPromo?: { key: string; name: string } | null;
   onConsumePreparedPromo?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** #352 (P-39): opened from Ayuda › «Cómo sale el precio». */
+  tutorialReplay?: boolean;
+  onTutorialEnd?: () => void;
 }) {
   const { catalog } = api;
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -62,6 +68,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   // under the pointer («Descartar cambios» appears where «Quitar» was). #358
   const settledAt = useRef(0);
   const settling = () => Date.now() - settledAt.current < 600;
+  const discardedAt = useRef(0);
   const scroll = useRef<ScrollView>(null);
   const content = useRef<View>(null);
   const revealRow = useRef<View>(null);
@@ -74,8 +81,20 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   const stored = catalog?.storedPricing ?? saved;
   const pricing = edit?.pricing ?? saved;
   const compiled = edit ? compilePriceDraft(edit) : pricing;
-  const example = catalog && compiled ? firstPricingExample(catalog, compiled.prices) : null;
-  const photo = useImage(api, example?.model.photoKey);
+  // #352 (P-39): her own bouquet is the example; «Cambiar» lists up to five, the most recently quoted first.
+  const [exampleId, setExampleId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const examples = catalog && compiled ? pricingExamples(catalog, compiled.prices, api.quoteData?.quotes ?? []) : [];
+  const example = examples.find(({ model }) => model.id === exampleId) ?? examples[0] ?? null;
+  const large = useTextScale() >= 1.3;
+  const [tutorialLine, setTutorialLine] = useState<{ text: string; released: boolean } | null>(null);
+  const [released, setReleased] = useState(0);
+  const [tutorialClosed, setTutorialClosed] = useState(false);
+  const pendingReview = !!saved && (api.conflicts.some((conflict) => proposedPricing(conflict, saved))
+    || api.failed.some(({ op }) => changesPricing(op.entity, op.fields)));
+  const tutorialEditable = !!catalog?.settingsEditable && sessionVisible;
+  const tutorialOn = !tutorialClosed && pricingTutorialOn({ seen: api.pricingTutorialSeen, replay: tutorialReplay,
+    editable: tutorialEditable, firstTipPending: api.firstTip, pendingReview });
   const selected = pricing?.prices.find(({ id }) => selectedId === id);
   const ordered = [...(pricing?.prices ?? [])].sort(baseFirst);
   const hiddenSelection = !expanded && beyondPreview(ordered, selectedId) ? selectedId : null;
@@ -99,6 +118,37 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     }, () => {});
   }, [reveal]);
 
+  useEffect(() => { if (tutorialReplay) setTutorialClosed(false); }, [tutorialReplay]);
+  useEffect(() => { if (!active && tutorialReplay) onTutorialEnd?.(); }, [active, tutorialReplay, onTutorialEnd]);
+  // The line is written when she touches a row and when she lets go of the ruler, never while she slides: the live region
+  // speaks those two moments only, and the focus never moves (TalkBack keeps the ruler).
+  const tutorialRow = (id: string) => {
+    const row = pricing?.prices.find((price) => price.id === id);
+    const base = pricing?.prices.find((price) => price.isBase);
+    const cents = (price: WorkshopPrice) => example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents;
+    if (!row || !base || !example || cents(row) === undefined || cents(base) === undefined) return null;
+    return { row: { name: priceName(row), isBase: row.isBase, multiplier: row.multiplier, priceCents: cents(row)! },
+      base: { name: priceName(base), isBase: true, multiplier: base.multiplier, priceCents: cents(base)! }, costCents: example.totals.costCents };
+  };
+  const latestRow = useRef(tutorialRow);
+  latestRow.current = tutorialRow;
+  useEffect(() => {
+    const data = tutorialOn && selectedId ? latestRow.current(selectedId) : null;
+    setTutorialLine(data ? { text: tutorialTapLine({ ...data, editable: tutorialEditable }), released: false } : null);
+  }, [selectedId, tutorialOn, tutorialEditable, example?.model.id]);
+  useEffect(() => {
+    if (!released) return;
+    const data = tutorialOn && selectedId ? latestRow.current(selectedId) : null;
+    if (data) setTutorialLine({ text: tutorialReleaseLine(data.row.priceCents, data.costCents), released: true });
+  }, [released]);
+
+  function understood() {
+    if (pricingTutorialMarks({ replay: tutorialReplay, editable: tutorialEditable })) api.finishPricingTutorial();
+    setTutorialClosed(true);
+    setTutorialLine(null);
+    onTutorialEnd?.();
+  }
+
   useEffect(() => {
     if (hiddenSelection) {
       setExpanded(true);
@@ -113,10 +163,13 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   }, [calculatorOpen, reveal, scrollToReveal]);
 
   function select(id: string | null, focusName = false) {
+    discardedAt.current = 0;
     setSelectedId(id);
     if (id) {
       setFlashId(null);
       if (!expanded) revealPrice(ordered, id);
+      // At 200 % the chosen block (row, line and ruler) goes up so the three fit together; instant, so Reduced too.
+      if (large && !beyondPreview(ordered, id)) setReveal({ id });
     }
     setFocusRequest((current) => focusName ? current + 1 : 0);
     setEdit((current) => {
@@ -220,6 +273,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   function changePrice(id: string, fields: Pick<WorkshopPrice, 'label'> | Pick<WorkshopPrice, 'multiplier'>) {
     const row = (edit?.pricing ?? savedPrices).prices.find((price) => price.id === id);
     if (!row || ('label' in fields ? row.label === fields.label : row.multiplier === fields.multiplier)) return;
+    // A real edit in between: the next press is hers, not the second half of a double tap (#358), so it is never dropped.
+    settledAt.current = 0;
+    discardedAt.current = 0;
     if (!expanded) revealPrice(ordered, id);
     patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
       prices: draft.pricing.prices.map((row) => row.id === id ? { ...row, ...fields } : row),
@@ -233,6 +289,8 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     const last = draft.pricing.prices.at(-1);
     if (!last) return;
     settledAt.current = Date.now();
+    // Another action in between means the next press on «Deshacer» is no longer the second half of a double tap. #352
+    discardedAt.current = 0;
     const price: WorkshopPrice = { id: randomUUID(), label: '', multiplier: last.multiplier, percent: '100', isBase: false, isPromo: false };
     const prices = [...draft.pricing.prices, price];
     setEdit({ ...draft, newIds: [...draft.newIds, price.id], pricing: { ...draft.pricing, prices } });
@@ -279,6 +337,8 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
 
   function discard() {
     if (!edit || !compiled || settling()) return;
+    // The chosen block (row, line and ruler) closes, so «Deshacer» can land under the same pointer: its click waits. #352
+    discardedAt.current = Date.now();
     const count = changeCount(edit, compiled.prices);
     setDiscarded({ edit, touched, removed, notice,
       text: edit.conflictId || edit.failedId || !count ? 'Dejaste esos precios sin guardar.' : `Descartaste ${count === 1 ? 'un cambio' : `${count} cambios`}.` });
@@ -293,17 +353,21 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   }
 
   function bringBackChanges() {
-    if (!discarded) return;
+    if (!discarded || Date.now() - discardedAt.current < 600) return;
     setEdit(discarded.edit);
     setTouched(discarded.touched);
     setRemoved(discarded.removed);
     setNotice(discarded.notice);
     setDiscarded(null);
+    // «Descartar cambios» comes back under the same pointer: a double tap on «Deshacer» must not discard again (#358).
+    settledAt.current = Date.now();
     focus('discard');
   }
 
   function undo() {
     if (!removed || !pricing || pricing.prices.length >= MAX_PRICES) return;
+    // «Deshacer» is her own press: the guard of «Quitar» no longer covers the next one.
+    settledAt.current = 0;
     patch((draft) => ({ ...draft, pricing: { ...draft.pricing, prices: withPriceBack(draft.pricing.prices, removed).prices } }));
     revealPrice(withPriceBack(pricing.prices, removed).prices, removed.price.id);
     setRemoved(null);
@@ -339,7 +403,8 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     spoken={`volver a poner ${priceName(removed.price)}`} controlRef={control('removed')} onUndo={undo} /></View>;
   const base = pricing.prices.find((row) => row.isBase);
   if (calculatorOpen && base) return <PriceCalculator base={base} prices={pricing.prices} totals={example?.totals}
-    editable={editable} vibration={api.preferences.vibration} onBack={back} onAdd={addCalculatedPrice} />;
+    editable={editable} vibration={api.preferences.vibration} tutorialBase={tutorialOn ? priceName(base) : undefined}
+    onBack={back} onAdd={addCalculatedPrice} />;
 
   return <View style={styles.flex}>
     <BackBar label="Ajustes" onPress={onDone} />
@@ -347,10 +412,24 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
       <View ref={content} collapsable={false} style={styles.content}>
         <Pressable accessible={false} focusable={false} onPress={selected ? () => select(null) : undefined} style={styles.intro}>
           <Title>Precios y descuentos</Title>
-          {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo}
-            accessibilityLabel="Ramo de demostración" accessibilityRole="image" />}
-          {example && <Text style={styles.caption}>Ramo de demostración · te cuesta {pricingMoney(example.totals.costCents)}</Text>}
+          {example && (catalog.settingsEditable ? <View style={styles.captionLine}>
+            <Text style={[styles.caption, styles.captionText]}>Con tu ramo «{example.model.name}» · te cuesta {pricingMoney(example.totals.costCents)}</Text>
+            {examples.length > 1 && <Tap instant style={styles.change} accessibilityLabel={picking ? 'Listo, cerrar tus ramos' : 'Cambiar el ramo del ejemplo'}
+              expanded={picking} onPress={() => setPicking((open) => !open)}>
+              <Text style={styles.changeLabel}>{picking ? 'Listo' : 'Cambiar'}</Text>
+            </Tap>}
+          </View> : <Text style={styles.caption}>Ramo de demostración · te cuesta {pricingMoney(example.totals.costCents)}</Text>)}
         </Pressable>
+        {picking && <View style={styles.pick}>
+          {examples.map(({ model, totals }) => {
+            const chosen = model.id === example?.model.id;
+            return <Tap key={model.id} instant style={styles.pickRow} accessibilityRole="radio" checked={chosen}
+              accessibilityLabel={`${model.name}, te cuesta ${pricingMoney(totals.costCents)}`} onPress={() => setExampleId(model.id)}>
+              <Text style={[type.body, chosen && styles.pickChosen]}>{model.name} · {pricingMoney(totals.costCents)}</Text>
+              {chosen && <Icon name="check" size={16} tint={color.ink} />}
+            </Tap>;
+          })}
+        </View>}
         {!catalog.settingsEditable && <Notice>Para cambiar precios, entra con tu cuenta en «Cuenta».</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {notice !== '' && <Notice>{notice}</Notice>}
@@ -376,12 +455,28 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
               <PriceEditor name={priceName(price)} multiplier={price.multiplier}
                 price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
                 cost={example?.totals.costCents} promo={price.isPromo} editable={editable}
-                selected={editable && selectedId === price.id} focusRequest={focusRequest}
+                selected={(editable || tutorialOn) && selectedId === price.id} focusRequest={focusRequest}
                 flash={sessionVisible && flashId === price.id && !selectedId} reduced={reduced}
                 faint={!!edit?.newIds.includes(price.id) && !touched.includes(price.id)}
                 onSelect={() => select(selectedId === price.id ? null : price.id)}
                 onEditName={() => select(price.id, true)} onName={(label) => changePrice(price.id, { label })}
-                onRemove={price.isBase || !editable ? undefined : () => removePrice(price)} />
+                onRemove={price.isBase || !editable ? undefined : () => removePrice(price)}
+                selectable={editable || tutorialOn}>
+              {selectedId === price.id && (editable || tutorialOn) && <View style={styles.chosen}>
+                {tutorialOn && tutorialLine && <View style={styles.explain}>
+                  <Text style={type.body} accessibilityLiveRegion="polite" aria-live="polite">{tutorialLine.text}</Text>
+                  {(tutorialLine.released || !tutorialEditable) && <Tap instant style={styles.understood} onPress={understood}>
+                    <Text style={styles.understoodLabel}>Entendido</Text>
+                  </Tap>}
+                </View>}
+                {editable && <PriceRuler priceId={price.id} name={priceName(price)} value={price.multiplier}
+                  reduced={reduced} vibration={api.preferences.vibration}
+                  onTouch={() => setTouched((ids) => ids.includes(price.id) ? ids : [...ids, price.id])}
+                  onChange={(multiplier) => changePrice(price.id, { multiplier })}
+                  onRelease={() => setReleased((count) => count + 1)}
+                  onRemove={price.isBase ? undefined : () => removePrice(price)} />}
+              </View>}
+              </PriceEditor>
             </View>
           </Fragment>))}
           {removedAt >= shown.rows.length && undoRemoved}
@@ -391,11 +486,6 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
           <Icon name="plus" size={18} tint={color.ink} />
           <Text style={type.strong}>Agregar precio</Text>
         </Tap>}
-        {editable && selected && <PriceRuler priceId={selected.id} name={priceName(selected)} value={selected.multiplier}
-          reduced={reduced} vibration={api.preferences.vibration}
-          onTouch={() => setTouched((ids) => ids.includes(selected.id) ? ids : [...ids, selected.id])}
-          onChange={(multiplier) => changePrice(selected.id, { multiplier })}
-          onRemove={selected.isBase ? undefined : () => removePrice(selected)} />}
         {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
         {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
           {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} variant="outline" wrapLabel onPress={() => void save()} />}
@@ -430,8 +520,19 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.xs },
   intro: { gap: space.md },
-  photo: { width: '100%', height: 120, borderRadius: radius.lg, backgroundColor: color.photo },
   caption: { ...type.small, textAlign: 'center', marginBottom: space.sm },
+  captionLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: space.sm },
+  captionText: { marginBottom: 0, flexShrink: 1 },
+  change: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'center' },
+  changeLabel: { ...type.strong, color: color.blue },
+  pick: { marginTop: -space.xs },
+  pickRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  pickChosen: { color: color.ink },
+  // The line lives inside the chosen row, in its cream gold, between the row and the ruler: no edge and no bold (P-39).
+  chosen: { paddingBottom: space.sm, gap: space.xs },
+  explain: { gap: 0 },
+  understood: { minHeight: TARGET, minWidth: TARGET, alignSelf: 'flex-start', justifyContent: 'center' },
+  understoodLabel: { ...type.strong, color: color.blue },
   table: { marginHorizontal: -space.xl, borderTopColor: color.line, borderTopWidth: StyleSheet.hairlineWidth },
   undoPrice: { paddingHorizontal: space.xl },
   plus: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm },

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>P-42 · Escritorio (#348), ronda 1</title>
+<!-- Prototipo de estructura: solo tokens de theme.ts y datos ficticios. ?v=a|b|c elige la variante. -->
+<style>
+:root{--cream:#F5F1EA;--ink:#2E4A63;--blue:#4A6D8C;--text:#4A4A4A;--muted:#5E6873;--line:#D9DAD7;--gold:#C9A227;--goldText:#755B00;--paper:#FFFDF9}
+*{box-sizing:border-box;margin:0}body{background:var(--cream);font:15px/22px system-ui,sans-serif;color:var(--text);height:100vh;overflow:hidden}
+.serif{font-family:Georgia,serif;color:var(--ink)}h1{font:400 28px/33px Georgia,serif;color:var(--ink);margin:24px 0 12px}
+.wrap{display:flex;justify-content:center;height:100%}.col{width:720px;max-width:100%;padding:0 20px;position:relative}
+.rail{position:absolute;right:100%;top:0;width:220px;padding-top:40px}.rail a{display:flex;gap:12px;align-items:center;min-height:48px;color:var(--muted);font-weight:600;text-decoration:none}
+.rail a.on{color:var(--ink);box-shadow:inset 3px 0 var(--ink);padding-left:12px}.rail a{padding-left:15px}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:64px;border-top:1px solid var(--line);padding:8px 0}
+.row .n{font:18px/24px Georgia,serif;color:var(--ink)}.small{font-size:13px;line-height:19px;color:var(--muted)}.on-row{box-shadow:inset 3px 0 var(--gold);padding-left:12px}
+.paid{color:var(--goldText)}.split{display:flex;width:1200px;max-width:100%;gap:40px;padding:0 20px}.list{width:420px}.detail{flex:1;border-left:1px solid var(--line);padding-left:40px}
+.tape{display:flex;gap:8px;margin:16px 0}.tape i{flex:1;height:4px;background:var(--line)}.tape i.f{background:var(--ink)}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:720px;max-width:100%;display:flex;background:var(--paper);border-top:1px solid var(--line)}.nav span{flex:1;text-align:center;padding:14px 0;font-size:11px;color:var(--muted)}
+.tag{position:fixed;top:8px;right:12px;font-size:12px;color:var(--muted)}
+</style>
+<body><div id="app"></div>
+<script>
+const v=(new URLSearchParams(location.search).get('v')||'a');const phone=innerWidth<1024;
+const rows=[['Rosa Ficticia','11:00 · Ramo 24 rosas','Falta $420'],['Lucía Ejemplo','13:30 · Caja de tulipanes','Pagado'],['Marta Prueba','17:00 · Ramo especial','Falta $650'],['Elena Demo','18:15 · 12 girasoles','Pagado']];
+const list=(sel)=>'<h1>Pedidos</h1><div class="small">Hoy · 4 pedidos</div>'+rows.map((r,i)=>`<div class="row ${sel===i?'on-row':''}"><div><div class="n">${r[0]}</div><div class="small">${r[1]}</div></div><div class="${r[2]==='Pagado'?'paid':''}">${r[2]}</div></div>`).join('');
+const detail='<h1>Rosa Ficticia</h1><div class="small">Hoy, 11:00 · recoge en tienda</div><div class="tape"><i class="f"></i><i class="f"></i><i></i><i></i></div><div class="small">Apartado · Armar · Listo · Entregar</div><div class="row"><span>Total</span><span class="serif">$840</span></div><div class="row"><span>Anticipo</span><span>$420</span></div><div class="row"><span>Falta</span><span class="serif" style="color:var(--goldText)">$420</span></div>';
+const rail=`<nav class="rail">${['Cotizar','Pedidos','Clientes','Catálogo','Ajustes'].map(t=>`<a class="${t==='Pedidos'?'on':''}">${t}</a>`).join('')}</nav>`;
+const bottom=`<div class="nav">${['Cotizar','Pedidos','Clientes','Catálogo','Ajustes'].map(t=>`<span>${t}</span>`).join('')}</div>`;
+let html;
+if(phone) html=`<div class="wrap"><div class="col">${list()}</div></div>${bottom}`;
+else if(v==='a') html=`<div class="wrap"><div class="col">${rail}${list()}</div></div>`;
+else if(v==='b') html=`<div class="wrap"><div class="split"><div class="list">${list(0)}</div><div class="detail">${detail}</div></div></div>${bottom.replace('width:720px','')}`;
+else html=`<div class="wrap" style="padding-left:220px"><div class="split" style="position:relative"><nav class="rail" style="right:100%">${rail.slice(18,-6)}</nav><div class="list">${list(0)}</div><div class="detail">${detail}</div></div></div>`;
+document.getElementById('app').innerHTML=html+`<div class="tag">P-42 · ${phone?'360':v.toUpperCase()}</div>`;
+</script></body></html>

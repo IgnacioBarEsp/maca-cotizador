@@ -604,7 +604,7 @@ describe('contrato visual', () => {
 
   it.each([
     ['SettingsScreen.tsx', 'color no sólido', 'backgroundColor: color.cream', "backgroundColor: '#2E4A635C'"],
-    ['SettingsScreen.tsx', 'superficie de papel u hoja', 'style={styles.photo}', 'style={[styles.photo, { backgroundColor: color.paper }]}'],
+    ['SettingsScreen.tsx', 'superficie de papel u hoja', '<View style={styles.pick}>', '<View style={[styles.pick, { backgroundColor: color.paper }]}>'],
     ['SettingsScreen.tsx', 'superficie de papel u hoja', '<View style={styles.table}>', '<Card style={styles.table}>'],
     ['SettingsScreen.tsx', 'etiqueta sobre el título', '<Title>Precios y descuentos', '<Eyebrow>Favoritos</Eyebrow><Title>Precios y descuentos'],
     ['SettingsScreen.tsx', 'texto de ayuda', 'Ramo de demostración · te cuesta', 'Arrastra para editar'],

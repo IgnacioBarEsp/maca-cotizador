@@ -8,6 +8,7 @@ import { FixedPriceScale } from './FixedPriceScale';
 import { keepTogether } from '../catalog/format';
 import { calculatorAmounts, formatCalculatedFactor, priceGainLabel, pricingMoney } from './pricingPreview';
 import { color, space, TARGET, type } from './theme';
+import { tutorialCalculatorLine } from './pricingTutorial';
 
 const displayMultiplier = (value: string) => Rational.fromDecimal(value).toFixed(2);
 
@@ -17,8 +18,10 @@ function parsePercent(text: string): number | null {
 }
 
 // The complete factor is read-only here: it is edited only in the first row of the list (Ignacio, 1 Dec 2026).
-export function PriceCalculator({ base, prices, totals, editable, vibration, onBack, onAdd }: {
+export function PriceCalculator({ base, prices, totals, editable, vibration, tutorialBase, onBack, onAdd }: {
   base: WorkshopPrice; prices: WorkshopPrice[]; totals?: Totals; editable: boolean; vibration: boolean;
+  /** #352: while the tutorial of Precios is on, the name of her full price for the line inside the result. */
+  tutorialBase?: string;
   onBack: () => void; onAdd: (label: string, multiplier: string) => void;
 }) {
   const [percent, setPercent] = useState(80);
@@ -82,6 +85,9 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
           {keepTogether('Vendes en ' + pricingMoney(sale))} · <Text style={gain < 0 && styles.loss} accessibilityLabel={priceGainLabel(sale, totals.costCents)}>
             {keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))}
           </Text>
+        </Text>}
+        {tutorialBase && sale !== undefined && totals && <Text style={type.body} accessibilityLiveRegion="polite" aria-live="polite">
+          {tutorialCalculatorLine({ baseName: tutorialBase, percent: candidate, saleCents: sale, costCents: totals.costCents })}
         </Text>}
       </View>
       <FixedPriceScale min={50} max={100} step={1} majorEvery={5} labelEvery={10} value={candidate}
