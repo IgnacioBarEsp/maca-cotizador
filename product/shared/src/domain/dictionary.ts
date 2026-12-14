@@ -221,7 +221,7 @@ const isShift = (entry: unknown): boolean =>
 const isZone = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.name) && Number.isInteger(entry.suggestedCents) && (entry.suggestedCents as number) >= 0;
 
-const isPresentationId = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
+const isPresentationId = isId;
 
 const isPresentation = (entry: unknown): boolean =>
   isObject(entry) && isPresentationId(entry.id) && isShortText(entry.label) && typeof entry.active === 'boolean'

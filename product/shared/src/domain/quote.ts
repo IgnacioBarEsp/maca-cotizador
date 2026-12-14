@@ -3,7 +3,7 @@
 // carry a cost or reference that does not follow from its own lines (ADR-001 §5.2: one pricing module).
 
 import { type Material, type Model, recipeLines, trimDecimal } from './catalog';
-import { InvalidPresentationError, MissingPresentationError, purchaseFor } from './material-presentations';
+import { InvalidPresentationError, purchaseFor } from './material-presentations';
 import { checkFinalPrice, PricingRangeError, totals, type AdjustmentLine, type Factor, type FinalPriceCheck, type MaterialLine, type Totals } from './pricing';
 import { Rational } from './rational';
 
@@ -93,6 +93,7 @@ export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquet
     applyFactor: material.applyFactor,
     materialId: material.id,
     ...(purchase.presentationId === null ? {} : { presentationId: purchase.presentationId }),
+    ...(purchase.presentationMissing ? { presentationMissing: true as const } : {}),
     name: material.name,
     kind: material.kind,
     recipeUnit: material.recipeUnit,
@@ -190,9 +191,11 @@ export function reasonRequired(lines: QuoteSnapshotLine[], references: QuoteRefe
 function currentQuoteLine(line: QuoteMaterialLine, material: Material | undefined, useSeasonPrices: boolean): QuoteMaterialLine | undefined {
   if (!material?.active) return undefined;
   try {
-    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null, line.presentationId);
+    const current = lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null, line.presentationId);
+    // A vanished presentation never falls back to the base price on a stored line: the snapshot stays.
+    return current.presentationMissing ? undefined : current;
   } catch (error) {
-    if (error instanceof MissingPresentationError || error instanceof InvalidPresentationError) return undefined;
+    if (error instanceof InvalidPresentationError) return undefined;
     throw error;
   }
 }

@@ -17,7 +17,7 @@
     {
       "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "product/shared/test/material-presentations.test.ts · 2 de 10 a $100 = $20, compatibilidad sin presentaciones, redondeo, unidades inválidas, cero, referencia inexistente, desactivar y renombrar. Vitest de shared 301/301 y de app 1181/1181; tsc en verde. dictionary.test.ts: isRecipeLine rechaza presentationId hasta las tareas 2.2 y 2.3.",
+      "evidence": "product/shared/test/material-presentations.test.ts y quote.test.ts · 2 de 10 a $100 = $20, compatibilidad sin presentaciones, redondeo, unidades inválidas, cero, referencia colgante (no lanza: compra base y presentationMissing; ficha y cotización igual costo; la instantánea guardada se conserva), desactivar y renombrar. dictionary.test.ts: isRecipeLine acepta presentationId (ids de 1 a 64 caracteres) y el diccionario valida presentations. Vitest de shared 317/317, app 1182/1182 y server 285/285; tsc en verde en los tres.",
       "justification": null,
       "profileCondition": null
     },
@@ -51,17 +51,17 @@
     },
     {
       "id": "migration-forward-test",
-      "status": "not-applicable",
-      "evidence": null,
-      "justification": "Sin datos persistidos ni migración: los campos nuevos son opcionales y solo de dominio; el diccionario y la sincronización no cambian.",
-      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+      "status": "pending",
+      "evidence": "Pendiente: sin migración de D1. El diccionario compartido sí cambia (presentations en material, presentationId en la receta) y el Worker acepta los campos por ese diccionario; ver orden de despliegue en design.md.",
+      "justification": null,
+      "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
-      "status": "not-applicable",
-      "evidence": null,
-      "justification": "Sin datos persistidos ni migración: los campos nuevos son opcionales y solo de dominio; el diccionario y la sincronización no cambian. Revertir el PR basta.",
-      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+      "status": "pending",
+      "evidence": "Pendiente: revertir el PR; con registros que ya usan los campos, detener esas escrituras y respaldar antes de volver al diccionario anterior.",
+      "justification": null,
+      "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
@@ -138,7 +138,7 @@
     }
   ],
   "rollback": {
-    "strategy": "Revertir el PR; el dominio no tiene datos ni esquema.",
+    "strategy": "Revertir el PR. No hay migración de D1. Un teléfono o un Worker con la versión anterior rechazan presentations (bad_fields:presentations:desconocido); ninguna pantalla los escribe hasta la tarea 2.1. Si ya hay registros con los campos, detener esas escrituras y respaldar antes de volver.",
     "status": "pending",
     "evidence": null,
     "justification": "Se verifica al cerrar."

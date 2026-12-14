@@ -15,7 +15,7 @@
 
 ## 3. Evidencia
 
-- [x] 3.1 `openspec validate --strict` válido; Vitest y tsc de shared y app en verde.
+- [x] 3.1 `openspec validate --strict` válido; Vitest y tsc en verde: shared 317/317, app 1182/1182, server 285/285.
 - [ ] 3.2 Revisión adversarial desde un contexto limpio.
 
 ## 4. Archivo

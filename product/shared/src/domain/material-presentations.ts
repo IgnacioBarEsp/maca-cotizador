@@ -25,6 +25,8 @@ export interface Purchase {
   unitsPerPackage: number;
   seasonApplied: boolean;
   otherPriceCents: number | null;
+  /** The recipe named a presentation that no longer exists: the base purchase prices the line. */
+  presentationMissing?: true;
 }
 
 interface PricedMaterial {
@@ -39,13 +41,6 @@ export class InvalidPresentationError extends RangeError {
   constructor(readonly materialId: string, readonly presentationId: string) {
     super(`Presentación inválida: ${presentationId}`);
     this.name = 'InvalidPresentationError';
-  }
-}
-
-export class MissingPresentationError extends RangeError {
-  constructor(readonly materialId: string, readonly presentationId: string) {
-    super(`Presentación inexistente: ${presentationId}`);
-    this.name = 'MissingPresentationError';
   }
 }
 
@@ -73,24 +68,29 @@ export function selectablePresentations(material: Pick<PricedMaterial, 'presenta
 
 /**
  * The purchase that prices a line. Without a presentation id the base purchase is returned exactly as before
- * presentations existed; with one, its own price and units are used, even if it was deactivated later.
+ * presentations existed; with one, its own price and units are used, even if it was deactivated later. A dangling id never throws: the base purchase
+ * prices the line and `presentationMissing` flags it, so a synced record cannot break a recipe or a quote.
  */
 export function purchaseFor(material: PricedMaterial, presentationId?: string | null, useSeasonPrices = false): Purchase {
   let purchase: Pick<PricedMaterial, 'packagePriceCents' | 'unitsPerPackage' | 'seasonPriceCents'> = material;
+  let missing = false;
   if (presentationId != null) {
     const presentation = material.presentations?.find((entry) => entry.id === presentationId);
-    if (!presentation) throw new MissingPresentationError(material.id, presentationId);
-    if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
-    purchase = presentation;
+    if (!presentation) missing = true;
+    else {
+      if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
+      purchase = presentation;
+    }
   }
   const { packagePriceCents, seasonPriceCents, unitsPerPackage } = purchase;
   const seasonal = useSeasonPrices && typeof seasonPriceCents === 'number';
   return {
-    presentationId: presentationId ?? null,
+    presentationId: missing ? null : presentationId ?? null,
     packagePriceCents: seasonal ? seasonPriceCents : packagePriceCents,
     unitsPerPackage,
     seasonApplied: seasonal,
     otherPriceCents: seasonal ? packagePriceCents : seasonPriceCents ?? null,
+    ...(missing ? { presentationMissing: true as const } : {}),
   };
 }
 

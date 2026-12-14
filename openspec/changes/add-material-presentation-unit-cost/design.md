@@ -24,6 +24,10 @@ Reglas de dominio y validación de los campos sincronizados en `shared`.
 
 - Editor A, receta B e integración en la app, incluida la lectura de `presentations` desde los registros del catálogo y el uso de su precio al alternar temporada.
 
+## Orden de despliegue
+
+El diccionario compartido cambia (`presentations` en el insumo, `presentationId` en la receta, `isRecipeLine` acepta ids) y el Worker acepta los campos por ese diccionario; no hay migración de D1. Un teléfono o un Worker con la versión anterior rechazan `presentations` (`bad_fields:presentations:desconocido`). Ninguna pantalla escribe esos campos hasta la tarea 2.1, así que desplegar Worker y teléfonos en cualquier orden es seguro. Un id de presentación colgante no rompe: el dominio usa la compra base y marca la línea con `presentationMissing`.
+
 ## Rollback
 
-Revertir el PR antes de habilitar escrituras con los campos nuevos. Si ya hay registros que los usan, detener esas escrituras y respaldar los datos antes de volver a un diccionario que los rechaza.
+Revertir el PR antes de habilitar escrituras con los campos nuevos (la versión anterior rechaza `presentations`). Si ya hay registros que los usan, detener esas escrituras y respaldar los datos antes de volver a un diccionario que los rechaza.

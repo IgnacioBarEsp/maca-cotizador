@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recipeLines, type Material, type Model } from '../src/domain/catalog';
 import { changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../src/domain/dictionary';
-import { lineCost, type Factor } from '../src/domain/pricing';
+import { lineCost, totals, type Factor } from '../src/domain/pricing';
 import {
   activeQuotePromo,
   addDays,
@@ -98,6 +98,16 @@ describe('cotización desde un ramo (build-quoter)', () => {
     expect(lineCost(sheetLine!)).toEqual(lineCost(lines[0]!));
     expect(storedNumbers(lines, factors, null).costCents).toBe(expected);
     expect(validateRecord('quote', quoteRecord(lines))).toBeNull();
+  });
+
+  it('una presentación colgante no rompe: ficha y cotización dan el mismo costo con la compra base', () => {
+    const materials = new Map([[rosa.id, { ...rosa, presentations: [{ ...paquete, id: 'otra' }] }]]);
+    const [sheetLine] = recipeLines(ramoConPresentacion, materials, 'grande', false);
+    const lines = linesFromModel(ramoConPresentacion, materials, 'grande', false);
+    expect(lines[0]).toMatchObject({ presentationMissing: true, packagePriceCents: rosa.packagePriceCents });
+    expect(lines[0]?.presentationId).toBeUndefined();
+    expect(lineCost(sheetLine!)).toEqual(lineCost(lines[0]!));
+    expect(storedNumbers(lines, factors, null).costCents).toBe(totals([sheetLine!], factors).costCents);
   });
 
   it('actualiza la compra elegida y conserva su instantánea si desaparece', () => {
