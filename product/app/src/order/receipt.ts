@@ -1,14 +1,16 @@
 import { orderLabel } from '../../../shared/src/domain/order';
+import { referenceImages } from '../../../shared/src/protocol/retention';
 import { formatMoney, formatShopDate } from '../catalog/format';
+import type { QuoteRecord } from '../quote/repository';
 import { paymentSummary, type Payment } from './payments';
 import type { OrderRecord } from './repository';
 
 const BRAND = "MACA D'tallitos florales";
 
-export function receiptPhotoKey(order: OrderRecord, consent: boolean): string | null {
-  if (!consent) return null;
-  const keys = JSON.parse(String(order.fields.imageKeys ?? '[]')) as string[];
-  return keys.find((key) => /^[a-f0-9]{32}$/.test(key)) ?? null;
+export function receiptPhotoKey(order: OrderRecord, quote?: Pick<QuoteRecord, 'id' | 'shareImage' | 'sharePhotoKey'>): string | null {
+  if (!quote?.shareImage || quote.id !== order.quoteId) return null;
+  const key = quote.sharePhotoKey;
+  return key && /^[a-f0-9]{32}$/.test(key) && !referenceImages(order.fields).includes(key) ? key : null;
 }
 
 /**
@@ -37,7 +39,7 @@ export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: 
     total: formatMoney(order.totalCents),
     paid: 'Pagado · ' + formatMoney(paid),
     balance: balance === 0n ? 'Liquidado ✓' : (balance < 0n ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(balance < 0n ? -balance : balance),
-    photoKey: chosenPhotoKey || null,
+    photoKey: chosenPhotoKey && !referenceImages(order.fields).includes(chosenPhotoKey) ? chosenPhotoKey : null,
   };
 }
 

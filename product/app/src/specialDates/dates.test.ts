@@ -259,7 +259,7 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
     const phone = memory({ [SPECIAL_DATES_STATE_KEY]: JSON.stringify({ version: 2, enabled: true, dates: [...DEFAULT_SPECIAL_DATES, ...forty] }) });
     const store = createSpecialDatesStore(phone);
     await store.load();
-    expect(store.getSnapshot().dates).toHaveLength(47);
+    expect(store.getSnapshot().dates).toHaveLength(46);
     expect(store.getSnapshot().review).toBeUndefined();
     expect(canAddSpecialDate(store.getSnapshot())).toBe(false);
     await expect(store.save((state) => withSpecialDate(state, { ...own, id: 'otra' }))).rejects.toThrow('Caben 30');
@@ -302,8 +302,8 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
 
   it('el dato de la fila dice cuántas avisan y cuál sigue, y nunca miente con el general apagado', () => {
     const on = { ...DEFAULT_SPECIAL_DATES_STATE, enabled: true };
-    expect(specialDatesDatum(on, at)).toBe('7 con aviso · próxima: Navidad');
-    expect(specialDatesDatum(withDateOff(on, 'navidad', true), at)).toMatch(/^6 con aviso · próxima: (?!Navidad)/);
+    expect(specialDatesDatum(on, at)).toBe('6 con aviso · próxima: Navidad');
+    expect(specialDatesDatum(withDateOff(on, 'navidad', true), at)).toMatch(/^5 con aviso · próxima: (?!Navidad)/);
     expect(specialDatesDatum({ ...on, dates: on.dates.map((entry) => ({ ...entry, off: true })) }, at)).toBe('Todas apagadas');
     expect(specialDatesDatum(DEFAULT_SPECIAL_DATES_STATE, at)).toBe('Sin avisos');
   });
@@ -312,7 +312,7 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
     const on = { ...DEFAULT_SPECIAL_DATES_STATE, enabled: true };
     const soon = { ...own, name: 'Feria', month: 12, day: 13 };
     const tenth = new Date('2026-12-10T18:00:00Z');
-    expect(specialDatesDatum(withSpecialDate(on, soon), tenth)).toBe('8 con aviso · próxima: Navidad');
+    expect(specialDatesDatum(withSpecialDate(on, soon), tenth)).toBe('7 con aviso · próxima: Navidad');
     expect(specialDatesDatum({ ...on, dates: [soon] }, tenth)).toBe('1 con aviso · próxima: Feria');
   });
 
@@ -320,7 +320,7 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
     const own25 = Array.from({ length: 25 }, (_, index) => ({ ...own, id: `propia-${index}` }));
     const store = createSpecialDatesStore(memory({ [SPECIAL_DATES_KEY]: JSON.stringify({ enabled: true, dates: own25 }) }));
     await store.load();
-    expect(store.getSnapshot().dates).toHaveLength(32);
+    expect(store.getSnapshot().dates).toHaveLength(31);
     expect(canAddSpecialDate(store.getSnapshot())).toBe(true);
     await store.save((state) => withSpecialDate(state, { ...own, id: 'otra' }));
     expect(find(store.getSnapshot(), 'otra')).toBeDefined();
@@ -353,5 +353,39 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
     ]);
     expect([first, second]).toEqual([true, false]);
     expect(find(store.getSnapshot(), 'quitada-b')).toBeUndefined();
+  });
+  describe('Día de la Mujer ya no viene con la app', () => {
+    const womenDay = { id: 'dia-mujer', name: 'Día de la Mujer', month: 3, day: 8 };
+    const saved = (entry: object) => memory({ [SPECIAL_DATES_STATE_KEY]: JSON.stringify({ version: 2, enabled: true, dates: [...DEFAULT_SPECIAL_DATES, entry] }) });
+
+    it('las fechas de México de fábrica no la traen', () => {
+      expect(DEFAULT_SPECIAL_DATES.some(({ id }) => id === 'dia-mujer')).toBe(false);
+      expect(DEFAULT_SPECIAL_DATES.some(({ month, day }) => month === 3 && day === 8)).toBe(false);
+    });
+
+    it('un taller que la guardó tal como venía (encendida o apagada) ya no la ofrece', async () => {
+      for (const entry of [womenDay, { ...womenDay, off: true }]) {
+        const store = createSpecialDatesStore(saved(entry));
+        await store.load();
+        expect(store.getSnapshot().dates.some(({ id }) => id === 'dia-mujer')).toBe(false);
+        expect(store.getSnapshot().review).toBeUndefined();
+      }
+    });
+
+    it('si le cambió el nombre o el día, es suya y se queda, con su interruptor', async () => {
+      const store = createSpecialDatesStore(saved({ ...womenDay, name: 'Comida con mis tías', off: true }));
+      await store.load();
+      expect(find(store.getSnapshot(), 'dia-mujer')).toEqual({ ...womenDay, name: 'Comida con mis tías', custom: true, off: true });
+      expect(canAddSpecialDate(store.getSnapshot())).toBe(true);
+      await store.save((state) => withoutSpecialDate(state, 'dia-mujer'));
+      expect(find(store.getSnapshot(), 'dia-mujer')).toBeUndefined();
+    });
+
+    it('la clave vieja de antes de P-07 tampoco la trae de vuelta, y una propia con otro id no se toca', async () => {
+      const store = createSpecialDatesStore(memory({ [SPECIAL_DATES_KEY]: JSON.stringify({ enabled: true, dates: [womenDay, { ...own, id: 'propia-1' }] }) }));
+      await store.load();
+      expect(find(store.getSnapshot(), 'dia-mujer')).toBeUndefined();
+      expect(find(store.getSnapshot(), 'propia-1')).toEqual(own ? { ...own, id: 'propia-1' } : undefined);
+    });
   });
 });

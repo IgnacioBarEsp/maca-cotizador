@@ -97,12 +97,20 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
           return <UndoLine key={entry.id} text={`Quitaste ${entry.name}.`} spoken={`volver a poner ${entry.name}`}
             controlRef={control(entry.id)} onUndo={() => void bringBack(entry)} />;
         }
+        // A date that is not on shows only its name and its switch; the day appears when it is turned on (P-29).
+        const on = enabled && !entry.off;
         return (
           <View key={entry.id} style={[styles.date, large && styles.dateLarge]}>
             <View style={styles.flex}>
-              <Tap ref={control(entry.id)} wide instant style={styles.open} accessibilityLabel={`${entry.name}, ${day}`} onPress={() => setEditing(entry)}>
-                <Text style={styles.name}>{entry.name}</Text>
-                <Text style={styles.small}>{day}{enabled && entry.off ? ' · sin aviso' : ''}</Text>
+              <Tap ref={control(entry.id)} wide instant style={styles.open} accessibilityLabel={on ? `${entry.name}, ${day}` : entry.name} onPress={() => setEditing(entry)}>
+                <View style={styles.openLine}>
+                  <View style={styles.flex}>
+                    <Text style={styles.name}>{entry.name}</Text>
+                    {on && <Text style={styles.small}>{day}</Text>}
+                  </View>
+                  {/* With the general switch off no switch is left to say the line is a control: the chevron of the other rows does (P-29). */}
+                  {!enabled && <Icon name="chevron" size={15} tint={color.muted} />}
+                </View>
               </Tap>
             </View>
             {enabled && <>
@@ -140,6 +148,7 @@ const styles = StyleSheet.create({
   date: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md },
   dateLarge: { gap: 0 },
   open: { minHeight: 56, justifyContent: 'center', paddingVertical: space.xs },
+  openLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   name: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), lineHeight: scalableSize(22) },
   small,
   // Tapping the name opens the date; tapping past the line turns it on or off, as in the phone's own settings.

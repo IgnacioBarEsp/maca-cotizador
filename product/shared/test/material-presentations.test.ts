@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { modelTotals, recipeLines, type Material, type Model } from '../src/domain/catalog';
 import {
-  consumedCostCents, InvalidPresentationError, isValidPresentation, MissingPresentationError, purchaseFor,
+  consumedCostCents, InvalidPresentationError, isValidPresentation, purchaseFor,
   selectablePresentations, unitCost, unitCostCents, type MaterialPresentation,
 } from '../src/domain/material-presentations';
 import type { Factor } from '../src/domain/pricing';
@@ -40,7 +40,7 @@ describe('presentaciones de insumo (#176)', () => {
       expect(modelTotals(model(), mapOf(material), factors).costCents).toBe(5000);
       expect(recipeLines(model(), mapOf(material), 'g', true)).toEqual([{ ...hoy, qty: '3', packagePriceCents: 30000 }]);
     }
-    expect(purchaseFor(sin)).toEqual({ presentationId: null, packagePriceCents: 25000, unitsPerPackage: 10, seasonApplied: false });
+    expect(purchaseFor(sin)).toEqual({ presentationId: null, packagePriceCents: 25000, unitsPerPackage: 10, seasonApplied: false, otherPriceCents: 30000 });
   });
 
   it('la presentación se aplica con el tamaño del ramo y su propio precio de temporada', () => {
@@ -79,8 +79,13 @@ describe('presentaciones de insumo (#176)', () => {
     expect(consumedCostCents(regalo, '2')).toBe(0);
   });
 
-  it('una referencia inexistente falla en lugar de caer en la compra base', () => {
-    expect(() => recipeLines(model('p-nada'), mapOf(conPresentaciones))).toThrow(MissingPresentationError);
+  it('una referencia colgante no lanza: usa la compra base y marca la línea', () => {
+    const [line] = recipeLines(model('p-nada'), mapOf(conPresentaciones));
+    expect(line).toMatchObject({ packagePriceCents: 25000, unitsPerPackage: 10, presentationMissing: true });
+    expect(purchaseFor(conPresentaciones, 'p-nada')).toMatchObject({ presentationId: null, presentationMissing: true });
+    expect(modelTotals(model('p-nada'), mapOf(conPresentaciones), factors).costCents)
+      .toBe(modelTotals(model(), mapOf(conPresentaciones), factors).costCents);
+    expect(recipeLines(model('p-10'), mapOf(conPresentaciones))[0]).not.toHaveProperty('presentationMissing');
   });
 
   it('desactivar o renombrar conserva el costo de las recetas que la usan', () => {

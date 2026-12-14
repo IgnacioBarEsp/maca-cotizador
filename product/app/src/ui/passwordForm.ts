@@ -1,16 +1,18 @@
 // The pure parts of «Cambiar contraseña» and of the privacy notice in «Cuenta» (#174, B-R2), kept apart from the
 // screens so they are tested without React Native.
 
-export const MIN_PASSWORD = 6;
+// NUBE-232B (#232, E-079 M1): the rule of a new password lives in shared, the same as in «Crear cuenta».
+import { newPasswordProblem } from '../../../shared/src/domain/password-rule';
 
 /** The outcome of «Cambiar contraseña»: which field the message belongs to, when it belongs to one. */
 export type PasswordChange = { ok: true } | { ok: false; message: string; field?: 'current' | 'next' };
 
 /** The checks made before anything is sent; the words match the ones the account service gives. */
 export function passwordFormErrors(current: string, next: string, repeat: string): { current?: string; next?: string; repeat?: string } {
+  const problem = newPasswordProblem(next) ?? (next === current ? 'La contraseña nueva es igual a la actual.' : null);
   return {
     ...(current === '' ? { current: 'Escribe tu contraseña actual.' } : {}),
-    ...(next.length < MIN_PASSWORD ? { next: 'Escribe al menos 6 letras o números.' } : next === current ? { next: 'La contraseña nueva es igual a la actual.' } : {}),
+    ...(problem ? { next: problem } : {}),
     ...(repeat !== next ? { repeat: 'No es igual a la contraseña nueva.' } : {}),
   };
 }

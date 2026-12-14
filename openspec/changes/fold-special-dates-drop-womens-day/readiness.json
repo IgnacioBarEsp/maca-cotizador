@@ -1,0 +1,211 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 334,
+  "change": "fold-special-dates-drop-womens-day",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/redeem-club-florece-once/tasks.md · openspec:validate estricto con el change abierto, en la nube el 14 de diciembre de 2026: 21 de 21.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/redeem-club-florece-once/proposal.md · Propuesta, TLDR, diseño, tareas, delta de product-orders, readiness y revisión de la residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente en la PC con el chequeo del repo.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin pantalla ni evidencia E-NNN todavía; Orquestador decide si la agrega.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redeem-club-florece-once/tasks.md · PASS, WARN y pendientes separados; solo datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/redeem-club-florece-once/tasks.md · Barrido del diff contra main por firmas de credenciales: sin coincidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/redeem-club-florece-once/proposal.md · El diff no cambia package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/club-florece.test.ts · Dos teléfonos y dos fichas unidas: mismo id de canje y de regalo; mergeRedemptions deja uno por tarjeta del grupo. El Worker aún no tiene la entidad redemption (tarea 3.3); el pedido-regalo es un order y la regla create de sync.ts guarda uno por id. PROTOCOL_VERSION no cambia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/club-florece.test.ts · ya_canjeada, tarjeta_equivocada, jardin_incompleto, fuera_de_fechas, no_es_la_ultima, regalo_desconocido, regalo_entregado, ids imposibles; 199C: regalo entregado gana al juntar, los dos entregados dan `extra` y `extraGifts`, regalo cancelado o borrado no cuenta, ficha con id menor no cancela el entregado, deshecho pierde ante activo; 199D: `orders` obligatorio al deshacer. Mutación (199C): 6 mutantes, 6 muertos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin entidad de sync ni cambio de protocolo en este change (design.md).",
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "El Worker no cambia.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin migración.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin migración; revertir el PR basta.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/shared/test/club-florece.test.ts · Pedido cancelado que ya contó: sale de la tarjeta o la siguiente lo debe; deshacer devuelve las 8 flores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/club-florece.test.ts · Dos toques con 16 flores y dos teléfonos sin conexión: un solo canje y un solo regalo.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redeem-club-florece-once/proposal.md",
+      "justification": "#199, encargo NUBE-199 de Orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redeem-club-florece-once/proposal.md",
+      "justification": "Solo dominio en shared; server y app sin cambios.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "Revisión de otro asiento pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "Sin decisión D-NNN nueva; las preguntas de #199 siguen abiertas.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "No cambia el contrato del Worker. El Worker no protege el registro del canje (no hay entidad redemption: tarea 3.3); el pedido-regalo usa la regla actual id_in_use de order, que el motor hoy reporta como fallida.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "Nada se despliega.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "Revertir no pierde datos: el módulo no lo usa nadie todavía.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "#199 sigue en Parking hasta que MACA confirme la vigencia del Club.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "Sin datos guardados en este change.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redeem-club-florece-once/design.md",
+      "justification": "Solo ids de clienta y pedido; sin datos personales nuevos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; el módulo nuevo no lo usa nadie todavía.",
+    "status": "verified",
+    "evidence": "openspec/changes/redeem-club-florece-once/design.md",
+    "justification": "Sin esquema ni datos que deshacer."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/redeem-club-florece-once/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

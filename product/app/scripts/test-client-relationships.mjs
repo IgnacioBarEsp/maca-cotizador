@@ -207,7 +207,8 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       for (const locator of [clientsBack, name, note, canalWhatsApp, button('Editar teléfono, 55 5000 0001'), button('Escribir'), button('Llamar'), newQuote]) await target(locator);
       assert.ok(await note.getByText('Prefiere peonías blancas').evaluate((node) => getComputedStyle(node).textDecorationLine === 'underline'
         && getComputedStyle(node).textDecorationColor === 'rgb(125, 138, 150)'));
-      const order = button('Peonías de papel, 30 de noviembre, Pedido');
+      // An order row may add its Club Florece motive after the date (#199, P-28); the motive never carries amounts (C-04).
+      const order = page.getByRole('button', { name: /^Peonías de papel, 30 de noviembre(?: · [^,$]+)?, Pedido$/ });
       const quote = button('Tulipanes de muestra, 2 de noviembre, Cotización');
       for (const row of [order, quote]) await target(row);
       assert.equal(await button('Peonías de papel, 30 de noviembre, Cotización').count(), 0);
@@ -216,7 +217,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.ok(actions.every((action, index) => action.y === actions[0].y && action.y + action.height < 729
         && (index === 0 || action.x >= actions[index - 1].x + actions[index - 1].width)));
       assert.equal(await bow(page).count(), 1);
-      await button('Tulipanes de papel, 11 de abril, Pedido').waitFor();
+      await page.getByRole('button', { name: /^Tulipanes de papel, 11 de abril(?: · [^,$]+)?, Pedido$/ }).waitFor();
       await order.click();
       await text('Lía Ficticia · D1-0001').waitFor();
       await clientsBack.click();

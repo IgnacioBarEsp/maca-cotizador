@@ -1,6 +1,7 @@
 import { formatMoney, formatShopDate } from '../catalog/format';
 import { suggestedAdvance } from '../order/payments';
 import type { ActiveQuotePromo } from '../../../shared/src/domain/quote';
+import { shareablePayload } from '../../../shared/src/domain/reference-photos';
 
 export interface SharedQuote {
   shopName: string;
@@ -17,13 +18,16 @@ export function buildSharedQuote(
   quote: { title: string; finalPriceCents: number; validUntil: string },
   details: { description?: string | null; depositPercent: number; promo?: ActiveQuotePromo | null; now?: Date },
 ): SharedQuote {
+  // The reference photos and their notes never reach the card, the PDF or the link (#92): only the approved fields pass.
+  const shared = shareablePayload({ entity: 'quote', title: quote.title, finalPriceCents: quote.finalPriceCents, validUntil: quote.validUntil });
+  if (shared.entity !== 'quote') throw new Error('Cotización esperada.');
   return {
     shopName: "MACA D'tallitos florales",
-    title: quote.title,
+    title: shared.title,
     description: details.description?.trim() ?? '',
-    finalPrice: formatMoney(quote.finalPriceCents),
-    validity: formatShopDate(quote.validUntil, details.now ?? new Date()),
-    deposit: details.depositPercent > 0 ? formatMoney(suggestedAdvance(quote.finalPriceCents, details.depositPercent)) : '',
+    finalPrice: formatMoney(shared.finalPriceCents),
+    validity: formatShopDate(shared.validUntil, details.now ?? new Date()),
+    deposit: details.depositPercent > 0 ? formatMoney(suggestedAdvance(shared.finalPriceCents, details.depositPercent)) : '',
     ...(details.promo ? { promo: { label: details.promo.label, regularPrice: formatMoney(details.promo.regularPriceCents) } } : {}),
   };
 }

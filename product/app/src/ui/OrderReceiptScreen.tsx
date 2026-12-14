@@ -25,7 +25,7 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
   const [prepared, setPrepared] = useState<{ token: number; receipt: PublicReceipt; layout: string; uri: string | null; result: PreparedQuoteImage | ShareProblem } | null>(null);
   const card = useRef<View>(null);
   const quote = api.quoteData?.quotes.find((item) => item.id === order.quoteId);
-  const photo = receiptPhotoKey(order, quote?.shareImage === true);
+  const photo = receiptPhotoKey(order, quote);
   const { uri, pending: photoPending } = useImageSource(api, selected ? photo : null);
   const includePhoto = selected && photo !== null;
   const visiblePhoto = includePhoto ? uri : null;
@@ -202,13 +202,13 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
           <Pressable
             accessibilityRole="checkbox"
             aria-checked={selected}
-            accessibilityLabel="Incluir la foto de referencia"
+            accessibilityLabel="Incluir la foto del ramo"
             disabled={busy}
             onPress={togglePhoto}
             {...webSpace}
             style={({ pressed }) => [styles.checkboxRow, pressed && styles.pressed]}
           >
-            <Text style={styles.checkboxLabel}>Incluir la foto de referencia</Text>
+            <Text style={styles.checkboxLabel}>Incluir la foto del ramo</Text>
             <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.checkboxBox}>
               {selected && <Text style={styles.checkboxMark}>✓</Text>}
             </View>

@@ -154,7 +154,7 @@ function InlineClientValue({ field, value, editing, saving, focusValue, typograp
 }
 
 export function ClientProfile({ client, relationship, editing, saving, channelOpen, feedback, focusValue, onEdit, onChange, onFinish, onCancel,
-  onToggleChannel, onChannel, onContact, onOpenQuote, onOpenOrder, onNewQuote }: {
+  onToggleChannel, onChannel, onContact, onOpenQuote, onOpenOrder, onNewQuote, club, clubMotive }: {
   client: ClientRecord;
   relationship: ClientRelationship;
   editing: InlineEditing | null;
@@ -172,6 +172,9 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
   onOpenQuote: (id: string) => void;
   onOpenOrder: (id: string) => void;
   onNewQuote: () => void;
+  /** Club Florece (#199): the card after the conversion ribbon and, per order, why it counts or not. */
+  club?: ReactNode;
+  clubMotive?: (orderId: string) => string | null;
 }) {
   const { level, conversion, quoteCount, warning } = relationship.figures(client.id);
   const history = relationship.history(client.id);
@@ -230,13 +233,15 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
         ) : !warning && <Text style={styles.conversion}>Todavía no hay cotizaciones enviadas</Text>}
         {warning && <Text style={styles.detail} accessibilityLiveRegion="polite">{warning}</Text>}
       </View>
+      {club}
       <View style={styles.noteTarget}>
         <InlineClientValue field="notes" value={client.notes} typography={styles.note} {...inline} />
         {notice('notes')}
       </View>
       {history.map((item, index) => {
         const label = item.kind === 'order' ? 'Pedido' : 'Cotización';
-        const date = clientHistoryDate(item.createdAt);
+        const motive = item.kind === 'order' ? clubMotive?.(item.id) : null;
+        const date = clientHistoryDate(item.createdAt) + (motive ? ` · ${motive}` : '');
         return (
           <Tap key={`${item.kind}-${item.id}`} wide
             accessibilityLabel={`${item.title}, ${date}, ${label}`}
