@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "update-thesis-cut-december-11",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Tesis al corte del 11 de diciembre (#71). Solo texto; las marcas «[pendiente: …]» siguen hasta tener evidencia."
+}
