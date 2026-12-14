@@ -68,7 +68,7 @@
     {
       "id": "observability-smoke",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md · Sin registros ni métricas nuevas: los conflictos de turnos usan el canal de conflictos existente y el aviso de «Tu cuenta y este teléfono». Worker probado en workerd local con Vitest (server 233 de 233 en nube/95-archivo). El Worker de QA se comprueba al publicar.",
+      "evidence": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md · Sin registros ni métricas nuevas: los conflictos de turnos usan el canal de conflictos existente y el aviso de «Tu cuenta y este teléfono». Worker probado en workerd local con Vitest (server 240 de 240 en nube/95-archivo con main fusionado). El Worker de QA se comprueba al publicar.",
       "justification": null,
       "profileCondition": null
     },
