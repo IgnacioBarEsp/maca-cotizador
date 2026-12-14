@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 11 de diciembre de 2026: los datos personales vencidos también salen del teléfono
+
+- **Retención en el dispositivo (#222).** Cuando vence el plazo de una ficha, un pedido o una cotización, el teléfono quita también las copias que guardaba aparte: lo escrito en un cambio rechazado, los conflictos y las imágenes descargadas. Lo que no se ha enviado no se borra. Falta la prueba en Android. La evidencia está en [E-058](../evidence/E-058-device-personal-data.md).
+
 ## 11 de diciembre de 2026: la tesis al corte de ese día
 
 - **Corte del 11 de diciembre (#71).** La [tesis](../tesis/README.md) describe el sistema en la versión 1bd5eb6 de la rama principal: suma los rediseños de Cotizar y Enviar, las confirmaciones con «Deshacer», el teléfono de quien recibe, la protección del servicio y la app web más ligera; el capítulo VI cuenta 1125 pruebas. Siguen las cuatro marcas «[pendiente: …]». Borrador en una rama de trabajo, sin integrar.
