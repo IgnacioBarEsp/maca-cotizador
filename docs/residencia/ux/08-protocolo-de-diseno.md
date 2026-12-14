@@ -23,10 +23,12 @@ antes de elegir.** Margen, objetivo táctil, contraste y texto al 200 % son acce
 corrige y se captura otra vez antes de compararla. Una justificación solo responde a la pregunta de alcance (un patrón
 fuera de su sitio): nunca vale para dejar un hueco muerto, una acción lejos del dato, un símbolo ambiguo ni una pieza
 ajena a la familia. **Ninguna excepción quita la reversión de un borrado o de un pago ni la confirmación de lo
-irreversible** (regla 9). Deuda declarada: «Borrar de este teléfono y entrar» (P-43) no tiene Deshacer cuando no hay
-copia; la mitiga su confirmación en la ventana de la casa, que nombra lo que se borra. Fuera de estos vetos (mínimos,
-cuatro preguntas, reversión y confirmación, Blocker o Major abiertos), nada de este archivo, del arnés o de las capturas
-de ejemplo detiene el trabajo: todo se puede auditar y mejorar.
+irreversible** (regla 9). Un borrado nuevo necesita reversión: la confirmación sola se acepta solo para lo irreversible
+por naturaleza, y se anota como deuda. Deuda heredada, exclusiva de «Borrar de este teléfono y entrar» (P-43): no tiene
+Deshacer cuando no hay copia, y la mitiga su confirmación en la ventana de la casa, que nombra lo que se borra; no es
+precedente. Las reglas de forma, los patrones y las pantallas de referencia admiten excepción justificada. En cambio,
+sí detienen el trabajo los mínimos, las cuatro preguntas, la reversión y la confirmación, la evidencia y la fila de la
+galería antes de programar, y un Blocker o un Major abierto.
 
 ## 1. Roles, tokens y mínimos
 
@@ -95,7 +97,7 @@ Son diez como máximo. Una regla nueva reemplaza a otra o se funde con ella.
 6. **Un símbolo, un significado.** En una pantalla, cada forma dice una sola cosa (§7).
 7. **Editable es un subrayado fino con el lápiz al final,** solo en lo que se cambia seguido. Se edita ahí mismo, con su misma letra.
 8. **Palabras de florista, pocas.** Una idea por línea, ninguna línea de ayuda y nada repetido. Se explica con un dato.
-9. **Cada acción en su lugar, por complejidad, espacio y recuperación,** no por número de campos. Sobre el dato: un cambio corto y reversible, o expandir en contexto. En una hoja: una captura breve que cabe con el teclado abierto y el texto al 200 %. En otra pantalla: trabajo largo, que pide espacio o que cuesta rehacer. Deshacer antes que confirmar, con lo usual ya puesto; lo irreversible se confirma. Se verifica teclado, foco, cierre y retorno al control de origen.
+9. **Cada acción en su lugar, por complejidad, espacio y recuperación,** no por número de campos. Sobre el dato: un cambio corto y reversible, o expandir en contexto. En una hoja: una captura breve que cabe con el teclado abierto y el texto al 200 %. En otra pantalla: trabajo largo, que pide espacio o que cuesta rehacer. Deshacer antes que confirmar, con lo usual ya puesto: un borrado nuevo se revierte, y solo lo irreversible por naturaleza se confirma, anotado como deuda. Se verifica teclado, foco, cierre y retorno al control de origen.
 10. **Mostrar no mueve el esqueleto.** Lo que se abre va encima y se cierra de forma obvia: un globo anclado a su control para leer algo breve, una hoja para capturar y la ventana de la casa, nacida de su control, para confirmar. Solo expandir en contexto, a pedido de la florista, empuja lo de abajo.
 
 ## 3. Patrones y su alcance
