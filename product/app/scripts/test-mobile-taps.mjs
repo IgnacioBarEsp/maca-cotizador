@@ -86,6 +86,8 @@ test('Toques en el teléfono sin cuenta: las cinco pestañas responden al dedo',
     const selected = (name) => tab(name).and(page.locator('[aria-selected=true]')).waitFor({ timeout: 5000 });
 
     await page.goto(url);
+    // #137 (P-32): a fresh browser without an account sees the welcome first.
+    await button('Usar sin cuenta, solo en este teléfono').tap();
     await selected('Cotizar');
 
     await suite.test('la barra de pestañas cambia con tap y con un dedo que se mueve', async () => {

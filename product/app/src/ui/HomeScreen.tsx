@@ -8,7 +8,7 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { HOME_DEMO_PHOTOS } from './homeDemoPhotos';
-import { Heading, Notice, Row, Screen, scalableSize, Tap, Title } from './kit';
+import { Button, Heading, Notice, Row, Screen, scalableSize, Tap, Title } from './kit';
 import { LARGE_TEXT, useTextScale } from './textScale';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 
@@ -87,6 +87,13 @@ export function HomeScreen({
       <Screen>
         <Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>
         {api.lockNote !== '' && <Notice tone="warn">{api.lockNote}</Notice>}
+        {/* #137 (P-32): one tip after the welcome, next to where she starts; it goes with «Entendido» or her first tap. */}
+        {api.firstTip && (
+          <View>
+            <Notice>{hasRamos ? 'Empieza aquí: elige un ramo y MACA saca el precio con tus reglas.' : 'Empieza por tu Catálogo: ahí cargas tus ramos y sus precios.'}</Notice>
+            <Button variant="quiet" label="Entendido" onPress={api.dismissFirstTip} />
+          </View>
+        )}
         <View style={styles.waysList}>
           {ways.map(({ id, title, detail, onPress }) => {
             const photo = (size: 'hero' | 'soon') => (

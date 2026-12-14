@@ -34,7 +34,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 3 · 9 | Lo cargado marcado «Nuevo», o ramo o insumo guardado |
 | F-11b Cotizar desde la ficha del ramo | Catálogo | Catálogo → Ficha del ramo → Ajustar la cotización | 3 | Borrador de cotización |
 | F-12 Precios y Calcular porcentaje | Ajustes | Ajustes → Precios y descuentos → Calcular porcentaje | 3 | Precios guardados |
-| F-13 Primer uso y clave | Arranque | Cotizar, directo (P-30); propuesto: Bienvenida → recorrido → Cotizar (P-32) | 1; propuesto 8 · 9 | Dentro de la app |
+| F-13 Primer uso y clave | Arranque | Bienvenida → Cotizar con un aviso (P-32) | 5 · 7 | Dentro de la app, en Cotizar |
 | F-13b Volver a entrar y Cuenta | Arranque | Hola de nuevo → Cuenta | 1 · 5 | Dentro de la app |
 | F-14 Fechas especiales | Ajustes | Ajustes → Preferencias → Precios y descuentos | 4 (código) | Fecha guardada |
 | F-15 Reglas, Preferencias y Ayuda | Ajustes | Reglas, Preferencias, Ayuda | 1 · 5 | Preferencias guardadas |
@@ -154,19 +154,18 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-13 y F-13b Clave y cuenta.** Desde P-30 la app abre directo; la clave existe solo si se activa «Máxima seguridad» en Preferencias, y un navegador que ya tenía clave la conserva. Con ella, se entra escribiéndola. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». «Cuenta» (antes «Tu cuenta y este teléfono», P-21) vincula la cuenta y muestra los avisos. Sin cuenta, arriba elige entre «Iniciar sesión» y «Crear cuenta» (la fila de Ajustes ya dice «Sin cuenta»); crear pide nombre, correo y la contraseña dos veces, y deja la solicitud esperando a una administradora: nadie entra solo con el enlace. Mientras entra o crea cuenta, la pantalla es solo esa tarea: una línea de ayuda, y el aviso que produce el botón va debajo de él. Con cuenta, arriba van su nombre, su rol, lo que puede cambiar y, si es colaboradora, lo que cambia una administradora, «Cambiar de cuenta» y «Cerrar sesión» (con ventana; lo no enviado queda apartado como en P-13). Una administradora ve «Personas» (P-22): quién espera, con «Aprobar a …» y «Rechazar», y cada persona con «Cambiar permisos» y «Quitar acceso» (con ventana), menos ella misma; la fila «Cuenta» de Ajustes dice cuántas esperan. «Borrar mi cuenta…» va al final, pide la contraseña y la ventana de la casa con «Conservar» primero; la última administradora no puede borrarse ni quitarse. Si entra otra cuenta y el teléfono tiene algo sin enviar, el formulario se pliega y aparece la decisión (P-13): «Volver a la cuenta anterior», que pide su contraseña ahí mismo, o «Dejar pendiente y entrar», que lo deja aparte en el teléfono; «Entrar con otro correo» la cierra sin cambiar nada. Lo apartado queda en «Sigue solo en este teléfono», con cuánto espera y el correo oculto. «Entrar con esa cuenta» pide su contraseña, y también su correo si el teléfono se vinculó antes de esta versión y no lo guardó. Con eso se envía o, con la ventana de la casa y «Conservar» primero, se borra. Si otra cuenta está dentro con trabajo propio sin enviar, la decisión ofrece «Seguir en la cuenta que usas ahora» en lugar de volver. Lo que una restauración le quitó a una cuenta se aparta con ella y solo se ve cuando entra su dueña (D-056), sin «Borrar …» hasta que el teléfono lea su cuenta (m3); si su fila solo trae eso, dice «Entrar y verlo» y «Borrar sin verlo», porque no hay nada que enviar; lo que el servidor ya había rechazado vuelve a «por revisar» (D-055). Si el dispositivo apartado fue revocado, la cuenta entra como un dispositivo nuevo, lo apartado se borra al terminar el cambio y se le dice (D-054); si el cambio no termina, no se borra nada.
 
-**F-13 propuesto (P-32, ronda 1, #137).** Aún no programado; el mapa y `registry.ts` cambian cuando se programe. La primera vez en este teléfono, sin cuenta ni bienvenida vista:
+**F-13 Primer uso (P-32, #137).** La primera vez en un teléfono sin cuenta, la app abre en la bienvenida; se vuelve a ver desde Ajustes › Ayuda. La clave sigue existiendo solo con «Máxima seguridad» (P-30).
 
 | Pantalla | Acción | Lugar | Queda |
 |---|---|---|---|
-| Bienvenida | «Entrar con mi cuenta» | dato | Correo y contraseña se abren bajo el botón |
-| Bienvenida | Correo, contraseña y «Entrar» | dato | La cuenta vinculada y el catálogo del taller bajando |
-| Cotizar, Pedidos, Clientes y Catálogo | «Siguiente» en el globo anclado a cada pestaña (1 de 4 a 4 de 4) | dato | La pestaña real detrás de cada globo |
-| Catálogo (4 de 4) | «Cotizar mi primer ramo» | pantalla | Cotizar › Desde un ramo, la primera acción real |
+| Bienvenida | «Entrar con mi cuenta» | dato | Correo y contraseña en su lugar; la banda del logo se pliega |
+| Bienvenida | Correo, contraseña (con «Mostrar») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace» | dato | La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí» |
+| Cotizar | «Desde un ramo», junto al aviso | pantalla | La lista de ramos, la primera acción real; el aviso se va |
 
-- Toques: usual 8 (con cuenta y recorrido completo); largo 9 («Probar sin cuenta», recorrido que termina en «Agregar mis ramos» y, más tarde, entrar desde el vacío del Catálogo de P-31).
-- Viaja: el correo; la marca «bienvenida vista» en este teléfono.
-- Salida: «Cancelar» cierra el formulario; «Saltar» o «Terminar» en cualquier globo; se vuelve a ver en Ajustes › Ayuda › «Ver la bienvenida otra vez».
-- Estado final: dentro de la app, con la primera cotización empezada.
+- Toques: usual 5; largo 7, con «Olvidé mi contraseña» y «Enviarme el enlace» antes de entrar. Contados en el recorrido de Edge `scripts/test-first-run.mjs`.
+- Viaja: el correo y la contraseña de su cuenta.
+- Salida: «Cancelar» cierra el formulario; «Usar sin cuenta, solo en este teléfono» entra sin cuenta (P-31); «Entendido» quita el aviso.
+- Estado final: dentro de la app, en Cotizar.
 
 **F-14 Fechas especiales.** «Fechas especiales» vive en Ajustes › Preferencias, al final, desde P-21 (antes era la última fila de Ajustes): un interruptor general y una lista donde cada fecha tiene el suyo. «Agregar fecha» abre una hoja corta con nombre y día, y se guarda con «Guardar fecha». El recordatorio abre Precios con la promoción preparada. Cuesta 4 toques: «Agregar fecha», nombre, día y «Guardar fecha». Solo las fechas que ella agregó tienen «Quitar fecha», con «Deshacer» en su línea mientras haya lugar para devolverla. Las de México no se quitan: se apagan, y si les cambió el día, «Volver al …» lo devuelve. Desde P-29 ronda 2, con el general apagado la lista, «Ver tus N fechas» y «Agregar fecha» se ocultan (el largo suma 1 toque: encender el general); encendido, cada fecha muestra su día en gris, apagada o no, y plegada se ven las 3 próximas que avisan. Apagar una no mueve la lista. «Día de la Mujer» ya no viene entre las de México.
 
