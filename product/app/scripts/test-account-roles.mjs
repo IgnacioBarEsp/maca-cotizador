@@ -191,7 +191,7 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         // NUBE-232B (#232, E-079 M1): 8 o más y no una común; la regla sale bajo su campo al enviar, sin ayuda fija.
         assert.equal(await text(/^Al menos \d+ letras o números/).count(), 0, 'sin ayuda fija bajo la contraseña');
         const signUpPassword = page.getByLabel(/^Contraseña(\.|$)/).filter({ visible: true });
-        const signUpRepeat = page.getByLabel('Repite la contraseña', { exact: true }).filter({ visible: true });
+        const signUpRepeat = page.getByLabel(/^Repite la contraseña(\.|$)/).filter({ visible: true });
         await signUpPassword.fill('corta12');
         await signUpRepeat.fill('corta12');
         await button('Crear cuenta y pedir acceso').click();
@@ -204,7 +204,7 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await shot('p21-crear-comun');
         await signUpPassword.fill('clave-ficticia');
         assert.ok(await button('Crear cuenta y pedir acceso').isDisabled(), 'sin repetir la contraseña no se envía');
-        await page.getByLabel('Repite la contraseña', { exact: true }).filter({ visible: true }).fill('clave-ficticia');
+        await signUpRepeat.fill('clave-ficticia');
         await fits('crear cuenta');
         await headerClear('crear cuenta');
         // Orquestador M2 (#292): one task on the screen, and at 360 × 800 its button shows without scrolling.

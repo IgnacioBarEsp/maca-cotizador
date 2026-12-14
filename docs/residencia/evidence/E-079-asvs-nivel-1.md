@@ -27,16 +27,16 @@ El encargo pedía V1–V4, V6–V8, V11–V14 y V16. Al cruzarlo con el JSON del
 
 | Estado | Controles |
 |---|---|
-| Cumple | 49 |
-| Parcial | 6 |
+| Cumple | 48 |
+| Parcial | 7 |
 | No cumple | 1 |
 | No aplica | 11 |
 | No verificado | 3 |
 | **Total** | **70** |
 
-Huecos: 0 Blocker, 2 Major (M1 corregido en el PR [#326](https://github.com/IgnacioBarEsp/maca-cotizador/pull/326); M2 riesgo aceptado), 6 Minor. Detalle en [Huecos](#huecos).
+Huecos: 0 Blocker, 2 Major (M1 corregido en el PR [#326](https://github.com/IgnacioBarEsp/maca-cotizador/pull/326); M2 riesgo aceptado), 7 Minor. Detalle en [Huecos](#huecos).
 
-Actualización del 14 de diciembre de 2026 (NUBE-232B): 6.2.1 pasa de no cumple a parcial y 6.2.4 de no cumple a cumple con el PR #326 (rama `nube/clave-fuerte`, aún sin merge). El resto sigue sobre `main` en `2178335`.
+Actualización del 14 de diciembre de 2026 (NUBE-232B): 6.2.1 y 6.2.4 pasan de no cumple a parcial con el PR #326 (rama `nube/clave-fuerte`, aún sin merge). El resto sigue sobre `main` en `2178335`.
 
 ## V1 — Codificación y saneamiento
 
@@ -97,9 +97,9 @@ Actualización del 14 de diciembre de 2026 (NUBE-232B): 6.2.1 pasa de no cumple 
 | 6.2.1 Contraseña de al menos 8 | parcial | PR #326: `shared/src/domain/password-rule.ts:5,21`; `app/src/ui/DeviceScreen.tsx:165`; `app/src/ui/passwordForm.ts:12` | La app pide 8 al crear cuenta y al cambiarla; una cuenta con 6 sigue entrando. Firebase acepta 6 por su API hasta subir su política en la consola, que no está en el repositorio. M1 corregido en la app; queda m6. |
 | 6.2.2 La usuaria puede cambiar su contraseña | cumple | `app/src/ui/ChangePasswordScreen.tsx`; `app/src/shell/useSession.ts:1025-1041`; `app/src/sync/identity.ts:37-60` | «Cuenta › Cambiar contraseña», desde el PR #311. |
 | 6.2.3 El cambio pide la actual y la nueva | cumple | `app/src/ui/ChangePasswordScreen.tsx:112-116`; `app/src/sync/identity.ts:37-60` | Firebase vuelve a validar la actual antes de cambiarla y se comprueba que el token sea de la misma cuenta (`useSession.ts:1033-1035`). |
-| 6.2.4 Contra las 3000 contraseñas más comunes | cumple | PR #326: `shared/src/domain/common-passwords.ts`; `shared/src/domain/password-rule.ts:13,21` | Lista local de 1000 de 8 o más (las de menos ya las frena el largo): 73 escritas para MACA y las primeras de SecLists `10k-most-common` (MIT). Sin distinguir mayúsculas ni la forma de los acentos. Al crear cuenta y al cambiarla. M1 corregido. |
-| 6.2.5 Sin reglas de composición | cumple | `app/src/ui/DeviceScreen.tsx:103`; `app/src/ui/passwordForm.ts:13` | Solo se pide largo. |
-| 6.2.6 Campos enmascarados | cumple | `app/src/ui/DeviceScreen.tsx:239,254,255,310,365,489`; `app/src/ui/ChangePasswordScreen.tsx:112-116` | `secureTextEntry` en todos; el cambio de contraseña deja mostrarla un momento. |
+| 6.2.4 Contra las 3000 contraseñas más comunes | parcial | PR #326: `shared/src/domain/common-passwords.ts`; `shared/src/domain/password-rule.ts:13,21` | Lista local de 1000 de 8 o más (las de menos ya las frena el largo): 73 escritas para MACA y las primeras de SecLists `10k-most-common` (MIT). Sin distinguir mayúsculas ni la forma de los acentos. Al crear cuenta y al cambiarla. El control pide al menos 3000 que cumplan la política (8 o más); son 1000. M1 corregido en la app; queda m7. |
+| 6.2.5 Sin reglas de composición | cumple | `shared/src/domain/password-rule.ts:21-24` | Solo se pide largo y que no sea común. |
+| 6.2.6 Campos enmascarados | cumple | `app/src/ui/DeviceScreen.tsx:250,265,267,322,377,501`; `app/src/ui/ChangePasswordScreen.tsx:112-116`; `app/src/ui/kit.tsx:467-472` | `secureTextEntry` en todos; en «Cambiar contraseña» cada campo tiene su botón «Mostrar» / «Ocultar» para verla un momento. |
 | 6.2.7 Pegar y gestores de contraseñas | cumple | `app/src/ui/DeviceScreen.tsx`; `app/src/ui/ChangePasswordScreen.tsx:112-116` | No se bloquea pegar; el cambio declara `current-password` y `new-password` para los gestores. |
 | 6.2.8 Contraseña tal como se escribe | cumple | `app/src/shell/useSession.ts:119,124` | Se recorta el correo, no la contraseña. |
 | 6.3.1 Contra fuerza bruta y relleno de credenciales | no verificado | `app/src/sync/identity.ts:65,181,190` | La app traduce el bloqueo de Firebase (`TOO_MANY_ATTEMPTS_TRY_LATER`), pero el umbral vive en Firebase y no se pudo ver. El Worker limita por IP y por cuenta. Hueco m4. |
@@ -197,7 +197,7 @@ Algunas de estas comprobaciones son de nivel 2 o no están en el ASVS; se dejan 
 |---|---|---|
 | Worker: autenticación Firebase | cumple | Ver V9 y V7. |
 | Worker: roles (#292) | cumple | Ver V8 y [E-076](E-076-cuentas-roles-p21-p22.md). |
-| Worker: límite de tasa | cumple | `server/src/index.ts:41,57,118-126`; `server/wrangler.app.jsonc`: 300 por 60 s, falla cerrado; `server/test/hardening.test.ts`, `server/test/wrangler-app.test.ts`. |
+| Worker: límite de tasa | cumple por lectura de código | `server/src/index.ts:41,57,118-126`; `server/wrangler.app.jsonc`: 300 por 60 s, falla cerrado; `server/test/hardening.test.ts`, `server/test/wrangler-app.test.ts`. |
 | Worker: CORS | cumple | Ver 3.4.2 y 3.5.2. Si algún día la app web vive en otro origen, hará falta CORS con origen fijo. |
 | App: almacenamiento local | cumple | SQLCipher en el teléfono; en web, AES-GCM con llave derivada por PBKDF2 que nunca se guarda (`app/src/storage/web-crypto.ts`); `allowBackup: false`. |
 | App: HTTPS forzado | cumple | `app/src/shell/useSession.ts:46-60` ([#300](https://github.com/IgnacioBarEsp/maca-cotizador/pull/300)). |
@@ -211,7 +211,7 @@ Algunas de estas comprobaciones son de nivel 2 o no están en el ASVS; se dejan 
 
 | Id | Clase | Controles | Hueco | Corrección sugerida |
 |---|---|---|---|---|
-| M1 | Major, **corregido** | 6.2.1, 6.2.4 | Contraseña mínima de 6 (registro y cambio) y sin lista de contraseñas comunes. | Corregido en el PR [#326](https://github.com/IgnacioBarEsp/maca-cotizador/pull/326) (NUBE-232B): 8 o más y sin las comunes al crear cuenta y al cambiarla. La política de Firebase queda como m6. |
+| M1 | Major, **corregido** | 6.2.1, 6.2.4 | Contraseña mínima de 6 (registro y cambio) y sin lista de contraseñas comunes. | Corregido en el PR [#326](https://github.com/IgnacioBarEsp/maca-cotizador/pull/326) (NUBE-232B): 8 o más y sin las comunes al crear cuenta y al cambiarla. La política de Firebase queda como m6 y el largo de la lista como m7. |
 | M2 | Major, **riesgo aceptado** | 15.2.1 | 2 hallazgos altos en dependencias de compilación de la app; el criterio del #232 pide 0 altos abiertos. | Riesgo aceptado por Orquestador el 14 de diciembre de 2026: corregirlo exige cambiar Expo de versión mayor. Están en herramientas de compilación, fuera del paquete web. Se revisa al subir Expo; el plazo queda con m3. |
 | m1 | Minor | 3.4.1 | `/api/*` y `/health` sin HSTS ni `nosniff`. | Añadir los encabezados en `json()` y en las respuestas de texto del Worker. |
 | m2 | Minor | 7.4.1 | Cerrar sesión no revoca la credencial en el servidor. | Llamar a la revocación del propio dispositivo antes de borrar la credencial local. |
@@ -219,6 +219,7 @@ Algunas de estas comprobaciones son de nivel 2 o no están en el ASVS; se dejan 
 | m4 | Minor | 6.1.1, 6.3.1 | El límite de intentos de Firebase no está documentado ni comprobado. | Anotar qué ofrece Firebase y revisar su consola. |
 | m5 | Minor | 14.3.1 | El trabajo no enviado queda cifrado en el teléfono al cerrar sesión. | Riesgo aceptado por D-054; dejarlo escrito como tal. |
 | m6 | Minor | 6.2.1 | La política de contraseñas de Firebase no está comprobada: su API puede aceptar 6 sin pasar por la app. | En la consola de Firebase, subir el mínimo a 8 y exigirlo solo al crear o cambiar, para que las cuentas con 6 sigan entrando. Gate manual del PC. |
+| m7 | Minor | 6.2.4 | La lista de comunes tiene 1000 de 8 o más; el control pide al menos 3000 que cumplan la política. | Completarla con las de 8 o más de una lista pública más larga (SecLists, MIT), local y sin red. |
 
 Sin Blockers.
 
