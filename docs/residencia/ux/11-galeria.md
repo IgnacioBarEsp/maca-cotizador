@@ -245,6 +245,7 @@ Respuestas:
 - **M-4, aceptado en parte.** Al entrar se dice el folio nuevo, una vez: «Tu pedido tiene folio nuevo: D7-0013.». Guardar `L0-0001` como alias buscable pediría un campo que el Worker no acepta, así que se rechaza para este cambio. La anulación de pagos viaja en orden causal: probada con el Worker real (pago de 5000, su reversa y el de 500).
 - **Minor de la revisión, aceptados.** Si después de un corte elige borrar o seguir, la copia apartada se descarta (`dropCarried`). En un reintento se vuelve a leer cada registro, así que viaja lo editado después del corte. La ventana ya no repite el conteo.
 - **Rechazado.** Fusionar clientas repetidas por nombre o teléfono: podría juntar a dos personas, y MACA aún no puede unir fichas. Queda como límite conocido. La deuda `[Global]` de `ConfirmWindow` (serif en las opciones, divisores) sigue fuera de este cambio.
+- **Revisión 2 de #384, Minor.** Al 200 % la ventana se voltea hacia arriba. `ConfirmWindow` gana `nearFirst`: invierte el orden cuando abre hacia el otro lado, así que «Seguir sin cuenta» queda siempre junto al botón ([captura](propuestas/P-43/p43-real-ventana-360-200.png)). El cambio a `kit.tsx` es mínimo y se monta sobre #383. Solo lo usa esta ventana. `[Local]`
 - **Pendiente.** Una captura real con la línea «No pasa y se borra aquí»: sin cuenta, Precios no se puede editar, y el recorrido no crea ramos. Está probada en vitest (`carryLocal.test.ts`).
 
 **P-40 ronda 2 · crítica de Gemini y revisión de código (#375).** A′ queda programada:

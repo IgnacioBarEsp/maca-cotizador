@@ -305,7 +305,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
               opens below the button that asked, so the choice nearest the thumb keeps her work (Gemini M-3), from «Entrar»
               or from «Crear cuenta» when the account is already active (revisión de código). */}
           {api.localPrompt !== null && (
-            <ConfirmWindow open anchor={() => enterButton.current ?? signUpButton.current} side="below" disabled={api.busy}
+            <ConfirmWindow open anchor={() => enterButton.current ?? signUpButton.current} side="below" nearFirst disabled={api.busy}
               label={api.localPrompt.canCarry ? LOCAL_COPY.carryLabel(api.localPrompt.unsent) : LOCAL_COPY.label(api.localPrompt.unsent)}
               note={api.localPrompt.canCarry ? LOCAL_COPY.carryNote(api.localPrompt.carried, api.localPrompt.left) : LOCAL_COPY.note(api.localPrompt.unsent)}
               raised={<Button variant="outline" label={mode === 'crear' ? 'Crear cuenta y pedir acceso' : 'Entrar con mi cuenta'} onPress={() => undefined} disabled />}

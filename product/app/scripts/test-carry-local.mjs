@@ -118,6 +118,10 @@ test('P-43: llevar lo de este teléfono a mi cuenta', { timeout: 600000 }, async
     const dialog = await page.getByRole('dialog').filter({ visible: true }).last().boundingBox();
     assert.ok(dialog.y >= 0 && dialog.y + dialog.height <= 800, `la ventana cabe (${dialog.y} + ${dialog.height})`);
     await page.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).first().waitFor();
+    // Revisión 2 de #384: whichever way the window opens, «Seguir sin cuenta» is the choice next to the button.
+    const enterBox = await page.getByRole('button', { name: 'Entrar con mi cuenta' }).first().boundingBox();
+    const near = async (name) => { const box = await button(name).boundingBox(); return Math.abs(box.y + box.height / 2 - (enterBox.y + enterBox.height / 2)); };
+    assert.ok(await near('Seguir sin cuenta') < await near('Borrar de este teléfono y entrar'), 'Seguir sin cuenta queda del lado del botón');
     for (const name of ['Seguir sin cuenta', 'Llevarlo a mi cuenta', 'Borrar de este teléfono y entrar']) {
       await button(name).scrollIntoViewIfNeeded();
       const box = await button(name).boundingBox();
