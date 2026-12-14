@@ -57,6 +57,14 @@ it('un pedido que la cuenta no tomó dice por qué, que sigue aquí y si trae un
   expect(notice('quote_not_accepted')).toBe('Pedido «Ramo ficticio». Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta. El pedido y su pago siguen en este teléfono.');
   expect(notice('gone', { ...order, initialPayment: undefined })).toBe('Pedido «Ramo ficticio». Se borró la cotización de este pedido. El pedido sigue en este teléfono.');
   expect(notice('bad_folio')).toContain('Este pedido no se pudo guardar en tu cuenta. El pedido y su pago siguen');
+  const sale = {
+    ...order,
+    fields: { ...fields, origin: 'mostrador', clientId: 'clienta-ficticia' },
+    counterQuote: { fields: { entry: 'mostrador', clientId: 'clienta-ficticia' }, baseRevision: 0 },
+  };
+  expect(notice('bad_fields:clientId:borrada', sale)).toBe(
+    'Pedido «Ramo ficticio». La clienta de este pedido ya no está en Clientes. Un pedido guardado no se puede cambiar: hazlo de nuevo con otra clienta. El pedido y su pago siguen en este teléfono.',
+  );
 });
 
 it('dirige los rechazos de pago a Pedidos sin pedir volver a guardar', () => {

@@ -36,7 +36,8 @@ describe('lo que se escribe al salir de una pantalla (#256)', () => {
 
   it('quitar un aviso se escribe en segundo plano y con su propio mensaje', () => {
     const session = readFileSync(join(__dirname, 'useSession.ts'), 'utf8');
-    // Rejected changes, conflicts and, since the rerevisión 2 of 262b (m1), what a restore took: all with the tap's account.
-    expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(3);
+    // Rejected changes, conflicts and, since the rerevisión 2 of 262b (m1), what a restore took, and since P-19 B its
+    // «Ya lo capturé»: all with the tap's account.
+    expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(4);
   });
 });

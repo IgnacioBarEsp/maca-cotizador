@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "guard-client-links-and-hide-recovered",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Rehecho de sync-perdidas sobre main: m5 (clienta borrada, motor y Worker) y «Ya lo capturé» (P-19 B). Revisión adversarial CAMBIOS corregida con prueba. Sin deuda: lo pendiente (recorrido en Edge, lector de pantalla, crítica externa de P-19) son tareas del change en la PC. Un alta pendiente cuyo clientId cambió después sigue bloqueando el borrado de su clienta anterior: es el lado seguro y hoy la app no borra clientas."
+}

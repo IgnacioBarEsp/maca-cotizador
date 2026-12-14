@@ -505,7 +505,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           {belowCost && <Text style={styles.error}>Con este precio no cubres lo que te cuesta ({formatMoney(draft.costCents)}).</Text>}
           {suggestedPrice !== null && mainReference && (
             <View style={styles.feedbackRow}>
-              <Text style={[type.small, styles.flex]}>El precio {referenceName(mainReference)} cambió a {formatMoney(suggestedPrice)}.</Text>
+              <Text style={[type.small, styles.flex]}>El precio {referenceName(mainReference).replace(/ /g, '\u00a0')} cambió a {formatMoney(suggestedPrice)}.</Text>
               <Button compact variant="quiet" disabled={editorDisabled} label={`Usar ${formatMoney(suggestedPrice)}`} onPress={() => { setEnteredAmount(null); update(useSuggestedPrice); }} />
             </View>
           )}
