@@ -126,6 +126,7 @@ function toModel(record: LocalRecord): ModelRecord {
     photoKey: optionalStr(f.photoKey),
     recipe: list<RecipeLine>(f.recipe),
     variants: list<Variant>(f.variants),
+    sizeName: optionalStr(f.sizeName),
     active: f.active !== false,
     createdBy: str(f.createdBy),
     createdAt: str(f.createdAt),
@@ -227,12 +228,13 @@ export interface ModelInput {
   photoKey?: string | null;
   recipe: RecipeLine[];
   variants: Variant[];
+  sizeName?: string | null;
   active: boolean;
 }
 
 /** The form values of a stored model; also the base its edit is compared against. */
 export function modelInputOf(model: ModelRecord): ModelInput {
-  return { name: model.name, description: model.description ?? '', photoKey: model.photoKey, recipe: model.recipe, variants: model.variants, active: model.active };
+  return { name: model.name, description: model.description ?? '', photoKey: model.photoKey, recipe: model.recipe, variants: model.variants, sizeName: model.sizeName ?? null, active: model.active };
 }
 
 export function modelFields(input: ModelInput): Fields {
@@ -246,6 +248,7 @@ export function modelFields(input: ModelInput): Fields {
     photoKey: input.photoKey ?? null,
     recipe: JSON.stringify(recipe),
     variants: JSON.stringify(input.variants.map((variant) => ({ id: variant.id, label: variant.label.trim(), multiplier: variant.multiplier }))),
+    sizeName: input.sizeName?.trim() || null,
     active: input.active,
   };
 }

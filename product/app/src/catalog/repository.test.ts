@@ -146,6 +146,30 @@ describe('catálogo de la app', () => {
     expect(after).toMatchObject({ active: false, recipe: [expect.objectContaining({ qty: '5' })] });
   });
 
+  it('el nombre del tamaño de la receta va y vuelve, y un ramo anterior sin él sigue igual (#359)', async () => {
+    const d = deps();
+    const rose = (await saveMaterial(d, null, material())).id;
+    // A bouquet saved before #359 has no sizeName: it reads as null and an unrelated edit does not write it.
+    const { id } = await saveModel(d, null, { name: 'Ramo ficticio', description: '', recipe: [line(rose, '3')], variants: [], active: true });
+    expect((await d.store.getRecord('model', id))?.fields).not.toHaveProperty('sizeName');
+    const before = (await loadCatalog(d.store)).models[0];
+    if (!before) throw new Error('modelo no guardado');
+    expect(before.sizeName).toBeNull();
+    const base = modelInputOf(before);
+    await saveModel(d, id, { ...base, recipe: [line(rose, '4')] }, base);
+    expect(Object.keys((await d.store.listPending()).at(-1)?.op.fields ?? {})).toEqual(['recipe']);
+    // Naming the recipe's size sends only that field and reads back the same.
+    const named = modelInputOf((await loadCatalog(d.store)).models[0]!);
+    await saveModel(d, id, { ...named, sizeName: ' Grande ' }, named);
+    expect((await d.store.listPending()).at(-1)?.op.fields).toEqual({ sizeName: 'Grande' });
+    const after = (await loadCatalog(d.store)).models[0]!;
+    expect(after.sizeName).toBe('Grande');
+    // Clearing it writes null, and the bouquet is «Normal» again.
+    await saveModel(d, id, { ...modelInputOf(after), sizeName: null }, modelInputOf(after));
+    expect((await d.store.listPending()).at(-1)?.op.fields).toEqual({ sizeName: null });
+    expect((await loadCatalog(d.store)).models[0]?.sizeName).toBeNull();
+  });
+
   it('un material en una receta solo se desactiva (CA-CAT-06)', async () => {
     const d = deps();
     const used = (await saveMaterial(d, null, material())).id;

@@ -160,10 +160,13 @@ export function Screen({ children, footer, scrollKey, scrollRef, contentStyle, o
   );
 }
 
-export function ChevronRow({ label, onPress, expanded }: { label: string; onPress: () => void; expanded?: boolean }) {
+export function ChevronRow({ label, onPress, expanded, note }: { label: string; onPress: () => void; expanded?: boolean; note?: string }) {
   return (
-    <Tap wide instant style={styles.chevronRow} accessibilityLabel={label} expanded={expanded} onPress={onPress}>
-      <Text style={type.heading}>{label}</Text><Icon name="chevron" size={15} tint={color.muted} />
+    <Tap wide instant style={styles.chevronRow} accessibilityLabel={note ? `${label}, ${note}` : label} expanded={expanded} onPress={onPress}>
+      {note ? (
+        <View style={{ flexShrink: 1 }}><Text style={type.heading}>{label}</Text><Text style={[type.small, { color: color.muted }]}>{note}</Text></View>
+      ) : <Text style={type.heading}>{label}</Text>}
+      <Icon name="chevron" size={15} tint={color.muted} />
     </Tap>
   );
 }
