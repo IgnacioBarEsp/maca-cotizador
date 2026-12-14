@@ -180,7 +180,7 @@ export function QuoteShareScreen({ api, quote, description, onChangeDescription,
   const shared = useMemo(() => finalPriceCents !== null && validUntil
     ? buildSharedQuote({ title, finalPriceCents, validUntil }, { description: sharedDescription, depositPercent, promo })
     : null, [title, finalPriceCents, validUntil, sharedDescription, depositPercent, promo]);
-  // The editor shows this notice before «Ver tarjeta». A quote that was waiting for an answer and is a draft again skipped
+  // The editor shows this notice before «Ver la cotización para enviar». A quote that was waiting for an answer and is a draft again skipped
   // the editor, so with other prices today the next step is to look at them there and decide, not to send (P-06).
   const wasWaiting = useRef(false);
   if (waiting) wasWaiting.current = true;

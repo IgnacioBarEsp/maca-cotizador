@@ -73,6 +73,19 @@ export function referenceName(factor: Pick<Factor, 'label'>): string {
   return PERCENT_LABEL.test(label) ? `al ${label.replace(/^(?:al\s+)?/i, '')}` : label;
 }
 
+/**
+ * How far a percentage price is from the full price: «−31 %» for «69 %», «+20 %» for «120 %». Null for 100 % and for
+ * a label that is not a percentage. «al 69 %» alone read as a 69 % discount (#353).
+ */
+export function percentDifference(label: string): string | null {
+  const match = /^(?:al\s+)?(\d+(?:[.,]\d+)?)\s*%$/i.exec(label.trim());
+  if (!match) return null;
+  const value = Number(match[1]!.replace(',', '.'));
+  if (!Number.isFinite(value) || value === 100) return null;
+  const delta = Math.round(Math.abs(100 - value) * 100) / 100;
+  return `${value < 100 ? '\u2212' : '+'}${delta}\u00a0%`;
+}
+
 export function basePriceOf(model: ModelRecord, materials: MaterialRecord[], factors: Factor[]): number | null {
   const result = modelCost(model, materials, factors);
   if (!result.ok) return null;

@@ -46,7 +46,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'HomeScreen', action: 'Desde un ramo', result: 'La lista de ramos', place: 'pantalla' },
         { screen: 'BouquetPicker', action: 'Elegir el ramo', result: 'El editor con la receta y el precio', place: 'pantalla' },
-        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver tarjeta»', result: 'La tarjeta lista para enviar', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver la cotización para enviar»', result: 'La tarjeta lista para enviar', place: 'dato' },
         { screen: 'QuoteShareScreen', action: '«Enviar» y, al volver de la app elegida, «Ya aceptó»', result: 'La cotización aceptada, con «Deshacer»', place: 'dato' },
       ],
       taps: { usual: 9, long: null, source: 'recorrido' },
@@ -73,7 +73,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'HomeScreen', action: 'Ramo especial', result: 'Las flores e insumos del catálogo, con un buscador', place: 'pantalla' },
         { screen: 'SpecialScreen', action: 'Buscar cada flor y poner su cantidad', result: 'Lo elegido sube; el pie suma al 100 % y, con monto, dice cuánto queda o cuánto se pasa', place: 'dato' },
         { screen: 'SpecialScreen', action: '«Seguir»', result: 'El editor al 100 %, ligado a la regla, con su costo y los precios de la regla', place: 'pantalla' },
-        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver tarjeta»', result: 'La tarjeta con la lista de flores, que se puede cambiar antes de enviar', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver la cotización para enviar»', result: 'La tarjeta con la lista de flores, que se puede cambiar antes de enviar', place: 'dato' },
       ],
       taps: { usual: 15, long: 19, source: 'codigo' },
       remember: 'Las flores y sus cantidades; el monto de Por presupuesto, hasta la cotización guardada',
@@ -103,7 +103,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'HomeScreen', action: 'Por presupuesto', result: 'El monto, vacío y con el teclado abierto', place: 'pantalla' },
         { screen: 'BudgetScreen', action: 'Escribir el monto', result: 'Debajo, los ramos que entran del más cercano al más lejano; si ninguno entra, los 3 más cercanos', place: 'dato' },
         { screen: 'BudgetScreen', action: 'Elegir el ramo', result: 'El editor con el monto o el 100 %, lo que sea menor, y «Presupuesto»; si no entraba, al 100 % con «te pasas»', place: 'pantalla' },
-        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver tarjeta»', result: 'La tarjeta lista para enviar', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver la cotización para enviar»', result: 'La tarjeta lista para enviar', place: 'dato' },
       ],
       taps: { usual: 8, long: 10, source: 'codigo' },
       remember: 'El monto viaja hasta la cotización guardada y a «Hacer otra versión»; el ramo y su tamaño',
@@ -112,7 +112,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-05', name: 'Enviar y dar seguimiento', tab: 'cotizar',
-      trigger: '«Ver tarjeta» en el editor; «Ver cotizaciones» en Cotizar (P-34)',
+      trigger: '«Ver la cotización para enviar» en el editor; «Ver cotizaciones» en Cotizar (P-34)',
       steps: [
         { screen: 'QuoteShareScreen', action: '«Enviar» y elegir la app; «Ya la mandé» si salió por otro medio', result: '«Por responder», con «No la mandé» disponible; si la hoja no abrió, sigue lista', place: 'dato' },
         { screen: 'HomeScreen', action: '«Ver cotizaciones», con cuántas están pendientes', result: 'La lista en «Pendientes», con el título como filtro', place: 'pantalla' },

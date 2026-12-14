@@ -60,7 +60,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 |---|---|---|---|
 | Cotizar | Desde un ramo | pantalla | La lista de ramos |
 | Desde un ramo | Elegir el ramo | pantalla | El editor |
-| Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta |
+| Ajustar la cotización | «Para» y «Ver la cotización para enviar» | dato | La tarjeta |
 | Lista para enviar | «Enviar» y, al volver de la app elegida, «Ya aceptó» | dato | Aceptada, con «Deshacer» y «Apartar el pedido» |
 
 - Viaja: el ramo y la clienta.
@@ -80,7 +80,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Cotizar | Ramo especial | pantalla | Las flores e insumos del catálogo, con un buscador |
 | Ramo especial | Buscar y poner la cantidad | dato | Lo elegido sube al entrar o al buscar, nunca bajo el dedo; el pie suma al 100 % |
 | Ramo especial | «Seguir» | pantalla | El editor al 100 %, ligado a la regla |
-| Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta con la lista de flores |
+| Ajustar la cotización | «Para» y «Ver la cotización para enviar» | dato | La tarjeta con la lista de flores |
 
 - La app no elige flores ni propone cantidades. Desde Por presupuesto, el pie dice «Quedan $…» o «Te pasas $…» y el monto viaja hasta la cotización guardada.
 - La tarjeta lleva lo que la clienta ve en el ramo (flores, surtidos y follaje) con su cantidad, sin precios ni insumos. «Cambiar la lista de flores» la corrige antes de enviar, y al enviar se guarda la lista que vio la clienta (revisión nube #49, B1).
@@ -95,7 +95,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Por presupuesto | Escribir el monto | dato | Debajo, los ramos que entran, del más cercano al más lejano, con «ganas» y el último precio cobrado |
 | Por presupuesto | Elegir el ramo | pantalla | El editor con el monto o el 100 %, lo que sea menor, y «Presupuesto» |
 | Por presupuesto | Ninguno entra: elegir uno de los 3 más cercanos | pantalla | El editor al 100 % con «te pasas», que baja al quitar flores |
-| Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta |
+| Ajustar la cotización | «Para» y «Ver la cotización para enviar» | dato | La tarjeta |
 
 - Entra un ramo, y cada tamaño por separado, si el monto alcanza su precio más bajo de la regla **sin promociones**. Se cobra el monto o el 100 %, lo que sea menor; nunca menos que la regla.
 - Viaja: el monto (`budgetCents`) hasta la cotización guardada y a «Hacer otra versión»; el ramo y su tamaño.
@@ -110,7 +110,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - «Cancelar cotización» pide confirmar en su lugar;
 - «Hacer otra versión» crea un borrador y es el botón principal cuando ya venció.
 
-El caso usual cuenta 3 toques: «Ver tarjeta», la clienta y «Enviar». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.
+El caso usual cuenta 3 toques: «Ver la cotización para enviar», la clienta y «Enviar». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.
 
 **F-06 Apartar el pedido.** «Apartar el pedido», en la cotización aceptada, abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
 

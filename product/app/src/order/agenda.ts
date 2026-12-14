@@ -26,6 +26,22 @@ export function agendaTabMatcher(tab: AgendaTab, now: Date): (order: OrderRecord
   };
 }
 
+/**
+ * The next day with deliveries after the empty «Hoy» or «Mañana», and how many: what the empty day says instead of a
+ * bare «Hoy no hay entregas» (#353, Fresha in 13-referentes). Null when nothing comes later.
+ */
+export function nextDelivery(orders: readonly OrderRecord[], after: 'hoy' | 'manana', now: Date) {
+  const today = localDate(now);
+  const from = after === 'hoy' ? today : addDays(today, 1);
+  const later = orders.filter((order) => order.deliveryDate > from && order.state !== 'cancelado'
+    && order.state !== 'entregado');
+  if (!later.length) return null;
+  const date = later.reduce((first, order) => order.deliveryDate < first ? order.deliveryDate : first, later[0]!.deliveryDate);
+  const count = later.filter((order) => order.deliveryDate === date).length;
+  const tab: AgendaTab = date === addDays(today, 1) ? 'manana' : 'proximos';
+  return { date, count, tab, label: agendaDayLabel(later.find((order) => order.deliveryDate === date)!, now) };
+}
+
 export function agendaDayLabel(order: OrderRecord, now: Date): string {
   const today = localDate(now);
   if (order.deliveryDate === today) return 'Hoy';

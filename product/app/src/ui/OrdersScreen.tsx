@@ -4,7 +4,7 @@ import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import {
-  AGENDA_TABS, agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher,
+  AGENDA_TABS, agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, nextDelivery,
   type AgendaTab,
 } from '../order/agenda';
 import { paymentSummary, type Payment } from '../order/payments';
@@ -99,12 +99,7 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
   const resultsLabel = 'Resultados de ' + SEASON_NAMES[defaultSeason(now).kind];
   return (
     <View style={styles.root}>
-      <Screen
-        contentStyle={styles.content}
-        footer={<View style={styles.footer}>
-          <Button compact variant="quiet" label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
-        </View>}
-      >
+      <Screen contentStyle={styles.content}>
         <TitleFilter
           label={DAYS[tab]}
           accessibilityLabel={`Filtrar pedidos: ${DAYS[tab]}`}
@@ -122,13 +117,17 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
         {/* P-27 C2: the season's results start here, one row under the day (F-19). */}
         <ChevronRow label={resultsLabel} onPress={() => setResults(true)} />
         <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
+        {/* #353 and 13-referentes: the quick sale sits by the list it adds to, not alone at the foot after a gap (rule 4). */}
+        <View style={styles.saleRow}>
+          <Button compact variant="quiet" label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
+        </View>
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
         <RejectedOrders api={api} onRecover={onRecover} />
         <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
           lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
         {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
-        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} />
+        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} onTab={setTab} />
       </Screen>
     </View>
   );
@@ -140,8 +139,8 @@ function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
   return <Body muted>{lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>;
 }
 
-export function AgendaResults({ api, tab, query, now, onOpen }: {
-  api: SessionApi; tab: AgendaTab; query: string; now: Date; onOpen: (id: string) => void;
+export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
+  api: SessionApi; tab: AgendaTab; query: string; now: Date; onOpen: (id: string) => void; onTab?: (tab: AgendaTab) => void;
 }) {
   const orders = api.orderData?.orders ?? [];
   const clients = new Map(api.quoteData?.clients.map(({ id, name }) => [id, name]));
@@ -167,12 +166,15 @@ export function AgendaResults({ api, tab, query, now, onOpen }: {
   const searching = query.trim() !== '';
 
   if (!agenda.orders.length) {
+    const next = !searching && onTab && (tab === 'hoy' || tab === 'manana') ? nextDelivery(orders, tab, now) : null;
     return (
       <View style={styles.emptyWrap}>
         <Body muted>
           {searching ? 'No encontré pedidos con esa búsqueda.' : tab === 'cancelados' ? 'No hay pedidos cancelados.'
             : tab === 'proximos' ? 'No hay entregas programadas para después de mañana.' : `${DAYS[tab]} no hay entregas.`}
         </Body>
+        {next && onTab && <ChevronRow label={`La próxima entrega: ${next.tab === "manana" ? "mañana" : next.label} · ${next.count} ${next.count === 1 ? 'pedido' : 'pedidos'}`}
+          onPress={() => onTab(next.tab)} />}
       </View>
     );
   }
@@ -187,6 +189,7 @@ export function AgendaResults({ api, tab, query, now, onOpen }: {
         const showDay = tab === 'proximos' || tab === 'cancelados' || (searching && !matchesTab(order));
         const detail = [
           client,
+          order.state !== 'cancelado' && balance > 0n ? 'Falta cobrar' : null,
           !time && shift ? shift.label : null,
           agendaLocation(order, zones),
           showDay ? labelForDay(order) : null,
@@ -224,5 +227,5 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
   rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   emptyWrap: { paddingVertical: space.lg },
-  footer: { paddingHorizontal: space.xl, paddingVertical: space.xs, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  saleRow: { alignItems: 'flex-end', marginTop: -space.sm },
 });

@@ -6,7 +6,7 @@
 // - half a meter («.5» and «0.5» on Cinta) and unreadable amounts («1.23456789», letters → «revisa», aria-invalid; «», 0, «.» unmarked);
 // - searching «lis» and + twice, two taps on the same spot of Rosa, Eucalipto and Papel, − to 0 and + back in place;
 // - «Seguir», back and «Seguir» again unchanged and after changing flowers (keeping the written price);
-// - «Ver tarjeta» with paper in the recipe: no costs, no prices and no paper; changing the list and sending («Ya la mandé» & «Enviar»);
+// - «Ver la cotización para enviar» with paper in the recipe: no costs, no prices and no paper; changing the list and sending («Ya la mandé» & «Enviar»);
 // - a flower held in two lines of the editor (2 + 3 → row shows 5; adding another keeps 2 + 3; + on roses makes 6 in one line);
 // - Por presupuesto › «Armar uno desde cero»: «Quedan», «Justo en» and «Te pasas», and season prices in the reopened draft.
 // Fictitious data only (D-031). Run it with node --test scripts/test-special-flow.mjs; MACA_SPECIAL_CAPTURE_DIR keeps captures.
@@ -231,8 +231,8 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
       assert.equal(await page.locator('input[aria-label^="Cantidad de Papel kraft ficticio en "]').count(), 1, `la receta nueva incluye el papel (${size})`);
       assert.equal((await quotes()).filter((quote) => quote.entry === 'cero').length, 1, `sigue siendo el mismo borrador (${size})`);
 
-      // 5. «Ver tarjeta» with flowers, foliage AND paper in the recipe: the card lists no price, no cost and no paper.
-      await tap(button('Ver tarjeta'));
+      // 5. «Ver la cotización para enviar» with flowers, foliage AND paper in the recipe: the card lists no price, no cost and no paper.
+      await tap(button('Ver la cotización para enviar'));
       await tap(page.getByRole('button', { name: /Florista ficticia/ }).filter({ visible: true }).first());
       await text('Lista para enviar').waitFor();
       const list = 'Lisianthus ficticio, 2 tallos\nRosa ficticia, 1 tallo\nEucalipto ficticio, 1 varita';
@@ -291,7 +291,7 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
       await button(/^Seguir/).click();
       await text('Ajustar la cotización').waitFor();
       assert.deepEqual(await editorRoseInputs(), ['6'], `+ deja 6 rosas en una sola línea (${size})`);
-      await button('Ver tarjeta').click();
+      await button('Ver la cotización para enviar').click();
       await page.getByRole('button', { name: /Florista ficticia/ }).filter({ visible: true }).first().click();
       await text('Lista para enviar').waitFor();
       const generatedTwoLine = 'Rosa ficticia, 6 tallos\nEucalipto ficticio, 1 varita';

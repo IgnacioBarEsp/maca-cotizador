@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorLabel, phoneForDisplay, theUnit } from './labels';
+import { authorLabel, percentDifference, phoneForDisplay, theUnit } from './labels';
 
 describe('quién hizo la cotización', () => {
   it('distingue a quien usa el teléfono, a la socia y lo hecho antes de entrar con la cuenta', () => {
@@ -23,5 +23,15 @@ describe('unidad con su artículo', () => {
     expect(theUnit('varita')).toBe('la varita');
     expect(theUnit('pieza')).toBe('la pieza');
     expect(['tallo', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete'].map(theUnit)).toEqual(['el tallo', 'el manojo', 'el pliego', 'el cuadro', 'el metro', 'el paquete']);
+  });
+});
+
+describe('distancia al precio completo (#353)', () => {
+  it('dice cuánto baja o sube un precio en porcentaje y nada en el 100 % o en un nombre', () => {
+    expect(percentDifference('69 %')).toBe('\u221231\u00a0%');
+    expect(percentDifference('al 67 %')).toBe('\u221233\u00a0%');
+    expect(percentDifference('120 %')).toBe('+20\u00a0%');
+    expect(percentDifference('100 %')).toBeNull();
+    expect(percentDifference('Mayoreo')).toBeNull();
   });
 });

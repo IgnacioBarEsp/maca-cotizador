@@ -45,6 +45,7 @@ const TABS: NavItem<Tab>[] = [
   { id: 'catalogo', label: 'Catálogo', icon: 'catalogo' },
   { id: 'ajustes', label: 'Ajustes', icon: 'ajustes' },
 ];
+const READING_WIDTH = 720;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
 
 export default function Root() {
@@ -63,7 +64,12 @@ export default function Root() {
   );
 }
 
+/** #353 and 13-referentes [Global]: on a wide screen, content and tabs keep a reading width of 720 px, centered (P-36). */
 function Gate({ api }: { api: SessionApi }) {
+  return <View style={styles.reading}><GateBody api={api} /></View>;
+}
+
+function GateBody({ api }: { api: SessionApi }) {
   if (api.phase === 'cargando') return api.message ? <Welcome title="No se pudo abrir MACA" body={api.message} /> : <Loading label="Abriendo MACA…" />;
   if (api.phase === 'otra-pestaña') {
     return <Welcome title="MACA ya está abierta en otra pestaña" body="Para que no se mezclen los cambios, usa la otra pestaña, o ciérrala y vuelve a cargar esta." />;
@@ -444,6 +450,7 @@ function Shell({ api }: { api: SessionApi }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
+  reading: { flex: 1, width: '100%', maxWidth: READING_WIDTH, alignSelf: 'center' },
   hidden: { display: 'none' },
   forget: { gap: space.md },
   body: { flex: 1 },

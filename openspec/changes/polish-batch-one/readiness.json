@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 349,
+  "change": "polish-batch-one",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/polish-batch-one/tasks.md · openspec validate polish-batch-one --strict: válido (14 dic).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/polish-batch-one/proposal.md · Propuesta, TLDR, línea base, tareas, deltas y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente en CI.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-36 enlaza el change y las capturas antes y después; 10-flujos enlaza la galería.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/polish-batch-one/tasks.md · Solo datos ficticios de las fixtures; PASS y pendientes separados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/polish-batch-one/tasks.md · El diff no agrega credenciales ni variables.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/polish-batch-one/proposal.md · El diff no cambia package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/polish-batch-one/tasks.md · Vitest app --pool=threads 1261/1261, src/flows verde, tsc sin errores; Edge: list-filters, order-conversion, price-flow, quote-editor, budget-flow, client-relationships, quote-flow, quote-preview, special-dates, special-flow y mobile-taps en verde. payment-recovery FAIL también en origin/main (previo).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/src/ui/QuoteFlow.tsx · La distancia se lee en la etiqueta hablada del precio; «Venta en tienda» conserva 48 px (test-list-filters).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/pulido/lote-1/despues-editor-para-360.png · Antes y después a 360 y 1280; P-36 por delegación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/pulido/lote-1/despues-pedidos-hoy-1280.png · A 1280 la columna mide 720 px centrada; a 360 sin cambio de ancho.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/349",
+      "justification": "#349 enriquecida y en el Project; la lista para ronda está en #353.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/polish-batch-one/proposal.md",
+      "justification": "Editor de la cotización, Pedidos, Por presupuesto y el ancho de lectura; pruebas y documentación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/polish-batch-one/tasks.md",
+      "justification": "Revisión de otro asiento pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/polish-batch-one/brownfield-baseline.md",
+      "justification": "«Ver tarjeta» en dos escenarios de product-quoting, registrado para el archivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Capturas antes y después de la app real; sin prototipo, porque son nombres y datos (regla 0).",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-price-flow.mjs",
+      "justification": "Etiquetas habladas «Para, Elige a la clienta» y del pie probadas en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/order/agenda.test.ts",
+      "justification": "Día vacío con y sin entregas después; cancelados y entregados no cuentan.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos ni esquema que deshacer.",
+    "status": "verified",
+    "evidence": "openspec/changes/polish-batch-one/proposal.md",
+    "justification": "Solo UI y documentación."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/polish-batch-one/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

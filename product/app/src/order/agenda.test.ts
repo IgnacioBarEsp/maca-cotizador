@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, agendaWeek } from './agenda';
+import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, agendaWeek, nextDelivery } from './agenda';
 import type { OrderRecord } from './repository';
 
 const now = new Date('2026-11-30T05:59:59Z');
@@ -72,5 +72,21 @@ describe('order agenda', () => {
     expect(res.orders).toHaveLength(500);
     expect(labels.size).toBe(3);
     expect(elapsedMs).toBeLessThan(50);
+  });
+});
+
+describe('next delivery for an empty day (#353)', () => {
+  it('names the next day with deliveries and how many, skipping cancelled and delivered orders', () => {
+    // «now» is 29 Nov in Mexico City.
+    const a = order('D1-0010', '2026-12-02');
+    const b = order('D1-0011', '2026-12-02');
+    const later = order('D1-0012', '2026-12-05');
+    const cancelled = order('D1-0013', '2026-12-01', { state: 'cancelado' });
+    const delivered = order('D1-0014', '2026-12-01', { state: 'entregado' });
+    const next = nextDelivery([later, cancelled, a, delivered, b], 'hoy', now);
+    expect(next).toMatchObject({ date: '2026-12-02', count: 2, tab: 'proximos' });
+    expect(nextDelivery([order('D1-0015', '2026-11-30')], 'hoy', now)).toMatchObject({ count: 1, tab: 'manana', label: 'Mañana' });
+    expect(nextDelivery([order('D1-0015', '2026-11-30')], 'manana', now)).toBeNull();
+    expect(nextDelivery([], 'hoy', now)).toBeNull();
   });
 });
