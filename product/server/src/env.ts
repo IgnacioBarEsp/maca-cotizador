@@ -12,7 +12,7 @@ export interface Env {
   BACKUP_PUBLIC_JWK?: string;
   /**
    * Workers Rate Limiting binding (X-02 m3), keyed by client IP before authentication and by account after it.
-   * Optional: without the binding (local tests, or a plan that refuses it) requests are not limited.
+   * Required for API requests unless local or test diagnostics are enabled.
    */
   RATE_LIMITER?: RateLimit;
   /** "1" adds the x-d1-statements and x-batch-retries headers (QA checks only, X-02 m7). */
