@@ -102,7 +102,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - Salida: ‹ Por presupuesto conserva el monto y la lista; − y + se revierten entre sí y «Quitar» ofrece «Deshacer». Nada mueve dinero ni borra.
 - Toques estimados con el código: 8 en el caso usual y 10 en el largo. Falta medirlos con el recorrido.
 
-**F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro:
+**F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Ver cotizaciones», que abre en «Pendientes» con el título como filtro (P-34):
 - «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
 - «Ya la mandé» la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta y la deja como estaba, sin cambiar su fecha ni su vigencia;
 - «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció. Si los precios cambiaron, queda «Por revisar» y el botón es «Ajustar la cotización»;
