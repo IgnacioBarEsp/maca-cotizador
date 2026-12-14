@@ -64,7 +64,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
   const back = () => { if (!writes.busy) { api.setMessage(''); onDone(); } };
   useBack(back, api.phase === 'lista' && open === null);
 
-  const questions = api.deliveryQuestions.map((question, index) => ({ question, index })).filter(({ question }) => !isZoneQuestion(question.conflict));
+  const questions = api.deliveryQuestions.map((question) => ({ question, index: question.id })).filter(({ question }) => !isZoneQuestion(question.conflict));
   const rowQuestion = (id: string) => questions.filter(({ question }) => question.conflict.kind !== 'full' && question.conflict.id === id);
   const shown = rules.shifts.filter((shift) => !shift.replacedBy);
   const loose = questions.filter(({ question: { conflict } }) => conflict.kind === 'full' || !shown.some((shift) => shift.id === conflict.id));
@@ -138,7 +138,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
     focus(`date-${date}`);
   }
 
-  const answer = (index: number, choice: 'theirs' | 'mine') => void writes.answer(index, choice);
+  const answer = (id: number, choice: 'theirs' | 'mine') => void writes.answer(id, choice);
   const rows = [
     ...shown.map((shift) => ({ shift, gone: false, index: rules.shifts.indexOf(shift), at: rules.shifts.indexOf(shift) })),
     ...goneShifts.filter(({ shift }) => !rules.shifts.some((entry) => entry.id === shift.id))
