@@ -4,7 +4,7 @@ import {
   type Season, type SeasonOrder, type SeasonOrderGroup, type SeasonQuote,
 } from '../../../shared/src/domain/season-report';
 import { formatMoney } from '../catalog/format';
-import { MONTHS_ES, readSpecialDay } from '../specialDates/dates';
+import { formatSpecialDate, readSpecialDay } from '../specialDates/dates';
 
 /** P-27 C2 (#66): what «Resultados» says, without React, so every state is tested in words. */
 
@@ -40,17 +40,24 @@ export function defaultSeason(today: Date): Season {
   return month >= 2 && month < 5 ? { kind: 'san-valentin' } : { kind: 'dia-de-las-madres' };
 }
 
-/** «Entregas del 1 al 16 de febrero»; across months or years it names both. */
-export function seasonDatesLine(start: string, end: string): string {
+/** «Entregas del 1 al 16 de febrero», with the year when the range is outside the current year. */
+export function seasonDatesLine(start: string, end: string, today: Date): string {
   const [y1, m1, d1] = start.split('-').map(Number) as [number, number, number];
   const [y2, m2, d2] = end.split('-').map(Number) as [number, number, number];
-  const month = (m: number) => MONTHS_ES[m - 1] ?? String(m);
-  if (y1 === y2 && m1 === m2) return d1 === d2 ? `Entregas del ${d1} de ${month(m1)}` : `Entregas del ${d1} al ${d2} de ${month(m1)}`;
-  if (y1 === y2) return `Entregas del ${d1} de ${month(m1)} al ${d2} de ${month(m2)}`;
-  return `Entregas del ${d1} de ${month(m1)} de ${y1} al ${d2} de ${month(m2)} de ${y2}`;
+  const from = formatSpecialDate(m1, d1);
+  const to = formatSpecialDate(m2, d2);
+  if (y1 !== y2) return `Entregas del ${from} de ${y1} al ${to} de ${y2}`;
+  const year = y2 === Number(localDate(today).slice(0, 4)) ? '' : ` de ${y2}`;
+  if (start === end) return `Entregas del ${from}${year}`;
+  return `Entregas del ${m1 === m2 ? d1 : from} al ${to}${year}`;
 }
 
-export interface SeasonRow { group: SeasonOrderGroup; label: string; count: number; accessibilityLabel: string }
+export interface SeasonRow {
+  group: SeasonOrderGroup;
+  label: string;
+  count?: number;
+  accessibilityLabel: string;
+}
 
 export interface SeasonResultsView {
   name: string;
@@ -59,7 +66,6 @@ export interface SeasonResultsView {
   sold: string;
   soldAmount: string;
   soldCount: string;
-  toReserve: string | null;
   rows: SeasonRow[];
   quotes: { text: string; accessibilityLabel: string };
 }
@@ -70,6 +76,10 @@ export function seasonResultsView(
   const report = readSeasonReport(orders, quotes, season, today);
   const rows = GROUPS.filter((group) => report.ordersByState[group] > 0).map((group) => {
     const count = report.ordersByState[group];
+    if (group === 'porApartar') {
+      const label = `Además, ${formatMoney(report.toReserveCents)} en ${count} por apartar`;
+      return { group, label, accessibilityLabel: `${label}, ver ${count === 1 ? 'pedido' : 'pedidos'}` };
+    }
     return { group, label: GROUP_NAMES[group], count, accessibilityLabel: `${GROUP_NAMES[group]}, ${plural(count, 'pedido', 'pedidos')}, ver` };
   });
   const { sent, accepted, acceptancePercent } = report.quotes;
@@ -80,12 +90,11 @@ export function seasonResultsView(
       : { text: `${fraction} · ${acceptancePercent} %`, accessibilityLabel: `${fraction}, ${acceptancePercent} %` };
   return {
     name: SEASON_NAMES[season.kind],
-    dates: seasonDatesLine(report.start, report.end),
+    dates: seasonDatesLine(report.start, report.end, today),
     empty: rows.length === 0,
     sold: `${formatMoney(report.soldCents)} · ${plural(report.soldOrders, 'pedido', 'pedidos')}`,
     soldAmount: formatMoney(report.soldCents),
     soldCount: plural(report.soldOrders, 'pedido', 'pedidos'),
-    toReserve: report.toReserveCents > 0n ? `${formatMoney(report.toReserveCents)} por apartar` : null,
     rows,
     quotes: quoteLine,
   };

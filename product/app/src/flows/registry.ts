@@ -334,8 +334,8 @@ export const FLOWS: FlowRegistry = {
       id: 'F-19', name: 'Ver resultados de la temporada', tab: 'pedidos',
       trigger: 'Pedidos › «Resultados de San Valentín» o «Resultados de Día de las Madres», según la última temporada que empezó (#66, P-27 C2)',
       steps: [
-        { screen: 'OrdersScreen', action: '«Resultados de …»', result: 'Resultados con la temporada vigente: lo vendido, los pedidos por estado y las cotizaciones aceptadas', place: 'pantalla' },
-        { screen: 'SeasonResultsScreen', action: 'Elegir la temporada: San Valentín, Día de las Madres u Otra con sus dos fechas y «Listo»', result: 'Las mismas tres respuestas para esa temporada, o el estado vacío con «Cotizar un ramo»', place: 'hoja' },
+        { screen: 'OrdersScreen', action: '«Resultados de …»', result: 'Resultados con la temporada vigente: lo vendido, los pedidos por estado (con «Además, $X en N por apartar») y las cotizaciones aceptadas', place: 'pantalla' },
+        { screen: 'SeasonResultsScreen', action: 'Elegir la temporada: San Valentín, Día de las Madres u Otra con sus dos fechas y «Listo»', result: 'Las mismas tres respuestas para esa temporada, o «Sin pedidos en estas fechas» con «Cotizar un ramo»', place: 'hoja' },
         { screen: 'SeasonResultsScreen', action: 'Una fila de estado, como «Apartados»', result: 'Los pedidos de ese estado en la temporada; cada uno abre su ficha', place: 'pantalla' },
       ],
       taps: { usual: 2, long: 6, source: 'codigo' },

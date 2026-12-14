@@ -79,9 +79,10 @@ try {
   await titleHasFocus('Resultados');
   const season = button('Temporada: Día de las Madres. Entregas del 1 al 10 de mayo. Cambiar');
   await tall(season);
-  for (const line of ['¿Cuánto vendí?', '$41,000.00 ·', '22 pedidos', '$3,200.00 por apartar', '¿Cómo van los pedidos?', '¿Cuántas cotizaciones se aceptaron?',
-    '19 de 31 enviadas · 61 %', 'Los pedidos cuentan por su fecha de entrega.']) await text(line).waitFor();
-  for (const row of ['Por apartar, 2 pedidos, ver', 'Apartados, 6 pedidos, ver', 'Armando, 4 pedidos, ver', 'Entregados, 12 pedidos, ver', 'Cancelados, 1 pedido, ver']) {
+  for (const line of ['¿Cuánto vendí?', '$41,000.00 ·', '22 pedidos', 'Además, $3,200.00 en 2 por apartar', '¿Cómo van los pedidos?', '¿Cuántas cotizaciones se aceptaron?',
+    '19 de 31 enviadas · 61 %']) await text(line).waitFor();
+  assert.equal(await page.getByText('Los pedidos cuentan por su fecha de entrega.').count(), 0, 'sin pie de fechas');
+  for (const row of ['Además, $3,200.00 en 2 por apartar, ver pedidos', 'Apartados, 6 pedidos, ver', 'Armando, 4 pedidos, ver', 'Entregados, 12 pedidos, ver', 'Cancelados, 1 pedido, ver']) {
     await tall(button(row));
   }
   assert.equal(await page.getByText(/minuto|segundo|cronómetro/i).count(), 0, 'sin tiempos (D-052)');
@@ -111,7 +112,7 @@ try {
   await page.getByRole('textbox', { name: 'Hasta' }).fill('31 de agosto');
   await capture('otra');
   await button('Listo').click();
-  await text('Sin pedidos en Otra').waitFor();
+  await text('Sin pedidos en estas fechas').waitFor();
   await tall(button('Cotizar un ramo'));
   await capture('vacio');
 

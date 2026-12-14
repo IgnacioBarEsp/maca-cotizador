@@ -120,9 +120,7 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
           iconSize={20}
         />
         {/* P-27 C2: the season's results start here, one row under the day (F-19). */}
-        <View style={styles.resultsRow}>
-          <ChevronRow label={resultsLabel} onPress={() => setResults(true)} />
-        </View>
+        <ChevronRow label={resultsLabel} onPress={() => setResults(true)} />
         <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
@@ -225,7 +223,6 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
   rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
-  resultsRow: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   emptyWrap: { paddingVertical: space.lg },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.xs, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });
