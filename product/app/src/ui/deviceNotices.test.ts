@@ -63,7 +63,7 @@ it('un pedido que la cuenta no tomó dice por qué, que sigue aquí y si trae un
     counterQuote: { fields: { entry: 'mostrador', clientId: 'clienta-ficticia' }, baseRevision: 0 },
   };
   expect(notice('bad_fields:clientId:borrada', sale)).toBe(
-    'Pedido «Ramo ficticio». La clienta que elegiste ya no está en Clientes. Elige otra y vuelve a guardar. El pedido y su pago siguen en este teléfono.',
+    'Pedido «Ramo ficticio». La clienta de este pedido ya no está en Clientes. Un pedido guardado no se puede cambiar: hazlo de nuevo con otra clienta. El pedido y su pago siguen en este teléfono.',
   );
 });
 
