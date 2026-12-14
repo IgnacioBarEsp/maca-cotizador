@@ -15,8 +15,10 @@ import { paymentReviews } from '../order/payments';
 import { useBack } from './back';
 import { PaymentReview } from './OrderPayments';
 import { rejectedOrderReason } from './deviceNotices';
-import { ActionRow, ActionRows, AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, StateText, Tap } from './kit';
+import { ActionRow, ActionRows, AmountPanel, Body, Button, ChevronRow, Heading, Notice, Row, Screen, SearchBox, StateText, Tap } from './kit';
 import { OrderDisclosure, TitleFilter } from './OrderKit';
+import { SeasonResultsScreen } from './SeasonResultsScreen';
+import { defaultSeason, SEASON_NAMES } from './seasonResults';
 import { color, fontAssets, space, TARGET, type } from './theme';
 
 export function OrderStatus({ order }: { order: OrderRecord }) {
@@ -79,19 +81,22 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
   </View>;
 }
 
-export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
-  api: SessionApi; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
+export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote }: {
+  api: SessionApi; onSale: () => void; onOpen: (id: string, backLabel?: string) => void; onRecover: (order: OrderRecord) => void; onQuote: () => void;
 }) {
+  const [results, setResults] = useState(false);
   const [tab, setTab] = useState<AgendaTab>('hoy');
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [lastOpenedOrder, setLastOpenedOrder] = useState<{ id: string; seq: number } | null>(null);
   const now = useQuoteClock();
-  const openOrder = (id: string) => {
+  const openOrder = (id: string, backLabel?: string) => {
     setLastOpenedOrder((current) => ({ id, seq: (current?.seq ?? 0) + 1 }));
-    onOpen(id);
+    onOpen(id, backLabel);
   };
-  useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen);
+  useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen && !results);
+  if (results) return <SeasonResultsScreen api={api} today={now} onDone={() => setResults(false)} onOpen={openOrder} onQuote={onQuote} />;
+  const resultsLabel = 'Resultados de ' + SEASON_NAMES[defaultSeason(now).kind];
   return (
     <View style={styles.root}>
       <Screen
@@ -114,6 +119,10 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
           titleMaxScale={DAY_MAX_SCALE}
           iconSize={20}
         />
+        {/* P-27 C2: the season's results start here, one row under the day (F-19). */}
+        <View style={styles.resultsRow}>
+          <ChevronRow label={resultsLabel} onPress={() => setResults(true)} />
+        </View>
         <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
@@ -216,6 +225,7 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
   rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  resultsRow: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   emptyWrap: { paddingVertical: space.lg },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.xs, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });

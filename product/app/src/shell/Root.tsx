@@ -179,6 +179,8 @@ function Shell({ api }: { api: SessionApi }) {
   const conversion = openedConversion?.dataScope === dataScope ? openedConversion : null;
   const setConversion = (value: { source: OrderSource; orderId: string } | null) => setOpenedConversion(value ? { ...value, dataScope } : null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  // «‹ Resultados» when the order was opened from the season's results (#66); otherwise the tab's name.
+  const [orderBack, setOrderBack] = useState<string | null>(null);
   const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
   const catalogGuard = useRef<((onLeave?: () => void) => boolean) | null>(null);
@@ -325,7 +327,7 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); setPickingBouquet({ clientId: null }); }}
             availableWays={quoteWays}
             onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-          {tab === 'pedidos' && <OrdersScreen key={`${settingsScope}:${agendaKey}`} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
+          {tab === 'pedidos' && <OrdersScreen key={`${settingsScope}:${agendaKey}`} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={(id, back) => { setOrderBack(back ?? null); setOpenOrderId(id); }} onRecover={recoverOrder} onQuote={() => setTab('cotizar')} />}
           {tab === 'clientes' && <ClientsScreen key={settingsScope} api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
           {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} onQuote={begin}
@@ -347,9 +349,9 @@ function Shell({ api }: { api: SessionApi }) {
       {openOrderId ? (openOrder ? (
         <OrderDetail key={`${settingsScope}:${openOrder.id}`} api={api} order={openOrder} recovered={Boolean(conflict)}
           savedNotice={orderNotice?.id === openOrder.id ? orderNotice.text : undefined}
-          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tabLabel}
-          onBack={() => { setOpenOrderId(null); setOrderNotice(null); }}
-          onAgenda={() => { setOpenOrderId(null); setOrderNotice(null); setQuote(null); setHistory(false); setPickingBouquet(null); setBudget(null); setSpecial(null); setTab('pedidos'); }} />
+          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : orderBack ?? tabLabel}
+          onBack={() => { setOpenOrderId(null); setOrderNotice(null); setOrderBack(null); }}
+          onAgenda={() => { setOpenOrderId(null); setOrderBack(null); setOrderNotice(null); setQuote(null); setHistory(false); setPickingBouquet(null); setBudget(null); setSpecial(null); setTab('pedidos'); }} />
       ) : (
         <View style={styles.body}>
           <TabBack enabled={api.phase === 'lista'} onBack={() => setOpenOrderId(null)} />
