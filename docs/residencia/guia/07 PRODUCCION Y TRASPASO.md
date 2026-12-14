@@ -355,6 +355,8 @@ La app también permite quitar una cuenta desde Personas (§11). Para revocar un
 
 ## 8. Traspaso y salida de Ignacio (#234)
 
+El paso a paso completo del traspaso a las cuentas de MACA está en la [guía 08](08%20TRASPASO%20A%20CUENTAS%20DE%20MACA.md). Esta sección resume solo la salida de Ignacio.
+
 1. **[Ignacio + MACA]** Comprobar con MACA, en su cuenta: un respaldo `ok` con la huella correcta, un ensayo de restauración hecho y las dos cuentas vinculadas.
 2. **[Ignacio]** Rotar lo que tocó durante la entrega: revocar el token de API que usó y crear uno nuevo solo si MACA lo necesita (`PROD_CLOUDFLARE_API_TOKEN` en el entorno `produccion`). El token de solo lectura del vigilante (`PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV`) se queda si el vigilante sigue; si lo creó Ignacio con su usuario, MACA crea otro igual y lo reemplaza.
 3. **[MACA]** Quitar a Ignacio de la cuenta de Cloudflare y del proyecto de Firebase (tabla de accesos del runbook 06).

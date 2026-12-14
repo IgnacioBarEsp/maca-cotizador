@@ -12,7 +12,7 @@
 ## 2. Pruebas
 
 - [x] 2.1 Pruebas nuevas que fallan antes del arreglo (29 de 34 en la segunda revisión, 14 de 14 en la tercera) y pasan después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
-- [ ] 2.2 Revalidar las suites del servidor en la rama final. CX-65F: las tres regresiones de cuentas pasan en SQLite con el esquema 0001–0005. Vitest y `node --test` estándar bloqueados por `spawn EPERM`; scripts sin aislamiento: 122 pasan, 9 fallan en casos con procesos externos y 1 se omite. La evidencia anterior de la app fue 675 de 675 y `tsc` sin errores.
+- [x] 2.2 Revalidar las suites del servidor en la rama final. Orquestador, 14 dic, tras fusionar main: Vitest del servidor 285/285 y `tsc` limpio; `node --test scripts/*.test.mjs` 126 pass. Los únicos fallos locales son las pruebas de certificado y cifrado del APK, que necesitan `keytool` y `openssl` (SKIP local; nube 136/136 y la CI en Linux). La prueba de alta con margen de 2 s pasa 3/3 en tres corridas.
 
 ## 3. Cierre
 
@@ -24,6 +24,6 @@
 - [x] 3.9 Revisión final de Codex (Orquestador, 14 dic), 3 Major: (1) el APK sin firmar viaja cifrado para el certificado de firma y solo el job de firma lo descifra; (2) `release-apk.yml` falla, no salta, si falta configuración o un secreto de firma; (3) `deploy-produccion.yml` comprueba el respaldo (`respaldo-antes-de-migrar`) antes de migrar. Pruebas en `produccion-codex.test.mjs` que fallan antes y pasan después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
 - [x] 3.10 Revisión de Orquestador tras juntar main (4492f123), Major: en el primer despliegue, `respaldo-antes-de-migrar` también exige el esquema real vacío (`sqlite_master`), no solo `d1_migrations` sin filas. Prueba `produccion-esquema.test.mjs` con D1 local, que falla antes y pasa después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
 - [x] 3.11 Revisión de Codex CX-65R4 sobre `caab3a3` (0 Blocker, 1 Major, 3 Minor): el primer despliegue se evalúa antes de «sin pendientes» (una base con todas las migraciones aplicadas ya no pasa); el límite de 26 h es exclusivo y en milisegundos; una copia que cruza una migración no queda en `ok`; el borrado de artefactos intermedios pasa a un job aparte que corre aunque falle la compilación. Pruebas que fallan antes y pasan después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
-- [ ] 3.3 Revisión final del Orquestador sobre la rama completa.
+- [x] 3.3 Revisión final del Orquestador sobre la rama completa. Opus (14 dic): 1 Blocker (alta-cuenta no promovía la fila pendiente de `accounts`), 1 Major (baja-cuenta revocaba y borraba el teléfono, D-054), 4 Minor; corregidos en CX-65F (52eb53d1). Re-revisión OpenCode (kimi-k3): 0 Blocker, 0 Major; su Minor (prueba temporal frágil) corregido.
 - [ ] 3.4 Gate manual de Ignacio: primer despliegue real y ensayo de reversa.
 - [x] 3.7 Tabla «Revisión visual» del ícono de «MACA pruebas» con el protocolo de diseño (galería y elección), para que pase `residency:state:check` (Orquestador, PC).
