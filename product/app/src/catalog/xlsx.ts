@@ -1,8 +1,7 @@
 // Reading an Excel file (.xlsx) for the supply list import (#261, approved by Ignacio on 13 Dec 2026 together with
 // read-excel-file). The first sheet becomes tab separated text that goes through the flexible reading and then
-// `importCatalog`, so the domain, the row messages and «Deshacer» do not change. Three guards run before the library
-// (informe-261-excel.md): a file that is not a zip, an old .xls or a password-protected file (both start with the
-// same OLE bytes), and a zip whose declared uncompressed size is too big, which would freeze the library.
+// `importCatalog`, so the domain, the row messages and «Deshacer» do not change. The guards before the library
+// distinguish non-ZIP input, old or locked Excel files, binary workbooks, and oversized ZIPs.
 // Not connected to ImportScreen yet: that goes with the «Así entendí tus columnas» screen and the design gate.
 
 import { unzipSync } from 'fflate';
@@ -17,6 +16,7 @@ export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsh
 export const XLSX_MESSAGES = {
   oldOrLocked: 'Este archivo tiene contraseña o es de un Excel antiguo. Ábrelo en Excel y guárdalo sin contraseña como .xlsx, o copia las celdas y pégalas aquí.',
   notExcel: 'Este archivo no es de Excel (.xlsx). Elige un .xlsx o un .csv, o copia las celdas y pégalas aquí.',
+  unsupported: 'Este archivo usa un formato no compatible (.xlsb). Ábrelo en Excel y guárdalo como .xlsx, o copia las celdas y pégalas aquí.',
   damaged: 'No pude abrir el archivo de Excel; puede estar dañado. Ábrelo en Excel y guárdalo otra vez, o copia las celdas y pégalas aquí.',
   tooBig: 'Este archivo de Excel es demasiado grande para cargarlo de una vez. Deja solo la lista de insumos en la primera hoja, o copia las celdas y pégalas aquí.',
   empty: 'La primera hoja del archivo está vacía. Pon la lista de insumos en la primera hoja.',
@@ -34,12 +34,20 @@ export function checkXlsx(bytes: Uint8Array): string | null {
   if (startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0])) return XLSX_MESSAGES.oldOrLocked;
   if (!looksLikeXlsx(bytes)) return XLSX_MESSAGES.notExcel;
   let total = 0;
+  let hasBinaryWorkbook = false;
   try {
-    // Reads only the zip directory: nothing is decompressed (about 0.1 ms).
-    unzipSync(bytes, { filter: (entry) => { total += entry.originalSize; return false; } });
+    // Inspect the ZIP directory without decompressing any entries.
+    unzipSync(bytes, {
+      filter: (entry) => {
+        total += entry.originalSize;
+        if (entry.name === 'xl/workbook.bin') hasBinaryWorkbook = true;
+        return false;
+      },
+    });
   } catch {
     return XLSX_MESSAGES.damaged;
   }
+  if (hasBinaryWorkbook) return XLSX_MESSAGES.unsupported;
   return total > XLSX_MAX_UNCOMPRESSED_BYTES ? XLSX_MESSAGES.tooBig : null;
 }
 
