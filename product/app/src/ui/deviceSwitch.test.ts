@@ -89,7 +89,7 @@ describe('#262 (Codex): 320 px wide with text at 200 %', () => {
     expect(screen).toMatch(/wrapLabel label=\{api\.busy \? 'Entrando…' : words\.enter\}/);
     expect(kit).toMatch(/photoMenuText: \{[^}]*flexShrink: 1/);
     expect(kit).toMatch(/actionRowText: \{[^}]*flexShrink: 1/);
-    expect(kit).toContain('choices.length * TARGET * Math.max(1, screen.fontScale)');
+    expect(kit).toContain('choices.length * TARGET * scale');
   });
 });
 
