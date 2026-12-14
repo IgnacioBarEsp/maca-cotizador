@@ -17,6 +17,7 @@ import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
 import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
+import { fieldLineLook } from './fieldLine';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
@@ -189,7 +190,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         </View>
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
-      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Cuenta»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
+      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Guardado y avisos»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
         <View style={[styles.savedPill, status.needsAction && styles.savedPillWarn]}>{pill}</View>
       </Pressable>
     </View>
@@ -220,9 +221,11 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   return <Text style={type.eyebrow}>{children}</Text>;
 }
 
-export function Title({ children, size = 'display' }: { children: ReactNode; size?: 'display' | 'title' }) {
+export function Title({ children, size = 'display', focusRef }: { children: ReactNode; size?: 'display' | 'title'; focusRef?: Ref<Text> }) {
+  // With `focusRef` the title can take focus when its view opens (tabIndex -1 on web: focusable by code, not by Tab).
   return (
-    <Text style={size === 'display' ? styles.displayTitle : type.title} maxFontSizeMultiplier={size === 'display' ? TITLE_MAX_SCALE : undefined} accessibilityRole="header">
+    <Text ref={focusRef} {...(focusRef && Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : {})}
+      style={size === 'display' ? styles.displayTitle : type.title} maxFontSizeMultiplier={size === 'display' ? TITLE_MAX_SCALE : undefined} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -353,6 +356,8 @@ interface ButtonProps {
   wrapLabel?: boolean;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
+  /** Working («Guardando…»): it takes no press, but keeps its solid colors instead of fading to gray (NUBE-174D). */
+  busy?: boolean;
 }
 
 const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
@@ -367,13 +372,13 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
 // is 5.0:1 on cream) with a light line, so it still reads as «not yet» and its words stay legible.
 const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style }: ButtonProps) {
-  const palette = disabled && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style, busy }: ButtonProps) {
+  const palette = disabled && !busy && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
-      disabled={disabled}
-      solidDisabled={disabled && variant === 'outline'}
+      disabled={disabled || busy}
+      solidDisabled={busy || (disabled && variant === 'outline')}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,
@@ -407,6 +412,12 @@ interface FieldProps {
   plain?: boolean;
   editable?: boolean;
   autoFocus?: boolean;
+  /** #174 (B-R2): a password field with its own «Mostrar» / «Ocultar», so she can check what she typed. */
+  reveal?: boolean;
+  inputRef?: Ref<TextInput>;
+  autoComplete?: TextInputProps['autoComplete'];
+  /** B-R2 (NUBE-174D): a line under the text on flat cream instead of a white box; the line turns ink with the focus. */
+  line?: boolean;
 }
 
 const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']>, TextInputProps['inputMode']>> = {
@@ -415,20 +426,27 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
   'phone-pad': 'tel',
 };
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus }: FieldProps) {
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus, reveal, inputRef, autoComplete, line }: FieldProps) {
+  const [shown, setShown] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const hidden = secureTextEntry && !(reveal && shown);
   return (
     <View style={styles.field}>
       <Text style={plain ? type.strong : type.small}>{label}</Text>
       <View
-        {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
-        style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, error ? styles.inputError : null]}
+        // With `line`, the ink line itself is the focus mark, so the web outline around the box stays off (public/index.html).
+        {...(Platform.OS === 'web' ? { dataSet: line ? { macaField: 'true', macaLine: 'true' } : { macaField: 'true' } } : {})}
+        style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, reveal && styles.inputBoxWrap, error ? styles.inputError : null,
+          line && styles.lineInputBox, line && fieldLineLook(focused, Boolean(error))]}
       >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
+          ref={inputRef}
+          autoComplete={autoComplete}
           // The error goes in the spoken name, so TalkBack and web screen readers read it with the field (review m8).
           accessibilityLabel={error ? `${label}. ${error}` : label}
           accessibilityHint={hint}
-          style={[styles.input, multiline && styles.inputMultiline]}
+          style={[styles.input, multiline && styles.inputMultiline, reveal && styles.inputRevealable]}
           value={value}
           editable={editable}
           autoFocus={autoFocus}
@@ -438,12 +456,22 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           keyboardType={keyboardType}
           inputMode={inputMode ?? (keyboardType ? fieldInputModes[keyboardType] : undefined)}
           enterKeyHint={enterKeyHint ?? (onSubmitEditing ? 'done' : undefined)}
-          secureTextEntry={secureTextEntry}
+          secureTextEntry={hidden}
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
           multiline={multiline}
           onSubmitEditing={onSubmitEditing}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
         />
+        {reveal && secureTextEntry ? (
+          // Its word says the state: «Mostrar» or «Ocultar». No checked or pressed state besides, or a screen reader says
+          // «Ocultar, activado» (NUBE-174C: one mechanism, the changing word, which also keeps the visible word in the name).
+          <Pressable accessibilityRole="button" accessibilityLabel={`${shown ? 'Ocultar' : 'Mostrar'} (${label})`} onPress={() => setShown((now) => !now)}
+            style={styles.reveal} hitSlop={4}>
+            <Text style={styles.revealText}>{shown ? 'Ocultar' : 'Mostrar'}</Text>
+          </Pressable>
+        ) : null}
       </View>
       {hint && !error ? <Text style={type.small}>{hint}</Text> : null}
       {/* The live region exists before the error appears, so screen readers announce the change (review N4). */}
@@ -978,11 +1006,14 @@ export function TextAction({ label, tone = 'blue', disabled, onPress, controlRef
  */
 export const ActionRow = forwardRef<View, {
   label: string; tone?: 'ink' | 'danger' | 'blue'; icon?: IconName; disabled?: boolean; onPress: () => void; accessibilityLabel?: string;
-}>(function ActionRow({ label, tone = 'ink', icon, disabled, onPress, accessibilityLabel }, ref) {
+  /** The row leads to another view, so it ends in «›» (rule 6: only rows that navigate have it; #174). */
+  go?: boolean;
+}>(function ActionRow({ label, tone = 'ink', icon, disabled, onPress, accessibilityLabel, go }, ref) {
   return (
     <Tap ref={ref} wide disabled={disabled} accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.actionRow}>
       {icon && <Icon name={icon} size={20} />}
-      <Text style={[styles.actionRowText, tone === 'danger' && styles.actionRowDanger, tone === 'blue' && styles.actionRowBlue]}>{label}</Text>
+      <Text style={[styles.actionRowText, go && styles.actionRowGo, tone === 'danger' && styles.actionRowDanger, tone === 'blue' && styles.actionRowBlue]}>{label}</Text>
+      {go && <Icon name="chevron" size={14} tint={color.muted} />}
     </Tap>
   );
 });
@@ -1167,6 +1198,7 @@ export const styles = StyleSheet.create({
   textActionDanger: { color: color.danger },
   actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.line },
   actionRowText: { ...type.strong, flexShrink: 1, lineHeight: 22 },
+  actionRowGo: { flex: 1 },
   actionRowDanger: { color: color.danger },
   actionRowBlue: { color: color.blue },
   actionRows: { borderBottomWidth: 1, borderBottomColor: color.line },
@@ -1209,10 +1241,17 @@ export const styles = StyleSheet.create({
   inputBox: { minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   plainInputBox: { borderColor: color.muted },
   input: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
+  // At 200 % «Mostrar» goes under the typed text instead of squeezing it (#174, B-R2).
+  inputBoxWrap: { flexWrap: 'wrap' },
+  inputRevealable: { minWidth: 96 },
+  reveal: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'flex-end', paddingLeft: space.sm },
+  revealText: { ...type.strong, color: color.blue },
   prefix: { fontFamily: fontAssets.serif, fontSize: 17, color: color.muted, marginRight: 4 },
   multiline: { minHeight: 92, alignItems: 'flex-start' },
   inputMultiline: { textAlignVertical: 'top' },
   inputError: { borderColor: color.danger },
+  // B-R2: no box, no fill, no side padding; only the line from fieldLineLook under the text.
+  lineInputBox: { borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent', paddingHorizontal: 0 },
   fieldError: { fontFamily: fontAssets.sansSemibold, fontSize: 13, color: color.danger },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { minHeight: TARGET, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, justifyContent: 'center' },

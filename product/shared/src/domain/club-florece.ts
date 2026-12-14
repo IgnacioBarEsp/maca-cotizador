@@ -322,8 +322,11 @@ export function planUndoRedemption(input: {
   id: string;
   now: string;
   giftState: GiftState;
-  /** The group's orders, gift orders included, so the undo sees the same winner as `clubCard`. */
-  orders?: readonly ClubOrder[];
+  /**
+   * The group's orders, gift orders included, so the undo sees the same winner as `clubCard`. Required: without them a
+   * record that lost to a delivered gift could still be undone (199D m-b). Pass [] only when the app has no orders.
+   */
+  orders: readonly ClubOrder[];
 }): { ok: true; redemption: ClubRedemption; cancelGiftOrderId: string } | { ok: false; reason: UndoProblem } {
   const { kept } = ownRedemptions(input.clientIds, input.redemptions, input.orders);
   const current = kept.find((redemption) => redemption.id === input.id);

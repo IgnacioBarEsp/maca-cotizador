@@ -44,12 +44,18 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
       const secret = (name) => page.getByLabel(name, { exact: true }).filter({ visible: true });
       const text = (name) => page.getByText(name, { exact: typeof name === 'string' }).filter({ visible: true }).first();
       const state = () => page.evaluate(() => globalThis.accountFixture());
-      const account = async (query) => {
+      // #174 (B-R2): «Cuenta» and «Guardado y avisos» are two rows of Ajustes; what a restore lost lives in the second.
+      const PAGES = { cuenta: [/^Cuenta/, 'Cuenta'], guardado: [/^Guardado y avisos/, 'Guardado y avisos'] };
+      const openPage = async (which) => {
+        const [row, title] = PAGES[which];
+        await button(row).click();
+        await page.getByRole('heading', { name: title, exact: true }).filter({ visible: true }).first().waitFor();
+      };
+      const account = async (query, which = 'cuenta') => {
         await page.goto(url + '/' + query);
         await setTextSize(page, percent);
         await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-        await button(/^Cuenta/).click();
-        await text('Cuenta').waitFor();
+        await openPage(which);
       };
       const fits = async (name) => {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: desborde`);
@@ -73,10 +79,9 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         await secret('Contraseña').fill('clave-ficticia');
         await button('Entrar con mi cuenta').click();
       };
-      const reopen = async () => {
+      const reopen = async (which = 'cuenta') => {
         await button('Regresar a Ajustes').click();
-        await button(/^Cuenta/).click();
-        await text('Cuenta').waitFor();
+        await openPage(which);
       };
       const noDecision = async (name) => {
         assert.equal(await page.getByText('Esta cuenta es otra', { exact: false }).filter({ visible: true }).count(), 0, `${name}: sin decisión ni su aviso`);
@@ -88,7 +93,7 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
       const step = (name, run) => suite.test(`${name} (${size})`, run);
 
       await step('M3: «Borrar pedido D1-0007» deja «Deshacer» y se escribe al salir (P-18)', async () => {
-        await account('?recuperado');
+        await account('?recuperado', 'guardado');
         await text('Se perdió al restaurar tu cuenta').waitFor();
         await text('Pedido D1-0007').waitFor();
         await fits('se perdió al restaurar');
@@ -110,7 +115,7 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
           for (const word of await brokenWords(page)) broken.push(`${stage}: ${word}`);
           await shot(stage);
         };
-        await account('?recuperado');
+        await account('?recuperado', 'guardado');
         await text('Se perdió al restaurar tu cuenta').waitFor();
         await text('Pedido D1-0007').waitFor();
         await text('Pago de $350.00').waitFor();
@@ -131,16 +136,16 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         await text('Pedido D1-0007').waitFor();
         assert.match(await focusedLabel(), /^Ya lo capturé/, 'tras «Deshacer» el foco vuelve a «Ya lo capturé»');
 
-        // Hide the first row again, commit on leaving «Tu cuenta», then hide the remaining row to test «Volver a mostrarlos».
+        // Hide the first row again, commit on leaving «Guardado y avisos», then hide the remaining row to test «Volver a mostrarlos».
         await button(/^Ya lo capturé/).first().click();
-        await reopen();
+        await reopen('guardado');
         await text('Marcaste 1 registro como ya capturado; su copia sigue guardada en este teléfono.').waitFor();
         await button('Volver a mostrarlo').waitFor();
         assert.deepEqual((await state()).recovered, ['Pago de $350.00']);
         await checkAndShot('p19b-uno-oculto');
 
         await button(/^Ya lo capturé/).first().click();
-        await reopen();
+        await reopen('guardado');
         await text('Tu cuenta volvió a una copia anterior. Ya capturaste lo que quedó en este teléfono.').waitFor();
         const showAgain = button('Volver a mostrarlos');
         await showAgain.waitFor();

@@ -1,7 +1,10 @@
-// «Cuenta» (P-21): who is inside, signing in, out or up, the people of the shop for an administrator, and what this
-// phone keeps: saving state and changes that need review.
+// «Cuenta» and «Guardado y avisos» (#174, B-R2, P-25). One component draws both views so the decision of an account
+// switch, the parked work and the notices keep one state; each view shows only its own part.
+// · «Cuenta» (P-21): who is inside, signing in, out or up, «Cambiar contraseña», the people of the shop for an
+//   administrator, work of other accounts kept here, «Borrar mi cuenta…» apart, and the privacy notice at the end.
+// · «Guardado y avisos»: how saving goes on this phone, «Guardar todo ahora» and the changes that need review.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatShopDate } from '../catalog/format';
 import { paymentReviews } from '../order/payments';
@@ -12,7 +15,10 @@ import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
 import { syncStateName } from './saveStatus';
 import { parkedWords, SWITCH_COPY } from './switchCopy';
-import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Segmented, Title, useBack, styles as kit } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Segmented, Tap, Title, useBack, styles as kit } from './kit';
+import { ChangePasswordScreen } from './ChangePasswordScreen';
+import { useSavingSummary } from './useSavingSummary';
+import { privacyUrl } from './passwordForm';
 import { ACCESS_HELP, limitsLine, rightsLine } from './accountCopy';
 import { PeopleSection } from './PeopleSection';
 import { color, space, type } from './theme';
@@ -40,9 +46,17 @@ type DecisionAsker = { kind: 'form' } | { kind: 'parked'; uid: string };
 /** #288 (P-10): a folio such as «D1-0007» never splits at its hyphen at 200 %; the word joiner is invisible and silent. */
 const unbrokenFolio = (text: string): string => text.replace(/([A-Z]\d+)-(\d{4})/g, '$1-\u2060$2');
 
-export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPrices }: {
-  api: SessionApi; active?: boolean; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenPrices: () => void;
+export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOpenQuote, onOpenPrices, onOpenAccount }: {
+  api: SessionApi; view?: 'cuenta' | 'guardado'; active?: boolean; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void;
+  onOpenPrices: () => void; onOpenAccount?: () => void;
 }) {
+  const accountView = view === 'cuenta';
+  const savingView = view === 'guardado';
+  const saving = useSavingSummary(api);
+  const privacy = privacyUrl();
+  // #174: «Cambiar contraseña» opens in full over «Cuenta»; Back closes it first.
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const passwordRow = useRef<View>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   // P-13: «Volver a la cuenta anterior» opens its password here; its e-mail stays hidden (#262, Codex).
@@ -66,7 +80,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const deleteRow = useRef<View>(null);
   const parkedRows = useRef(new Map<string, View>()).current;
   const decision = useRef<View>(null);
-  useBack(onDone, api.phase === 'lista');
+  useBack(onDone, api.phase === 'lista' && !passwordOpen);
   const linked = api.session?.linkedCode ?? null;
   // #262 (Orquestador): the decision lives in the session, but what finishes it lives here: the e-mail and password of
   // the form, or a parked account's password. A decision this screen did not ask for, because she left «Tu cuenta» and
@@ -180,6 +194,10 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
     }
   };
 
+  if (accountView && passwordOpen && linked) {
+    return <ChangePasswordScreen onChange={api.changeMyPassword} onDone={() => { setPasswordOpen(false); requestAnimationFrame(() => focusOn(passwordRow.current)); }} />;
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
       {/* Orquestador m3 (#292): the way back has the screen's own cream under it, so nothing shows through at 200 %. */}
@@ -189,9 +207,10 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
       {/* Ronda 3: the scrolling part is clipped under the opaque header, so no text can show over «‹ Ajustes». */}
       <View style={styles.body}>
       <Screen>
-        <Title>Cuenta</Title>
-        {!formOpen && showMessage && <Notice tone="error">{api.message}</Notice>}
-        {!formOpen && api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
+        <Title>{accountView ? 'Cuenta' : 'Guardado y avisos'}</Title>
+        {!(accountView && formOpen) && showMessage && <Notice tone="error">{api.message}</Notice>}
+        {accountView && !formOpen && api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
+        {accountView && (
         <View style={styles.account}>
           {linked ? (
             <>
@@ -243,10 +262,16 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           </View>
           )}
           {linked && !needsLink && !switching && !prompt && (
-            <ActionRows>
-              <ActionRow tone="blue" label="Cambiar de cuenta" disabled={api.busy} onPress={() => { setSwitching(true); setEmail(''); setPassword(''); api.clearAccountNote(); }} />
-              <ActionRow ref={signOutRow} label="Cerrar sesión" disabled={api.busy} onPress={() => setConfirmLeave('salir')} />
-            </ActionRows>
+            // B-R2: «Cambiar contraseña» leads to its own view; the session actions sit apart from it (risky actions apart).
+            <View style={styles.session}>
+              <ActionRows>
+                <ActionRow ref={passwordRow} go label="Cambiar contraseña" disabled={api.busy} onPress={() => { api.setMessage(''); api.clearAccountNote(); setPasswordOpen(true); }} />
+              </ActionRows>
+              <ActionRows>
+                <ActionRow tone="blue" label="Cambiar de cuenta" disabled={api.busy} onPress={() => { setSwitching(true); setEmail(''); setPassword(''); api.clearAccountNote(); }} />
+                <ActionRow ref={signOutRow} label="Cerrar sesión" disabled={api.busy} onPress={() => setConfirmLeave('salir')} />
+              </ActionRows>
+            </View>
           )}
           <ConfirmWindow open={confirmLeave === 'salir'} anchor={() => signOutRow.current} side="above" disabled={api.busy}
             label={api.pending > 0
@@ -296,27 +321,35 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             </View>
           )}
         </View>
+        )}
 
-        {linked && api.account?.role === 'admin' && !prompt && !formOpen && <PeopleSection api={api} active={active} />}
+        {accountView && linked && api.account?.role === 'admin' && !prompt && !formOpen && <PeopleSection api={api} active={active} />}
 
-        {!formOpen && (
+        {/* #174 (B-R2): the state first, in the words of its row in Ajustes, then what it means and «Guardar todo ahora». */}
+        {savingView && (
         <View style={styles.section}>
-          <Heading>Este teléfono</Heading>
+          <Text style={[type.strong, saving.tone === 'warn' && styles.warn]} accessibilityLiveRegion="polite">{saving.label}</Text>
+          <Body muted>
+            {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
+            {api.report ? ` Estado: ${syncStateName(api.report)}.` : ''}
+          </Body>
           {linked && !needsLink && !prompt && (
             <ActionRows>
               <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
             </ActionRows>
           )}
-          <Body muted>
-            {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
-            {api.report ? ` Estado: ${syncStateName(api.report)}.` : ''}
-          </Body>
+          {/* Without an account, or with its password to type again, the way to keep saving is in «Cuenta». */}
+          {needsLink && onOpenAccount && (
+            <ActionRows>
+              <ActionRow go label={linked ? 'Escribir mi contraseña en Cuenta' : 'Entrar con mi cuenta en Cuenta'} onPress={onOpenAccount} />
+            </ActionRows>
+          )}
         </View>
         )}
 
         {/* P-13: work of other accounts kept on this phone. Only that account can send it or erase it: both ask for its
             password, and erasing asks again in the house window with «Conservar» first (#262, Codex). */}
-        {api.parked.length > 0 && (
+        {accountView && api.parked.length > 0 && (
           <View style={styles.section}>
             <Heading>{SWITCH_COPY.parkedHeading}</Heading>
             {api.parked.map((entry) => {
@@ -360,7 +393,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
 
         {/* #262 (M3): what a restore of the account took away, kept here to capture again. P-18: with what she needs for
             it, and «Borrar …» because this copy is the only one left. */}
-        {lost && (
+        {savingView && lost && (
           <View style={styles.section}>
             <Heading>{lost.heading}</Heading>
             <Body muted>{lost.intro}</Body>
@@ -397,7 +430,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
         )}
 
         {/* #204, alternative A: the sections sit on the cream like «Tu cuenta»; their title and rows order them. */}
-        {api.failed.length > 0 && (
+        {savingView && api.failed.length > 0 && (
           <View style={styles.section}>
             <Heading>Cambios que no se pudieron guardar</Heading>
             {failed.map(({ key, entries, erased, opIds, about }) => {
@@ -421,7 +454,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           </View>
         )}
 
-        {api.conflicts.length > 0 && (
+        {savingView && api.conflicts.length > 0 && (
           <View style={styles.section}>
             <Heading>Cambios al mismo tiempo</Heading>
             {api.conflicts.map((entry) => {
@@ -442,13 +475,13 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           </View>
         )}
 
-        {api.web?.ios && !api.web.standalone && (
+        {savingView && api.web?.ios && !api.web.standalone && (
           <Notice tone="warn">En iPhone, agrega esta página a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí: así se conserva lo que guardas sin internet.</Notice>
         )}
 
         {/* P-21: at the bottom and in red, behind her password and a question that says what goes. */}
-        {linked && !prompt && !formOpen && (
-          <View style={styles.section}>
+        {accountView && linked && !prompt && !formOpen && (
+          <View style={[styles.section, styles.apart]}>
             <Heading>Borrar mi cuenta</Heading>
             <Body muted>Tu correo y contraseña dejan de servir en MACA y este teléfono borra lo tuyo. Lo que guardaste en la cuenta del taller se queda.</Body>
             {deleting ? (
@@ -477,6 +510,17 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           </View>
         )}
 
+        {/* #174 (B-R2): the privacy notice at the end of «Cuenta», with and without an account; ↗ says it opens outside. */}
+        {accountView && privacy && (
+          <View style={styles.apart}>
+            <Tap accessibilityRole="link" accessibilityLabel="Aviso de privacidad (se abre en el navegador)" style={styles.privacy}
+              onPress={() => { void Linking.openURL(privacy).catch(() => api.setMessage('No pude abrir el aviso de privacidad. Revisa tu internet.')); }}>
+              <Text style={[type.strong, styles.link]}>Aviso de privacidad</Text>
+              <Text style={[type.strong, styles.link]} aria-hidden importantForAccessibility="no">↗</Text>
+            </Tap>
+          </View>
+        )}
+
       </Screen>
       </View>
     </View>
@@ -490,4 +534,10 @@ const styles = StyleSheet.create({
   decision: { gap: space.md },
   header: { backgroundColor: color.cream, zIndex: 2 },
   body: { flex: 1, overflow: 'hidden', zIndex: 0 },
+  // B-R2: the password row stands apart from «Cambiar de cuenta» and «Cerrar sesión»; deleting and the notice further.
+  session: { gap: space.md },
+  apart: { marginTop: space.lg },
+  privacy: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
+  link: { color: color.blue },
+  warn: { color: color.danger },
 });
