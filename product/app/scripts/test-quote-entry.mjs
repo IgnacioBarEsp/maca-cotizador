@@ -303,17 +303,18 @@ try {
     ['revoked', 'Entra otra vez con tu cuenta'],
     ['update-required', 'Actualiza la app para seguir guardando'],
   ]) {
+    // #174 (B-R2): no banner above the rows; the row «Guardado y avisos» says the state and opens its view (NUBE-174C).
+    const row = button('Guardado y avisos. ' + rowLabel);
     await page.goto(url + '/?photo&' + flag);
     await tab('Ajustes').click();
-    await text('Hay un aviso en «Cuenta».').waitFor();
-    await text(rowLabel).waitFor();
+    await row.waitFor();
+    assert.equal(await page.getByText('Hay un aviso en «Cuenta».').count(), 0, 'sin banner de aviso');
     if (flag === 'needs-password') await capture('ajustes-aviso');
     await tab('Cotizar').click();
     await tab('Ajustes').click();
-    await text('Hay un aviso en «Cuenta».').waitFor();
-    await text(rowLabel).waitFor();
-    await button('Abrir Cuenta').click();
-    await text('Cuenta').waitFor();
+    await row.waitFor();
+    await row.click();
+    await page.getByRole('heading', { name: 'Guardado y avisos', exact: true }).waitFor();
     await button('Regresar a Ajustes').click();
   }
 

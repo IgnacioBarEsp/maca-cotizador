@@ -302,6 +302,10 @@ const lastPull = createLastPullStore();
 const accountFlag = screenFlags.get('cuenta');
 const SELF: MyAccount | null = accountFlag === 'admin' ? { uid: 'ficticia-1', name: 'Ana Ficticia', role: 'admin', permissions: ['catalogo', 'pedidos'], pending: 1 }
   : accountFlag === 'colaboradora' ? { uid: 'ficticia-3', name: 'Berta Ficticia', role: 'colaboradora', permissions: ['pedidos'] } : null;
+// A linked phone has read its account: «Guardado y avisos» says «Todo guardado · 10:42 a. m.», as B-R2 (NUBE-174C).
+// Fictitious time; the app sets it after each full read (META.lastPullAt).
+const FIXTURE_LAST_PULL = '2026-12-14T16:42:00Z';
+if (SELF) lastPull.set(FIXTURE_LAST_PULL);
 const PEOPLE: AccountEntry[] = [
   { uid: 'ficticia-1', name: 'Ana Ficticia', email: 'ana@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
   { uid: 'ficticia-2', name: 'Carla Ficticia', email: 'carla@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },

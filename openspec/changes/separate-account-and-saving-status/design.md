@@ -31,4 +31,10 @@ El aviso de privacidad salió del alcance (nota de Orquestador en #174, 14 de di
 - Minor: doble toque o Enter más toque enviaba dos veces; ahora un guardia en `useRef` (`runOnce`) deja salir una sola petición. Corregido con prueba.
 - Minor: cuenta desactivada o inexistente decía «Revisa tu internet»; ahora «Esta cuenta ya no está activa. Pide ayuda a quien administra.». Corregido con prueba.
 - Minor: al abrir la vista, el foco va al título (`Title` con `focusRef`). SKIP en navegador.
-- Minor: «Mostrar» dice su estado (`checked` en nativo, `aria-pressed` en web). SKIP en lector de pantalla.
+- Minor: «Mostrar» dice su estado. En la re-revisión (Sonnet) el estado más la palabra cambiante sonaba doble («Ocultar, activado»); se dejó un solo mecanismo, la palabra «Mostrar»/«Ocultar» en el nombre, que además conserva la palabra visible en el nombre accesible (NUBE-174C).
+
+## Recorridos NUBE-174C (14 de diciembre de 2026)
+- `test-account-roles`: los campos se buscan por el inicio de su nombre, porque un campo con error suma el error a su nombre.
+- `test-settings-undo`: las fechas especiales viven en Ajustes › Preferencias desde P-21 (ya en main), y los avisos en «Guardado y avisos» desde #174; el recorrido entra por ahí. Sin banner: la fila dice «3 avisos por revisar».
+- `test-quote-entry` y `test-device-retention`: el estado de guardado se lee en la fila «Guardado y avisos», no en un banner ni en «Cuenta».
+- La fixture de Ajustes da una última lectura ficticia a un teléfono enlazado, y la fila dice «Todo guardado · 10:42 a. m.» como B-R2. En la app la hora viene de `META.lastPullAt`.

@@ -455,10 +455,9 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           onSubmitEditing={onSubmitEditing}
         />
         {reveal && secureTextEntry ? (
-          // A toggle: its state is spoken, not only its changing word (NUBE-174B, m4). Native reads `checked`; web,
-          // where aria-checked does not belong on a button, reads aria-pressed.
+          // Its word says the state: «Mostrar» or «Ocultar». No checked or pressed state besides, or a screen reader says
+          // «Ocultar, activado» (NUBE-174C: one mechanism, the changing word, which also keeps the visible word in the name).
           <Pressable accessibilityRole="button" accessibilityLabel={`${shown ? 'Ocultar' : 'Mostrar'} (${label})`} onPress={() => setShown((now) => !now)}
-            accessibilityState={{ checked: shown }} {...(Platform.OS === 'web' ? ({ 'aria-pressed': shown } as object) : {})}
             style={styles.reveal} hitSlop={4}>
             <Text style={styles.revealText}>{shown ? 'Ocultar' : 'Mostrar'}</Text>
           </Pressable>

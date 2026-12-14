@@ -101,8 +101,9 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await field('Correo de tu cuenta').fill('socia@ejemplo.test');
     await field('Contraseña').fill('ficticia');
     await button('Entrar con mi cuenta').click();
-    // Entering opens the data of the account, so Ajustes starts again from its menu.
-    await page.getByRole('button', { name: /^Cuenta.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    // Entering opens the data of the account, so Ajustes starts again from its menu. Since #174 (B-R2) the saving state
+    // is its own row, «Guardado y avisos» (NUBE-174C).
+    await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
   };
 
   await page.goto(origin);

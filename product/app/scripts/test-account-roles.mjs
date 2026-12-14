@@ -95,7 +95,9 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
       await step('#174: «Guardado y avisos» aparte y «Cambiar contraseña» en Cuenta', async () => {
         await ajustes('?cuenta=admin');
         await button(/^Guardado y avisos/).waitFor();
-        await text(/^Todo guardado/).waitFor();
+        // B-R2: the row says the time of the last read of the account, as the prototype («Todo guardado · 10:42»).
+        // The fixture's last read is 16:42 UTC, 10:42 a. m. in the shop (with non-breaking spaces).
+        await button(/^Guardado y avisos\. Todo guardado · 10:42\sa\.\sm\.$/).waitFor();
         await shot('174-ajustes');
         await button(/^Guardado y avisos/).click();
         await page.getByRole('heading', { name: 'Guardado y avisos', exact: true }).waitFor();
@@ -121,12 +123,14 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await text('Escribe al menos 6 letras o números.').waitFor();
         await fits('contraseña con errores');
         await shot('174-contrasena-errores');
-        const current = page.getByLabel('Contraseña actual', { exact: true });
+        // A field with an error adds it to its name («Contraseña actual. Escribe tu contraseña actual.», review m8), so
+        // each field is found by the start of its name (NUBE-174C).
+        const current = page.getByRole('textbox', { name: /^Contraseña actual(\.|$)/ });
         await current.fill('mala');
         await button('Mostrar (Contraseña actual)').click();
         assert.equal(await current.getAttribute('type'), 'text', '«Mostrar» deja ver la contraseña actual');
-        await page.getByLabel('Contraseña nueva', { exact: true }).fill('nueva-ficticia');
-        await page.getByLabel('Repite la contraseña nueva', { exact: true }).fill('nueva-ficticia');
+        await page.getByRole('textbox', { name: /^Contraseña nueva(\.|$)/ }).fill('nueva-ficticia');
+        await page.getByRole('textbox', { name: /^Repite la contraseña nueva(\.|$)/ }).fill('nueva-ficticia');
         await button('Cambiar contraseña').click();
         await text('Tu contraseña actual no es correcta.').waitFor();
         await current.fill('vieja-ficticia');

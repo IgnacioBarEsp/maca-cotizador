@@ -5,7 +5,8 @@
 - [x] 1.3 «Cambiar contraseña» con «Mostrar», errores en su campo, «Guardando…» y confirmación; `onProof` en `changePassword()` (`accountIdentity.test.ts`, `passwordForm.test.ts`).
 - [x] 1.4 «Aviso de privacidad ↗» con `EXPO_PUBLIC_PRIVACY_URL` https (`passwordForm.test.ts`).
 - [x] 1.5 App `tsc` y 1139 pruebas de vitest más 17 de `node --test` en la nube.
-- [x] 1.6 Revisión NUBE-174B (Opus, 1 Major y 4 Minor): el conflicto ya no tapa contraseña vencida, teléfono desconectado ni «Actualiza la app» (`saveStatus.test.ts`); un solo envío con doble toque o Enter (`passwordForm.test.ts`); cuenta desactivada o inexistente con mensaje propio (`accountIdentity.test.ts`); foco al título al abrir; estado de «Mostrar» para el lector. App `tsc` y 1142 pruebas de vitest más 24 de `node --test`.
+- [x] 1.6 Revisión NUBE-174B (Opus, 1 Major y 4 Minor): el conflicto ya no tapa contraseña vencida, teléfono desconectado ni «Actualiza la app» (`saveStatus.test.ts`); un solo envío con doble toque o Enter (`passwordForm.test.ts`); cuenta desactivada o inexistente con mensaje propio (`accountIdentity.test.ts`); foco al título al abrir; «Mostrar» dice su estado con su palabra. App `tsc` y 1142 pruebas de vitest más 24 de `node --test`.
+- [x] 1.7 NUBE-174C: recorridos de Edge al día con B-R2 (`test-account-roles`, `test-settings-undo`, `test-quote-entry`, `test-device-retention`) y hora en «Todo guardado» de la fixture (`settingsFixture.test.ts`). App `tsc` y 1143 pruebas de vitest más 24 de `node --test`. Edge: SKIP en la nube; lo corre Orquestador en la PC.
 
 ## 2. Recorridos y gates (pendiente en la PC)
 
