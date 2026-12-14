@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { readSheet } from 'read-excel-file/universal-single-thread';
 import { describe, expect, it, vi } from 'vitest';
 import { importCatalogFlexible } from '../../../shared/src/domain/catalog-import-flexible';
@@ -86,7 +86,7 @@ describe('leer .xlsx para importar insumos (#261, fase 2)', () => {
   it('un archivo de Excel antiguo o con contraseña da un solo mensaje claro', async () => {
     const ole = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]);
     expect(checkXlsx(ole)).toBe(XLSX_MESSAGES.oldOrLocked);
-    expect(await readXlsxText(ole)).toEqual({ error: XLSX_MESSAGES.oldOrLocked });
+    expect(await readXlsxText(ole)).toEqual({ error: 'Ese Excel tiene contraseña o es antiguo. Guárdalo de nuevo sin contraseña.' });
   });
 
   it('lee encabezados y flores desde la tabla de cadenas compartidas', async () => {
@@ -127,19 +127,19 @@ describe('leer .xlsx para importar insumos (#261, fase 2)', () => {
   it('identifica un libro binario .xlsb como formato no compatible', async () => {
     const file = zipSync({ 'xl/workbook.bin': new Uint8Array([0x83, 0x01, 0x00, 0x84, 0x01, 0x00]) });
 
-    expect(await readXlsxText(file)).toEqual({ error: expect.stringContaining('no compatible') });
+    expect(await readXlsxText(file)).toEqual({ error: 'Ese Excel está guardado en otro formato. Guárdalo como «Libro de Excel» y elígelo otra vez.' });
   });
 
   it('un CSV con nombre .xlsx no se manda a la biblioteca', async () => {
     const csv = new TextEncoder().encode('nombre,tipo,unidad,precio_paquete\nRosa ficticia,flor,tallo,20\n');
     expect(looksLikeXlsx(csv)).toBe(false);
-    expect(await readXlsxText(csv)).toEqual({ error: XLSX_MESSAGES.notExcel });
+    expect(await readXlsxText(csv)).toEqual({ error: 'Ese archivo no se puede abrir como Excel. Elige un libro de Excel o un CSV.' });
   });
 
   it('un archivo cortado a la mitad dice que puede estar dañado', async () => {
     const whole = buildXlsx([[['nombre', 'tipo', 'unidad', 'precio_paquete'], ['Rosa ficticia', 'flor', 'tallo', 20]]]);
     const cut = whole.slice(0, Math.floor(whole.length / 2));
-    expect(await readXlsxText(cut)).toEqual({ error: XLSX_MESSAGES.damaged });
+    expect(await readXlsxText(cut)).toEqual({ error: 'No pude abrir el archivo. Guárdalo de nuevo en Excel o pega tus celdas.' });
   });
 
   it('rechaza sin leer un archivo pequeño con XML inflado (el que congelaba la biblioteca)', async () => {
@@ -148,7 +148,7 @@ describe('leer .xlsx para importar insumos (#261, fase 2)', () => {
     });
     expect(bomb.length).toBeLessThan(64 * 1024);
     vi.mocked(readSheet).mockClear();
-    expect(await readXlsxText(bomb)).toEqual({ error: XLSX_MESSAGES.tooBig });
+    expect(await readXlsxText(bomb)).toEqual({ error: 'El archivo es demasiado grande. Divídelo en tandas.' });
     expect(readSheet).not.toHaveBeenCalled();
   });
 
@@ -160,8 +160,20 @@ describe('leer .xlsx para importar insumos (#261, fase 2)', () => {
     const rows = Array.from({ length: count }, () => ['Rosa ficticia']);
     const result = await readXlsxText(buildXlsx([rows]));
     if (count === 5000) expect(result).toHaveProperty('text');
-    else expect(result).toEqual({ error: 'El archivo tiene más de 5000 filas; divídelo en partes.' });
+    else expect(result).toEqual({ error: 'El archivo tiene más de 5000 filas. Divídelo en tandas.' });
   });
+
+  it('rechaza una celda en la última fila de Excel con una dimensión inflada', async () => {
+    const files = unzipSync(buildXlsx([[['Nombre']]]));
+    const path = 'xl/worksheets/sheet1.xml';
+    files[path] = strToU8(strFromU8(files[path]!)
+      .replace('<sheetData>', '<dimension ref="A1:A1048576"/><sheetData>')
+      .replace('</sheetData>', '<row r="1048576"><c r="A1048576"><v>1</v></c></row></sheetData>'));
+    const started = Date.now();
+    const result = await readXlsxText(zipSync(files));
+    expect(result).toEqual({ error: XLSX_MESSAGES.tooManyRows });
+    expect(Date.now() - started).toBeLessThan(5000);
+  }, 5000);
 
   it('limita las entradas del ZIP aunque su tamaño declarado sea mínimo', async () => {
     const files: Record<string, Uint8Array> = {};

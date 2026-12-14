@@ -16,12 +16,12 @@ export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsh
 export const XLSB_MIME = 'application/vnd.ms-excel.sheet.binary.macroenabled.12';
 
 export const XLSX_MESSAGES = {
-  oldOrLocked: 'Guarda una copia sin contraseña en formato .xlsx.',
-  notExcel: 'Elige un archivo de Excel en formato .xlsx o un CSV.',
-  unsupported: 'Como .xlsb es un formato no compatible, guarda una copia en formato .xlsx.',
-  damaged: 'Si el archivo está dañado, guárdalo de nuevo en Excel o pega tus celdas.',
-  tooBig: 'El archivo es demasiado grande, divídelo en archivos más pequeños.',
-  tooManyRows: 'El archivo tiene más de 5000 filas; divídelo en partes.',
+  oldOrLocked: 'Ese Excel tiene contraseña o es antiguo. Guárdalo de nuevo sin contraseña.',
+  notExcel: 'Ese archivo no se puede abrir como Excel. Elige un libro de Excel o un CSV.',
+  unsupported: 'Ese Excel está guardado en otro formato. Guárdalo como «Libro de Excel» y elígelo otra vez.',
+  damaged: 'No pude abrir el archivo. Guárdalo de nuevo en Excel o pega tus celdas.',
+  tooBig: 'El archivo es demasiado grande. Divídelo en tandas.',
+  tooManyRows: 'El archivo tiene más de 5000 filas. Divídelo en tandas.',
   empty: 'Pon la lista de insumos en la primera hoja del archivo.',
 } as const;
 

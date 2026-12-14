@@ -67,6 +67,7 @@ try {
                 name: item.name,
                 size: item.size,
                 text: () => item.text(),
+                arrayBuffer: async () => new TextEncoder().encode(await item.text()).buffer,
               };
               Object.defineProperty(el, 'files', { value: [fakeFile], configurable: true });
               queueMicrotask(() => { el.onchange?.(new Event('change')); });

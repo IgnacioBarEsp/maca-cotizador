@@ -26,11 +26,11 @@ const HEADER_WORDS: Record<ImportColumn, readonly string[]> = {
   nombre: ['nombre', 'producto', 'nombre_del_producto', 'nombre_del_insumo', 'insumo', 'flor', 'material', 'articulo', 'descripcion', 'concepto', 'productos', 'insumos', 'flores', 'materiales', 'item'],
   tipo: ['tipo', 'categoria', 'tipo_de_insumo', 'tipo_de_material', 'tipo_de_flor', 'clase', 'familia', 'grupo'],
   unidad: ['unidad', 'unidad_de_medida', 'unidad_receta', 'medida', 'um', 'u_m', 'se_usa_por', 'se_mide_por'],
-  precio_paquete: ['precio_paquete', 'precio_por_paquete', 'costo_paquete', 'costo_por_paquete', 'precio_de_compra', 'costo_de_compra', 'precio', 'costo', 'importe', 'precio_mayoreo', 'precio_unitario', 'costo_unitario'],
+  precio_paquete: ['precio_paquete', 'precio_por_paquete', 'costo_paquete', 'costo_por_paquete', 'precio_de_compra', 'costo_de_compra', 'precio', 'costo', 'importe', 'precio_mayoreo'],
   unidades_por_paquete: ['unidades_por_paquete', 'piezas_por_paquete', 'tallos_por_paquete', 'pzas_por_paquete', 'contenido_del_paquete', 'cantidad_por_paquete', 'contenido', 'piezas', 'tallos', 'unidades'],
   aplica_factor: ['aplica_factor', 'lleva_factor', 'factor', 'aplica_margen', 'lleva_margen', 'con_margen'],
   sinonimos: ['sinonimos', 'sinonimo', 'otros_nombres', 'alias', 'tambien_se_llama'],
-  precio_temporada: ['precio_temporada', 'precio_de_temporada', 'precio_en_temporada', 'precio_temporada_alta', 'temporada'],
+  precio_temporada: ['precio_temporada', 'precio_de_temporada', 'precio_en_temporada', 'precio_temporada_alta'],
   nota: ['nota', 'notas', 'observaciones', 'observacion', 'comentarios', 'comentario'],
 };
 

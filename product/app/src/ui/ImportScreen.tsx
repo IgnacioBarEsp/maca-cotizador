@@ -6,13 +6,13 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
-import { importCatalogFlexible } from '../../../shared/src/domain/catalog-import-flexible';
+import { importCatalogFlexible, type ImportColumn, type SheetReading } from '../../../shared/src/domain/catalog-import-flexible';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
 import { importMaterialsWithIds, type ImportedMaterial } from '../catalog/repository';
-import { readXlsxText, XLSB_MIME, XLSX_MESSAGES, XLSX_MIME } from '../catalog/xlsx';
+import { looksLikeXlsx, readXlsxText, XLSB_MIME, XLSX_MESSAGES, XLSX_MIME } from '../catalog/xlsx';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, BackBar, BackCopy, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
@@ -43,7 +43,13 @@ export interface SheetLoad {
 /** How the screen opens: with the file the florist just picked, or empty after a cancelled picker. */
 export type ImportStart = { kind: 'file'; file: PickedSheetFile } | { kind: 'empty'; error?: string };
 
-type ListPlan = { kind: 'lista'; sourceLabel: string; rowNames: Map<number, string>; result: ImportResult };
+type ListPlan = {
+  kind: 'lista';
+  sourceLabel: string;
+  rowNames: Map<number, string>;
+  result: ImportResult;
+  reading: SheetReading | null;
+};
 type Review = ListPlan | { kind: 'catalogo'; name: string; plan: CatalogPlan };
 
 /**
@@ -169,6 +175,7 @@ export function planSheet(source: SheetSource, existingNames: string[]): ListPla
     sourceLabel: sourceLabelFor(source),
     rowNames: rowNamesFromSheet(flexible ? flexible.reading.text : source.text),
     result: flexible?.result ?? importCatalog(source.text, existingNames),
+    reading: flexible?.reading ?? null,
   };
 }
 
@@ -315,14 +322,16 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
         setFileError(XLSX_MESSAGES.unsupported);
         return;
       }
-      if (!wholeCatalog && (/\.xlsx$/i.test(file.name) || file.type?.toLowerCase() === XLSX_MIME)) {
+      if (!wholeCatalog) {
         const bytes = await file.bytes();
         if (!current()) return;
-        const workbook = await readXlsxText(bytes);
-        if (!current()) return;
-        if ('error' in workbook) setFileError(workbook.error);
-        else setSource({ kind: 'file', name: file.name, text: workbook.text, format: 'xlsx' });
-        return;
+        if (looksLikeXlsx(bytes) || /\.xlsx$/i.test(file.name) || file.type?.toLowerCase() === XLSX_MIME) {
+          const workbook = await readXlsxText(bytes);
+          if (!current()) return;
+          if ('error' in workbook) setFileError(workbook.error);
+          else setSource({ kind: 'file', name: file.name, text: workbook.text, format: 'xlsx' });
+          return;
+        }
       }
       const content = await file.text();
       if (!current()) return;
@@ -474,7 +483,7 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
         {review?.kind === 'catalogo' && <PackageReview name={review.name} plan={review.plan} />}
         {review?.kind === 'lista' && (isRecovery
           ? <Recovery review={review} />
-          : <ListReview rowNames={review.rowNames} result={review.result} />)}
+          : <ListReview review={review} />)}
 
         {failed && <>
           <Notice tone="error">Revisa en Catálogo qué se alcanzó a guardar antes de cargar otra vez.</Notice>
@@ -513,13 +522,30 @@ function PackageReview({ name, plan }: { name: string; plan: CatalogPlan }) {
   </>;
 }
 
-function ListReview({ rowNames, result }: { rowNames: Map<number, string>; result: ImportResult }) {
+const importColumnLabels: Record<ImportColumn, string> = {
+  nombre: 'nombre',
+  tipo: 'tipo',
+  unidad: 'unidad',
+  precio_paquete: 'precio del paquete',
+  unidades_por_paquete: 'unidades por paquete',
+  aplica_factor: 'usa precio al 100 %',
+  sinonimos: 'sinónimos',
+  precio_temporada: 'precio de temporada',
+  nota: 'nota',
+};
+
+export function ListReview({ review: { rowNames, result, reading } }: { review: ListPlan }) {
   if (result.fatal) return <Notice tone="error">{result.fatal}</Notice>;
+  const columns = reading?.columns.map(({ header, column, why, index }) => {
+    const label = header.trim() ? `«${header.trim()}»` : `Columna ${index + 1}`;
+    return column ? `${importColumnLabels[column]} de ${label}` : `${label} quedó fuera (${why})`;
+  }).join(' · ');
   return <>
     <View style={styles.figure}>
       <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.figureText} accessibilityRole="header">{materialsCount(result.drafts.length)}</Text>
       <Text style={styles.small}>{planSummary(result.drafts.length, result.invalid.length)}</Text>
     </View>
+    {columns && <Body muted>{columns}</Body>}
     {result.invalid.length > 0 && (
       <View style={styles.section}>
         <Text style={styles.small}>Por corregir</Text>

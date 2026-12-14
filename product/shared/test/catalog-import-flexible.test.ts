@@ -66,10 +66,26 @@ describe('lectura flexible de una lista de insumos (prototipo nube/importar-flex
   });
 
   it('usa una sola columna por dato y dice cuál dejó fuera', () => {
-    const sheet = 'Nombre\tTipo\tUnidad\tPrecio unitario\tCosto paquete\tUnidades\nRosa ficticia\tflor\ttallo\t25\t250\t10\n';
+    const sheet = 'Nombre\tTipo\tUnidad\tPrecio\tCosto paquete\tUnidades\nRosa ficticia\tflor\ttallo\t25\t250\t10\n';
     const { reading, result } = importCatalogFlexible(sheet);
     expect(reading.columns[3]).toMatchObject({ column: null, how: 'ignorada', why: 'ya usé «Costo paquete» como precio_paquete' });
     expect(result.drafts[0]).toMatchObject({ packagePriceCents: 25000, unitsPerPackage: 10 });
+  });
+
+  it('avisa qué precio usó cuando dos encabezados pueden ser el precio del paquete', () => {
+    const sheet = 'Nombre,Tipo,Unidad,Precio mayoreo,Precio\nRosa ficticia,flor,tallo,15,20\n';
+    const { reading, result } = importCatalogFlexible(sheet);
+    expect(reading.columns[3]).toMatchObject({ header: 'Precio mayoreo', column: null, why: 'ya usé «Precio» como precio_paquete' });
+    expect(reading.columns[4]).toMatchObject({ header: 'Precio', column: 'precio_paquete' });
+    expect(result.drafts[0]?.packagePriceCents).toBe(2000);
+  });
+
+  it.each(['Precio unitario', 'Costo unitario'])('no usa «%s» como precio del paquete ni «Temporada» como precio de temporada', (unitPrice) => {
+    const sheet = `Nombre,Tipo,Unidad,${unitPrice},Temporada\nRosa ficticia,flor,tallo,20,30\n`;
+    const { reading, result } = importCatalogFlexible(sheet);
+    expect(reading.columns.slice(3).map(({ how }) => how)).toEqual(['ignorada', 'ignorada']);
+    expect(reading.missing).toEqual(['precio_paquete']);
+    expect(result.drafts).toEqual([]);
   });
 
   it('no toma «Cantidad» ni «Existencias» como piezas por paquete', () => {

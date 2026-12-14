@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { SessionApi } from '../shell/useSession';
 import {
-  draftPriceLine, ImportScreen, materialsCount, needsExcelFix, planSheet, planSummary, rowNamesFromSheet, rowProblem, sheetImportNotice,
+  draftPriceLine, ImportScreen, ListReview, materialsCount, needsExcelFix, planSheet, planSummary, rowNamesFromSheet, rowProblem, sheetImportNotice,
   sourceLabelFor,
 } from './ImportScreen';
 import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
@@ -81,6 +81,17 @@ describe('cargar desde Excel', () => {
     expect(needsExcelFix(plan.result)).toBe(false);
     expect(needsExcelFix(planSheet({ kind: 'paste', text: 'nombre,tipo,unidad,precio_paquete\nSin precio,flor,tallo,\n' }, [])!.result)).toBe(true);
     expect(planSheet({ kind: 'paste', text: '  ' }, [])).toBeNull();
+  });
+
+  it('la vista previa de Excel muestra en un solo bloque qué columnas usó y cuáles dejó fuera', () => {
+    const text = 'Producto\tCategoría\tMedida\tPrecio\tPrecio mayoreo\tProveedor\nRosa ficticia\tflor\ttallo\t20\t15\tTienda ficticia';
+    const review = planSheet({ kind: 'file', name: 'precios.xlsx', format: 'xlsx', text }, [])!;
+    expect(review.result.drafts).toHaveLength(1);
+    const markup = renderToStaticMarkup(createElement(ListReview, { review }));
+    expect(markup).toContain('<div>nombre de «Producto» · tipo de «Categoría» · unidad de «Medida» · precio del paquete de «Precio» · «Precio mayoreo» quedó fuera (ya usé «Precio» como precio_paquete) · «Proveedor» quedó fuera (no sé qué dato es)</div>');
+
+    const csv = planSheet({ kind: 'file', name: 'precios.csv', text: 'nombre,tipo,unidad,precio_paquete\nRosa ficticia,flor,tallo,20' }, [])!;
+    expect(renderToStaticMarkup(createElement(ListReview, { review: csv }))).not.toContain('nombre de');
   });
 
   it('Catálogo deja lo nuevo primero y marcado, con «Deshacer» y «Agregar» hasta salir o la siguiente carga', () => {
