@@ -24,3 +24,4 @@
 - [x] 3.1 Fusionar `sdd/issue-48-budget` (`0a135ae`) sobre `nube/95-archivo`: sin choques.
 - [x] 3.2 Q1: último precio por ramo y tamaño; 10-data-model corregido. Q2: sin cambio en #48 (diseño).
 - [x] 3.3 Llenar `readiness.json` y la evaluación de deuda limpia.
+- [x] 3.4 Fusionar `nube/95-archivo` con `main` (`50106f5`): choque solo en `11-galeria.md`, se conservan P-09 y P-10. Shared 197, Worker 240, App 1028; `tsc` sin errores.

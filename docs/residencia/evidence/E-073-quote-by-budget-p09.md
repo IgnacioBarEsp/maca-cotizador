@@ -23,6 +23,7 @@ El 11 de diciembre de 2026 se programó [#48](https://github.com/IgnacioBarEsp/m
 | Capturas y revisión adversarial | SKIP | Orquestador. |
 | `sdd:ready:propose` | SKIP | GraphQL bloqueado en la nube. |
 | Fusión sobre el archivo de #95 (14 de diciembre de 2026) | PASS | `nube/48-archivo` sale de `nube/95-archivo` y fusiona `sdd/issue-48-budget` (`0a135ae`) sin choques. |
+| Fusión de `main` vía `nube/95-archivo` (`50106f5`, #262 y #222 archivados; 14 de diciembre) | PASS | Choque solo en `11-galeria.md` (P-09 y P-10, se conservan las dos). Shared 197, Worker 240 y 7 de respaldo, App 1028 y 17 de scripts; `tsc` sin errores. |
 | Q1 y Q2 decididas (14 de diciembre de 2026) | PASS · documento | Q1: el último precio es por ramo y tamaño, y 10-data-model se corrige (4.3 y datos derivados); el código no cambia. Q2: sin cambio en #48; no toca datos. Ver el [diseño](../../../openspec/changes/program-quote-by-budget/design.md). |
 | Ensayo de rollback de datos (nube, 14 de diciembre de 2026) | PASS · Vitest | Con el validador compartido de `main` (96f23c6), el de la app y el Worker anteriores, una cotización con `entry: 'presupuesto'` y `budgetCents` 90000, con y sin precio final, pasa `validateRecord` sin error. Prueba temporal en un worktree de `main`, no se guardó. |
 | Recorrido en Edge (Orquestador, en la PC, punta de #49, 14 de diciembre) | PASS (según Orquestador) | Los 26 recorridos de la app, entre ellos `test-budget-flow.mjs` con Ramo Jardín y «1.250» a 360 y 320 px y al 200 %, pasaron. La nube no vio la corrida ni sus capturas. |

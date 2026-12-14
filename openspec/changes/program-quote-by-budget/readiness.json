@@ -102,7 +102,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "App con flowContract en verde (F-04 registrado); src/quote/budget.test.ts 9 de 9 y src/ui/BudgetScreen.test.ts 7 de 7, con la fila apilada a 200 % y el monto que no se entiende (revisión nube). Suites sobre nube/48-archivo en el informe de preparación del archivo.",
+      "evidence": "App con flowContract en verde (F-04 registrado); src/quote/budget.test.ts 9 de 9 y src/ui/BudgetScreen.test.ts 7 de 7, con la fila apilada a 200 % y el monto que no se entiende (revisión nube). App 1028 en 79 archivos sobre nube/48-archivo con main fusionado.",
       "justification": null,
       "profileCondition": null
     },
@@ -188,7 +188,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
-      "justification": "budgetCents viaja dentro de la cotización: el respaldo y la restauración la llevan como a cualquier campo; respaldo node --test 7 de 7 sobre nube/48-archivo. #49 muestra el monto en lo perdido (408cb1c).",
+      "justification": "budgetCents viaja dentro de la cotización: el respaldo y la restauración la llevan como a cualquier campo; respaldo node --test 7 de 7 sobre nube/48-archivo (Worker 240 de 240 con main fusionado). #49 muestra el monto en lo perdido (408cb1c).",
       "profileCondition": null
     },
     {
