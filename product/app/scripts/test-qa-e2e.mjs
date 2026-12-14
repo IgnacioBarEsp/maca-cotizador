@@ -137,7 +137,7 @@ test('QA en el navegador a 360 × 800, sin cuenta (#231)', { skip, timeout: 180_
     const failedAssets = [];
     context.on('response', (response) => { if (new URL(response.url()).origin === origin && response.status() >= 400) failedAssets.push(response.status() + ' ' + new URL(response.url()).pathname); });
 
-    // P-29: «Máxima seguridad» is off by default, so a new browser opens straight into the app.
+    // P-30: «Máxima seguridad» is off by default, so a new browser opens straight into the app.
     await t.test('abre directo, sin clave', async () => {
       await page.goto(origin + '/');
       await page.getByRole('heading', { name: /Qué cotizamos hoy/ }).first().waitFor({ timeout: 30_000 });

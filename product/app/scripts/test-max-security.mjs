@@ -1,4 +1,4 @@
-// P-29 «Máxima seguridad» in Edge, with the real session and the encrypted IndexedDB: a new browser opens straight
+// P-30 «Máxima seguridad» in Edge, with the real session and the encrypted IndexedDB: a new browser opens straight
 // away, turning the option on asks for a new key and brings back the key at start and the five-minute lock, and turning
 // it off asks for the current key. The local data is the same at every step. Fictitious data only.
 //   MACA_PLAYWRIGHT_MODULE=<playwright/index.mjs> MACA_MAX_SECURITY_CAPTURE_DIR=<folder> node --test scripts/test-max-security.mjs

@@ -36,7 +36,9 @@ async function customize(project) {
     deliveryTime: null, createdAt: deps.now(), createdBy: deps.author, pending: false, practice: false, lines: draft.lines,
     fields: {}, folioReview: false,
   });`,
-    `  const consentQuote = await saveDraft(deps, { ...draft, clientId, title: 'Cotización con consentimiento' });
+    `  const missingKey = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const referenceKey = 'cccccccccccccccccccccccccccccccc';
+  const consentQuote = await saveDraft(deps, { ...draft, clientId, title: 'Cotización con consentimiento' });
   const consentStored = (await store.getRecord('quote', consentQuote.id))!;
   await store.applyPullPage([{
     ...consentStored,
@@ -50,10 +52,10 @@ async function customize(project) {
       validUntil: '2099-12-31',
       shareDepositPercent: 50,
       shareImage: true,
+      sharePhotoKey: flags.has('reference-only') ? null : flags.has('missing-photo') ? missingKey : photoKey ?? null,
     },
   }], {});
   const noConsentQuote = await saveDraft(deps, { ...draft, clientId, title: 'Cotización sin consentimiento' });
-  const missingKey = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
   const today = new Date();
   const todayDate = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
   const order = (id: string, folio: string, description: string, quoteId: string, imageKeys?: string[], includePrivate = true): OrderRecord => ({
@@ -80,11 +82,11 @@ async function customize(project) {
   );
   fixture = fixture.replace(
     `  const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };`,
-    `  const targetImages = flags.has('missing-photo') ? [missingKey] : photoKey ? [photoKey] : undefined;
+    `  const targetImages = flags.has('clean') ? undefined : [referenceKey];
   const targetQuoteId = flags.has('no-consent') ? noConsentQuote.id : consentQuote.id;
   const cleanOrder = flags.has('clean');
   const targetOrder = order('target-order', 'D1-0002', 'Ramo con foto y comprobante', targetQuoteId, targetImages, !cleanOrder);
-  const otherOrder = order('other-order', 'D1-0001', 'Ramo sin foto permitida', noConsentQuote.id, !cleanOrder && photoKey ? [photoKey] : undefined, !cleanOrder);
+  const otherOrder = order('other-order', 'D1-0001', 'Ramo sin foto permitida', noConsentQuote.id, targetImages, !cleanOrder);
   for (const item of [otherOrder, targetOrder]) {
     await store.applyPullPage([{
       entity: 'order', id: item.id, revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
@@ -255,7 +257,7 @@ try {
   const tab = (name) => page.getByRole('tab', { name, exact: true });
   const button = (name) => page.getByRole('button', { name, exact: true });
   const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
-  const checkbox = () => page.getByRole('checkbox', { name: 'Incluir la foto de referencia', exact: true });
+  const checkbox = () => page.getByRole('checkbox', { name: 'Incluir la foto del ramo', exact: true });
   const capture = async (name) => {
     if (!captureDir) return;
     await mkdir(captureDir, { recursive: true });
@@ -464,7 +466,19 @@ try {
   assert.equal(await checkbox().getAttribute('aria-checked'), 'false');
   await waitShareReady('Compartir');
 
-  // 8. Fallo de captura PNG cambia a «Compartir texto» habilitado en el pie fijo.
+  // 8. Con consentimiento y solo fotos de referencia, el comprobante se comparte sin foto.
+  await page.goto(url + '/?photo&reference-only');
+  await tab('Pedidos').click();
+  await page.getByRole('button', { name: /D1-0002/ }).click();
+  await button('Comprobante del pedido').click();
+  await waitShareReady('Compartir');
+  assert.equal(await page.getByRole('checkbox').count(), 0);
+  await button('Compartir').click();
+  await page.waitForFunction(() => window.__sharedBundles.length === 1);
+  const referenceOnly = (await page.evaluate(() => window.__sharedBundles))[0];
+  assert.equal(referenceOnly.pixelSha256, cleanD2.pixelSha256, 'Una foto de referencia no cambia el comprobante');
+
+  // 9. Fallo de captura PNG cambia a «Compartir texto» habilitado en el pie fijo.
   await page.goto(url + '/?photo&failcapture');
   await tab('Pedidos').click();
   await page.getByRole('button', { name: /D1-0002/ }).click();

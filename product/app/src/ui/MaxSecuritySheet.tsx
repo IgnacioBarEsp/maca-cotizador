@@ -1,4 +1,4 @@
-// P-29 «Máxima seguridad» (variant A): a short sheet over Preferencias. Turning it on captures the new key twice;
+// P-30 «Máxima seguridad» (variant A): a short sheet over Preferencias. Turning it on captures the new key twice;
 // turning it off asks for the current one. Nothing is deleted either way: the same data key stays in use.
 import { useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';

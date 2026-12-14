@@ -4,6 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { IMAGE_MAX_BYTES, base64Bytes, sniffType, type StoredImage } from '../catalog/images';
+import { stripImageMetadata } from './imageMetadata';
 
 const MAX_WIDTH = 1080;
 const QUALITIES = [0.72, 0.58, 0.45, 0.32];
@@ -43,7 +44,7 @@ async function jpegOverBackground(uri: string): Promise<StoredImage | null> {
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   for (const quality of QUALITIES) {
     const base64 = canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
-    if (sniffType(base64) === 'image/jpeg' && base64Bytes(base64) <= IMAGE_MAX_BYTES) return { type: 'image/jpeg', base64 };
+    if (sniffType(base64) === 'image/jpeg' && base64Bytes(base64) <= IMAGE_MAX_BYTES) return { type: 'image/jpeg', base64: stripImageMetadata(base64) };
   }
   return null;
 }
@@ -69,7 +70,7 @@ export async function takePhoto(source: 'camera' | 'library'): Promise<PhotoResu
       const type = saved.base64 ? sniffType(saved.base64) : null;
       // The label is set from the real bytes; a PNG here means the encoder fell back and would not compress.
       if (!saved.base64 || type === null || type === 'image/png') break;
-      if (base64Bytes(saved.base64) <= IMAGE_MAX_BYTES) return { image: { type, base64: saved.base64 } };
+      if (base64Bytes(saved.base64) <= IMAGE_MAX_BYTES) return { image: { type, base64: stripImageMetadata(saved.base64) } };
     }
     if (Platform.OS === 'web') return (await jpegOverBackground(asset.uri).then((image) => (image ? { image } : null))) ?? tooHeavy;
     return tooHeavy;

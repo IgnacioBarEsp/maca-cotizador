@@ -22,7 +22,7 @@ describe('almacén web con frase de acceso', () => {
     await forgetLocalData(second.store);
   }, 30_000);
 
-  it('P-29: sin «Máxima seguridad» abre sin clave; activarla y quitarla conserva los datos', async () => {
+  it('P-30: sin «Máxima seguridad» abre sin clave; activarla y quitarla conserva los datos', async () => {
     const first = await openPlatformStore();
     expect(first.freshDatabase).toBe(true);
     expect(await readMaxSecurity(first.freshDatabase)).toBe(false);

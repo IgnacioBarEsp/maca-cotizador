@@ -103,7 +103,7 @@ describe('cifrado web', () => {
   });
 });
 
-// P-29 «Máxima seguridad»: off by default, and turning it on or off never re-encrypts nor loses a record.
+// P-30 «Máxima seguridad»: off by default, and turning it on or off never re-encrypts nor loses a record.
 describe('máxima seguridad', () => {
   async function seeded(factory: IDBFactory, name: string, codec: Awaited<ReturnType<typeof unlockWithPassphrase>>) {
     const store = await IndexedDbRecordStore.open(name, factory, codec);

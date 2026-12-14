@@ -15,7 +15,7 @@ export function PreferencesScreen({ api, active = true, onDone }: { api: Session
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const writing = useRef(false);
-  // P-29: on the web the switch opens a short sheet for the key; on the phone the system lock confirms the change.
+  // P-30: on the web the switch opens a short sheet for the key; on the phone the system lock confirms the change.
   const [securitySheet, setSecuritySheet] = useState<boolean | null>(null);
   const [securityError, setSecurityError] = useState('');
   useBack(onDone, api.phase === 'lista' && securitySheet === null);

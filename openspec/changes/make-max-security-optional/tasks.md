@@ -1,8 +1,8 @@
 # Tareas
 
 ## 1. Diseño
-- [x] 1.1 Ronda 1 con tres variantes a 360 × 800 (`docs/residencia/ux/propuestas/P-29/`).
-- [x] 1.2 Elección por delegación en la galería (P-29).
+- [x] 1.1 Ronda 1 con tres variantes a 360 × 800 (`docs/residencia/ux/propuestas/P-30/`).
+- [x] 1.2 Elección por delegación en la galería (P-30).
 
 ## 2. Implementación
 - [x] 2.1 Llave de dispositivo, activar y quitar sin re-cifrar (`storage/web-crypto.ts`, `platform/store.ts`).

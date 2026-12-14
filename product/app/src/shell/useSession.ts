@@ -187,7 +187,7 @@ const NO_QUESTIONS: DeliveryQuestion[] = [];
 export function useSession() {
   const [phase, setPhase] = useState<Phase>('cargando');
   const [passphraseIsNew, setPassphraseIsNew] = useState(false);
-  // «Máxima seguridad» (P-29): off by default; on, the key or the phone lock at start and after five minutes.
+  // «Máxima seguridad» (P-30): off by default; on, the key or the phone lock at start and after five minutes.
   const [maxSecurity, setMaxSecurityState] = useState(false);
   const maxSecurityRef = useRef(false);
   const rememberMaxSecurity = useCallback((on: boolean) => {
@@ -457,7 +457,7 @@ export function useSession() {
     rememberMaxSecurity(on);
   }, [rememberMaxSecurity]);
 
-  /** P-29: after «Olvidé mi clave», the welcome also lets her in without a key («Máxima seguridad» off). */
+  /** P-30: after «Olvidé mi clave», the welcome also lets her in without a key («Máxima seguridad» off). */
   const enterWithoutKey = useCallback(async () => {
     setBusy(true);
     setMessage('');
@@ -1096,7 +1096,7 @@ export function useSession() {
   return {
     phase,
     passphraseIsNew,
-    /** P-29: «Máxima seguridad», off by default. */
+    /** P-30: «Máxima seguridad», off by default. */
     maxSecurity,
     setMaxSecurity,
     session,

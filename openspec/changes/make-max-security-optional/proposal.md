@@ -13,7 +13,7 @@ D-062.
 - `product-foundation`: el requisito «Encrypted, locked and linked app» deja la clave y el bloqueo detrás de «Máxima seguridad».
 - Web: llave de datos aleatoria guardada en el navegador con la opción apagada; con la opción encendida, la clave la envuelve.
 - Teléfono: la opción decide si se pide huella o PIN al abrir y tras 5 minutos fuera; SQLCipher no cambia.
-- Preferencias: interruptor «Máxima seguridad» y hoja corta (P-29, variante A).
+- Preferencias: interruptor «Máxima seguridad» y hoja corta (P-30, variante A).
 - Bienvenida tras «Olvidé mi clave»: además de crear clave, «Entrar sin clave».
 
 ## Superficies

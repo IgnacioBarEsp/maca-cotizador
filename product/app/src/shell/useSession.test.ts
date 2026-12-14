@@ -34,7 +34,7 @@ vi.mock('../platform/store', () => ({
   verifyPassphrase: async () => {},
   forgetLocalData: async () => {},
   openPlatformStore: async () => ({ store: state.store, freshDatabase: false }),
-  // P-29: an install that already existed keeps «Máxima seguridad» on until it is turned off.
+  // P-30: an install that already existed keeps «Máxima seguridad» on until it is turned off.
   readMaxSecurity: async (fresh: boolean) => state.maxSecurity ?? !fresh,
   writeMaxSecurity: async (on: boolean) => { state.maxSecurity = on; },
 }));
@@ -269,7 +269,7 @@ function gate() {
 }
 
 describe('useSession montado con el motor de sincronización real (#233)', () => {
-  it('P-29: un teléfono que ya tenía MACA conserva «Máxima seguridad» y apagarla no toca los datos', async () => {
+  it('P-30: un teléfono que ya tenía MACA conserva «Máxima seguridad» y apagarla no toca los datos', async () => {
     const { probe, server, until, unmount } = await mount();
     server.records.push(remoteOrder('pedido-ficticio-9', '2026-12-12', 1));
     server.cursor = 1;

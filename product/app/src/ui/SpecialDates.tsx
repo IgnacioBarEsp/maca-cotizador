@@ -97,12 +97,14 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
           return <UndoLine key={entry.id} text={`Quitaste ${entry.name}.`} spoken={`volver a poner ${entry.name}`}
             controlRef={control(entry.id)} onUndo={() => void bringBack(entry)} />;
         }
+        // A date that is not on shows only its name and its switch; the day appears when it is turned on (P-29).
+        const on = enabled && !entry.off;
         return (
           <View key={entry.id} style={[styles.date, large && styles.dateLarge]}>
             <View style={styles.flex}>
               <Tap ref={control(entry.id)} wide instant style={styles.open} accessibilityLabel={`${entry.name}, ${day}`} onPress={() => setEditing(entry)}>
                 <Text style={styles.name}>{entry.name}</Text>
-                <Text style={styles.small}>{day}{enabled && entry.off ? ' · sin aviso' : ''}</Text>
+                {on && <Text style={styles.small}>{day}</Text>}
               </Tap>
             </View>
             {enabled && <>

@@ -112,7 +112,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
   };
 
-  // P-29: a new browser opens straight away; this walkthrough turns «Máxima seguridad» on to cover the key and forgetting it.
+  // P-30: a new browser opens straight away; this walkthrough turns «Máxima seguridad» on to cover the key and forgetting it.
   await page.goto(origin);
   await tab('Ajustes');
   await page.getByRole('button', { name: /^Preferencias/ }).filter({ visible: true }).click();

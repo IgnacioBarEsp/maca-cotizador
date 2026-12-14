@@ -12,6 +12,7 @@ export const FLOWS: FlowRegistry = {
     SpecialScreen: { file: 'src/ui/SpecialScreen.tsx', name: 'Ramo especial' },
     DraftEditor: { file: 'src/ui/QuoteFlow.tsx', name: 'Ajustar la cotización' },
     QuoteShareScreen: { file: 'src/ui/QuoteShareScreen.tsx', name: 'Lista para enviar, por responder y aceptada' },
+    ReferencePhotoViewer: { file: 'src/ui/ReferencePhotos.tsx', name: 'Foto de referencia a pantalla completa (P-26 A2, #92)' },
     QuoteHistoryScreen: { file: 'src/ui/QuoteLists.tsx', name: 'Todas las cotizaciones' },
     OrderWizard: { file: 'src/ui/OrderWizard.tsx', name: 'Apartar el pedido' },
     StoreSale: { file: 'src/ui/StoreSale.tsx', name: 'Venta en tienda' },
@@ -76,6 +77,22 @@ export const FLOWS: FlowRegistry = {
       remember: 'Las flores y sus cantidades; el monto de Por presupuesto, hasta la cotización guardada',
       exit: '‹ Ramo especial conserva lo elegido; − baja hasta 0 y la flor deja de contar, + la devuelve en su lugar; nada se guarda antes de «Seguir»',
       endState: 'Un borrador sin ramo detrás, con la lista de flores en su tarjeta',
+    },
+    {
+      id: 'F-03b', name: 'Fotos de referencia de la clienta (integración pendiente)', tab: 'cotizar',
+      trigger: 'Entrada prevista en Ajustar la cotización (P-26 A2, #92); pendiente montar la sección en el editor y en el pedido (tarea 2.2)',
+      // Pasos previstos; los toques se midieron con el componente aislado.
+      steps: [
+        { screen: 'DraftEditor', action: '«+ Agregar foto»', result: 'Selector del sistema; «Guardando foto…» y la foto en la cuadrícula, comprimida y sin EXIF ni GPS', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Escribir la nota (opcional)', result: 'Se guarda al escribir, con «N de 80»; es el texto alternativo', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Tocar la foto', result: 'El visor a pantalla completa con el foco en «Foto N de M»', place: 'pantalla' },
+        { screen: 'ReferencePhotoViewer', action: '«Acercar», «‹ Anterior» o «Siguiente ›»', result: 'La foto más grande o la de al lado', place: 'dato' },
+        { screen: 'DraftEditor', action: '«Quitar»', result: '«Foto quitada · Deshacer» hasta salir; lleno dice «3 de 3 · Quita una para agregar»', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 4, source: 'recorrido' },
+      remember: 'Las fotos y sus notas en su orden; una foto quitada vuelve a su lugar con «Deshacer»',
+      exit: '‹ Fotos de referencia cierra el visor; «Deshacer» devuelve la foto quitada; nada de esto sale en la tarjeta, el PDF ni el enlace',
+      endState: 'Previsto: hasta 3 fotos con nota en la cotización, que pasan al pedido. Persiste solo la clave en el contrato de sincronización actual.',
     },
     {
       id: 'F-04', name: 'Cotizar por presupuesto', tab: 'cotizar',
@@ -237,7 +254,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este navegador: abre directo, sin clave (P-29)',
+      trigger: 'Abrir la app por primera vez en este navegador: abre directo, sin clave (P-30)',
       steps: [
         { screen: 'HomeScreen', action: '«Agregar mis ramos»', result: 'El Catálogo', place: 'pantalla' },
       ],
@@ -268,7 +285,7 @@ export const FLOWS: FlowRegistry = {
       id: 'F-14', name: 'Fechas especiales', tab: 'ajustes',
       trigger: 'Ajustes › Preferencias: «Fechas especiales», al final, y «Agregar fecha»; el recordatorio abre Precios con la promoción preparada',
       steps: [
-        { screen: 'PreferencesScreen', action: '«Agregar fecha», nombre y día en la hoja corta, y «Guardar fecha»', result: 'La fecha en la lista, con su interruptor', place: 'hoja' },
+        { screen: 'PreferencesScreen', action: '«Agregar fecha», nombre y día en la hoja corta, y «Guardar fecha»', result: 'La fecha en la lista, con su interruptor; apagada se pliega a su nombre y su interruptor', place: 'hoja' },
         { screen: 'SettingsScreen', action: 'La promoción preparada por el recordatorio', result: 'Los precios de la fecha', place: 'pantalla' },
       ],
       taps: { usual: 4, long: null, source: 'codigo' },
@@ -282,7 +299,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'QuoteRulesScreen', action: 'Leer las reglas', result: 'Ajustes', place: 'pantalla' },
         { screen: 'PreferencesScreen', action: 'Modo, animaciones y sonidos', result: 'Ajustes', place: 'dato' },
-        { screen: 'PreferencesScreen', action: '«Máxima seguridad»: activarla pide una clave nueva dos veces; quitarla pide la actual, en la hoja corta (P-29). En el teléfono confirma con huella o PIN', result: 'La clave y el bloqueo de 5 minutos, o abrir directo; los datos no cambian', place: 'hoja' },
+        { screen: 'PreferencesScreen', action: '«Máxima seguridad»: activarla pide una clave nueva dos veces; quitarla pide la actual, en la hoja corta (P-30). En el teléfono confirma con huella o PIN', result: 'La clave y el bloqueo de 5 minutos, o abrir directo; los datos no cambian', place: 'hoja' },
         { screen: 'HelpScreen', action: '«Revisar que todo guarde bien»', result: 'El resultado de la revisión', place: 'pantalla' },
       ],
       taps: { usual: 1, long: 5, source: 'recorrido' },
@@ -371,8 +388,10 @@ export const FLOWS: FlowRegistry = {
     { label: 'Descartar cambios', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir sin guardar; «Seguir editando» la deja' },
     { label: 'Descartar la carga', file: 'src/ui/ImportScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir de la carga a medias, con ‹ Catálogo o con otra pestaña (#264); «Seguir con la carga» la deja' },
     { label: 'Quitar … de …', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'inverso', how: 'El + de al lado lo regresa' },
-    { label: 'Quitar la clave', file: 'src/ui/MaxSecuritySheet.tsx', kind: 'borra', guard: 'inverso', how: 'No borra datos: pide la clave actual y el interruptor «Máxima seguridad» la vuelve a activar con una clave nueva (P-29)' },
+    { label: 'Quitar la clave', file: 'src/ui/MaxSecuritySheet.tsx', kind: 'borra', guard: 'inverso', how: 'No borra datos: pide la clave actual y el interruptor «Máxima seguridad» la vuelve a activar con una clave nueva (P-30)' },
     { label: 'Quitar la foto', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Cambia la ficha abierta; no se guarda hasta «Guardar»' },
+    { label: 'Quitar', file: 'src/ui/ReferencePhotos.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la foto de referencia de la cotización; «Foto quitada · Deshacer» la devuelve a su lugar, con su nota, hasta salir de la pantalla (P-26 A2)', issue: 92 },
+    { label: 'Quitar foto …', file: 'src/ui/ReferencePhotos.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar»; el mismo «Deshacer» (P-26 A2)', issue: 92 },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre el formulario con «Confirmar cancelación»; «Volver a un estado anterior» lo regresa' },
     { label: 'Confirmar pedido', file: 'src/ui/OrderDetail.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es la confirmación de «Continuar sin anticipo», con el motivo escrito; «Volver al pedido» la deja' },
     { label: 'Cancelar pedido', file: 'src/ui/OrderOutcome.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide qué pasa con el anticipo y «Confirmar cancelación»' },

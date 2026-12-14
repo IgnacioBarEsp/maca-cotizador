@@ -34,7 +34,7 @@ Revertir el PR. La versión anterior no lee `device` ni `wrapped`: un navegador 
 
 ## Revisión visual
 
-P-29 en la [galería](../../../docs/residencia/ux/11-galeria.md). Elegido por delegación: A.
+P-30 en la [galería](../../../docs/residencia/ux/11-galeria.md). Elegido por delegación: A.
 
 1. ¿Huecos muertos o acciones lejos? No: el interruptor vive con las otras opciones del teléfono y la hoja nace abajo.
 2. ¿Patrón fuera de alcance? No: hoja corta para capturar 1 o 2 datos; botón de contorno, única acción de la hoja.
