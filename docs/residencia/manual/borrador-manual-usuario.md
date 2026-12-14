@@ -59,7 +59,7 @@ Borrador para el issue #68. Está escrito según `main` 1bd5eb6 del 12 dic 2026 
    - 5.2 Fechas especiales
    - 5.3 Reglas de tus cotizaciones
    - 5.4 Preferencias
-   - 5.5 Tu cuenta y este teléfono
+   - 5.5 Cuenta
    - 5.6 Ayuda
 6. Si algo sale mal
 
@@ -87,19 +87,24 @@ Mientras carga la foto de un ramo, en su lugar ves un recuadro liso. Si tarda m�
 
 ### 0.2 Entrar a MACA
 
-**En el teléfono:** MACA usa el mismo bloqueo de tu teléfono. Si ves **«MACA se bloqueó»**, toca **«Desbloquear»** y pon tu huella o tu PIN.
+Cada persona del taller entra con su propia cuenta.
 
-**En el navegador (computadora):** MACA usa una clave tuya.
+**La primera vez (pedir acceso):**
+1. Abre la pestaña **Ajustes** y toca **«Cuenta»**.
+2. Escribe tu nombre (por ejemplo, Dora Ficticia), tu correo y una contraseña.
+3. Toca **«Crear cuenta y pedir acceso»**.
+4. Tu solicitud queda pendiente hasta que una administradora la aprueba en su teléfono (ver 5.5).
 
-1. La primera vez sale **«Bienvenida a MACA»**.
-2. Escribe tu clave en **«Tu clave secreta»**. Debe tener al menos 10 letras o números, y llevar letras.
-3. Escríbela igual en **«Escríbela otra vez»**.
-4. Toca **«Crear clave y entrar»**.
-5. Las siguientes veces sale **«Hola de nuevo»**. Escribe tu clave y toca **«Abrir»**.
+**Entrar después:**
+1. En **Ajustes** › **«Cuenta»**, escribe tu correo y tu contraseña.
+2. Toca **«Iniciar sesión»**.
+3. Al entrar ves lo que el taller tiene guardado.
 
-Si pasan cinco minutos sin usarla, MACA se bloquea sola. Escribe tu clave otra vez: no se pierde nada.
+**Bloqueo del dispositivo:**
+- **En el teléfono:** MACA usa el bloqueo de tu teléfono. Si ves **«MACA se bloqueó»**, toca **«Desbloquear»** y pon tu huella o tu PIN.
+- **En el navegador (computadora):** la primera vez creas una clave de al menos 10 letras o números en **«Tu clave secreta»** y tocas **«Crear clave y entrar»**. Después entras con **«Abrir»**. Si pasan cinco minutos sin usarla, se bloquea sola y no se pierde nada.
 
-> **Cuidado con «Olvidé mi clave».** Borra lo guardado en ese navegador, incluidos los cambios que aún no se enviaron. Lo demás vuelve cuando entras con tu cuenta. Antes de borrar, pregunta a tu socia si tiene todo al día.
+> **Cuidado con «Olvidé mi clave» en el navegador.** Borra lo guardado en ese navegador, incluidos los cambios que aún no se enviaron. Lo demás vuelve cuando entras con **«Iniciar sesión»**.
 
 ### 0.3 Palabras que vas a ver
 
@@ -868,7 +873,7 @@ Toca la pestaña **Ajustes**. Arriba dice **«Ajustes»** y, al lado, **«Taller
 | **«Precios y descuentos»** | «Te cuesta $200, lo vendes en $500» y «× 2.50 sobre tu costo» | 5.1 |
 | **«Reglas de tus cotizaciones»** | «Vigencia 5 días · anticipo 40 %» | 5.3 |
 | **«Preferencias»** | «Vibra · con avisos · según el teléfono» | 5.4 |
-| **«Tu cuenta y este teléfono»** | «Todo guardado» | 5.5 |
+| **«Cuenta»** | «Todo guardado» o «1 por aprobar» | 5.5 |
 | **«Ayuda»** | — | 5.6 |
 
 Hasta abajo está **«Fechas especiales»** (5.2).
@@ -1018,41 +1023,47 @@ Son cuatro interruptores. Cada cambio se guarda solo, en este teléfono.
 - «Permite los avisos de MACA en los ajustes del teléfono para recibirlos.» → da el permiso en los ajustes del teléfono.
 - «No pude actualizar los avisos. Revisa tus pedidos en la agenda.» → revisa Pedidos a mano mientras tanto.
 
-### 5.5 Tu cuenta y este teléfono
+### 5.5 Cuenta
 
-Aquí entras con tu cuenta, ves si todo está guardado y revisas los cambios que no se pudieron guardar.
+Aquí inicias sesión, ves si todo está guardado, manejas tu sesión y, si eres administradora, apruebas quién entra al taller.
 
 **Qué dice la fila en Ajustes:**
 - «Todo guardado» → todo está en la cuenta.
-- «Guardando 2 cambios…» → se está subiendo.
-- «3 por enviar al tener internet» → está en tu teléfono; sube solo cuando haya internet.
+- «Guardando 2 cambios…» o «3 por enviar al tener internet» → falta que terminen de subir.
 - «Guardado solo aquí» → no has entrado con tu cuenta.
-- «1 aviso por revisar» → hay algo que revisar (ver abajo).
-- «Escribe otra vez tu contraseña», «Entra otra vez con tu cuenta» o «Actualiza la app para seguir guardando» → hay que hacer eso para seguir guardando.
+- «1 por aprobar» → hay solicitudes esperando en **«Personas»** (solo llega este aviso dentro de la app; no llega correo).
+- «1 aviso por revisar» → hay un cambio pendiente de revisar abajo.
 
-**Entrar con tu cuenta:**
-1. Toca **«Tu cuenta y este teléfono»**.
-2. Escribe el **«Correo de tu cuenta»** y la **«Contraseña»**. [VERIFICAR quién les da el correo y la contraseña, y si las dos usan la misma cuenta.]
-3. Toca **«Entrar con mi cuenta»**.
-4. Sale «Entraste con tu cuenta. Lo que guardes aquí también lo ve tu socia.».
+**Iniciar sesión o pedir acceso:**
+- Si ya tienes acceso, escribe tu correo y contraseña y toca **«Iniciar sesión»**.
+- Si eres nueva, toca **«Crear cuenta y pedir acceso»** (ver 0.2) y espera a que una administradora te apruebe.
 
-> **Cuidado antes de entrar.** Mientras no entras, la app dice: «lo que guardes se queda solo en este teléfono, y se reemplaza con lo de la cuenta cuando entres». Si trabajaste sin cuenta, lo de este teléfono se cambia por lo de la cuenta al entrar.
+> **Cuidado antes de entrar.** Si trabajaste sin cuenta, lo guardado solo en este teléfono se reemplaza con lo del taller cuando inicias sesión.
 
-**Guardar todo ahora:** ya con tu cuenta, toca **«Guardar todo ahora»** para subir lo pendiente sin esperar. Debajo dice «No hay nada pendiente.» o cuántos cambios faltan, y el estado, por ejemplo «Estado: todo está guardado y al día.».
+**Qué puede hacer cada rol:**
+- **Colaboradora** (por ejemplo, Dora Ficticia): cotiza, registra clientas y cambia pedidos y pagos. No puede cambiar el catálogo, los precios ni las reglas: eso lo cambia una administradora (a menos que le den permiso; ver abajo).
+- **Administradora** (por ejemplo, Ana Ficticia): puede hacer todo lo anterior, cambiar catálogo, precios y reglas, y administrar **«Personas»**.
 
-**Cambios que no se pudieron guardar:** cada uno dice qué pasó. Según el caso:
-- **«Revisar en Precios y descuentos»**: abre tus precios para revisarlos.
-- «Revisa esta captura en Pedidos.» o «Revisa este pago en Pedidos.» → ve a 2.10.
-- **«Quitar aviso»**: quita el aviso y deja lo que ya estaba guardado en la cuenta. Sale «Quitaste el aviso de …» con **«Deshacer»**.
-- **«Borrar …»** (en rojo), por ejemplo «Borrar la cotización Ramo Primavera»: sale cuando eso solo está en este teléfono. Sale «… se borra al salir de aquí.» con **«Deshacer»**.
+**Cerrar sesión, cambiar de cuenta y borrar tu cuenta:**
+- **Cerrar sesión:** toca **«Cerrar sesión»**. Si hay cambios sin subir, súbelos antes con **«Guardar todo ahora»**.
+- **Cambiar de cuenta:** cierra la sesión actual y entra con el otro correo en **«Iniciar sesión»**.
+- **Borrar mi cuenta:** toca **«Borrar mi cuenta»** y confirma. Te quita del taller y cierra tu sesión; lo que ya registraste para el taller (cotizaciones, pedidos y clientas) se conserva. Si eres la última administradora, primero nombra a otra.
 
-**Cambios al mismo tiempo:** cuando tú y tu socia cambiaron lo mismo. Puedes tocar **«Abrir cotización»**, **«Revisar en Precios y descuentos»** o **«Entendido»**. «Entendido» también deja **«Deshacer»**.
+**Guardar y revisar avisos:**
+- Toca **«Guardar todo ahora»** para subir lo pendiente al instante.
+- Si un cambio chocó o no pudo guardarse, usa **«Revisar en Precios y descuentos»**, **«Abrir cotización»**, **«Quitar aviso»**, **«Borrar …»** o **«Entendido»**. Se aplican al salir de la pantalla y mientras sigas aquí puedes tocar **«Deshacer»**.
 
-**Cuándo se hace de verdad:** «Quitar aviso», «Borrar …» y «Entendido» se aplican **al salir de esta pantalla**. Mientras sigas aquí, «Deshacer» los regresa. Tus precios y reglas nunca se borran desde aquí.
+#### Personas (solo administradoras)
 
-**En iPhone, en el navegador:** si sale «En iPhone, agrega esta página a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí…», hazlo para no perder lo que guardas sin internet.
+En **Ajustes** › **«Cuenta»**, abajo aparece **«Personas»**. Cuando alguien pide entrar, ves el aviso **«1 por aprobar»** dentro de la app (no llega correo).
 
-![Tu cuenta y este teléfono con un aviso y «Deshacer»](img/16-cuenta.png)
+1. **Quién espera:** ves el nombre y correo de quien pidió acceso, por ejemplo Dora Ficticia (`dora.ficticia@ejemplo.test`).
+2. **«Correo sin confirmar»:** sale junto a la solicitud si esa persona aún no confirma su correo. Es solo un aviso: «Aprobar» sigue disponible, así que antes revisa que la solicitud sea de alguien que conoces.
+3. **«Aprobar a …»** (con su nombre): tócalo para darle entrada al taller. Al aprobar eliges su rol y sus permisos.
+4. **«Cambiar permisos»:** en la fila de cada persona eliges si puede cambiar el catálogo y los pedidos, según lo que necesite hacer en el taller.
+5. **«Quitar acceso»:** abre una ventana que pregunta antes; «Conservar» va primero. Si confirmas, esa persona sale del taller y ya no podrá entrar ni ver los datos. **La última administradora no se puede quitar**: siempre debe quedar al menos una administradora activa.
+
+![Cuenta con estado de guardado y sección Personas](img/16-cuenta.png)
 
 ### 5.6 Ayuda
 

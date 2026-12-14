@@ -5,9 +5,10 @@ import { soundsSupported } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Notice, Screen, Title, Toggle, useBack } from './kit';
 import { BowRule } from './OrderKit';
+import { SpecialDates } from './SpecialDates';
 import { color, space } from './theme';
 
-export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
+export function PreferencesScreen({ api, active = true, onDone }: { api: SessionApi; active?: boolean; onDone: () => void }) {
   const { vibration, sounds, reminders, motion } = api.preferences;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -53,6 +54,10 @@ export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: ()
         {error && <Notice tone="error">No se guardó la preferencia. Inténtalo otra vez.</Notice>}
         {reminders && api.reminderStatus === 'denied' && <Notice>Permite los avisos de MACA en los ajustes del teléfono para recibirlos.</Notice>}
         {api.reminderStatus === 'error' && <Notice>No pude actualizar los avisos. Revisa tus pedidos en la agenda.</Notice>}
+        {/* P-21: the special dates live with the phone's other options, folded inside «Preferencias». */}
+        <View style={styles.divider}>
+          <SpecialDates api={api} active={active} />
+        </View>
       </Screen>
     </View>
   );
@@ -61,4 +66,5 @@ export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: ()
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   rows: { gap: space.md },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

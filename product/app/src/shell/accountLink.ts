@@ -466,9 +466,12 @@ export interface SwitchInput {
   restore: boolean;
   /** The device of the account entering (deviceId, deviceCode, uid, epoch, folios, e-mail, installId). */
   deviceMeta: Record<string, string>;
-  credential: string;
+  /** Absent when she signs out (P-21): the phone opens without an account, in its local mode. */
+  credential?: string;
   /** Parked work of the account entering that belongs to a revoked device: it goes when the switch is done (D-054). */
   dropParkedUid?: string;
+  /** She deleted her account (P-21): nothing of hers stays, not what a restore took nor work parked earlier. */
+  forget?: boolean;
 }
 
 export const COPY_FAILED = 'No pude apartar lo que no se envió. No se borró nada: vuelve a intentarlo.';
@@ -498,8 +501,8 @@ export async function switchAccount(store: RecordStore, input: SwitchInput, deps
     id, meta: { ...input.deviceMeta, [SWITCH_DONE_META]: id }, restoreUid: waiting ? waiting.uid : null,
     parkedUid: leaving?.uid ?? null, parkedOpIds: leaving ? opIdsOf(leaving) : [],
     // Kept in place only when they did not go aside: same owner, no known owner, or a copy that could not be made.
-    parkedRecovered, keepRecovered: !parkedRecovered && (!otherOwner || leaving === null),
-    dropUid: input.dropParkedUid ?? null,
+    parkedRecovered, keepRecovered: !input.forget && !parkedRecovered && (!otherOwner || leaving === null),
+    dropUid: input.dropParkedUid ?? (input.forget ? owner : null),
   };
   await writeAside(store, { parked, switching: mark });
   await finishSwitch(store, deps, input.credential);

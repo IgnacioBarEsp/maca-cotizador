@@ -20,7 +20,7 @@ describe('rutas de las cinco pestañas', () => {
     expect(root).toContain('setKeepPricesScope(null);');
     const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
     expect(ajustes).toContain("if (open === 'cuenta') return <DeviceScreen");
-    expect(ajustes).toContain('Abrir Tu cuenta y este teléfono');
+    expect(ajustes).toContain('Abrir Cuenta');
     expect(ajustes).toContain('status.needsAction');
   });
 

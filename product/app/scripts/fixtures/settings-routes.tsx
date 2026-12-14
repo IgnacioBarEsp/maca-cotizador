@@ -27,6 +27,7 @@ import { maskEmail, switchWarning } from '../../src/shell/accountLink';
 import { readRecovered, type RecoveredEntry } from '../../src/sync/recovered';
 import { readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { localDate } from '../../../shared/src/domain/quote';
+import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 
 // «Días y horas de envío» and «Zonas de envío» (P-11, F-18): ?turnos seeds the shifts, dates and zones of the prototype,
 // with orders waiting in «Tarde» and «Sábado temprano» and none in «Domingo», so the walkthrough measures a day left
@@ -95,7 +96,7 @@ async function seedRecoveredDelivery() {
   return readRecovered(store);
 }
 
-// «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
+// «Cuenta» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
 // account kept aside (?apartado=sin-correo as a phone linked before #262 keeps it: with no e-mail), and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
 // link() does; ?cambio=lento answers after LINK_DELAY, to leave the screen before it ends. Fictitious data only (D-031).
 const screenFlags = new URL(location.href).searchParams;
@@ -296,12 +297,26 @@ async function readNotices() {
 let initial: ReturnType<typeof seed> | null = null;
 let seededNotices: ReturnType<typeof seedNotices> | null = null;
 const lastPull = createLastPullStore();
-const session = { store, images: transport, linkedCode: null };
+// P-21/P-22 «Cuenta» (?cuenta=admin|colaboradora): a linked phone of an administrator with a request waiting, or of a
+// helper. Fictitious names and addresses only (D-031, D-060).
+const accountFlag = screenFlags.get('cuenta');
+const SELF: MyAccount | null = accountFlag === 'admin' ? { uid: 'ficticia-1', name: 'Ana Ficticia', role: 'admin', permissions: ['catalogo', 'pedidos'], pending: 1 }
+  : accountFlag === 'colaboradora' ? { uid: 'ficticia-3', name: 'Berta Ficticia', role: 'colaboradora', permissions: ['pedidos'] } : null;
+const PEOPLE: AccountEntry[] = [
+  { uid: 'ficticia-1', name: 'Ana Ficticia', email: 'ana@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
+  { uid: 'ficticia-2', name: 'Carla Ficticia', email: 'carla@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
+  { uid: 'ficticia-3', name: 'Berta Ficticia', email: 'berta@ejemplo.test', emailVerified: true, role: 'colaboradora', status: 'activa', permissions: ['pedidos'], requestedAt: null },
+  { uid: 'ficticia-4', name: 'Dora Ficticia', email: 'dora@ejemplo.test', emailVerified: false, role: 'colaboradora', status: 'pendiente', permissions: [], requestedAt: '2026-12-13T18:00:00.000Z' },
+];
+const session = { store, images: transport, linkedCode: SELF ? 'TALLER-FICTICIO' : null };
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [phase, setPhase] = useState('lista');
+  const [account, setAccount] = useState<MyAccount | null>(SELF);
+  const [people, setPeople] = useState<AccountEntry[] | null>(null);
+  const [accountNote, setAccountNote] = useState('');
   const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
@@ -428,6 +443,19 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     busy: false, report: null, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     deliveryQuestions,
+    account, people, accountNote, clearAccountNote: () => setAccountNote(''),
+    refreshAccount: async () => undefined,
+    loadPeople: async () => setPeople((current) => current ?? PEOPLE),
+    changePerson: async (uid: string, change: AccountAction) => {
+      setPeople((current) => (current ?? PEOPLE).flatMap((entry) => entry.uid !== uid ? [entry]
+        : change.action === 'rechazar' || change.action === 'quitar' ? []
+          : [{ ...entry, status: 'activa' as const, role: change.role, permissions: change.permissions }]));
+      if (change.action === 'aprobar' || change.action === 'rechazar') setAccount((current) => current && { ...current, pending: 0 });
+      return true;
+    },
+    register: async () => { setAccountNote('Listo: tu solicitud llegó a las administradoras. Cuando te aprueben, entra con «Iniciar sesión».'); return true; },
+    signOut: async () => { setAccount(null); setAccountNote('Cerraste sesión. Lo que guardes ahora se queda solo en este teléfono.'); return true; },
+    deleteMyAccount: async () => { setAccount(null); setAccountNote('Borraste tu cuenta. Este teléfono ya no entra con ella.'); return true; },
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
     toggleSpecialDates: (enabled: boolean) => dateStore.save((current) => ({ ...current, enabled })),
@@ -438,7 +466,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),
     erasingFailed: new Map(),
     lastPull,
-    // Every session field «Tu cuenta y este teléfono» reads (DeviceScreen), so its walkthrough draws what the app draws.
+    // Every session field «Cuenta» reads (DeviceScreen), so its walkthrough draws what the app draws.
     sync: async () => true,
     link: async (email: string, password: string, { keepUnsent = false }: { keepUnsent?: boolean } = {}) => {
       setLinks((current) => [...current, { email, keepUnsent }]);

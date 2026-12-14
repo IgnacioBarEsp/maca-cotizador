@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { parsePermissions, type Role } from '../../shared/src/domain/accounts';
 import { PROTOCOL_VERSION, type LinkResponse } from '../../shared/src/protocol/types';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
@@ -21,6 +22,18 @@ function keys(): JWTVerifyGetKey {
 
 /** Verifies a Firebase ID token once, at link or revoke time. The app never keeps a Firebase session. */
 export async function verifyFirebaseToken(env: Env, token: unknown, now = Date.now()): Promise<string> {
+  return (await verifyFirebaseIdentity(env, token, now)).uid;
+}
+
+export interface FirebaseIdentity {
+  uid: string;
+  /** The e-mail of the token, when it has one; it only names the account to an administrator (P-21). */
+  email: string | null;
+  emailVerified: boolean;
+}
+
+/** The same check, keeping the e-mail claims for the accounts list (P-21). */
+export async function verifyFirebaseIdentity(env: Env, token: unknown, now = Date.now()): Promise<FirebaseIdentity> {
   if (typeof token !== 'string' || token.length === 0) throw new HttpError('unauthenticated');
   try {
     const { payload } = await jwtVerify(token, keys(), {
@@ -36,7 +49,8 @@ export async function verifyFirebaseToken(env: Env, token: unknown, now = Date.n
     if (!Number.isFinite(authTime) || authTime > nowSeconds + CLOCK_SKEW_SECONDS) throw new Error('auth_time');
     if (nowSeconds - authTime > FRESH_AUTH_SECONDS) throw new Error('stale auth_time');
     if (typeof payload.iat !== 'number' || payload.iat > nowSeconds + CLOCK_SKEW_SECONDS) throw new Error('iat');
-    return payload.sub;
+    const email = typeof payload.email === 'string' && payload.email.length <= 254 ? payload.email : null;
+    return { uid: payload.sub, email, emailVerified: email !== null && payload.email_verified === true };
   } catch {
     throw new HttpError('unauthenticated', { message: 'Token de identidad inválido.' });
   }
@@ -45,6 +59,31 @@ export async function verifyFirebaseToken(env: Env, token: unknown, now = Date.n
 async function requireAllowlisted(env: Env, uid: string): Promise<void> {
   const row = await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(uid).first();
   if (!row) throw new HttpError('not_allowed');
+}
+
+/**
+ * Linking needs the allowlist. An account that asked to join and waits gets `not_allowed` with `account: 'pending'`, and
+ * its e-mail check is refreshed from this fresh token, so an administrator sees when the address was confirmed (P-21).
+ */
+async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number): Promise<void> {
+  const row = await env.DB.prepare(
+    "SELECT l.uid AS allowed, a.status AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid",
+  ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
+  if (row?.allowed) {
+    // A founder added by the operator has no row yet, or only a request: she is an administrator. Everyone else keeps her role.
+    await env.DB.prepare(
+      `INSERT INTO accounts (uid, email, email_verified, role, status, decided_at) VALUES (?, ?, ?, 'admin', 'activa', ?)
+       ON CONFLICT (uid) DO UPDATE SET email = COALESCE(excluded.email, accounts.email), email_verified = excluded.email_verified,
+         status = 'activa', role = CASE WHEN accounts.status = 'pendiente' THEN 'admin' ELSE accounts.role END,
+         permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END`,
+    ).bind(identity.uid, identity.email, identity.emailVerified ? 1 : 0, new Date(now).toISOString()).run();
+    return;
+  }
+  if (row?.status === 'pendiente') {
+    await env.DB.prepare('UPDATE accounts SET email_verified = ? WHERE uid = ?').bind(identity.emailVerified ? 1 : 0, identity.uid).run();
+    throw new HttpError('not_allowed', { account: 'pending' });
+  }
+  throw new HttpError('not_allowed');
 }
 
 export async function currentEpoch(env: Env): Promise<{ epoch: string; restoredAtSeq: number }> {
@@ -65,6 +104,8 @@ interface DeviceRow {
   revoked_at: string | null;
   folio_high: number;
   allowed: string | null;
+  role: string | null;
+  permissions: string | null;
 }
 
 const INSTALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -76,8 +117,9 @@ export async function link(
   body: { idToken?: unknown; relinkDeviceId?: unknown; installId?: unknown },
   now = Date.now(),
 ): Promise<LinkResponse> {
-  const uid = await verifyFirebaseToken(env, body.idToken, now);
-  await requireAllowlisted(env, uid);
+  const identity = await verifyFirebaseIdentity(env, body.idToken, now);
+  const uid = identity.uid;
+  await requireLinkable(env, identity, now);
   if (body.installId !== undefined && (typeof body.installId !== 'string' || !INSTALL_ID.test(body.installId))) {
     throw new HttpError('bad_request', { message: 'installId inválido.' });
   }
@@ -149,7 +191,7 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (!match) throw new HttpError('unauthenticated');
   const [, id, secret] = match as unknown as [string, string, string];
   const row = await env.DB.prepare(
-    'SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid WHERE d.id = ?',
+    'SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed, acc.role AS role, acc.permissions AS permissions FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid LEFT JOIN accounts acc ON acc.uid = d.uid WHERE d.id = ?',
   )
     .bind(id)
     .first<DeviceRow>();
@@ -164,13 +206,20 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (now - lastSeen > LAST_SEEN_WRITE_INTERVAL_MS) {
     await env.DB.prepare('UPDATE devices SET last_seen = ? WHERE id = ?').bind(new Date(now).toISOString(), row.id).run();
   }
-  return { id: row.id, code: `D${row.code}`, uid: row.uid };
+  // Rights travel with the device in the same read (P-21). An allowlisted account without a row is a founder: admin.
+  const role: Role = row.role === 'colaboradora' ? 'colaboradora' : 'admin';
+  return { id: row.id, code: `D${row.code}`, uid: row.uid, role, permissions: role === 'admin' ? [] : parsePermissions(row.permissions) };
 }
 
 /** Revoking a device needs a password entered in the last five minutes by an allowlisted account. */
 export async function revoke(env: Env, targetDeviceId: string, idToken: unknown, now = Date.now()): Promise<void> {
   const uid = await verifyFirebaseToken(env, idToken, now);
   await requireAllowlisted(env, uid);
+  // P-21: a collaborator disconnects only her own phones; an administrator, any phone of the shop.
+  const caller = await env.DB.prepare(
+    'SELECT acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN accounts acc ON acc.uid = q.uid',
+  ).bind(targetDeviceId, uid).first<{ role: string | null; owner: string | null }>();
+  if (caller?.role === 'colaboradora' && caller.owner !== null && caller.owner !== uid) throw new HttpError('not_allowed');
   const result = await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
     .bind(new Date(now).toISOString(), targetDeviceId)
     .run();

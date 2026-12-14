@@ -52,6 +52,14 @@ vi.mock('../sync/identity', () => ({
   DeviceRevokedError: state.DeviceRevokedError,
   linkDevice: (...args: unknown[]) => state.linkDevice(...args),
   signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
+  // P-21: the account calls of a linked device; these tests run without them (offline keeps the last known account).
+  AccountClient: class {
+    me() { return Promise.reject(new Error('sin red')); }
+    people() { return Promise.reject(new Error('sin red')); }
+    change() { return Promise.reject(new Error('sin red')); }
+  },
+  REQUEST_SENT: 'solicitud enviada',
+  SignUpError: class extends Error { code?: string; },
 }));
 vi.mock('../web/web-platform', () => ({
   acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,

@@ -89,7 +89,7 @@ describe('pérdidas al sincronizar en la app', () => {
     };
     await new SyncEngine(store, transport, { deviceId: 'dev-1', deviceCode: 'D1' }, () => crypto.randomUUID()).sync();
 
-    // Lo que dibuja la pantalla «Tu cuenta y este teléfono», tal cual.
+    // Lo que dibuja la pantalla «Cuenta», tal cual.
     const section = recoveredSection(await readRecovered(store, new Date('2026-12-11T18:00:00Z')));
     expect(section).toMatchObject({
       heading: 'Se perdió al restaurar tu cuenta',

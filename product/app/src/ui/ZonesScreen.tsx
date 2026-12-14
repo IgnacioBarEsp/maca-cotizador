@@ -58,7 +58,7 @@ export function ZonesScreen({ api, onDone }: { api: SessionApi; onDone: () => vo
         <Title>Zonas de envío</Title>
         <BowRule />
         {api.message !== '' && open === null && <Notice tone="error">{api.message}</Notice>}
-        {!editable && <Notice>Entra con tu cuenta en «Tu cuenta y este teléfono» para cambiar las zonas.</Notice>}
+        {!editable && <Notice>Entra con tu cuenta en «Cuenta» para cambiar las zonas.</Notice>}
         <Text style={styles.small}>El costo de cada zona se sugiere en el pedido; ahí se puede cambiar.</Text>
         {loose.map(({ question, index }) => <QuestionLine key={index} question={question} index={index} busy={writes.busy} onAnswer={answer} />)}
         <View>

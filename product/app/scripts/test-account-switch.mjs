@@ -1,4 +1,4 @@
-// Edge walkthrough of «Tu cuenta y este teléfono» for #262 (E-064, E-070): «Se perdió al restaurar tu cuenta» with its
+// Edge walkthrough of «Cuenta» for #262 (E-064, E-070): «Se perdió al restaurar tu cuenta» with its
 // «Deshacer», the decision when another account signs in (P-13 C), reached by typing the e-mail and password as in the
 // app, what is left of it after leaving the screen, and the work kept aside, with and without its e-mail, at 360 × 800 and at 320 and 360 with every
 // text at 200 %. Fictitious data only (D-031). Written in the cloud, where there is no browser: run it
@@ -17,7 +17,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const captureDir = process.env.MACA_ACCOUNT_SWITCH_CAPTURE_DIR;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 
-test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (suite) => {
+test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-cambio-cuenta-'));
   let server;
   let browser;
@@ -48,8 +48,8 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await page.goto(url + '/' + query);
         await setTextSize(page, percent);
         await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-        await button(/^Tu cuenta y este teléfono/).click();
-        await text('Tu cuenta y este teléfono').waitFor();
+        await button(/^Cuenta/).click();
+        await text('Cuenta').waitFor();
       };
       const fits = async (name) => {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: desborde`);
@@ -75,8 +75,8 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
       };
       const reopen = async () => {
         await button('Regresar a Ajustes').click();
-        await button(/^Tu cuenta y este teléfono/).click();
-        await text('Tu cuenta y este teléfono').waitFor();
+        await button(/^Cuenta/).click();
+        await text('Cuenta').waitFor();
       };
       const noDecision = async (name) => {
         assert.equal(await page.getByText('Esta cuenta es otra', { exact: false }).filter({ visible: true }).count(), 0, `${name}: sin decisión ni su aviso`);

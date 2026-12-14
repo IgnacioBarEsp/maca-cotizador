@@ -245,7 +245,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       status: { label: 'Escribe otra vez tu contraseña', tone: 'warn', needsAction: true },
       onOpenQuote() {},
     }));
-    expect(needsPassword).toContain('Hay un aviso de cuenta en «Tu cuenta y este teléfono».');
+    expect(needsPassword).toContain('Hay un aviso en «Cuenta».');
     expect(needsPassword).toContain('Escribe otra vez tu contraseña');
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Catalog, MaterialRecord, ModelRecord } from '../catalog/repository';
-import { preferenceSummary, settingsRows } from './settingsRows';
+import { accountLine, pendingBadge, preferenceSummary, settingsRows } from './settingsRows';
 import { prefersReducedMotion } from './motion';
 
 const stamp = { createdBy: 'florista-ficticia', createdAt: '2026-11-29T00:00:00Z', active: true };
@@ -22,7 +22,6 @@ const catalog: Catalog = {
   pricing: { mode: 'percentage', prices: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true, percent: '100', isPromo: false }] },
   factors: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true }],
 };
-const summary = preferenceSummary({ vibration: true, sounds: true, reminders: false, motion: 'reducido' }, true);
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 describe('portada y pantallas de Ajustes', () => {
@@ -37,21 +36,32 @@ describe('portada y pantallas de Ajustes', () => {
     expect(prefersReducedMotion(system, motion)).toBe(reduced);
   });
   it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {
-    expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, summary, 'Todo guardado')).toEqual([
+    expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, 'Todo guardado')).toEqual([
       { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: 'Te cuesta $200, lo vendes en $500' },
       { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: 'Vigencia 10 días · anticipo 0 %' },
-      { page: 'preferencias', title: 'Preferencias', detail: 'Vibra · sin avisos · menos movimiento' },
-      { page: 'cuenta', title: 'Tu cuenta y este teléfono', detail: 'Todo guardado' },
+      { page: 'preferencias', title: 'Preferencias', detail: 'Vibración, avisos y fechas especiales' },
+      { page: 'cuenta', title: 'Cuenta', detail: 'Todo guardado' },
       { page: 'ayuda', title: 'Ayuda' },
     ]);
+    expect(settingsRows(catalog, null, 'x', '2 por aprobar')[3]).toMatchObject({ page: 'cuenta', badge: '2 por aprobar' });
   });
 
   it('sin un ramo calculable usa la fórmula sin importes de ejemplo', () => {
-    expect(settingsRows({ ...catalog, models: [broken] }, null, summary, 'Guardado solo aquí')).toMatchObject([
+    expect(settingsRows({ ...catalog, models: [broken] }, null, 'Guardado solo aquí')).toMatchObject([
       { value: '× 2.5' }, { detail: 'Vigencia 3 días · anticipo 50 %' },
-      { detail: summary }, { detail: 'Guardado solo aquí' }, { page: 'ayuda' },
+      { page: 'preferencias' }, { detail: 'Guardado solo aquí' }, { page: 'ayuda' },
     ]);
-    expect(settingsRows({ ...catalog, models: [] }, null, summary, '')[0]?.detail).toBeUndefined();
+    expect(settingsRows({ ...catalog, models: [] }, null, '')[0]?.detail).toBeUndefined();
+  });
+
+  it('la fila «Cuenta» dice quién está dentro y cuántas solicitudes esperan (P-21)', () => {
+    expect(accountLine(null, false, 'Guardado solo aquí')).toBe('Sin cuenta · Guardado solo aquí');
+    expect(accountLine({ name: 'Ana Ficticia', role: 'admin' }, true, 'Todo guardado')).toBe('Ana Ficticia · Administradora · Todo guardado');
+    expect(accountLine({ name: null, role: 'colaboradora' }, true, '')).toBe('Colaboradora');
+    expect(accountLine(null, true, 'Todo guardado')).toBe('Con tu cuenta · Todo guardado');
+    expect(pendingBadge(0)).toBeUndefined();
+    expect(pendingBadge(1)).toBe('1 por aprobar');
+    expect(pendingBadge(3)).toBe('3 por aprobar');
   });
 
   it('Precios y descuentos conserva diez precios y el aviso del borrador lo nombra', () => {
@@ -72,7 +82,7 @@ describe('portada y pantallas de Ajustes', () => {
 
   it('muestra la ayuda técnica en Ayuda y deja la sesión y los avisos en la cuenta', () => {
     const account = source('DeviceScreen.tsx');
-    expect(account).toContain('<Title>Tu cuenta y este teléfono</Title>');
+    expect(account).toContain('<Title>Cuenta</Title>');
     expect(account).toContain('Entrar con mi cuenta');
     expect(account).toContain('Cambios al mismo tiempo');
     expect(account).not.toContain('runContractSuite');
