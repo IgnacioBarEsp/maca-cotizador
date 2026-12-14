@@ -102,6 +102,7 @@ const deps: CatalogDeps = {
   store, newId, now: () => '2026-11-30T00:00:00Z', author: 'florista-ficticia',
   engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
 };
+if (screenFlags.has('especial') || screenFlags.has('presupuesto')) deps.now = () => new Date().toISOString();
 // The app's own store of special dates. With ?fechas-guardadas it lives in localStorage, so it survives a reload.
 const memoryDates = new Map<string, string>();
 const keepsDates = new URL(location.href).searchParams.has('fechas-guardadas');
@@ -192,14 +193,15 @@ async function seed() {
       budgetModels[name] = saved.id;
     }
   }
-  // «Ramo especial» (#49, F-03): ?especial adds a flower, a foliage and a supply to pick from (Rosa ficticia is already
-  // there at $100.00 el tallo). Fictitious data only (D-031).
+  // «Ramo especial» (#49, F-03): ?especial adds a flower (with season price), a foliage, a paper and a ribbon by the meter
+  // (Rosa ficticia is already there at $100.00 el tallo). Fictitious data only (D-031).
   if (flags.has('especial')) {
-    for (const [name, kind, recipeUnit, packagePriceCents] of [
-      ['Lisianthus ficticio', 'flor', 'tallo', 1800], ['Eucalipto ficticio', 'follaje', 'varita', 1200], ['Papel kraft ficticio', 'insumo', 'pliego', 1600],
+    for (const [name, kind, recipeUnit, packagePriceCents, seasonPriceCents] of [
+      ['Lisianthus ficticio', 'flor', 'tallo', 1800, 3000], ['Eucalipto ficticio', 'follaje', 'varita', 1200, null],
+      ['Papel kraft ficticio', 'insumo', 'pliego', 1600, null], ['Cinta de satín ficticia', 'insumo', 'metro', 2000, null],
     ] as const) {
       await saveMaterial(deps, null, {
-        name, kind, recipeUnit, packagePriceCents, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+        name, kind, recipeUnit, packagePriceCents, unitsPerPackage: 1, seasonPriceCents, applyFactor: true, synonyms: [], notes: '', active: true,
       });
     }
   }
@@ -352,6 +354,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     return true;
   };
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
+  browser.quotesFixture = async () => (await loadQuotes(store)).quotes;
   browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
   browser.priceFromOtherPhone = async (base = false) => {
     const existing = (await store.getRecord('setting', SETTING_ID))!;
