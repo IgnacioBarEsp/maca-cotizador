@@ -60,7 +60,7 @@ describe('presentaciones de insumo (#176)', () => {
   });
 
   it('una presentación sin unidades válidas no se ofrece ni calcula', () => {
-    for (const unitsPerPackage of [0, -1, 2.5, Number.NaN]) {
+    for (const unitsPerPackage of [0, -1, 2.5, Number.NaN, 100_001]) {
       const mala = { ...paquete10, id: 'p-mala', unitsPerPackage };
       expect(isValidPresentation(mala)).toBe(false);
       const material: Material = { ...base, presentations: [mala] };
@@ -68,6 +68,7 @@ describe('presentaciones de insumo (#176)', () => {
       expect(() => purchaseFor(material, 'p-mala')).toThrow(InvalidPresentationError);
       expect(() => unitCost(mala)).toThrow(RangeError);
     }
+    expect(isValidPresentation({ ...paquete10, unitsPerPackage: 100_000 })).toBe(true);
     expect(isValidPresentation({ ...paquete10, packagePriceCents: -1 })).toBe(false);
     expect(isValidPresentation({ ...paquete10, packagePriceCents: 10.5 })).toBe(false);
   });

@@ -9,7 +9,8 @@
 ## 2. Pantalla y persistencia (change posterior)
 
 - [ ] 2.1 Editor A de compras y elección B en la receta.
-- [ ] 2.2 Presentaciones en el diccionario, la sincronización y el Worker.
+- [x] 2.0 Mientras tanto, `isRecipeLine` rechaza `presentationId` no nulo (prueba en `dictionary.test.ts`).
+- [ ] 2.2 Presentaciones en el diccionario, la sincronización y el Worker; quitar el rechazo de 2.0.
 - [ ] 2.3 Presentación en la instantánea de la cotización (`linesFromModel`, `lineFromMaterial`).
 
 ## 3. Evidencia

@@ -12,7 +12,9 @@ Reglas puras en `shared`, sin almacenamiento ni pantalla.
 
 ## Límite conocido
 
-`linesFromModel` (`quote.ts`) rehace cada línea con `lineFromMaterial`, que usa la compra base. Si una receta eligiera una presentación, la ficha del ramo y la cotización diferirían. Ninguna pantalla escribe `presentationId` todavía, así que no ocurre en producción; el change de la pantalla debe llevar la presentación a la instantánea antes de habilitarla.
+`linesFromModel` (`quote.ts`) rehace cada línea con `lineFromMaterial`, que usa la compra base. Si una receta eligiera una presentación, la ficha del ramo y la cotización diferirían. Por eso el diccionario (`isRecipeLine`) rechaza un `presentationId` no nulo en la receta sincronizada hasta que las tareas 2.2 y 2.3 persistan las presentaciones y las lleven a la instantánea de la cotización (salida «b» de la revisión adversarial). Se eligió esta salida y no unificar ya la cotización porque las presentaciones aún no se guardan en el insumo: un ID sincronizado terminaría siempre en `MissingPresentationError`, y la cotización necesitaría además guardar la presentación en su instantánea, revisar `staleLines` y `refreshLines`, y validar esos campos en el diccionario, todo fuera de este corte.
+
+`unitsPerPackage` de una presentación usa el mismo tope que el insumo en el diccionario: de 1 a 100 000.
 
 ## Decisiones de deriva
 

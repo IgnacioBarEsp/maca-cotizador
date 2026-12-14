@@ -2,7 +2,11 @@
 
 ### Requirement: Optional purchase presentations
 
-A material SHALL keep its base purchase and MAY declare purchase presentations, each with a stable id, a package of a whole number of units of at least 1 and a price in whole non-negative cents. A recipe line MAY reference one presentation; without a reference it SHALL be priced with the base purchase exactly as before presentations existed. An inactive presentation SHALL NOT be offered for new choices and SHALL still price the recipe lines that reference it.
+A material SHALL keep its base purchase and MAY declare purchase presentations, each with a stable id, a package of 1 to 100 000 whole units and a price in whole non-negative cents. A recipe line MAY reference one presentation, and until presentations are persisted the data dictionary SHALL reject a synced non-null reference; without a reference it SHALL be priced with the base purchase exactly as before presentations existed. An inactive presentation SHALL NOT be offered for new choices and SHALL still price the recipe lines that reference it.
+
+#### Scenario: Synced reference before presentations persist
+- **WHEN** a synced recipe line carries a non-null presentation reference before presentations are persisted
+- **THEN** the data dictionary rejects the record.
 
 #### Scenario: Material without presentations
 - **WHEN** a material has no presentations or its recipe line references none

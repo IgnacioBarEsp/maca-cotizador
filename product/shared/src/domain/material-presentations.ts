@@ -3,6 +3,9 @@
 
 import { Rational } from './rational';
 
+/** Same ceiling as the material's `unitsPerPackage` in the data dictionary. */
+export const MAX_UNITS_PER_PACKAGE = 100_000;
+
 export interface MaterialPresentation {
   /** Stable id: renaming the label never changes it, so saved recipes keep their reference. */
   id: string;
@@ -49,9 +52,10 @@ function validCents(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-/** A package of at least one whole unit, with a price in whole non-negative cents. Zero is a valid price. */
+/** A package of 1 to 100 000 whole units, with a price in whole non-negative cents. Zero is a valid price. */
 export function isValidPresentation(presentation: Pick<MaterialPresentation, 'unitsPerPackage' | 'packagePriceCents' | 'seasonPriceCents'>): boolean {
   return Number.isSafeInteger(presentation.unitsPerPackage) && presentation.unitsPerPackage >= 1
+    && presentation.unitsPerPackage <= MAX_UNITS_PER_PACKAGE
     && validCents(presentation.packagePriceCents)
     && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents));
 }
@@ -89,8 +93,8 @@ export function purchaseFor(material: PricedMaterial, presentationId?: string | 
 
 /** Exact cost of one unit: package price divided by its units. */
 export function unitCost(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>): Rational {
-  if (!Number.isSafeInteger(purchase.unitsPerPackage) || purchase.unitsPerPackage < 1) {
-    throw new RangeError('unitsPerPackage debe ser un entero mayor o igual a 1');
+  if (!Number.isSafeInteger(purchase.unitsPerPackage) || purchase.unitsPerPackage < 1 || purchase.unitsPerPackage > MAX_UNITS_PER_PACKAGE) {
+    throw new RangeError('unitsPerPackage debe ser un entero de 1 a 100 000');
   }
   return Rational.of(purchase.packagePriceCents, purchase.unitsPerPackage);
 }

@@ -17,7 +17,7 @@
     {
       "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "product/shared/test/material-presentations.test.ts · 2 de 10 a $100 = $20, compatibilidad sin presentaciones, redondeo, unidades inválidas, cero, referencia inexistente, desactivar y renombrar. Vitest de shared 301/301 y de app 1181/1181; tsc en verde.",
+      "evidence": "product/shared/test/material-presentations.test.ts · 2 de 10 a $100 = $20, compatibilidad sin presentaciones, redondeo, unidades inválidas, cero, referencia inexistente, desactivar y renombrar. Vitest de shared 301/301 y de app 1181/1181; tsc en verde. dictionary.test.ts: isRecipeLine rechaza presentationId hasta las tareas 2.2 y 2.3.",
       "justification": null,
       "profileCondition": null
     },
@@ -101,7 +101,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/add-material-presentation-unit-cost/design.md",
-      "justification": "Sin pantalla en este change; el editor A y la receta B traen su propia revisión.",
+      "justification": "Pendiente: se cierra en la tarea 3.2 (revisión adversarial). Este change no tiene pantalla; el editor A y la receta B traen su propia revisión.",
       "profileCondition": null
     },
     {
