@@ -206,8 +206,9 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await undo.waitFor();
         await goTab('Cotizar');
         await goTab('Ajustes');
-        // Leaving the tab may close Preferencias; either way the dates come back without «Deshacer».
-        if (await toggle('Fechas especiales').count() === 0) await preferences();
+        // Leaving the tab closes Preferencias (AjustesScreen unmounts), so the dates are one tap deeper and «Deshacer»
+        // is gone when they come back.
+        await preferences();
         await toggle('Fechas especiales').waitFor();
         assert.equal(await undo.count(), 0, 'al salir de Ajustes ya no hay «Deshacer»');
       });
