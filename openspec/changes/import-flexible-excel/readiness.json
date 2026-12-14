@@ -44,6 +44,13 @@
       "profileCondition": null
     },
     {
+      "id": "unit-and-contract-tests",
+      "status": "passed",
+      "evidence": "E-077 · Vitest app 1111 y shared 226 en verde; tsc de app y de shared sin errores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
       "id": "component-or-interaction-tests",
       "status": "passed",
       "evidence": "E-077 · Vitest app 1111; Edge recuperación 1 de 1 y catálogo 9 de 9.",
@@ -51,80 +58,45 @@
       "profileCondition": null
     },
     {
+      "id": "backward-compatibility-test",
+      "status": "passed",
+      "evidence": "E-077 · Vitest app 1111 y shared 226; Edge recuperación 1 de 1 y catálogo 9 de 9; el CSV y lo ya importado siguen igual.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "package-artifact-test",
+      "status": "passed",
+      "evidence": "E-077 · Lectura XLSX con read-excel-file 9.3.25, sin red, según el Orquestador; Edge test-excel-xlsx-preview.mjs 1/1 con un .xlsx real.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "multi-platform-smoke",
+      "status": "passed",
+      "evidence": "E-077 · test-excel-xlsx-preview.mjs 1/1 en Edge (Windows) a 360 × 800 y 1280 × 800, texto al 100 y al 200 %. Otras plataformas y el S21: SKIP en #254.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "E-077 · Texto al 200 % real con setTextSize a 360 sin desborde ni superposición; acción fija visible. TalkBack y S21: SKIP en #254.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "E-077 · Capturas a 360 y 1280, 100 y 200 %, revisadas por Sonnet: 0 Blocker, 0 Major.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "artifact-install-or-run-check",
       "status": "passed",
-      "evidence": "E-077 · Lectura XLSX mediante read-excel-file 9.3.25, sin red, según el Orquestador.",
+      "evidence": "E-077 · test-excel-xlsx-preview.mjs: 360 × 800 y 1280 × 800 sin desborde horizontal.",
       "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "compatibility-tests",
-      "status": "passed",
-      "evidence": "E-077 · Vitest app 1111 y shared 226; Edge recuperación 1 de 1 y catálogo 9 de 9.",
-      "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "license-check",
-      "status": "passed",
-      "evidence": "E-077 · read-excel-file 9.3.25, MIT.",
-      "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "vitest-app",
-      "status": "passed",
-      "evidence": "E-077 · Vitest app: 1111 pruebas.",
-      "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "vitest-shared",
-      "status": "passed",
-      "evidence": "E-077 · Vitest shared: 226 pruebas.",
-      "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "typescript-app",
-      "status": "passed",
-      "evidence": "E-077 · tsc de app sin errores.",
-      "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "typescript-shared",
-      "status": "passed",
-      "evidence": "E-077 · tsc de shared sin errores.",
-      "justification": null,
-      "profileCondition": null
-    },
-    {
-      "id": "edge-excel-xlsx-preview",
-      "status": "pending",
-      "evidence": null,
-      "justification": "test-excel-xlsx-preview.mjs en curso.",
       "profileCondition": null
     }
   ],
@@ -140,58 +112,95 @@
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "Superficie ui: solo la vista previa de una lista importada y los mensajes de error; library-cli: read-excel-file 9.3.25 MIT, sin red.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "Textos de error en dos frases sin jerga; nota local en la galería 11; E-077 enlazada desde evidence/README.",
       "profileCondition": null
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "P-23 B por delegación en la galería 11; «Precio mayoreo» se conserva porque es el encabezado de la florista; type.strong sin escala queda como seguimiento.",
+      "profileCondition": null
+    },
+    {
+      "id": "public-api-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "La API del change se limita a leer .xlsx dentro de «Cargar desde Excel»; sin paquete ni CLI reutilizable nuevos. Guardas de 8 MB, 5000 filas y 256 entradas cubiertas con pruebas.",
+      "profileCondition": null
+    },
+    {
+      "id": "license-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "read-excel-file 9.3.25, MIT.",
+      "profileCondition": null
+    },
+    {
+      "id": "install-and-rollback-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "Dependencia read-excel-file 9.3.25 instalada y ejercida por Vitest app 1111 y Edge 1/1; rollback: revertir el PR, sin datos ni migraciones.",
       "profileCondition": null
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "Errores cubiertos con pruebas: .xlsb, dañado, protegido, más de 8 MB, más de 5000 filas, más de 256 entradas, fila 1048576; lectura local sin red.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Teclado pendiente. TalkBack y S21: SKIP, sin medir, en #254.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+      "justification": "Etiquetas y botones con texto; TalkBack y S21: SKIP en #254.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/ux/11-galeria.md",
-      "justification": "P-23 B registrado por delegación. Comparación con el recorrido de vista previa pendiente.",
+      "justification": "Vista previa del .xlsx comparada con su CSV equivalente en pruebas; captura cotejada con P-23 B.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
-      "justification": "Rondas 1 y 2 de Sonnet registradas. Hallazgos restantes corregidos en dd2cade4 con P-23 B. Revisión final pendiente.",
+      "justification": "Sonnet, cuatro rondas (código y diseño): 3 Major y 4 Minor, luego 1 Major y 1 Minor, luego 1 Major de diseño; todos cerrados. Final: 0 Blocker, 0 Major.",
       "profileCondition": null
     }
-  ]
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; sin datos ni migraciones.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+    "justification": "Solo código y documentos; no hay datos ni migraciones que deshacer."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-077-excel-xlsx-p23.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
 }

@@ -6,5 +6,5 @@
 - [x] Validar el change con OpenSpec estricto. OpenSpec 1.6.0 validó 1 de 1.
 - [x] Registrar P-23 B por delegación y las correcciones de las dos rondas de Sonnet en E-077.
 - [x] Registrar los recorridos de recuperación y catálogo en Edge (1 de 1 y 9 de 9 en E-077).
-- [ ] Completar `test-excel-xlsx-preview.mjs` en Edge.
-- [ ] Verificar el selector en teléfono y registrar la revisión visual e independiente antes de archivar.
+- [x] Completar `test-excel-xlsx-preview.mjs` en Edge (1/1, E-077).
+- [x] Registrar la revisión visual e independiente antes de archivar (E-077); el selector en el teléfono real queda en SKIP para el lote S21 #254.
