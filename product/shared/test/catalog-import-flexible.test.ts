@@ -68,14 +68,14 @@ describe('lectura flexible de una lista de insumos (prototipo nube/importar-flex
   it('usa una sola columna por dato y dice cuál dejó fuera', () => {
     const sheet = 'Nombre\tTipo\tUnidad\tPrecio\tCosto paquete\tUnidades\nRosa ficticia\tflor\ttallo\t25\t250\t10\n';
     const { reading, result } = importCatalogFlexible(sheet);
-    expect(reading.columns[3]).toMatchObject({ column: null, how: 'ignorada', why: 'ya usé «Costo paquete» como precio_paquete' });
+    expect(reading.columns[3]).toMatchObject({ column: null, how: 'ignorada', why: 'ya usé «Costo paquete» para el precio del paquete' });
     expect(result.drafts[0]).toMatchObject({ packagePriceCents: 25000, unitsPerPackage: 10 });
   });
 
   it('avisa qué precio usó cuando dos encabezados pueden ser el precio del paquete', () => {
     const sheet = 'Nombre,Tipo,Unidad,Precio mayoreo,Precio\nRosa ficticia,flor,tallo,15,20\n';
     const { reading, result } = importCatalogFlexible(sheet);
-    expect(reading.columns[3]).toMatchObject({ header: 'Precio mayoreo', column: null, why: 'ya usé «Precio» como precio_paquete' });
+    expect(reading.columns[3]).toMatchObject({ header: 'Precio mayoreo', column: null, why: 'ya usé «Precio» para el precio del paquete' });
     expect(reading.columns[4]).toMatchObject({ header: 'Precio', column: 'precio_paquete' });
     expect(result.drafts[0]?.packagePriceCents).toBe(2000);
   });
@@ -114,7 +114,7 @@ describe('lectura flexible de una lista de insumos (prototipo nube/importar-flex
 
     const { reading, result } = importCatalogFlexible(sheet, [], { overrides: { 0: 'nombre', 5: null } });
     expect(reading.columns[0]).toMatchObject({ column: 'nombre', how: 'persona' });
-    expect(reading.columns[1]).toMatchObject({ column: null, why: 'ya usé «Clave» como nombre' });
+    expect(reading.columns[1]).toMatchObject({ column: null, why: 'ya usé «Clave» para nombre' });
     expect(reading.columns[5]).toMatchObject({ column: null, why: 'la quitaste' });
     expect(result.drafts[0]).toMatchObject({ name: 'A-1', notes: null });
   });

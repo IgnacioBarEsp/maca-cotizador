@@ -12,6 +12,18 @@ import { MATERIAL_KINDS, RECIPE_UNITS } from './dictionary';
 
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 
+export const importColumnLabels: Record<ImportColumn, string> = {
+  nombre: 'nombre',
+  tipo: 'tipo',
+  unidad: 'unidad',
+  precio_paquete: 'precio del paquete',
+  unidades_por_paquete: 'unidades por paquete',
+  aplica_factor: 'usa precio al 100 %',
+  sinonimos: 'sinónimos',
+  precio_temporada: 'precio de temporada',
+  nota: 'nota',
+};
+
 const REQUIRED: readonly ImportColumn[] = ['nombre', 'tipo', 'unidad', 'precio_paquete'];
 
 /** Rows searched for the header, counting non-empty rows only. */
@@ -144,7 +156,7 @@ function readColumns(header: string[], overrides: Record<number, ImportColumn | 
       if (reading === kept) continue;
       reading.column = null;
       reading.how = 'ignorada';
-      reading.why = `ya usé «${kept!.header.trim()}» como ${column}`;
+      reading.why = `ya usé «${kept!.header.trim()}» para ${column === 'precio_paquete' ? 'el ' : ''}${importColumnLabels[column]}`;
     }
   }
   return readings;

@@ -6,7 +6,7 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
-import { importCatalogFlexible, type ImportColumn, type SheetReading } from '../../../shared/src/domain/catalog-import-flexible';
+import { importCatalogFlexible, importColumnLabels, type SheetReading } from '../../../shared/src/domain/catalog-import-flexible';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
@@ -522,30 +522,32 @@ function PackageReview({ name, plan }: { name: string; plan: CatalogPlan }) {
   </>;
 }
 
-const importColumnLabels: Record<ImportColumn, string> = {
-  nombre: 'nombre',
-  tipo: 'tipo',
-  unidad: 'unidad',
-  precio_paquete: 'precio del paquete',
-  unidades_por_paquete: 'unidades por paquete',
-  aplica_factor: 'usa precio al 100 %',
-  sinonimos: 'sinónimos',
-  precio_temporada: 'precio de temporada',
-  nota: 'nota',
-};
-
 export function ListReview({ review: { rowNames, result, reading } }: { review: ListPlan }) {
   if (result.fatal) return <Notice tone="error">{result.fatal}</Notice>;
-  const columns = reading?.columns.map(({ header, column, why, index }) => {
-    const label = header.trim() ? `«${header.trim()}»` : `Columna ${index + 1}`;
-    return column ? `${importColumnLabels[column]} de ${label}` : `${label} quedó fuera (${why})`;
-  }).join(' · ');
+  // [Local] P-23 B: one line per Excel column, grouped by whether it was used.
+  const usedColumns = reading?.columns.filter(({ column }) => column !== null) ?? [];
+  const ignoredColumns = reading?.columns.filter(({ column }) => column === null) ?? [];
   return <>
     <View style={styles.figure}>
       <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.figureText} accessibilityRole="header">{materialsCount(result.drafts.length)}</Text>
       <Text style={styles.small}>{planSummary(result.drafts.length, result.invalid.length)}</Text>
     </View>
-    {columns && <Body muted>{columns}</Body>}
+    {usedColumns.length > 0 && (
+      <View style={styles.section}>
+        <Text style={styles.small}>Usé:</Text>
+        {usedColumns.map(({ index, header, column }) => column && (
+          <Body muted key={index}>{header.trim() || `Columna ${index + 1}`} → {importColumnLabels[column]}</Body>
+        ))}
+      </View>
+    )}
+    {ignoredColumns.length > 0 && (
+      <View style={styles.section}>
+        <Text style={styles.small}>Dejé fuera:</Text>
+        {ignoredColumns.map(({ index, header, why }) => (
+          <Body muted key={index}>{header.trim() || `Columna ${index + 1}`}: {why}</Body>
+        ))}
+      </View>
+    )}
     {result.invalid.length > 0 && (
       <View style={styles.section}>
         <Text style={styles.small}>Por corregir</Text>

@@ -83,15 +83,22 @@ describe('cargar desde Excel', () => {
     expect(planSheet({ kind: 'paste', text: '  ' }, [])).toBeNull();
   });
 
-  it('la vista previa de Excel muestra en un solo bloque qué columnas usó y cuáles dejó fuera', () => {
+  it('la vista previa de Excel agrupa las columnas usadas y descartadas, una por línea', () => {
     const text = 'Producto\tCategoría\tMedida\tPrecio\tPrecio mayoreo\tProveedor\nRosa ficticia\tflor\ttallo\t20\t15\tTienda ficticia';
     const review = planSheet({ kind: 'file', name: 'precios.xlsx', format: 'xlsx', text }, [])!;
     expect(review.result.drafts).toHaveLength(1);
     const markup = renderToStaticMarkup(createElement(ListReview, { review }));
-    expect(markup).toContain('<div>nombre de «Producto» · tipo de «Categoría» · unidad de «Medida» · precio del paquete de «Precio» · «Precio mayoreo» quedó fuera (ya usé «Precio» como precio_paquete) · «Proveedor» quedó fuera (no sé qué dato es)</div>');
+    expect(markup).toContain('<div><span>Usé:</span><div>Producto → nombre</div><div>Categoría → tipo</div><div>Medida → unidad</div><div>Precio → precio del paquete</div></div>');
+    expect(markup).toContain('<div><span>Dejé fuera:</span><div>Precio mayoreo: ya usé «Precio» para el precio del paquete</div><div>Proveedor: no sé qué dato es</div></div>');
+
+    const complete = 'Flor\tTipo\tUnidad\tPrecio\nRosa ficticia\tflor\ttallo\t20';
+    const excel = planSheet({ kind: 'file', name: 'precios.xlsx', format: 'xlsx', text: complete }, [])!;
+    const excelMarkup = renderToStaticMarkup(createElement(ListReview, { review: excel }));
+    expect(excelMarkup).toContain('<div>Flor → nombre</div>');
+    expect(excelMarkup).not.toContain('Dejé fuera:');
 
     const csv = planSheet({ kind: 'file', name: 'precios.csv', text: 'nombre,tipo,unidad,precio_paquete\nRosa ficticia,flor,tallo,20' }, [])!;
-    expect(renderToStaticMarkup(createElement(ListReview, { review: csv }))).not.toContain('nombre de');
+    expect(renderToStaticMarkup(createElement(ListReview, { review: csv }))).not.toMatch(/Usé:|Dejé fuera:/);
   });
 
   it('Catálogo deja lo nuevo primero y marcado, con «Deshacer» y «Agregar» hasta salir o la siguiente carga', () => {
