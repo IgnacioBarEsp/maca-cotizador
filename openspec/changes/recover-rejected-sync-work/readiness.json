@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 262,
+  "change": "recover-rejected-sync-work",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/recover-rejected-sync-work/tasks.md · openspec:validate en modo estricto con el change abierto, en la nube el 13 de diciembre de 2026.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/recover-rejected-sync-work/proposal.md · Propuesta, TLDR, línea base, diseño con la revisión adversarial, tareas, tres deltas, readiness, revisión de la residencia, E-064, E-070 y D-053 a D-056.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/recover-rejected-sync-work/tasks.md · Enlaces relativos de TLDR, diseño y tareas a E-064 y E-070; E-070 enlaza la guía 06 y 03-decisions.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · docs/residencia/evidence/README.md → E-064 y E-070; 03-decisions.md → D-053 a D-056 → E-070.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-064-rejected-notices-262a.md · E-064 y E-070 separan PASS y SKIP; Edge, lector de pantalla y teléfono quedan en SKIP con su razón. Solo datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · Servidor: device_revoked con revoked 'account' cuando la cuenta sale del allowlist (contract.ts, 2 casos); app: alcance del borrado por revocación en las tres bases.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · Arnés de cortes en cada escritura de ida y vuelta; copia incompleta no borra; contraseña de la dueña para borrar lo apartado; dispositivo apartado revocado entra como nuevo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "SKIP: no se corrió un escáner de secretos en la nube; el diff de #262 no agrega credenciales ni variables. Correr el de la PC antes del PR.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/recover-rejected-sync-work/proposal.md · El diff de #262 contra main no cambia package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · contract.ts con los casos de revoked 'account' y de la aceptación con ACCEPTED_VERSION; server 203 de 203 sobre 84041a0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-064-rejected-notices-262a.md · Aceptación con otra versión en conflicto, pago con fecha futura, anulación sin pago original o sin pedido, copia incompleta, dispositivo apartado revocado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · App anterior que no repite la versión queda en conflicto; app vieja con la base v2 recibe VersionError (indexeddb-store.test.ts); SQLite vieja no alcanza la tabla aside (sqlite-store.test.ts); una app que no conoce revoked borra todo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "SKIP: sin Worker desplegado en la nube. El cambio no agrega registros ni métricas: device_revoked solo suma el campo revoked y la aceptación compara la versión.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · IndexedDB sube a la versión 2 con la tabla aside y SQLite crea la tabla nueva; pruebas de los almacenes. Sin migración del servidor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "SKIP: la reversa web (borrar datos del sitio y volver a vincular tras enviar lo pendiente) no se ensayó en un navegador; la nube no tiene uno. El VersionError de una app vieja sí está probado.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · Lo de la cuenta que sale vuelve una sola vez con conflicto, foto, folio y M3; restauración idempotente; lo rechazado vuelve rechazado (D-055).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md · Sincronización, fotos y escrituras se detienen antes de contar; corte en cada escritura del reintento; restorePull hasta el pull completo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-064-rejected-notices-262a.md · recovered.test.ts, deviceSwitch.test.ts, sync-perdidas.test.ts y revisión de pagos; app 948 de 948 sobre 84041a0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "SKIP: sin navegador ni lector de pantalla en la nube. En el código: foco a la decisión de P-13 C y «Deshacer» con nombre accesible.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "SKIP: la nube no tiene navegador; queda para Edge en la PC. Galería P-13 C y P-18 B leídas contra 08 en el código.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "SKIP: 360 × 800 y 320 × 640 con texto al 200 % solo se revisaron en el código (deviceSwitch.test.ts lee el envoltorio); falta Edge.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/recover-rejected-sync-work/proposal.md",
+      "justification": "Issue #262.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/recover-rejected-sync-work/proposal.md",
+      "justification": "App, shared, servidor (auth.ts y sync.ts, sin migración) y documentación; sin dependencias nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-070-account-switch-262b.md",
+      "justification": "E-064, E-070, TLDR, diseño y D-053 a D-056 revisados en la nube.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-053 a D-056; Qa, Qb y m3 abiertos en el diseño.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "justification": "Teléfono perdido o en otras manos (D-053), cuenta fuera del allowlist (D-054), datos de otra cuenta antes de verificar (D7), borrar lo apartado sin su dueña.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-054: una cuenta fuera del allowlist solo borra lo suyo; D-056: lo perdido no se muestra a otra cuenta; borrar lo apartado pide la contraseña de su dueña.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-070-account-switch-262b.md",
+      "justification": "finishSwitch retoma la marca al abrir; copia incompleta no borra; dispositivo apartado revocado vuelve a vincular como nuevo.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "justification": "D2 y D4: ACCEPTED_VERSION y revoked 'account' son compatibles hacia atrás.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-070-account-switch-262b.md",
+      "justification": "SKIP: sin Worker desplegado ni navegador en la nube; probado en workerd local con Vitest.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "justification": "Base web v2: una app vieja no abre en ese navegador; publicar la app nueva primero.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "Pendiente con D-039: MACA confirma los plazos antes de cargar datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-064-rejected-notices-262a.md",
+      "justification": "M3 con un SyncEngine real que cambia de época; respaldo.test.mjs 7 de 7 sobre 84041a0.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-056 y P-13 C: con otra cuenta dentro solo cantidades y correo oculto; revocar borra lo apartado.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-070-account-switch-262b.md",
+      "justification": "SKIP: sin lector de pantalla ni teclado físico en la nube; queda para la PC.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-064-rejected-notices-262a.md",
+      "justification": "Fila sin leer la cuenta tras restaurar, sin cuenta o con contraseña vencida; copia incompleta; sin catálogo (q1).",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "SKIP: P-13 C y P-18 B comparadas en el código; falta la captura en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+      "justification": "Codex sobre 68bafea; Claude (nube) R1 a R4 en 262a y 262b, aprobadas con 0 Blocker y 0 Major abiertos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits de la rama. En web, borrar los datos del sitio y volver a vincular después de enviar lo pendiente, porque la base ya está en la versión 2. D-054 a D-056 se revierten con su commit; revoked 'account' es compatible hacia atrás.",
+    "status": "pending",
+    "evidence": "docs/residencia/evidence/E-070-account-switch-262b.md",
+    "justification": "SKIP: la reversa web no se ensayó en un navegador. La rama no se ha publicado."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/recover-rejected-sync-work/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
