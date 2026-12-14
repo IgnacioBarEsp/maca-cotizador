@@ -158,4 +158,6 @@ Pruebas (copia local, D1 local y datos inventados):
 | YAML de los flujos, `bash -n` de cada paso de los flujos de APK, enlaces de los `.md` que cambian | PASS, 0 rotos |
 | Pruebas con D1 local | WARN: Wrangler intentó contactar `workers.cloudflare.com` y el proxy lo negó; pasan igual |
 
+Revisión independiente de `ebf98c12` (subagente, contexto limpio): OK, 0 Blocker, 0 Major, 2 Minor, 2 Question. Corregidos: la guía 07 dice que un primer despliegue con **todas** las migraciones aplicadas y luego fallido sale igual (base vacía nueva); y que relanzar a mano una copia cuyo id ya usó una instancia en `error` necesita otro id de instancia (4.3; guía 06). Preguntas: `backup.test.ts` imprime «uncaught exception … code had hung» (WARN: ya salía en `4492f123`, viene de la prueba del Workflow con el cron y no falla ninguna prueba); el job de limpieza también corre si la corrida se cancela (guía 0.6, sin probar).
+
 Sin despliegue, sin secretos ni recursos creados, sin PR.

@@ -15,7 +15,7 @@ Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-archite
   - se conservan las 30 copias diarias completas más recientes;
   - la primera corrida de cada mes escribe además `respaldo/mensual-AAAA-MM/…`, sin nombres, teléfonos, notas, destinatarios, quien recibió ni imágenes de referencia, y con `anonymizedAt` en cada registro;
   - se conservan las 12 mensuales más recientes, aparte de las diarias.
-- **Estado:** `respaldo/estado` dice `ok` (con el id y el total de filas), `sin_llave` o `error`, sin contenido. Si se aplica una migración mientras la copia corre, termina en `error` y sin manifiesto, porque sus páginas podrían mezclar dos esquemas (CX-65R4); se repone lanzándola a mano después de migrar.
+- **Estado:** `respaldo/estado` dice `ok` (con el id y el total de filas), `sin_llave` o `error`, sin contenido. Si se aplica una migración mientras la copia corre, termina en `error` y sin manifiesto, porque sus páginas podrían mezclar dos esquemas (CX-65R4); se repone lanzándola a mano después de migrar, con otro id de instancia (guía 07, 4.3).
 - **Registro de borrados:** cuando una florista borra a una clienta, el Worker escribe `erasure/<fecha>-<operación>` con la entidad, el id y la fecha. La restauración lo vuelve a aplicar, para que nada borrado reviva.
 
 ## Retención de datos personales
