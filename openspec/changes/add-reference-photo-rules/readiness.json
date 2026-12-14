@@ -99,9 +99,9 @@
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "not-applicable",
+      "status": "pending",
       "ref": "openspec/changes/add-reference-photo-rules/design.md",
-      "justification": "Sin pantalla en este change; la pantalla P-26 A2 trae su propia revisión.",
+      "justification": "revisión de superficies en la tarea de cierre",
       "profileCondition": null
     },
     {
@@ -123,9 +123,9 @@
     {
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
-      "status": "not-applicable",
+      "status": "pending",
       "ref": "openspec/changes/add-reference-photo-rules/design.md",
-      "justification": "Sin datos guardados en este change.",
+      "justification": "revisión de superficies en la tarea de cierre",
       "profileCondition": null
     },
     {

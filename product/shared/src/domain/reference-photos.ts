@@ -1,3 +1,4 @@
+import type { OrderState } from './order';
 import { addDays, isExpired, localDate, type QuoteStatus } from './quote';
 
 export const REFERENCE_PHOTO_LIMIT = 3;
@@ -33,7 +34,7 @@ interface PhotoHolder {
 
 export type ReferencePhotoEntity =
   | (PhotoHolder & { entity: 'quote'; id: string; status: QuoteStatus; validUntil?: string | null; closedAt?: string | null })
-  | (PhotoHolder & { entity: 'order'; quoteId?: string | null; state?: string; deliveredAt?: string | null; cancelledAt?: string | null });
+  | (PhotoHolder & { entity: 'order'; quoteId?: string | null; state?: OrderState; deliveredAt?: string | null; cancelledAt?: string | null });
 
 /** Returns storage keys whose reference photos are due and have no remaining use in the supplied records. */
 export function photosToPurge(entities: readonly ReferencePhotoEntity[], today: Date): string[] {
