@@ -40,6 +40,10 @@ The production APK SHALL be built only for a vX.Y.Z tag that matches the app ver
 - **WHEN** produccion-vX.Y.Z already points to a different commit
 - **THEN** the run fails before building and again before publishing.
 
+#### Scenario: The repository is public
+- **WHEN** the production APK is published from a public repository
+- **THEN** the Release is created as a draft that only repository writers can see, and the summary says so.
+
 ### Requirement: Backup watcher
 
 The backup watcher SHALL read KV with a read-only token and SHALL write only fixed messages with a validated backup identifier and date to the alert issue. It SHALL find the open alert issue across all pages by a fixed marker in its body. A manual test SHALL open and close a separate test issue without reading production, so the alert can be tried before it is turned on.
@@ -69,3 +73,21 @@ The QA preview APK SHALL use the package com.residencia.maca.qa with its own nam
 - **WHEN** a tester installs the new QA APK
 - **THEN** it appears as a separate app that starts empty
 - **AND** the old app must be synced before it is removed.
+
+## MODIFIED Requirements
+
+### Requirement: Signed private Android releases
+
+A matching existing v-tag or a manual request for that tag SHALL build a signed arm64 preview release with Java 17 and Gradle. The pipeline SHALL check the signature, alignment and version, and attach the APK, SHA-256 and change notes to a Release that only repository writers can see: a prerelease in a private repository, or a draft prerelease in a public one. A public repository SHALL NOT stop the build. It SHALL skip publishing when signing secrets are missing and SHALL refuse to overwrite an existing Release.
+
+#### Scenario: A matching tag builds successfully
+- **WHEN** an existing tag matches the application version and the signed arm64 APK passes 16 KB checks
+- **THEN** the Release contains the APK, its SHA-256 and notes with evidence links.
+
+#### Scenario: The repository is public
+- **WHEN** the preview APK is published from a public repository
+- **THEN** the Release is created as a draft prerelease and the summary says it is a draft.
+
+#### Scenario: Signing settings are missing
+- **WHEN** a signing secret is absent
+- **THEN** the build and publishing job is skipped with a clear reason.

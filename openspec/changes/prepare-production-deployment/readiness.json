@@ -14,28 +14,28 @@
       "id": "openspec-strict",
       "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "npm run openspec:validate: 19 de 19, incluido este change (11 dic 2026).",
+      "justification": "npm run openspec:validate: 21 de 21, incluido este change, sobre main 66ec825 (14 dic 2026, nube/produccion-piloto).",
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Guía 07 actualizada en nube/234-produccion (3b1a5cb) y guion del S21 en nube/254-guion-s21 (49e631b).",
+      "justification": "Guía 07 en esta rama (nube/produccion-piloto, con la ruta corta del piloto en su sección 10) y guion del S21 en nube/254-guion-s21 (49e631b).",
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Sin comprobador de enlaces corrido sobre este change.",
+      "justification": "Comprobador local de enlaces relativos sobre los .md que cambian frente a main 66ec825: 133 enlaces, 0 rotos (14 dic 2026).",
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "E-069 aún no está en el índice de evidencia; se agrega al fusionar con main.",
+      "justification": "README enlaza E-069 y la guía 07 en la tabla de módulos (un salto); E-069 también está en el índice de evidencia.",
       "profileCondition": null
     },
     {

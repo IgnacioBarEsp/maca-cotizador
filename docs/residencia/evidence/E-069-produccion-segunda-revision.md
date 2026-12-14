@@ -61,3 +61,34 @@ Resultados después del arreglo (copia local, datos ficticios):
 | actionlint, shellcheck | SKIP: no instalados en la copia |
 | `sdd:ready:propose -- --issue 65` | SKIP: no se pudo leer el issue remoto |
 | Llamadas reales a Firebase y Cloudflare | SKIP: solo con respuestas simuladas; se prueban en el primer despliegue |
+
+## Ronda del piloto (14 de diciembre)
+Rama `nube/produccion-piloto` desde `main` en `66ec825`, con `nube/65-deploy-prod` (`ae3b1d4`) y `nube/234-produccion` (`b1f18d2`) fusionadas. Un conflicto: el script `test` de `product/app/package.json` (se conservan las pruebas de los dos lados).
+
+| Hallazgo | Arreglo |
+|---|---|
+| Repositorio público (D-060): `release-apk.yml` y `apk-produccion.yml` exigían un repositorio privado y se negaban a compilar | Ya no lo exigen; con el repositorio público la Release sale en borrador (solo la ve quien escribe en el repositorio) y el resumen lo dice |
+| Migración nueva en main, `0004_record_received.sql` | `revisar-migraciones` sobre 0001 a 0004: ninguna marcada como destructiva |
+| Guía 07 escrita para un repositorio privado | 0.6, 2.3, 2.4, 3.2, 4.4 y 9 al día; nueva sección 10, ruta corta del piloto |
+
+Pruebas (copia local, datos ficticios):
+
+| Comprobación | Resultado |
+| --- | --- |
+| `produccion-publico.test.mjs` con los flujos de `ae3b1d4` | 6 de 8 fallan |
+| `produccion-publico.test.mjs` después | 8 de 8 pasan |
+| Servidor: tsc y Vitest | PASS, 210 de 210 |
+| Servidor: node --test | PASS, 110 de 110 |
+| App: tsc y Vitest | PASS, 978 de 978 |
+| App: node --test | PASS, 22 de 22 |
+| Shared: Vitest | PASS, 156 de 156 |
+| YAML de los 9 flujos y `bash -n` de sus 67 pasos `run` | PASS |
+| `npm run openspec:validate` | PASS, 21 de 21 |
+| `npm run debt:check` | PASS |
+| Enlaces relativos de los `.md` que cambian | PASS, 133 de 133 |
+| `actionlint`, `shellcheck` | SKIP (no instalados) |
+| `sdd:ready:propose -- --issue 65` | FAIL: el gate consulta el issue por GraphQL, que esta copia no puede usar; correrlo en la PC |
+| `residency:state:check` | FAIL: falta la tabla «Revisión visual» del ícono de «MACA pruebas» (superficie ui) |
+| Pruebas con D1 local | WARN: Wrangler intentó contactar `workers.cloudflare.com` y el proxy lo negó; pasan igual |
+
+Sin despliegue, sin secretos ni recursos creados, sin PR.

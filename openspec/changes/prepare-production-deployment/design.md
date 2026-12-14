@@ -30,6 +30,8 @@ Producción vive en la cuenta de Cloudflare de MACA y QA en la de desarrollo. El
 - El generador de los íconos de prueba (Python con Pillow) no está en el repositorio; los PNG sí, y su contraste tiene prueba.
 - Los demás Minor de la segunda revisión (4) y de la tercera (6) quedan como límites conocidos, por decisión del Orquestador: no se corrigen en este change. Su lista está en las revisiones del Orquestador.
 
+- Con el repositorio público (D-060), la Release en borrador es una decisión de la rama `nube/produccion-piloto`: conserva lo que hacía la Release en el repositorio privado (solo la ven quienes escriben). Que un borrador no cree su etiqueta hasta publicarse y que `GITHUB_TOKEN` con `contents: write` lo vea con `gh release view` sale de la documentación de GitHub; no se probó contra GitHub.
+
 ## Migration Plan
 1. Fusionar el PR. 2. Ignacio crea el entorno `produccion` y sus secretos (guía 07, 2.3). 3. Etiqueta `v0.6.0` en el commit de `main`. 4. `deploy-produccion.yml` y luego `apk-produccion.yml`.
 Reversa: el flujo intenta `wrangler rollback` si falla la verificación; las migraciones destructivas necesitan aprobación; el PR se revierte sin migración de datos.
