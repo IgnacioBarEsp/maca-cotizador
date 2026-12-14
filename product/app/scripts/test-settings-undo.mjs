@@ -65,6 +65,11 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await open(query);
         await preferences();
       };
+      // Folded, the list shows only the next dates that send a reminder (P-29 ronda 2); «Ver tus N fechas» shows every one.
+      const showAll = async () => {
+        const more = button(/^Ver tus \d+ fechas/);
+        if (await more.count()) await more.click();
+      };
       const focused = (control) => control.evaluate((node) => new Promise((done, fail) => {
         const limit = performance.now() + 2000;
         const check = () => node === document.activeElement ? done(true)
@@ -119,9 +124,12 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         assert.equal(await page.getByRole('switch', { name: /^Avisar de / }).count(), 0, 'con el general apagado no hay interruptores de fecha');
         const motion = await toggle('Reducir movimiento').boundingBox();
         assert.ok((await general.boundingBox()).y > motion.y, 'las fechas van después de las otras preferencias');
-        await shot('fechas-sin-avisos', button('Agregar fecha especial'));
+        // P-29 ronda 2: con el general apagado la lista y «Agregar fecha» no se dibujan, como en los ajustes del teléfono.
+        assert.equal(await button('Agregar fecha especial').count(), 0, 'con el general apagado no hay «Agregar fecha»');
+        assert.equal(await button(/^Navidad/).count(), 0, 'con el general apagado no hay fechas');
+        await shot('fechas-sin-avisos', general);
         await general.click();
-        await text(/^7 con aviso · próxima: /).waitFor();
+        await text(/^6 con aviso · próxima: /).waitFor(); // seis fechas de fábrica desde que el 8 de marzo ya no viene (P-29)
 
         let count = 0;
         const tap = async (action) => { count += 1; await action; };
@@ -161,9 +169,12 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
       await step('cada fecha se apaga sin borrarse y el general recuerda su elección', async () => {
         const christmas = toggle('Avisar de Navidad, 25 de diciembre');
         await christmas.click();
-        await text('25 de diciembre · sin aviso').waitFor();
+        // Apagada sigue en su lugar con su día en gris y sin «sin aviso»: solo el interruptor dice que no avisa (P-29 ronda 2).
+        await christmas.and(page.locator('[aria-checked=false]')).waitFor();
+        await button('Navidad, 25 de diciembre').waitFor();
+        assert.equal(await page.getByText(/sin aviso/).count(), 0);
         assert.ok(!(await reminders()).includes('Navidad'));
-        assert.equal((await reminders()).length, 7);
+        assert.equal((await reminders()).length, 6); // 6 de fábrica + la propia - Navidad
         await shot('fecha-apagada', christmas);
         await toggle('Fechas especiales').click();
         await text('Sin avisos').waitFor();
@@ -220,6 +231,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
           { id: 'dia-madres', name: 'Día de las Madres', month: 5, day: 9 },
           { id: 'propia', name: 'Boda ficticia', month: 12, day: 30, custom: true }] })));
         await openDates('?fechas-guardadas');
+        await showAll();
         await text('2 con aviso · próxima: Boda ficticia').waitFor();
         assert.deepEqual((await reminders()).sort(), ['Boda ficticia', 'Día de las Madres']);
         assert.equal(await toggle('Avisar de Navidad, 25 de diciembre').getAttribute('aria-checked'), 'false');
@@ -229,6 +241,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await toggle('Avisar de Boda ficticia, 30 de diciembre').click();
         await text(/^2 con aviso/).waitFor();
         await openDates('?fechas-guardadas');
+        await showAll();
         assert.equal(await toggle('Avisar de Navidad, 25 de diciembre').getAttribute('aria-checked'), 'true');
         assert.equal(await toggle('Avisar de Boda ficticia, 30 de diciembre').getAttribute('aria-checked'), 'false');
         const keys = await page.evaluate(() => ({
@@ -247,6 +260,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await openDates('?fechas-guardadas');
         const review = text('No pude leer todas tus fechas guardadas. Revísalas: lo que cambies se guarda de nuevo.');
         await review.waitFor();
+        await showAll();
         await toggle('Avisar de Boda ficticia, 30 de diciembre').waitFor();
         await shot('fechas-revisar', review);
         assert.match(await page.evaluate(() => localStorage.getItem('maca-special-dates-v2')), /"na$/, 'abrir no la sobrescribe');
