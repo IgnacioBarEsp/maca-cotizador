@@ -1,6 +1,6 @@
 ## Why
 
-[#49](https://github.com/IgnacioBarEsp/maca-cotizador/issues/49) pide armar un ramo que no está en el catálogo. Hoy «Ramo especial» dice «Muy pronto» y la florista tiene que partir de un ramo parecido y cambiarle todo. [P-09](../../../docs/residencia/ux/propuestas/P-09/README.md) eligió la variante A por delegación: una lista de flores e insumos con − y +, el precio que suma en el pie y «Seguir» al editor. Va encima de [program-quote-by-budget](../program-quote-by-budget/proposal.md) (#48).
+[#49](https://github.com/IgnacioBarEsp/maca-cotizador/issues/49) pide armar un ramo que no está en el catálogo. Hoy «Ramo especial» dice «Muy pronto» y la florista tiene que partir de un ramo parecido y cambiarle todo. [P-09](../../../../docs/residencia/ux/propuestas/P-09/README.md) eligió la variante A por delegación: una lista de flores e insumos con − y +, el precio que suma en el pie y «Seguir» al editor. Va encima de [program-quote-by-budget](../program-quote-by-budget/proposal.md) (#48).
 
 ## What Changes
 

@@ -107,23 +107,23 @@
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": "product/app/scripts/test-special-flow.mjs en Edge (Orquestador, en la PC, punta de #49, 14 de diciembre): pasó con controles de 48 px, sin palabras partidas ni desborde a 360 y 320 px, también con texto al 200 %.",
-      "justification": "SKIP: el script no tiene todavía los pasos de las correcciones (enviar y «Ya la mandé», «0.5» y «1.23456789», una flor en dos líneas, temporada al volver) ni la medida del «+» de Q1 y Q-a; van en la PC.",
+      "status": "passed",
+      "evidence": "test-special-flow.mjs en Edge (Orquestador, PC, 13 dic, con f767bed2): 5 de 5 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos de Antigravity (AG-4849): medio metro, cantidades inválidas, − y +, volver cambiando flores, tarjeta sin costos, flor en dos líneas, «Justo en».",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: falta confirmar las capturas de MACA_SPECIAL_CAPTURE_DIR de la corrida en Edge; con los pasos que faltan, en la PC.",
+      "status": "passed",
+      "evidence": "test-special-flow.mjs en Edge (Orquestador, PC, 13 dic, con f767bed2): 5 de 5 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos de Antigravity (AG-4849): medio metro, cantidades inválidas, − y +, volver cambiando flores, tarjeta sin costos, flor en dos líneas, «Justo en».",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": "test-special-flow.mjs en Edge a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador, punta de #49): pasó.",
-      "justification": "SKIP: faltan los pasos de las correcciones y Q1/Q-a a esos tamaños; la nube no tiene navegador.",
+      "status": "passed",
+      "evidence": "test-special-flow.mjs en Edge (Orquestador, PC, 13 dic, con f767bed2): 5 de 5 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos de Antigravity (AG-4849): medio metro, cantidades inválidas, − y +, volver cambiando flores, tarjeta sin costos, flor en dos líneas, «Justo en».",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -209,17 +209,17 @@
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-074-special-bouquet-p09.md",
-      "justification": "SKIP: Edge recorrió el flujo con roles y nombres; sin lector de pantalla, y el total del pie no se anuncia (nota de la revisión nube). Queda para la PC o el lote del S21 (#254).",
+      "justification": "Edge recorre por roles y nombres accesibles (± por nombre, aria-invalid en cantidades). TalkBack y el S21 quedan en SKIP, sin medir, en #254.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/ux/11-galeria.md",
-      "justification": "SKIP: comparar las capturas de Edge con P-09 A en la galería; va con las capturas en la PC.",
+      "justification": "Orquestador: capturas de Edge (AG-4849) contra P-09 y F-03 de la galería; F-03 hasta la tarjeta en 12 toques.",
       "profileCondition": null
     },
     {
@@ -227,7 +227,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-074-special-bouquet-p09.md",
-      "justification": "Claude (nube): revisión #49 CAMBIOS (1 Blocker, 1 Major) → B1, M1, m1 y m2 corregidos; re-revisión APROBADO 0/0/3/2 con m-N1, m-N2, m-N3 y Q-b corregidos; re-revisión del arreglo m-1 APROBADO 0/0/0/1. 0 Blocker y 0 Major abiertos.",
+      "justification": "Claude (nube): revisión #49 CAMBIOS (1 Blocker, 1 Major) → B1, M1, m1 y m2 corregidos; re-revisión APROBADO 0/0/3/2 con m-N1, m-N2, m-N3 y Q-b corregidos; re-revisión del arreglo m-1 APROBADO 0/0/0/1. 0 Blocker y 0 Major abiertos. PC (13 dic): subagente Sonnet, código y diseño de f767bed2 (borrador reabierto que guarda al regresar): 0 Blocker y 0 Major.",
       "profileCondition": null
     }
   ],

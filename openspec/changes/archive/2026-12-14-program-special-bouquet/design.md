@@ -29,5 +29,5 @@ El orquestador pidió decidirlas con el criterio de lo más seguro para los dato
 
 ## Evidencia local
 
-- [E-074](../../../docs/residencia/evidence/E-074-special-bouquet-p09.md).
-- [P-09](../../../docs/residencia/ux/propuestas/P-09/README.md).
+- [E-074](../../../../docs/residencia/evidence/E-074-special-bouquet-p09.md).
+- [P-09](../../../../docs/residencia/ux/propuestas/P-09/README.md).

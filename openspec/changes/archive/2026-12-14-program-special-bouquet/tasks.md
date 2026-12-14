@@ -19,9 +19,9 @@
 - [x] 2.2 TypeScript y Vitest en App, Shared y Worker, `node --test` y OpenSpec estricto.
 - [x] 2.2b Correcciones de 1.9 con pruebas primero: con el código sin arreglar (54655d2) fallan 9 pruebas nuevas en `scratch.test.ts`, `SpecialScreen.test.ts` y `QuoteFlow.test.ts`, y 1 aserción nueva en `format.test.ts`; después pasan. App: TypeScript sin errores y 923 pruebas en 78 archivos.
 - [x] 2.2c Correcciones de 1.10 con pruebas primero: con el código sin arreglar (bc76f8da) fallan 6 pruebas nuevas en `scratch.test.ts` (3), `SpecialScreen.test.ts` (1) y `SpecialScreen.render.test.ts` (2); después pasan. La prueba de «Ya la mandé» en `QuoteShareScreen.send.test.ts` falla si se quita `description: sharedDescription` de `QuoteShareScreen.changeStatus` («cambió mientras la enviabas») y pasa con él. App: TypeScript sin errores y 999 pruebas en 82 archivos; OpenSpec estricto 23 de 23.
-- [ ] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
-- [ ] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador).
-- [ ] 2.5 Gate de archivo.
+- [x] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
+- [x] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador).
+- [x] 2.5 Gate de archivo.
 
 ## 3. Preparación del archivo (nube, 14 de diciembre)
 

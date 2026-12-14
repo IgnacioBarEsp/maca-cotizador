@@ -51,7 +51,7 @@ The bottom navigation SHALL show an icon with a text label for each of these fiv
 - **THEN** «Desde un ramo» says «Aún no hay ramos» and «Agregar mis ramos» opens Catálogo.
 
 #### Scenario: A way that does not exist yet
-- **WHEN** «Ramo especial» is marked «Muy pronto»
+- **WHEN** a future way to quote is marked «Muy pronto»
 - **THEN** its row shows a `48 × 48 px` thumbnail, title and «Muy pronto», and tapping it does not open a flow
 - **AND WHEN** it becomes available
 - **THEN** its row adopts the `64 × 64 px` photo and dimensions of «Desde un ramo».
@@ -59,6 +59,10 @@ The bottom navigation SHALL show an icon with a text label for each of these fiv
 #### Scenario: Quoting by budget is available
 - **WHEN** the florist opens Cotizar
 - **THEN** «Por presupuesto» shows the `64 × 64 px` photo row of «Desde un ramo» and opens «Por presupuesto» (F-04).
+
+#### Scenario: A special bouquet is available
+- **WHEN** the florist opens Cotizar
+- **THEN** «Ramo especial» shows the `64 × 64 px` photo row of «Desde un ramo» and opens «Ramo especial» (F-03).
 
 #### Scenario: Opening the quote history from Cotizar
 - **WHEN** the florist taps «Ver todas» (`Ver todas las cotizaciones`) below «Pendientes»
@@ -113,7 +117,7 @@ Haptics SHALL happen at most once per action that the florist completes, on the 
 - **AND** it says what is needed, and tapping it opens «Tu cuenta y este teléfono» in «Ajustes».
 
 #### Scenario: A feature that does not exist yet
-- **WHEN** a way to quote that does not exist yet is shown, such as «Ramo especial»
+- **WHEN** a way to quote that does not exist yet is shown
 - **THEN** it is marked «Muy pronto»
 - **AND** no path from it edits the catalog.
 

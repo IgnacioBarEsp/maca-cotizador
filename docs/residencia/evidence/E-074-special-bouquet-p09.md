@@ -1,6 +1,6 @@
 # E-074 — Ramo especial, P-09 (#49)
 
-El 11 de diciembre de 2026 se programó [#49](https://github.com/IgnacioBarEsp/maca-cotizador/issues/49) según la variante A de [P-09](../ux/propuestas/P-09/README.md), con los puntos 2 y 3 de la ronda 2, en el [change program-special-bouquet](../../../openspec/changes/program-special-bouquet/design.md). Rama `nube/49-ramo-especial`, sobre `nube/48-presupuesto` (381809b4) con 76ac84cc fusionado. Todas las pruebas usan datos ficticios.
+El 11 de diciembre de 2026 se programó [#49](https://github.com/IgnacioBarEsp/maca-cotizador/issues/49) según la variante A de [P-09](../ux/propuestas/P-09/README.md), con los puntos 2 y 3 de la ronda 2, en el [change program-special-bouquet](../../../openspec/changes/archive/2026-12-14-program-special-bouquet/design.md). Rama `nube/49-ramo-especial`, sobre `nube/48-presupuesto` (381809b4) con 76ac84cc fusionado. Todas las pruebas usan datos ficticios.
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
@@ -28,7 +28,7 @@ El 11 de diciembre de 2026 se programó [#49](https://github.com/IgnacioBarEsp/m
 | Capturas y revisión adversarial | SKIP | Orquestador. La revisión adversarial nube #49 está corregida en código; falta su re-revisión y la mitad de diseño en Edge. |
 | `sdd:ready:propose` | SKIP | GraphQL bloqueado en la nube. |
 | Fusión sobre el archivo de #48 (14 de diciembre de 2026) | PASS | `nube/49-archivo` sale de `nube/48-archivo` (con #95 y `main` 50106f5) y fusiona `nube/49-ramo-especial` (`e469c2f`) sin choques. Shared 197, Worker 240 y 7 de respaldo, App 1067 y 17 de scripts; `tsc` sin errores. |
-| Preguntas decididas (14 de diciembre de 2026) | PASS · documento | Q2, m3, m4 y m5 sin cambio, porque ninguna pierde lo guardado (ver el [diseño](../../../openspec/changes/program-special-bouquet/design.md)). Q1, Q-a y Q3 siguen para la PC. |
+| Preguntas decididas (14 de diciembre de 2026) | PASS · documento | Q2, m3, m4 y m5 sin cambio, porque ninguna pierde lo guardado (ver el [diseño](../../../openspec/changes/archive/2026-12-14-program-special-bouquet/design.md)). Q1, Q-a y Q3 siguen para la PC. |
 | Ensayo de rollback de datos (nube, 14 de diciembre de 2026) | PASS · Vitest | Con el validador compartido de `main` (50106f5), el de la app y el Worker anteriores, una cotización `cero` sin ramo, titulada «Ramo especial», con `budgetCents` y con o sin la lista de la tarjeta, pasa `validateRecord` sin error. Prueba temporal en un worktree de `main`, no se guardó. |
 | Recorrido en Edge (Orquestador, en la PC, punta de #49, 14 de diciembre) | PASS (según Orquestador) | Los 26 recorridos de la app, entre ellos `test-special-flow.mjs`, pasaron. El script todavía no tiene los pasos de las correcciones (enviar y «Ya la mandé», «0.5» y «1.23456789», una flor en dos líneas, temporada al volver): siguen en SKIP. La nube no vio la corrida ni sus capturas. |
 
