@@ -73,6 +73,7 @@ Rama `nube/produccion-piloto` desde `main` en `66ec825`, con `nube/65-deploy-pro
 | Revisión independiente (subagente): el APK sin firmar queda como artefacto, y en un repositorio público lo baja cualquiera con sesión | El job de firma lo borra al terminar, aunque la firma falle (`actions: write`, `if: always()`). Ventana: los minutos de la firma; si ese job no arranca, caduca en 1 día |
 | Misma revisión: `residency:state:check` falla por la tabla «Revisión visual» y readiness no lo decía | Readiness lo dice; tarea 3.7 abierta para el Orquestador (necesita el protocolo de diseño) |
 | Misma revisión, menores: prueba del resumen débil; «pre-release privada» en README y ACTIVAR; «lunes 15»; «14 secretos»; sin pasos para el almacén de firma de producción; orden de vincular teléfonos; etiqueta v0.6.0 dispara la vista previa | Corregidos en la guía, README, ACTIVAR y la prueba |
+| Re-revisión independiente de `adbc954`: OK, 0 Blocker, 0 Major, 4 Minor | 3 corregidos: «Re-run failed jobs» ya no sirve tras borrar el artefacto (dicho en guía 2.4 y ACTIVAR), el mensaje cuenta lo borrado, la prueba busca el nombre en el `upload-artifact`. El cuarto (borrar en un job aparte) queda en design.md como mejora posible |
 
 Pruebas (copia local, datos ficticios):
 

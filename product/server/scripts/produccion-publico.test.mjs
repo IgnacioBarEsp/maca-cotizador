@@ -60,7 +60,9 @@ for (const [file, publish, artifact, prerelease] of [
       assert.match(block, /if: \$\{\{ always\(\) \}\}/);
       assert.ok(block.includes(`select(.name == "${artifact}")`), 'busca el artefacto equivocado');
       assert.match(block, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/actions\/artifacts\/\$id"/);
-      assert.ok(text.includes(`name: ${artifact}`), 'el nombre no coincide con el que se sube');
+      const build = text.slice(text.indexOf('\n  build:'), text.indexOf('\n  sign-and-release:'));
+      const upload = build.slice(build.indexOf('actions/upload-artifact@'));
+      assert.match(upload, new RegExp(`^[^\\n]*\\n\\s+with:\\n\\s+name: ${artifact}\\n`), 'el nombre no coincide con el que se sube');
     });
   });
 }

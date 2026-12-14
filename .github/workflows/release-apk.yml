@@ -279,7 +279,9 @@ jobs:
         run: |
           ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
             --jq '.artifacts[] | select(.name == "maca-apk-unsigned") | .id')
+          count=0
           for id in $ids; do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            count=$((count + 1))
           done
-          echo "Artefacto maca-apk-unsigned borrado de la ejecución."
+          echo "Artefactos maca-apk-unsigned borrados de esta ejecución: $count."
