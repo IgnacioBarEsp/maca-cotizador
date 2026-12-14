@@ -257,7 +257,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Ver la bienvenida otra vez». Sin clave salvo «Máxima seguridad» (P-30)',
+      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30)',
       steps: [
         { screen: 'FirstRunWelcome', action: '«Entrar con mi cuenta»', result: 'Correo y contraseña en su lugar; la banda del logo se pliega', place: 'dato' },
         { screen: 'FirstRunWelcome', action: 'Correo, contraseña (con «Mostrar») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace»', result: 'La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí»', place: 'dato' },

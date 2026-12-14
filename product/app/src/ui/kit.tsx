@@ -1,5 +1,6 @@
 // MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
+import { guardedMeasure } from './measureGuard';
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet,
@@ -1068,14 +1069,20 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
   const anchorOf = useRef(anchor);
   anchorOf.current = anchor;
   const [place, setPlace] = useState<PhotoAnchor | null>(null);
+  const measureAnchor = (done: (next: PhotoAnchor) => void) => anchorOf.current()?.measureInWindow((x, y, width, height) => {
+    if (width > 0 && height > 0) done({ x, y, width, height, measured: true });
+  });
   // #381: the real height once the window lays out; until then it is estimated from the text scale.
   const [laidOut, setLaidOut] = useState<number | null>(null);
+  // The side is fixed by the first measure, so a re-measure never flips the window (and the order of its answers) in use.
+  const sideUp = useRef<boolean | null>(null);
   const grow = useSharedValue(0);
 
   useEffect(() => {
     if (!open) {
       setPlace(null);
       setLaidOut(null);
+      sideUp.current = null;
       grow.value = 0;
       return;
     }
@@ -1087,9 +1094,7 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
     };
     // Without a measure the window still opens, centred, so the veil never stays empty over the screen.
     const fallback = setTimeout(() => settle({ x: (screen.width - 40) / 2, y: (screen.height - 40) / 2, width: 40, height: 40, measured: false }), PHOTO_MEASURE_WAIT);
-    anchorOf.current()?.measureInWindow((x, y, width, height) => {
-      if (width > 0 && height > 0) settle({ x, y, width, height, measured: true });
-    });
+    measureAnchor(settle);
     return () => {
       settled = true;
       clearTimeout(fallback);
@@ -1103,9 +1108,35 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
       easing: photoMenuEasing,
       reduceMotion: ReduceMotion.Never,
     });
-    // The keyboard enters the window, not its red row.
-    if (Platform.OS === 'web') requestAnimationFrame(() => (box.current as unknown as { focus?: () => void } | null)?.focus?.());
   }, [place, reduced, grow]);
+  // The keyboard enters the window, not its red row; only when it opens, so a later re-measure never takes the focus back.
+  const placed = place !== null;
+  const measuredPlace = place?.measured === true;
+  useEffect(() => {
+    if (!placed || Platform.OS !== 'web') return;
+    const frame = requestAnimationFrame(() => (box.current as unknown as { focus?: () => void } | null)?.focus?.());
+    return () => cancelAnimationFrame(frame);
+  }, [placed]);
+  // #387: the screen behind the veil can still settle after the first measure (large text re-wraps, the page scrolls),
+  // so the copy raised over the veil is placed again where the control really is, and the two never show apart.
+  useEffect(() => {
+    if (!open || !placed || !measuredPlace) return;
+    // One token per opening: a measure that was already asked when the window closes (or reopens) writes nothing.
+    const guard = guardedMeasure<PhotoAnchor>(measureAnchor, (next) => setPlace((last) => (last !== null && Math.abs(last.x - next.x) < 1
+      && Math.abs(last.y - next.y) < 1 && Math.abs(last.width - next.width) < 1 && Math.abs(last.height - next.height) < 1 ? last : next)));
+    const again = guard.run;
+    const timers = [60, 200, 500].map((wait) => setTimeout(again, wait));
+    // Later scrolls of the screen behind (web): measured once per frame.
+    let frame = 0;
+    const onScroll = () => { if (frame === 0) frame = requestAnimationFrame(() => { frame = 0; again(); }); };
+    if (Platform.OS === 'web') document.addEventListener('scroll', onScroll, true);
+    return () => {
+      guard.stop();
+      timers.forEach(clearTimeout);
+      if (frame !== 0) cancelAnimationFrame(frame);
+      if (Platform.OS === 'web') document.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open, placed, measuredPlace, laidOut]);
   const veilStyle = useAnimatedStyle(() => ({ opacity: 0.22 * grow.value }));
   const windowStyle = useAnimatedStyle(() => (reduced
     ? { opacity: grow.value }
@@ -1135,9 +1166,12 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
     // It opens on its side; if it does not fit there, it opens on the other one, and if it fits on neither, on the
     // side with more room, pulled back inside the screen.
     const roomier = screen.height - below >= place.y ? 'below' : 'above';
-    const upwards = fitsBelow || fitsAbove
+    const wanted = fitsBelow || fitsAbove
       ? (side === 'above' ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove)
       : roomier === 'above';
+    // Once the window has its real height the side is kept, so a later re-measure never flips it while it is used.
+    if (sideUp.current === null && laidOut !== null) sideUp.current = wanted;
+    const upwards = sideUp.current ?? wanted;
     opensUp = upwards;
     const originX = place.x + place.width / 2 - left;
     const top = Math.max(space.lg, Math.min(upwards ? above : below, screen.height - space.lg - height));

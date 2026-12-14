@@ -112,6 +112,33 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
     await button('Seguir sin cuenta').waitFor();
     await page.waitForTimeout(600);
     await capture('p40-real-ventana-360-200');
+    // The copy raised over the veil sits exactly on the original button (1 px), not offset from it.
+    const pair = await page.evaluate(() => [...document.querySelectorAll('[role=button]')]
+      .filter((node) => node.textContent?.trim() === 'Entrar con mi cuenta')
+      .map((node) => { const rect = node.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }; }));
+    assert.equal(pair.length, 2, 'el botón y su copia elevada sobre el velo');
+    for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(pair[0][key] - pair[1][key]) <= 1, `la copia elevada coincide con el botón en ${key}: ${JSON.stringify(pair)}`);
+    // The re-measure never takes the focus back: Tab to the second answer, wait past every re-measure, and it stays there.
+    const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+    for (let tries = 0; tries < 5 && (await focused()) !== 'Borrar de este teléfono y entrar'; tries += 1) await page.keyboard.press('Tab');
+    assert.equal(await focused(), 'Borrar de este teléfono y entrar', 'el foco llega a la segunda opción');
+    await page.waitForTimeout(700);
+    assert.equal(await focused(), 'Borrar de este teléfono y entrar', 'la remedición no mueve el foco');
+    // A re-measure that really moves the control (the screen behind scrolls) must not take the focus either.
+    const moved = await page.evaluate(() => {
+      const node = [...document.querySelectorAll('[role=button]')].find((n) => n.textContent?.trim() === 'Entrar con mi cuenta');
+      for (let up = node?.parentElement; up; up = up.parentElement) {
+        if (up.scrollHeight > up.clientHeight + 8) {
+          const before = node.getBoundingClientRect().y;
+          up.scrollTop += up.scrollTop > 8 ? -6 : 6;
+          return Math.abs(node.getBoundingClientRect().y - before);
+        }
+      }
+      return 0;
+    });
+    assert.ok(moved >= 1, `la pantalla de atrás se movió (${moved})`);
+    await page.waitForTimeout(400);
+    assert.equal(await focused(), 'Borrar de este teléfono y entrar', 'remedir tras un desplazamiento no mueve el foco');
     // #381: on the web the house window learns the 200 % scale from 1 rem; it fits inside the screen or scrolls, so no
     // answer is cut at the bottom.
     await page.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).first().waitFor();
