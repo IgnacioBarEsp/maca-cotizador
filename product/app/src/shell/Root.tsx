@@ -34,6 +34,7 @@ import { OrderDetail } from '../ui/OrderDetail';
 import { AppLock } from '../ui/sheet';
 import { fontSources } from '../ui/fontSources';
 import { color, space, type } from '../ui/theme';
+import { FirstRunWelcome } from './FirstRunWelcome';
 import { useSession, type SessionApi } from './useSession';
 
 type Tab = 'cotizar' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes';
@@ -78,6 +79,9 @@ function Gate({ api }: { api: SessionApi }) {
   // Once the store is open the screens stay mounted under the lock, hidden and out of the accessibility tree, so an
   // edit in progress survives the inactivity lock (review M2). Windows live outside that view: `AppLock` closes them.
   if (api.session && api.catalog) {
+    // #137 (P-32): the first time without an account, or from Ajustes › Ayuda, the welcome comes before the tabs.
+    if (!locked && !api.welcomeReady) return <Loading label="Abriendo MACA…" />;
+    if (!locked && api.welcomeOpen) return <FirstRunWelcome api={api} />;
     return (
       <>
         <View style={[styles.root, locked && styles.hidden]} aria-hidden={Platform.OS !== 'web' && locked} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
@@ -330,7 +334,7 @@ function Shell({ api }: { api: SessionApi }) {
       <TabRootBack tab={tab} active={api.phase === 'lista' && !hideTabs} onSelect={setTab} />
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={Platform.OS !== 'web' && hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
         <BackScope active={!hideTabs}>
-          {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); setPickingBouquet({ clientId: null }); }}
+          {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); if (api.firstTip) api.dismissFirstTip(); setPickingBouquet({ clientId: null }); }}
             availableWays={quoteWays}
             onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
           {tab === 'pedidos' && <OrdersScreen key={`${settingsScope}:${agendaKey}`} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={(id, back) => { setOrderBack(back ?? null); setOpenOrderId(id); }} onRecover={recoverOrder} onQuote={() => setTab('cotizar')} />}

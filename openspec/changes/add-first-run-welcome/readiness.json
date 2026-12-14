@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 137,
+  "change": "add-first-run-welcome",
+  "surfaces": ["ui", "auth-security", "documentation"],
+  "validations": [
+    { "id": "openspec-strict", "status": "passed", "evidence": "openspec validate add-first-run-welcome --strict (local): válido.", "justification": null, "profileCondition": null },
+    { "id": "component-or-interaction-tests", "status": "passed", "evidence": "src/flows (flowContract) y scripts/test-first-run.mjs en Edge: bienvenida, formulario, rescate, aviso, recarga y Ayuda.", "justification": null, "profileCondition": "ui" },
+    { "id": "accessibility-check", "status": "pending", "evidence": null, "justification": "Usa Title, Field con «Mostrar» y Button de la casa; falta el lector de pantalla y el texto al 200 %.", "profileCondition": "ui" },
+    { "id": "visual-check-when-configured", "status": "passed", "evidence": "docs/residencia/ux/propuestas/onboarding/ronda2-real-*.png, 360 × 800 y 1280 × 800, datos ficticios.", "justification": null, "profileCondition": "ui" },
+    { "id": "responsive-check-when-configured", "status": "passed", "evidence": "ronda2-real-1280-bienvenida.png y ronda2-real-1280-entrar.png: columna centrada de 460 px.", "justification": null, "profileCondition": "ui" },
+    { "id": "authorization-tests", "status": "pending", "evidence": null, "justification": "Entrar usa el mismo api.link de Ajustes › Cuenta, con sus pruebas; falta una prueba unitaria de sendPasswordReset.", "profileCondition": "auth-security" },
+    { "id": "session-negative-tests", "status": "pending", "evidence": null, "justification": "Contraseña equivocada en la bienvenida: pendiente con una cuenta de QA.", "profileCondition": "auth-security" },
+    { "id": "secret-scan", "status": "passed", "evidence": "Sin variables de entorno nuevas; la contraseña de la prueba es ficticia y no se envía.", "justification": null, "profileCondition": "auth-security" },
+    { "id": "dependency-signal-review", "status": "passed", "evidence": "Sin dependencias nuevas.", "justification": null, "profileCondition": "auth-security" },
+    { "id": "critical-document-presence", "status": "passed", "evidence": "openspec/changes/add-first-run-welcome: TLDR, línea base, propuesta, diseño, tareas, delta y readiness.", "justification": null, "profileCondition": null },
+    { "id": "relative-link-check", "status": "pending", "evidence": null, "justification": "Pendiente con el chequeo del repo en CI.", "profileCondition": null },
+    { "id": "findability-two-hop-check", "status": "pending", "evidence": null, "justification": "Pendiente con el chequeo del repo en CI.", "profileCondition": null },
+    { "id": "neutrality-check", "status": "pending", "evidence": null, "justification": "Pendiente con el chequeo del repo en CI.", "profileCondition": null }
+  ],
+  "manualEvidence": [
+    { "id": "threat-model", "kind": "manual", "status": "verified", "ref": "openspec/changes/add-first-run-welcome/design.md", "justification": "Enumeración de correos y abuso del envío del enlace.", "profileCondition": "auth-security" },
+    { "id": "recovery-path-verification", "kind": "manual", "status": "pending", "ref": "openspec/changes/add-first-run-welcome/tasks.md", "justification": "Recibir el enlace con una cuenta de QA.", "profileCondition": "auth-security" },
+    { "id": "ground-truth-comparison", "kind": "manual", "status": "pending", "ref": "docs/residencia/ux/11-galeria.md", "justification": "Prueba en el S21 pendiente.", "profileCondition": "ui" }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; ver design.md.",
+    "status": "verified",
+    "evidence": "openspec/changes/add-first-run-welcome/design.md",
+    "justification": "Sin esquema de servidor; dos marcas locales sin uso."
+  },
+  "adversarialReview": { "status": "pending", "ref": "openspec/changes/add-first-run-welcome/design.md", "blockers": 0, "majors": 0 },
+  "exceptions": []
+}

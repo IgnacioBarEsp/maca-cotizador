@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { serveRouteFixture } from './web-route-fixture.mjs';
+import { serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
 
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.MACA_PLAYWRIGHT_MODULE)).href : 'playwright');
@@ -79,6 +79,7 @@ test('Máxima seguridad: apagada por defecto, se activa y se quita sin perder da
   let before;
   await t.test('un navegador nuevo abre directo, sin clave ni bloqueo', async () => {
     await page.goto(origin);
+    await skipWelcome(page);
     await home().waitFor({ timeout: 60000 });
     assert.equal(await page.getByRole('textbox', { name: 'Tu clave secreta' }).count(), 0);
     await capture('1-abre-directo');

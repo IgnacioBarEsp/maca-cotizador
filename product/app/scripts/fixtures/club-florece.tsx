@@ -79,7 +79,7 @@ export function ClubFloreceFixture({ Gate }: { Gate: ComponentType<{ api: Sessio
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   if (!fonts || !data) return null;
   const api = {
-    ...data, phase: 'lista', requestUnlock: async () => {}, session: { store, images: transport, linkedCode: null, dataScope: 'taller-ficticio', author: deps.author },
+    ...data, phase: 'lista', welcomeReady: true, welcomeOpen: false, requestUnlock: async () => {}, session: { store, images: transport, linkedCode: null, dataScope: 'taller-ficticio', author: deps.author },
     message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: false,
