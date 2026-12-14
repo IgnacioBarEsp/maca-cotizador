@@ -6,8 +6,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType }
 import { BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
-import { SyncEngine } from '../../../shared/src/protocol/engine';
-import { erasingNotices, LocalWriteScopeError } from '../../../shared/src/protocol/engine';
+import { MAX_SHIFTS, MAX_STORED_SHIFTS, type DeliveryShift } from '../../../shared/src/domain/delivery';
+import { erasingNotices, LocalWriteScopeError, META, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { RecordStore } from '../../../shared/src/protocol/store';
@@ -24,7 +24,7 @@ import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
 import { createLastPullStore } from '../../src/shell/syncRefresh';
 import { maskEmail, switchWarning } from '../../src/shell/accountLink';
-import type { RecoveredEntry } from '../../src/sync/recovered';
+import { readRecovered, type RecoveredEntry } from '../../src/sync/recovered';
 import { readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { localDate } from '../../../shared/src/domain/quote';
 
@@ -56,7 +56,23 @@ const DELIVERY_SEED: Fields = {
     { id: 'zona-sur', name: 'Zona Sur', suggestedCents: 25000 },
   ]),
 };
-const deliveryFlag = new URL(location.href).searchParams.has('turnos');
+const deliveryCase = new URL(location.href).searchParams.get('turnos');
+const deliveryFlag = deliveryCase !== null;
+const EARLIER_TARDE: DeliveryShift = {
+  id: 'tarde-anterior', label: 'Tarde', start: '16:00', end: '20:00', weekdays: [], off: true, lastWeekdays: [1, 2, 3, 4, 5, 6], replacedBy: 'tarde',
+};
+
+function deliverySeedShifts(): DeliveryShift[] {
+  const shifts = JSON.parse(String(DELIVERY_SEED.shifts)) as DeliveryShift[];
+  if (deliveryCase === 'deshacer') shifts.splice(shifts.findIndex(({ id }) => id === 'tarde') + 1, 0, EARLIER_TARDE);
+  if (deliveryCase === 'guardados') return [...shifts, ...Array.from({ length: MAX_STORED_SHIFTS - 1 - shifts.length }, (_, index) => ({
+    ...EARLIER_TARDE, id: `tarde-anterior-${index}`, label: `Tarde anterior ${index + 1}`,
+  }))];
+  const limit = deliveryCase === 'visible' ? MAX_SHIFTS - 1 : deliveryCase === 'reintento' ? MAX_SHIFTS : shifts.length;
+  return [...shifts, ...Array.from({ length: limit - shifts.length }, (_, index): DeliveryShift => ({
+    id: `turno-ficticio-${index}`, label: `Turno ficticio ${index + 1}`, start: '08:00', end: '09:00', weekdays: [], off: true, lastWeekdays: [1],
+  }))];
+}
 // Built from the fixture's first order, so seed() keeps the lines other walkthroughs replace.
 const deliveryOrders = (base: OrderRecord): OrderRecord[] => [
   ['tarde-1', 'D1-0003', 'Pedido ficticio de la tarde', 'tarde', nextDay(3)],
@@ -64,8 +80,20 @@ const deliveryOrders = (base: OrderRecord): OrderRecord[] => [
   ['tarde-3', 'D1-0005', 'Pedido ficticio de la tarde', 'tarde', nextDay(5, 1)],
   ['sabado-1', 'D1-0006', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6)],
   ['sabado-2', 'D1-0007', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6, 1)],
+  ...(deliveryCase === 'deshacer' ? [['pedido-del-turno-anterior', 'D1-0008', 'Pedido ficticio del turno anterior', EARLIER_TARDE.id, nextDay(3)]] : []),
 ].map(([id, folio, description, shiftId, deliveryDate]) => ({ ...base, id: id!, folio: folio!, description: description!, modality: 'envio',
   shiftId: shiftId!, deliveryDate: deliveryDate! }));
+
+async function seedRecoveredDelivery() {
+  await store.setMeta({ [META.recovered]: JSON.stringify([{
+    entity: 'setting', id: SETTING_ID, deleted: false, fields: {
+      shifts: JSON.stringify([{ id: 'turno-perdido', label: 'Turno de recuperación', start: '10:00', end: '14:00', weekdays: [1, 2, 3, 4, 5] }]),
+      noDeliveryDates: JSON.stringify([`${Number(TODAY.slice(0, 4)) + 1}-01-15`]),
+      zones: JSON.stringify([{ id: 'zona-perdida', name: 'Zona ficticia de recuperación', suggestedCents: 5500 }]),
+    },
+  }]) });
+  return readRecovered(store);
+}
 
 // «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
 // account kept aside (?apartado=sin-correo as a phone linked before #262 keeps it: with no e-mail), and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
@@ -127,7 +155,7 @@ async function seed() {
     return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: { ...readOrders([]), orders: [] as OrderRecord[] } };
   }
   const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
-  if (deliveryFlag) Object.assign(fields, DELIVERY_SEED);
+  if (deliveryFlag) Object.assign(fields, DELIVERY_SEED, { shifts: JSON.stringify(deliverySeedShifts()) });
   if (flags.has('long')) {
     const count = Number(flags.get('long'));
     const [base] = JSON.parse(String(fields.factors));
@@ -250,27 +278,43 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   // The other phone wrote the same shift first: its record wins and this phone's waiting write comes back as a conflict,
   // as the server answers `stale_revision`. The app applies its operations again and only asks about the same datum.
-  browser.deliveryFromOtherPhone = async (id: string, start: string, end: string) => {
+  const syncDelivery = async (change: (shifts: DeliveryShift[]) => DeliveryShift[], accepted = false) => {
     const existing = (await store.getRecord('setting', SETTING_ID))!;
-    const shifts = JSON.parse(String(existing.fields.shifts)) as { id: string; start: string; end: string }[];
+    const shifts = JSON.parse(String(existing.fields.shifts)) as DeliveryShift[];
     const remote = { ...existing, revision: existing.revision + 1, seq: existing.seq + 1,
-      fields: { ...existing.fields, shifts: JSON.stringify(shifts.map((shift) => shift.id === id ? { ...shift, start, end } : shift)) } };
+      fields: { ...existing.fields, shifts: JSON.stringify(change(shifts)) } };
     const waiting = (await store.listPending()).filter(({ op }) => op.entity === 'setting');
     if (waiting.length === 0) {
       await store.applyPullPage([remote], {});
     } else {
       const removeOpIds = waiting.map(({ op }) => op.opId);
       await store.applyPushResults({ records: [remote], removeOpIds, failed: [],
-        conflicts: waiting.map(({ op }) => ({ opId: op.opId, op, current: remote })) });
-      await rebaseDeliveryConflicts(deps, TODAY);
+        conflicts: accepted ? [] : waiting.map(({ op }) => ({ opId: op.opId, op, current: remote })) });
+      if (!accepted) await rebaseDeliveryConflicts(deps, TODAY);
     }
     await refreshDelivery();
-    return { questions: (await readDeliveryQuestions(store)).length };
+    return readDeliveryQuestions(store);
+  };
+  browser.deliveryFromOtherPhone = async (id: string, start: string, end: string) => {
+    const questions = await syncDelivery((shifts) => shifts.map((shift) => shift.id === id ? { ...shift, start, end } : shift));
+    return { questions: questions.length };
+  };
+  browser.deliveryAcceptHours = () => syncDelivery((shifts) => shifts, true);
+  browser.deliveryFullFromOtherPhone = (shifts: DeliveryShift[]) => syncDelivery(() => shifts);
+  browser.deliveryTakeOrder = (shiftId: string) => {
+    setData((current) => {
+      if (!current) return current;
+      const { orders } = current.orderData;
+      const order = { ...orders[0]!, id: 'pedido-nuevo-de-turno', folio: 'D1-0009', description: 'Pedido ficticio nuevo',
+        modality: 'envio' as const, shiftId, deliveryDate: nextDay(1) };
+      return { ...current, orderData: { ...current.orderData, orders: [...orders, order] } };
+    });
   };
   browser.deliveryFixture = async () => {
     const existing = (await store.getRecord('setting', SETTING_ID))!;
     return { shifts: JSON.parse(String(existing.fields.shifts)), zones: JSON.parse(String(existing.fields.zones)),
-      noDeliveryDates: JSON.parse(String(existing.fields.noDeliveryDates)), questions: (await readDeliveryQuestions(store)).length };
+      noDeliveryDates: JSON.parse(String(existing.fields.noDeliveryDates)), questions: (await readDeliveryQuestions(store)).length,
+      orderShiftIds: data?.orderData.orders.map(({ shiftId }) => shiftId) ?? [] };
   };
   const [recovered, setRecovered] = useState<RecoveredEntry[]>(screenFlags.has('recuperado') ? RECOVERED : []);
   const [parked, setParked] = useState<Parked[]>(screenFlags.has('apartado') ? PARKED : []);
@@ -284,7 +328,11 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   useEffect(() => { void dateStore.load(); }, []);
   // With ?avisos, the rejected changes and the conflict of the store; without it, the lists the other walkthroughs fill.
   const [notices, setNotices] = useState<Awaited<ReturnType<typeof seedNotices>>>(null);
-  useEffect(() => { void (initial ??= seed()).then(async (seeded) => { setNotices(await (seededNotices ??= seedNotices())); setData(seeded); }); }, []);
+  useEffect(() => { void (initial ??= seed()).then(async (seeded) => {
+    setNotices(await (seededNotices ??= seedNotices()));
+    if (deliveryCase === 'recuperado') setRecovered(await seedRecoveredDelivery());
+    setData(seeded);
+  }); }, []);
   // P-11 (?turnos), apart from seed(): the shifts come from the stored setting, and orders wait in «Tarde» and «Sábado
   // temprano».
   const deliverySeeded = useRef(false);
