@@ -4,7 +4,11 @@ import { IMAGE_MAX_BYTES } from '../src/images';
 import { BASE_URL, linkDevice } from './helpers';
 
 const key = () => crypto.randomUUID().replaceAll('-', '');
-const jpeg = (size: number) => new Uint8Array(size).fill(7);
+const jpeg = (size: number, fill = 7) => {
+  const bytes = new Uint8Array(size).fill(fill);
+  bytes.set([0xff, 0xd8, 0xff]);
+  return bytes;
+};
 
 async function put(credential: string | null, imageKey: string, body: BodyInit, type = 'image/jpeg') {
   const headers: Record<string, string> = { 'content-type': type };
@@ -52,6 +56,21 @@ describe('fotos del catálogo (D-044, ADR-001 §5.1)', () => {
     expect((await put(a.credential, key(), jpeg(10), 'text/html')).status).toBe(400);
   });
 
+  it.each([
+    { type: 'image/jpeg', signature: [0xff, 0xd8, 0xff] },
+    { type: 'image/png', signature: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+    { type: 'image/webp', signature: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50] },
+  ])('comprueba la firma de $type', async ({ type, signature }) => {
+    const a = await linkDevice();
+    const k = key();
+    const broken = new Uint8Array(signature.slice(0, -1));
+    const response = await put(a.credential, k, broken, type);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'bad_request' });
+    expect((await get(a.credential, k)).status).toBe(404);
+    expect((await put(a.credential, k, new Uint8Array(signature), type)).status).toBe(201);
+  });
+
   it('rechaza llaves que no son 32 caracteres hexadecimales', async () => {
     const a = await linkDevice();
     expect((await put(a.credential, '../setting', jpeg(10))).status).toBe(404);
@@ -68,7 +87,7 @@ describe('fotos del catálogo (D-044, ADR-001 §5.1)', () => {
     const other = await put(b.credential, k, jpeg(600));
     expect(other.status).toBe(403);
     // Same size, other bytes: still another image (the hash decides, not the size).
-    const sameSize = await put(b.credential, k, new Uint8Array(500).fill(9));
+    const sameSize = await put(b.credential, k, jpeg(500, 9));
     expect(sameSize.status).toBe(403);
     expect(new Uint8Array(await (await get(a.credential, k)).arrayBuffer()).length).toBe(500);
   });

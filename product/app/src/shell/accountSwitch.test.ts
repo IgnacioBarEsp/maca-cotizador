@@ -447,3 +447,25 @@ describe('#262 rerevisión 3 nube, m-A: lo perdido que vuelve con su dueña (D-0
     expect(await store.getMeta(META.restorePull)).toBeNull();
   });
 });
+
+describe('P-21: borrar la cuenta no deja nada suyo en el teléfono (revisión independiente, m5)', () => {
+  const leaving = (forget: boolean): SwitchInput => ({ park: false, enteringUid: ANA, restore: false, forget, deviceMeta: { installId: 'instalacion-1' } });
+
+  it('lo que una restauración le quitó y lo que apartó antes se van con ella; lo de otra cuenta se queda', async () => {
+    const { store, vault } = await betyPhone(false);
+    // Ana is back on the phone with her copy restored; Bety's work waits aside.
+    await switchAccount(store, toAna(false), opened(vault));
+    await store.setMeta({ [META.recovered]: LOST });
+    await switchAccount(store, leaving(true), { ...opened(vault), newId: () => 'borrar-ana' });
+    expect(await store.getMeta(META.recovered)).toBeNull();
+    expect(await store.getMeta('deviceId')).toBeNull();
+    expect(await store.getMeta('installId')).toBe('instalacion-1');
+    expect((await readParked(store)).map((entry) => entry.uid)).toEqual([BETY]);
+  });
+
+  it('sin «forget», la misma cuenta conserva lo que la restauración le quitó (D-056)', async () => {
+    const { store, vault } = await anaPhone();
+    await switchAccount(store, leaving(false), opened(vault));
+    expect(await store.getMeta(META.recovered)).toBe(LOST);
+  });
+});

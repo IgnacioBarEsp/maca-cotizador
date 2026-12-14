@@ -182,6 +182,32 @@ describe('P-13: the previous account\'s unsent work is kept, never erased', () =
     expect(await readParked(store)).toEqual([]);
   });
 
+  it('P-19 B: lo que marcó «Ya lo capturé» sigue oculto cuando su cuenta vuelve, y otra cuenta no lo ve', async () => {
+    const lost = JSON.stringify([
+      { entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida ficticia' } },
+      { entity: 'quote', id: 'cotizacion-perdida', deleted: false, fields: { title: 'Ramo ficticio' } },
+    ]);
+    const store = new MemoryRecordStore();
+    await store.setMeta({
+      deviceId: DEVICE, deviceCode: 'D7', [UID_META]: ACCOUNT, [EMAIL_META]: EMAIL, [META.recovered]: lost,
+      [META.recoveredHidden]: JSON.stringify(['client:clienta-perdida', 'order:ya-no-esta']), installId: 'instalacion-1',
+    });
+    const deps = { clearCredential: async () => {}, saveCredential: async () => {}, newId: () => 'cambio-1', now: () => '2026-12-13T12:00:00.000Z' };
+    await switchAccount(store, {
+      park: false, enteringUid: OTHER_ACCOUNT, restore: false, credential: 'credencial-ficticia',
+      deviceMeta: { deviceId: 'otro-dispositivo', deviceCode: 'E2', [UID_META]: OTHER_ACCOUNT },
+    }, deps);
+    expect(await store.getMeta(META.recoveredHidden)).toBeNull();
+
+    await switchAccount(store, {
+      park: false, enteringUid: ACCOUNT, restore: true, credential: 'credencial-ficticia-2',
+      deviceMeta: { deviceId: DEVICE, deviceCode: 'D7', [UID_META]: ACCOUNT },
+    }, { ...deps, newId: () => 'cambio-2' });
+    expect(await store.getMeta(META.recovered)).toBe(lost);
+    // Solo vuelven las marcas de lo que está en la lista.
+    expect(JSON.parse((await store.getMeta(META.recoveredHidden))!)).toEqual(['client:clienta-perdida']);
+  });
+
   it('D-056: the same account linking again keeps what a restore took in place', async () => {
     const lost = JSON.stringify([{ entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida ficticia' } }]);
     const store = new MemoryRecordStore();

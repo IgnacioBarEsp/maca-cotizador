@@ -40,7 +40,7 @@ const STATE_NAMES: Record<SyncStateName, string> = {
   update_required: 'hay que actualizar la app',
 };
 
-/** The sync state in «Tu cuenta y este teléfono». An account that left the allowlist is not a phone that was revoked (m5). */
+/** The sync state in «Cuenta». An account that left the allowlist is not a phone that was revoked (m5). */
 export function syncStateName({ state, revoked }: { state: SyncStateName; revoked?: 'device' | 'account' | null }): string {
   if (state === 'revoked' && revoked === 'account') return 'tu cuenta ya no tiene acceso a MACA';
   return STATE_NAMES[state] ?? state;

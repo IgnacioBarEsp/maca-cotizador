@@ -19,6 +19,7 @@ export const ERASURE_PREFIX = 'erasure/';
 export const BACKUP_TABLES = [
   'meta',
   'allowlist',
+  'accounts',
   'devices',
   'records',
   'change_log',

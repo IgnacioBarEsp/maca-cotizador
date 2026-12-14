@@ -6,11 +6,13 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
+import { importCatalogFlexible, importColumnLabels, type SheetReading } from '../../../shared/src/domain/catalog-import-flexible';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
 import { importMaterialsWithIds, type ImportedMaterial } from '../catalog/repository';
+import { looksLikeXlsx, readXlsxText, XLSB_MIME, XLSX_MESSAGES, XLSX_MIME } from '../catalog/xlsx';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, BackBar, BackCopy, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
@@ -20,12 +22,12 @@ import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, space, type } from './theme';
 
 const SHEET_MAX_BYTES = 2 * 1024 * 1024;
-const SHEET_ACCEPT = '.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values';
+const SHEET_ACCEPT = `.csv,.tsv,.txt,.xlsx,.xlsb,text/csv,text/plain,text/tab-separated-values,${XLSX_MIME},${XLSB_MIME}`;
 const PACKAGE_ACCEPT = '.json,application/json';
 
 export type SheetSource =
   | { kind: 'none' }
-  | { kind: 'file'; name: string; text: string }
+  | { kind: 'file'; name: string; text: string; format?: 'xlsx' }
   | { kind: 'paste'; text: string };
 
 /** What entered in one sheet load: Catálogo marks it «Nuevo», offers «Deshacer» and names each row that stayed out. */
@@ -41,7 +43,13 @@ export interface SheetLoad {
 /** How the screen opens: with the file the florist just picked, or empty after a cancelled picker. */
 export type ImportStart = { kind: 'file'; file: PickedSheetFile } | { kind: 'empty'; error?: string };
 
-type ListPlan = { kind: 'lista'; sourceLabel: string; rowNames: Map<number, string>; result: ImportResult };
+type ListPlan = {
+  kind: 'lista';
+  sourceLabel: string;
+  rowNames: Map<number, string>;
+  result: ImportResult;
+  reading: SheetReading | null;
+};
 type Review = ListPlan | { kind: 'catalogo'; name: string; plan: CatalogPlan };
 
 /**
@@ -57,7 +65,13 @@ export function pickSheetFile(wholeCatalog = false): Promise<PickedSheetFile | n
     input.accept = wholeCatalog ? PACKAGE_ACCEPT : SHEET_ACCEPT;
     input.onchange = () => {
       const file = input.files?.[0];
-      resolve(file ? { name: file.name, size: file.size, text: () => file.text() } : null);
+      resolve(file ? {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        text: () => file.text(),
+        bytes: async () => new Uint8Array(await file.arrayBuffer()),
+      } : null);
     };
     input.oncancel = () => resolve(null);
     input.click();
@@ -153,11 +167,15 @@ export function draftPriceLine(draft: { packagePriceCents: number; unitsPerPacka
 /** The plan of a sheet or pasted list, or null while there is nothing to read. */
 export function planSheet(source: SheetSource, existingNames: string[]): ListPlan | null {
   if (source.kind === 'none' || source.text.trim() === '') return null;
+  const flexible = source.kind === 'file' && source.format === 'xlsx'
+    ? importCatalogFlexible(source.text, existingNames)
+    : null;
   return {
     kind: 'lista',
     sourceLabel: sourceLabelFor(source),
-    rowNames: rowNamesFromSheet(source.text),
-    result: importCatalog(source.text, existingNames),
+    rowNames: rowNamesFromSheet(flexible ? flexible.reading.text : source.text),
+    result: flexible?.result ?? importCatalog(source.text, existingNames),
+    reading: flexible?.reading ?? null,
   };
 }
 
@@ -299,6 +317,21 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
           ? 'No pude comprobar cuánto pesa el archivo. Prueba con otro o pega tus celdas.'
           : 'El archivo pasa de 2 MB. Divídelo en tandas.');
         return;
+      }
+      if (!wholeCatalog && (/\.xlsb$/i.test(file.name) || file.type?.toLowerCase() === XLSB_MIME)) {
+        setFileError(XLSX_MESSAGES.unsupported);
+        return;
+      }
+      if (!wholeCatalog) {
+        const bytes = await file.bytes();
+        if (!current()) return;
+        if (looksLikeXlsx(bytes) || /\.xlsx$/i.test(file.name) || file.type?.toLowerCase() === XLSX_MIME) {
+          const workbook = await readXlsxText(bytes);
+          if (!current()) return;
+          if ('error' in workbook) setFileError(workbook.error);
+          else setSource({ kind: 'file', name: file.name, text: workbook.text, format: 'xlsx' });
+          return;
+        }
       }
       const content = await file.text();
       if (!current()) return;
@@ -450,7 +483,7 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
         {review?.kind === 'catalogo' && <PackageReview name={review.name} plan={review.plan} />}
         {review?.kind === 'lista' && (isRecovery
           ? <Recovery review={review} />
-          : <ListReview rowNames={review.rowNames} result={review.result} />)}
+          : <ListReview review={review} />)}
 
         {failed && <>
           <Notice tone="error">Revisa en Catálogo qué se alcanzó a guardar antes de cargar otra vez.</Notice>
@@ -489,13 +522,32 @@ function PackageReview({ name, plan }: { name: string; plan: CatalogPlan }) {
   </>;
 }
 
-function ListReview({ rowNames, result }: { rowNames: Map<number, string>; result: ImportResult }) {
+export function ListReview({ review: { rowNames, result, reading } }: { review: ListPlan }) {
   if (result.fatal) return <Notice tone="error">{result.fatal}</Notice>;
+  // [Local] P-23 B: one line per Excel column, grouped by whether it was used.
+  const usedColumns = reading?.columns.filter(({ column }) => column !== null) ?? [];
+  const ignoredColumns = reading?.columns.filter(({ column }) => column === null) ?? [];
   return <>
     <View style={styles.figure}>
       <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.figureText} accessibilityRole="header">{materialsCount(result.drafts.length)}</Text>
       <Text style={styles.small}>{planSummary(result.drafts.length, result.invalid.length)}</Text>
     </View>
+    {usedColumns.length > 0 && (
+      <View style={styles.section}>
+        <Text style={styles.groupLabel}>Usé:</Text>
+        {usedColumns.map(({ index, header, column }) => column && (
+          <Body muted key={index}>{header.trim() || `Columna ${index + 1}`} → {importColumnLabels[column]}</Body>
+        ))}
+      </View>
+    )}
+    {ignoredColumns.length > 0 && (
+      <View style={styles.section}>
+        <Text style={styles.groupLabel}>Dejé fuera:</Text>
+        {ignoredColumns.map(({ index, header, why }) => (
+          <Body muted key={index}>{header.trim() || `Columna ${index + 1}`}: {why}</Body>
+        ))}
+      </View>
+    )}
     {result.invalid.length > 0 && (
       <View style={styles.section}>
         <Text style={styles.small}>Por corregir</Text>
@@ -537,12 +589,13 @@ const styles = StyleSheet.create({
   content: { paddingBottom: space.xxl },
   sourceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
   sourceName: { flexShrink: 1, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.text },
-  figure: { gap: 2 },
+  figure: { gap: space.xs },
   // The figure grows at most to 1.5× with large text, like the Catálogo title, so the plan still fits under it (#190).
   figureText: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.bigPrice.lineHeight, LARGE_TEXT) },
   small: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
+  groupLabel: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), lineHeight: scalableSize(22) },
   section: { gap: space.xs },
-  problem: { gap: 2 },
+  problem: { gap: space.xs },
   rowName: { fontFamily: fontAssets.serif, fontSize: scalableSize(18), lineHeight: scalableSize(24), color: color.ink },
   problemReason: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.danger },
   draftRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md, paddingVertical: space.sm },

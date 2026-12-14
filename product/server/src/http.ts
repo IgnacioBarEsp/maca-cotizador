@@ -76,8 +76,10 @@ export async function readLimited(request: Request, maxBytes: number, message: s
 export async function readJson<T>(request: Request, maxBytes = SMALL_JSON_MAX_BYTES): Promise<T> {
   const bytes = await readLimited(request, maxBytes, `El cuerpo pasa de ${Math.round(maxBytes / 1024)} KB.`);
   try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)) as T;
+    const body: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
+    if (body !== null && typeof body === 'object' && !Array.isArray(body)) return body as T;
   } catch {
-    throw new HttpError('bad_request', { message: 'JSON inválido.' });
+    // Invalid JSON and invalid UTF-8 share the same response.
   }
+  throw new HttpError('bad_request', { message: 'Se espera un objeto JSON válido.' });
 }

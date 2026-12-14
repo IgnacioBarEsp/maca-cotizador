@@ -189,3 +189,9 @@ La numeración se conserva porque otros documentos la citan.
 8. **Evidencia de entrega — resuelta** (D-028): se registran el nombre y el parentesco de quien recibe, y la fecha y hora; no se guardan fotos ni firmas.
 
 Ninguna de estas preguntas se convierte en código sin pasar por su issue, su decisión y su especificación. Los supuestos reversibles de D-027 se revisan con MACA en la prueba del prototipo (#35). Las confirmaciones de Pedidos siguen el canal remoto de D-049.
+
+## Cuentas y roles
+
+| ID | Decisión | Estado | Razón y consecuencia |
+|---|---|---|---|
+| D-061 | **Las cuentas se crean desde la app y las aprueban las administradoras.** <ul><li>La allowlist sigue siendo la puerta de acceso. Las fundadoras que figuran en ella y carecen de fila en `accounts` son administradoras.</li><li>El aviso se muestra dentro de la app, sin correo. Ignacio decide si se añade correo.</li><li>Quien llega solo puede cotizar y registrar clientas hasta que una administradora le conceda permisos adicionales.</li></ul> | Acordada en #292. | [#292](https://github.com/IgnacioBarEsp/maca-cotizador/issues/292). |

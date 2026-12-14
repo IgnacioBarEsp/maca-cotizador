@@ -69,6 +69,23 @@ describe('tope de cuerpo JSON (X-02 m4)', () => {
     const response = await SELF.fetch(`${BASE_URL}/api/v1/link`, { method: 'POST', body: '{no', headers: { 'content-type': 'application/json' } });
     expect(response.status).toBe(400);
   });
+
+  it.each(['null', '[]', 'true', '42', '"texto"'])('link rechaza el cuerpo %s', async (body) => {
+    const response = await SELF.fetch(`${BASE_URL}/api/v1/link`, { method: 'POST', body });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'bad_request' });
+  });
+
+  it('push rechaza un cuerpo nulo y un lote vacío', async () => {
+    const device = await linkDevice();
+    const headers = { authorization: `Device ${device.credential}` };
+    const emptyBatch = JSON.stringify({ protocolVersion: PROTOCOL_VERSION, epoch: device.epoch, ops: [] });
+    for (const body of ['null', emptyBatch]) {
+      const response = await SELF.fetch(`${BASE_URL}/api/v1/push`, { method: 'POST', headers, body });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: 'bad_request' });
+    }
+  });
 });
 
 describe('límite de tasa (X-02 m3)', () => {
@@ -105,11 +122,21 @@ describe('límite de tasa (X-02 m3)', () => {
     expect(ipKey(null)).toBe('ip:desconocida');
   });
 
-  it('/health no se limita y un limitador que falla deja pasar la petición', async () => {
+  it('/health sigue disponible con el limitador agotado o ausente', async () => {
     const { limiter } = fakeLimiter(0);
     expect((await call(new Request(`${BASE_URL}/health`), { RATE_LIMITER: limiter })).status).toBe(200);
+    expect((await call(new Request(`${BASE_URL}/health`), { RATE_LIMITER: undefined, DIAGNOSTICS: undefined })).status).toBe(200);
+  });
+
+  it('sin limitador operativo, el API solo continúa con diagnósticos activos', async () => {
     const broken = { limit: () => Promise.reject(new Error('caído')) } as unknown as RateLimit;
-    expect((await call(new Request(`${BASE_URL}/api/v1/pull`), { RATE_LIMITER: broken })).status).toBe(401);
+    const request = () => new Request(`${BASE_URL}/api/v1/pull`);
+    for (const RATE_LIMITER of [undefined, broken]) {
+      const refused = await call(request(), { RATE_LIMITER, DIAGNOSTICS: undefined });
+      expect(refused.status).toBe(429);
+      expect(await refused.json()).toMatchObject({ error: 'rate_limited' });
+      expect((await call(request(), { RATE_LIMITER, DIAGNOSTICS: '1' })).status).toBe(401);
+    }
   });
 });
 
@@ -120,7 +147,8 @@ describe('cabeceras de diagnóstico (X-02 m7)', () => {
       new Request(`${BASE_URL}/api/v1/pull?cursor=0&epoch=${device.epoch}`, {
         headers: { authorization: `Device ${device.credential}`, 'x-protocol-version': String(PROTOCOL_VERSION) },
       });
-    const off = await call(pull(), { DIAGNOSTICS: undefined });
+    const { limiter } = fakeLimiter(2);
+    const off = await call(pull(), { DIAGNOSTICS: undefined, RATE_LIMITER: limiter });
     expect(off.status).toBe(200);
     expect(off.headers.get('x-d1-statements')).toBeNull();
     expect(off.headers.get('x-batch-retries')).toBeNull();

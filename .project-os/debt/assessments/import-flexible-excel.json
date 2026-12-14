@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-14",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Importar .xlsx (#261, P-23 B). Revision adversarial Sonnet en cuatro rondas, final con 0 Blocker y 0 Major. Seguimiento anotado en E-077: type.strong sin escala; TalkBack y S21 en #254.",
+  "flow": "import-flexible-excel",
+  "schemaVersion": 1
+}

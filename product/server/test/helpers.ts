@@ -108,6 +108,8 @@ export interface TokenOptions {
   authTimeOffsetSeconds?: number;
   expiresInSeconds?: number;
   foreignKey?: boolean;
+  email?: string;
+  emailVerified?: boolean;
 }
 
 /** Signs a Firebase-shaped ID token with the test key (or with an unknown key for negative cases). */
@@ -117,7 +119,8 @@ export async function signToken(options: TokenOptions): Promise<string> {
   const key = options.foreignKey
     ? (await generateKeyPair('RS256')).privateKey
     : await importJWK(JSON.parse(env.TEST_SIGNING_JWK) as JWK, 'RS256');
-  return new SignJWT({ auth_time: now + (options.authTimeOffsetSeconds ?? 0), firebase: { sign_in_provider: 'password' } })
+  return new SignJWT({ auth_time: now + (options.authTimeOffsetSeconds ?? 0), firebase: { sign_in_provider: 'password' },
+    ...(options.email ? { email: options.email, email_verified: options.emailVerified ?? false } : {}) })
     .setProtectedHeader({ alg: 'RS256', kid: 'spike-test-key' })
     .setSubject(options.sub)
     .setIssuer(options.issuer ?? `https://securetoken.google.com/${projectId}`)
@@ -227,8 +230,8 @@ export async function newClient(uid?: string, random?: Random): Promise<TestClie
   return { link, store, transport, engine };
 }
 
-export function deviceOf(client: TestClient): { id: string; code: string; uid: string } {
-  return { id: client.link.deviceId, code: client.link.deviceCode, uid: client.link.uid };
+export function deviceOf(client: TestClient): { id: string; code: string; uid: string; role: 'admin'; permissions: [] } {
+  return { id: client.link.deviceId, code: client.link.deviceCode, uid: client.link.uid, role: 'admin', permissions: [] };
 }
 
 export async function serverRecord(entity: string, id: string) {

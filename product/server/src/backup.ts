@@ -61,6 +61,8 @@ interface Start {
 interface Page {
   chunk: ChunkEntry | null;
   lastRowid: number;
+  /** Rows read from the table; a monthly backup may write fewer (P-21: requests are left out). */
+  read?: number;
 }
 
 /** The steps of one daily run: retention, the daily backup and, once a month, the monthly one. */
@@ -160,7 +162,7 @@ async function writeBackup(env: Env, step: WorkflowStep, id: string, prefix: '' 
       if (!page.chunk) break;
       entry.chunks.push(page.chunk);
       entry.rows += page.chunk.rows;
-      if (page.chunk.rows < PAGE_SIZE) break;
+      if ((page.read ?? page.chunk.rows) < PAGE_SIZE) break;
       after = page.lastRowid;
     }
     tables.push(entry);
@@ -205,11 +207,17 @@ export async function backupPage(env: Env, id: string, table: BackupTable, index
     .all<Row & { rowid__: number }>();
   if (results.length === 0) return { chunk: null, lastRowid: afterRowid };
   const lastRowid = results[results.length - 1]?.rowid__ ?? afterRowid;
-  const rows = results.map(({ rowid__: _rowid, ...row }) => (anonymizeAt && table === 'records' ? withoutPersonalData(row, anonymizeAt) : row));
+  const rows = results.map(({ rowid__: _rowid, ...row }) => {
+    if (!anonymizeAt) return row;
+    if (table === 'records') return withoutPersonalData(row, anonymizeAt);
+    // A monthly backup keeps who has which role, not names nor e-mails (P-21); requests are not kept at all.
+    if (table === 'accounts') return row.status === 'pendiente' ? null : { ...row, name: null, email: null };
+    return row;
+  }).filter((row): row is Row => row !== null);
   const key = chunkKey(id, table, index);
   const envelope = await encryptChunk(await importPublicKey(publicJwk), key, encodePayload({ table, rows }));
   await env.KV.put(key, envelope);
-  return { chunk: { key, rows: rows.length, sha256: await sha256Hex(envelope) }, lastRowid };
+  return { chunk: { key, rows: rows.length, sha256: await sha256Hex(envelope) }, lastRowid, read: results.length };
 }
 
 /**

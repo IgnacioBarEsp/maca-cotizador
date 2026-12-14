@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
+import { changeAccount, deleteOwnAccount, listAccounts, myAccount, requestAccess } from './accounts';
 import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
 import { QueryBudget, countingDb } from './db-budget';
@@ -10,6 +11,7 @@ import { pullBody, push } from './sync';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
+const ACCOUNT_PATH = /^\/api\/v1\/accounts\/([A-Za-z0-9_-]{1,128})$/;
 
 export { BackupWorkflow } from './backup';
 
@@ -41,6 +43,14 @@ export default {
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));
       }
+      // Both carry a fresh Firebase token instead of a device: who asks to join has no device yet, and deleting an
+      // account asks for the password again (P-21).
+      if (request.method === 'POST' && url.pathname === '/api/v1/accounts/request') {
+        return json(await requestAccess(env, await readJson(request)));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/v1/account/delete') {
+        return json(await deleteOwnAccount(env, await readJson(request)));
+      }
 
       // Authentication comes first, so an unauthenticated caller learns nothing about epochs or versions.
       const device = await authenticate(env, request);
@@ -51,7 +61,7 @@ export default {
         requireProtocol(body.protocolVersion);
         const { epoch, restoredAtSeq } = await currentEpoch(env);
         if (body.epoch !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
-        if (!Array.isArray(body.ops) || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
+        if (!Array.isArray(body.ops) || body.ops.length === 0 || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
           throw new HttpError('bad_request', { message: `Se esperan de 1 a ${PUSH_BATCH_LIMIT} operaciones con opId.` });
         }
         const outcome = await push(env, device, body.ops, budget);
@@ -74,6 +84,13 @@ export default {
           status: 200,
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...diagnostics() },
         });
+      }
+
+      if (request.method === 'GET' && url.pathname === '/api/v1/account') return json(await myAccount(env, device));
+      if (request.method === 'GET' && url.pathname === '/api/v1/accounts') return json(await listAccounts(env, device));
+      const accountMatch = ACCOUNT_PATH.exec(url.pathname);
+      if (request.method === 'POST' && accountMatch?.[1]) {
+        return json(await changeAccount(env, device, accountMatch[1], await readJson<unknown>(request)));
       }
 
       const imageMatch = IMAGE_PATH.exec(url.pathname);
@@ -99,12 +116,11 @@ export default {
 
 /** One token per request from the Workers Rate Limiting binding; 429 rate_limited when the key ran out. */
 async function limit(env: Env, key: string): Promise<void> {
-  if (!env.RATE_LIMITER) return;
-  let success = true;
+  let success = env.DIAGNOSTICS === '1';
   try {
-    ({ success } = await env.RATE_LIMITER.limit({ key }));
+    if (env.RATE_LIMITER) ({ success } = await env.RATE_LIMITER.limit({ key }));
   } catch {
-    // The limiter is a guard, not a dependency: if it fails, the request goes on (fail open).
+    // Production fails closed (429 below); only DIAGNOSTICS=1 in local runs and tests lets a missing or failing limiter pass.
   }
   if (!success) throw new HttpError('rate_limited', { message: 'Demasiadas solicitudes; se reintenta en un minuto.' });
 }

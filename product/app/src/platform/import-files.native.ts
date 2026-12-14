@@ -1,16 +1,4 @@
-import { requireNativeModule } from 'expo';
 import type { PickedSheetFile } from './import-files';
-
-interface PickedNativeFile {
-  name?: string | null;
-  uri?: string | null;
-  size: number | null;
-  text(): Promise<string>;
-}
-
-interface FileSystem {
-  pickFileAsync(options: { mimeTypes: string[]; multipleFiles: false }): Promise<PickedNativeFile>;
-}
 
 export function nativeSheetFileName(file: { name?: string | null; uri?: string | null }): string {
   const direct = typeof file.name === 'string' ? file.name.trim() : '';
@@ -33,15 +21,15 @@ export function nativeSheetFileName(file: { name?: string | null; uri?: string |
 }
 
 export async function pickNativeSheet(): Promise<PickedSheetFile | null> {
-  // Expo SDK 57 bundles this native module through its pinned expo-file-system dependency.
-  const files = requireNativeModule<FileSystem>('FileSystem');
   try {
-    const file = await files.pickFileAsync({
-      mimeTypes: ['text/csv', 'text/comma-separated-values', 'text/tab-separated-values', 'text/plain'],
-      multipleFiles: false,
-    });
-    return { name: nativeSheetFileName(file), size: file.size, text: () => file.text() };
+    const { File } = await import('expo-file-system');
+    // The positional overload preserves picker errors, which the options overload treats as cancellation.
+    const file = await File.pickFileAsync(undefined, '*/*');
+    if (Array.isArray(file)) throw new Error('Expected a single picked file');
+    return { name: nativeSheetFileName(file), size: file.size, type: file.type, text: () => file.text(), bytes: () => file.bytes() };
   } catch (error) {
+    // expo-file-system 57.0.7 cancels with PickerCancelledException (Android, ERR_PICKER_CANCELLED) or
+    // FilePickingCancelledException (iOS, ERR_FILE_PICKING_CANCELLED); both codes match below.
     if (typeof error === 'object' && error !== null && 'code' in error && /CANCEL(?:LED|ED)/i.test(String(error.code))) return null;
     throw error;
   }

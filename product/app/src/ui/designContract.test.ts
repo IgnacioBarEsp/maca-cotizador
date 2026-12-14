@@ -245,9 +245,10 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!ramo.includes('<TextAction label="Borrar este ramo" tone="danger"') || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
     violations.push('texto rojo en la ficha');
   }
-  // Ronda 2, alternativa A: Tu cuenta va sobre el crema y su única acción es el contorno de tinta (P3).
+  // Ronda 2, alternativa A: Cuenta va sobre el crema y su única acción es el contorno de tinta (P3). P-21: el título de la
+  // sección es el nombre de la cuenta, o «Sin cuenta».
   const device = read('DeviceScreen.tsx');
-  if (!/<View style=\{styles\.account\}>\s*<Heading>Tu cuenta<\/Heading>/.test(device)) violations.push('cuenta sin tarjeta');
+  if (!/<View style=\{styles\.account\}>\s*\{linked \? \(\s*<>\s*<Heading>/.test(device)) violations.push('cuenta sin tarjeta');
   if (!device.includes(`<Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
     || !/^\s*outline: \{ bg: 'transparent', fg: color\.ink, border: color\.ink \},/m.test(kit)) violations.push('contorno en Tu cuenta');
   // #204: la ficha del insumo y la conversión a pedido confirman con la misma ventana que la ficha del ramo.

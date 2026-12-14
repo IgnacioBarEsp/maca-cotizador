@@ -1,6 +1,6 @@
 // Which account the local data belong to, and what signing in does with them (#262).
 // Kept apart from useSession so the decisions can be tested without React or the phone.
-import { META } from '../../../shared/src/protocol/engine';
+import { META, hiddenKeys } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { recordKey } from '../../../shared/src/protocol/store';
 import type { EntityName, Operation } from '../../../shared/src/protocol/types';
@@ -206,6 +206,16 @@ function mergeRecovered(current: string | null, parked: string): string | null {
   return added.length > 0 ? JSON.stringify([...here, ...added]) : null;
 }
 
+/** The keys of a META.recovered list, or none when it is missing or unreadable. */
+function listedKeys(raw: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(parsed) ? parsed.map((entry: { entity?: unknown; id?: unknown }) => `${String(entry?.entity)}:${String(entry?.id)}`) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** True when every lost record of the copy is back in the list the account screen reads. */
 function recoveredBack(current: string | null, parked: string | null): boolean {
   return parked === null || mergeRecovered(current, parked) === null;
@@ -280,6 +290,8 @@ export interface ParkedWork {
    * another account never sees it, and it comes back when its owner signs in (D-056).
    */
   recovered: string | null;
+  /** The rows of `recovered` she marked «Ya lo capturé» (P-19 B): they stay hidden when she comes back. */
+  recoveredHidden?: string | null;
   summary: UnsentSummary;
 }
 
@@ -322,7 +334,7 @@ async function readAside(store: RecordStore): Promise<Aside> {
     const parsed = JSON.parse((await store.getAside()) ?? '{}') as Partial<Aside>;
     const parked = Array.isArray(parsed.parked)
       ? parsed.parked.filter(isParked).map((entry) => ({
-          ...entry, conflicts: entry.conflicts ?? [], failed: entry.failed ?? [], recovered: entry.recovered ?? null,
+          ...entry, conflicts: entry.conflicts ?? [], failed: entry.failed ?? [], recovered: entry.recovered ?? null, recoveredHidden: entry.recoveredHidden ?? null,
           summary: { ...entry.summary, recovered: entry.summary?.recovered ?? 0 },
         }))
       : [];
@@ -363,12 +375,14 @@ export async function parkUnsent(store: RecordStore, parkedAt: string, { work = 
   const photos = work ? await queuedPhotos(store) : [];
   const lost = await store.getMeta(META.recovered);
   const recovered = recoveredCount(lost) > 0 ? lost : null;
+  const hidden = recovered ? hiddenKeys(await store.getMeta(META.recoveredHidden)) : [];
   if (ops.length === 0 && failed.length === 0 && conflicts.length === 0 && photos.length === 0 && recovered === null) return null;
   const all = [...ops, ...failed.map((entry) => entry.op)];
   const records = await opRecords(store, all);
   return {
     uid, email: await store.getMeta(EMAIL_META), deviceId, deviceCode, folioLocalHigh: await store.getMeta(META.folioLocalHigh), parkedAt,
     ops, failed, records: [...records.values()], conflicts, photos, recovered,
+    recoveredHidden: hidden.length > 0 ? JSON.stringify(hidden) : null,
     summary: summarize(all, records, photos.length, conflicts, recoveredCount(recovered)),
   };
 }
@@ -402,8 +416,14 @@ export async function restoreParked(store: RecordStore, parked: ParkedWork): Pro
   const known = new Set((await store.listConflicts()).map((conflict) => conflict.opId));
   const conflicts = parked.conflicts.filter((conflict) => !known.has(conflict.opId));
   if (conflicts.length > 0) await store.applyPullPage([], {}, conflicts);
-  const recovered = parked.recovered ? mergeRecovered(await store.getMeta(META.recovered), parked.recovered) : null;
+  const current = await store.getMeta(META.recovered);
+  const recovered = parked.recovered ? mergeRecovered(current, parked.recovered) : null;
+  // P-19 B: what she had marked «Ya lo capturé» stays hidden, for the records that are in the list again.
+  const listed = new Set(listedKeys(recovered ?? current));
+  const hidden = [...new Set([...hiddenKeys(await store.getMeta(META.recoveredHidden)), ...hiddenKeys(parked.recoveredHidden ?? null)])]
+    .filter((key) => listed.has(key));
   await store.setMeta({
+    ...(hidden.length > 0 ? { [META.recoveredHidden]: JSON.stringify(hidden) } : {}),
     ...Object.fromEntries(parked.photos.map((photo) => [imageMeta(photo.key), photo.value])),
     ...(parked.photos.length > 0 ? { [IMAGE_QUEUE_META]: JSON.stringify(parked.photos.map((photo) => photo.key)) } : {}),
     ...(parked.folioLocalHigh ? { [META.folioLocalHigh]: parked.folioLocalHigh } : {}),
@@ -446,9 +466,12 @@ export interface SwitchInput {
   restore: boolean;
   /** The device of the account entering (deviceId, deviceCode, uid, epoch, folios, e-mail, installId). */
   deviceMeta: Record<string, string>;
-  credential: string;
+  /** Absent when she signs out (P-21): the phone opens without an account, in its local mode. */
+  credential?: string;
   /** Parked work of the account entering that belongs to a revoked device: it goes when the switch is done (D-054). */
   dropParkedUid?: string;
+  /** She deleted her account (P-21): nothing of hers stays, not what a restore took nor work parked earlier. */
+  forget?: boolean;
 }
 
 export const COPY_FAILED = 'No pude apartar lo que no se envió. No se borró nada: vuelve a intentarlo.';
@@ -478,8 +501,8 @@ export async function switchAccount(store: RecordStore, input: SwitchInput, deps
     id, meta: { ...input.deviceMeta, [SWITCH_DONE_META]: id }, restoreUid: waiting ? waiting.uid : null,
     parkedUid: leaving?.uid ?? null, parkedOpIds: leaving ? opIdsOf(leaving) : [],
     // Kept in place only when they did not go aside: same owner, no known owner, or a copy that could not be made.
-    parkedRecovered, keepRecovered: !parkedRecovered && (!otherOwner || leaving === null),
-    dropUid: input.dropParkedUid ?? null,
+    parkedRecovered, keepRecovered: !input.forget && !parkedRecovered && (!otherOwner || leaving === null),
+    dropUid: input.dropParkedUid ?? (input.forget ? owner : null),
   };
   await writeAside(store, { parked, switching: mark });
   await finishSwitch(store, deps, input.credential);

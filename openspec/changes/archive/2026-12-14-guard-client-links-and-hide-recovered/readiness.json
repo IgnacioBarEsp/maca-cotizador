@@ -1,0 +1,273 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 288,
+  "change": "guard-client-links-and-hide-recovered",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/tasks.md · openspec:validate en modo estricto con el change abierto, en la nube el 13 de diciembre de 2026.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/proposal.md · Propuesta, TLDR, línea base, diseño con la revisión adversarial, tareas, deltas de product-foundation y product-quoting, readiness, revisión de la residencia y P-19 B en la galería.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/TLDR.md · Enlaces relativos de TLDR y galería a P-19 y al change.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md · README → E-075 → P-19 y el change; 11-galeria.md → P-19 → change.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/tasks.md · PASS y SKIP separados; Edge, lector de pantalla y crítica externa quedan en SKIP con su razón. Solo datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/tasks.md · Barrido del diff contra main por firmas de credenciales y claves privadas: sin coincidencias; solo datos ficticios de prueba.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/proposal.md · El diff no cambia package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/server/test/sync-perdidas.test.ts · bad_fields:clientId:borrada en el alta, en el cambio de clienta y en la venta en tienda; un cambio que conserva la clienta se acepta. PROTOCOL_VERSION no cambia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/sync-perdidas.test.ts · Borrar una clienta nombrada por un registro, una operación pendiente, una venta en tienda o un cambio rechazado se niega; mutación: sin la revisión de rechazados la prueba falla.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/design.md · Una app anterior ignora recoveredHidden y muestra lo oculto; ParkedWork sin recoveredHidden se lee como null (accountLink.ts).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "product/server/test/budget.test.ts · Presupuesto de consultas de D1 con la lectura nueva: «cotización: enviar» 9.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/design.md · Sin migración: META.recoveredHidden es una llave nueva de meta; su ausencia se lee como lista vacía.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/design.md · Sin migración. Volver atrás: la app anterior muestra otra vez lo oculto (nada se pierde) y el Worker anterior vuelve a aceptar la cotización de una clienta borrada, como antes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/app/src/sync/sync-perdidas.test.ts · Ocultar no cambia META.recovered; lo oculto vuelve tras otra restauración (shared) y tras cambiar de cuenta (accountLink.test.ts).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-client-links-and-hide-recovered/design.md · Ocultar, borrar y volver a mostrar van por engine.withRecoveredList, la cola de sync; la restauración limpia las marcas en la misma escritura que la lista.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "product/app/src/sync/sync-perdidas.test.ts · recoveredSection con hide y hidden, singular y plural, todo oculto, volver a mostrar y DeviceScreen con la cuenta del toque.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "test-account-switch.mjs en Edge (Orquestador, PC, 13 de diciembre, 49f0e3c4): 37 de 37 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos P-19 B de Antigravity (AG-288); capturas fuera del repo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "test-account-switch.mjs en Edge (Orquestador, PC, 13 de diciembre, 49f0e3c4): 37 de 37 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos P-19 B de Antigravity (AG-288); capturas fuera del repo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "test-account-switch.mjs en Edge (Orquestador, PC, 13 de diciembre, 49f0e3c4): 37 de 37 a 360 × 800 y 320 × 640, texto al 100 y al 200 %; pasos P-19 B de Antigravity (AG-288); capturas fuera del repo.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-client-links-and-hide-recovered/proposal.md",
+      "justification": "#262 (cerrado): m5 es su punto 5 y uno de sus criterios. Orquestador decide si se reabre o se abre otro (tarea 4.1).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-client-links-and-hide-recovered/proposal.md",
+      "justification": "Motor compartido, validador del Worker, lista de lo perdido en Tu cuenta y su aviso; sin dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-075-client-links-hide-recovered-p19.md",
+      "justification": "Propuesta, diseño, tareas y P-19 revisados en la nube al abrir el change.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "P-19 B por delegación; sin decisión D-NNN nueva: ninguna regla de producto cambia.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-client-links-and-hide-recovered/design.md",
+      "justification": "Motivo nuevo bad_fields:clientId:borrada dentro de bad_fields; PROTOCOL_VERSION no cambia.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-075-client-links-hide-recovered-p19.md",
+      "justification": "Worker en workerd local con Vitest; el de QA se publica al fusionar.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-client-links-and-hide-recovered/design.md",
+      "justification": "Volver atrás no pierde datos (design.md, Risks).",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-client-links-and-hide-recovered/design.md",
+      "justification": "Encargo de Orquestador con «lo más seguro para los datos»; Ignacio delegó las decisiones de producto el 11 de diciembre.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/shared/test/sync-perdidas.test.ts",
+      "justification": "Una restauración simulada (epoch_changed) vuelve a mostrar lo que pierde otra vez y conserva las dos copias.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-client-links-and-hide-recovered/design.md",
+      "justification": "Lo oculto se aparta con su cuenta (D-056) y personalTraces quita la marca con su registro; sin datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/sync/sync-perdidas.test.ts",
+      "justification": "Sección con todo oculto, sin ocultos, fila sin leer la cuenta sin acción y rechazo del Worker con su aviso.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Edge recorre por roles y nombres accesibles; el nombre accesible del botón no lleva el word joiner. TalkBack y el S21 quedan en SKIP, sin medir, en #254.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Capturas de Edge contra P-19 B de la galería: «Ya lo capturé» primero, «Borrar …» en rojo, foco de vuelta y «Volver a mostrarlos».",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-075-client-links-hide-recovered-p19.md",
+      "justification": "PC (13 de diciembre): revisión Sonnet de código y diseño, 2 Major arreglados por Codex (CX-288F); re-revisión Sonnet de 49f0e3c4: 0 Blocker y 0 Major. Límites conocidos: rechazo «en_uso» con aviso genérico (la app ya lo impide en local); lo anulado también bloquea el borrado, como en retention.ts.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits. Sin migración: la app anterior muestra otra vez lo oculto y el Worker anterior vuelve a aceptar la cotización de una clienta borrada.",
+    "status": "verified",
+    "evidence": "openspec/changes/guard-client-links-and-hide-recovered/design.md",
+    "justification": "Sin esquema ni datos nuevos que deshacer; recoveredHidden es una llave de meta que la app anterior ignora."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/guard-client-links-and-hide-recovered/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

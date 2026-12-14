@@ -159,7 +159,7 @@ export function DeliveryScreen({ api, onDone, onOpenOrders }: { api: SessionApi;
         <BowRule />
         {api.message !== '' && open === null && <Notice tone="error">{api.message}</Notice>}
         {doneLine(null)}
-        {!editable && <Notice>Entra con tu cuenta en «Tu cuenta y este teléfono» para cambiar los días y horas de envío.</Notice>}
+        {!editable && <Notice>Entra con tu cuenta en «Cuenta» para cambiar los días y horas de envío.</Notice>}
         {loose.map(({ question, index }) => <QuestionLine key={index} question={question} index={index} busy={writes.busy} onAnswer={answer} />)}
 
         <Heading>La semana</Heading>

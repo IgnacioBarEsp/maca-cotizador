@@ -1,4 +1,4 @@
-// Edge walkthrough of «Tu cuenta y este teléfono» for #262 (E-064, E-070): «Se perdió al restaurar tu cuenta» with its
+// Edge walkthrough of «Cuenta» for #262 (E-064, E-070): «Se perdió al restaurar tu cuenta» with its
 // «Deshacer», the decision when another account signs in (P-13 C), reached by typing the e-mail and password as in the
 // app, what is left of it after leaving the screen, and the work kept aside, with and without its e-mail, at 360 × 800 and at 320 and 360 with every
 // text at 200 %. Fictitious data only (D-031). Written in the cloud, where there is no browser: run it
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { scaleEveryText, setTextSize } from './large-text.mjs';
+import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -17,7 +17,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const captureDir = process.env.MACA_ACCOUNT_SWITCH_CAPTURE_DIR;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 
-test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (suite) => {
+test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-cambio-cuenta-'));
   let server;
   let browser;
@@ -27,7 +27,7 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
     if (captureDir) await mkdir(captureDir, { recursive: true });
     const url = 'http://127.0.0.1:' + server.address().port;
 
-    for (const [width, height, percent] of [[360, 800, 100], [320, 640, 200], [360, 800, 200]]) {
+    for (const [width, height, percent] of [[360, 800, 100], [320, 640, 100], [360, 800, 200], [320, 640, 200]]) {
       const size = `${width} × ${height}, texto al ${percent} %`;
       const errors = [];
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
@@ -48,8 +48,8 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await page.goto(url + '/' + query);
         await setTextSize(page, percent);
         await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-        await button(/^Tu cuenta y este teléfono/).click();
-        await text('Tu cuenta y este teléfono').waitFor();
+        await button(/^Cuenta/).click();
+        await text('Cuenta').waitFor();
       };
       const fits = async (name) => {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: desborde`);
@@ -75,8 +75,8 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
       };
       const reopen = async () => {
         await button('Regresar a Ajustes').click();
-        await button(/^Tu cuenta y este teléfono/).click();
-        await text('Tu cuenta y este teléfono').waitFor();
+        await button(/^Cuenta/).click();
+        await text('Cuenta').waitFor();
       };
       const noDecision = async (name) => {
         assert.equal(await page.getByText('Esta cuenta es otra', { exact: false }).filter({ visible: true }).count(), 0, `${name}: sin decisión ni su aviso`);
@@ -94,13 +94,65 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await fits('se perdió al restaurar');
         await shot('recuperado');
         await button('Borrar pedido D1-0007').first().click();
-        await text('Pedido D1-0007 se borra al salir de aquí.').waitFor();
+        await text(/^Pedido D1-\u2060?0007 se borra al salir de aquí\.$/).waitFor(); // #288: word joiner invisible tras el guion
         assert.deepEqual((await state()).recovered, ['Pedido D1-0007', 'Pago de $350.00'], 'nada se escribe con la pantalla abierta');
         await button(/^Deshacer/).first().click();
         await text('Pedido D1-0007').waitFor();
         await button('Borrar pedido D1-0007').first().click();
         await button('Regresar a Ajustes').click();
         await page.waitForFunction(() => globalThis.accountFixture().recovered.length === 1);
+      });
+
+      await step('P-19 B: «Ya lo capturé» oculta con «Deshacer» y «Volver a mostrarlos»', async () => {
+        const broken = [];
+        const checkAndShot = async (stage) => {
+          await fits(stage);
+          for (const word of await brokenWords(page)) broken.push(`${stage}: ${word}`);
+          await shot(stage);
+        };
+        await account('?recuperado');
+        await text('Se perdió al restaurar tu cuenta').waitFor();
+        await text('Pedido D1-0007').waitFor();
+        await text('Pago de $350.00').waitFor();
+        const hideOrder = button(/^Ya lo capturé/).first();
+        const eraseOrder = button('Borrar pedido D1-0007').first();
+        assert.ok((await hideOrder.boundingBox()).y < (await eraseOrder.boundingBox()).y, '«Ya lo capturé» va antes que «Borrar …»');
+        await checkAndShot('p19b-lista');
+
+        await hideOrder.click();
+        assert.equal(await page.getByText('Pedido D1-0007', { exact: true }).filter({ visible: true }).count(), 0, 'la fila se va');
+        await text('Pedido D1-0007 se quita de la lista al salir de aquí; su copia sigue en este teléfono.').waitFor();
+        const undo = button(/^Deshacer/).first();
+        await undo.waitFor();
+        assert.deepEqual((await state()).recovered, ['Pedido D1-0007', 'Pago de $350.00'], 'no se oculta antes de salir');
+        await checkAndShot('p19b-deshacer');
+
+        await undo.click();
+        await text('Pedido D1-0007').waitFor();
+        assert.match(await focusedLabel(), /^Ya lo capturé/, 'tras «Deshacer» el foco vuelve a «Ya lo capturé»');
+
+        // Hide the first row again, commit on leaving «Tu cuenta», then hide the remaining row to test «Volver a mostrarlos».
+        await button(/^Ya lo capturé/).first().click();
+        await reopen();
+        await text('Marcaste 1 registro como ya capturado; su copia sigue guardada en este teléfono.').waitFor();
+        await button('Volver a mostrarlo').waitFor();
+        assert.deepEqual((await state()).recovered, ['Pago de $350.00']);
+        await checkAndShot('p19b-uno-oculto');
+
+        await button(/^Ya lo capturé/).first().click();
+        await reopen();
+        await text('Tu cuenta volvió a una copia anterior. Ya capturaste lo que quedó en este teléfono.').waitFor();
+        const showAgain = button('Volver a mostrarlos');
+        await showAgain.waitFor();
+        assert.deepEqual((await state()).recovered, []);
+        await checkAndShot('p19b-ocultos');
+
+        await showAgain.click();
+        await text('Pedido D1-0007').waitFor();
+        await text('Pago de $350.00').waitFor();
+        assert.deepEqual((await state()).recovered, ['Pedido D1-0007', 'Pago de $350.00']);
+        await checkAndShot('p19b-mostrados');
+        assert.deepEqual(broken, [], 'palabras partidas en P-19 B');
       });
 
       await step('P-13 C: la decisión pliega el formulario, lleva el foco y «Volver» pide la contraseña', async () => {
