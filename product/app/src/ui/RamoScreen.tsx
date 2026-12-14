@@ -26,6 +26,12 @@ import { rememberImage, useImageSource } from './useImage';
 const MAX_ALTERNATIVES = 10;
 const MAX_SIZES = 10;
 const VISIBLE_LINES_COLLAPSED = 3;
+// «Agregar otro tamaño» (P-33, #351): the usual names with a starting multiplier, editable after.
+const SIZE_PRESETS = [
+  { label: 'Chico', multiplier: '0.75' },
+  { label: 'Mediano', multiplier: '1.25' },
+  { label: 'Grande', multiplier: '1.5' },
+] as const;
 
 interface LineDraft {
   key: string;
@@ -206,7 +212,8 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const [pendingPhoto, setPendingPhoto] = useState<{ key: string; image: StoredImage; uri: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [more, setMore] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [sizeChoices, setSizeChoices] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   const writing = useRef(false);
@@ -315,9 +322,10 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
       focus('back');
       return;
     }
-    if (confirmDelete) {
+    if (confirmDelete || menuOpen) {
       setConfirmDelete(false);
-      focus('delete');
+      setMenuOpen(false);
+      focus('menu');
       return;
     }
     // The name field of a new bouquet stays in view while it is empty, so closing it would change nothing visible:
@@ -500,7 +508,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     if (dirty) {
       setActiveState((current) => !current);
       setConfirmDelete(false);
-      focus('delete');
+      focus('menu');
       return;
     }
     writing.current = true;
@@ -519,14 +527,62 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const linePanelKey = typeof panel === 'object' && panel?.kind === 'line' ? panel.key : null;
   const visibleLines = longRecipe && !showAllLines ? lines.slice(0, VISIBLE_LINES_COLLAPSED) : lines;
   const canQuoteClean = Boolean(liveModel?.active && !dirty);
-  // «Cotizar este ramo ›» lives beside the name and price; with changes it saves first. A bouquet that is not offered
-  // has nothing to quote, and its sheet says so where «Ofrecer» lives.
-  const quoteLabel = canQuoteClean ? 'Cotizar este ramo' : 'Guardar y cotizar';
+  // P-33 (#351): «Cotizar a partir de este ramo» is the outline at the foot; with changes it saves first. A bouquet that
+  // is not offered has nothing to quote, and the line under its price says so.
   const showQuote = canQuoteClean || (active && dirty);
+  const usedSizeLabels = new Set(sizes.map((size) => size.label.trim().toLowerCase()));
+  const addSize = (label: string, multiplier: string) => {
+    const newId = `v${draftKey()}`;
+    setSizes((current) => [...current, { id: newId, label, multiplier }]);
+    setSizeChoices(false);
+    focus(label === '' ? `sizeName:${newId}` : `sizeMult:${newId}`);
+  };
+  const footer = dirty ? (
+    <View style={styles.footer}>
+      {active ? (
+        <>
+          <TextAction label={saving ? 'Guardando…' : 'Guardar ramo'} disabled={saving || pickingPhoto} onPress={() => void save()} />
+          <Button variant="outline" compact label="Guardar y cotizar" accessibilityLabel="Guardar y cotizar a partir de este ramo"
+            disabled={saving || pickingPhoto} onPress={() => void save('quote')} style={styles.footerQuote} />
+        </>
+      ) : (
+        <Button variant="quiet" label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving || pickingPhoto} />
+      )}
+    </View>
+  ) : showQuote ? (
+    <View style={styles.footerWide}>
+      <Button variant="outline" label="Cotizar a partir de este ramo" disabled={saving || pickingPhoto} onPress={startQuote} />
+    </View>
+  ) : undefined;
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={goBack} controlRef={control('back')} />
+      <BackBar label="Catálogo" onPress={goBack} controlRef={control('back')} right={model ? (
+        <Tap ref={control('menu')} instant disabled={saving} accessibilityLabel="Ofrecer o borrar el ramo" expanded={menuOpen || confirmDelete}
+          onPress={() => { setConfirmDelete(false); setMenuOpen(true); }} style={styles.menuTap}>
+          <Icon name="menu" size={22} />
+        </Tap>
+      ) : undefined} />
+      {model && (
+        <ConfirmWindow open={menuOpen} anchor={() => controls.get('menu') as View | undefined} label="Ofrecer o borrar el ramo" disabled={saving}
+          raised={<View style={styles.menuTap}><Icon name="menu" size={22} /></View>}
+          choices={[
+            { label: active ? 'Dejar de ofrecerlo en Cotizar' : 'Ofrecerlo otra vez en Cotizar', onPress: () => void toggleOffer() },
+            // The ⋮ takes the focus back first, so the delete window grows from it and returns the focus to it (#201).
+            { label: 'Borrar ramo', danger: true, onPress: () => requestAnimationFrame(() => setConfirmDelete(true)) },
+          ]}
+          onClose={() => { setMenuOpen(false); focus('menu'); }} />
+      )}
+      {model && (
+        <ConfirmWindow open={confirmDelete} anchor={() => controls.get('menu') as View | undefined}
+          label={`¿Borrar «${model.name}»?`} disabled={saving}
+          raised={<View style={styles.menuTap}><Icon name="menu" size={22} /></View>}
+          choices={[
+            { label: `Sí, borrar «${model.name}»`, danger: true, onPress: () => void remove() },
+            { label: active ? 'Dejar de ofrecerlo' : 'Ofrecerlo otra vez', onPress: () => void toggleOffer() },
+          ]}
+          onClose={() => { setConfirmDelete(false); focus('menu'); }} />
+      )}
       <ConfirmWindow open={leaving} anchor={() => controls.get('back') as View | undefined} label="¿Salir sin guardar los cambios?"
         raised={<View style={kit.backTap}><Icon name="back" size={22} /><Text style={type.strong}>Catálogo</Text></View>}
         choices={[
@@ -543,9 +599,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         onClose={() => { setLeaving(false); focus('back'); }} />
       <Screen
         contentStyle={styles.content}
-        footer={dirty ? <View style={styles.footer}>
-          <Button variant="quiet" label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving || pickingPhoto} />
-        </View> : undefined}
+        footer={footer}
       >
         <View style={styles.gapXs}>
           <PhotoPicker
@@ -609,23 +663,17 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
               </Tap>
             )}
           </View>
-          <Text
-            accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
-            maxFontSizeMultiplier={TITLE_MAX_SCALE}
-            style={styles.titlePrice}
-          >
-            {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
-          </Text>
-          {showQuote && (
-            <View style={styles.quoteRow}>
-              <Tap instant disabled={saving || pickingPhoto} accessibilityLabel={canQuoteClean ? 'Cotizar este ramo' : 'Guardar y cotizar este ramo'}
-                onPress={() => (canQuoteClean ? startQuote() : void save('quote'))} style={styles.quoteTap}>
-                <Text style={styles.quoteText}>{quoteLabel}</Text>
-                <Icon name="chevron" size={16} tint={color.blue} />
-              </Tap>
-              {basePreview?.ok && <Text style={styles.cost}>{`te cuesta ${formatMoney(basePreview.totals.costCents)}`}</Text>}
-            </View>
-          )}
+          <View style={styles.priceRow}>
+            <Text
+              accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
+              maxFontSizeMultiplier={TITLE_MAX_SCALE}
+              style={styles.titlePrice}
+            >
+              {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
+            </Text>
+            {basePreview?.ok && <Text style={styles.cost}>{`te cuesta ${formatMoney(basePreview.totals.costCents)}`}</Text>}
+          </View>
+          {model && !active && <Text style={type.small}>No aparece en Cotizar. Lo ofreces otra vez desde ⋮.</Text>}
         </View>
 
         {model !== null && !liveModel && (
@@ -770,8 +818,11 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
               </View>
             </Tap>
           )}
+        </View>
+
+        <View style={styles.addBlock}>
           {panel === 'add' ? (
-            <View style={[styles.linePanel, lines.length > 0 && kit.recipeLineBorder]}>
+            <View style={styles.linePanel}>
               <MaterialSearchInline
                 materials={materials}
                 emptyText={materials.length === 0 ? 'Primero agrega flores e insumos en tu catálogo.' : 'No encontré esa flor o insumo.'}
@@ -799,7 +850,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
             <View style={styles.sizeRow}>
               <View style={styles.sizeLeft}>
                 <Text style={styles.sizeLabel}>Normal</Text>
-                <Text style={type.small}>base</Text>
+                <Text style={type.small}>la receta</Text>
               </View>
               <Text style={styles.sizePrice}>{basePriceCents !== null ? formatMoney(basePriceCents) : '—'}</Text>
             </View>
@@ -855,74 +906,43 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
               </View>
             );
           })}
-          {sizes.length < MAX_SIZES && (
-            <RecipeAddRow inline controlRef={control('addSize')} label="Agregar tamaño" disabled={saving}
-              onPress={() => {
-                const newId = `v${draftKey()}`;
-                setSizes((current) => [...current, { id: newId, label: '', multiplier: '1.5' }]);
-                focus(`sizeName:${newId}`);
-              }} />
-          )}
+          {sizes.length < MAX_SIZES && (sizeChoices ? (
+            <View accessibilityRole="radiogroup" accessibilityLabel="Otro tamaño" style={styles.sizeChoices}>
+              {SIZE_PRESETS.filter((preset) => !usedSizeLabels.has(preset.label.toLowerCase())).map((preset) => (
+                <Tap key={preset.label} instant disabled={saving} accessibilityLabel={`${preset.label}, por ${preset.multiplier}`}
+                  onPress={() => addSize(preset.label, preset.multiplier)} style={styles.sizeChoice}>
+                  <Text style={styles.actionText}>{preset.label}</Text>
+                  <Text style={type.small}>{`×${preset.multiplier}`}</Text>
+                </Tap>
+              ))}
+              <Tap instant disabled={saving} accessibilityLabel="Otro nombre" onPress={() => addSize('', '1.5')} style={styles.sizeChoice}>
+                <Text style={styles.actionText}>Otro</Text>
+                <Text style={type.small}>tú lo nombras</Text>
+              </Tap>
+            </View>
+          ) : (
+            <RecipeAddRow inline controlRef={control('addSize')} label="Agregar otro tamaño" disabled={saving}
+              onPress={() => setSizeChoices(true)} />
+          ))}
         </View>
 
         {problem !== '' && <Notice tone="error">{problem}</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
 
-        <Tap ref={control('more')} wide instant expanded={more}
-          onPress={() => setMore((open) => {
-            if (open) setConfirmDelete(false);
-            return !open;
-          })}
-          style={[styles.more, kit.recipeLineBorder]}>
-          <Text style={styles.actionText}>{more ? 'Ocultar opciones' : 'Otras opciones'}</Text>
-          <View style={{ transform: [{ rotate: more ? '-90deg' : '90deg' }] }}>
-            <Icon name="chevron" size={16} tint={color.muted} />
-          </View>
-        </Tap>
-        {more && (
-          <View style={styles.morePanel}>
-            {basePreview?.ok && (
-              <View style={styles.gapXs}>
-                <Text style={type.small}>Te cuesta {formatMoney(basePreview.totals.costCents)}</Text>
-                {basePreview.totals.references.map((reference) => {
-                  const factor = factors.find((entry) => entry.id === reference.factorId);
-                  return (
-                    <Text key={reference.factorId} style={type.small}>
-                      {factor ? referenceName(factor) : reference.label}: {formatMoney(reference.priceCents)}
-                    </Text>
-                  );
-                })}
-              </View>
-            )}
-            <TextInput
-              accessibilityLabel="Descripción para la cotización"
-              value={description}
-              editable={!saving}
-              multiline
-              onChangeText={setDescription}
-              placeholder="Descripción para la cotización (opcional)"
-              placeholderTextColor={color.muted}
-              style={[styles.inlineNote, styles.multilineNote]}
-            />
-            {model && <Toggle label="Se ofrece al cotizar" value={active} disabled={saving} onChange={setActiveState} />}
-            {model && (
-              <View style={[styles.deleteRow, kit.recipeLineBorder]}>
-                <TextAction label="Borrar este ramo" tone="danger" disabled={saving} controlRef={control('delete')}
-                  onPress={() => setConfirmDelete(true)} />
-              </View>
-            )}
-            {model && (
-              <ConfirmWindow open={confirmDelete} anchor={() => controls.get('delete') as View | undefined} side="above"
-                label={`¿Borrar «${model.name}»?`} disabled={saving}
-                raised={<View style={kit.textAction}><Text style={[kit.textActionText, kit.textActionDanger]}>Borrar este ramo</Text></View>}
-                choices={[
-                  { label: `Sí, borrar «${model.name}»`, danger: true, onPress: () => void remove() },
-                  { label: active ? 'Dejar de ofrecerlo' : 'Ofrecerlo otra vez', onPress: () => void toggleOffer() },
-                ]}
-                onClose={() => { setConfirmDelete(false); focus('delete'); }} />
-            )}
-          </View>
-        )}
+        <View style={styles.gapXs}>
+          <Text nativeID="ramo-desc-label" style={type.small}>Descripción que lee la clienta en la cotización</Text>
+          <TextInput
+            accessibilityLabel="Descripción que lee la clienta en la cotización"
+            aria-labelledby="ramo-desc-label"
+            value={description}
+            editable={!saving}
+            multiline
+            onChangeText={setDescription}
+            placeholder="Ej.: 12 rosas rojas con eucalipto en papel kraft"
+            placeholderTextColor={color.muted}
+            style={[styles.inlineNote, styles.multilineNote]}
+          />
+        </View>
       </Screen>
     </View>
   );
@@ -933,7 +953,6 @@ const styles = StyleSheet.create({
   content: { gap: space.md },
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
-  deleteRow: { paddingTop: space.xs, alignItems: 'flex-start' },
   titleRow: { gap: space.xs },
   nameColumn: { minWidth: 0 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
@@ -941,9 +960,11 @@ const styles = StyleSheet.create({
   nameText: { ...displayTitle },
   nameInput: { ...displayTitle, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
   titlePrice: { ...displayTitle, fontVariant: ['tabular-nums'] },
-  quoteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
-  quoteTap: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  quoteText: { fontFamily: fontAssets.sansSemibold, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.blue },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md },
+  menuTap: { minHeight: TARGET, minWidth: TARGET, alignItems: 'center', justifyContent: 'center' },
+  addBlock: { marginTop: space.sm },
+  sizeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, paddingVertical: space.xs },
+  sizeChoice: { minHeight: TARGET, minWidth: 72, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
   cost: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
   recipe: { borderTopWidth: 1, borderColor: color.line },
   linePanel: { paddingVertical: space.sm, gap: space.sm },
@@ -967,6 +988,7 @@ const styles = StyleSheet.create({
   sizePrice: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   removeSizeTap: { minHeight: TARGET, minWidth: TARGET, alignItems: 'center', justifyContent: 'center' },
   removeSizeText: { ...type.small, color: color.danger },
-  morePanel: { gap: space.md, paddingBottom: space.md },
-  footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  footerQuote: { flexGrow: 1 },
+  footerWide: { paddingHorizontal: space.xl, paddingVertical: space.sm, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });
