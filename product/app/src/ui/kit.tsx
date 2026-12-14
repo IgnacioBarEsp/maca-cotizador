@@ -19,7 +19,8 @@ import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { fieldLineLook } from './fieldLine';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
-export { SIDE_NAV_FROM, sideNavWidth } from './wide';
+export { SIDE_NAV_FROM, sideNavWidth, wideColumn } from './wide';
+import { RAIL_GUTTER } from './wide';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
@@ -851,6 +852,7 @@ type PhotoAnchor = { x: number; y: number; width: number; height: number; measur
 const PHOTO_MEASURE_WAIT = 300;
 
 const PHOTO_MENU_WIDTH = 264;
+const CONFIRM_WIDTH = 360;
 const PHOTO_MENU_GAP = 6;
 const photoMenuEasing = Easing.bezier(...motion.pressCurve);
 
@@ -1064,11 +1066,14 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
   const anchorOf = useRef(anchor);
   anchorOf.current = anchor;
   const [place, setPlace] = useState<PhotoAnchor | null>(null);
+  // #381: the real height once the window lays out; until then it is estimated from the text scale.
+  const [laidOut, setLaidOut] = useState<number | null>(null);
   const grow = useSharedValue(0);
 
   useEffect(() => {
     if (!open) {
       setPlace(null);
+      setLaidOut(null);
       grow.value = 0;
       return;
     }
@@ -1104,15 +1109,19 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
     ? { opacity: grow.value }
     : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
 
-  const width = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
+  // P-42 ronda 2 (Gemini M4): on a phone the window spans the screen less the 20 px margins, symmetric, so long
+  // answers wrap less; on a wide screen it keeps the width of a phone window.
+  const width = Math.min(CONFIRM_WIDTH, screen.width - 2 * space.xl);
   // Large text makes each answer taller; the window is placed with that height so it does not cover its control.
   const scale = Math.max(1, textScale);
   // P-40: a note adds its lines (about 8 px a letter at 15 px) so the window still fits on its side.
   const noteHeight = note === undefined ? 0
     : Math.ceil((note.length * 8 * scale) / (width - 2 * space.lg)) * type.body.lineHeight * scale + space.sm + space.xs;
-  // #381: the window is never taller than the screen; what does not fit scrolls inside it, so no answer is cut.
+  // #381: the window is never taller than the screen (`maxHeight`); what does not fit scrolls inside it, so no answer
+  // is cut. It is placed with its real height once it lays out, because the estimate can fall short at 200 %.
+  // [Local] regla 10: when it fits on neither side it may cover its control, so no answer is cut (P-42).
   const room = screen.height - 2 * space.lg;
-  const height = Math.min(room, choices.length * TARGET * scale + 2 * space.xs + noteHeight);
+  const height = laidOut ?? choices.length * TARGET * scale + 2 * space.xs + noteHeight;
   let at: ViewStyle | null = null;
   if (place !== null) {
     const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
@@ -1147,6 +1156,10 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
               {raised}
             </View>}
             <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label={label}
+              onLayout={(event) => {
+                const next = event.nativeEvent.layout.height;
+                setLaidOut((last) => (last !== null && Math.abs(last - next) < 1 ? last : next));
+              }}
               style={[styles.photoMenu, { width }, at, windowStyle]}>
               <ScrollView bounces={false} style={{ maxHeight: room - 2 * space.xs }}>
                 <View ref={box} tabIndex={-1}>
@@ -1187,11 +1200,14 @@ export function BottomNav<T extends string>({ items, active, onChange }: { items
 /** P-42 (#348): from 1024 px the tabs become a rail in the left margin of the 720 px column; the phone keeps its bar. */
 export function SideNav<T extends string>({ items, active, onChange, width }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void; width: number }) {
   return (
-    <View style={[styles.sideNav, { width }]} accessibilityRole="tablist" aria-orientation="vertical">
+    // On the web, public/index.html draws an ink focus ring on each tab of the rail (`data-maca-rail`).
+    <View style={[styles.sideNav, { width }]} accessibilityRole="tablist" aria-orientation="vertical"
+      {...(Platform.OS === 'web' ? { dataSet: { macaRail: 'true' } } : {})}>
       {items.map((item) => {
         const selected = item.id === active;
         return (
-          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={({ pressed }) => [styles.sideNavItem, pressed && styles.pressedInstant]} {...immediatePress}>
+          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)}
+            style={(state) => [styles.sideNavItem, selected && styles.sideNavItemOn, !selected && (state as { hovered?: boolean }).hovered && styles.sideNavItemHover, state.pressed && styles.pressedInstant]} {...immediatePress}>
             <View style={[styles.sideNavMark, selected && styles.navMarkOn]} />
             <Icon name={item.icon} size={22} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
             <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} numberOfLines={1} style={[styles.sideNavText, selected && styles.navTextOn]}>{item.label}</Text>
@@ -1390,9 +1406,13 @@ export const styles = StyleSheet.create({
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
   navMarkOn: { backgroundColor: color.ink },
   // P-42: the rail lives in the margin to the left of the column, on the cream, without a box (rule 2).
-  sideNav: { position: 'absolute', top: 0, bottom: 0, right: '100%', paddingTop: space.xxl, paddingRight: space.md, gap: space.xs },
-  sideNavItem: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingRight: space.sm },
-  sideNavMark: { width: 3, height: 24, borderRadius: 3, backgroundColor: 'transparent' },
+  // Ronda 2 (Gemini M1): the first tab lines up with the title (content padding 20, title line 33, tab 48).
+  sideNav: { position: 'absolute', top: 0, bottom: 0, right: '100%', paddingTop: space.md, paddingRight: RAIL_GUTTER, gap: space.xs },
+  // Gemini M2 and M3: the whole row is the target; hover and the chosen tab wash it in ink. [Local] regla 2 (P-42).
+  sideNavItem: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, borderRadius: radius.sm + 2 },
+  sideNavItemHover: { backgroundColor: 'rgba(46, 74, 99, 0.04)' },
+  sideNavItemOn: { backgroundColor: 'rgba(46, 74, 99, 0.07)' },
+  sideNavMark: { position: 'absolute', left: 0, width: 3, height: 24, borderRadius: 3, backgroundColor: 'transparent' },
   sideNavText: { fontFamily: fontAssets.sansSemibold, fontSize: cappedSize(15, ONE_LINE_MAX_SCALE), color: color.muted, flexShrink: 1 },
   navText: { fontFamily: fontAssets.sansSemibold, fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), color: color.muted },
   navTextOn: { color: color.ink },

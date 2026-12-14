@@ -56,25 +56,42 @@ test('P-42: pestañas en riel a lo ancho, barra abajo en el teléfono', { timeou
     return { left: box.left, width: box.width };
   });
 
-  for (const width of [1024, 1280, 1440]) {
-    await t.test(`${width} px: riel a la izquierda de la columna de 720 px`, async () => {
+  for (const width of [1024, 1100, 1280, 1440]) {
+    await t.test(`${width} px: riel de 168 px a la izquierda de la columna de 720 px, sin tocarla`, async () => {
       const { page, errors, context } = await open(width);
       const boxes = await tabs(page);
       assert.equal(boxes.length, 5);
       const { left, width: columnWidth } = await column(page);
       assert.equal(Math.round(columnWidth), 720, 'la columna sigue en 720 px');
-      assert.ok(Math.abs(left - (width - 720) / 2) <= 1, 'la columna sigue centrada');
+      // Ronda 2 (Gemini, Blocker): three tracks; 208 px on the left at least, centered from 1160 px.
+      assert.ok(Math.abs(left - Math.max(208, (width - 720) / 2)) <= 1, `la columna empieza en su pista (${left})`);
+      assert.ok(width - left - 720 >= 24, 'queda pista a la derecha');
       for (const box of boxes) {
-        assert.ok(box.x >= 0 && box.x + box.width <= left + 1, 'cada pestaña vive en el margen, fuera de la columna');
+        assert.ok(box.x >= 16 && box.x + box.width <= left - 24 + 1, `cada pestaña deja 16 px afuera y 24 px de calle (${box.x}–${box.x + box.width})`);
+        assert.ok(Math.abs(box.width - 168) <= 1, 'riel de 168 px, la fila entera se toca');
         assert.ok(box.height >= 48, 'objetivo táctil de 48');
       }
       for (let index = 1; index < boxes.length; index += 1) assert.ok(boxes[index].y > boxes[index - 1].y, 'una pestaña bajo la otra');
       await page.getByRole('tab', { name: 'Pedidos' }).filter({ visible: true }).click();
       assert.equal(await page.getByRole('tab', { name: 'Pedidos' }).filter({ visible: true }).getAttribute('aria-selected'), 'true');
-      if (width === 1280) {
-        await capture(page, 'p42-real-pedidos-1280');
+      // The keyboard reaches the rail and each tab shows an ink focus ring.
+      let ring = null;
+      // The rail comes first in the DOM, so the first Tab presses reach it before the screen (Gemini, Question).
+      for (let step = 0; step < 3 && !ring; step += 1) {
+        await page.keyboard.press('Tab');
+        ring = await page.evaluate(() => {
+          const active = document.activeElement;
+          if (!active?.closest('[data-maca-rail]') || active.getAttribute('role') !== 'tab') return null;
+          const style = getComputedStyle(active);
+          return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor };
+        });
+      }
+      assert.deepEqual(ring, { style: 'solid', width: '2px', color: 'rgb(46, 74, 99)' }, 'anillo de foco de tinta en el riel');
+      if (width === 1280 || width === 1024) {
+        await page.locator('body').click({ position: { x: width - 5, y: 790 } });
+        await capture(page, `p42-real-pedidos-${width}`);
         await page.getByRole('tab', { name: 'Cotizar' }).filter({ visible: true }).click();
-        await capture(page, 'p42-real-cotizar-1280');
+        await capture(page, `p42-real-cotizar-${width}`);
       }
       assert.deepEqual(errors, []);
       await context.close();

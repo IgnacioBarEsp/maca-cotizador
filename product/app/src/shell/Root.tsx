@@ -19,7 +19,7 @@ import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { isPendingQuote } from '../quote/history';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
-import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, SideNav, sideNavWidth, Title, type NavItem } from '../ui/kit';
+import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, SideNav, sideNavWidth, Title, wideColumn, type NavItem } from '../ui/kit';
 import { failedGroups } from '../ui/deviceNotices';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
@@ -66,7 +66,9 @@ export default function Root() {
 
 /** #353 and 13-referentes [Global]: on a wide screen, content and tabs keep a reading width of 720 px, centered (P-36). */
 function Gate({ api }: { api: SessionApi }) {
-  return <View style={styles.reading}><GateBody api={api} /></View>;
+  // P-42 ronda 2: from 1024 px the column leaves 208 px on its left for the rail and its gutter (three tracks).
+  const wide = wideColumn(useWindowDimensions().width, READING_WIDTH);
+  return <View style={[styles.reading, wide && { alignSelf: 'flex-start', marginLeft: wide.left, width: wide.width }]}><GateBody api={api} /></View>;
 }
 
 function GateBody({ api }: { api: SessionApi }) {
@@ -102,11 +104,10 @@ function GateBody({ api }: { api: SessionApi }) {
 }
 
 /** P-42 (#348): the same tabs, at the bottom on a phone and as a rail beside the column from 1024 px. */
+// On a wide screen the rail is drawn first in the shell, so the keyboard reaches it before the screen (Gemini, Question).
 function TabNav({ items, active, onChange }: { items: NavItem<Tab>[]; active: Tab; onChange: (id: Tab) => void }) {
-  const rail = sideNavWidth(useWindowDimensions().width, READING_WIDTH);
-  return rail > 0
-    ? <SideNav items={items} active={active} onChange={onChange} width={rail} />
-    : <BottomNav items={items} active={active} onChange={onChange} />;
+  const rail = sideNavWidth(useWindowDimensions().width);
+  return rail > 0 ? null : <BottomNav items={items} active={active} onChange={onChange} />;
 }
 
 function Welcome({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
@@ -296,6 +297,7 @@ function Shell({ api }: { api: SessionApi }) {
   const openOrder = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? openOrderId));
   const innerOpen = quote !== null || pickingBouquet !== null || budget !== null || special !== null || counterPicker || conversion !== null || openOrderId !== null;
   const hideTabs = innerOpen || history;
+  const rail = sideNavWidth(useWindowDimensions().width);
   const reminderReady = api.phase === 'lista' && api.orderData !== null;
   const openReminder = useRef<(ids: readonly string[]) => void>(() => {});
   openReminder.current = (ids) => {
@@ -348,6 +350,10 @@ function Shell({ api }: { api: SessionApi }) {
   return (
     <View style={styles.root}>
       <TabRootBack tab={tab} active={api.phase === 'lista' && !hideTabs} onSelect={setTab} />
+      {rail > 0 && !hideTabs && <SideNav items={TABS} active={tab} width={rail} onChange={(next) => {
+        if (!canLeaveCurrentTab(next)) return;
+        changeTab(next);
+      }} />}
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={Platform.OS !== 'web' && hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
         <BackScope active={!hideTabs}>
           {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); if (api.firstTip) api.dismissFirstTip(); setPickingBouquet({ clientId: null }); }}

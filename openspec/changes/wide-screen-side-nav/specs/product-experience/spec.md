@@ -2,12 +2,12 @@
 
 ### Requirement: A reading width on wide screens
 
-On a screen wider than 720 px the app SHALL keep its content in a centered column of at most 720 px. Below 1024 px the tab bar SHALL stay at the bottom of that column. From 1024 px the five tabs SHALL leave the bottom and SHALL become a vertical rail in the left margin of the column, without a box, while the column keeps its width and its center. A phone at 360 px SHALL look as before.
+On a screen wider than 720 px the app SHALL keep its content in a centered column of at most 720 px. Below 1024 px the tab bar SHALL stay at the bottom of that column. From 1024 px the five tabs SHALL leave the bottom and SHALL become a 168 px vertical rail to the left of the column, drawn before the screen so the keyboard reaches it first; the column SHALL keep at least 208 px on its left and 24 px on its right, and SHALL be centered from 1160 px. A phone at 360 px SHALL look as before.
 
 #### Scenario: A computer at 1280 × 800
 
 - **WHEN** the florist opens MACA in a 1280 × 800 browser window
-- **THEN** the content measures 720 px and is centered on cream, and the five tabs stand one under the other to its left, each at least 48 px tall.
+- **THEN** the content measures 720 px and is centered on cream, and the five tabs stand one under the other to its left, each at least 48 px tall, at least 24 px from the column.
 
 #### Scenario: A phone and a tablet keep the bar
 
