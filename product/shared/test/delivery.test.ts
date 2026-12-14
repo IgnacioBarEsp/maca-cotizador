@@ -454,7 +454,7 @@ describe('recuperación del reintento de entregas (D-059)', () => {
     await store.applyPullPage([current], {
       [DELIVERY_OPS_META]: JSON.stringify([{ ref: 'vieja', opId: conflict.opId, key: '', ops }]),
     }, [conflict]);
-    const offline = async () => ({ status: 503, body: {} });
+    const offline = async () => ({ status: 503, body: { error: 'bad_request' as const } });
     const engine = new SyncEngine(store, { push: offline, pull: offline }, {
       deviceId: 'este-teléfono', deviceCode: 'A1',
     }, () => 'escritura-nueva');
