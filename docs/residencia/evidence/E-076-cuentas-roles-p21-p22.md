@@ -26,3 +26,13 @@ El 14 de diciembre de 2026 se cerró la ronda 3 de [#292](https://github.com/Ign
 
 - TalkBack y el S21 no se midieron (SKIP, #254).
 - El borrado de cuenta frente a #92 sigue sin revisión de privacidad.
+
+## Privacidad y retención
+
+Revisión por diseño del Orquestador, 14 de diciembre.
+
+- «Borrar mi cuenta» quita el acceso y la fila de `accounts`, con su nombre y correo.
+- Los pedidos, cotizaciones y clientas son de la empresa y quedan con el uid huérfano, sin datos personales de la florista.
+- Los respaldos mensuales guardan `accounts` sin nombre ni correo (`backup.ts:207`).
+- Los respaldos diarios los conservan hasta su plazo de retención.
+- Los plazos los confirma MACA en #92, como para el resto de la app.

@@ -210,9 +210,9 @@
     {
       "id": "privacy-and-retention-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Pendiente: el borrado de cuenta frente a #92 no tiene precedente archivado; lo decide Ignacio.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-076-cuentas-roles-p21-p22.md#privacidad-y-retención",
+      "justification": "Orquestador (14 de diciembre), revisión por diseño. «Borrar mi cuenta» quita el acceso y la fila de accounts, con su nombre y correo. Los pedidos, cotizaciones y clientas son de la empresa: quedan con el uid huérfano, sin datos personales de la florista. Los respaldos mensuales guardan accounts sin nombre ni correo (backup.ts:207). Los diarios los conservan hasta su plazo de retención, como el resto de la app. Los plazos los confirma MACA en #92, igual que para todo lo demás; este change no agrega un plazo nuevo.",
       "profileCondition": null
     },
     {

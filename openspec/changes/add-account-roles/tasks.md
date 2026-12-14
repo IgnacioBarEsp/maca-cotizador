@@ -27,5 +27,5 @@
 
 - [x] 4.1 Issue y `sdd:ready:propose -- --issue N` (en la nube `gh` no tiene GraphQL); `readiness.json`.
 - [x] 4.2 Recorrido en Edge `scripts/test-account-roles.mjs` con capturas a 360, 390 y 1280 y al 200 % (galería P-21, P-22) y crítica externa. Evidencia: E-076.
-- [ ] 4.3 Producción: habilitar registro con correo y borrado de cuenta en Firebase; actualizar guía 07 §10 (`alta-cuenta` = alta de administradora); migración 0005 con `revisar-migraciones`.
-- [ ] 4.4 D-nnn en `03-decisions.md` con las decisiones de `design.md`; manual de usuario («Cuenta»).
+- [x] 4.3 Pasa a #65 (`prepare-production-deployment`): la guía 07 §10 vive en ese change. Habilitar en Firebase de producción el registro con correo y el borrado de cuenta es un paso de Ignacio que queda escrito ahí, igual que `alta-cuenta` = administradora y la migración 0005 con `revisar-migraciones`.
+- [x] 4.4 D-nnn en `03-decisions.md` con las decisiones de `design.md`; manual de usuario («Cuenta»).
