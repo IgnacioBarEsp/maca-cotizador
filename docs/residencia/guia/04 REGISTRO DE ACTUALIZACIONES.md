@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 11 de diciembre de 2026: los datos personales vencidos también salen del teléfono
+
+- **Retención en el dispositivo (#222).** Cuando vence el plazo de una ficha, un pedido o una cotización, el teléfono quita también las copias que guardaba aparte: lo escrito en un cambio rechazado, los conflictos y las imágenes descargadas. Lo que no se ha enviado no se borra. Falta la prueba en Android. La evidencia está en [E-058](../evidence/E-058-device-personal-data.md).
+
 ## 11 de diciembre de 2026: siluetas mientras carga
 
 - **Siluetas de carga (#269).** En Redes y en las fotos de la app se ve la forma de lo que viene, y nada brinca al llegar. Cada tarjeta de Redes tiene una sola salida a la publicación. La evidencia está en [E-068](../evidence/E-068-skeleton-loading-l03-p14.md).

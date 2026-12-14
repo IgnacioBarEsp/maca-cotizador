@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "clean-personal-data-on-device",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Retención de datos personales en el teléfono (#222), sobre #268. Cuatro revisiones adversariales; cierre en Edge y ensayo de reversa en la PC. La prueba en Android y TalkBack van al lote del S21 (#254), como en los cambios anteriores; la confirmación de plazos de MACA es compuerta de #92."
+}
