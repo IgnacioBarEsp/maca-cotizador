@@ -32,6 +32,8 @@ const SIZE_PRESETS = [
   { label: 'Mediano', multiplier: '1.25' },
   { label: 'Grande', multiplier: '1.5' },
 ] as const;
+// The recipe's own size (#359, P-38): one of three words, or none («Normal»). Tapping the chosen word again clears it.
+const RECIPE_SIZE_NAMES = ['Chico', 'Mediano', 'Grande'] as const;
 
 interface LineDraft {
   key: string;
@@ -145,6 +147,7 @@ function inputSnapshot(input: ModelInput): string {
     photoKey: input.photoKey ?? null,
     active: input.active,
     sizes: input.variants.map((variant) => ({ id: variant.id, label: variant.label, multiplier: variant.multiplier })),
+    sizeName: input.sizeName ?? null,
     lines: input.recipe.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note ?? '']),
   });
 }
@@ -202,6 +205,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const [photoKey, setPhotoKey] = useState<string | null>(initialBase?.photoKey ?? null);
   const [lines, setLines] = useState<LineDraft[]>(() => linesFromInput(initialBase?.recipe ?? []));
   const [sizes, setSizes] = useState<SizeDraft[]>(() => (initialBase?.variants ?? []).map((variant) => ({ ...variant })));
+  const [sizeName, setSizeName] = useState<string | null>(initialBase?.sizeName ?? null);
   const [initial, setInitial] = useState(() => (initialBase ? inputSnapshot(initialBase) : ''));
 
   const [panel, setPanel] = useState<ActivePanel>(() => (model ? null : 'name'));
@@ -273,7 +277,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());
   const look = bouquetFor(bouquetId);
   const snapshot = JSON.stringify({
-    name, description, photoKey, active, sizes,
+    name, description, photoKey, active, sizes, sizeName,
     lines: lines.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note]),
   });
   // A new bouquet counts as changed only once something was written or chosen: blank, it leaves without asking.
@@ -293,6 +297,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     setPhotoKey(nextBase.photoKey ?? null);
     setLines(linesFromInput(nextBase.recipe));
     setSizes(nextBase.variants.map((variant) => ({ ...variant })));
+    setSizeName(nextBase.sizeName ?? null);
     setInitial(nextSnap);
   }, [model, liveModel, dirty, initial]);
 
@@ -454,7 +459,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         setPendingPhoto(null);
       }
       const result = await api.change((deps) =>
-        saveModel(model ? deps : { ...deps, newId: () => bouquetId }, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, active }, base),
+        saveModel(model ? deps : { ...deps, newId: () => bouquetId }, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, sizeName, active }, base),
       );
       if (!result) return;
       onDone(result.duplicates.length > 0 ? `Se guardó «${name.trim()}». Ojo: ya había otro ramo con ese nombre.` : `Se guardó «${name.trim()}».`);
@@ -530,7 +535,8 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   // P-33 (#351): «Cotizar a partir de este ramo» is the outline at the foot; with changes it saves first. A bouquet that
   // is not offered has nothing to quote, and the line under its price says so.
   const showQuote = canQuoteClean || (active && dirty);
-  const usedSizeLabels = new Set(sizes.map((size) => size.label.trim().toLowerCase()));
+  const extraSizeLabels = new Set(sizes.map((size) => size.label.trim().toLowerCase()));
+  const usedSizeLabels = new Set([...extraSizeLabels, ...(sizeName ? [sizeName.toLowerCase()] : [])]);
   const addSize = (label: string, multiplier: string) => {
     const newId = `v${draftKey()}`;
     setSizes((current) => [...current, { id: newId, label, multiplier }]);
@@ -846,10 +852,29 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         </View>
 
         <View style={styles.sizes}>
+          <View style={styles.recipeSize}>
+            <Text style={type.small}>Tamaño de la receta</Text>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Tamaño de la receta" style={styles.recipeSizeChoices}>
+              {RECIPE_SIZE_NAMES.map((word) => {
+                const chosen = sizeName === word;
+                // A word another size already uses stays off: two sizes with one name would read as one.
+                const taken = !chosen && extraSizeLabels.has(word.toLowerCase());
+                return (
+                  <Tap key={word} instant accessibilityRole="radio" checked={chosen} disabled={saving || taken}
+                    accessibilityLabel={taken ? `${word}, ya es otro tamaño` : word}
+                    onPress={() => setSizeName(chosen ? null : word)}
+                    style={[styles.recipeSizeChoice, chosen && styles.recipeSizeChosen, taken && styles.recipeSizeTaken]}>
+                    {chosen && <Icon name="check" size={16} />}
+                    <Text style={chosen ? styles.recipeSizeChosenText : type.body}>{word}</Text>
+                  </Tap>
+                );
+              })}
+            </View>
+          </View>
           {sizes.length > 0 && (
-            <View style={styles.sizeRow}>
+            <View style={[styles.sizeRow, kit.recipeLineBorder]}>
               <View style={styles.sizeLeft}>
-                <Text style={styles.sizeLabel}>Normal</Text>
+                <Text style={styles.sizeLabel}>{sizeName ?? 'Normal'}</Text>
                 <Text style={type.small}>la receta</Text>
               </View>
               <Text style={styles.sizePrice}>{basePriceCents !== null ? formatMoney(basePriceCents) : '—'}</Text>
@@ -981,6 +1006,14 @@ const styles = StyleSheet.create({
   sizeLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.xs },
   sizeRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   sizeLabel: { ...type.heading },
+  recipeSize: { gap: space.xs, paddingVertical: space.sm },
+  recipeSizeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  // [Local] P-38: rule 2 (no boxes) and rule 5 (gold means chosen): plain words, the chosen one gold with the check of
+  // «elegir una entre pocas». No underline: in this sheet an underline means «you can write here» (rule 7).
+  recipeSizeChoice: { minHeight: TARGET, minWidth: 72, flexGrow: 1, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
+  recipeSizeChosen: {},
+  recipeSizeChosenText: { ...type.strong, color: color.goldText },
+  recipeSizeTaken: { opacity: 0.45 },
   sizeInput: { ...textInputTarget, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink, paddingHorizontal: 2, ...editableInputLine },
   sizeNameInput: { minWidth: 74, flexShrink: 1 },
   sizeMultInput: { width: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },

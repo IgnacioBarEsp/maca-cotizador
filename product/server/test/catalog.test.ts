@@ -97,6 +97,14 @@ describe('catálogo en el Worker (D-044, 10-data-model §8)', () => {
     expect(await pushOne(a, operation(a, 'model', id('mod'), 'create', modelFields({ recipe: tooLong })))).toMatchObject({ status: 'invalid' });
   });
 
+  it('acepta el nombre del tamaño de la receta, opcional, y rechaza uno vacío o largo (#359)', async () => {
+    const a = await newClient();
+    expect(await pushOne(a, operation(a, 'model', id('mod'), 'create', modelFields({ sizeName: 'Grande' })))).toMatchObject({ status: 'applied' });
+    expect(await pushOne(a, operation(a, 'model', id('mod'), 'create', modelFields()))).toMatchObject({ status: 'applied' });
+    expect(await pushOne(a, operation(a, 'model', id('mod'), 'create', modelFields({ sizeName: '  ' })))).toMatchObject({ status: 'invalid', reason: expect.stringContaining('bad_fields:sizeName') });
+    expect(await pushOne(a, operation(a, 'model', id('mod'), 'create', modelFields({ sizeName: 'x'.repeat(500) })))).toMatchObject({ status: 'invalid', reason: expect.stringContaining('bad_fields:sizeName') });
+  });
+
   it('una página de pull no pasa de 256 KB en UTF-8 y el dispositivo recibe todos los registros', async () => {
     const a = await newClient();
     const created: string[] = [];
