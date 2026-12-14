@@ -84,7 +84,7 @@ export function AjustesScreen({
                   {/* B-R2: the value sits beside the title and goes under it at 200 %, so no word breaks. */}
                   <View style={[styles.titleLine, inline && styles.inlineLine, inline && large && styles.inlineLarge]}>
                     <View style={styles.titleLine}>
-                      <Text style={styles.heading}>{title}</Text>
+                      <Text style={[styles.heading, styles.title]}>{title}</Text>
                       {badge && <Text style={styles.badge}>{badge}</Text>}
                     </View>
                     {inline && value ? <Text style={[styles.small, styles.inlineValue, large && styles.inlineValueLarge, tone === 'warn' && styles.warn]}>{value}</Text> : null}
@@ -136,8 +136,10 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 2 },
   pricingValue: { alignItems: 'flex-end', maxWidth: '36%' },
   heading: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
+  // NUBE-174D: at 200 % a long title («Reglas de tus cotizaciones») wraps inside the row instead of running off the right.
+  title: { flexShrink: 1, minWidth: 0 },
   small: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
-  titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, flexShrink: 1, minWidth: 0 },
   // P-21: requests waiting for an administrator, as a word in gold beside the title (no pill, rule 3).
   badge: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), color: color.goldText },
   inlineLine: { flex: 1, justifyContent: 'space-between', alignItems: 'baseline' },

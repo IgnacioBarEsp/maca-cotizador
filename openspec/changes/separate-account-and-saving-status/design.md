@@ -38,3 +38,8 @@ El aviso de privacidad salió del alcance (nota de Orquestador en #174, 14 de di
 - `test-settings-undo`: las fechas especiales viven en Ajustes › Preferencias desde P-21 (ya en main), y los avisos en «Guardado y avisos» desde #174; el recorrido entra por ahí. Sin banner: la fila dice «3 avisos por revisar».
 - `test-quote-entry` y `test-device-retention`: el estado de guardado se lee en la fila «Guardado y avisos», no en un banner ni en «Cuenta».
 - La fixture de Ajustes da una última lectura ficticia a un teléfono enlazado, y la fila dice «Todo guardado · 10:42 a. m.» como B-R2. En la app la hora viene de `META.lastPullAt`.
+
+## Revisión NUBE-174D (capturas reales, 14 de diciembre de 2026)
+- Blocker: al 200 % «Precios y descuentos» y «Reglas de tus cotizaciones» se cortaban a la derecha. En main ya pasaba: el título vivía en una fila sin `flexShrink`. Ahora la fila y el título se encogen (`flexShrink: 1`, `minWidth: 0`) y el título envuelve.
+- Major: los campos de «Cambiar contraseña» eran cajas blancas con borde `lineStrong` (1.53:1 sobre crema). Ahora siguen B-R2: sin caja, una línea inferior `fieldLine` #7D8A96 (3.14:1) sobre crema; con el foco, la línea es tinta de 2 px y en la web no se dibuja el contorno de la caja. Con error, la línea es roja. «Guardando…» conserva el botón sólido (`busy`), sin desvanecerse a gris.
+- Minor: «‹ Cuenta» va arriba de la vista, con el mismo encabezado opaco de «Cuenta», para que la salida se vea al 200 % sin desplazarse. Se quitó la ayuda fija bajo «Contraseña nueva»: la regla llega como su error («Escribe al menos 6 letras o números.»), como en B-R2.

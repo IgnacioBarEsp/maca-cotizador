@@ -118,6 +118,11 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
 
         await button('Cambiar contraseña').click();
         await page.getByRole('heading', { name: 'Cambiar contraseña', exact: true }).waitFor();
+        // NUBE-174D: «‹ Cuenta» on top of the view and no fixed help under «Contraseña nueva» (its rule comes as its error).
+        const back = await button('Regresar a Cuenta').boundingBox();
+        const title = await page.getByRole('heading', { name: 'Cambiar contraseña', exact: true }).boundingBox();
+        assert.ok(back && title && back.y < title.y, '«‹ Cuenta» va arriba del título');
+        assert.equal(await text('Al menos 6 letras o números').count(), 0, 'sin ayuda fija bajo la contraseña nueva');
         await button('Cambiar contraseña').click();
         await text('Escribe tu contraseña actual.').waitFor();
         await text('Escribe al menos 6 letras o números.').waitFor();
@@ -139,6 +144,9 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
         await fits('contraseña cambiada');
         await shot('174-contrasena-lista');
         await button('Volver a Cuenta').click();
+        await button('Cambiar contraseña').waitFor();
+        await button('Cambiar contraseña').click();
+        await button('Regresar a Cuenta').click();
         await button('Cambiar contraseña').waitFor();
       });
 

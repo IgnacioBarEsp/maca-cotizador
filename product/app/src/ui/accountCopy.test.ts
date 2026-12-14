@@ -77,7 +77,7 @@ describe('detalles de diseño (Orquestador m3, m4, #292)', () => {
     const kit = source('kit.tsx');
     expect(kit).toContain("const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };");
     expect(kit).toContain("disabled && !solidDisabled && styles.disabled");
-    expect(kit).toContain("solidDisabled={disabled && variant === 'outline'}");
+    expect(kit).toContain("solidDisabled={busy || (disabled && variant === 'outline')}");
   });
 
   it('los interruptores miden 48 px o más', () => {

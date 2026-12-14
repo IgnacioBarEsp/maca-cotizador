@@ -7,6 +7,7 @@
 - [x] 1.5 App `tsc` y 1139 pruebas de vitest más 17 de `node --test` en la nube.
 - [x] 1.6 Revisión NUBE-174B (Opus, 1 Major y 4 Minor): el conflicto ya no tapa contraseña vencida, teléfono desconectado ni «Actualiza la app» (`saveStatus.test.ts`); un solo envío con doble toque o Enter (`passwordForm.test.ts`); cuenta desactivada o inexistente con mensaje propio (`accountIdentity.test.ts`); foco al título al abrir; «Mostrar» dice su estado con su palabra. App `tsc` y 1142 pruebas de vitest más 24 de `node --test`.
 - [x] 1.7 NUBE-174C: recorridos de Edge al día con B-R2 (`test-account-roles`, `test-settings-undo`, `test-quote-entry`, `test-device-retention`) y hora en «Todo guardado» de la fixture (`settingsFixture.test.ts`). App `tsc` y 1143 pruebas de vitest más 24 de `node --test`. Edge: SKIP en la nube; lo corre Orquestador en la PC.
+- [x] 1.8 NUBE-174D (crítica de Antigravity a las capturas): títulos de Ajustes envuelven al 200 %; campos de «Cambiar contraseña» con línea inferior `fieldLine` #7D8A96 (3.14:1) sobre crema y foco en tinta; «Guardando…» sólido (`busy`); «‹ Cuenta» arriba y sin ayuda fija. `cuenta174d.test.ts`, App `tsc` y 1148 pruebas de vitest. Edge y capturas: PC.
 
 ## 2. Recorridos y gates (pendiente en la PC)
 

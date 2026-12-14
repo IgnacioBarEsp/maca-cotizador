@@ -17,6 +17,7 @@ import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
 import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
+import { fieldLineLook } from './fieldLine';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
@@ -355,6 +356,8 @@ interface ButtonProps {
   wrapLabel?: boolean;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
+  /** Working («Guardando…»): it takes no press, but keeps its solid colors instead of fading to gray (NUBE-174D). */
+  busy?: boolean;
 }
 
 const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
@@ -369,13 +372,13 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
 // is 5.0:1 on cream) with a light line, so it still reads as «not yet» and its words stay legible.
 const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style }: ButtonProps) {
-  const palette = disabled && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style, busy }: ButtonProps) {
+  const palette = disabled && !busy && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
-      disabled={disabled}
-      solidDisabled={disabled && variant === 'outline'}
+      disabled={disabled || busy}
+      solidDisabled={busy || (disabled && variant === 'outline')}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,
@@ -413,6 +416,8 @@ interface FieldProps {
   reveal?: boolean;
   inputRef?: Ref<TextInput>;
   autoComplete?: TextInputProps['autoComplete'];
+  /** B-R2 (NUBE-174D): a line under the text on flat cream instead of a white box; the line turns ink with the focus. */
+  line?: boolean;
 }
 
 const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']>, TextInputProps['inputMode']>> = {
@@ -421,15 +426,18 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
   'phone-pad': 'tel',
 };
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus, reveal, inputRef, autoComplete }: FieldProps) {
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus, reveal, inputRef, autoComplete, line }: FieldProps) {
   const [shown, setShown] = useState(false);
+  const [focused, setFocused] = useState(false);
   const hidden = secureTextEntry && !(reveal && shown);
   return (
     <View style={styles.field}>
       <Text style={plain ? type.strong : type.small}>{label}</Text>
       <View
-        {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
-        style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, reveal && styles.inputBoxWrap, error ? styles.inputError : null]}
+        // With `line`, the ink line itself is the focus mark, so the web outline around the box stays off (public/index.html).
+        {...(Platform.OS === 'web' ? { dataSet: line ? { macaField: 'true', macaLine: 'true' } : { macaField: 'true' } } : {})}
+        style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, reveal && styles.inputBoxWrap, error ? styles.inputError : null,
+          line && styles.lineInputBox, line && fieldLineLook(focused, Boolean(error))]}
       >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
@@ -453,6 +461,8 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           autoCorrect={false}
           multiline={multiline}
           onSubmitEditing={onSubmitEditing}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
         />
         {reveal && secureTextEntry ? (
           // Its word says the state: «Mostrar» or «Ocultar». No checked or pressed state besides, or a screen reader says
@@ -1240,6 +1250,8 @@ export const styles = StyleSheet.create({
   multiline: { minHeight: 92, alignItems: 'flex-start' },
   inputMultiline: { textAlignVertical: 'top' },
   inputError: { borderColor: color.danger },
+  // B-R2: no box, no fill, no side padding; only the line from fieldLineLook under the text.
+  lineInputBox: { borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent', paddingHorizontal: 0 },
   fieldError: { fontFamily: fontAssets.sansSemibold, fontSize: 13, color: color.danger },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { minHeight: TARGET, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, justifyContent: 'center' },
