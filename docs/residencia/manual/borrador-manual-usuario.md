@@ -5,7 +5,7 @@ Borrador para el issue #68. Está escrito según `main` 1bd5eb6 del 12 dic 2026 
 - Los nombres de botones y pantallas están copiados del código.
 - Todos los nombres de clientas, ramos, folios y precios son inventados.
 - **[VERIFICAR]** marca lo que no se pudo confirmar en el código. Hay que revisarlo en el teléfono o decidirlo con MACA. La lista completa está al final, en «Notas para quien revise».
-- **[CAPTURA]** marca dónde va una foto de pantalla. Según #144: capturas reales de la v0.4.0 o posterior, con datos ficticios.
+- Las fotos de pantalla son de la app en Edge, a 360 px, con datos ficticios (13 de diciembre de 2026).
 
 ---
 
@@ -79,7 +79,7 @@ Abajo de la pantalla hay cinco pestañas:
 | **Catálogo** | Tus flores, insumos y ramos con sus precios. |
 | **Ajustes** | Tus precios, reglas, preferencias, tu cuenta y tus fechas especiales. |
 
-[CAPTURA: barra de pestañas]
+![barra de pestañas](img/01-barra.png)
 
 Para regresar, toca la flecha **‹** de arriba. Junto a ella dice a dónde regresas, por ejemplo **‹ Catálogo**.
 
@@ -134,7 +134,7 @@ Así se ve el camino completo, con un ejemplo inventado: Lucía Pérez pide el �
 3. Busca el ramo en **«Busca un ramo»** o toca su foto.
 4. Se abre **«Ajustar la cotización»** con la receta y el precio del ramo.
 
-[CAPTURA: Cotizar con «Desde un ramo» y dos pendientes de ejemplo]
+![Cotizar con «Desde un ramo» y dos pendientes de ejemplo](img/02-cotizar.png)
 
 **También puedes empezar desde:**
 - la ficha de la clienta, con **«Cotizar»** (3.4). Así la clienta ya queda elegida;
@@ -181,7 +181,7 @@ Ejemplo: Lucía quiere 18 rosas en lugar de 12.
 - «Escribe una cantidad mayor que cero (hasta 7 decimales) en cada línea.» → una cantidad quedó vacía o en cero.
 - «Escribe un nombre de hasta 120 caracteres.» → el nombre del ramo quedó vacío o muy largo.
 
-[CAPTURA: Ajustar la cotización con la receta abierta]
+![Ajustar la cotización con la receta abierta](img/03-ajustar.png)
 
 ### 1.3 Elegir el precio
 
@@ -227,7 +227,7 @@ Si tocas **«Ver tarjeta»** sin clienta, la app abre «Para» primero y, al ele
 5. Elige WhatsApp u otra app y manda el mensaje.
 6. Al volver a MACA, el título dice **«Por responder»** y abajo sale **«Quedó por responder.»** con **«No la mandé»** (ver 1.6).
 
-[CAPTURA: tarjeta «Lista para enviar» de ejemplo]
+![tarjeta «Lista para enviar» de ejemplo](img/04-lista.png)
 
 **Qué recibe la clienta:** la imagen de la tarjeta y un texto que empieza «¡Hola! Te compartimos tu cotización de …», con el ramo, el total, la vigencia y el anticipo. [VERIFICAR en el teléfono si WhatsApp recibe la imagen y el texto, o solo la imagen.]
 
@@ -304,7 +304,7 @@ Si la hizo tu socia, la fila dice **«La hizo tu socia»**.
 
 Debajo del título dice desde cuándo espera, por ejemplo «Lucía Pérez · desde hoy».
 
-[CAPTURA: «Todas las cotizaciones» con el filtro abierto]
+![«Todas las cotizaciones» con el filtro abierto](img/05-filtro.png)
 
 ### 1.8 La clienta contestó
 
@@ -406,7 +406,7 @@ Cada fila dice:
 
 Toca una fila para ver su detalle.
 
-[CAPTURA: Pedidos en «Hoy» con dos pedidos de ejemplo]
+![Pedidos en «Hoy» con dos pedidos de ejemplo](img/06-hoy.png)
 
 **Si no ves nada:**
 - «Hoy no hay entregas.» quiere decir que no hay pedidos para hoy. Revisa «Mañana» o «Próximos días».
@@ -458,7 +458,7 @@ Se abre el detalle del pedido con el aviso **«Pedido apartado.»**.
 - Si en «Dirección» no ves zonas, escribe el **«Costo del envío»** a mano. La app todavía no trae zonas ni deja agregarlas.
 - Si te sales sin confirmar, la app pregunta **«¿Salir sin guardar este pedido?»**. Toca **«Seguir aquí»** para no perderlo, o **«Descartar el pedido»** si no lo quieres.
 
-[CAPTURA: Apartar el pedido con la fecha escrita]
+![Apartar el pedido con la fecha escrita](img/07-apartar.png)
 
 ### 2.3 Registrar una venta en tienda
 
@@ -512,7 +512,7 @@ Abajo siempre hay un botón con **lo que sigue**. Cambia según el paso (ver 2.6
 - **«Escribir»** abre WhatsApp con ese número.
 - Si al número le faltan dígitos, sale el número pero sin «Llamar» ni «Escribir». Corrígelo con la clienta.
 
-[CAPTURA: detalle de un pedido a domicilio con «Datos del envío» abierto]
+![detalle de un pedido a domicilio con «Datos del envío» abierto](img/08-envio.png)
 
 ### 2.5 Cobrar un pago
 
@@ -577,7 +577,7 @@ Si el pedido está en «Falta anticipo», el botón dice **«Anotar anticipo»**
 - «No pudimos preparar la imagen. Puedes compartir el texto.» → el botón cambia a **«Compartir texto»**. Tócalo para mandar solo el texto.
 - En el navegador, «El texto quedó copiado; pégalo en el chat» → abre el chat y pega. En el teléfono la app ya no copia el texto.
 
-[CAPTURA: comprobante de ejemplo]
+![comprobante de ejemplo](img/09-comprobante.png)
 
 ### 2.8 Cancelar un pedido
 
@@ -643,7 +643,7 @@ A veces un pedido no se puede guardar en la cuenta. Por ejemplo, si tu socia bor
 
 Junto a cada nombre sale cuántos pedidos o cotizaciones tiene, o **«Nueva»**.
 
-[CAPTURA: lista de Clientes con tres clientas de ejemplo]
+![lista de Clientes con tres clientas de ejemplo](img/10-clientes.png)
 
 ### 3.2 Agregar una clienta nueva
 
@@ -713,7 +713,7 @@ Abajo de la ficha están sus cotizaciones y pedidos. Toca uno para abrirlo.
   - **«Cargar desde Excel»** (ver 4.4);
   - **«Mostrar lo que no está disponible»**: enciéndelo para ver lo que apagaste.
 
-[CAPTURA: Catálogo en Ramos]
+![Catálogo en Ramos](img/11-ramos.png)
 
 **Avisos en las tarjetas:**
 - «Falta precio» → ese insumo no tiene precio.
@@ -809,7 +809,7 @@ Si la carga falló o no hay nada que cargar, sale sin preguntar.
 - «El archivo pasa de 2 MB. Divídelo en tandas.» → parte la hoja en dos.
 - «No pude leer el archivo. Elígelo otra vez o pega tus celdas.» → revisa que esté guardado como CSV.
 
-[CAPTURA: pantalla «Cargar desde Excel» con una fila por corregir]
+![pantalla «Cargar desde Excel» con una fila por corregir](img/12-excel.png)
 
 ### 4.5 Crear un ramo
 
@@ -875,7 +875,7 @@ Hasta abajo está **«Fechas especiales»** (5.2).
 
 Si hay algo que revisar, arriba sale «Hay 2 avisos por revisar en «Tu cuenta y este teléfono».» con **«Abrir Tu cuenta y este teléfono»**.
 
-[CAPTURA: Ajustes con las cinco filas y Fechas especiales]
+![Ajustes con las cinco filas y Fechas especiales](img/13-ajustes.png)
 
 ### 5.1 Precios y descuentos
 
@@ -925,7 +925,7 @@ Si hay algo que revisar, arriba sale «Hay 2 avisos por revisar en «Tu cuenta y
 
 > El nombre de cada descuento dice qué porcentaje real es de tu precio completo. Por eso los precios que trae la app se llaman «Al 69 %» y «Al 67 %» (decisión D-012).
 
-[CAPTURA: Precios y descuentos con tres precios de ejemplo]
+![Precios y descuentos con tres precios de ejemplo](img/14-precios.png)
 
 ### 5.2 Fechas especiales
 
@@ -979,7 +979,7 @@ Las fechas de México **no se quitan**: solo se apagan con su interruptor.
 - Si el aviso abre Precios y dice «Entra con tu cuenta en «Tu cuenta y este teléfono» para preparar Promoción de San Valentín.», entra con tu cuenta (5.5).
 - «Ya tienes 10 precios. Quita o ajusta uno para preparar Promoción de San Valentín.» → quita un precio que ya no uses (5.1).
 
-[CAPTURA: Fechas especiales encendidas con tres fechas]
+![Fechas especiales encendidas con tres fechas](img/15-fechas.png)
 
 ### 5.3 Reglas de tus cotizaciones
 
@@ -1052,7 +1052,7 @@ Aquí entras con tu cuenta, ves si todo está guardado y revisas los cambios que
 
 **En iPhone, en el navegador:** si sale «En iPhone, agrega esta página a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí…», hazlo para no perder lo que guardas sin internet.
 
-[CAPTURA: Tu cuenta y este teléfono con un aviso y «Deshacer»]
+![Tu cuenta y este teléfono con un aviso y «Deshacer»](img/16-cuenta.png)
 
 ### 5.6 Ayuda
 
@@ -1067,7 +1067,7 @@ Aquí entras con tu cuenta, ves si todo está guardado y revisas los cambios que
 La revisión se hace en un espacio aparte: **no cambia tus datos**.
 
 **Si algo falla:**
-- Alguna revisión sale con **✗** → toma una foto de la pantalla y avisa. [VERIFICAR a quién avisar; es el mismo contacto de la sección 6.]
+- Alguna revisión sale con **✗** → toma una foto de la pantalla y avisa a Ignacio por WhatsApp al 351 121 3162.
 - «No pude revisar la app. Vuelve a intentarlo.» → vuelve a tocar el botón.
 
 Cuando pidas ayuda, di la versión que sale aquí.
@@ -1086,7 +1086,7 @@ Cuando pidas ayuda, di la versión que sale aquí.
 | «Tu socia cambió esta cotización. Revísala.» | Vale lo que hizo tu socia. Revisa la cotización antes de seguir. |
 | «Hay N avisos por revisar en «Tu cuenta y este teléfono».» | Ve a Ajustes y toca «Abrir Tu cuenta y este teléfono» (5.5). |
 | «El pedido ya no está disponible. Revisa tus avisos en Ajustes.» | Ese pedido ya no existe. Revisa los avisos en Ajustes. |
-| Una pantalla se queda en blanco o la app se cierra | Cierra MACA y ábrela otra vez. Si sigue, avisa a Ignacio con una foto de la pantalla y la versión de Ayuda (5.6). [VERIFICAR el contacto de soporte.] |
+| Una pantalla se queda en blanco o la app se cierra | Cierra MACA y ábrela otra vez. Si sigue, avisa a Ignacio por WhatsApp al 351 121 3162, con una foto de la pantalla y la versión de Ayuda (5.6). |
 
 ---
 
@@ -1133,18 +1133,16 @@ Cuando pidas ayuda, di la versión que sale aquí.
 4. **Entrar con la cuenta reemplaza lo local:** el aviso de `DeviceScreen.tsx` lo dice. El manual lo pone como «Cuidado». Conviene confirmarlo con Ignacio antes de dar el manual.
 5. **Textos que P-06 deja para #63:** «Quedó por responder.» y «Vencida · del 10 de diciembre» (E-057, aceptado). El manual los usa tal cual.
 
-**D. Lista de [VERIFICAR] (6 marcas en el texto)**
+**D. Lista de [VERIFICAR] (4 marcas en el texto; el contacto de soporte se resolvió el 13 de diciembre)**
 
 1. 1.5: si WhatsApp recibe la imagen y el texto, o solo la imagen. Es el Minor 2 aceptado en E-057 y no se ha medido en el teléfono.
 2. 1.5: que al volver de WhatsApp, en el Galaxy S21, diga «Por responder». E-057 lo deja en SKIP para #254.
 3. 5.5: quién les da el correo y la contraseña de la cuenta, y si las dos usan la misma cuenta.
-4. 5.6: a quién avisar si una revisión sale con ✗. Es el mismo contacto que el punto 6.
-5. 6: cómo se avisa de una versión nueva y desde dónde se instala. Viene del v1.
-6. 6: el contacto de soporte cuando la app falla. Viene del v1.
+4. 6: cómo se avisa de una versión nueva y desde dónde se instala. Viene del v1.
 
-Los puntos 4 y 6 se resuelven con una sola decisión: quién da soporte.
+Resuelto: el soporte es Ignacio por WhatsApp al 351 121 3162, el mismo contacto de Ayuda (5.6 y 6).
 
-**E. [CAPTURA]:** 18 marcas en el texto (9 del v1 y 9 nuevas).
+**E. Capturas:** las 16 marcas tienen su foto en `img/`, tomadas de los recorridos de Edge con datos ficticios. Algunas vienen de la rama con turnos y «Por presupuesto» (#95, #48), que se publican antes del piloto.
 
 **F. Comprobación de textos de botón contra el código** (grep en `product/app/src`, 12 dic). Se encontraron los 24 textos:
 
