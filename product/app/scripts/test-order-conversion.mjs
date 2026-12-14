@@ -154,7 +154,7 @@ try {
       assert(await locator.evaluate((node) => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1));
     };
     const openQuote = async (name) => {
-      await button('Ver todas las cotizaciones').click();
+      await page.getByRole('button', { name: /^Ver cotizaciones/ }).click();
       await button(/^Filtrar cotizaciones: /).click();
       await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' }).getByRole('radio', { name: 'Aceptadas', exact: true }).click();
       await page.getByRole('searchbox', { name: 'Clienta o ramo' }).fill(name);

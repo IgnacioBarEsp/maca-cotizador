@@ -15,6 +15,7 @@ import { color, fontAssets, space, TARGET, type } from './theme';
 import { TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 const FILTER_TITLES: Record<HistoryFilter, string> = {
+  pendientes: 'Pendientes',
   todas: 'Todas las cotizaciones',
   enviada: 'Por responder',
   aceptada: 'Aceptadas',
@@ -145,7 +146,7 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter 
             {quotes.map((quote, index) => {
               const state = displayQuoteState(quote, now);
               const client = clients.get(quote.clientId ?? '');
-              const showState = filter === 'todas' || (searching && state !== filter);
+              const showState = filter === 'todas' || filter === 'pendientes' || (searching && state !== filter);
               const partner = quote.createdBy && api.session?.author && quote.createdBy !== api.session.author ? 'La hizo tu socia' : null;
               const detail = [client, shortDay(quote.createdAt, now), showState ? STATUS_LABELS[state] : null, partner].filter(Boolean).join(' · ');
               const price = quote.finalPriceCents === null ? 'Sin precio' : formatMoney(quote.finalPriceCents);
