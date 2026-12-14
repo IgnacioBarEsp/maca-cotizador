@@ -3,7 +3,7 @@
 // · «Cuenta» (P-21): who is inside, signing in, out or up, «Cambiar contraseña», the people of the shop for an
 //   administrator, work of other accounts kept here, «Borrar mi cuenta…» apart, and the privacy notice at the end.
 // · «Guardado y avisos»: how saving goes on this phone, «Guardar todo ahora» and the changes that need review.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Linking, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { newPasswordProblem } from '../../../shared/src/domain/password-rule';
 import { changesPricing } from '../../../shared/src/protocol/types';
@@ -21,7 +21,7 @@ import { ChangePasswordScreen } from './ChangePasswordScreen';
 import { useSavingSummary } from './useSavingSummary';
 import { privacyUrl } from './passwordForm';
 import { ACCESS_HELP, limitsLine, rightsLine } from './accountCopy';
-import { PeopleSection } from './PeopleSection';
+import { PEOPLE_COPY, PeopleScreen } from './PeopleSection';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
 import { useDeferredNotices } from './useDeferredNotices';
@@ -57,6 +57,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const privacy = privacyUrl();
   // #174: «Cambiar contraseña» opens in full over «Cuenta»; Back closes it first.
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const peopleRow = useRef<View | null>(null);
   const passwordRow = useRef<View>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -84,7 +86,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const deleteRow = useRef<View>(null);
   const parkedRows = useRef(new Map<string, View>()).current;
   const decision = useRef<View>(null);
-  useBack(onDone, api.phase === 'lista' && !passwordOpen);
+  useBack(onDone, api.phase === 'lista' && !passwordOpen && !peopleOpen);
   const linked = api.session?.linkedCode ?? null;
   // #262 (Orquestador): the decision lives in the session, but what finishes it lives here: the e-mail and password of
   // the form, or a parked account's password. A decision this screen did not ask for, because she left «Tu cuenta» and
@@ -204,6 +206,13 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
       setOwner(null);
     }
   };
+
+  const isAdmin = accountView && linked && api.account?.role === 'admin';
+  const { loadPeople } = api;
+  useEffect(() => { if (isAdmin && active) void loadPeople(); }, [isAdmin, active, loadPeople]);
+  if (isAdmin && peopleOpen) {
+    return <PeopleScreen api={api} active={active} onDone={() => { setPeopleOpen(false); requestAnimationFrame(() => focusOn(peopleRow.current)); }} />;
+  }
 
   if (accountView && passwordOpen && linked) {
     return <ChangePasswordScreen onChange={api.changeMyPassword} onDone={() => { setPasswordOpen(false); requestAnimationFrame(() => focusOn(passwordRow.current)); }} />;
@@ -335,7 +344,17 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
         </View>
         )}
 
-        {accountView && linked && api.account?.role === 'admin' && !prompt && !formOpen && <PeopleSection api={api} active={active} />}
+        {isAdmin && !prompt && !formOpen && (
+          <View style={styles.account}>
+            <ActionRows>
+              <ActionRow ref={peopleRow} go label={PEOPLE_COPY.row(api.people ? api.people.filter((entry) => entry.status === 'activa').length : null)}
+                disabled={api.busy} onPress={() => setPeopleOpen(true)} />
+            </ActionRows>
+            {(api.people ?? []).some((entry) => entry.status === 'pendiente') && (
+              <Body muted>{PEOPLE_COPY.waiting((api.people ?? []).filter((entry) => entry.status === 'pendiente').length)}</Body>
+            )}
+          </View>
+        )}
 
         {/* #174 (B-R2): the state first, in the words of its row in Ajustes, then what it means and «Guardar todo ahora». */}
         {savingView && (
