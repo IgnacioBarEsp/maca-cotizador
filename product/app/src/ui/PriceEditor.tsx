@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
@@ -13,7 +13,7 @@ import { color, space, TARGET, type } from './theme';
 // «$32 / 0» reads as another price (P-07, M2).
 const STACKED_TEXT = 1.3;
 
-export function PriceEditor({ name, multiplier, price, cost, promo, editable, selected, focusRequest, faint, flash, reduced,
+export function PriceEditor({ name, multiplier, price, cost, promo, editable, selectable = editable, children, selected, focusRequest, faint, flash, reduced,
   onSelect, onEditName, onName, onRemove }: {
   name: string;
   multiplier: string;
@@ -21,6 +21,10 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
   cost?: number;
   promo: boolean;
   editable: boolean;
+  /** #352: the tutorial opened from Ayuda lets her touch a row without an account; the name stays read-only. */
+  selectable?: boolean;
+  /** #352: the tutorial line and the ruler, inside the same chosen block and its one gold (under the row, not under its tap). */
+  children?: ReactNode;
   selected: boolean;
   focusRequest: number;
   faint: boolean;
@@ -54,7 +58,8 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
   const gain = price === undefined || cost === undefined ? undefined : price - cost;
   const stacked = useTextScale() >= STACKED_TEXT;
   return (
-    <Animated.View style={[styles.row, stacked && styles.rowStacked, selected && styles.selected, stillFlash, flash && !selected && !reduced && flashStyle]} {...swipe.panHandlers}>
+    <Animated.View style={[styles.row, selected && styles.selected, stillFlash, flash && !selected && !reduced && flashStyle]}>
+      <View style={[styles.line, stacked && styles.rowStacked]} {...swipe.panHandlers}>
       <View style={stacked ? undefined : styles.copy}>
         <View style={styles.nameLine}>
           {selected && editable ? (
@@ -86,17 +91,19 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
         <Text style={type.small}>costo ×</Text>
         <Text style={[type.heading, faint && styles.faint]}>{Rational.fromDecimal(multiplier).toFixed(2)}</Text>
       </View>
-      {editable && (
+      {selectable && (
         <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={'Seleccionar ' + (name || 'precio nuevo')}
           accessibilityState={{ selected }} onPress={onSelect} onLongPress={onEditName} />
       )}
+      </View>
+      {children}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl,
-    paddingVertical: space.sm, borderBottomColor: color.line, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { paddingHorizontal: space.xl, borderBottomColor: color.line, borderBottomWidth: StyleSheet.hairlineWidth },
+  line: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
   selected: { backgroundColor: color.priceSelected },
   copy: { flex: 1, minWidth: 0 },

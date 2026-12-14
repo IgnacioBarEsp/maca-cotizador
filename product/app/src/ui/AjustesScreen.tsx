@@ -40,6 +40,9 @@ export function AjustesScreen({
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen ?? (preparedPromo ? 'precios' : null));
   const [pricesDirty, setPricesDirty] = useState(false);
+  // #352 (P-39): «Cómo sale el precio» from Ayuda opens Precios with its tutorial, without touching the mark.
+  const [pricesTutorialReplay, setPricesTutorialReplay] = useState(false);
+  const replayPrices = () => { setPricesTutorialReplay(true); selectPage('precios'); };
   const large = useTextScale() >= LARGE_TEXT;
   const saving = useSavingSummary(api);
   const selectPage = (page: SettingsPage | null) => {
@@ -59,7 +62,7 @@ export function AjustesScreen({
     if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />;
     if (open === 'preferencias') return <PreferencesScreen api={api} active={active} onDone={close} />;
     if (open === 'cuenta' || open === 'guardado') return <DeviceScreen view={open} api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} onOpenAccount={() => { api.setMessage(''); selectPage('cuenta'); }} />;
-    if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
+    if (open === 'ayuda') return <HelpScreen api={api} onDone={close} onReplayPrices={replayPrices} />;
   }
 
   // #174 (B-R2, P-25): the saving state has its own row, read on entering Ajustes; it takes the place of the old notice
@@ -106,7 +109,7 @@ export function AjustesScreen({
     const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />
       : open === 'preferencias' ? <PreferencesScreen api={api} active={active} onDone={close} />
       : open === 'cuenta' || open === 'guardado' ? <DeviceScreen view={open} api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} onOpenAccount={() => { api.setMessage(''); selectPage('cuenta'); }} />
-      : open === 'ayuda' ? <HelpScreen api={api} onDone={close} />
+      : open === 'ayuda' ? <HelpScreen api={api} onDone={close} onReplayPrices={replayPrices} />
       : menu;
     return (
       <View style={styles.flex}>
@@ -116,7 +119,8 @@ export function AjustesScreen({
           importantForAccessibility={open === 'precios' ? 'auto' : 'no-hide-descendants'}
         >
           <SettingsScreen api={api} active={active && open === 'precios'} onDone={close} onDirtyChange={setPricesDirty}
-            preparedPromo={preparedPromo} onConsumePreparedPromo={onConsumePreparedPromo} />
+            preparedPromo={preparedPromo} onConsumePreparedPromo={onConsumePreparedPromo}
+            tutorialReplay={pricesTutorialReplay} onTutorialEnd={() => setPricesTutorialReplay(false)} />
         </View>
         {open !== 'precios' && <View style={styles.flex}>{sub}</View>}
       </View>

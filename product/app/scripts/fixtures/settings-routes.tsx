@@ -313,6 +313,8 @@ const PEOPLE: AccountEntry[] = [
   { uid: 'ficticia-4', name: 'Dora Ficticia', email: 'dora@ejemplo.test', emailVerified: false, role: 'colaboradora', status: 'pendiente', permissions: [], requestedAt: '2026-12-13T18:00:00.000Z' },
 ];
 const session = { store, images: transport, linkedCode: SELF ? 'TALLER-FICTICIO' : null };
+// #352 (P-39, ?tutorial): the tutorial of Precios not seen yet on this phone; «Entendido» counts its marks.
+const tutorialFlag = screenFlags.has('tutorial');
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
@@ -325,6 +327,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
   const [deliveryQuestions, setDeliveryQuestions] = useState<DeliveryQuestion[]>([]);
+  const [tutorialSeen, setTutorialSeen] = useState(!tutorialFlag);
   // The delivery rules and their questions are read from the store, as the app's session does after each write.
   const refreshDelivery = async () => {
     const records = await store.listRecords();
@@ -530,7 +533,9 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       setParked((current) => current.filter((entry) => entry.uid !== uid));
       return true;
     },
-    welcomeReady: true, welcomeOpen: false,
+    welcomeReady: true, welcomeOpen: false, firstTip: false,
+    pricingTutorialSeen: tutorialSeen,
+    finishPricingTutorial: () => { setTutorialSeen(true); browser.tutorialMarks = (Number(browser.tutorialMarks) || 0) + 1; },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {

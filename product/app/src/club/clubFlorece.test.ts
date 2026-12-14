@@ -24,7 +24,7 @@ describe('clubView', () => {
     expect(view.count).toBe('3 de 8');
     expect(view.countRest).toBe(" d'tallitos · hasta el 31 de diciembre");
     expect(view.rings).toEqual(['flor', 'flor', 'flor', 'vacio', 'vacio', 'vacio', 'vacio', 'vacio']);
-    expect(view.rule).toBe('Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · faltan 5');
+    expect(view.rule).toBe("Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · faltan 5 para su d'tallito sorpresa");
     expect(view.canRedeem).toBe(false);
     expect(view.notice).toBeNull();
     expect(view.undo).toBeNull();
@@ -96,7 +96,7 @@ describe('clubView', () => {
     expect(view.owed).toBe(1);
     expect(view.count).toBe('0 de 8');
     expect(view.countRest).toBe(" d'tallitos · debe 1 d'tallito");
-    expect(view.rule).toBe('El próximo pedido que llegue pagado y con el mínimo del Club repone esa flor · faltan 9 para otro regalo');
+    expect(view.rule).toBe("El próximo pedido que llegue pagado y con el mínimo del Club repone esa flor · faltan 9 para otro d'tallito sorpresa");
     expect(view.undo).toBeNull();
   });
 
