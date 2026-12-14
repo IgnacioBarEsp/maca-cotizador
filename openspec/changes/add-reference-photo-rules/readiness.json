@@ -15,9 +15,9 @@
       "profileCondition": null
     },
     {
-      "id": "data-integrity-tests",
+      "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "Vitest de shared con --pool=threads: 25 archivos, 283 pruebas en verde, incluidas las de reference-photos.test.ts.",
+      "evidence": "product/shared/test/reference-photos.test.ts · límite, nota, purga (incluye rechazada y pedido cancelado), fotos traspasadas y lo compartible. Vitest de shared: 284/284.",
       "justification": null,
       "profileCondition": null
     },
@@ -48,6 +48,27 @@
       "evidence": "Pendiente.",
       "justification": null,
       "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin datos persistidos ni migración: el change solo agrega reglas puras en shared.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin datos persistidos ni migración: el change solo agrega reglas puras en shared. Revertir el PR basta.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Las reglas son funciones puras sin estado compartido.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
     }
   ],
   "evidence": [
@@ -73,6 +94,46 @@
       "status": "pending",
       "ref": "openspec/changes/add-reference-photo-rules/design.md",
       "justification": "Pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Sin pantalla en este change; la pantalla P-26 A2 trae su propia revisión.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente de la revisión adversarial.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente: la contradicción con D-022 y los plazos del Worker la decide Ignacio o MACA.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Sin datos guardados en este change.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente: la retención de 30 días es un supuesto y el Worker usa otros plazos.",
       "profileCondition": null
     }
   ],

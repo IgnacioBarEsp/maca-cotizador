@@ -13,7 +13,7 @@
 
 ## 3. Evidencia
 
-- [x] 3.1 `openspec validate --strict` válido; Vitest de shared 283/283 con `--pool=threads`.
+- [x] 3.1 `openspec validate --strict` válido; Vitest de shared 284/284 con `--pool=threads`.
 - [ ] 3.2 Revisión adversarial desde un contexto limpio.
 
 ## 4. Archivo

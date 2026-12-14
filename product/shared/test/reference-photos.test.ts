@@ -77,4 +77,13 @@ describe('datos para compartir', () => {
       expect(JSON.stringify(payload)).not.toMatch(/llave-privada|nota privada/);
     }
   });
+
+  it('purga las fotos de una cotización rechazada y de un pedido cancelado, y conserva las de uno activo', () => {
+    const records: ReferencePhotoEntity[] = [
+      { entity: 'quote', id: 'r', status: 'rechazada', closedAt: '2026-12-10T05:00:00Z', photos: [{ key: 'rechazada' }] },
+      { entity: 'order', state: 'cancelado', cancelledAt: '2026-12-10T05:00:00Z', photos: [{ key: 'pedido-cancelado' }] },
+      { entity: 'order', state: 'entregado', deliveredAt: '2026-12-14T05:00:00Z', photos: [{ key: 'reciente' }] },
+    ];
+    expect(photosToPurge(records, new Date('2026-12-15T06:00:00Z'))).toEqual(['rechazada', 'pedido-cancelado']);
+  });
 });

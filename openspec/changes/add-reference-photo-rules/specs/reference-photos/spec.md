@@ -18,10 +18,14 @@ The product SHALL allow at most 3 reference photos per quote and SHALL show the 
 
 ### Requirement: Reference photo retention
 
-The product SHALL list for purge the photos of an order delivered 30 or more days ago and of a quote that is cancelled or expired. A photo SHALL NOT be purged while any other record still uses it, and an accepted quote SHALL NOT purge photos that its order now owns.
+The product SHALL list for purge the photos of an order delivered 30 or more days ago and of an order that is cancelled, and of a quote that is cancelled, rejected or expired. A photo SHALL NOT be purged while any other record still uses it, and an accepted quote SHALL NOT purge photos that its order now owns.
 
 #### Scenario: Delivered order
 - **WHEN** an order was delivered 30 days ago or more
+- **THEN** its photo keys are listed for purge.
+
+#### Scenario: Rejected quote or cancelled order
+- **WHEN** a quote is rejected or an order is cancelled
 - **THEN** its photo keys are listed for purge.
 
 #### Scenario: Photo moved to the order

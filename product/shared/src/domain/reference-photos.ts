@@ -33,7 +33,7 @@ interface PhotoHolder {
 
 export type ReferencePhotoEntity =
   | (PhotoHolder & { entity: 'quote'; id: string; status: QuoteStatus; validUntil?: string | null; closedAt?: string | null })
-  | (PhotoHolder & { entity: 'order'; quoteId?: string | null; deliveredAt?: string | null });
+  | (PhotoHolder & { entity: 'order'; quoteId?: string | null; state?: string; deliveredAt?: string | null; cancelledAt?: string | null });
 
 /** Returns storage keys whose reference photos are due and have no remaining use in the supplied records. */
 export function photosToPurge(entities: readonly ReferencePhotoEntity[], today: Date): string[] {
@@ -51,12 +51,13 @@ export function photosToPurge(entities: readonly ReferencePhotoEntity[], today: 
   for (const entity of entities) {
     if (entity.entity === 'order') {
       const delivered = entity.deliveredAt ? new Date(entity.deliveredAt) : null;
-      const target = delivered && Number.isFinite(delivered.getTime()) && localDate(delivered) <= cutoff ? due : retained;
+      const cancelled = entity.state === 'cancelado' && (!entity.cancelledAt || Date.parse(entity.cancelledAt) <= today.getTime());
+      const target = cancelled || (delivered && Number.isFinite(delivered.getTime()) && localDate(delivered) <= cutoff) ? due : retained;
       for (const photo of entity.photos ?? []) target.add(photo.key);
       continue;
     }
 
-    const cancelled = entity.status === 'cancelada' && (!entity.closedAt || Date.parse(entity.closedAt) <= today.getTime());
+    const cancelled = (entity.status === 'cancelada' || entity.status === 'rechazada') && (!entity.closedAt || Date.parse(entity.closedAt) <= today.getTime());
     const target = cancelled || isExpired(entity, today) ? due : retained;
     const transferred = entity.status === 'aceptada' ? orderPhotoKeys.get(entity.id) : undefined;
     // A converted quote mirrors the photos that its order now owns.
