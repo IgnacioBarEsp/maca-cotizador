@@ -216,7 +216,8 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
         await fits('apartado solo perdido');
         await shot('apartado-solo-perdido');
         await button('Borrar sin verlo').click();
-        await text('¿Borrar 3 cosas perdidas al restaurar? Es la única copia que queda.').waitFor();
+        // The question is the window's name, as in every ConfirmWindow: TalkBack reads it, the screen shows the row and the choices.
+        await page.getByRole('dialog', { name: '¿Borrar 3 cosas perdidas al restaurar? Es la única copia que queda.' }).waitFor();
         await button('Conservar').click();
         assert.equal((await state()).parked.length, 1);
       });
