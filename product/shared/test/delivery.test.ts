@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   applyDeliveryOps,
   deliveryFields,
@@ -15,11 +15,20 @@ import {
   readDeliveryRules,
   shiftOverlaps,
   shiftsForDate,
+  type DeliveryOp,
   type DeliveryRules,
   type DeliveryShift,
 } from '../src/domain/delivery';
 import { validateRecord } from '../src/domain/dictionary';
-import { SEED_SETTINGS } from '../src/domain/seed';
+import { SEED_SETTINGS, SETTING_ID } from '../src/domain/seed';
+import {
+  answerDeliveryQuestion, DELIVERY_OPS_META, DELIVERY_QUESTIONS_META, DELIVERY_RETRY_STOPS, DeliveryLockMovedError,
+  hasDeliveryRetries, readDeliveryQuestions, rebaseDeliveryConflicts,
+} from '../src/protocol/delivery-sync';
+import { SyncEngine } from '../src/protocol/engine';
+import { MemoryRecordStore } from '../src/protocol/memory-store';
+import type { Conflict, LocalRecord } from '../src/protocol/store';
+import { PROTOCOL_VERSION } from '../src/protocol/types';
 
 // Fictitious shifts: «Mañana» Tuesday to Saturday, «Tarde» Monday to Saturday, Sunday without delivery.
 const manana: DeliveryShift = { id: 'manana', label: 'Mañana', start: '11:30', end: '14:30', weekdays: [2, 3, 4, 5, 6] };
@@ -420,5 +429,101 @@ describe('segunda re-revisión en la nube de #95: «Deshacer» reaplicado, fila 
     // Caracteres de 3 bytes («…», «€») en los 120 de cada nombre: pasan de 16 KB y el validador lo rechaza (no se guarda).
     expect(bytes(longest('…'))).toBeGreaterThan(JSON_FIELD_MAX_BYTES);
     expect(withShifts(longest('…'))).toBe('bad_fields:shifts:tamaño');
+  });
+});
+
+describe('recuperación del reintento de entregas (D-059)', () => {
+  const dateOp = { kind: 'date-add', date: '2026-12-27' } as const;
+  const shiftEdit = planShiftEdit(rules(), tarde.id, { label: tarde.label, start: tarde.start, end: '19:30' }, 0, newId).ops[0]!;
+
+  async function staleDelivery(ops: DeliveryOp[] = [dateOp], currentRules = rules()) {
+    const store = new MemoryRecordStore();
+    const current: LocalRecord = {
+      entity: 'setting', id: SETTING_ID, revision: 2, seq: 2, deleted: false, lastOpId: 'otra-escritura',
+      updatedBy: 'otro-teléfono', fields: { ...SEED_SETTINGS, ...deliveryFields(currentRules, today) },
+    };
+    const conflict: Conflict = {
+      opId: 'escritura-vieja',
+      op: {
+        opId: 'escritura-vieja', deviceId: 'este-teléfono', entity: 'setting', entityId: SETTING_ID,
+        kind: 'update', protocolVersion: PROTOCOL_VERSION, baseRevision: 1,
+        fields: { noDeliveryDates: JSON.stringify([dateOp.date]) },
+      },
+      current,
+    };
+    await store.applyPullPage([current], {
+      [DELIVERY_OPS_META]: JSON.stringify([{ ref: 'vieja', opId: conflict.opId, key: '', ops }]),
+    }, [conflict]);
+    const offline = async () => ({ status: 503, body: { error: 'bad_request' as const } });
+    const engine = new SyncEngine(store, { push: offline, pull: offline }, {
+      deviceId: 'este-teléfono', deviceCode: 'A1',
+    }, () => 'escritura-nueva');
+    return { store, engine };
+  }
+
+  it('cuenta la poda fallida hasta el tope y conserva el aviso y las operaciones', async () => {
+    const deps = await staleDelivery();
+    vi.spyOn(deps.store, 'listPending').mockRejectedValue(new Error('No se pudo leer la cola'));
+    for (let pass = 0; pass < DELIVERY_RETRY_STOPS; pass += 1) {
+      expect(await hasDeliveryRetries(deps.store)).toBe(true);
+      await expect(rebaseDeliveryConflicts(deps, today)).rejects.toThrow('No se pudo leer la cola');
+    }
+    expect(await hasDeliveryRetries(deps.store)).toBe(false);
+    await expect(rebaseDeliveryConflicts(deps, today)).resolves.toEqual({ rebased: 0, questions: 0 });
+    expect(await deps.store.listConflicts()).toHaveLength(1);
+    expect(JSON.parse((await deps.store.getMeta(DELIVERY_OPS_META))!)).toMatchObject([
+      { ops: [dateOp], stops: DELIVERY_RETRY_STOPS },
+    ]);
+  });
+
+  it('contesta la pregunta que se tocó aunque se revierta una copia idéntica de otra', async () => {
+    const currentRules = rules();
+    currentRules.shifts[1]!.end = '20:00';
+    const deps = await staleDelivery([shiftEdit, dateOp], currentRules);
+    const conflict = applyDeliveryOps(currentRules, [shiftEdit]).conflicts[0]!;
+    const first = { conflict, restore: null };
+    const second = { conflict: { ...conflict, id: manana.id }, restore: null };
+    await deps.store.setMeta({ [DELIVERY_QUESTIONS_META]: JSON.stringify([first, second]) });
+    const visible = await readDeliveryQuestions(deps.store);
+    const update = vi.spyOn(deps.engine, 'update').mockRejectedValue(new DeliveryLockMovedError());
+
+    await expect(rebaseDeliveryConflicts(deps, today)).rejects.toBeInstanceOf(DeliveryLockMovedError);
+    expect(update).toHaveBeenCalledTimes(3);
+    await answerDeliveryQuestion(deps, visible[1]!.id, 'theirs', today);
+    expect(await readDeliveryQuestions(deps.store)).toMatchObject([first]);
+  });
+
+  it('reanuda la fecha si el proceso cierra después de preparar la reaplicación', async () => {
+    const deps = await staleDelivery();
+    const restarted = await staleDelivery();
+    const persist = deps.store.setMeta.bind(deps.store);
+    vi.spyOn(deps.store, 'setMeta').mockImplementation(async (entries) => {
+      await persist(entries);
+      if (!(DELIVERY_QUESTIONS_META in entries)) return;
+      await restarted.store.setMeta({
+        [DELIVERY_OPS_META]: await deps.store.getMeta(DELIVERY_OPS_META),
+        [DELIVERY_QUESTIONS_META]: await deps.store.getMeta(DELIVERY_QUESTIONS_META),
+      });
+      throw new Error('Cierre simulado antes de encolar');
+    });
+
+    await expect(rebaseDeliveryConflicts(deps, today)).rejects.toThrow('Cierre simulado antes de encolar');
+    expect(await hasDeliveryRetries(restarted.store)).toBe(true);
+    expect(await rebaseDeliveryConflicts(restarted, today)).toEqual({ rebased: 1, questions: 0 });
+    const setting = await restarted.store.getRecord('setting', SETTING_ID);
+    expect(readDeliveryRules(setting!.fields).noDeliveryDates).toContain(dateOp.date);
+    expect(await restarted.store.listConflicts()).toEqual([]);
+  });
+
+  it('limpia en la siguiente pasada el aviso de una fecha ya reaplicada', async () => {
+    const deps = await staleDelivery();
+    const update = vi.spyOn(deps.engine, 'update');
+    vi.spyOn(deps.store, 'clearConflict').mockRejectedValueOnce(new Error('No se pudo limpiar el aviso'));
+    await expect(rebaseDeliveryConflicts(deps, today)).rejects.toThrow('No se pudo limpiar el aviso');
+    expect(await hasDeliveryRetries(deps.store)).toBe(true);
+    expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 0, questions: 0 });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(await deps.store.listConflicts()).toEqual([]);
+    expect((await deps.store.listPending()).map(({ op }) => op.opId)).toEqual(['escritura-nueva']);
   });
 });

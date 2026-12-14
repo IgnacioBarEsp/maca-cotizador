@@ -81,9 +81,9 @@
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: sin migración, pero D-057 tiene costo al volver atrás: con más de 10 filas de turnos guardadas, un Worker o una app anteriores rechazan cualquier guardado de ajustes (bad_fields:shifts:lista). El ensayo de volver atrás va con el gate de archivo en la PC.",
+      "status": "passed",
+      "evidence": "Ensayo en la PC (13 de diciembre) con Vitest y el validador de main copiado aparte: main acepta los ajustes que #95 guarda con filas apagadas y replacedBy mientras haya hasta 10 filas, y rechaza 11 filas guardadas. Confirma la regla de D-057: revertir solo antes de pasar de 10 filas; después, arreglar hacia adelante. Archivos del ensayo borrados.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -109,23 +109,23 @@
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": "product/app/scripts/test-delivery-rules.mjs en Edge (Orquestador, punta de #49, 14 de diciembre): pasó, con controles de 48 px, sin palabras partidas ni desborde a 360 y 320 px y con texto al 200 %.",
-      "justification": "SKIP: el script no recorre los avisos de D-057, la pregunta de lista llena (m-N2) ni la fila de Tu cuenta (m-B); quedan en la tarea 2b.5, en la PC.",
+      "status": "passed",
+      "evidence": "product/app/scripts/test-delivery-rules.mjs en Edge (Orquestador, PC, 13 de diciembre): 49 de 49, con los avisos de D-057, «Deshacer» de m-N1, la pregunta de m-N2 y la fila de m-B; controles de 48 px, sin palabras partidas ni desborde a 360 y 320 px con texto al 200 %.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "SKIP: falta confirmar las capturas de MACA_DELIVERY_CAPTURE_DIR de la corrida en Edge y comparar con P-11 en 11-galeria; con la tarea 2b.5 en la PC.",
+      "status": "passed",
+      "evidence": "product/app/scripts/test-delivery-rules.mjs en Edge (Orquestador, PC, 13 de diciembre): 49 de 49, con los avisos de D-057, «Deshacer» de m-N1, la pregunta de m-N2 y la fila de m-B; 60 capturas a 360 × 800 y 320 × 640, revisadas contra P-11 de 11-galeria.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": "test-delivery-rules.mjs en Edge a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador, punta de #49): pasó.",
-      "justification": "SKIP: falta la tarea 2b.5 (avisos de D-057, m-N2 y m-B) a esos tamaños; la nube no tiene navegador.",
+      "status": "passed",
+      "evidence": "product/app/scripts/test-delivery-rules.mjs en Edge (Orquestador, PC, 13 de diciembre): 49 de 49, con los avisos de D-057, «Deshacer» de m-N1, la pregunta de m-N2 y la fila de m-B, a 360 × 800 y 320 × 640, con texto al 100 y al 200 %.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -235,17 +235,17 @@
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
-      "justification": "SKIP: Edge recorrió los flujos principales con roles y nombres (test-delivery-rules.mjs); sin lector de pantalla ni la tarea 2b.5. Queda para la PC o el lote del S21 (#254).",
+      "justification": "Edge recorrió todos los flujos, 2b.5 incluida, por roles y nombres accesibles: botones de turno, «Deshacer», «Entendido» de m-N2 y los avisos como texto (test-delivery-rules.mjs, 49 de 49, 13 de diciembre). TalkBack y el S21 quedan en SKIP, sin medir, en #254.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/ux/11-galeria.md",
-      "justification": "SKIP: comparar las capturas de Edge con P-11 de la galería; va con la tarea 2b.5 en la PC.",
+      "justification": "Orquestador (PC, 13 de diciembre): las capturas de Edge de los avisos de D-057, m-N1, m-N2 y m-B coinciden con P-11 de la galería: aviso en rojo bajo el campo, acción visible y «Entendido» en la pregunta.",
       "profileCondition": null
     },
     {
@@ -253,15 +253,15 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
-      "justification": "Claude (nube): revisión R1 CAMBIOS, R2, R3 y R4 APROBADO; re-revisión de Q1 APROBADO; revisión de pruebas APROBADO; revisión independiente de D-059 CAMBIOS → corregido; re-revisión de D-059 APROBADO con 2 arreglos. 0 Blocker y 0 Major abiertos.",
+      "justification": "Claude (nube): revisión R1 CAMBIOS, R2, R3 y R4 APROBADO; re-revisión de Q1 APROBADO; revisión de pruebas APROBADO; revisión independiente de D-059 CAMBIOS → corregido; re-revisión de D-059 APROBADO con 2 arreglos. 0 Blocker y 0 Major abiertos. PC (13 dic): Codex revisó D-059 (3 Major + 1 Minor, CX-95D); corregidos en b29160d6 con 4 pruebas; segunda revisión (subagente Sonnet, contexto limpio) 0 Blocker y 0 Major, 3 Minor (uno anotado como límite conocido en design.md). Diseño: capturas de Edge contra P-11, 49 de 49 tras el arreglo.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Revertir los commits antes de publicar. Tras publicar, el Worker anterior vuelve a aceptar escrituras sin baseRevision y los turnos apagados siguen siendo válidos para la app anterior porque no tienen días. Riesgo de D-057: publicar la app nueva en todos los teléfonos antes de que una tienda pase de 10 filas de turnos guardadas; una app anterior a #95 con más de 10 filas no puede guardar precios hasta actualizarse. Si ya hay más de 10 filas, volver a un Worker o a una app anteriores hace que cualquier guardado de ajustes falle con bad_fields:shifts:lista hasta quitar filas a mano; revertir D-057 antes de publicar no tiene ese costo. D-059 se revierte con su commit: solo cambia el meta del teléfono.",
-    "status": "pending",
+    "status": "verified",
     "evidence": "docs/residencia/evidence/E-072-delivery-rules-p11-part1.md",
-    "justification": "SKIP: sin ensayo de volver atrás en un entorno publicado; va con el gate de archivo en la PC."
+    "justification": "Ensayado en la PC (13 de diciembre) contra el validador de main: hasta 10 filas, main acepta los ajustes de #95; con 11, los rechaza. Antes de publicar, se revierte con los commits; después de pasar de 10 filas, se arregla hacia adelante (D-057)."
   },
   "adversarialReview": {
     "status": "passed",

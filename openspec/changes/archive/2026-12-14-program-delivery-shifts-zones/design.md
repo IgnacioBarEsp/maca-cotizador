@@ -1,6 +1,6 @@
 # Diseño de program-delivery-shifts-zones (#95)
 
-El diseño visual es [P-11](../../../docs/residencia/ux/propuestas/P-11/README.md), variante B′ con la ronda 2b, elegida por delegación del orquestador. Este change programa sus secciones 3 y 4 y la parte de dos teléfonos de la sección 8; las pantallas van en la parte 2.
+El diseño visual es [P-11](../../../../docs/residencia/ux/propuestas/P-11/README.md), variante B′ con la ronda 2b, elegida por delegación del orquestador. Este change programa sus secciones 3 y 4 y la parte de dos teléfonos de la sección 8; las pantallas van en la parte 2.
 
 ## Operaciones por fila
 
@@ -42,7 +42,7 @@ Ninguna llave nueva de primer nivel. La app anterior filtra por `weekdays` y un 
 
 ## Preguntas abiertas decididas al preparar el archivo
 
-El orquestador pidió decidirlas aquí con el criterio de lo más seguro para los datos y, para el reintento, un tope de intentos con aviso. Quedan en [D-059](../../../docs/residencia/03-decisions.md).
+El orquestador pidió decidirlas aquí con el criterio de lo más seguro para los datos y, para el reintento, un tope de intentos con aviso. Quedan en [D-059](../../../../docs/residencia/03-decisions.md).
 
 - **Q-N1 de la re-revisión: la poda de `keepWaiting` frente a un guardado que espera el candado.** Decidido: la entrada se conserva. `saveDeliveryOps` marca su entrada como en curso hasta que la escritura tiene `opId`; `keepWaiting` no la poda y `entryOf` e `inSavedOrder` no la toman por la de otra escritura con el mismo parche. Además, si al encolar la entrada ya no está (otra escritura del meta la pisó), vuelve con el `opId` de la escritura. Las lecturas y escrituras de `deliveryOps` pasan de una en una por almacén (`withMetaLock`), sin envolver nunca a `engine.update`, para no esperar al motor con el candado del meta. Lo mismo vale para `deliveryQuestions`: el reintento relee las preguntas en cada intento y, si lo deshace, quita solo las que ese intento agregó; «Usar la mía» o «Conservar la otra» quita su pregunta por valor y no por posición (Major 1 de la revisión independiente de D-059).
 - **Q-1 de la re-revisión de Q1: un error que se repite hacía reintentar cada 12 s en silencio.** Decidido: tope de `DELIVERY_RETRY_STOPS` = 5 pasadas paradas por escritura, contadas en su entrada (`stops`). Cuenta toda pasada que para en esa escritura salvo `LocalWriteScopeError` (el motor retirado por un cambio de cuenta no dice nada de la escritura). Al llegar al tope, `hasDeliveryRetries` ya no la cuenta, el reintento la salta como si no tuviera operaciones y su aviso de conflicto común se queda en «Tu cuenta y este teléfono»; las operaciones siguen en el meta hasta que la florista quita el aviso. También cuenta una pasada que paró porque la lista se movió tres veces bajo el candado. El conteo no se reinicia solo: si la causa desaparece, la florista vuelve a guardar desde «Días y horas de envío» o «Zonas de envío». Si la tienda ni siquiera puede contar, el conteo no avanza y se sigue reintentando como antes: es el único caso sin tope.
@@ -52,4 +52,6 @@ El orquestador pidió decidirlas aquí con el criterio de lo más seguro para lo
 
 ## Evidencia local
 
-Ver [E-072](../../../docs/residencia/evidence/E-072-delivery-rules-p11-part1.md).
+Ver [E-072](../../../../docs/residencia/evidence/E-072-delivery-rules-p11-part1.md).
+
+- **Límite conocido (revisión del arreglo de D-059, 13 de diciembre):** si la app se cierra entre encolar la reaplicación y guardar la marca `resolved`, al reabrir se reaplican las mismas operaciones y puede salir una pregunta repetida. No se pierde nada: las operaciones originales se conservan hasta esa marca. No hay escritura atómica entre la cola y el meta del teléfono.

@@ -1,8 +1,7 @@
 // Edge walkthrough of «Días y horas de envío» and «Zonas de envío» (P-11, F-18) at 360 × 800 and 320 × 640, and at both
-// with every text at 200 %. It measures the two cases the brief names: a day left without shifts («Domingo») and a shift
-// with future orders turned off («Tarde», 3 orders), plus the question when another phone changed the same shift.
-// Fictitious data only (D-031). Written in the cloud, where there is no browser: it has not run yet. Run it locally with
-// node --test scripts/test-delivery-rules.mjs; MACA_DELIVERY_CAPTURE_DIR keeps the captures.
+// with every text at 200 %. Includes the limits, undo, conflicts from another phone and delivery settings lost after a restore.
+// Fictitious data only (D-031). Run with node --test scripts/test-delivery-rules.mjs;
+// MACA_DELIVERY_CAPTURE_DIR keeps the captures.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -43,17 +42,34 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
       const text = (name) => page.getByText(name, { exact: typeof name === 'string' }).filter({ visible: true }).first();
       const state = () => page.evaluate(() => globalThis.deliveryFixture());
       const shift = async (id) => (await state()).shifts.find((item) => item.id === id);
-      const open = async () => {
-        await page.goto(url + '/?turnos');
+      const settings = async (fixtureCase = '') => {
+        await page.goto(`${url}/?turnos=${fixtureCase}`);
         await setTextSize(page, percent);
         await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
+      };
+      const open = async (fixtureCase) => {
+        await settings(fixtureCase);
         await button(/^Reglas de tus cotizaciones/).click();
       };
-      const days = async () => {
-        await open();
+      const days = async (fixtureCase) => {
+        await open(fixtureCase);
         await button(/^Días y horas de envío\./).click();
         await text('Días y horas de envío').waitFor();
       };
+      const field = (name) => page.getByRole('textbox', { name, exact: true });
+      const addSundayShift = async (name, end) => {
+        await button('Agregar turno el domingo').click();
+        await field('Nombre').fill(name);
+        await field('Empieza').fill('2:00 p. m.');
+        await field('Termina').fill(end);
+        await button('Agregar turno').click();
+      };
+      const editTarde = async (end) => {
+        await button(/^Tarde, /).click();
+        await field('Termina').fill(end);
+        await button('Guardar turno').click();
+      };
+      const undoHours = button(/^Deshacer: 3 pedidos ya apartados en Tarde conservan/);
       const fits = async (name) => {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: desborde`);
         const small = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=switch],[role=checkbox],input')]
@@ -214,6 +230,112 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
         await shot('zonas');
         await button(/^Deshacer/).click();
         await page.waitForFunction(() => globalThis.deliveryFixture().then((state) => state.zones.length === 4));
+      });
+
+      await step('D-057: el décimo turno a la vista cabe, el siguiente muestra el aviso', async () => {
+        await days('visible');
+        await button(/^Domingo: /).click();
+        await addSundayShift('Turno adicional', '3:00 p. m.');
+        await toggle(/^Turno adicional,/).waitFor();
+        const { shifts } = await state();
+        assert.equal(shifts.filter((item) => !item.replacedBy).length, 10);
+        assert.ok(shifts.some((item) => item.off && !item.replacedBy), 'los apagados también ocupan lugar');
+        await addSundayShift('Turno que no cabe', '4:00 p. m.');
+        const notice = text('Caben 10 turnos, contando los apagados. Quita uno que ningún pedido use.');
+        await notice.scrollIntoViewIfNeeded();
+        assert.deepEqual((await state()).shifts, shifts);
+        await shot('tope-turnos-visibles');
+        await fits('tope de 10 turnos a la vista');
+      });
+
+      await step('D-057: las horas nuevas llenan las 30 filas guardadas y el siguiente cambio muestra el aviso', async () => {
+        await days('guardados');
+        assert.equal((await state()).shifts.length, 29);
+        await editTarde('8:00 p. m.');
+        await undoHours.waitFor();
+        const { shifts } = await state();
+        assert.equal(shifts.length, 30);
+        assert.equal(shifts.filter((item) => !item.replacedBy).length, 6);
+        // The new row needs an order of its own for the next edit to require another row.
+        const replacement = shifts.find((item) => item.id === 'tarde').replacedBy;
+        assert.ok(replacement);
+        await page.evaluate((id) => globalThis.deliveryTakeOrder(id), replacement);
+        await page.waitForFunction((id) => globalThis.deliveryFixture().then(({ orderShiftIds }) => orderShiftIds.includes(id)), replacement);
+        await editTarde('9:00 p. m.');
+        const notice = text('Ya hay 30 turnos guardados, contando los anteriores que conservan sus pedidos. Quita uno que ningún pedido use para cambiar estas horas.');
+        await notice.scrollIntoViewIfNeeded();
+        assert.deepEqual((await state()).shifts, shifts);
+        await shot('tope-turnos-guardados');
+        await fits('tope de 30 filas guardadas');
+      });
+
+      await step('m-N1: «Deshacer» de unas horas recuperadas cuenta solo el pedido nuevo', async () => {
+        await days('deshacer');
+        const before = await state();
+        assert.equal(before.orderShiftIds.filter((id) => id === 'tarde-anterior').length, 1);
+        await editTarde('8:00 p. m.');
+        await undoHours.waitFor();
+        assert.equal((await shift('tarde')).replacedBy, 'tarde-anterior');
+        assert.equal((await state()).shifts.length, before.shifts.length, 'volvió la fila anterior');
+        await page.evaluate(() => globalThis.deliveryTakeOrder('tarde-anterior'));
+        await page.waitForFunction(() => globalThis.deliveryFixture().then(({ orderShiftIds }) =>
+          orderShiftIds.filter((id) => id === 'tarde-anterior').length === 2));
+        await shot('deshacer-turno-recuperado');
+        await fits('horas recuperadas');
+        await inView(undoHours, 'horas recuperadas');
+        await undoHours.click();
+        const notice = text('Tarde volvió a 4:00 a 7:00 p. m. El turno de 4:00 a 8:00 p. m. queda apagado: 1 pedido ya lo usa.');
+        await notice.scrollIntoViewIfNeeded();
+        assert.deepEqual((await state()).shifts, before.shifts, 'la fila vuelve a quedar escondida con ambos pedidos');
+        assert.equal((await state()).orderShiftIds.filter((id) => id === 'tarde-anterior').length, 2);
+        await shot('turno-recuperado-deshecho');
+        await fits('conteo después de deshacer');
+      });
+
+      await step('m-N2: la lista llena en el otro teléfono deja una pregunta al reaplicar «Deshacer»', async () => {
+        await days('reintento');
+        assert.equal((await state()).shifts.filter((item) => !item.replacedBy).length, 10);
+        await editTarde('8:00 p. m.');
+        await undoHours.waitFor();
+        const { shifts } = await state();
+        const replacement = shifts.find((item) => item.id === 'tarde').replacedBy;
+        assert.ok(replacement);
+        await page.evaluate(() => globalThis.deliveryAcceptHours());
+        await undoHours.click();
+        await undoHours.waitFor({ state: 'hidden' });
+        assert.equal((await shift('tarde')).end, '19:00', 'se deshicieron las horas en este teléfono');
+
+        // The other phone removed the replacement and filled its place before this phone sent its undo.
+        const remote = shifts.filter((item) => item.id !== replacement);
+        remote.push({ id: 'turno-del-otro-telefono', label: 'Turno del otro teléfono', start: '14:00', end: '15:00', weekdays: [0] });
+        const questions = await page.evaluate((rows) => globalThis.deliveryFullFromOtherPhone(rows), remote);
+        assert.deepEqual(questions.map(({ conflict }) => [conflict.kind, conflict.list, conflict.op.kind]), [['full', 'shifts', 'shift-unreplace']]);
+        const notice = text('En el otro teléfono llenaron la lista de turnos y tu cambio no cupo.');
+        await notice.scrollIntoViewIfNeeded();
+        await button('Entendido').waitFor();
+        assert.deepEqual((await state()).shifts, remote);
+        await shot('deshacer-reaplicado-lista-llena');
+        await fits('pregunta de lista llena');
+        await button('Entendido').click();
+        await notice.waitFor({ state: 'hidden' });
+        assert.equal((await state()).questions, 0);
+        assert.deepEqual((await state()).shifts, remote);
+      });
+
+      await step('m-B: Tu cuenta muestra el turno, la fecha y la zona del ajuste perdido', async () => {
+        await settings('recuperado');
+        await button(/^Tu cuenta y este teléfono/).click();
+        await text('Se perdió al restaurar tu cuenta').waitFor();
+        const hours = text('Turno «Turno de recuperación»: 10:00 a. m. a 2:00 p. m., sale de lunes a viernes');
+        await hours.scrollIntoViewIfNeeded();
+        const row = hours.locator('..');
+        await row.getByText('Reglas de tus cotizaciones', { exact: true }).waitFor();
+        await row.getByText(/^Días sin envío: 15 de enero de \d{4}$/).waitFor();
+        await row.getByText('Zona «Zona ficticia de recuperación»: $55', { exact: true }).waitFor();
+        await row.getByText('Tu cuenta tiene otra versión, en Reglas de tus cotizaciones: compárala y corrige lo que falte.', { exact: true }).waitFor();
+        await row.getByRole('button', { name: 'Quitar la copia de este ajuste', exact: true }).waitFor();
+        await shot('ajuste-de-envio-perdido');
+        await fits('ajuste de envío perdido al restaurar');
       });
 
       assert.deepEqual(errors, [], `${size}: errores en la consola`);

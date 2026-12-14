@@ -28,14 +28,14 @@ export function ZonesScreen({ api, onDone }: { api: SessionApi; onDone: () => vo
   const back = () => { if (!writes.busy) { api.setMessage(''); onDone(); } };
   useBack(back, api.phase === 'lista' && open === null);
 
-  const questions = api.deliveryQuestions.map((question, index) => ({ question, index })).filter(({ question }) => isZoneQuestion(question.conflict));
+  const questions = api.deliveryQuestions.map((question) => ({ question, index: question.id })).filter(({ question }) => isZoneQuestion(question.conflict));
   const rowQuestion = (id: string) => questions.filter(({ question }) => question.conflict.kind !== 'full' && question.conflict.id === id);
   const loose = questions.filter(({ question: { conflict } }) => conflict.kind === 'full' || !rules.zones.some((zone) => zone.id === conflict.id));
   const rows = [
     ...rules.zones.map((zone, index) => ({ zone, gone: false, index, at: index })),
     ...gone.filter(({ zone }) => !rules.zones.some((entry) => entry.id === zone.id)).map(({ zone, index }) => ({ zone, gone: true, index, at: index - 0.5 })),
   ].sort((a, b) => a.at - b.at);
-  const answer = (index: number, choice: 'theirs' | 'mine') => void writes.answer(index, choice);
+  const answer = (id: number, choice: 'theirs' | 'mine') => void writes.answer(id, choice);
 
   async function remove(zone: DeliveryZone) {
     setOpen(null);
