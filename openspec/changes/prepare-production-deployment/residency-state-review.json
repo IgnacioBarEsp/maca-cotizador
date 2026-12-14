@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "prepare-production-deployment",
+  "issue": 65,
+  "reviewedOn": "2026-12-14",
+  "evidenceRef": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "Enlaza la guía 07 de producción y traspaso desde la tabla de tareas.",
+      "canonicalSources": [
+        "docs/residencia/guia/07 PRODUCCION Y TRASPASO.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian: el despliegue ya estaba en el plan (M7).",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Las cuentas de MACA y la retención ya son preguntas abiertas; no se agregan otras.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El calendario del despliegue y el piloto no cambia; el orden detallado vive en la guía 07, sección 10.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 14 de diciembre: producción lista para desplegar, sin desplegar (#65).",
+      "canonicalSources": [
+        "docs/residencia/evidence/E-069-produccion-segunda-revision.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis, los objetivos y el título no cambian con la preparación del despliegue.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

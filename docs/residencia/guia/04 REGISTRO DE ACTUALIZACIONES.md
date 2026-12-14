@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 14 de diciembre de 2026: producción lista para desplegar, sin desplegar
+
+- **Producción (#65).** El despliegue de producción, el APK de producción, el vigilante del respaldo y el alta y baja de cuentas están listos en flujos manuales, separados de QA. Con el repositorio público ([D-060](../03-decisions.md)), los APK salen como Release en borrador, que solo ve quien escribe en el repositorio. Falta crear las cuentas de MACA y desplegar; los pasos y el orden para el piloto están en [07 Producción y traspaso](<07 PRODUCCION Y TRASPASO.md>). La evidencia está en [E-069](../evidence/E-069-produccion-segunda-revision.md).
+
 ## 11 de diciembre de 2026: los datos personales vencidos también salen del teléfono
 
 - **Retención en el dispositivo (#222).** Cuando vence el plazo de una ficha, un pedido o una cotización, el teléfono quita también las copias que guardaba aparte: lo escrito en un cambio rechazado, los conflictos y las imágenes descargadas. Lo que no se ha enviado no se borra. Falta la prueba en Android. La evidencia está en [E-058](../evidence/E-058-device-personal-data.md).

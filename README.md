@@ -13,6 +13,7 @@ Aplicación web y Android para mantener un catálogo floral, calcular precios y 
 | Carga del catálogo completo | Importación de insumos, ramos y fotos. [E-016](docs/residencia/evidence/E-016-load-real-catalog.md) |
 | Pedidos | Agenda, estados, entrega y recordatorios. [E-017](docs/residencia/evidence/E-017-build-orders.md) |
 | Nuevo orden de la app y Ajustes | Cinco pestañas y la importación de Excel en Catálogo. [E-019](docs/residencia/evidence/E-019-reorganize-app-settings.md) |
+| Despliegue de producción | Preparado, sin desplegar: flujos manuales separados de QA, vigilante del respaldo y alta de cuentas; pasos en la [guía 07](<docs/residencia/guia/07 PRODUCCION Y TRASPASO.md>). [E-069](docs/residencia/evidence/E-069-produccion-segunda-revision.md) |
 
 El [índice de residencia](docs/residencia/README.md) reúne el plan y la evidencia. La visión y la hoja de ruta al 18 de diciembre están en el issue [#144](https://github.com/IgnacioBarEsp/maca-cotizador/issues/144).
 
@@ -67,6 +68,6 @@ npm --prefix product/server test
 
 [OpenSpec](openspec) conserva las propuestas, especificaciones, tareas y evidencias. El flujo SDD parte de un issue con alcance y criterios claros. Pasa por la compuerta de propuesta, implementación, QA, revisión adversarial y compuerta de archivo. El PR integra el cambio cuando cumple sus criterios. El [índice de ingeniería](docs/engineering/README.md) explica las compuertas. El [mapa de contexto](docs/engineering/MAPA_DE_CONTEXTO.md) dice qué carga un agente, quién es su dueño y qué gana ante una contradicción.
 
-La [CI de producto](.github/workflows/product.yml) comprueba tipos y pruebas. [Deploy QA](.github/workflows/deploy-qa.yml) prepara y comprueba el Worker y la web cuando entran cambios de producto a main. [Release APK](.github/workflows/release-apk.yml) publica una pre-release privada con APK Android arm64 firmado, SHA-256 y notas. Consulta la sección Releases del repositorio para descargarla después de su publicación.
+La [CI de producto](.github/workflows/product.yml) comprueba tipos y pruebas. [Deploy QA](.github/workflows/deploy-qa.yml) prepara y comprueba el Worker y la web cuando entran cambios de producto a main. [Release APK](.github/workflows/release-apk.yml) publica una pre-release con APK Android arm64 firmado, SHA-256 y notas; con el repositorio público (D-060) queda en borrador y solo la ven quienes escriben en el repositorio. Consulta la sección Releases del repositorio para descargarla después de su publicación.
 
 [Activar el despliegue y las Releases](docs/engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md) describe la configuración y el primer ensayo.
