@@ -73,6 +73,7 @@ describe('funciones del contrato store', () => {
   it('el tombstone remoto conserva identidad y elimina campos, incluso si llegan datos', () => {
     const result = fromRemote({ ...record('c1', 'Privado'), revision: 2, seq: 4, deleted: true });
     expect(result).toMatchObject({ id: 'c1', revision: 2, seq: 4, deleted: true, fields: {} });
+    expect(result?.fields).toEqual({});
   });
 
   it('clona estructuras sin compartir referencias y rechaza datos circulares', () => {
