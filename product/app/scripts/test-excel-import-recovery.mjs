@@ -100,7 +100,7 @@ try {
     await page.evaluate(() => { window.__macaNextFile = { mode: 'cancel' }; });
     await button('Cargar desde Excel').click();
     await text('Cargar desde Excel').waitFor();
-    await button('Elegir archivo CSV').waitFor();
+    await button('Elegir archivo').waitFor();
   };
   if (captureDir) await mkdir(captureDir, { recursive: true });
   await page.goto(url + '/?photo');
@@ -127,7 +127,7 @@ try {
 
   // 3. Otro válido y luego un fallo de lectura limpia la fuente previa.
   await setFile('valido-temporal.csv', 120, 'nombre,tipo,unidad,precio_paquete\nGerbera prueba,flor,tallo,80');
-  await button('Elegir archivo CSV').click();
+  await button('Elegir archivo').click();
   await text('valido-temporal.csv').waitFor();
   await page.evaluate(() => { window.__macaNextFile = { name: 'roto.csv', size: 120, text: async () => { throw new Error('IO error'); } }; });
   await button('Cambiar valido-temporal.csv').click();
@@ -137,7 +137,7 @@ try {
 
   // 3b. Tamaño desconocido (size === null) también limpia la fuente previa y avisa.
   await setFile('previo-ok.csv', 120, 'nombre,tipo,unidad,precio_paquete\nAstromelia base,flor,tallo,70');
-  await button('Elegir archivo CSV').click();
+  await button('Elegir archivo').click();
   await text('previo-ok.csv').waitFor();
   await setFile('sin-tamano.csv', null, 'nombre,tipo,unidad,precio_paquete\nNo debe leerse,flor,tallo,10');
   await button('Cambiar previo-ok.csv').click();
@@ -152,9 +152,9 @@ try {
       file: { name: 'selector-viejo.csv', size: 120, text: async () => 'nombre,tipo,unidad,precio_paquete\nViejo selector,flor,tallo,45' },
     };
   });
-  await button('Elegir archivo CSV').click();
+  await button('Elegir archivo').click();
   await setFile('selector-vigente.csv', 120, 'nombre,tipo,unidad,precio_paquete\nClavel vigente,flor,tallo,90');
-  await button('Elegir archivo CSV').click();
+  await button('Elegir archivo').click();
   await text('selector-vigente.csv').waitFor();
   await page.evaluate(() => window.__fireFirstPicker());
   await page.waitForTimeout(60);
@@ -182,7 +182,7 @@ try {
     window.__resolveSlow = (v) => release(v);
     window.__macaNextFile = { name: 'lento.csv', size: 120, text: () => new Promise((r) => { release = r; }) };
   });
-  await button('Elegir archivo CSV').click();
+  await button('Elegir archivo').click();
   await text('Leyendo el archivo…').waitFor();
   await button('Pegar celdas').click();
   const invalidPasted = 'nombre,tipo,unidad,precio_paquete,unidades_por_paquete\nRosa tardía,flor,tallo,mal,1';
@@ -207,7 +207,7 @@ try {
     'Listón satinado,insumo,pieza,90,0',
     ',flor,tallo,50,1',
   ].join('\n'));
-  await button('Elegir archivo CSV').click();
+  await button('Elegir archivo').click();
   await text('Corrige el archivo en Excel').waitFor();
   await text('precios-borrador.csv').waitFor();
   await text('0 de 3 filas listas para cargar').waitFor();
@@ -228,7 +228,7 @@ try {
   await capture('excel-corrige-archivo-320');
 
   await recoverBtn.click();
-  await button('Elegir archivo CSV').waitFor();
+  await button('Elegir archivo').waitFor();
   await page.setViewportSize({ width: 360, height: 800 });
 
   // 5b. Fallo al leer el paquete JSON no deja una lista vieja confirmable.
