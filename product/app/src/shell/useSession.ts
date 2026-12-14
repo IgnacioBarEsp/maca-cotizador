@@ -802,7 +802,13 @@ export function useSession() {
               throw new Error(switchWarning(plan.unsent));
             }
             setSwitchPrompt(null);
-            if (plan.kind === 'confirm-local') throw new Error(localWarning(describeUnsent(await summarizeUnsent(current.store))));
+            if (plan.kind === 'confirm-local') {
+              // Work saved between the two counts: the window opens again with the new count; the catch below starts
+              // a fresh engine, so nothing stays retired (revisión de código P-40).
+              const unsent = describeUnsent(await summarizeUnsent(current.store));
+              setLocalPrompt({ unsent });
+              throw new Error(localWarning(unsent));
+            }
             if (plan.kind === 'renew') throw new Error('No pude volver a abrir tu cuenta. Vuelve a intentarlo.');
             // This account's own work kept aside earlier goes back to its device, so the server accepts it as that device's.
             let waiting = plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;

@@ -12,6 +12,7 @@ import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import { recoveredSection } from '../sync/recovered';
 import type { SessionApi } from '../shell/useSession';
+import { describeUnsent, summarizeUnsent } from '../shell/accountLink';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
 import { syncStateName } from './saveStatus';
@@ -87,6 +88,16 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const parkedRows = useRef(new Map<string, View>()).current;
   const decision = useRef<View>(null);
   const enterButton = useRef<View>(null);
+  const signUpButton = useRef<View>(null);
+  // P-40 ronda 2 (Gemini M-2): what waits on a phone without an account, in her words («2 cotizaciones y 1 clienta»).
+  const [localWork, setLocalWork] = useState('');
+  const localStore = !api.session?.linkedCode ? api.session?.store : undefined;
+  useEffect(() => {
+    let live = true;
+    if (!localStore || api.pending === 0) setLocalWork('');
+    else void summarizeUnsent(localStore).then((summary) => { if (live) setLocalWork(describeUnsent(summary)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [localStore, api.pending]);
   // P-40: the window belongs to the tap that opened it; a screen opened later starts without it, as a stray decision does.
   const clearLocalPrompt = api.clearLocalPrompt;
   useEffect(() => { clearLocalPrompt(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -256,7 +267,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
           <View style={[styles.account, { minHeight: formHeight }]}
             onLayout={(event) => { const tall = Math.ceil(event.nativeEvent.layout.height); setFormHeight((known) => Math.max(known, tall)); }}>
           {/* Rule 8: one help line, the one for the open task. */}
-          {!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(api.pending)}</Body>}
+          {!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(localWork)}</Body>}
           {showSignIn && (
             <>
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
@@ -266,17 +277,6 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
               </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
-              {/* P-40 (#374): what she did without an account is erased only after she reads what goes and chooses it. */}
-              {api.localPrompt !== null && (
-              <ConfirmWindow open anchor={() => enterButton.current} side="above" disabled={api.busy}
-                label={LOCAL_COPY.label(api.localPrompt?.unsent ?? '')}
-                raised={<Button variant="outline" label="Entrar con mi cuenta" onPress={() => undefined} />}
-                choices={[
-                  { label: LOCAL_COPY.stay, onPress: () => { api.setMessage(''); } },
-                  { label: LOCAL_COPY.erase(api.localPrompt?.unsent ?? ''), danger: true, onPress: () => void link(false, true) },
-                ]}
-                onClose={() => api.clearLocalPrompt()} />
-              )}
               {switching && !needsLink && (
                 <ActionRows>
                   <ActionRow label="Cancelar" disabled={api.busy} onPress={() => { setSwitching(false); setPassword(''); api.setMessage(''); }} />
@@ -292,12 +292,27 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
                 autoComplete="new-password" error={passwordError ?? undefined} inputRef={signUpPassword} />
               <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
                 error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
+              <View ref={signUpButton} collapsable={false}>
               <Button variant="outline" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />
+              </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
             </>
           )}
           </View>
+          )}
+          {/* P-40 (#374, ronda 2): nothing done without an account is erased until she reads what goes and chooses it. It
+              opens below the button that asked, so the choice nearest the thumb keeps her work (Gemini M-3), from «Entrar»
+              or from «Crear cuenta» when the account is already active (revisión de código). */}
+          {api.localPrompt !== null && (
+            <ConfirmWindow open anchor={() => enterButton.current ?? signUpButton.current} side="below" disabled={api.busy}
+              label={LOCAL_COPY.label(api.localPrompt.unsent)} note={LOCAL_COPY.note(api.localPrompt.unsent)}
+              raised={<Button variant="outline" label={mode === 'crear' ? 'Crear cuenta y pedir acceso' : 'Entrar con mi cuenta'} onPress={() => undefined} disabled />}
+              choices={[
+                { label: LOCAL_COPY.stay, onPress: () => { api.setMessage(''); } },
+                { label: LOCAL_COPY.erase, danger: true, onPress: () => void link(false, true) },
+              ]}
+              onClose={() => api.clearLocalPrompt()} />
           )}
           {linked && !needsLink && !switching && !prompt && (
             // B-R2: «Cambiar contraseña» leads to its own view; the session actions sit apart from it (risky actions apart).

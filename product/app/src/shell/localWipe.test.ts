@@ -1,7 +1,7 @@
 // P-40 (#374): signing in on a phone used without an account never erases her work until she confirms it.
 import { describe, expect, it } from 'vitest';
 import { LOCAL_COPY } from '../ui/accountCopy';
-import { localWarning, planLink, type LinkInput } from './accountLink';
+import { describeUnsent, localWarning, planLink, type LinkInput } from './accountLink';
 import { floristError } from './floristError';
 
 const local: LinkInput = {
@@ -11,6 +11,10 @@ const local: LinkInput = {
 describe('P-40: entrar sin perder lo hecho sin cuenta', () => {
   it('asks before a first link erases unsent local work', () => {
     expect(planLink(local)).toEqual({ kind: 'confirm-local', unsent: 3 });
+  });
+
+  it('one unsent change is enough to ask', () => {
+    expect(planLink({ ...local, unsent: 1 })).toEqual({ kind: 'confirm-local', unsent: 1 });
   });
 
   it('erases only once she chooses «Entrar y borrar …»', () => {
@@ -37,6 +41,26 @@ describe('P-40: entrar sin perder lo hecho sin cuenta', () => {
     expect(text).toContain('2 cotizaciones y 1 clienta');
     expect(LOCAL_COPY.label('2 cotizaciones')).toContain('(2 cotizaciones)');
     expect(LOCAL_COPY.stay).toBe('Seguir sin cuenta');
-    expect(LOCAL_COPY.erase('2 cotizaciones y 1 clienta')).toBe('Entrar y borrar 2 cotizaciones y 1 clienta');
+    // Ronda 2 (Gemini M-1): the data is a visible line and the verb stays short and fixed, also at 200 %.
+    expect(LOCAL_COPY.note('2 cotizaciones y 1 clienta')).toBe('Lo de este teléfono no pasa a tu cuenta: 2 cotizaciones y 1 clienta.');
+    expect(LOCAL_COPY.erase).toBe('Borrar de este teléfono y entrar');
+  });
+});
+
+describe('P-40 revisión de código: el conteo en palabras de florista, los seis tipos', () => {
+  const none = { orders: [], payments: 0, clients: [], quotes: 0, catalog: 0, photos: 0, recovered: 0 };
+  it('names each kind in singular', () => {
+    expect(describeUnsent({ ...none, orders: ['L0-1'] })).toBe('1 pedido');
+    expect(describeUnsent({ ...none, payments: 1 })).toBe('1 pago');
+    expect(describeUnsent({ ...none, clients: ['Rosa'] })).toBe('1 clienta');
+    expect(describeUnsent({ ...none, quotes: 1 })).toBe('1 cotización');
+    expect(describeUnsent({ ...none, catalog: 1 })).toBe('1 cambio de precios');
+    expect(describeUnsent({ ...none, photos: 1 })).toBe('1 foto');
+  });
+  it('names each kind in plural and joins them with «y»', () => {
+    expect(describeUnsent({ orders: ['a', 'b'], payments: 2, clients: ['c', 'd'], quotes: 2, catalog: 2, photos: 2, recovered: 0 }))
+      .toBe('2 pedidos, 2 pagos, 2 clientas, 2 cotizaciones, 2 cambios de precios y 2 fotos');
+    expect(describeUnsent({ ...none, quotes: 2, clients: ['Rosa'] })).toBe('1 clienta y 2 cotizaciones');
+    expect(describeUnsent(none)).toBe('');
   });
 });

@@ -11,9 +11,9 @@
 
 ## 3. Evidencia
 
-- [x] 3.1 Vitest app `--pool=threads` 1268/1268 (nuevo `src/shell/localWipe.test.ts`), `src/flows` 9/9 y `tsc --noEmit` sin errores (14 dic).
+- [x] 3.1 Vitest app `--pool=threads` 1273/1273 tras la ronda 2 (nuevo `src/shell/localWipe.test.ts`), `src/flows` 9/9 y `tsc --noEmit` sin errores (14 dic).
 - [x] 3.2 Edge: `test-local-sign-in` (nuevo) 4/4, `test-first-run` 1/1, `test-account-roles` 21/21, `test-account-switch` 37/37. `test-device-retention` FAIL también en origin/main (base 0/1): previo, ajeno a este cambio.
 - [x] 3.3 Tres mutaciones de `planLink`, todas detectadas: sin `!discardLocal` (1 falla), `unsent >= 0` (1 falla), sin `!deviceId` (2 fallan).
 - [x] 3.4 Capturas reales `p40-real-ventana-360.png` y `p40-real-dentro-360.png`.
-- [ ] 3.5 Crítica externa de Gemini (`tarea-gemini.md`).
+- [x] 3.5 Crítica externa de Gemini (`INFORME-GEMINI-375.md`): 3 Major atendidos en la ronda 2 de P-40; revisión de código: 1 Major y 4 Minor atendidos (prueba de `describeUnsent`, `unsent = 1`, segundo conteo, «Crear cuenta», 200 %).
 - [ ] 3.6 Revisión adversarial de otro asiento, con sus dos mitades (código y diseño).

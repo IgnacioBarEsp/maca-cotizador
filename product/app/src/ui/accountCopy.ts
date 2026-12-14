@@ -22,9 +22,9 @@ export function limitsLine({ role, permissions }: Rights): string {
 
 /** The one help line of each task (rule 8, Orquestador M2). */
 export const ACCESS_HELP = {
-  entrar: (pending: number) => (pending > 0
-    ? (pending === 1 ? 'Un cambio está solo en este teléfono; al entrar, se reemplaza con lo de la cuenta.'
-      : `${pending} cambios están solo en este teléfono; al entrar, se reemplazan con lo de la cuenta.`)
+  // P-40 ronda 2 (Gemini M-2): the data in her words, not «cambios»; what entering does is said by the window.
+  entrar: (local: string) => (local !== ''
+    ? `En este teléfono, sin cuenta: ${local}.`
     : 'Sin cuenta, lo que guardes se queda solo en este teléfono; al entrar, se reemplaza con lo de la cuenta.'),
   // Two lines at 360 px (ronda 3): «Listo…» under the button already says she waits until she is approved.
   crear: 'Una administradora aprueba tu cuenta y elige qué puedes cambiar.',
@@ -33,7 +33,8 @@ export const ACCESS_HELP = {
 /** P-40 (#374): the house window born from «Entrar con mi cuenta» on a phone with work done without an account. */
 export const LOCAL_COPY = {
   label: (unsent: string) => `¿Entrar y borrar lo de este teléfono? Lo hecho sin cuenta (${unsent}) no pasa a tu cuenta.`,
+  /** P-40 ronda 2 (Gemini M-1, revisión de código): the data is a visible line; the verbs stay short at 200 %. */
+  note: (unsent: string) => `Lo de este teléfono no pasa a tu cuenta: ${unsent}.`,
   stay: 'Seguir sin cuenta',
-  /** The window shows only its choices (the label is spoken): the choice that erases names what goes. */
-  erase: (unsent: string) => `Entrar y borrar ${unsent}`,
+  erase: 'Borrar de este teléfono y entrar',
 } as const;

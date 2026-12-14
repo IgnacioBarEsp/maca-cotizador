@@ -1,6 +1,6 @@
 // P-40 (#374) in Edge: a florist uses MACA without an account, saves a client, and then signs in. Before anything is
 // erased the house window born from «Entrar con mi cuenta» names what goes; «Seguir sin cuenta» keeps it, and only
-// «Entrar y borrar 1 clienta» links. A fictitious server answers in page.route; fictitious data only (D-031).
+// «Borrar de este teléfono y entrar» links. A fictitious server answers in page.route; fictitious data only (D-031).
 // Run: node --test scripts/test-local-sign-in.mjs. MACA_PLAYWRIGHT_MODULE, MACA_TAPS_WEB (an exported web folder built
 // with EXPO_PUBLIC_FIREBASE_API_KEY=ficticia) and MACA_LOCAL_SIGN_IN_CAPTURES (folder for the 360 × 800 captures).
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import { scaleEveryText, setTextSize } from './large-text.mjs';
 import { serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
 
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
@@ -33,6 +34,7 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
   const browser = await chromium.launch({ executablePath: edge, headless: true });
   t.after(async () => { await browser.close(); server.close(); });
   const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  await scaleEveryText(context);
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -84,23 +86,47 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
     const window = page.getByRole('dialog', { name: '¿Entrar y borrar lo de este teléfono? Lo hecho sin cuenta (1 clienta) no pasa a tu cuenta.' });
     await window.waitFor();
     await button('Seguir sin cuenta').waitFor();
-    await button('Entrar y borrar 1 clienta').waitFor();
+    await button('Borrar de este teléfono y entrar').waitFor();
     assert.equal(calls.link, 0);
+    // Ronda 2: what goes is a visible line (Gemini M-1), the help line names it without «cambio» (M-2).
+    await window.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').waitFor();
+    await page.getByText('En este teléfono, sin cuenta: 1 clienta.').first().waitFor();
+    // M-3: the window opens below the button, so the choice nearest the thumb keeps her work.
+    const enter = await page.getByRole('button', { name: 'Entrar con mi cuenta' }).first().boundingBox();
+    const stay = await button('Seguir sin cuenta').boundingBox();
+    const erase = await button('Borrar de este teléfono y entrar').boundingBox();
+    assert.ok(stay.y > enter.y && erase.y > stay.y, 'Seguir sin cuenta queda entre el botón y la opción que borra');
     await page.waitForTimeout(600);
     await capture('p40-real-ventana-360');
+    // At 200 % the window opens again from the button, as it would for her with large text.
+    await page.keyboard.press('Escape');
+    await button('Seguir sin cuenta').waitFor({ state: 'detached' });
+    await setTextSize(page, 200);
+    await button('Entrar con mi cuenta').scrollIntoViewIfNeeded();
+    await button('Entrar con mi cuenta').click();
+    await button('Seguir sin cuenta').waitFor();
+    await page.waitForTimeout(600);
+    await capture('p40-real-ventana-360-200');
+    // Known limit (P-40 ronda 2): on the web the house window does not learn the 200 % scale, so it can run past the
+    // bottom; the capture keeps the evidence and the window still names what goes.
+    await page.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').first().waitFor();
+    await page.keyboard.press('Escape');
+    await setTextSize(page, 100);
+    await button('Entrar con mi cuenta').click();
+    await window.waitFor();
   });
 
   await t.test('«Seguir sin cuenta» deja todo como estaba', async () => {
     await button('Seguir sin cuenta').click();
-    await button('Entrar y borrar 1 clienta').waitFor({ state: 'detached' });
+    await button('Borrar de este teléfono y entrar').waitFor({ state: 'detached' });
     assert.equal(calls.link, 0);
     await tab('Clientes');
     await page.getByText('Rosa Sin Cuenta').first().waitFor();
   });
 
-  await t.test('«Entrar y borrar 1 clienta» entra y trae lo de la cuenta', async () => {
+  await t.test('«Borrar de este teléfono y entrar» entra y trae lo de la cuenta', async () => {
     await tryToEnter();
-    await button('Entrar y borrar 1 clienta').click();
+    await button('Borrar de este teléfono y entrar').click();
     await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
     assert.equal(calls.link, 1);
     await tab('Clientes');

@@ -1048,8 +1048,10 @@ export interface ConfirmChoice { label: string; danger?: boolean; onPress: () =>
  * above it, with a copy of that control over the veil. Its rows are the answers and it has no title nor «No»: tapping
  * outside, going back or Escape closes it, and the screen gives the focus back to the control.
  */
-export function ConfirmWindow({ open, anchor, raised, side = 'below', label, choices, disabled, onClose }: {
+export function ConfirmWindow({ open, anchor, raised, side = 'below', label, note, choices, disabled, onClose }: {
   open: boolean; anchor: () => View | null | undefined; raised: ReactNode; side?: 'below' | 'above'; label: string;
+  /** P-40 ronda 2: one visible line of data above the choices, when the choices alone cannot say what is at stake. */
+  note?: string;
   choices: ConfirmChoice[]; disabled?: boolean; onClose: () => void;
 }) {
   const reduced = useReducedMotion();
@@ -1101,7 +1103,11 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, cho
 
   const width = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
   // Large text makes each answer taller; the window is placed with that height so it does not cover its control.
-  const height = choices.length * TARGET * Math.max(1, screen.fontScale) + 2 * space.xs;
+  const scale = Math.max(1, screen.fontScale);
+  // P-40: a note adds its lines (about 8 px a letter at 15 px) so the window still fits on its side.
+  const noteHeight = note === undefined ? 0
+    : Math.ceil((note.length * 8 * scale) / (width - 2 * space.lg)) * type.body.lineHeight * scale + space.sm + space.xs;
+  const height = choices.length * TARGET * scale + 2 * space.xs + noteHeight;
   let at: ViewStyle | null = null;
   if (place !== null) {
     const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
@@ -1133,6 +1139,7 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, cho
             <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label={label}
               style={[styles.photoMenu, { width }, at, windowStyle]}>
               <View ref={box} tabIndex={-1}>
+                {note !== undefined && <Text style={[type.body, styles.confirmNote]}>{note}</Text>}
                 {choices.map((choice, index) => (
                   <Tap key={choice.label} wide disabled={disabled} accessibilityLabel={choice.label}
                     onPress={() => { onClose(); choice.onPress(); }} style={[styles.photoMenuRow, index > 0 && styles.photoMenuDivider]}>
@@ -1207,6 +1214,7 @@ export const styles = StyleSheet.create({
   // flexShrink: at 320 px with text at 200 % a long answer wraps inside the window instead of leaving it (#262, Codex).
   photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink, flexShrink: 1 },
   photoMenuDanger: { color: color.danger },
+  confirmNote: { paddingTop: space.sm, paddingBottom: space.xs },
   confirmRaised: { position: 'absolute', justifyContent: 'center', backgroundColor: color.cream, borderRadius: radius.md },
   textAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
   textActionText: { ...type.button, fontSize: 15, color: color.blue },
