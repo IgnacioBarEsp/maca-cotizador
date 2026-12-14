@@ -45,6 +45,18 @@ describe('contrato de RecordStore: adaptador SQLite (lógica SQL en Node, sin SQ
     });
   }
 
+  it('#262: el borrado de una app vieja no alcanza lo apartado', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(SCHEMA);
+    const store = new SqliteRecordStore(expoLike(db) as never);
+    await store.setMeta({ deviceId: 'D-nueva' });
+    await store.setAside('apartado');
+    // The wipe of the app before #262 part B, as it ran on a sign-in with another account.
+    for (const table of ['records', 'outbox', 'failed', 'conflicts', 'meta']) db.exec(`DELETE FROM ${table}`);
+    expect(await store.getMeta('deviceId')).toBeNull();
+    expect(await store.getAside()).toBe('apartado');
+  });
+
   it('una escritura que falla a la mitad deja la base como estaba (ROLLBACK)', async () => {
     const store = openStore();
     await store.setMeta({ cursor: '1' });
@@ -58,6 +70,38 @@ describe('contrato de RecordStore: adaptador SQLite (lógica SQL en Node, sin SQ
     ).rejects.toThrow('missing_pending_write');
     expect(await store.getRecord('material', 'm1')).toBeNull();
     expect(await store.getMeta('cursor')).toBe('1');
+  });
+
+  it('una limpieza de retención interrumpida no deja nada a medias y se termina al reintentar (#222)', async () => {
+    const db = new DatabaseSync(':memory:');
+    try {
+      db.exec(SCHEMA);
+      const expo = expoLike(db);
+      const op = { opId: 'op-1', deviceId: 'dev', entity: 'client' as const, entityId: 'c1', kind: 'update' as const, fields: { name: 'Ficticia' }, protocolVersion: PROTOCOL_VERSION };
+      const record = { entity: 'client' as const, id: 'c1', revision: 1, lastOpId: null, updatedBy: 'D1', seq: 3, deleted: false, fields: { name: 'Ficticia' } };
+      const clean = { ...record, seq: 9, fields: { anonymizedAt: '2026-12-10T00:00:00.000Z' } };
+      let cut = false;
+      const store = new SqliteRecordStore({ ...expo, runAsync: async (sql: string, ...params: SQLInputValue[]) => {
+        // The phone dies after the record and the rejected op were cleaned and before the image goes.
+        if (cut && sql.startsWith('DELETE FROM meta')) throw new Error('corte');
+        return expo.runAsync(sql, ...params);
+      } } as never);
+      await store.saveLocalMutation(record, op, { 'img:a': 'imagen', cursor: '3' });
+      await store.applyPushResults({ removeOpIds: [], records: [], conflicts: [], failed: [{ localSeq: 1, op, reason: 'bad_fields:name', record: null }] });
+
+      cut = true;
+      await expect(store.applyPullPage([clean], { 'img:a': null, cursor: '9' })).rejects.toThrow('corte');
+      expect((await store.getRecord('client', 'c1'))?.fields.name).toBe('Ficticia');
+      expect((await store.listFailed())[0]).toMatchObject({ reason: 'bad_fields:name', op: { fields: { name: 'Ficticia' } } });
+      expect(await store.getMeta('img:a')).toBe('imagen');
+      expect(await store.getMeta('cursor')).toBe('3');
+
+      cut = false;
+      await store.applyPullPage([clean], { 'img:a': null, cursor: '9' });
+      expect(JSON.stringify(['records', 'failed', 'meta'].map((table) => db.prepare('SELECT * FROM ' + table).all()))).not.toMatch(/Ficticia|imagen/);
+    } finally {
+      db.close();
+    }
   });
 
   it('recarga el par de precios y su captura pendiente desde la misma base SQLite', async () => {

@@ -117,6 +117,18 @@ export interface ErrorBody {
   epoch?: string;
   restoredAtSeq?: number;
   minProtocolVersion?: number;
+  /**
+   * With `device_revoked`: 'account' when the device itself is still valid but its account left the allowlist. An app
+   * that knows it erases only that account's data and keeps other accounts' work aside (D-054); an older app ignores it
+   * and erases everything, as D-053 says for a revoked device.
+   */
+  revoked?: 'account';
+  /**
+   * With `not_allowed`: 'pending' when the account asked to join and waits for an administrator (P-21); an older app
+   * ignores it and says the account is not authorized. With `bad_request`: 'last_admin' when the change would leave the
+   * shop without an administrator.
+   */
+  account?: 'pending' | 'last_admin';
 }
 
 export function isProtected(entity: EntityName): boolean {
@@ -125,6 +137,13 @@ export function isProtected(entity: EntityName): boolean {
 
 export function changesPricing(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && (Object.hasOwn(fields, 'factors') || Object.hasOwn(fields, 'pricingMode'));
+}
+
+/** Delivery rules (P-11, #95): written with `baseRevision` like prices, so a second phone never erases them silently. */
+export const DELIVERY_RULE_FIELDS = ['shifts', 'zones', 'noDeliveryWeekdays', 'noDeliveryDates'] as const;
+
+export function changesDeliveryRules(entity: EntityName, fields: Fields): boolean {
+  return entity === 'setting' && DELIVERY_RULE_FIELDS.some((field) => Object.hasOwn(fields, field));
 }
 
 export function isAppendOnly(entity: EntityName): boolean {

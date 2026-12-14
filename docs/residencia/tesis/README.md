@@ -14,6 +14,8 @@ El 11 de diciembre de 2026 (#258) se corrigieron los hallazgos del corte adversa
 
 El 11 de diciembre de 2026 (#266) Ignacio canceló el cronometraje ([D-052](../03-decisions.md#cierre-sin-cronometraje-11-de-diciembre-de-2026)). La tesis presenta la línea base como la respuesta de una florista y la hipótesis como no contrastada, y suma los agradecimientos. Quedan cuatro marcas «[pendiente: …]»: dos de la prueba de uso con la capacitación (tareas sin ayuda y esfuerzo percibido al cotizar), el manual entregado y la carta firmada ([E-062](../evidence/E-062-thesis-without-timing.md)).
 
+La tarde del 11 de diciembre de 2026 (#71) la tesis pasó al corte de ese día (versión 1bd5eb6 de la rama principal): el capítulo V suma los rediseños de Cotizar y Enviar (E-057), las confirmaciones con «Deshacer» (E-059), el teléfono de quien recibe (E-067), la pregunta al cambiar de pestaña (E-066) y el esqueleto de carga (E-068), además de la protección del servicio integrada la noche del 10 (E-054) y la app web más ligera (E-065); el capítulo VI actualiza el conteo de pruebas a 1125, los toques de cotizar y enviar, y la verificación en QA; las conclusiones, la Tabla E.1, la introducción y el resumen nombran el mismo corte. El resumen quedó en 247 palabras. Las cuatro marcas «[pendiente: …]» siguen.
+
 ## Qué se entrega
 
 El reporte final de residencia del TecNM (Anexo XXVIII), redactado como tesis profesional. Se entrega en PDF por Classroom a más tardar el 18 de diciembre de 2026. Lo califican los asesores interno y externo con el Anexo XXX.

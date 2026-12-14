@@ -1,9 +1,11 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { recoverQuoteDraft } from '../quote/repository';
+import { recoverQuoteDraft, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { QuoteFlow } from './QuoteFlow';
+import { QuoteFlow, scratchDraftChanged } from './QuoteFlow';
 
 vi.mock('react-native', () => {
   const block = ({ children }: { children: ReactNode }) => createElement('div', null, children);
@@ -15,7 +17,8 @@ vi.mock('react-native', () => {
 });
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({}) }));
 vi.mock('./ClientsScreen', () => ({ ClientPicker: () => null }));
-vi.mock('./QuoteShareScreen', () => ({ QuoteShareScreen: () => null }));
+const shareProps = vi.hoisted(() => ({ last: null as null | { description?: string | null; onChangeDescription?: (text: string) => void } }));
+vi.mock('./QuoteShareScreen', () => ({ QuoteShareScreen: (props: typeof shareProps.last) => { shareProps.last = props; return null; } }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
@@ -116,5 +119,52 @@ describe('render del editor de cotización', () => {
     const markup = renderEditor(3);
     for (const index of [1, 2, 3]) expect(markup).toContain(`aria-label="Quitar Flor de muestra ${index}">Quitar</button>`);
     expect(renderEditor(1)).not.toContain('>Quitar</button>');
+  });
+});
+
+describe('tarjeta de un Ramo especial (#49)', () => {
+  const record = (): QuoteRecord => {
+    const draft = recoverQuoteDraft({
+      entry: 'cero', modelId: null, variantId: null, clientId: 'clienta', title: 'Ramo especial', finalPriceCents: null,
+      lines: [{ type: 'material', materialId: 'rosa', name: 'Rosa de muestra', kind: 'flor', recipeUnit: 'tallo', measure: 'unidad',
+        qty: '12', packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, seasonApplied: false, note: null }],
+    }, FACTORS.slice(0, 1), 'independent');
+    const { base: _base, ...values } = draft;
+    return {
+      ...values, id: 'cotizacion-especial', status: 'borrador', createdBy: 'uid', createdAt: '2026-12-11T10:00:00.000Z', sentAt: null,
+      validUntil: null, shareDescription: null, shareDepositPercent: null, sharePhotoKey: null, acceptedAt: null, closedAt: null,
+    };
+  };
+  const show = (quote: QuoteRecord) => {
+    const api = { phase: 'lista', catalog: null, quoteData: { quotes: [quote] }, message: '', change: vi.fn() } as unknown as SessionApi;
+    renderToStaticMarkup(createElement(QuoteFlow, { api, initial: quote, backLabel: 'Ramo especial', onBack() {}, onConvert() {}, onCounter() {}, onOrder() {} }));
+    return shareProps.last!;
+  };
+
+  // Revisión nube #49, m3: la lista escrita vivía en el estado de QuoteFlow y se perdía al salir del editor y volver.
+  it('la lista escrita a mano sigue ahí al volver a abrir el mismo borrador, y se rehace si cambia la receta', () => {
+    const quote = record();
+    expect(show(quote).description).toBe('Rosa de muestra, 12 tallos');
+    show(quote).onChangeDescription!('Doce rosas de muestra');
+    expect(show(quote).description).toBe('Doce rosas de muestra');
+    const other = { ...quote, lines: quote.lines.map((line) => ({ ...line, qty: '6' })) };
+    expect(show(other).description).toBe('Rosa de muestra, 6 tallos');
+  });
+
+  // Revisión nube #49, B1: al enviar, la lista que vio la clienta llega a lo que se guarda.
+  it('al enviar, la pantalla de la tarjeta pasa la lista que mostró', () => {
+    const source = readFileSync(join(__dirname, 'QuoteShareScreen.tsx'), 'utf8');
+    expect(source).toMatch(/transitionQuote\(deps, current\.id, status, \{[^}]*description: sharedDescription/);
+  });
+});
+
+
+describe('borrador especial reabierto', () => {
+  it('detecta flores cambiadas frente a lo guardado y reconoce una receta igual', () => {
+    const line = { type: 'material', materialId: 'rosa', qty: '2' };
+    const saved = { id: 'borrador', entry: 'cero', lines: [line] };
+    expect(scratchDraftChanged({ ...saved, lines: [{ ...line, qty: '3' }] } as never, saved as never)).toBe(true);
+    expect(scratchDraftChanged({ ...saved, lines: [{ ...line }] } as never, saved as never)).toBe(false);
+    expect(scratchDraftChanged({ ...saved, entry: 'modelo', lines: [] } as never, saved as never)).toBe(false);
   });
 });

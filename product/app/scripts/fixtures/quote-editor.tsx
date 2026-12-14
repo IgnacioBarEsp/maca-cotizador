@@ -19,7 +19,7 @@ const deps: CatalogDeps = {
   store, newId, now: () => new Date().toISOString(), author: 'florista-ficticia',
   engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
 };
-const session: Session = { dataScope: 'editor-fixture', store, engine: deps.engine, author: deps.author, images: null, linkedCode: null };
+const session: Session = { dataScope: 'editor-fixture', store, engine: deps.engine, author: deps.author, images: null, accounts: null, linkedCode: null };
 const browser = globalThis as typeof globalThis & Record<string, unknown>;
 
 async function seed() {

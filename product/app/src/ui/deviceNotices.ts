@@ -1,7 +1,8 @@
 import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import { ANONYMIZED } from '../../../shared/src/protocol/retention';
 import { describeProblem } from '../catalog/repository';
-import { isRejectedOrder, paymentReviews } from '../order/payments';
+import { futurePaymentDate, isRejectedOrder, isReversal, paymentAttempt, paymentReviews, reversalOutcome } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
@@ -14,6 +15,11 @@ function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
     const names = Object.keys(proposed);
     if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de tus cotizaciones';
     return entityNames.setting;
+  }
+  // #262 (M1): an order has no name; its folio says which one it is.
+  if (entity === 'order') {
+    const folio = saved?.folio ?? proposed.folio;
+    if (typeof folio === 'string' && folio.trim()) return `${entityNames.order} ${folio.trim()}`;
   }
   const key = entity === 'quote' ? 'title' : 'name';
   const name = saved?.[key] ?? proposed[key];
@@ -43,6 +49,8 @@ export function failedGroups(failed: FailedOp[]) {
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** «Pedido D1-0007» in the middle of a sentence: «Quitaste el aviso de pedido D1-0007.» (revisión nube 262a, m2). */
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /**
  * What taking a rejected change away really does (P-07, #256). `erased` holds the fields of the record that goes with it,
@@ -61,18 +69,25 @@ export function failedNoticeAction(entries: readonly FailedOp[], erased: Fields 
     const what = !title ? nameless[op.entity] ?? 'este cambio' : op.entity === 'quote' ? `la cotización ${title}` : title;
     return { label: `Borrar ${what}`, datum: 'Solo está en este teléfono.', text: `${capital(what)} se borra al salir de aquí.`, spoken: `conservar ${what}` };
   }
-  const about = name(record?.fields) || entries.map((entry) => name(entry.op.fields)).filter(Boolean).at(-1) || subject(op.entity, op.fields);
+  const about = name(record?.fields) || entries.map((entry) => name(entry.op.fields)).filter(Boolean).at(-1)
+    || lower(subject(op.entity, op.fields, record?.fields));
   return { label: 'Quitar aviso', datum: record ? 'Se quedó lo que ya estaba guardado.' : '',
     text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
 }
 
 export function conflictNoticeAction({ op, current }: Conflict) {
   const value = current.fields[op.entity === 'quote' ? 'title' : 'name'];
-  const about = typeof value === 'string' && value.trim() ? value.trim() : subject(op.entity, op.fields);
+  const about = typeof value === 'string' && value.trim() ? value.trim() : lower(subject(op.entity, op.fields, current.fields));
   return { text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
 }
 
+const DELETED_CLIENT = 'bad_fields:clientId:borrada';
+const CHOOSE_ANOTHER_CLIENT = 'La clienta que elegiste ya no está en Clientes. Elige otra y vuelve a guardar.';
+/** #288 (OC-ELIGE): a saved order's client can't be changed, so it says how to redo it instead of promising «Elige otra». */
+const REDO_SALE = 'La clienta de este pedido ya no está en Clientes. Un pedido guardado no se puede cambiar: hazlo de nuevo con otra clienta.';
+
 export function quoteProblem(reason: string): string | undefined {
+  if (reason === DELETED_CLIENT) return CHOOSE_ANOTHER_CLIENT;
   const [, field, detail] = reason.split(':');
   if (field === 'lines' && detail === 'tamaño') return 'La receta ocupa más de 16 KB. Quita algunas líneas o acorta las notas.';
   if (field === 'registro' && detail === 'tamaño') return 'La cotización es demasiado grande. Quita algunas líneas o acorta las notas.';
@@ -99,32 +114,70 @@ export function failedGroupNotice(entries: readonly FailedOp[]): string {
 
 /** Why the account did not take an order that stays whole in this phone (F-16). */
 export function rejectedOrderReason(reason: string): string {
+  if (reason === DELETED_CLIENT) return REDO_SALE;
   if (reason === 'gone') return 'Se borró la cotización de este pedido.';
   if (reason === 'quote_not_accepted') return 'Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta.';
   return 'Este pedido no se pudo guardar en tu cuenta.';
 }
 
-export function failedChangeNotice(entry: FailedOp): string {
+/** The retention cleared the record: it has no name to show and saving again is not possible (#222). */
+const expired = (entity: EntityName) => `${entityNames[entity]}. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.`;
+
+/** «Pago de $350.00, del 8 de diciembre, en efectivo»: which payment, from what she tried to save (#262). */
+function paymentSubject(fields: Fields, now: Date): string {
+  const attempt = paymentAttempt(fields, now);
+  const what = isReversal(fields) ? 'Anulación' : 'Pago';
+  return attempt ? `${what} de ${attempt}` : what;
+}
+
+export const SIN_PERMISO = 'sin_permiso';
+export const NO_PERMISSION = 'Tu cuenta no tiene permiso para este cambio y no se guardó. Pide a una administradora que te lo dé en «Cuenta».';
+
+export function failedChangeNotice(entry: FailedOp, now = new Date()): string {
   const { op, reason, record } = entry;
+  // P-21: a collaborator without the permission; nothing was saved in the account, and an administrator can grant it.
+  if (reason === SIN_PERMISO) {
+    const name = op.entity === 'payment' ? paymentSubject(op.fields, now) : subject(op.entity, op.fields, record?.fields);
+    return `${name}. ${NO_PERMISSION}`;
+  }
   if (isRejectedOrder(entry)) {
     const description = typeof op.fields.description === 'string' && op.fields.description ? ` «${op.fields.description}»` : '';
     return `Pedido${description}. ${rejectedOrderReason(reason)} ${op.initialPayment ? 'El pedido y su pago siguen' : 'El pedido sigue'} en este teléfono.`;
   }
+  const payment = op.entity === 'payment' ? op.fields : op.initialPayment?.fields;
+  // Revisión nube 262a (m3, N3): a refused reversal took nothing away; what is left depends on why it was refused.
+  if (op.entity === 'payment' && isReversal(op.fields)) {
+    const outcome = reversalOutcome(reason);
+    const why = reason === 'id_in_use' ? 'Esta anulación ya quedó anotada.' : `No se aplicó${outcome ? `: ${outcome}` : ''}.`;
+    return `${paymentSubject(op.fields, now)}. ${why} Revísala en Pedidos.`;
+  }
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
-    return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
+    return `${paymentSubject(payment!, now)}. Este pago ya quedó anotado. Revísalo en Pedidos.`;
   }
   if ((op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order'))
     || (op.initialPayment && reason === 'missing_order_payment')) {
-    return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
+    return `${paymentSubject(payment!, now)}. Este pago no se sumó. Revísalo en Pedidos.`;
+  }
+  if (reason === ANONYMIZED && op.kind === 'update') return expired(op.entity);
+  // #262 (M2): any other refused payment waits in Pedidos, with what she tried to save.
+  if (op.entity === 'payment') {
+    const why = futurePaymentDate(op.fields, now) || reason === 'bad_fields:effectiveDate:futuro'
+      ? 'Tu cuenta no acepta pagos con fecha futura. Corrige la fecha en Pedidos.'
+      : 'Este pago no se sumó. Revísalo en Pedidos.';
+    return `${paymentSubject(op.fields, now)}. ${why}`;
   }
   return `${subject(op.entity, op.fields, record?.fields)}. ${failedRecovery(entry)}`;
 }
 
 function failedRecovery({ op, reason }: FailedOp): string {
+  // In a group the record's name goes first once; an expired one says why it can't be saved (#222).
+  if (reason === ANONYMIZED && op.kind === 'update') return 'Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.';
   const [, field, detail] = reason.split(':');
   let recovery = SAVE_AGAIN;
   if (reason.startsWith('frozen_quote:') || (op.entity === 'quote' && reason === 'bad_state_transition')) {
     recovery = 'La cotización ya cambió de estado. Ábrela para ver cómo quedó. Si necesitas cambiar el precio o la receta, haz otra versión.';
+  } else if (op.entity === 'order' && reason === DELETED_CLIENT) {
+    recovery = REDO_SALE;
   } else if (op.entity === 'quote' && reason.startsWith('bad_fields:')) {
     recovery = detail === 'calculo'
       ? 'Vuelve a abrir la cotización y revisa la receta y el precio final antes de guardar.'
@@ -142,6 +195,8 @@ function failedRecovery({ op, reason }: FailedOp): string {
 }
 
 export function conflictNotice({ op, current }: Conflict): string {
+  // The server compares revisions before it looks at the retention, so an order edited offline ends here.
+  if (op.kind === 'update' && op.entityId === current.id && current.fields.anonymizedAt) return expired(op.entity);
   const name = subject(op.entity, op.fields, current.fields);
   const recovery = op.entity === 'quote'
     ? 'Se guardó la versión que llegó primero. Ábrela para revisar qué quedó.'

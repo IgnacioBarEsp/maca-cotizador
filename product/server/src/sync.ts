@@ -3,6 +3,7 @@ import {
   PROTOCOL_VERSION,
   PULL_PAGE_LIMIT,
   changesPricing,
+  changesDeliveryRules,
   folioNumber,
   isProtected,
   normalizePhone,
@@ -13,14 +14,16 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
-import { FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
+import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
+import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
+import { lastWrite, lastWriteAfterTracking, receivedInstants } from './retention';
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -55,6 +58,12 @@ interface RecordRow {
   created_seq: number;
   deleted_at: string | null;
   fields: string;
+  /** Server instants of the retention dates (#268); never sent to devices. Absent in pull pages. */
+  received?: string | null;
+  /** Server instant of the last write when it came after migration 0004 (#268); only rows read by readRow. */
+  received_fallback?: string | null;
+  /** Server instant of the last write, whatever code made it (#268); only rows read by readRow. */
+  last_write?: string | null;
 }
 
 interface Plan {
@@ -63,6 +72,9 @@ interface Plan {
 }
 
 const RETRY = Symbol('retry');
+const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
+  WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
+const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
 
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now()): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
@@ -143,7 +155,11 @@ async function applyOperation(
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 0 && !budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
     if (await isApplied(env, op.opId)) {
-      const record = await readRecord(env, op.entity, op.entityId);
+      const row = await readRow(env, op.entity, op.entityId);
+      if (op.entity === 'client' && op.kind === 'delete' && row?.deleted_at && row.last_op_id === op.opId) {
+        await recordClientErasure(env, op, row.deleted_at, true);
+      }
+      const record = row ? toRemote(row) : null;
       const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
       const related = payment?.lastOpId === op.opId ? [payment] : undefined;
       return { opId: op.opId, status: 'duplicate', record, ...(related && { related }) };
@@ -175,6 +191,7 @@ async function applyOperation(
       outcome.retries += 1;
       continue;
     }
+    if (op.entity === 'client' && op.kind === 'delete') await recordClientErasure(env, op, nowIso);
     return { opId: op.opId, status: 'applied', record: await readRecord(env, op.entity, op.entityId) };
   }
   throw new HttpError('server_error', { message: 'No se pudo aplicar la operación por contención.' });
@@ -200,15 +217,18 @@ async function planOperation(
   const touchSeq = (entity: EntityName, id: string) =>
     env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, id);
   const insertRecord = (fields: Fields, dependency?: { entity: EntityName; id: string; revision?: number }) => {
+    const received = receivedInstants(op.entity, null, fields, null, nowIso);
+    const clientId = op.entity === 'quote' ? fields.clientId : null;
     const value = dependency
       ? 'CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = ? AND id = ? AND deleted_at IS NULL AND (? IS NULL OR revision = ?)) THEN ? END'
-      : '?';
-    const parameters = dependency ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null] : [];
+      : typeof clientId === 'string' ? `CASE WHEN ${CLIENT_NOT_DELETED} THEN ? END` : '?';
+    const parameters = dependency ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null]
+      : typeof clientId === 'string' ? [clientId] : [];
     // A missing prerequisite inserts NULL into the NOT NULL fields column, aborting the entire batch.
     return env.DB.prepare(
-      `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
-       VALUES (?, ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ${value}) RETURNING *`,
-    ).bind(op.entity, op.entityId, op.opId, device.code, ...parameters, JSON.stringify(fields));
+      `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+       VALUES (?, ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ${value}, ?) RETURNING *`,
+    ).bind(op.entity, op.entityId, op.opId, device.code, ...parameters, JSON.stringify(fields), received);
   };
   // Must directly follow the conditional UPDATE: aborts the batch when that UPDATE changed no row.
   const guard = () => env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0');
@@ -216,7 +236,7 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      const createProblem = validateRecord(op.entity, op.fields);
+      const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
@@ -227,6 +247,8 @@ async function planOperation(
         if (snapshotProblem) return invalid(op, snapshotProblem, null);
         const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
         if (dateProblem) return invalid(op, dateProblem, null);
+        const clientProblem = await deletedClientProblem(env, op.fields.clientId);
+        if (clientProblem) return invalid(op, clientProblem, null);
       }
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
       const order = await prepareOrder(env, device, op, nowIso, log);
@@ -240,13 +262,16 @@ async function planOperation(
         ).bind(device.code, nowIso, op.entityId, payment.id);
         const checkout = env.DB.prepare(
           `WITH marker(seq) AS MATERIALIZED (SELECT last_insert_rowid())
-           INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
+           INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
            SELECT 'order', ?1, 1, ?2, ?3, seq - 1, seq - 1, NULL,
-             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL) THEN ?6 END
+             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL) THEN ?6 END, ?9
            FROM marker
-           UNION ALL SELECT 'payment', ?7, 1, ?2, ?3, seq, seq, NULL, ?8 FROM marker
+           UNION ALL SELECT 'payment', ?7, 1, ?2, ?3, seq, seq, NULL, ?8, NULL FROM marker
            RETURNING *`,
-        ).bind(op.entityId, op.opId, device.code, op.fields.quoteId, order.quoteRevision, JSON.stringify(order.fields), payment.id, JSON.stringify(payment.fields));
+        ).bind(
+          op.entityId, op.opId, device.code, op.fields.quoteId, order.quoteRevision, JSON.stringify(order.fields), payment.id, JSON.stringify(payment.fields),
+          receivedInstants('order', null, order.fields, null, nowIso),
+        );
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
         return { statements: [...prefix, checkout, ...order.extra], returnedRecord: prefix.length };
       }
@@ -267,8 +292,11 @@ async function planOperation(
       if (pricing && (op.protocolVersion !== PROTOCOL_VERSION || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
         return invalid(op, 'bad_fields:factors:par', current);
       }
-      if (isProtected(op.entity) || pricing) {
-        if (pricing && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      // Shifts, zones and dates without delivery (P-11, #95) follow the same path as prices: a stale write is a conflict,
+      // and the device applies its row operations again on the newer list.
+      const delivery = changesDeliveryRules(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery) {
+        if ((pricing || delivery) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
@@ -290,10 +318,12 @@ async function planOperation(
         if (event) merged.deliveryHistory = JSON.stringify([...deliveriesOf(before), event]);
       }
       // The server validates the resulting record, not only the patch (10-data-model §1).
-      const mergedProblem = validateRecord(op.entity, merged);
+      const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
       if (op.entity === 'quote') {
-        const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso));
+        const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso))
+          ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
       }
       if (op.entity === 'order') {
@@ -304,8 +334,14 @@ async function planOperation(
         statements: [
           applied,
           env.DB.prepare(
-            'UPDATE records SET fields = ?, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
-          ).bind(JSON.stringify(merged), op.opId, device.code, op.entity, op.entityId, current.revision),
+            `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
+             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED}`,
+          ).bind(
+            JSON.stringify(merged),
+            // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
+            receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+            op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
+          ),
           guard(),
           log(op.entity, op.entityId, 'update'),
           touchSeq(op.entity, op.entityId),
@@ -316,18 +352,17 @@ async function planOperation(
     case 'delete': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return { opId: op.opId, status: 'applied', record: toRemote(current) };
-      if (op.entity === 'client') {
-        // Erasure log outside D1, ids and dates only, so a restore can re-apply the deletion.
-        await env.KV.put(
-          `erasure/${nowIso.slice(0, 10)}-${op.opId}`,
-          JSON.stringify({ entity: op.entity, id: op.entityId, at: nowIso }),
-        );
+      const clientDelete = op.entity === 'client';
+      if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
+        return invalid(op, 'bad_fields:clientId:en_uso', current);
       }
+      // Recheck within the write batch in case another device created a link after the read.
       const statements = [
         applied,
         env.DB.prepare(
-          "UPDATE records SET deleted_at = ?, fields = '{}', revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL",
-        ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision),
+          `UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ?
+           WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL${clientDelete ? ` AND NOT ${LIVE_CLIENT_LINK}` : ''}`,
+        ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision, ...(clientDelete ? [op.entityId] : [])),
         guard(),
         log(op.entity, op.entityId, 'delete'),
         touchSeq(op.entity, op.entityId),
@@ -382,7 +417,7 @@ async function planOperation(
           applied,
           env.DB.prepare('INSERT INTO client_alias (alias_id, target_id) VALUES (?, ?)').bind(drop.id, keep.id),
           env.DB.prepare(
-            "UPDATE records SET deleted_at = ?, fields = '{}', revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL",
+            "UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL",
           ).bind(nowIso, op.opId, device.code, drop.id, drop.revision),
           guard(),
           log('client', drop.id, 'merge'),
@@ -443,23 +478,28 @@ async function prepareOrder(
       return invalid(op, 'bad_quote_origin', null);
     }
     const counterProblem = validateRecord('quote', accepted)
+      ?? newImpossibleInstant('quote', before, accepted)
       ?? auditDateProblem(accepted, now, 'createdAt')
       ?? (before
         ? (changedImmutableField('quote', before, accepted) ? 'immutable_quote' : validateQuoteUpdate(before, accepted, now))
         : quoteShareSnapshot(accepted) ?? quoteDates(accepted, undefined, now));
-    if (counterProblem) return invalid(op, counterProblem, null);
+    // A counter sale creates or changes a quote too: it never points at an erased client (sync-perdidas, m5). An order of
+    // a quote accepted before its client was erased is not refused: the sale already happened.
+    const newCounterClient = accepted.clientId !== before?.clientId ? accepted.clientId ?? null : null;
+    const counterClient = counterProblem ?? await deletedClientProblem(env, newCounterClient);
+    if (counterClient) return invalid(op, counterClient, null);
     quoteWrites.push(log('quote', quoteId, quote ? 'update' : 'create'));
     if (quote) {
       // A stale revision must abort, even if another writer changed the draft to an accepted quote.
       quoteWrites.push(env.DB.prepare(
-        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL THEN ? END,
+        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED} THEN ? END, received = ?,
          revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid() WHERE entity = 'quote' AND id = ?`,
-      ).bind(quoteRevision, JSON.stringify(accepted), op.opId, device.code, quoteId));
+      ).bind(quoteRevision, newCounterClient, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null, quote.last_write ?? null), op.opId, device.code, quoteId));
     } else {
       quoteWrites.push(env.DB.prepare(
-        `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
-         VALUES ('quote', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?)`,
-      ).bind(quoteId, op.opId, device.code, JSON.stringify(accepted)));
+        `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+         VALUES ('quote', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, CASE WHEN ${CLIENT_NOT_DELETED} THEN ? END, ?)`,
+      ).bind(quoteId, op.opId, device.code, newCounterClient, JSON.stringify(accepted), receivedInstants('quote', null, accepted, null, nowIso)));
     }
     quoteRevision += 1;
   }
@@ -502,6 +542,8 @@ async function prepareOrder(
 function validate(op: Operation, device: DeviceContext): string | null {
   if (op.deviceId !== device.id) return 'device_mismatch';
   if (!ENTITIES.includes(op.entity)) return 'bad_entity';
+  // P-21: a collaborator writes only what an administrator allowed her. The record stays as the server has it.
+  if (!can(device, permissionFor(op.entity))) return 'sin_permiso';
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
   const problem = validatePatch(op.fields, op.entity);
   if (problem) return problem;
@@ -553,7 +595,7 @@ function auditDateProblem(fields: Fields, now: number, ...names: string[]): stri
 }
 
 function paymentProblem(fields: Fields, uid: string, nowIso: string): string | null {
-  const problem = validateRecord('payment', fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
+  const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
   if (problem) return problem;
   if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
   return String(fields.effectiveDate) > localDate(new Date(nowIso)) ? 'bad_fields:effectiveDate:futuro' : null;
@@ -643,13 +685,29 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
  * phone accepted from a revision that was `enviada` (nothing of its own was queued before), the only change since then left
  * a `borrador`, which is «No la mandé», and the acceptance carries what sending wrote. Returns the quote as that phone saw
  * it; anything else is a conflict.
+ *
+ * #262 (n1): «No la mandé» by mistake and «Ya la mandé» right after leave the quote `enviada` again, two revisions later,
+ * with exactly what sending wrote, the original date included. A frozen field cannot change while it is `enviada`, «No la
+ * mandé» clears only what sending wrote, and «Ya la mandé» repeats only that; a new «Enviar» writes the date of its own tap.
+ * The same date is not enough by itself: «Ya la mandé» from a draft may carry a new price or recipe in the same step. So
+ * the acceptance repeats the version the client answered (ACCEPTED_VERSION), and every field of it must be the one in the
+ * account; an acceptance that does not repeat it, from an older app, stays a conflict.
  */
 function acceptedBeforeUnsend(op: Operation, current: RecordRow, draft: Fields, now: number): Fields | null {
   const { fields } = op;
-  if (op.entity !== 'quote' || op.prevOpId != null || current.revision !== (op.baseRevision ?? 0) + 1) return null;
-  if (draft.status !== 'borrador' || draft.entry === 'mostrador' || fields.status !== 'aceptada') return null;
+  if (op.entity !== 'quote' || op.prevOpId != null || draft.entry === 'mostrador' || fields.status !== 'aceptada') return null;
   const repeated: readonly string[] = WRITTEN_BY_SEND;
-  if (fields.sentAt == null || Object.keys(fields).some((key) => key !== 'status' && key !== 'acceptedAt' && !repeated.includes(key))) return null;
+  const version: readonly string[] = ACCEPTED_VERSION;
+  const known = (key: string) => key === 'status' || key === 'acceptedAt' || repeated.includes(key) || version.includes(key);
+  if (fields.sentAt == null || Object.keys(fields).some((key) => !known(key))) return null;
+  const same = (key: string) => (fields[key] ?? null) === (draft[key] ?? null);
+  const base = op.baseRevision ?? 0;
+  if (current.revision === base + 2 && draft.status === 'enviada') {
+    return repeated.every(same) && version.every(same) ? draft : null;
+  }
+  // The version it repeats must still be the one in the account (the step back to draft cannot change it).
+  if (version.some((key) => !repeated.includes(key) && key in fields && !same(key))) return null;
+  if (current.revision !== base + 1 || draft.status !== 'borrador') return null;
   const sent: Fields = { ...draft, status: 'enviada' };
   for (const key of repeated) if (fields[key] !== undefined) sent[key] = fields[key];
   return validateRecord('quote', sent) ?? validateQuoteUpdate(draft, sent, now) ? null : sent;
@@ -714,10 +772,29 @@ async function isApplied(env: Env, opId: string): Promise<boolean> {
 
 async function readRow(env: Env, entity: EntityName, id: string): Promise<RecordRow | null> {
   return env.DB.prepare(
-    'SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields FROM records WHERE entity = ? AND id = ?',
+    `SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received,
+       ${lastWriteAfterTracking('records')} AS received_fallback, ${lastWrite('records')} AS last_write FROM records WHERE entity = ? AND id = ?`,
   )
     .bind(entity, id)
     .first<RecordRow>();
+}
+
+/**
+ * A quote never points at a client the account erased (sync-perdidas, m5). A client the server never saw is not checked:
+ * older phones and the tests send quotes for clients that live only on the phone.
+ */
+async function deletedClientProblem(env: Env, clientId: Fields[string] | undefined): Promise<string | null> {
+  if (typeof clientId !== 'string') return null;
+  const client = await readRow(env, 'client', clientId);
+  return client?.deleted_at ? 'bad_fields:clientId:borrada' : null;
+}
+
+async function recordClientErasure(env: Env, op: Operation, at: string, retry = false): Promise<void> {
+  // Log committed deletions only. A retry repairs the log if KV failed after the D1 batch.
+  const key = `erasure/${at.slice(0, 10)}-${op.opId}`;
+  if (!retry || await env.KV.get(key) === null) {
+    await env.KV.put(key, JSON.stringify({ entity: op.entity, id: op.entityId, at }));
+  }
 }
 
 async function readRecord(env: Env, entity: EntityName, id: string): Promise<RemoteRecord | null> {

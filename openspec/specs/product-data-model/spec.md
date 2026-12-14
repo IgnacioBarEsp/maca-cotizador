@@ -119,7 +119,11 @@ Every day, before the backup, the Worker SHALL clear these fields with the perio
 - the reference images of a quote rejected or cancelled longer ago than `retentionRecipientDays`, of a quote sent or drafted longer ago than `retentionOpenQuoteDays`, of an accepted quote whose order is anonymized, and of an accepted quote with no live order accepted longer ago than `retentionRecipientDays`;
 - a client created longer ago than `retentionClientMonths` whose merge group, the main client and every client merged into it, has no open order and no order or quote created, sent or delivered within that period.
 
-Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL delete the reference images from KV, never a catalog photo. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit or that budget leaves records for the next run. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
+Each period SHALL run from the later of the record's date, as the phone wrote it, and the instant the server received that date, kept in the `received` column of `records` and never sent to devices; the activity that keeps a client's group busy SHALL be measured the same way. A date that is new or changed SHALL take the instant of that write, and so SHALL a date whose transition is entered again (deliver, cancel, send, accept or close) even when the phone repeats it; an unchanged date SHALL keep its instant, and a change to other fields SHALL NOT move it. A record last written before the server kept these instants SHALL use its date, as before. A record written afterwards whose date has no instant, or an instant kept for another date, SHALL count from its last write in `change_log`, and SHALL NOT be cleared while that time cannot be read. A date the phone wrote that cannot be read as a date SHALL count from the server's instant for it or, without one, from the record's last write in `change_log`, so it expires once; without either it SHALL NOT expire. The retention's own write SHALL NOT move these instants: anonymizing is not activity, and a date with no reliable time counts once from that write. A device SHALL NOT write an instant that does not exist on the calendar or the clock; a value the record already had SHALL still be accepted, so an old record keeps syncing. The record SHALL keep the phone's dates.
+
+Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL check, in the same write that clears a client, that her merge group is still not busy. It SHALL delete the reference images from KV only after the write that clears their record applied, never an image that a live record still holds in any image field, and an image whose deletion fails SHALL stay pending for the next run; a run SHALL take off the pending list only the annotations it read. The backup SHALL copy `meta` after `records`. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit, that budget or a record that changed during the run leaves work for the next run, and `sin_marcador`, clearing nothing, when the tracking mark of migration 0004 is missing. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
+
+When a device receives an anonymized record it SHALL remove, in the same write, the personal fields kept in the rejected changes, the conflicts and the recovered copy of that record. When it receives or makes a deletion, or receives an anonymized record, it SHALL remove the stored reference images of that record that no other record, operation, catalog photo or upload queue uses. It SHALL NOT remove an unsent operation, a photo waiting to be uploaded, or the amount and reason of an unsaved payment. A rejected change and a conflict SHALL stay visible without the personal data. If the write fails, nothing SHALL change and the next sync SHALL finish the cleanup. Once the server anonymized a record, a rejected change of it SHALL NOT hold its later updates: the device SHALL send them on the next sync and finish the cleanup with the answer. The notice of an update refused or in conflict because the record is anonymized SHALL say that the retention period ended and that the change can no longer be saved. A downloaded image SHALL be stored only while a record uses it.
 
 #### Scenario: A delivered order passes its retention period
 - **WHEN** an order was delivered longer ago than the recipient retention period
@@ -144,6 +148,98 @@ Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, 
 #### Scenario: Running twice
 - **WHEN** the retention runs a second time on the same day
 - **THEN** it changes no record and writes no `change_log` entry.
+
+#### Scenario: A phone with a slow clock
+- **WHEN** a phone whose clock is 800 days behind registers a client today, or delivers an order today with a date 40 days old
+- **THEN** that night's retention leaves the client's and the recipient's personal fields
+- **AND** the records keep the dates the phone wrote.
+
+#### Scenario: A record that arrives weeks late
+- **WHEN** a draft created offline 120 days ago reaches the server 30 days ago
+- **THEN** the retention keeps its reference images until 90 days after it arrived
+- **AND** the draft keeps its creation date.
+
+#### Scenario: A period that really ran out
+- **WHEN** a client created and received 25 months ago is edited today in a field that is not personal
+- **THEN** the retention clears her personal fields as it does today.
+
+#### Scenario: A phone with a fast clock
+- **WHEN** a quote's send date is five hours later than the instant the server received it
+- **THEN** the open quote period runs from the phone's later date.
+
+#### Scenario: Data written before the change
+- **WHEN** a record has no receipt instants because it was written before the change
+- **THEN** its periods run from its dates, as before, and an edit that does not change a date adds no instant.
+
+#### Scenario: A second delivery with the same date
+- **WHEN** an order delivered 40 days ago is corrected to «En camino» and delivered again today with the same date to a new receiver
+- **THEN** that night's retention leaves the new receiver and the recipient.
+
+#### Scenario: Activity that arrives during the cleanup
+- **WHEN** a quote for an inactive client arrives after the retention read her as a candidate and before it clears her
+- **THEN** the retention skips her.
+
+#### Scenario: The photo of a quote that changed during the cleanup
+- **WHEN** a quote read as expired changes before the retention writes it
+- **THEN** its reference image stays in KV
+- **AND** when KV fails to delete the image of a record that was cleared, the image stays pending and the next run deletes it.
+
+#### Scenario: Data written while the change was reverted
+- **WHEN** a reverted Worker writes, after migration 0004, a client with a slow clock or a second delivery with a new date
+- **THEN** the retention counts their periods from that write in `change_log` and leaves their personal fields.
+
+#### Scenario: A date that cannot be read
+- **WHEN** a client's creation date cannot be read as a date and the server received it, or last wrote her, longer ago than the period
+- **THEN** the retention clears her once
+- **AND** a client with such a date written today keeps her personal fields.
+
+#### Scenario: Anonymizing is not activity
+- **WHEN** the retention anonymizes an order or a quote written before the change, or by a reverted Worker, whose client is past her period
+- **THEN** that same run clears the client, as before
+- **AND** a second run changes neither record nor the time their dates count from.
+
+#### Scenario: A date that does not exist
+- **WHEN** a device creates or edits a record, or appends a payment, with an instant such as hour 25, minute 61, month 13 or 31 February
+- **THEN** the server refuses it as `bad_fields:<field>:instante`
+- **AND** an edit to another field of an old record that already holds such a date is applied
+- **AND** a text field whose value only looks like such an instant, like a title, is accepted.
+
+#### Scenario: A stored date that SQLite moves to another day
+- **WHEN** a client written before the change has a creation date like 31 February or hour 24, which SQLite reads as another day
+- **THEN** the retention counts her period from the server's instant or her last write, not from the moved day.
+
+#### Scenario: A photo that a live record still holds
+- **WHEN** the retention clears a quote and, before its images are deleted, a new draft arrives with the same image key
+- **THEN** the image stays in KV
+- **AND** when another run annotates the same image again while one run is deleting it, that annotation stays pending and the next run deletes the image.
+
+#### Scenario: Migration 0004 without its mark
+- **WHEN** the tracking mark of migration 0004 is missing
+- **THEN** the retention clears nothing and its status says `sin_marcador`, while the backup goes on.
+
+#### Scenario: A record skipped during the run
+- **WHEN** a record past its period changes between the read and the write of the retention
+- **THEN** the status of that run says `incompleto` and the next run clears it.
+
+#### Scenario: The phone keeps copies outside the record
+- **WHEN** a device with a rejected change, a conflict and a downloaded reference image receives the anonymized record
+- **THEN** the notices stay without the personal data and the image is deleted
+- **AND** a catalog photo and an image of another record stay.
+
+#### Scenario: An unsent change meets the retention
+- **WHEN** a record is anonymized while the phone has an unsent change of it
+- **THEN** the unsent change stays until the server answers
+- **AND** once it is refused, the phone keeps neither the personal data nor the record as it was, and later changes are sent.
+
+#### Scenario: An unresolved rejection has another change behind it
+- **WHEN** the anonymized record arrives while the phone shows a rejected change of it and holds a later unsent one
+- **THEN** the rejected change loses its personal data and the unsent one stays
+- **AND** the next sync sends it, the server saves what it still accepts, and the phone keeps no personal data.
+
+#### Scenario: The cleanup is interrupted
+- **WHEN** the write that cleans the device fails halfway
+- **THEN** the device keeps what it had, with the same cursor
+- **AND** the next sync leaves it clean.
 
 ### Requirement: Workshop pricing stores both calculation inputs
 
@@ -197,4 +293,50 @@ The Worker SHALL require sync protocol v3 for push and pull at pricing cutover a
 #### Scenario: A malformed pricing patch comes in a v3 envelope
 - **WHEN** a sync client submits a pricing write missing the mode or the new list fields
 - **THEN** the Worker rejects the operation and returns the canonical record without altering prices.
+
+### Requirement: Delivery rules synchronize by row operations
+
+`setting.shifts`, `setting.zones`, `setting.noDeliveryWeekdays` and `setting.noDeliveryDates` SHALL be written with `baseRevision`, as pricing is. The Worker SHALL reject a write of any of them without `baseRevision` with `missing_revision`, and one whose `baseRevision` is no longer current with `stale_revision`, applying nothing. No new first-level field SHALL be added to `setting` or `order`.
+
+A shift row SHALL start before it ends, and MAY carry `off`, `replacedBy` and `lastWeekdays`. A shift with `off: true` SHALL have no weekdays, and `replacedBy` SHALL NOT name the shift itself.
+
+Each change SHALL travel as a small operation on one row together with what this phone saw. When a write is rejected with `stale_revision`, the app SHALL apply the same operations to the winning lists and send them again without asking, so both phones' changes are kept. It SHALL ask only when the other phone changed the same datum to another value («Conservar la otra», «Usar la mía») or removed the row («Volver a ponerlo»). The operations SHALL be kept per queued write, so two writes with the same result each apply their own operations again, in the order the writes were saved whatever order the phone's storage lists its conflicts in, and SHALL be forgotten once the Worker accepted the write. An operation on a replaced shift SHALL follow `replacedBy` to the shift in force.
+
+Changing the hours of a shift with future orders SHALL create a new shift in the same position and turn the old one off with `replacedBy`, keeping what was promised. When an earlier row of that shift already has the new name and hours, that row SHALL come back in the same position instead of a new one. A shift with orders SHALL only be turned off; one without orders SHALL be removed, and «Deshacer» SHALL bring it back with its id and position. Making several days equal to another SHALL replace their shifts, not add to them. `noDeliveryWeekdays` SHALL be derived from the shifts, past `noDeliveryDates` SHALL be dropped on save, and the app SHALL NOT go past 10 shown shifts (off ones included), 30 zones or 60 dates. Earlier rows hidden behind the shift that replaced them (`replacedBy`) SHALL NOT count in the 10 shown; they SHALL be kept, never removed or merged, up to 30 stored rows, a limit that only bounds storage. The Worker SHALL reject a write with more than 10 shown shifts or more than 30 stored rows. At either limit, the notice SHALL ask to remove a shift only when one can be removed; the notice at the 10 shown SHALL speak only of the shifts shown, and the one at the 30 stored SHALL say that it counts the earlier rows kept for their orders.
+
+#### Scenario: Write without baseRevision
+- **WHEN** a client pushes an update of `setting.shifts` without `baseRevision`
+- **THEN** the Worker answers `missing_revision` and the setting is unchanged.
+
+#### Scenario: Two phones change different rows
+- **WHEN** one phone adds a 19:30 shift and the other, from the same revision, adds the zone «Centro»
+- **THEN** the second write is rejected with `stale_revision`, the app reapplies its operation without asking, and both the shift and the zone are kept.
+
+#### Scenario: Two phones change the same hours
+- **WHEN** both phones change the hours of «Tarde» to different values
+- **THEN** the second phone keeps the other's hours and asks; «Usar la mía» writes its hours and «Conservar la otra» writes nothing.
+
+#### Scenario: Shift with future orders gets new hours
+- **WHEN** «Tarde» has future orders and its hours change from 16:00–20:00 to 17:00–21:00
+- **THEN** a new shift with the new hours takes its position, and «Tarde» stays with `off: true`, no weekdays and `replacedBy` naming the new one.
+
+#### Scenario: Back to hours an earlier row has
+- **WHEN** «Tarde» was changed from 16:00–19:00 to 16:00–20:00 with future orders, and later back to 16:00–19:00 with future orders in the 16:00–20:00 shift
+- **THEN** the 16:00–19:00 row comes back on in that position with the current days, the 16:00–20:00 row stays off with `replacedBy` naming it, and the list does not grow.
+
+#### Scenario: Same patch written twice while offline
+- **WHEN** a phone without connection turns Monday off, on and off again in one shift, and the other phone wrote meanwhile
+- **THEN** each of the three writes is applied again with its own operation, Monday ends off on both phones, and no conflict notice is left.
+
+#### Scenario: The phone's storage lists conflicts in another order
+- **WHEN** the same three writes come back `stale_revision` and the storage lists their conflicts by a random `opId` (IndexedDB) with «on» last
+- **THEN** they are applied again in the order they were saved, and Monday ends off on both phones.
+
+#### Scenario: Earlier rows do not fill the shown shifts
+- **WHEN** «Turno 2» has future orders and its hours change eight times to hours it never had
+- **THEN** every change is accepted, three shifts are shown, the eight earlier rows stay hidden with their orders, and adding a shift is refused only once 10 shifts are shown.
+
+#### Scenario: Stored rows reach their limit
+- **WHEN** 30 rows are stored, earlier hidden rows included, and the hours of a shift with future orders change to hours no earlier row has
+- **THEN** the change is refused with a notice that counts the earlier rows kept for their orders, and asks to remove a shift only when one can be removed.
 

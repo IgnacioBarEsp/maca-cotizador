@@ -20,7 +20,7 @@ describe('rutas de las cinco pestañas', () => {
     expect(root).toContain('setKeepPricesScope(null);');
     const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
     expect(ajustes).toContain("if (open === 'cuenta') return <DeviceScreen");
-    expect(ajustes).toContain('Abrir Tu cuenta y este teléfono');
+    expect(ajustes).toContain('Abrir Cuenta');
     expect(ajustes).toContain('status.needsAction');
   });
 
@@ -42,7 +42,10 @@ describe('rutas de las cinco pestañas', () => {
     expect(root).toMatch(/tab === 'clientes'.*onOpenQuote=\{openQuote\}/);
     expect(root).toMatch(/<BackScope active=\{!hideTabs\}>[\s\S]+?<ClientsScreen[\s\S]+?<\/BackScope>/);
     expect(root).toMatch(/<QuoteFlow[\s\S]+?backLabel=\{history.*: tabLabel\}/);
-    expect(root).toContain("onBack={() => { api.setMessage(''); setQuote(null); }}");
+    // Back from the editor only closes it: the tab stays; the list behind keeps the draft it opened (#49).
+    expect(root).toContain('onBack={leaveEditor}');
+    expect(root.split('const leaveEditor')[1]?.split('const openQuote')[0]).toMatch(/api\.setMessage\(''\);[\s\S]+setQuote\(null\);\s*\};\s*$/);
+    expect(root.split('const leaveEditor')[1]?.split('const openQuote')[0]).not.toContain('setTab');
     expect(clients).toContain('if (quote) onOpenQuote(quote);');
   });
 

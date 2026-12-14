@@ -151,3 +151,134 @@ The Worker SHALL add the per-request D1 statement and retry headers only when `D
 - **WHEN** a linked device pulls from a Worker without `DIAGNOSTICS=1`
 - **THEN** the response carries neither `x-d1-statements` nor `x-batch-retries`
 
+### Requirement: Rejected and restore-lost work stays visible and recoverable
+
+The app SHALL show every change the server rejected with the details needed to find it, and SHALL list each record that a server restore removed from the account with the data that only exists in that local copy. A restore-lost row SHALL offer to delete the local copy only after a pull has reached its last page since the new epoch, and every removal SHALL offer «Deshacer» until the florist leaves the screen.
+
+#### Scenario: A rejected order change names its order
+
+- **WHEN** the server rejects a change to an order
+- **THEN** the notice names the order by its folio, for example «Pedido D1-0007 …».
+
+#### Scenario: A record lost in a server restore
+
+- **WHEN** a pull with a new epoch leaves a pending record the account no longer has, and a later pull reaches its last page
+- **THEN** «Se perdió al restaurar tu cuenta» lists it with its data, «Solo está en este teléfono.» and «Borrar …» with «Deshacer».
+
+#### Scenario: The account was not read yet after the restore
+
+- **WHEN** the restore-lost list is shown before a complete pull
+- **THEN** the row says that the account still has to be checked and offers no delete action.
+
+#### Scenario: The account has another version
+
+- **WHEN** a restore-lost record also exists in the account
+- **THEN** the row points to the screen that holds it and offers «Quitar la copia de …» instead of «Borrar …».
+
+### Requirement: Switching account keeps unsent work
+
+When another account signs in on a phone that holds unsent work, the app SHALL write and re-read a copy of the leaving account's pending changes, records, photos, conflicts and restore-lost list in a separate aside slot before it clears the local database, and SHALL resume an interrupted switch from its mark when the app opens. Before the new account is verified, the app SHALL show only counts and a masked email of the leaving account.
+
+#### Scenario: The switch is interrupted at any write
+
+- **WHEN** the switch is cut at any write and the app reopens
+- **THEN** either nothing changed, or the phone belongs to the new account and the leaving account's work is complete in the aside slot.
+
+#### Scenario: The copy is incomplete
+
+- **WHEN** the re-read copy lacks a pending change
+- **THEN** the app shows «No pude apartar lo que no se envió. No se borró nada: vuelve a intentarlo.» and clears nothing.
+
+#### Scenario: The owner account comes back
+
+- **WHEN** the account whose work is aside signs in again
+- **THEN** its work returns once as its own device, changes already rejected return as rejected and are not resent, and the aside entry is removed only after the queue is restored.
+
+### Requirement: Revocation clears the right scope
+
+A phone that receives `device_revoked` without a scope SHALL clear all its local data, aside work of every account included. When the response carries `revoked: 'account'`, the phone SHALL clear only the signed-in account's records, pending changes and restore-lost list, and SHALL keep other accounts' aside work.
+
+#### Scenario: The device is revoked
+
+- **WHEN** the server answers `device_revoked` without `revoked`
+- **THEN** local records, pending changes and every aside slot are empty.
+
+#### Scenario: Only the account leaves the allowlist
+
+- **WHEN** the server answers `device_revoked` with `revoked: 'account'`
+- **THEN** the signed-in account's data is cleared, other accounts' aside work is kept, and the florist reads «Tu cuenta ya no tiene acceso a MACA y se borró lo suyo de este teléfono.».
+
+### Requirement: Interrupted disconnection
+
+When the app opens a store with no linked device, it SHALL delete the stored device credential and the cached shared images before starting the session. Photos kept in memory SHALL belong to one session and SHALL NOT be reused after the account is disconnected or changed.
+
+#### Scenario: The app closes while it is being disconnected
+- **WHEN** the account disconnects the phone and the app closes after deleting the local data and before deleting the credential
+- **THEN** the next opening deletes the credential and the shared images
+- **AND** the phone starts without an account.
+
+#### Scenario: Forgetting the key on the web
+- **WHEN** the florist chooses «Olvidé mi clave»
+- **THEN** the app warns that unsent changes are deleted and «Cancelar» deletes nothing
+- **AND** only after confirming are the encrypted database and its key deleted.
+
+### Requirement: A restore-lost record can be hidden without erasing it
+
+On a restore-lost row whose copy only exists on this phone, the app SHALL offer «Ya lo capturé» together with «Borrar …». Hiding SHALL keep the copy on the phone, SHALL offer «Deshacer» until the florist leaves the screen, and SHALL leave a line with how many rows are hidden and «Volver a mostrarlos». A later restore that loses the same record again SHALL show it again.
+
+#### Scenario: The florist already captured a lost order
+
+- **WHEN** she taps «Ya lo capturé» on «Pedido D1-0007» and leaves «Tu cuenta»
+- **THEN** the row leaves the list, the copy stays on the phone, and the section says «Marcaste 1 registro como ya capturado; su copia sigue guardada en este teléfono.» with «Volver a mostrarlo».
+
+#### Scenario: Every row is hidden
+
+- **WHEN** every restore-lost row is hidden
+- **THEN** the section stays with the hidden line and «Volver a mostrarlos», so nothing hidden is out of reach.
+
+#### Scenario: The record is lost again
+
+- **WHEN** another restore loses a record she had hidden
+- **THEN** its row shows again.
+
+### Requirement: Accounts are requested in the app and approved by an administrator
+
+The app SHALL let a person create an account with name, email and password and ask for access. The server SHALL keep the request pending and SHALL NOT link any device of a pending account. An administrator SHALL see how many requests wait and SHALL approve or reject each one. Approving SHALL let the account link a device; rejecting SHALL forget the request. The server SHALL keep at most 20 pending requests and SHALL forget a request after 30 days.
+
+#### Scenario: Someone with the link creates an account
+
+- **WHEN** a new account asks for access and then tries to link a device before an administrator approves it
+- **THEN** the server answers `not_allowed` with `account: 'pending'` and the app says the account still waits for approval.
+
+#### Scenario: An administrator approves a request
+
+- **WHEN** an administrator approves a pending account with a role and permissions
+- **THEN** the account can link a device and writes only what its permissions allow.
+
+### Requirement: Roles and permissions limit what an account changes
+
+Each account SHALL be `admin` or `colaboradora`. An administrator SHALL change everything and manage people. A collaborator SHALL always quote and register clients, and SHALL change the catalog, prices and rules only with `catalogo`, and orders and payments only with `pedidos`. A change without permission SHALL be rejected with `sin_permiso` and the app SHALL say to ask an administrator in «Cuenta». An account in the allowlist without a role row SHALL be an administrator.
+
+#### Scenario: A collaborator without catalog permission edits a price
+
+- **WHEN** a collaborator without `catalogo` pushes a change to a setting
+- **THEN** the server rejects it with `sin_permiso` and nothing is saved.
+
+### Requirement: The last administrator stays
+
+The server SHALL NOT demote, remove or delete the last active administrator, even when two phones act at once.
+
+#### Scenario: The only administrator tries to delete her account
+
+- **WHEN** the only administrator asks to delete her account
+- **THEN** the server answers with `account: 'last_admin'` and the app says to make someone else administrator first.
+
+### Requirement: Signing out and deleting the account
+
+«Cuenta» SHALL offer «Cerrar sesión», which keeps unsent work aside as an account switch does, and «Borrar mi cuenta», which asks for the password and a confirmation, makes the server forget the account and revoke its devices, clears that account's data on the phone and then deletes the sign-in. Removing a person's access SHALL revoke that person's devices.
+
+#### Scenario: An administrator removes a helper
+
+- **WHEN** an administrator removes a collaborator's access
+- **THEN** the collaborator's phones receive `device_revoked` with `revoked: 'account'` on their next request.
+

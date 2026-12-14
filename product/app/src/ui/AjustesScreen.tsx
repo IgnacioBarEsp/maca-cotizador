@@ -11,9 +11,8 @@ import { BowRule } from './OrderKit';
 import { PreferencesScreen } from './PreferencesScreen';
 import { QuoteRulesScreen } from './QuoteRulesScreen';
 import type { SaveStatus } from './saveStatus';
-import { preferenceSummary, settingsRows, type SettingsPage } from './settingsRows';
+import { accountLine, pendingBadge, settingsRows, type SettingsPage } from './settingsRows';
 import { SettingsScreen } from './SettingsScreen';
-import { SpecialDates } from './SpecialDates';
 import { LARGE_TEXT, useTextScale } from './textScale';
 import { color, space, TARGET, type } from './theme';
 
@@ -25,6 +24,7 @@ export function AjustesScreen({
   onConsumePreparedPromo,
   onOpenQuote,
   onOpenPage,
+  onOpenOrders,
   active = true,
 }: {
   api: SessionApi;
@@ -34,6 +34,8 @@ export function AjustesScreen({
   onConsumePreparedPromo?: () => void;
   onOpenQuote: (quote: QuoteRecord) => void;
   onOpenPage?: (page: SettingsPage | null) => void;
+  /** «Ver pedidos» after a delivery rule changed with orders waiting (P-11). */
+  onOpenOrders?: () => void;
   active?: boolean;
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen ?? (preparedPromo ? 'precios' : null));
@@ -53,19 +55,19 @@ export function AjustesScreen({
 
   const keepMounted = open === 'precios' || pricesDirty;
   if (!keepMounted) {
-    if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
-    if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
+    if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />;
+    if (open === 'preferencias') return <PreferencesScreen api={api} active={active} onDone={close} />;
     if (open === 'cuenta') return <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
     if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
   }
 
   const pending = failedGroups(api.failed).length + api.conflicts.length;
   const rows = settingsRows(api.catalog, api.quoteData,
-    preferenceSummary(api.preferences, api.remindersAvailable && api.reminderStatus === 'ready'), status.label);
+    accountLine(api.account, Boolean(api.session?.linkedCode), status.label), pendingBadge(api.account?.pending));
   const topNotice = pending > 0
-    ? `${pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Tu cuenta y este teléfono».`
+    ? `${pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Cuenta».`
     : status.needsAction
-      ? 'Hay un aviso de cuenta en «Tu cuenta y este teléfono».'
+      ? 'Hay un aviso en «Cuenta».'
       : '';
 
   const menu = (
@@ -79,18 +81,21 @@ export function AjustesScreen({
           <View style={styles.noticeBlock}>
             <Notice>{topNotice}</Notice>
             <ActionRows>
-              <ActionRow label="Abrir Tu cuenta y este teléfono" onPress={() => { api.setMessage(''); selectPage('cuenta'); }} />
+              <ActionRow label="Abrir Cuenta" onPress={() => { api.setMessage(''); selectPage('cuenta'); }} />
             </ActionRows>
           </View>
         )}
         <BowRule />
         <View style={styles.divider}>
-          {rows.map(({ page, title, detail, value }, index) => (
+          {rows.map(({ page, title, detail, value, badge }, index) => (
             <View key={page} style={index > 0 ? styles.divider : undefined}>
-              <Tap wide instant style={[styles.row, large && page === 'precios' && styles.rowLarge]} accessibilityLabel={[title, detail, value, page === 'precios' && value && 'sobre tu costo'].filter(Boolean).join('. ')}
+              <Tap wide instant style={[styles.row, large && page === 'precios' && styles.rowLarge]} accessibilityLabel={[title, badge, detail, value, page === 'precios' && value && 'sobre tu costo'].filter(Boolean).join('. ')}
                 onPress={() => { api.setMessage(''); selectPage(page); }}>
                 <View style={large && page === 'precios' ? undefined : styles.copy}>
-                  <Text style={styles.heading}>{title}</Text>
+                  <View style={styles.titleLine}>
+                    <Text style={styles.heading}>{title}</Text>
+                    {badge && <Text style={styles.badge}>{badge}</Text>}
+                  </View>
                   {detail && <Text style={styles.small}>{detail}</Text>}
                 </View>
                 {value && page === 'precios' ? <View style={large ? undefined : styles.pricingValue}>
@@ -99,15 +104,14 @@ export function AjustesScreen({
               </Tap>
             </View>
           ))}
-          <SpecialDates api={api} active={active} />
         </View>
       </Screen>
     </View>
   );
 
   if (keepMounted) {
-    const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} />
-      : open === 'preferencias' ? <PreferencesScreen api={api} onDone={close} />
+    const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />
+      : open === 'preferencias' ? <PreferencesScreen api={api} active={active} onDone={close} />
       : open === 'cuenta' ? <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />
       : open === 'ayuda' ? <HelpScreen api={api} onDone={close} />
       : menu;
@@ -141,5 +145,8 @@ const styles = StyleSheet.create({
   pricingValue: { alignItems: 'flex-end', maxWidth: '36%' },
   heading: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
   small: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
+  titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  // P-21: requests waiting for an administrator, as a word in gold beside the title (no pill, rule 3).
+  badge: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), color: color.goldText },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

@@ -245,9 +245,10 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!ramo.includes('<TextAction label="Borrar este ramo" tone="danger"') || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
     violations.push('texto rojo en la ficha');
   }
-  // Ronda 2, alternativa A: Tu cuenta va sobre el crema y su única acción es el contorno de tinta (P3).
+  // Ronda 2, alternativa A: Cuenta va sobre el crema y su única acción es el contorno de tinta (P3). P-21: el título de la
+  // sección es el nombre de la cuenta, o «Sin cuenta».
   const device = read('DeviceScreen.tsx');
-  if (!/<View style=\{styles\.account\}>\s*<Heading>Tu cuenta<\/Heading>/.test(device)) violations.push('cuenta sin tarjeta');
+  if (!/<View style=\{styles\.account\}>\s*\{linked \? \(\s*<>\s*<Heading>/.test(device)) violations.push('cuenta sin tarjeta');
   if (!device.includes(`<Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
     || !/^\s*outline: \{ bg: 'transparent', fg: color\.ink, border: color\.ink \},/m.test(kit)) violations.push('contorno en Tu cuenta');
   // #204: la ficha del insumo y la conversión a pedido confirman con la misma ventana que la ficha del ramo.
@@ -1067,6 +1068,16 @@ describe('contrato visual', () => {
       '<View style={{ backgroundColor: color.softGold }}>\n          <Body muted>{balanceLabel}</Body>', (read) => {
         expect(balanceAncestorStyles(read('OrderDetail.tsx'))).toMatch(/\bbackgroundColor\b/);
       });
+  });
+
+  it('las etiquetas «Ramo» y «Envío» del comprobante van con la letra de «Total», no más fuertes (#281)', () => {
+    // La suma lleva a un resultado: los sumandos no pueden nombrarse más grandes ni más oscuros que «Total».
+    const kit = source('kit.tsx');
+    expect(kit).toMatch(/plain \? <>\s*<View style=\{styles\.amountPlainRow\}>\s*<Text style=\{type\.small\}>\{label\}<\/Text>/);
+    expect(kit).toContain('<Text style={[muted ? type.small : type.body');
+    const row = source('OrderReceiptScreen.tsx').split('style={styles.sumRow}>')[1]?.split('</View>')[0] ?? '';
+    expect(row).toContain('<Body muted>{label}</Body>');
+    expect(row).toContain('<Body>{amount}</Body>');
   });
 
   it('la receta del pedido comparte sus filas con la cotización', () => {

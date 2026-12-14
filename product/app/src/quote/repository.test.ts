@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import { activeQuotePromo, isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
+import { ACCEPTED_VERSION, activeQuotePromo, isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { resolveFactors } from '../../../shared/src/domain/workshop-pricing';
 import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
@@ -514,12 +514,17 @@ describe('cotizaciones y clientes de la app', () => {
     await expect(transitionQuote(deps, saved.id, 'borrador', { expected: accepted })).rejects.toThrow('ya no se puede cambiar de estado');
   });
 
-  it('la aceptación repite lo que escribió el envío, para que el servidor sepa qué contestó la clienta (P-06)', async () => {
+  it('la aceptación repite lo que escribió el envío y la versión que contestó la clienta (P-06, #262 n1)', async () => {
     const { deps, draft } = await fixture();
     const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
     const sent = await transitionQuote(deps, saved.id, 'enviada');
+    const answered = (await deps.store.getRecord('quote', saved.id))!.fields;
     await transitionQuote(deps, saved.id, 'aceptada', { expected: sent });
+    // Receta, precios, clienta y textos: si la otra cuenta la mandó otra vez con otro precio, el servidor lo nota.
+    const version = Object.fromEntries(ACCEPTED_VERSION.filter((key) => answered[key] !== undefined).map((key) => [key, answered[key]]));
+    expect(version).toMatchObject({ lines: answered.lines, finalPriceCents: answered.finalPriceCents, clientId: answered.clientId, title: 'Ramo de prueba' });
     expect((await deps.store.listPending()).at(-1)?.op.fields).toEqual({
+      ...version,
       status: 'aceptada', acceptedAt: deps.now(), sentAt: sent.sentAt, validUntil: sent.validUntil,
       shareDescription: sent.shareDescription, shareDepositPercent: sent.shareDepositPercent, sharePhotoKey: sent.sharePhotoKey,
     });
@@ -879,7 +884,7 @@ describe('cotizaciones y clientes de la app', () => {
     }, 'unidad', '1', false);
     const initial = editDraft({
       entry: 'cero', modelId: null, variantId: null, clientId: null, title: 'Ramo promoción',
-      lines: [line], useSeasonPrices: false, costCents: 10000,
+      lines: [line], useSeasonPrices: false, costCents: 10000, budgetCents: null,
       references: [
         { factorId: 'base', label: 'Al 100 %', multiplier: '3', priceCents: 30000 },
         { factorId: 'habitual', label: 'Habitual', multiplier: '2', priceCents: 20000 },

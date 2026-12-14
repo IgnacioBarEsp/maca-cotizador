@@ -77,6 +77,7 @@ async function customize(project) {
     fields: {}, folioReview: false,`,
   );
   const apiStart = `  const api = {
+    busy: false, report: null, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,`;
   assert(fixture.includes(apiStart), 'El fixture debe exponer la sesión y su taller para inyectar avisos.');
   fixture = fixture.replace(
@@ -102,12 +103,18 @@ async function customize(project) {
     ...(wayParam.includes('especial') ? { especial: () => { (browser.__macaOpenedWays as string[]).push('especial'); } } : {}),
   };
   const api = {
+    busy: false, report: null, web: null,
     ...data, phase, session: { ...activeSession, dataScope }, report, lockNote, message, setMessage, pending, ordersEnabled: true,`,
   );
   await writeFile(fixturePath, fixture);
 
   const rootPath = join(project, 'src/shell/Root.tsx');
   let root = await readFile(rootPath, 'utf8');
+  // Por presupuesto is live since #48 and Ramo especial since #49; this walkthrough measures the rows of each combination,
+  // so the URL decides.
+  const liveWays = 'availableWays={quoteWays}';
+  assert(root.includes(liveWays), 'Root debe encender «Por presupuesto» y «Ramo especial» con availableWays.');
+  root = root.replace(liveWays, '');
   root = root.replace(
     `{tab === 'cotizar' && <HomeScreen api={api}`,
     `{tab === 'cotizar' && <HomeScreen api={api} availableWays={(globalThis as { __macaWays?: Record<string, () => void> }).__macaWays}`,
@@ -298,15 +305,15 @@ try {
   ]) {
     await page.goto(url + '/?photo&' + flag);
     await tab('Ajustes').click();
-    await text('Hay un aviso de cuenta en «Tu cuenta y este teléfono».').waitFor();
+    await text('Hay un aviso en «Cuenta».').waitFor();
     await text(rowLabel).waitFor();
     if (flag === 'needs-password') await capture('ajustes-aviso');
     await tab('Cotizar').click();
     await tab('Ajustes').click();
-    await text('Hay un aviso de cuenta en «Tu cuenta y este teléfono».').waitFor();
+    await text('Hay un aviso en «Cuenta».').waitFor();
     await text(rowLabel).waitFor();
-    await button('Abrir Tu cuenta y este teléfono').click();
-    await text('Tu cuenta y este teléfono').waitFor();
+    await button('Abrir Cuenta').click();
+    await text('Cuenta').waitFor();
     await button('Regresar a Ajustes').click();
   }
 

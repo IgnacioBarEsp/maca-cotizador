@@ -14,6 +14,7 @@ import {
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
   changesPricing,
+  changesDeliveryRules,
   formatFolio,
   isAppendOnly,
   isProtected,
@@ -27,8 +28,21 @@ import {
   type PushRequest,
   type PushResponse,
 } from './types';
+import {
+  IMAGE_META_PREFIX,
+  IMAGE_QUEUE_META,
+  clearedRecords,
+  imagesInUse,
+  isAnonymized,
+  isSettled,
+  followsCleared,
+  opRecords,
+  redactConflict,
+  redactFailed,
+  referenceImages,
+} from './retention';
 import { SETTING_ID } from '../domain/seed';
-import { validateRecord } from '../domain/dictionary';
+import { anonymizeFields, validateRecord } from '../domain/dictionary';
 
 export class NetworkError extends Error {
   constructor(message = 'Sin internet por ahora.') {
@@ -66,6 +80,12 @@ export interface SyncReport {
   pulled: number;
   pending: number;
   epochChanged: boolean;
+  /**
+   * With state 'revoked': 'device' when the device was revoked, so everything on the phone went, aside included (D-053);
+   * 'account' when its account left the allowlist, so only that account's data went and other accounts' work stays
+   * aside (D-054).
+   */
+  revoked?: 'device' | 'account';
 }
 
 export type PaymentReconcileWrite =
@@ -88,6 +108,16 @@ function tombstone(entity: EntityName, id: string): LocalRecord {
   return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
 }
 
+/** The keys in META.recoveredHidden, or none when it is missing or unreadable (P-19). */
+export function hiddenKeys(raw: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export const ORDERS_PAUSED = 'Pedidos está en pausa un momento; tus cotizaciones siguen funcionando';
 
 function isOrderWrite(entity: EntityName): boolean {
@@ -102,6 +132,16 @@ export const META = {
   syncState: 'syncState',
   lastPullAt: 'lastPullAt',
   recovered: 'recovered',
+  /**
+   * '1' from a change of copy until a pull reaches its last page (re-revisión 2 nube 262a, m3): until then this phone
+   * does not know which of the recovered records the account still has.
+   */
+  restorePull: 'restorePull',
+  /**
+   * Keys (`entity:id`) of recovered records she marked «Ya lo capturé» (sync-perdidas, P-19): the copy stays in
+   * `recovered`, only the row leaves the list. A later restore that loses the record again shows it again.
+   */
+  recoveredHidden: 'recoveredHidden',
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
@@ -147,6 +187,7 @@ export function erasingNotices({ records, ...traces }: {
 export class SyncEngine {
   private serialWork: Promise<unknown> = Promise.resolve();
   private closed: 'retired' | 'revoking' | 'revoked' | null = null;
+  private revokedScope: 'device' | 'account' = 'device';
 
   constructor(
     private readonly store: RecordStore,
@@ -243,7 +284,7 @@ export class SyncEngine {
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       checkCurrent?.(existing);
-      const chain = isProtected(entity) || changesPricing(entity, patch)
+      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
@@ -258,12 +299,23 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      // A quote or an order never points at an erased client (sync-perdidas, m5).
+      if (entity === 'client') {
+        const names = (fields: Fields) => fields.clientId === id;
+        const inOp = (op: Operation) => op.entity !== 'client' && (names(op.fields) || Boolean(op.counterQuote && names(op.counterQuote.fields)));
+        const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
+        // Also what waits for review (rejected, in conflict) or to be captured again after a restore: it may still be saved.
+        const used = (await this.store.listRecords()).some((record) => !record.deleted && record.entity !== 'client' && names(record.fields))
+          || (await this.store.listPending()).some(({ op }) => inOp(op))
+          || (await this.store.listFailed()).some(({ op }) => inOp(op))
+          || (await this.store.listConflicts()).some(({ op }) => inOp(op))
+          || recovered.some((entry) => !entry.deleted && entry.entity !== 'client' && names(entry.fields));
+        if (used) throw new Error('Esta clienta tiene cotizaciones o pedidos; no se puede borrar.');
+      }
       const op = this.op(entity, id, 'delete', {});
-      // The copy kept in "recuperados" goes in the same transaction as the deletion (D-019).
-      const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
-      const kept = recovered.filter((entry) => recordKey(entry.entity, entry.id) !== recordKey(entity, id));
-      const meta: Record<string, string> = kept.length !== recovered.length ? { [META.recovered]: JSON.stringify(kept) } : {};
-      await this.store.saveLocalMutation({ ...existing, deleted: true, fields: {} }, op, meta);
+      // The copy kept in "recuperados" and its reference images go in the same transaction as the deletion (D-019).
+      const deleted = { ...existing, deleted: true, fields: {} };
+      await this.store.saveLocalMutation(deleted, op, await this.personalTraces([deleted]));
       return op;
     });
   }
@@ -321,6 +373,18 @@ export class SyncEngine {
   }
 
   /**
+   * Runs a read-modify-write of the restore-lost list (META.recovered and META.recoveredHidden) in the engine's queue,
+   * so a sync that changes epoch cannot interleave with it (sync-perdidas, P-19).
+   */
+  withRecoveredList<T>(work: () => Promise<T>): Promise<T> {
+    // Like any write: once the app retires this engine for another account, the list is no longer hers to change.
+    return this.serialize(async () => {
+      this.assertWritable();
+      return work();
+    });
+  }
+
+  /**
    * The user dismisses one or more ops of a record that the server rejected as invalid. The local view already took the server
    * state when the rejection arrived, and later pulls keep it current, so it is never restored from
    * the rejection (an older copy; review N2). A record the server does not have becomes a local
@@ -357,7 +421,10 @@ export class SyncEngine {
       epochChanged: afterEpochChange,
     };
     if (this.closed === 'retired' || this.identity.deviceCode === 'L0') return this.finish(report, 'offline');
-    if (this.closed === 'revoked') return this.finish(report, 'revoked');
+    if (this.closed === 'revoked') {
+      report.revoked = this.revokedScope;
+      return this.finish(report, 'revoked');
+    }
     if (this.closed === 'revoking' || (await this.store.getMeta(META.syncState)) === 'revoked') {
       return this.wipeRevokedStore(report);
     }
@@ -366,7 +433,10 @@ export class SyncEngine {
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
     for (;;) {
       const pending = await this.store.listPending();
-      const held = new Set((await this.store.listFailed()).map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
+      // Once the server anonymized the record there is nothing to correct first, and the answer to what waits is what
+      // finishes the cleanup of this device (#222).
+      const held = new Set((await this.store.listFailed()).filter((entry) => !isSettled(entry))
+        .map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
       const ordersEnabled = await this.ordersEnabled();
       const batch = pending.filter(({ op }) => (ordersEnabled || !isOrderWrite(op.entity)) && !held.has(recordKey(op.entity, op.entityId))).slice(0, PUSH_BATCH_LIMIT);
       if (batch.length === 0) break;
@@ -399,20 +469,17 @@ export class SyncEngine {
       // A record with pending local ops is not overwritten; its ack will carry the server state.
       const pendingKeys = new Set((await this.store.listPending()).flatMap(({ op }) => mutationKeys(op)));
       const records = body.records.filter((record) => !pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
+      // Anonymized meanwhile: the unsent ops stay, but a rejection must not keep them, nor its own data, waiting (#222).
+      const withheld = body.records.filter((record) => isAnonymized(record) && pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
       const serverHigh = Math.max(Number((await this.store.getMeta(META.folioServerHigh)) ?? '0'), body.folioHighWater);
       const meta: Record<string, string | null> = {
         [META.cursor]: String(body.nextCursor),
         [META.folioServerHigh]: String(serverHigh),
         [META.ordersCapability]: Array.isArray(body.capabilities) && body.capabilities.includes(ORDERS_CAPABILITY) ? ORDERS_CAPABILITY : null,
-        ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString() }),
+        ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString(), [META.restorePull]: null }),
       };
-      // A deletion also removes the copy kept in "recuperados" (D-019), in the same transaction.
-      const deleted = tombstoneKeys(records);
-      if (deleted.size > 0) {
-        const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
-        const kept = recovered.filter((entry) => !deleted.has(recordKey(entry.entity, entry.id)));
-        if (kept.length !== recovered.length) meta[META.recovered] = JSON.stringify(kept);
-      }
+      // A deletion or the retention also clears what is kept apart from the record, in the same transaction (D-019).
+      Object.assign(meta, await this.personalTraces(records, withheld));
       const restored = body.records.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
       const conflicts: Conflict[] = [];
       if (restored) {
@@ -442,7 +509,7 @@ export class SyncEngine {
         }
         if (proposals.length) meta[META.restoredPricingOps] = null;
       }
-      await this.store.applyPullPage(records, meta, conflicts);
+      await this.store.applyPullPage(records, meta, conflicts, withheld);
       report.conflicts += conflicts.length;
       report.pulled += records.length;
       cursor = body.nextCursor;
@@ -521,7 +588,73 @@ export class SyncEngine {
           : server,
       );
     }
-    await this.store.applyPushResults({ removeOpIds, records, conflicts, failed });
+    // A rejected op takes its personal fields with it when the server already anonymized the record (#222).
+    const anonymized = clearedRecords([...latest.values()].filter(isAnonymized));
+    const withheld = [...anonymized].filter(([key]) => stillPending.has(key)).map(([, record]) => record);
+    await this.store.applyPushResults({
+      removeOpIds,
+      records,
+      conflicts: conflicts.map((conflict) => redactConflict(conflict, anonymized) ?? conflict),
+      failed: failed.map((entry) => redactFailed(entry, anonymized) ?? entry),
+      withheld,
+      meta: await this.personalTraces(records, withheld, batch.map(({ op }) => op)),
+    });
+  }
+
+  /**
+   * What must leave `meta` together with the given records when they arrive deleted or anonymized: the copy in
+   * "recuperados" and the reference images that nothing else shows. A catalog photo, an image of another record and a
+   * photo still waiting to be uploaded stay. A `withheld` record keeps what its unsent ops and its local view show.
+   */
+  private async personalTraces(incoming: LocalRecord[], withheld: LocalRecord[] = [], answered: Operation[] = []): Promise<Record<string, string | null>> {
+    const deleted = tombstoneKeys(incoming);
+    const cleared = new Set([...clearedRecords([...incoming, ...withheld]).keys()]);
+    if (cleared.size === 0) return {};
+    const meta: Record<string, string | null> = {};
+    const anonymizedAt = new Map([...incoming, ...withheld].filter(isAnonymized).map((record) =>
+      [recordKey(record.entity, record.id), String(record.fields.anonymizedAt)]));
+    const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
+    const kept = recovered
+      .filter((entry) => !deleted.has(recordKey(entry.entity, entry.id)))
+      .map((entry) => {
+        const at = anonymizedAt.get(recordKey(entry.entity, entry.id));
+        return at && !entry.deleted ? { ...entry, fields: anonymizeFields(entry.entity, entry.fields, at) } : entry;
+      });
+    if (JSON.stringify(kept) !== JSON.stringify(recovered)) meta[META.recovered] = JSON.stringify(kept);
+    // P-19: a hidden mark of a record that left the list goes with it.
+    const hidden = hiddenKeys(await this.store.getMeta(META.recoveredHidden));
+    const hiddenKept = hidden.filter((key) => !deleted.has(key));
+    if (hiddenKept.length !== hidden.length) meta[META.recoveredHidden] = hiddenKept.length > 0 ? JSON.stringify(hiddenKept) : null;
+
+    const before = await this.store.listRecords();
+    const conflicts = await this.store.listConflicts();
+    const failedOps = await this.store.listFailed();
+    // A trace that follows a cleared record loses its own personal fields too, its images among them (#222, H1 y H2).
+    // Only an expired record takes them with it: a deleted one leaves the capture whole (tercera revisión, A1, A2 y A4).
+    for (const trace of [...failedOps, ...conflicts]) if (followsCleared(trace, anonymizedAt)) cleared.add(opRecordKey(trace.op));
+    const traces = [
+      ...answered,
+      ...failedOps.map(({ op }) => op),
+      ...conflicts.map(({ op }) => op),
+    ].flatMap(opRecords);
+    const shown = before.map((record) => ({ key: recordKey(record.entity, record.id), fields: record.fields }));
+    const apart = [
+      ...recovered.map((entry) => ({ key: recordKey(entry.entity, entry.id), fields: entry.fields })),
+      ...traces,
+      ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
+    ];
+    const leaving = new Set([...shown, ...apart].filter(({ key }) => cleared.has(key)).flatMap(({ fields }) => referenceImages(fields)));
+    if (leaving.size === 0) return meta;
+    const arriving = new Set(incoming.map((record) => recordKey(record.entity, record.id)));
+    const inUse = new Set([
+      ...incoming.flatMap((record) => imagesInUse(record.fields)),
+      ...shown.filter(({ key }) => !arriving.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
+      ...apart.filter(({ key }) => !arriving.has(key) && !cleared.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
+      ...(await this.store.listPending()).filter(({ op }) => !answered.some(({ opId }) => opId === op.opId)).flatMap(({ op }) => opRecords(op)).flatMap(({ fields }) => imagesInUse(fields)),
+      ...referenceImages({ imageKeys: await this.store.getMeta(IMAGE_QUEUE_META) }),
+    ]);
+    for (const key of leaving) if (!inUse.has(key)) meta[IMAGE_META_PREFIX + key] = null;
+    return meta;
   }
 
   private async handleRequestError(body: ErrorBody, report: SyncReport, afterEpochChange: boolean): Promise<SyncReport> {
@@ -532,7 +665,7 @@ export class SyncEngine {
         await this.store.setMeta({ [META.syncState]: 'needs_password' });
         return this.finish(report, 'needs_password');
       case 'device_revoked':
-        return this.wipeRevokedStore(report);
+        return this.wipeRevokedStore(report, body.revoked === 'account' ? 'account' : 'device');
       case 'epoch_changed':
         if (afterEpochChange || !body.epoch) return this.finish(report, 'backoff');
         await this.changeEpoch(body.epoch, body.restoredAtSeq ?? 0);
@@ -544,11 +677,21 @@ export class SyncEngine {
     }
   }
 
-  private async wipeRevokedStore(report: SyncReport): Promise<SyncReport> {
+  private async wipeRevokedStore(report: SyncReport, scope: 'device' | 'account' = this.revokedScope): Promise<SyncReport> {
+    // A wipe that failed halfway is retried with the same scope, never widened nor narrowed.
+    this.revokedScope = scope;
     this.closed = 'revoking';
-    await this.store.wipe();
-    await this.store.setMeta({ [META.syncState]: 'revoked' });
+    if (scope === 'account') {
+      // Only this account left: its data go, other accounts' work kept aside on this phone stays (D-054). The mark
+      // travels with the wipe, so a cut never leaves a store without both.
+      await this.store.wipe({ keepAside: true, meta: { [META.syncState]: 'revoked' } });
+    } else {
+      // A revoked device may be lost or in other hands: everything goes, aside included (D-053).
+      await this.store.wipe();
+      await this.store.setMeta({ [META.syncState]: 'revoked' });
+    }
     this.closed = 'revoked';
+    report.revoked = scope;
     return this.finish(report, 'revoked');
   }
 
@@ -581,6 +724,11 @@ export class SyncEngine {
       ...previous,
       ...lost.map((record) => ({ entity: record.entity, id: record.id, deleted: record.deleted, fields: record.fields })),
     ];
+    // P-19: a record this restore loses again comes back to the list, even if she had marked an older copy «Ya lo capturé».
+    const hidden = hiddenKeys(await this.store.getMeta(META.recoveredHidden));
+    const stillHidden = hidden.filter((key) => !lostKeys.has(key));
+    const hiddenAfterRestore: Record<string, string | null> = stillHidden.length === hidden.length ? {}
+      : { [META.recoveredHidden]: stillHidden.length > 0 ? JSON.stringify(stillHidden) : null };
     const keep = records.filter(
       (record) => record.seq === 0 || (record.seq <= restoredAtSeq && pendingKeys.has(recordKey(record.entity, record.id))),
     );
@@ -590,6 +738,8 @@ export class SyncEngine {
         [META.epoch]: epoch,
         [META.cursor]: '0',
         [META.recovered]: JSON.stringify(recovered),
+        [META.restorePull]: '1',
+        ...hiddenAfterRestore,
         [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,

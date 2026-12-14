@@ -126,7 +126,7 @@ La forma antigua de cuatro campos se normaliza al leer y se materializa al guard
 - `alternatives` es una lista de `materialId` que pueden sustituirlo; `note` registra, por ejemplo, la nota de color.
 - **Costo de la línea** = `qty` × precio unitario si `measure` es `unidad`, o `qty` × precio del paquete si es `paquete`.
 
-**Último precio cobrado:** se deriva de la cotización aceptada más reciente de ese modelo (D-012); no se guarda.
+**Último precio cobrado:** se deriva de la cotización aceptada más reciente de ese modelo **y tamaño** (variante), porque cada tamaño tiene su precio (D-012, #48); no se guarda.
 
 ### 4.4 `client` — ficha mínima de cliente (D-013)
 
@@ -274,9 +274,11 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 | Cotización enviada sin respuesta | `retentionOpenQuoteDays` después de `sentAt` | Imágenes de referencia |
 | Borrador nunca enviado | `retentionOpenQuoteDays` después de `createdAt` | Imágenes de referencia |
 
+- **Desde cuándo corre el plazo (#268):** desde la más reciente entre la fecha del registro, tal como la escribió el teléfono, y la hora en que el servidor recibió esa fecha. Así, un teléfono con el reloj atrasado no adelanta el borrado, y un registro creado sin internet que sube semanas después conserva su fecha real. El servidor guarda esas horas en la columna `received` de `records`, que no viaja a los teléfonos; editar algo que no es una de esas fechas no las mueve, pero volver a entregar, cancelar, enviar, aceptar o cerrar renueva la hora aunque la fecha se repita. Los registros escritos antes de #268 no tienen esa hora y cuentan desde su fecha; lo que escriba un Worker revertido cuenta desde su escritura en `change_log`. Anonimizar no cuenta como actividad: cada fecha conserva la hora desde la que ya contaba. Una fecha que no existe en el calendario o el reloj (hora 25, 31 de febrero) ya no entra; una guardada antes, incluso si SQLite la mueve de día, cuenta desde la hora del servidor, o desde la última escritura del registro, y vence una vez. Una foto se borra solo si ningún registro vivo la tiene en ningún campo de imagen. Sin el marcador de 0004 la retención se pausa. La retención revisa que la clienta siga sin actividad en la misma escritura que la anonimiza, y borra las fotos de KV solo después, con reintento si KV falla.
 - Los plazos de pedidos cancelados, cotizaciones sin pedido y borradores son propuestas de D-044 que MACA confirma junto con los de D-029.
 - En cada caso se pone `anonymizedAt`. Las imágenes se purgan porque pueden mostrar nombres o mensajes; la foto de catálogo copiada a un modelo no se purga (sección 4.3).
 - **Se conservan:** folio, fechas, montos, receta, origen y estado.
+- **En el teléfono:** al recibir el registro limpio, la misma escritura quita el dato de los cambios rechazados, los conflictos y los «recuperados», y borra las imágenes de referencia que nada más usa. Lo que no se ha enviado espera la respuesta del servidor ([E-058](evidence/E-058-device-personal-data.md)).
 - **Borrado a petición:** inmediato, como tombstone; el registro de borrados guarda solo entidad, id y fecha, para reaplicarlo tras una restauración (D-036).
 - **Datos reales:** no se cargan datos personales reales hasta que MACA confirme los plazos (D-039).
 
@@ -287,7 +289,7 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 | Saldo del pedido | Total menos pagos | #59 |
 | Agenda de hoy, mañana y la semana | Pedidos no cancelados por `deliveryDate`, con turno, modalidad, domicilio y saldo | #60 |
 | Resumen de materiales | Suma de las cantidades de las líneas de tipo `material` de los pedidos en `confirmado`, `en_produccion` o `listo` de un periodo, por material, incluidos los de plataforma; los ajustes no cuentan | #60 |
-| Último precio cobrado por modelo | Cotización aceptada más reciente del modelo | #48 |
+| Último precio cobrado por modelo y tamaño | Cotización aceptada más reciente del mismo modelo y tamaño | #48 |
 | Historial del cliente | Cotizaciones y pedidos de la ficha y de las fichas con `mergedInto` hacia ella | #91 |
 | Reportes de temporada | Pedidos entregados de un periodo configurable (por ejemplo, San Valentín, Día de las Madres o flores amarillas): número, monto y modelos más vendidos | #66 |
 | Precios desactualizados | Diferencia entre el snapshot de una cotización en borrador y el catálogo | #50 |

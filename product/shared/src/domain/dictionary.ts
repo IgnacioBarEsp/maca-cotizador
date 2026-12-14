@@ -4,6 +4,7 @@
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
+import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 
 export const SHORT_TEXT_MAX = 120;
@@ -42,6 +43,12 @@ export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['imageKeys'],
   order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys'],
 };
+
+/**
+ * Every field that holds image keys of KV (#268): a single key, or a JSON list of keys. The retention deletes an image
+ * only when no live record holds its key in any of them, so a new draft that reuses a photo keeps it.
+ */
+export const IMAGE_KEY_FIELDS = { single: ['photoKey', 'sharePhotoKey'], list: ['imageKeys'] } as const;
 
 /** True when a patch writes a personal field with a value: refused on an anonymized record. */
 export function writesPersonalField(entity: EntityName, patch: Fields): boolean {
@@ -123,6 +130,31 @@ const auditInstant: Check = (value, fields) =>
 
 const id: Check = (value) => (typeof value === 'string' && ID.test(value) ? null : 'id');
 
+/**
+ * An instant that exists on the calendar and the clock (#268). `instant` only checks the shape, so a stored record
+ * whose date has hour 25 or 31 February stays readable; a device may no longer write one (newImpossibleInstant).
+ */
+export function isRealInstant(value: unknown): boolean {
+  return typeof value === 'string' && auditInstant(value, {}) === null;
+}
+
+/**
+ * The first instant field of the entity that a create or an update writes with an instant that does not exist (hour
+ * 25, minute 61, month 13, 31 February), as `bad_fields:<field>:instante`. Only fields whose rule is an instant are
+ * checked, so a title that looks like a date is still text. A value the record already had is not checked again, so a
+ * phone that edits an old record with such a date keeps syncing (#268).
+ */
+export function newImpossibleInstant(entity: EntityName, before: Fields | null, fields: Fields): string | null {
+  const rules = RULES[entity] ?? {};
+  for (const [field, value] of Object.entries(fields)) {
+    if (!Object.hasOwn(rules, field) || rules[field]?.check !== instant) continue;
+    if (typeof value === 'string' && ISO_INSTANT.test(value) && !isRealInstant(value) && (before?.[field] ?? null) !== value) {
+      return `bad_fields:${field}:instante`;
+    }
+  }
+  return null;
+}
+
 /** E.164 syntax. Keep historic Mexican mobile numbers readable while new input uses the current prefix. */
 const phone: Check = (value) =>
   typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value) ? null : 'telefono';
@@ -172,10 +204,18 @@ const isFactor = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && isMultiplier(entry.multiplier)
   && typeof entry.isBase === 'boolean';
 
+const isWeekdayList = (value: unknown): boolean =>
+  Array.isArray(value) && value.length <= 7 && value.every((day) => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6);
+
+// P-11 (#95): a shift turned off keeps its id because orders point to it. `replacedBy` names the shift that took its
+// place, `lastWeekdays` the days it had. An earlier app reads these rows: it filters by `weekdays`, which stays empty.
 const isShift = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.start === 'string' && LOCAL_TIME.test(entry.start)
-  && typeof entry.end === 'string' && LOCAL_TIME.test(entry.end) && Array.isArray(entry.weekdays)
-  && entry.weekdays.every((day) => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6);
+  && typeof entry.end === 'string' && LOCAL_TIME.test(entry.end) && entry.start < entry.end && isWeekdayList(entry.weekdays)
+  && (entry.off === undefined || typeof entry.off === 'boolean')
+  && (entry.replacedBy === undefined || (isId(entry.replacedBy) && entry.replacedBy !== entry.id))
+  && (entry.lastWeekdays === undefined || isWeekdayList(entry.lastWeekdays))
+  && (entry.off !== true || (entry.weekdays as unknown[]).length === 0);
 
 const isZone = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.name) && Number.isInteger(entry.suggestedCents) && (entry.suggestedCents as number) >= 0;
@@ -235,7 +275,9 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     pricingMode: opt(oneOf(PRICING_MODES)),
     depositPercent: req(integer(0, 100)),
     leadTimeHours: req(integer(0, 24 * 60)),
-    shifts: req(jsonList(isShift, 1, 10, uniqueIds)),
+    // D-057: 10 shown; the earlier rows hidden behind the shift that replaced them count only in the stored rows.
+    shifts: req(jsonList(isShift, 1, MAX_STORED_SHIFTS, (items) => uniqueIds(items)
+      && shownShifts(items as { replacedBy?: string }[]).length <= MAX_SHIFTS)),
     noDeliveryWeekdays: opt(jsonList((day) => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6, 0, 7)),
     noDeliveryDates: opt(jsonList((date) => typeof date === 'string' && LOCAL_DATE.test(date), 0, 60)),
     specialDates: opt(jsonList((entry) => isObject(entry) && typeof entry.date === 'string' && LOCAL_DATE.test(entry.date) && isShortText(entry.label), 0, 60)),

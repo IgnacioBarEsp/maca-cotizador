@@ -19,6 +19,7 @@ export const ERASURE_PREFIX = 'erasure/';
 export const BACKUP_TABLES = [
   'meta',
   'allowlist',
+  'accounts',
   'devices',
   'records',
   'change_log',
@@ -286,6 +287,8 @@ export function restoreStatements(
       statements.push(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((column) => literal(row[column] ?? null)).join(', ')})`);
     }
   }
+  // A backup from before migration 0004 has no tracking mark: what it brings is treated as written before #268.
+  statements.push("INSERT OR IGNORE INTO meta (key, value) SELECT 'received_since_seq', CAST(COALESCE(MAX(seq), 0) AS TEXT) FROM change_log");
   statements.push(...erasureStatements(erasures, nowIso), ...epochStatements(newEpoch, literal(String(manifest.cutSeq))));
   return statements;
 }
@@ -322,7 +325,7 @@ function erasureStatements(erasures: readonly ErasureEntry[], nowIso: string): s
       `INSERT INTO change_log (entity, entity_id, kind, actor, at) SELECT ${entity}, ${id}, 'delete', 'sistema', ${literal(nowIso)} WHERE EXISTS (SELECT 1 FROM records WHERE ${live})`,
       // Runs right after its change_log row, so MAX(seq) is that row's seq even if the file runs statement by statement;
       // it matches nothing when no row was logged.
-      `UPDATE records SET deleted_at = ${literal(erasure.at)}, fields = '{}', revision = revision + 1, last_op_id = NULL, updated_by = 'sistema', seq = (SELECT MAX(seq) FROM change_log) WHERE ${live}`,
+      `UPDATE records SET deleted_at = ${literal(erasure.at)}, fields = '{}', received = NULL, revision = revision + 1, last_op_id = NULL, updated_by = 'sistema', seq = (SELECT MAX(seq) FROM change_log) WHERE ${live}`,
     );
   }
   return statements;

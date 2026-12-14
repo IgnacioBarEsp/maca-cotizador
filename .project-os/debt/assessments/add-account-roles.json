@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-14",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cuentas y roles (#292). Revision de seguridad (Opus) con 0 Blocker y 0 Major; revision de diseno (Sonnet) en tres rondas, la ultima con 0 Major y 0 Minor. Queda pendiente la produccion (tarea 4.3) y la revision de privacidad del borrado de cuenta frente a #92.",
+  "flow": "add-account-roles",
+  "schemaVersion": 1
+}

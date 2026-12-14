@@ -1,4 +1,5 @@
-import type { LinkResponse } from '../../../shared/src/protocol/types';
+import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
+import type { ErrorBody, LinkResponse } from '../../../shared/src/protocol/types';
 
 /**
  * Firebase is used only here, through its REST API, to prove the password once. The ID token goes
@@ -15,6 +16,103 @@ export async function signInWithPassword(apiKey: string, email: string, password
   return body.idToken;
 }
 
+/** Creates the account in Firebase (P-21) and returns its token: it still waits for an administrator to enter MACA. */
+export async function signUpWithPassword(apiKey: string, email: string, password: string): Promise<string> {
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  const body = (await response.json().catch(() => ({}))) as { idToken?: string; error?: { message?: string } };
+  if (!response.ok || typeof body.idToken !== 'string') throw new SignUpError(body.error?.message, signUpMessage(body.error?.message));
+  return body.idToken;
+}
+
+/** A refused sign-up, with Firebase's code: EMAIL_EXISTS lets the app ask again with the same password (P-21). */
+export class SignUpError extends Error {
+  constructor(readonly code: string | undefined, message: string) {
+    super(message);
+  }
+}
+
+/** Deletes the Firebase account after the Worker forgot it (P-21). The token is the fresh one of the password asked. */
+export async function deleteFirebaseAccount(apiKey: string, idToken: string): Promise<void> {
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ idToken }),
+  });
+  if (!response.ok) throw new Error(ACCOUNT_LEFT_FIREBASE);
+}
+
+/** MACA forgot her, but the sign-in itself stayed: the next sign-up with that e-mail says it exists. */
+export const ACCOUNT_LEFT_FIREBASE = 'Borré tu cuenta de MACA. Tu correo y contraseña quedaron registrados, pero ya no abren nada.';
+export const REQUEST_SENT = 'Listo: tu solicitud llegó a las administradoras. Cuando te aprueben, entra con «Iniciar sesión».';
+export const REQUEST_WAITS = 'Tu cuenta todavía espera a que una administradora la apruebe.';
+
+/** Asks to join the shop with a new account; `activa` when it was already allowed. */
+export async function requestAccess(baseUrl: string, idToken: string, name: string): Promise<'pendiente' | 'activa'> {
+  const response = await fetch(`${baseUrl}/api/v1/accounts/request`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken, name }),
+  });
+  const body = (await response.json().catch(() => ({}))) as { status?: string } & Partial<ErrorBody>;
+  if (!response.ok) throw new Error(body.error === 'rate_limited' || body.error === 'bad_request' ? (body.message ?? NOT_SENT) : NOT_SENT);
+  return body.status === 'activa' ? 'activa' : 'pendiente';
+}
+
+const NOT_SENT = 'No pude enviar tu solicitud. Revisa tu internet y vuelve a intentar.';
+
+/** The Worker forgets the account and disconnects its phones (P-21). */
+export async function deleteServerAccount(baseUrl: string, idToken: string): Promise<void> {
+  const response = await fetch(`${baseUrl}/api/v1/account/delete`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }),
+  });
+  const body = (await response.json().catch(() => ({}))) as Partial<ErrorBody>;
+  if (body.account === 'last_admin') throw new Error(LAST_ADMIN);
+  if (!response.ok) throw new Error('No pude borrar tu cuenta. Revisa tu internet y vuelve a intentar. No se borró nada.');
+}
+
+export const LAST_ADMIN = 'Eres la única administradora: antes, haz administradora a otra persona en «Personas».';
+
+/** Account calls of a linked device: who it is, and for an administrator the people of the shop (P-21). */
+export class AccountClient {
+  constructor(private readonly baseUrl: string, private readonly credential: () => string | null) {}
+
+  me(): Promise<MyAccount> {
+    return this.call<MyAccount>('/api/v1/account');
+  }
+
+  async people(): Promise<AccountEntry[]> {
+    return (await this.call<{ accounts: AccountEntry[] }>('/api/v1/accounts')).accounts;
+  }
+
+  async change(uid: string, action: AccountAction): Promise<void> {
+    await this.call(`/api/v1/accounts/${encodeURIComponent(uid)}`, { method: 'POST', body: JSON.stringify(action) });
+  }
+
+  private async call<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const credential = this.credential();
+    if (!credential) throw new Error('Entra con tu cuenta primero.');
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...init, headers: { authorization: `Device ${credential}`, 'content-type': 'application/json' },
+    });
+    const body = (await response.json().catch(() => ({}))) as T & Partial<ErrorBody>;
+    if (body.account === 'last_admin') throw new Error(LAST_ADMIN);
+    if (!response.ok) throw new Error(body.error === 'not_found' ? (body.message ?? NOT_SAVED) : NOT_SAVED);
+    return body;
+  }
+}
+
+const NOT_SAVED = 'No pude guardar ese cambio de la cuenta. Revisa tu internet y vuelve a intentar.';
+
+/** The device asked for again was revoked on the server: what it kept on this phone can never be sent (D-054). */
+export class DeviceRevokedError extends Error {
+  constructor() {
+    super('No se pudo entrar con tu cuenta. Revisa tu internet y vuelve a intentar.');
+    this.name = 'DeviceRevokedError';
+  }
+}
+
 export async function linkDevice(
   baseUrl: string,
   idToken: string,
@@ -25,9 +123,13 @@ export async function linkDevice(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ idToken, ...options }),
   });
-  const body = (await response.json().catch(() => ({}))) as LinkResponse & { error?: string };
+  const body = (await response.json().catch(() => ({}))) as LinkResponse & Partial<ErrorBody>;
+  if (!response.ok && body.error === 'device_revoked') throw new DeviceRevokedError();
+  if (!response.ok && body.error === 'not_allowed' && body.account === 'pending') throw new Error(REQUEST_WAITS);
   if (!response.ok) {
-    throw new Error(body.error === 'not_allowed' ? 'Esta cuenta no está autorizada para MACA.' : 'No se pudo entrar con tu cuenta. Revisa tu internet y vuelve a intentar.');
+    throw new Error(body.error === 'not_allowed'
+      ? 'Esta cuenta no tiene acceso a MACA. Para pedirlo, usa «Crear cuenta» con el mismo correo y contraseña.'
+      : 'No se pudo entrar con tu cuenta. Revisa tu internet y vuelve a intentar.');
   }
   return body;
 }
@@ -37,4 +139,13 @@ function firebaseMessage(code: string | undefined): string {
   if (code === 'INVALID_LOGIN_CREDENTIALS' || code === 'INVALID_PASSWORD' || code === 'EMAIL_NOT_FOUND') return 'Correo o contraseña incorrectos.';
   if (code?.startsWith('TOO_MANY_ATTEMPTS_TRY_LATER')) return 'Demasiados intentos. Espera unos minutos.';
   return 'No se pudo iniciar sesión.';
+}
+
+function signUpMessage(code: string | undefined): string {
+  if (code === 'EMAIL_EXISTS') return 'Ese correo ya tiene cuenta y la contraseña no coincide. Usa «Iniciar sesión».';
+  if (code?.startsWith('WEAK_PASSWORD')) return 'La contraseña necesita al menos 6 letras o números.';
+  if (code === 'INVALID_EMAIL') return 'Revisa el correo.';
+  if (code === 'OPERATION_NOT_ALLOWED' || code === 'ADMIN_ONLY_OPERATION') return 'Todavía no se pueden crear cuentas desde MACA. Pide ayuda.';
+  if (code?.startsWith('TOO_MANY_ATTEMPTS_TRY_LATER')) return 'Demasiados intentos. Espera unos minutos.';
+  return 'No pude crear tu cuenta. Revisa tu internet y vuelve a intentar.';
 }

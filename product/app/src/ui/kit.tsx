@@ -15,9 +15,10 @@ import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
+import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
-import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
+import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -71,7 +72,7 @@ interface TapProps {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
-  accessibilityRole?: 'button' | 'tab' | 'link' | 'radio';
+  accessibilityRole?: 'button' | 'tab' | 'link' | 'radio' | 'checkbox';
   disabled?: boolean;
   selected?: boolean;
   expanded?: boolean;
@@ -82,6 +83,8 @@ interface TapProps {
   instant?: boolean;
   onKeyDown?: (event: KeyboardEvent) => void;
   tabIndex?: 0 | -1;
+  /** The control draws its own disabled colors, readable on cream, instead of fading (P-21, Orquestador). */
+  solidDisabled?: boolean;
 }
 
 const pressTransition = {
@@ -95,7 +98,7 @@ const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_
 
 /** Move the visual surface while its target remains fixed. */
 export const Tap = forwardRef<View, TapProps>(function Tap(
-  { onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, checked, wide, instant, onKeyDown, tabIndex }: TapProps,
+  { onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, checked, wide, instant, onKeyDown, tabIndex, solidDisabled }: TapProps,
   ref,
 ) {
   const reduced = useReducedMotion();
@@ -123,7 +126,7 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
       {({ pressed }) => (
         <Animated.View style={[
           style, animatePress && pressTransition, animatePress && (pressed && !keyboardPress.current ? pressedScale : restScale),
-          wide && pressed && styles.pressedWide, !wide && !animatePress && pressed && styles.pressedInstant, disabled && styles.disabled,
+          wide && pressed && styles.pressedWide, !wide && !animatePress && pressed && styles.pressedInstant, disabled && !solidDisabled && styles.disabled,
         ]}>
           {children}
         </Animated.View>
@@ -132,8 +135,10 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
   );
 });
 
-export function Screen({ children, footer, scrollKey, scrollRef, contentStyle }: {
+export function Screen({ children, footer, scrollKey, scrollRef, contentStyle, onScrollY, onViewportHeight }: {
   children: ReactNode; footer?: ReactNode; scrollKey?: string | number; scrollRef?: React.RefObject<ScrollView | null>; contentStyle?: StyleProp<ViewStyle>;
+  /** For a screen that scrolls a line into view itself: where the list is and how tall its window is (P-11). */
+  onScrollY?: (y: number) => void; onViewportHeight?: (height: number) => void;
 }) {
   const internalScroll = useRef<ScrollView>(null);
   const scroll = scrollRef ?? internalScroll;
@@ -143,7 +148,9 @@ export function Screen({ children, footer, scrollKey, scrollRef, contentStyle }:
   return (
     <LayoutAnimationConfig skipExiting>
       <View style={styles.flex} collapsable={false}>
-        <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled"
+          onScroll={onScrollY && ((event) => onScrollY(event.nativeEvent.contentOffset.y))} scrollEventThrottle={onScrollY ? 16 : undefined}
+          onLayout={onViewportHeight && ((event) => onViewportHeight(event.nativeEvent.layout.height))}>
           {children}
         </ScrollView>
         {footer}
@@ -182,7 +189,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         </View>
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
-      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Tu cuenta y este teléfono»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
+      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Cuenta»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
         <View style={[styles.savedPill, status.needsAction && styles.savedPillWarn]}>{pill}</View>
       </Pressable>
     </View>
@@ -356,13 +363,17 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   // P3: the single action of a screen is an ink outline without fill, like «Compartir» in the quote preview (#201).
   outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
+// P-21 (Orquestador): a faded ink outline read too light on cream; disabled, it turns gray at full strength (muted text
+// is 5.0:1 on cream) with a light line, so it still reads as «not yet» and its words stay legible.
+const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };
 
 export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style }: ButtonProps) {
-  const palette = BUTTON_COLORS[variant];
+  const palette = disabled && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
       disabled={disabled}
+      solidDisabled={disabled && variant === 'outline'}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,
@@ -595,18 +606,25 @@ export function StateText({ tone = 'neutral', children }: { tone?: StateTone; ch
  * Quantity with − and +: the frequent action answers at once, without animation (motion rule 1). The number can also
  * be typed, for amounts like 0.3 of a package.
  */
-export function Stepper({ value, onChange, step, unit, name, invalid, disabled, inputRef }: {
+export function Stepper({ value, onChange, step, unit, name, invalid, disabled, inputRef, allowZero }: {
   value: string; onChange: (value: string) => void; step: number; unit: string; name: string;
   invalid?: boolean; disabled?: boolean; inputRef?: Ref<TextInput>;
+  /** «Ramo especial» (#49): − goes down to 0, which leaves the flower out; a recipe line keeps at least one. */
+  allowZero?: boolean;
 }) {
+  const down = (current: string) => stepQuantity(current, step, -1) ?? (allowZero && Number(current) > 0 ? '0' : null);
   const bump = (direction: 1 | -1) => {
-    const next = stepQuantity(value, step, direction);
+    const next = direction === 1 ? stepQuantity(value, step, 1) : down(value);
     if (next !== null && next !== value) {
       onChange(next);
       selectionTick();
     }
   };
-  const canDecrease = stepQuantity(value, step, -1) !== null;
+  const canDecrease = down(value) !== null;
+  const unreadable = stepperUnreadable(value, invalid === true);
+  // From 150 % text the unit leaves its fixed spot under the number: the number would cover it and a long unit
+  // («pliego») would be cut. Both then sit in the flow, as wide as they need (Orquestador, Edge review of #49).
+  const large = useTextScale() >= LARGE_TEXT;
   // Light circles inside full 48 px targets and the unit under the number, as in direction B (screen 3). The whole
   // control stays 144 px wide so the name of the flower keeps the rest of the row.
   return (
@@ -614,21 +632,24 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
       <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled || !canDecrease}>
         <View style={styles.stepButton}><Icon name="minus" size={15} weight={2.2} /></View>
       </Tap>
-      <View style={styles.stepMiddle}>
+      <View style={[styles.stepMiddle, large && styles.stepMiddleLarge]}>
         <TextInput
           ref={inputRef}
           editable={!disabled}
           tabIndex={disabled ? -1 : undefined}
-          accessibilityLabel={`Cantidad de ${name} en ${unit}`}
+          accessibilityLabel={stepperLabel(name, unit, unreadable)}
+          aria-invalid={unreadable}
           value={value === '0.5' ? '½' : value}
           onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
           keyboardType="decimal-pad"
           inputMode="decimal"
           enterKeyHint="done"
           selectTextOnFocus
-          style={[styles.stepValue, invalid && styles.stepInvalid]}
+          style={[styles.stepValue, large && styles.stepValueLarge, invalid && styles.stepInvalid]}
         />
-        <View pointerEvents="none" style={styles.stepUnitWrap}><Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text></View>
+        <View pointerEvents="none" style={large ? styles.stepUnitFlow : styles.stepUnitWrap}>
+          <Text style={[styles.stepUnit, invalid && styles.stepInvalid]} numberOfLines={large ? undefined : 1}>{stepperUnitText(unit, unreadable)}</Text>
+        </View>
       </View>
       <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled}>
         <View style={[styles.stepButton, styles.stepPlus]}><Icon name="plus" size={15} weight={2.2} /></View>
@@ -647,10 +668,14 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
   /** P-03: «Quitar» beside the editable name, so removing a line is one tap on the line itself. */
   remove?: { label: string; accessibilityLabel: string; onPress: () => void; disabled?: boolean; controlRef?: Ref<View> };
 }) {
+  // From 150 % text − amount + goes under the name and its price, so no name or unit is cut or broken
+  // (Orquestador, Edge review of #49: «Eucalip/to» at 320 px, «el tal/lo» at 360 px).
+  const large = useTextScale() >= LARGE_TEXT;
+  const lines = large ? undefined : 2;
   if (inline && remove) {
     const nameText = (
       <View style={styles.recipeEditableName}>
-        <Text style={[type.heading, styles.recipeUnderlined]} numberOfLines={1}>{name}</Text>
+        <Text style={[type.heading, styles.recipeUnderlined]} numberOfLines={large ? undefined : 1}>{name}</Text>
         <Icon name="pencil" size={14} />
       </View>
     );
@@ -664,10 +689,10 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
           <TextAction tone="danger" label={remove.label} accessibilityLabel={remove.accessibilityLabel} disabled={remove.disabled}
             controlRef={remove.controlRef} onPress={remove.onPress} />
         </View>
-        <View style={styles.recipeRow}>
-          <View style={[styles.flex, styles.recipeText]}>
-            {detail ? <Text style={styles.recipeDetail} numberOfLines={2}>{detail}</Text> : null}
-            {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
+        <View style={[styles.recipeRow, large && styles.recipeRowStacked]}>
+          <View style={[!large && styles.flex, styles.recipeText]}>
+            {detail ? <Text style={styles.recipeDetail} numberOfLines={lines}>{detail}</Text> : null}
+            {note ? <Text style={styles.recipeNote} numberOfLines={lines}>{note}</Text> : null}
           </View>
           {stepper}
         </View>
@@ -678,23 +703,23 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
   const text = (
     <View style={styles.recipeText}>
       <View style={inline ? styles.recipeEditableName : undefined}>
-        <Text style={inline ? [type.heading, styles.recipeUnderlined] : styles.recipeName} numberOfLines={inline ? 1 : 2}>{name}</Text>
+        <Text style={inline ? [type.heading, styles.recipeUnderlined] : styles.recipeName} numberOfLines={large ? undefined : inline ? 1 : 2}>{name}</Text>
         {inline && <Icon name="pencil" size={14} />}
       </View>
       {detail || (action && !inline) ? (
-        <Text style={styles.recipeDetail} numberOfLines={2}>
+        <Text style={styles.recipeDetail} numberOfLines={lines}>
           {detail}
           {detail && action && !inline ? '  ·  ' : ''}
           {action && !inline ? <Text style={styles.recipeAction}>{action.label}</Text> : null}
         </Text>
       ) : null}
-      {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
+      {note ? <Text style={styles.recipeNote} numberOfLines={lines}>{note}</Text> : null}
     </View>
   );
   return (
     <View style={[styles.recipeLine, inline && styles.recipeInlineLine, plain && styles.recipePlainLine, !first && styles.recipeLineBorder]}>
-      <View style={styles.recipeRow}>
-        <View style={styles.flex}>
+      <View style={[styles.recipeRow, large && styles.recipeRowStacked]}>
+        <View style={large ? styles.recipeStackedText : styles.flex}>
           {action ? <Tap ref={action.controlRef} disabled={action.disabled} instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} expanded={action.expanded} style={styles.recipeTap}>{text}</Tap> : text}
         </View>
         {stepper}
@@ -1028,7 +1053,8 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, cho
     : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
 
   const width = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
-  const height = choices.length * TARGET + 2 * space.xs;
+  // Large text makes each answer taller; the window is placed with that height so it does not cover its control.
+  const height = choices.length * TARGET * Math.max(1, screen.fontScale) + 2 * space.xs;
   let at: ViewStyle | null = null;
   if (place !== null) {
     const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
@@ -1131,7 +1157,8 @@ export const styles = StyleSheet.create({
   photoMenu: { position: 'absolute', backgroundColor: color.paper, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.xs, ...shadow },
   photoMenuRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md },
   photoMenuDivider: { borderTopWidth: 1, borderTopColor: color.line },
-  photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
+  // flexShrink: at 320 px with text at 200 % a long answer wraps inside the window instead of leaving it (#262, Codex).
+  photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink, flexShrink: 1 },
   photoMenuDanger: { color: color.danger },
   confirmRaised: { position: 'absolute', justifyContent: 'center', backgroundColor: color.cream, borderRadius: radius.md },
   textAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
@@ -1223,10 +1250,15 @@ export const styles = StyleSheet.create({
   stepInvalid: { color: color.danger },
   stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
   stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
+  stepMiddleLarge: { width: undefined, minWidth: 48, alignItems: 'stretch' },
+  stepValueLarge: { width: '100%', paddingBottom: 0 },
+  stepUnitFlow: { alignItems: 'center', paddingBottom: 2 },
   // The order recipe sits on the cream (#204): each line keeps its thin line above and the group closes with one below.
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  recipeRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: space.xs },
+  recipeStackedText: { alignSelf: 'stretch' },
   recipeNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
   recipePlainLine: { paddingLeft: 0, paddingRight: 0 },

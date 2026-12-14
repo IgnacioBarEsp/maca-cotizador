@@ -6,8 +6,8 @@ import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type OpResult, typ
 import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
-import { convertOrder, defaultDelivery, quoteOrder, readOrders, rejectedOrderCapture, STORE_SALE_META } from './repository';
-import { paymentReviews, paymentSummary, reconcilePayment, reversePayment } from './payments';
+import { convertOrder, defaultDelivery, quoteOrder, readOrders, rejectedOrderCapture, similarOrders, STORE_SALE_META } from './repository';
+import { futurePaymentDate, paymentAttempt, paymentReviews, paymentSummary, reconcilePayment, reversePayment, similarNotice, similarPayments } from './payments';
 import { agendaOrders } from './agenda';
 import { moveOrder } from './state';
 import { continueStoreSale, recoverableStoreSales, registerStoreSale } from './storeSale';
@@ -18,7 +18,7 @@ const numbers = storedNumbers(lines, [{ id: 'base', label: 'Base', multiplier: '
 const draft: QuoteDraft = {
   ...numbers, title: 'Ramo ficticio', id: null, base: null, entry: 'modelo', status: 'borrador', lines,
   modelId: null, variantId: null, clientId: null, useSeasonPrices: false, finalReason: null, shareImage: false,
-  finalPriceCents: 500, manualPriceReferenceCents: null,
+  finalPriceCents: 500, manualPriceReferenceCents: null, budgetCents: null,
 };
 const source = { kind: 'counter', id: 'quote-ficticia', draft } as const;
 const delivery = defaultDelivery(new Date(now));
@@ -352,6 +352,44 @@ describe('durable order conversion', () => {
     expect(await reconcilePayment(deps, review!, 'pedido-nuevo', true)).toMatchObject({ status: 'already_recorded', orderId: 'pedido-nuevo' });
     expect(readOrders(await deps.store.listRecords()).payments).toHaveLength(1);
     expect(await deps.store.listFailed()).toHaveLength(1);
+  });
+
+  it('#262: a payment refused for its future date is captured again with the day she writes, and says if one like it exists', async () => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    await convertOrder(deps, 'pedido-nuevo', { ...source, id: 'otra-cotizacion' }, delivery);
+    const fields = { orderId: 'pedido-perdido', amountCents: 200, method: 'efectivo', effectiveDate: '2026-11-30', createdBy: 'uid-ficticio', createdAt: now };
+    const review = {
+      opId: 'op-futuro', paymentId: 'pago-futuro', fields, trace: 'failed' as const, reason: 'bad_fields:effectiveDate:futuro',
+      recoveredOrderId: null, recoveredPayment: null, collisionPending: false,
+    };
+    expect(futurePaymentDate(fields, new Date(now))).toBe(true);
+    // The same date fails again, as before.
+    await expect(reconcilePayment(deps, review, 'pedido-nuevo', true)).rejects.toThrow('No puede ser futura');
+    expect(await reconcilePayment(deps, review, 'pedido-nuevo', true, '2026-11-28')).toEqual({ status: 'saved', orderId: 'pedido-nuevo' });
+    const { orders, payments } = readOrders(await deps.store.listRecords());
+    expect(payments).toMatchObject([{ orderId: 'pedido-nuevo', amountCents: 200, method: 'efectivo', effectiveDate: '2026-11-28' }]);
+    // The other phone got the same refusal: its review warns that one like it is in the account, and does not block.
+    const twin = { ...fields, effectiveDate: '2026-11-28' };
+    const same = similarPayments(twin, payments, ['pago-de-otro-telefono']);
+    expect(same).toHaveLength(1);
+    expect(similarNotice(same, orders)).toMatch(/^Ya hay un pago igual en .+ · .+\. Revisa que no sea el mismo antes de anotarlo\.$/);
+    expect(similarPayments({ ...twin, method: 'tarjeta' }, payments)).toEqual([]);
+    expect(similarPayments({ ...twin, amountCents: 300 }, payments)).toEqual([]);
+    expect(paymentAttempt(fields, new Date(now))).toBe('$2.00, del 30 de noviembre, en efectivo');
+  });
+
+  it('#262: a refused order capture says when an order like it is already in the account', async () => {
+    const { deps } = await fixture(fakeTransport((op) => op.entityId === 'pedido-perdido'
+      ? { opId: op.opId, status: 'invalid', reason: 'quote_not_accepted', record: null } : null));
+    await convertOrder(deps, 'pedido-perdido', source, delivery);
+    await deps.engine.sync();
+    const [failed] = await deps.store.listFailed();
+    const capture = rejectedOrderCapture(failed!)!;
+    expect(similarOrders(capture, [])).toEqual([]);
+    await convertOrder(deps, 'pedido-otro-telefono', { ...source, id: 'otra-cotizacion' }, delivery);
+    const { orders } = readOrders(await deps.store.listRecords());
+    expect(similarOrders(capture, orders).map((order) => order.id)).toEqual(['pedido-otro-telefono']);
+    expect(similarOrders(capture, orders.map((order) => ({ ...order, totalCents: order.totalCents + 1 })))).toEqual([]);
   });
 
   it('does not offer as lost an order that the account already has, or whose payment is the one in question', async () => {

@@ -25,6 +25,8 @@ async function put(entity: string, id: string, fields: Fields): Promise<void> {
     env.DB.prepare(
       "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES (?, ?, 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
     ).bind(entity, id, JSON.stringify(fields)),
+    // Rows put directly stand for data written before #268: they keep the rule of the phone's dates.
+    env.DB.prepare("UPDATE meta SET value = (SELECT CAST(MAX(seq) AS TEXT) FROM change_log) WHERE key = 'received_since_seq'"),
   ]);
 }
 
@@ -99,6 +101,41 @@ describe('retención y anonimización (#97)', () => {
     const before = await retentionChanges();
     await runRetention(env, step);
     expect(await retentionChanges()).toBe(before);
+  });
+
+  it('el teléfono se queda sin el dato: ni en el registro, ni en la edición rechazada, ni en la imagen descargada (#222)', async () => {
+    const fields = deliveredOrder(31);
+    const [image] = JSON.parse(String(fields.imageKeys)) as [string];
+    await put('order', 'p-telefono', fields);
+    await put('client', 'cl-telefono', clientRecord(800));
+    const device = await newClient();
+    await device.engine.sync();
+    await device.store.setMeta({ [`img:${image}`]: 'image/webp;imagen' });
+    // Written without a connection before the retention ran.
+    await device.engine.update('client', 'cl-telefono', { name: 'Clienta Ficticia Corregida', channel: 'llamada' });
+
+    await runRetention(env, step);
+    expect(await device.engine.sync()).toMatchObject({ state: 'synced', failed: 1, pending: 0 });
+
+    expect((await device.store.listFailed())[0]).toMatchObject({ reason: 'anonymized', op: { fields: { channel: 'llamada' } } });
+    expect(await device.store.getMeta(`img:${image}`)).toBeNull();
+    const records = (await device.store.listRecords()).filter(({ id }) => id.endsWith('-telefono'));
+    expect(records).toHaveLength(2);
+    const kept = JSON.stringify([records, await device.store.listFailed(), await device.store.listConflicts(), await device.store.listPending()]);
+    expect(kept).not.toMatch(/Ficticia|Portón|Feliz|Hermana|\+5235|tulipanes/);
+  });
+
+  it('un pedido editado sin conexión y vencido llega al aviso del plazo, sin el dato (#222, revisión)', async () => {
+    await put('order', 'p-sin-red', deliveredOrder(31));
+    const device = await newClient();
+    await device.engine.sync();
+    await device.engine.update('order', 'p-sin-red', { recipientName: 'Destinataria Ficticia Corregida' });
+    await runRetention(env, step);
+    expect(await device.engine.sync()).toMatchObject({ state: 'synced', conflicts: 1, pending: 0 });
+    const [conflict] = await device.store.listConflicts();
+    // conflictNotice reads this field to say that the period ended.
+    expect(conflict?.current.fields.anonymizedAt).toBeTruthy();
+    expect(JSON.stringify([conflict, await device.store.getRecord('order', 'p-sin-red')])).not.toContain('Ficticia');
   });
 
   it('purga las imágenes de cotizaciones vencidas sin tocar una foto del catálogo', async () => {

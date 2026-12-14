@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
+import { changeAccount, deleteOwnAccount, listAccounts, myAccount, requestAccess } from './accounts';
 import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
 import { QueryBudget, countingDb } from './db-budget';
@@ -10,6 +11,7 @@ import { pullBody, push } from './sync';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
+const ACCOUNT_PATH = /^\/api\/v1\/accounts\/([A-Za-z0-9_-]{1,128})$/;
 
 export { BackupWorkflow } from './backup';
 
@@ -40,6 +42,14 @@ export default {
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));
+      }
+      // Both carry a fresh Firebase token instead of a device: who asks to join has no device yet, and deleting an
+      // account asks for the password again (P-21).
+      if (request.method === 'POST' && url.pathname === '/api/v1/accounts/request') {
+        return json(await requestAccess(env, await readJson(request)));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/v1/account/delete') {
+        return json(await deleteOwnAccount(env, await readJson(request)));
       }
 
       // Authentication comes first, so an unauthenticated caller learns nothing about epochs or versions.
@@ -74,6 +84,13 @@ export default {
           status: 200,
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...diagnostics() },
         });
+      }
+
+      if (request.method === 'GET' && url.pathname === '/api/v1/account') return json(await myAccount(env, device));
+      if (request.method === 'GET' && url.pathname === '/api/v1/accounts') return json(await listAccounts(env, device));
+      const accountMatch = ACCOUNT_PATH.exec(url.pathname);
+      if (request.method === 'POST' && accountMatch?.[1]) {
+        return json(await changeAccount(env, device, accountMatch[1], await readJson<unknown>(request)));
       }
 
       const imageMatch = IMAGE_PATH.exec(url.pathname);

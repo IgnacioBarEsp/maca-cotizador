@@ -10,12 +10,18 @@ import {
   type PendingOp,
   type PushResultsCommit,
   type RecordStore,
+  type WipeOptions,
 } from '../../../shared/src/protocol/store';
+import { clearedRecords, redactConflict, redactFailed } from '../../../shared/src/protocol/retention';
 import type { EntityName, Fields, Operation, RemoteRecord } from '../../../shared/src/protocol/types';
 
-const VERSION = 1;
-type StoreName = 'records' | 'outbox' | 'failed' | 'conflicts' | 'meta';
-const ALL: StoreName[] = ['records', 'outbox', 'failed', 'conflicts', 'meta'];
+// Version 2 adds the aside store (#262, P-13). An older app asks for version 1 and the browser refuses to open
+// the newer database, so it never reaches a sign-in that would wipe the work kept aside.
+const VERSION = 2;
+type StoreName = 'records' | 'outbox' | 'failed' | 'conflicts' | 'meta' | 'aside';
+const DATA: StoreName[] = ['records', 'outbox', 'failed', 'conflicts', 'meta'];
+const ALL: StoreName[] = [...DATA, 'aside'];
+const ASIDE_KEY = 'aside';
 
 /**
  * Turns the personal part of each stored value (`fields` objects and meta values) into what is
@@ -40,6 +46,10 @@ interface StoredOp {
   localSeq?: number;
   opId: string;
   op: Operation;
+}
+
+interface StoredFailed extends FailedOp {
+  opId: string;
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -70,14 +80,17 @@ export class IndexedDbRecordStore implements RecordStore {
 
   static async open(name: string, factory: IDBFactory = indexedDB, codec: ValueCodec = plainCodec): Promise<IndexedDbRecordStore> {
     const openRequest = factory.open(name, VERSION);
-    openRequest.onupgradeneeded = () => {
+    openRequest.onupgradeneeded = (event) => {
       const db = openRequest.result;
-      db.createObjectStore('records', { keyPath: 'key' });
-      const outbox = db.createObjectStore('outbox', { keyPath: 'localSeq', autoIncrement: true });
-      outbox.createIndex('opId', 'opId', { unique: true });
-      db.createObjectStore('failed', { keyPath: 'opId' });
-      db.createObjectStore('conflicts', { keyPath: 'opId' });
-      db.createObjectStore('meta', { keyPath: 'key' });
+      if (event.oldVersion < 1) {
+        db.createObjectStore('records', { keyPath: 'key' });
+        const outbox = db.createObjectStore('outbox', { keyPath: 'localSeq', autoIncrement: true });
+        outbox.createIndex('opId', 'opId', { unique: true });
+        db.createObjectStore('failed', { keyPath: 'opId' });
+        db.createObjectStore('conflicts', { keyPath: 'opId' });
+        db.createObjectStore('meta', { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains('aside')) db.createObjectStore('aside', { keyPath: 'key' });
     };
     const db = await request(openRequest);
     // A deletion or an upgrade from this or another tab must not wait forever behind this connection (review M3).
@@ -149,13 +162,32 @@ export class IndexedDbRecordStore implements RecordStore {
     return { ...record, fields: await this.openFields(record.fields) };
   }
 
+  private async sealConflict({ opId, op, current }: Conflict): Promise<Conflict> {
+    return { opId, op: await this.sealOp(op), current: await this.sealRemote(current) };
+  }
+
+  private async sealFailed({ localSeq, reason, op, record }: FailedOp): Promise<StoredFailed> {
+    return { localSeq, reason, opId: op.opId, op: await this.sealOp(op), record: record ? await this.sealRemote(record) : null };
+  }
+
+  /** The conflicts and failed ops of anonymized records without their personal fields, sealed before the transaction opens. */
+  private async redactedTraces(cleared: Map<string, LocalRecord>): Promise<{ conflicts: Conflict[]; failed: StoredFailed[] }> {
+    if (cleared.size === 0) return { conflicts: [], failed: [] };
+    const conflicts = (await this.listConflicts()).flatMap((conflict) => redactConflict(conflict, cleared) ?? []);
+    const failed = (await this.listFailed()).flatMap((entry) => redactFailed(entry, cleared) ?? []);
+    return {
+      conflicts: await Promise.all(conflicts.map((conflict) => this.sealConflict(conflict))),
+      failed: await Promise.all(failed.map((entry) => this.sealFailed(entry))),
+    };
+  }
+
   private async sealMeta(entries: Record<string, string | null>): Promise<Array<[string, unknown]>> {
     return Promise.all(Object.entries(entries).map(async ([key, value]) => [key, value === null ? null : await this.codec.seal(value)] as [string, unknown]));
   }
 
   // ---------- RecordStore ----------
 
-  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}, companions: LocalRecord[] = []): Promise<number> {
+  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string | null> = {}, companions: LocalRecord[] = []): Promise<number> {
     const records = [record, ...companions];
     const stored = await Promise.all(records.map((item) => this.sealRecord(item)));
     const sealedOp = await this.sealOp(op);
@@ -187,7 +219,7 @@ export class IndexedDbRecordStore implements RecordStore {
   }
 
   async listFailed(): Promise<FailedOp[]> {
-    const stored = await this.run(['failed'], 'readonly', async (tx) => (await request(tx.objectStore('failed').getAll())) as Array<FailedOp & { opId: string }>);
+    const stored = await this.run(['failed'], 'readonly', async (tx) => (await request(tx.objectStore('failed').getAll())) as StoredFailed[]);
     const sorted = stored.sort((a, b) => a.localSeq - b.localSeq);
     return Promise.all(
       sorted.map(async ({ opId: _opId, ...entry }) => ({
@@ -215,19 +247,11 @@ export class IndexedDbRecordStore implements RecordStore {
 
   async applyPushResults(commit: PushResultsCommit): Promise<void> {
     const records = await Promise.all(commit.records.map((record) => this.sealRecord(record)));
-    const conflicts = await Promise.all(
-      commit.conflicts.map(async (conflict) => ({ opId: conflict.opId, op: await this.sealOp(conflict.op), current: await this.sealRemote(conflict.current) })),
-    );
-    const failed = await Promise.all(
-      commit.failed.map(async (entry) => ({
-        localSeq: entry.localSeq,
-        reason: entry.reason,
-        opId: entry.op.opId,
-        op: await this.sealOp(entry.op),
-        record: entry.record ? await this.sealRemote(entry.record) : null,
-      })),
-    );
-    await this.run(['outbox', 'records', 'conflicts', 'failed'], 'readwrite', async (tx) => {
+    const conflicts = await Promise.all(commit.conflicts.map((conflict) => this.sealConflict(conflict)));
+    const failed = await Promise.all(commit.failed.map((entry) => this.sealFailed(entry)));
+    const meta = await this.sealMeta(commit.meta ?? {});
+    const redacted = await this.redactedTraces(clearedRecords([...commit.records, ...(commit.withheld ?? [])]));
+    await this.run(['outbox', 'records', 'conflicts', 'failed', 'meta'], 'readwrite', async (tx) => {
       const outbox = tx.objectStore('outbox');
       const inOutbox = new Set<string>();
       for (const opId of [...commit.removeOpIds, ...commit.failed.map((entry) => entry.op.opId)]) {
@@ -239,23 +263,25 @@ export class IndexedDbRecordStore implements RecordStore {
       for (const record of records) tx.objectStore('records').put(record);
       // Purge before adding: the commit's own conflicts and failed ops stay visible.
       await purgeTraces(tx, tombstoneKeys(commit.records));
+      await replaceTraces(tx, redacted);
       for (const conflict of conflicts) tx.objectStore('conflicts').put(conflict);
       for (const entry of failed) tx.objectStore('failed').put(entry);
+      writeMeta(tx, meta);
       // Checked after the writes on purpose: the abort undoes them.
       const missing = missingFailedOp(commit, inOutbox);
       if (missing) throw new Error('missing_pending_write');
     });
   }
 
-  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = []): Promise<void> {
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = [], withheld: LocalRecord[] = []): Promise<void> {
     const stored = await Promise.all(records.map((record) => this.sealRecord(record)));
     const sealedMeta = await this.sealMeta(meta);
-    const restored = await Promise.all(conflicts.map(async ({ opId, op, current }) => ({
-      opId, op: await this.sealOp(op), current: await this.sealRemote(current),
-    })));
+    const restored = await Promise.all(conflicts.map((conflict) => this.sealConflict(conflict)));
+    const redacted = await this.redactedTraces(clearedRecords([...records, ...withheld]));
     await this.run(['records', 'meta', 'conflicts', 'failed'], 'readwrite', async (tx) => {
       for (const record of stored) tx.objectStore('records').put(record);
       await purgeTraces(tx, tombstoneKeys(records));
+      await replaceTraces(tx, redacted);
       for (const conflict of restored) tx.objectStore('conflicts').put(conflict);
       writeMeta(tx, sealedMeta);
     });
@@ -296,9 +322,24 @@ export class IndexedDbRecordStore implements RecordStore {
     });
   }
 
-  async wipe(): Promise<void> {
+  async wipe(options: WipeOptions = {}): Promise<void> {
+    const sealed = await this.sealMeta(options.meta ?? {});
     await this.run(ALL, 'readwrite', async (tx) => {
-      for (const name of ALL) tx.objectStore(name).clear();
+      for (const name of options.keepAside ? DATA : ALL) tx.objectStore(name).clear();
+      writeMeta(tx, sealed);
+    });
+  }
+
+  async getAside(): Promise<string | null> {
+    const entry = await this.run(['aside'], 'readonly', async (tx) => (await request(tx.objectStore('aside').get(ASIDE_KEY))) as { value: unknown } | undefined);
+    return entry ? ((await this.codec.open(entry.value)) as string) : null;
+  }
+
+  async setAside(value: string | null): Promise<void> {
+    const sealed = value === null ? null : await this.codec.seal(value);
+    await this.run(['aside'], 'readwrite', async (tx) => {
+      if (sealed === null) tx.objectStore('aside').delete(ASIDE_KEY);
+      else tx.objectStore('aside').put({ key: ASIDE_KEY, value: sealed });
     });
   }
 }
@@ -311,6 +352,14 @@ async function purgeTraces(tx: IDBTransaction, keys: Set<string>): Promise<void>
     const store = tx.objectStore(name);
     const entries = (await request(store.getAll())) as Array<{ opId: string; op: Operation }>;
     for (const entry of entries) if (keys.has(opRecordKey(entry.op))) store.delete(entry.opId);
+  }
+}
+
+/** Replaces the traces that are still there: one dismissed or purged meanwhile never comes back. */
+async function replaceTraces(tx: IDBTransaction, traces: { conflicts: Conflict[]; failed: StoredFailed[] }): Promise<void> {
+  for (const name of ['conflicts', 'failed'] as const) {
+    const store = tx.objectStore(name);
+    for (const entry of traces[name]) if ((await request(store.getKey(entry.opId))) !== undefined) store.put(entry);
   }
 }
 

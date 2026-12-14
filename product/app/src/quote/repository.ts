@@ -1,11 +1,12 @@
 import { normalizeName, trimDecimal, type Material, type Variant } from '../../../shared/src/domain/catalog';
-import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
+import { NOTE_MAX, SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
-  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND,
-  type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
+  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND, ACCEPTED_VERSION,
+  type ClientChannel, type QuoteEntry, type QuoteMaterialLine, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
+import { budgetCharge, budgetOptions, lastChargedPrices, normalFloorCents, type BudgetResult } from '../../../shared/src/domain/budget';
 import { Rational } from '../../../shared/src/domain/rational';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
@@ -14,6 +15,7 @@ import { normalizePhone, type Fields, type FieldValue } from '../../../shared/sr
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
 import { completePhone, looksLikePhone, visibleText } from './phone';
 import { addClientReadGap, clientReadGaps } from './unreadableClients';
+import { unwatchUnsent, watchUnsent } from './unsentWatch';
 
 interface QuoteValues {
   entry: QuoteEntry;
@@ -30,6 +32,8 @@ interface QuoteValues {
   effectiveFactor: string | null;
   finalReason: string | null;
   shareImage: boolean;
+  /** Monto de la clienta cuando se cotizó «Por presupuesto» (#48); viaja hasta la cotización guardada. */
+  budgetCents: number | null;
 }
 
 export interface QuoteRecord extends QuoteValues {
@@ -113,6 +117,7 @@ function presentQuote(id: string, fields: Fields): QuoteRecord {
     effectiveFactor: optionalText(fields.effectiveFactor),
     finalReason: optionalText(fields.finalReason),
     shareImage: fields.shareImage === true,
+    budgetCents: optionalNumber(fields.budgetCents),
     status: fields.status as QuoteStatus,
     createdBy: fields.createdBy as string,
     createdAt: fields.createdAt as string,
@@ -197,13 +202,15 @@ function editableFields(quote: QuoteValues): Fields {
   };
 }
 
-function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'>, factors: Factor[], mode: QuoteReference['pricingMode']): QuoteDraft {
-  const { lines } = values;
+function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'> & { budgetCents?: number | null }, factors: Factor[], mode: QuoteReference['pricingMode']): QuoteDraft {
+  const { lines, budgetCents = null, ...rest } = values;
   const orderedFactors = orderedQuoteFactors(factors);
   const numbers = storedNumbers(lines, orderedFactors, null);
   const finalPriceCents = numbers.references[0]?.priceCents ?? null;
   return {
-    ...values,
+    ...rest,
+    lines,
+    budgetCents,
     id: null,
     status: 'borrador',
     base: null,
@@ -230,6 +237,194 @@ export function openBouquetQuote(
     entry: 'modelo', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices,
     lines,
   }, factors, mode);
+}
+
+/**
+ * «Por presupuesto» (#48, P-09 A): el ramo elegido por monto. Si entra, se cobra el monto o el 100 %, lo que sea
+ * menor; el monto escrito se queda fijo al cambiar la receta y el 100 % queda ligado a la regla. Si ninguno entra,
+ * abre al 100 % para ir quitando flores. Abrir el editor no escribe nada.
+ */
+export function openBudgetQuote(
+  model: ModelRecord,
+  materials: Material[],
+  factors: Factor[],
+  variantId: string | null,
+  budgetCents: number,
+  mode?: QuoteReference['pricingMode'],
+): QuoteDraft {
+  const lines = linesFromModel(model, new Map(materials.map((material) => [material.id, material])), variantId, false);
+  assertRepresentableLines(lines);
+  const draft = newDraft({
+    entry: 'presupuesto', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices: false, lines, budgetCents,
+  }, factors, mode);
+  const full = draft.references[0]?.priceCents ?? null;
+  const floor = normalFloorCents(draft.references);
+  if (full === null || floor === null || budgetCents < floor || budgetCents >= full) return draft;
+  return editDraft(draft, { finalPriceCents: budgetCharge(budgetCents, full) });
+}
+
+/** A flower or supply picked in «Ramo especial» (#49) and how many, as the florist wrote it. */
+export interface ScratchPick { materialId: string; qty: string }
+
+/**
+ * The amount of a pick as a recipe line takes it, or null when it does not count. What is still being typed counts as
+ * written: «.5» is 0.5 and «5.» is 5, so what the box shows is what the recipe and the sum use (revisión nube #49, M1).
+ */
+export function pickQty(qty: string): string | null {
+  let amount = qty.trim();
+  if (amount.startsWith('.')) amount = `0${amount}`;
+  if (amount.endsWith('.')) amount = amount.slice(0, -1);
+  amount = amount.replace(/^0+(?=\d)/, '');
+  return QUOTE_LINE_QTY.test(amount) && Number(amount) > 0 ? amount : null;
+}
+
+/**
+ * The quote lines of «Ramo especial», in the order picked; a pick without a positive amount or out of the catalog is left
+ * out. With season prices on, a flower enters with its season price, as in the editor (revisión nube #49, m1).
+ */
+export function scratchLines(materials: readonly Material[], picks: readonly ScratchPick[], useSeasonPrices = false): QuoteMaterialLine[] {
+  const byId = new Map(materials.map((material) => [material.id, material]));
+  return picks.flatMap(({ materialId, qty }) => {
+    const material = byId.get(materialId);
+    const amount = pickQty(qty);
+    if (!material || !material.active || amount === null) return [];
+    return [lineFromMaterial(material, 'unidad', amount, useSeasonPrices)];
+  });
+}
+
+/**
+ * What «Ramo especial» costs at 100 % while the florist picks, or null before the first flower (#49). With the draft
+ * open in season prices, the flowers count at their season price, as the editor shows (re-revisión nube #49, m-N2).
+ */
+export function scratchFullCents(
+  materials: readonly Material[], factors: Factor[], picks: readonly ScratchPick[], useSeasonPrices = false,
+): number | null {
+  const lines = scratchLines(materials, picks, useSeasonPrices);
+  if (lines.length === 0) return null;
+  return storedNumbers(lines, orderedQuoteFactors(factors), null).references[0]?.priceCents ?? null;
+}
+
+/**
+ * «Ramo especial» (#49, P-09 A, F-03): a quote from zero, with no bouquet behind it. It opens at 100 %, linked to the
+ * rule, so the price follows the recipe. Coming from «Por presupuesto», the amount travels and the editor says how far
+ * the price goes over it. Opening the editor writes nothing; the first save needs at least one line.
+ */
+export function openScratchQuote(
+  materials: readonly Material[],
+  factors: Factor[],
+  picks: readonly ScratchPick[],
+  budgetCents: number | null = null,
+  mode?: QuoteReference['pricingMode'],
+): QuoteDraft {
+  const lines = scratchLines(materials, picks);
+  if (lines.length === 0) throw new Error('Elige al menos una flor o un insumo.');
+  return newDraft({
+    entry: 'cero', modelId: null, variantId: null, clientId: null, title: SCRATCH_TITLE, useSeasonPrices: false, lines, budgetCents,
+  }, factors, mode);
+}
+
+/**
+ * What a «Ramo especial» draft has, as picks: its flowers and supplies counted by unit, in the order of its recipe. A
+ * flower the editor has in more than one line by unit («Agregar» adds another) is one pick with their sum, so its row
+ * shows what the draft has and + adds one (re-revisión nube #49, m-N1).
+ */
+export function scratchPicks(lines: readonly QuoteSnapshotLine[]): ScratchPick[] {
+  const sums = new Map<string, Rational>();
+  for (const line of lines) {
+    if (line.type !== 'material' || line.measure !== 'unidad') continue;
+    sums.set(line.materialId, (sums.get(line.materialId) ?? Rational.of(0)).add(Rational.fromDecimal(line.qty)));
+  }
+  return [...sums].map(([materialId, sum]) => ({ materialId, qty: trimDecimal(sum.toFixed(7)) }));
+}
+
+/** The amount by unit of each flower in a recipe, summed over its lines, to compare with what the list asks. */
+function unitSums(lines: readonly QuoteSnapshotLine[]): Map<string, string> {
+  return new Map(scratchPicks(lines).map(({ materialId, qty }) => [materialId, qty]));
+}
+
+/** Whether two lists of picks hold the same flowers in the same amounts (2 and 2.0 are the same). */
+export function samePicks(a: readonly ScratchPick[], b: readonly ScratchPick[]): boolean {
+  const amounts = (picks: readonly ScratchPick[]) => picks.flatMap(({ materialId, qty }) => {
+    const amount = pickQty(qty);
+    return amount === null ? [] : [`${materialId}:${Number(amount)}`];
+  }).join('|');
+  return amounts(a) === amounts(b);
+}
+
+/**
+ * Back from the editor, «Seguir» opens the same draft and not a new one (Orquestador, Edge review of #49). Without
+ * changes it is the draft as saved, price and client included. With other flowers its recipe changes: a flower that
+ * stays keeps its line with the new amount, one that left goes, a new one is added, and the price follows the rule the
+ * editor uses when the recipe changes (a typed price stays; one linked to the rule follows it).
+ */
+export function reopenScratchQuote(record: QuoteRecord, materials: readonly Material[], picks: readonly ScratchPick[]): QuoteDraft {
+  const draft = draftFromRecord(record);
+  if (samePicks(scratchPicks(record.lines), picks)) return draft;
+  const wanted = new Map(picks.flatMap(({ materialId, qty }) => {
+    const amount = pickQty(qty);
+    return amount === null ? [] : [[materialId, amount] as const];
+  }));
+  // A flower whose amount did not change keeps its lines as they are. One that changed is left in its first line by unit
+  // with the new amount, so two lines do not both take it (re-revisión nube #49, m-N1).
+  const had = unitSums(record.lines);
+  const placed = new Set<string>();
+  const kept = record.lines.flatMap((line): QuoteSnapshotLine[] => {
+    if (line.type !== 'material' || line.measure !== 'unidad') return [line];
+    const qty = wanted.get(line.materialId);
+    if (qty === undefined) return [];
+    const before = had.get(line.materialId);
+    if (before !== undefined && Number(before) === Number(qty)) return [line];
+    if (placed.has(line.materialId)) return [];
+    placed.add(line.materialId);
+    return [{ ...line, qty }];
+  });
+  // Only lines by unit come from the list: a flower the editor counts by package stays, and picking it by unit adds a
+  // line by unit beside it instead of being lost (revisión nube #49, m2).
+  const present = new Set(kept.flatMap((line) => line.type === 'material' && line.measure === 'unidad' ? [line.materialId] : []));
+  const added = scratchLines(materials, picks.filter(({ materialId }) => !present.has(materialId)), record.useSeasonPrices);
+  const lines = [...kept, ...added];
+  if (lines.length === 0) throw new Error('Elige al menos una flor o un insumo.');
+  return editDraft(draft, { lines });
+}
+
+export const SCRATCH_TITLE = 'Ramo especial';
+const CLIENT_KINDS = new Set(['flor', 'surtido', 'follaje']);
+
+/**
+ * The list the card of a «Ramo especial» carries, one line each: «Rosas rojas, 12 tallos». Without it the client would
+ * see only a name and a total (P-09, Decisión). It lists what she sees in the bouquet (flowers, assortments and foliage),
+ * or every line when there is none of those. It fits the card's 500 characters; the rest is counted at the end.
+ */
+export function scratchCardList(lines: readonly QuoteSnapshotLine[]): string {
+  const materials = lines.filter((line): line is QuoteMaterialLine => line.type === 'material');
+  const seen = materials.filter((line) => CLIENT_KINDS.has(line.kind));
+  const shown = (seen.length > 0 ? seen : materials).map((line) => {
+    const amount = Number(line.qty);
+    const unit = line.measure === 'paquete' ? 'paquete' : line.recipeUnit;
+    return `${line.name}, ${trimDecimal(line.qty)} ${amount <= 1 ? unit : (UNIT_PLURAL[unit] ?? `${unit}s`)}`;
+  });
+  const kept: string[] = [];
+  for (const [index, entry] of shown.entries()) {
+    const rest = shown.length - index - 1;
+    const tail = rest > 0 ? `\ny ${rest} más` : '';
+    if ([...kept, entry].join('\n').length + tail.length > NOTE_MAX) {
+      kept.push(`y ${shown.length - index} más`);
+      break;
+    }
+    kept.push(entry);
+  }
+  return kept.join('\n');
+}
+
+const UNIT_PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes' };
+
+/** Los ramos que entran en el monto, o los 3 más cercanos, con su último precio cobrado (#48). */
+export function budgetChoices(
+  catalog: { models: ModelRecord[]; materials: Material[]; factors: Factor[] },
+  quotes: readonly QuoteRecord[],
+  budgetCents: number,
+): BudgetResult {
+  return budgetOptions(budgetCents, catalog.models, catalog.materials, orderedQuoteFactors(catalog.factors), lastChargedPrices(quotes));
 }
 
 export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'finalPriceCents'>, factors: Factor[], mode?: QuoteReference['pricingMode']): QuoteDraft {
@@ -325,6 +520,11 @@ export function useSuggestedPrice(draft: QuoteDraft): QuoteDraft {
 
 export function changedPriceSuggestion(draft: QuoteDraft): number | null {
   const reference = draft.references[0]?.priceCents ?? null;
+  // Charging the client's budget is not an amount to correct: stay quiet while it stays inside the rule, between the
+  // lowest regular price and the 100 % (#48). Once the recipe grows past it the budget is a discount, so say why.
+  const floor = normalFloorCents(draft.references);
+  if (draft.budgetCents !== null && draft.finalPriceCents === draft.budgetCents && reference !== null && reference >= draft.budgetCents
+    && floor !== null && floor <= draft.budgetCents) return null;
   return draft.manualPriceReferenceCents !== null && draft.manualPriceReferenceCents !== reference ? reference : null;
 }
 
@@ -464,6 +664,7 @@ export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<Q
     const fields = {
       createdBy: deps.author, createdAt: deps.now(), entry: draft.entry,
       modelId: draft.modelId, status: 'borrador', shareImage: false, ...values,
+      ...(draft.budgetCents === null ? {} : { budgetCents: draft.budgetCents }),
     };
     quoteValidation('quote', fields);
     const id = deps.newId();
@@ -602,6 +803,11 @@ export async function transitionQuote(
     at?: string;
     /** «No la mandé» was a mistake: the quote goes back to exactly this one, with the dates the client has. */
     restore?: QuoteRecord;
+    /**
+     * The text the card showed, for a quote with no bouquet behind it («Ramo especial»): its list of flowers, as
+     * generated or as the florist wrote it. Without it, sending stores the list its recipe makes (revisión nube #49, B1).
+     */
+    description?: string | null;
   } = {},
 ): Promise<QuoteRecord> {
   const existing = await deps.store.getRecord('quote', id);
@@ -625,7 +831,10 @@ export async function transitionQuote(
     const { validDays, depositPercent } = settingValues(settings?.deleted ? undefined : settings?.fields);
     patch.sentAt = now;
     patch.validUntil = validUntilFor(new Date(now), validDays);
-    patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
+    patch.shareDescription = quote.modelId
+      ? optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null
+      : (options.description !== undefined ? options.description?.trim() || null
+        : quote.entry === 'cero' ? scratchCardList(quote.lines) || null : null);
     patch.shareDepositPercent = depositPercent;
     patch.sharePhotoKey = model && !model.deleted ? optionalText(model.fields.photoKey) : null;
   } else if (status === 'borrador') {
@@ -635,7 +844,10 @@ export async function transitionQuote(
     patch.acceptedAt = now;
     // Repeats what sending wrote: if the other phone took the quote back meanwhile, the server can tell what the client
     // accepted and keeps the answer, with the order and the payment that follow it (P-06).
-    if (quote.status === 'enviada') for (const field of WRITTEN_BY_SEND) if (existing.fields[field] !== undefined) patch[field] = existing.fields[field]!;
+    // #262 (n1): and the version the client answered, so a quote sent again with another price does not take her answer.
+    if (quote.status === 'enviada') {
+      for (const field of [...WRITTEN_BY_SEND, ...ACCEPTED_VERSION]) if (existing.fields[field] !== undefined) patch[field] = existing.fields[field]!;
+    }
   } else {
     patch.closedAt = now;
   }
@@ -650,6 +862,9 @@ export async function transitionQuote(
       throw new Error(changed);
     }
   });
+  // #262 (n2): after «No la mandé» this phone watches the quote, to tell if the partner's answer brings it back accepted.
+  if (status === 'borrador' && quote.status === 'enviada') await watchUnsent(deps.store, id);
+  if (restore) await unwatchUnsent(deps.store, id);
   return candidate;
 }
 
@@ -658,7 +873,7 @@ export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Pro
   const lines = refreshLines(quote.lines, new Map(materials.map((material) => [material.id, material])), quote.useSeasonPrices);
   const draft = newDraft({
     entry: quote.entry, modelId: quote.modelId, variantId: quote.variantId, clientId: quote.clientId,
-    title: quote.title, lines, useSeasonPrices: quote.useSeasonPrices,
+    title: quote.title, lines, useSeasonPrices: quote.useSeasonPrices, budgetCents: quote.budgetCents,
   }, factors, pricing.mode);
   const copy = quote.finalPriceCents === null ? draft : editDraft(draft, {
     finalPriceCents: quote.finalPriceCents, finalReason: quote.finalReason,

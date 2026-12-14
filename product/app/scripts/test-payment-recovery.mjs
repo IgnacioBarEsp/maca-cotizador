@@ -181,9 +181,9 @@ try {
   assert((await button('Entendido').first().boundingBox())?.height >= 48);
   await capture('pago-ya-anotado');
 
-  // El pago pendiente lleva la misma forma de fecha que el recuperado; ninguna fecha ISO queda a la vista (#249).
+  // El pago pendiente lleva la misma forma de fecha que el recuperado; ninguna fecha ISO queda a la vista (#249) y dice la forma de pago (#262).
   await text('$200.00').waitFor();
-  await text('30 de noviembre').waitFor();
+  await text('30 de noviembre · Efectivo').waitFor();
   assert.doesNotMatch(await page.locator('body').innerText(), /\d{4}-\d{2}-\d{2}/);
 
   // Revisar el segundo pago (genuinamente pendiente) y verificar selector PaperRow >= 48 px y reinicio de confirmación.
@@ -235,7 +235,7 @@ try {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(url + '/?photo');
   await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-  await page.getByRole('button', { name: /^Tu cuenta y este teléfono/ }).click();
+  await page.getByRole('button', { name: /^Cuenta/ }).click();
   await text('Cambios que no se pudieron guardar').waitFor();
   await plainSection('Cambios que no se pudieron guardar');
   await text('Cambios que no se pudieron guardar').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
@@ -245,7 +245,7 @@ try {
   // P-06 (#253): un pedido pagado cuya cotización cambió la socia sigue aquí completo, con su pago, y se recupera.
   await page.goto(url + '/?photo&rechazado');
   await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-  await page.getByRole('button', { name: /^Tu cuenta y este teléfono/ }).click();
+  await page.getByRole('button', { name: /^Cuenta/ }).click();
   await text('Pedido «Ramo de peonias». Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta. El pedido y su pago siguen en este teléfono.').waitFor();
   await text('Revisa esta captura en Pedidos.').waitFor();
   await capture('cuenta-pedido-rechazado');
@@ -255,7 +255,7 @@ try {
   await text('Es el anticipo de D1-0001 · Ramo de peonias. Recupera ese pedido y anótalo en el nuevo.').waitFor();
   await page.getByRole('button', { name: /D1-0001 · Ramo de peonias/ }).click();
   await text('Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta. La captura quedó en este teléfono.').waitFor();
-  await text('30 de noviembre').first().waitFor();
+  await text('30 de noviembre · Efectivo').first().waitFor();
   assert.doesNotMatch(await page.locator('body').innerText(), /\d{4}-\d{2}-\d{2}/);
   await text('Anticipo por revisar · $260.00').waitFor();
   assert((await button('Recuperar en una cotización').boundingBox())?.height >= 48);
