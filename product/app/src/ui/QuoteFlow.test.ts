@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { recoverQuoteDraft, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { QuoteFlow } from './QuoteFlow';
+import { QuoteFlow, scratchDraftChanged } from './QuoteFlow';
 
 vi.mock('react-native', () => {
   const block = ({ children }: { children: ReactNode }) => createElement('div', null, children);
@@ -155,5 +155,16 @@ describe('tarjeta de un Ramo especial (#49)', () => {
   it('al enviar, la pantalla de la tarjeta pasa la lista que mostró', () => {
     const source = readFileSync(join(__dirname, 'QuoteShareScreen.tsx'), 'utf8');
     expect(source).toMatch(/transitionQuote\(deps, current\.id, status, \{[^}]*description: sharedDescription/);
+  });
+});
+
+
+describe('borrador especial reabierto', () => {
+  it('detecta flores cambiadas frente a lo guardado y reconoce una receta igual', () => {
+    const line = { type: 'material', materialId: 'rosa', qty: '2' };
+    const saved = { id: 'borrador', entry: 'cero', lines: [line] };
+    expect(scratchDraftChanged({ ...saved, lines: [{ ...line, qty: '3' }] } as never, saved as never)).toBe(true);
+    expect(scratchDraftChanged({ ...saved, lines: [{ ...line }] } as never, saved as never)).toBe(false);
+    expect(scratchDraftChanged({ ...saved, entry: 'modelo', lines: [] } as never, saved as never)).toBe(false);
   });
 });

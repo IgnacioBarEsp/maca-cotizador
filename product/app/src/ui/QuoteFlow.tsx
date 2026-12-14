@@ -48,6 +48,10 @@ const writtenLists = new Map<string, { key: string; text: string }>();
 /** The draft the editor left saved: enough for the list behind it to reopen the same one (#49). */
 export type SavedDraft = Pick<QuoteRecord, 'id' | 'lines'>;
 
+export function scratchDraftChanged(draft: QuoteDraft, saved: QuoteRecord | undefined): boolean {
+  return draft.entry === 'cero' && !!saved && JSON.stringify(draft.lines) !== JSON.stringify(saved.lines);
+}
+
 export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = backLabel, onSentBack = onBack, onConvert, onCounter, onOrder }: {
   api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string;
   /** With the draft left saved, so the list behind can reopen it and not start another (#49); null if discarded. */
@@ -108,6 +112,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
 }) {
   const [draft, setDraft] = useState(initial);
   const draftRef = useRef(initial);
+  const reopenedChanged = useRef(scratchDraftChanged(initial, api.quoteData?.quotes.find((quote) => quote.id === initial.id)));
   const [enteredTitle, setEnteredTitle] = useState<string | null>(null);
   const title = enteredTitle ?? draft.title;
   const [enteredAmount, setEnteredAmount] = useState<string | null>(null);
@@ -281,6 +286,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (confirmOpen.current) { keepEditing(); return; }
     if (invalidQty) { revealInvalidQuantity(); return; }
     if (draftRef.current === initial && title === initial.title) {
+      // #49: a draft reopened with a new flower list saves that list on the way back; untouched, it just leaves.
+      if (reopenedChanged.current) { autosave.change(draftRef.current); void exit(); return; }
       onBack(leftAsItWas());
       return;
     }
@@ -856,7 +863,7 @@ const styles = StyleSheet.create({
   checkSlot: { width: 16, alignItems: 'center' },
   sectionLabel: { paddingTop: space.md, paddingBottom: space.xs },
   removedRow: { minHeight: 56 },
-  feedbackRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  feedbackRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   price: {
     flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap',
     columnGap: space.sm, paddingTop: space.sm,

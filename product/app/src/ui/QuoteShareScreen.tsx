@@ -385,7 +385,9 @@ export function QuoteShareScreen({ api, quote, description, onChangeDescription,
   });
 
   const sentElsewhere = () => perform(async () => {
-    if (!shareable || !await changeStatus('enviada')) return;
+    const tapped = new Date();
+    const at = (localDate(tapped) === localDate(now) ? tapped : now).toISOString();
+    if (!shareable || !await changeStatus('enviada', { at })) return;
     // Only her word is an achievement: the return of the share sheet tells nothing, so it stays silent (#116, P-06).
     successHaptic();
     playSound('firma');
