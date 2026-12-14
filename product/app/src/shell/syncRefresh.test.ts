@@ -42,6 +42,12 @@ describe('sondeo de 12 s sin cambios (#233)', () => {
     expect(syncChangedView(pass({}, { photos: { uploaded: 0, rejected: 1 } }))).toBe(true);
   });
 
+  it('sí refresca cuando reintentó una escritura de turnos de una pasada anterior, aunque no llegue nada (re-revisión de Q1, m-2)', () => {
+    // El reintento pudo dejar una pregunta o quitar un aviso de conflicto sin mandar ni bajar nada.
+    expect(syncChangedView(pass({}, { retriedDelivery: true }))).toBe(true);
+    expect(syncChangedView(pass({}, { retriedDelivery: false }))).toBe(false);
+  });
+
   it('la primera sincronización de la sesión siempre dibuja', () => {
     expect(syncChangedView(pass({}, { shown: null }))).toBe(true);
   });

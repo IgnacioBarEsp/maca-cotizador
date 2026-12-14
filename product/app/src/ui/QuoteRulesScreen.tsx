@@ -1,14 +1,21 @@
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { localDate } from '../../../shared/src/domain/quote';
 import { parseCount } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Field, Notice, Screen, Title, useBack } from './kit';
+import { Icon } from './art';
+import { DeliveryScreen } from './DeliveryScreen';
+import { deliverySummary, rulesOf, zonesSummary } from './deliveryRules';
+import { BackBar, Body, Button, Field, Notice, scalableSize, Screen, Tap, Title, useBack } from './kit';
 import { BowRule } from './OrderKit';
 import { quoteRuleValues } from './settingsRows';
-import { color } from './theme';
+import { color, space, TARGET, type } from './theme';
+import { ZonesScreen } from './ZonesScreen';
 
-export function QuoteRulesScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
+export function QuoteRulesScreen({ api, onDone, onOpenOrders }: { api: SessionApi; onDone: () => void; onOpenOrders?: () => void }) {
+  // P-11 (#95, F-18): the delivery rules open from here, each in its own screen, and come back to Reglas.
+  const [page, setPage] = useState<'dias' | 'zonas' | null>(null);
   const editable = api.catalog?.settingsEditable ?? false;
   const { validDays, depositPercent } = quoteRuleValues(api.quoteData);
   const [enteredDays, setEnteredDays] = useState<string | null>(null);
@@ -19,7 +26,10 @@ export function QuoteRulesScreen({ api, onDone }: { api: SessionApi; onDone: () 
   const days = parseCount(enteredDays ?? String(validDays), 60);
   const deposit = parseCount(enteredDeposit ?? String(depositPercent), 100, 0);
   const back = () => { if (!writing.current) onDone(); };
-  useBack(back, api.phase === 'lista');
+  useBack(back, api.phase === 'lista' && page === null);
+  const delivery = rulesOf(api.orderData);
+  if (page === 'dias') return <DeliveryScreen api={api} onDone={() => setPage(null)} onOpenOrders={onOpenOrders} />;
+  if (page === 'zonas') return <ZonesScreen api={api} onDone={() => setPage(null)} />;
 
   async function save() {
     if (days === null || deposit === null || writing.current) return;
@@ -65,7 +75,30 @@ export function QuoteRulesScreen({ api, onDone }: { api: SessionApi; onDone: () 
           <Body>Anticipo para reservar: {depositPercent} %</Body>
           <Notice>Entra con tu cuenta en «Tu cuenta y este teléfono» para cambiar estas reglas.</Notice>
         </>}
+        <View style={styles.rows}>
+          {[
+            { id: 'dias' as const, title: 'Días y horas de envío', detail: deliverySummary(delivery, localDate(new Date())) },
+            { id: 'zonas' as const, title: 'Zonas de envío', detail: zonesSummary(delivery.zones) },
+          ].map(({ id, title, detail }) => (
+            <Tap key={id} wide instant style={styles.row} accessibilityLabel={`${title}. ${detail}`}
+              onPress={() => { if (!writing.current) { api.setMessage(''); setSaved(false); setPage(id); } }}>
+              <View style={styles.copy}>
+                <Text style={styles.heading}>{title}</Text>
+                <Text style={styles.small}>{detail}</Text>
+              </View>
+              <Icon name="chevron" size={14} tint={color.muted} />
+            </Tap>
+          ))}
+        </View>
       </Screen>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  rows: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  copy: { flex: 1, minWidth: 0, gap: 2 },
+  heading: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
+  small: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
+});

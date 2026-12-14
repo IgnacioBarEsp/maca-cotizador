@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "program-special-bouquet",
+  "issue": 49,
+  "reviewedOn": "2026-12-11",
+  "evidenceRef": "docs/residencia/evidence/E-074-special-bouquet-p09.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "El punto de entrada no cambia.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El ramo especial ya estaba en el plan (#49); alcance y horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "La variante se eligió por delegación; no abre preguntas nuevas para MACA.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "P-09 sigue el orden de pantallas tras P-11.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito se registra al archivar.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis y el título no cambian.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

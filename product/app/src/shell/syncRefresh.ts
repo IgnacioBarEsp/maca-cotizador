@@ -9,16 +9,22 @@ export interface SyncPass {
   ordersBefore: boolean;
   ordersAfter: boolean;
   photos: { uploaded: number; rejected: number } | null;
+  /**
+   * A delivery write left by a pass that stopped was tried again in this pass (fourth re-review of #95, Q1): it may have
+   * added a question or cleared a conflict notice without any send or download, so the screens read again.
+   */
+  retriedDelivery?: boolean;
 }
 
 /**
  * Whether a sync pass changed what the screens show. Only then are the records read again and the screens redrawn:
  * with 150 orders a full read and redraw took about 200 ms every 12 s. Sends, downloads, conflicts, failures, records
  * gone, a new epoch, a change of orders permission, an uploaded or rejected photo, a new sync state or a new count of
- * pending changes all count as a change.
+ * pending changes all count as a change, and so does a delivery write tried again from an earlier pass.
  */
-export function syncChangedView({ report, shown, ordersBefore, ordersAfter, photos }: SyncPass): boolean {
-  return report.pushed > 0
+export function syncChangedView({ report, shown, ordersBefore, ordersAfter, photos, retriedDelivery = false }: SyncPass): boolean {
+  return retriedDelivery
+    || report.pushed > 0
     || report.pulled > 0
     || report.conflicts > 0
     || report.failed > 0
@@ -29,6 +35,18 @@ export function syncChangedView({ report, shown, ordersBefore, ordersAfter, phot
     || shown === null
     || shown.state !== report.state
     || shown.pending !== report.pending;
+}
+
+/**
+ * Whether this pass applies delivery writes again (P-11, #95): a new conflict always asks for it, and so does a write
+ * left by an earlier pass that stopped (the list moved under the lock, the engine retired), even when this pass brings
+ * no conflict (fourth re-review of #95, Q1). The second case is also a change for the screens (m-2). A store that
+ * cannot answer counts as nothing pending: the next pass asks again.
+ */
+export async function deliveryRetryDue(conflicts: number, pending: () => Promise<boolean>): Promise<{ due: boolean; fromEarlierPass: boolean }> {
+  if (conflicts > 0) return { due: true, fromEarlierPass: false };
+  const fromEarlierPass = await pending().catch(() => false);
+  return { due: fromEarlierPass, fromEarlierPass };
 }
 
 /** The shop day and the time (ms) of the last order reminder plan. */

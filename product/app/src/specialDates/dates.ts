@@ -28,7 +28,7 @@ export const SPECIAL_DATES_KEY = 'maca-special-dates-v1';
 export const SPECIAL_DATES_STATE_KEY = 'maca-special-dates-v2';
 export const MAX_SPECIAL_DATES = 30;
 
-const MONTHS_ES = [
+export const MONTHS_ES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ] as const;

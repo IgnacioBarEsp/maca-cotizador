@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { AppState, Platform } from 'react-native';
 import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
+import { hasDeliveryRetries, readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
@@ -36,7 +37,7 @@ import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentW
 import { messageAfter, REFRESH_FAILED, runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 import { localDate } from '../../../shared/src/domain/quote';
-import { createLastPullStore, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
+import { createLastPullStore, deliveryRetryDue, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -122,6 +123,8 @@ async function readSessionSnapshot(session: Session) {
   // Work of other accounts kept aside on this phone (P-13). Whoever holds the phone has not proved it is that account,
   // so the screen gets only how much waits and a masked e-mail: no folios, names nor full address (#262, Codex).
   const recovered = await readRecovered(store);
+  // P-11 (#95): what the other phone left on the same shift or zone, for its sheet to ask.
+  const deliveryQuestions = await readDeliveryQuestions(store);
   // A phone linked before #262 never saved the account's e-mail: that row asks for it (revisión nube 262b, M1).
   const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({
     uid, account: maskEmail(email), needsEmail: email === null, parkedAt, unsent: describeUnsent(summary),
@@ -130,12 +133,13 @@ async function readSessionSnapshot(session: Session) {
   }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
-    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered,
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered, deliveryQuestions,
     erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
   };
 }
 
 const NOTHING_ERASED: ReadonlyMap<string, Fields> = new Map();
+const NO_QUESTIONS: DeliveryQuestion[] = [];
 
 export function useSession() {
   const [phase, setPhase] = useState<Phase>('cargando');
@@ -474,15 +478,27 @@ export function useSession() {
     try {
       await run(async (current) => {
         const ordersBefore = await current.engine.ordersEnabled();
-        const result = await current.engine.sync();
+        let result = await current.engine.sync();
         if (sessionRef.current !== current) return;
+        // P-11 (#95): a delivery write the other phone overtook is applied again on the list that won and sent once
+        // more, without asking. Only the same datum changed to another value, or a removed row, becomes a question.
+        // A pass that stopped early (the list moved under the lock, the engine retired) is tried again on the next sync,
+        // even one that brings no new conflict (fourth re-review of #95, Q1).
+        const retry = await deliveryRetryDue(result.conflicts, () => hasDeliveryRetries(current.store));
+        const retriedDelivery = retry.fromEarlierPass;
+        if (retry.due) {
+          const rebase = await rebaseDeliveryConflicts(current, localDate(new Date())).catch(() => ({ rebased: 0, questions: 0 }));
+          if (sessionRef.current !== current) return;
+          if (rebase.rebased > 0) result = await current.engine.sync();
+          if (sessionRef.current !== current) return;
+        }
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
         const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images) : null;
         const ordersAfter = await current.engine.ordersEnabled();
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
         // A read that failed or was overtaken still owes the screens their data, so that pass is never quiet.
-        if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
+        if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos, retriedDelivery })) {
           // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are
           // planned again once the shop day changes or the clock goes back, because they cover today and tomorrow.
           const lastPullAt = await current.store.getMeta(META.lastPullAt);
@@ -808,6 +824,8 @@ export function useSession() {
     catalog: snapshot?.catalog ?? null,
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,
+    /** P-11: questions between two phones about a shift or a zone; each sheet answers its own. */
+    deliveryQuestions: snapshot?.deliveryQuestions ?? NO_QUESTIONS,
     ordersEnabled: snapshot?.ordersEnabled ?? false,
     /** Time of the last sync with the account; a quiet poll moves it without redrawing the screens (#233). */
     lastPull,

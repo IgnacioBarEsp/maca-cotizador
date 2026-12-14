@@ -126,7 +126,7 @@ La forma antigua de cuatro campos se normaliza al leer y se materializa al guard
 - `alternatives` es una lista de `materialId` que pueden sustituirlo; `note` registra, por ejemplo, la nota de color.
 - **Costo de la línea** = `qty` × precio unitario si `measure` es `unidad`, o `qty` × precio del paquete si es `paquete`.
 
-**Último precio cobrado:** se deriva de la cotización aceptada más reciente de ese modelo (D-012); no se guarda.
+**Último precio cobrado:** se deriva de la cotización aceptada más reciente de ese modelo **y tamaño** (variante), porque cada tamaño tiene su precio (D-012, #48); no se guarda.
 
 ### 4.4 `client` — ficha mínima de cliente (D-013)
 
@@ -289,7 +289,7 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 | Saldo del pedido | Total menos pagos | #59 |
 | Agenda de hoy, mañana y la semana | Pedidos no cancelados por `deliveryDate`, con turno, modalidad, domicilio y saldo | #60 |
 | Resumen de materiales | Suma de las cantidades de las líneas de tipo `material` de los pedidos en `confirmado`, `en_produccion` o `listo` de un periodo, por material, incluidos los de plataforma; los ajustes no cuentan | #60 |
-| Último precio cobrado por modelo | Cotización aceptada más reciente del modelo | #48 |
+| Último precio cobrado por modelo y tamaño | Cotización aceptada más reciente del mismo modelo y tamaño | #48 |
 | Historial del cliente | Cotizaciones y pedidos de la ficha y de las fichas con `mergedInto` hacia ella | #91 |
 | Reportes de temporada | Pedidos entregados de un periodo configurable (por ejemplo, San Valentín, Día de las Madres o flores amarillas): número, monto y modelos más vendidos | #66 |
 | Precios desactualizados | Diferencia entre el snapshot de una cotización en borrador y el catálogo | #50 |

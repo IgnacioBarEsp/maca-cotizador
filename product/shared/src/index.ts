@@ -6,4 +6,5 @@ export * from './domain/dictionary';
 export * from './domain/seed';
 export * from './domain/money';
 export * from './domain/order';
+export * from './domain/delivery';
 export * from './domain/catalog-import';
