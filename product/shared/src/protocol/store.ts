@@ -70,8 +70,24 @@ export interface RecordStore {
   clearConflict(opId: string): Promise<void>;
   /** Removes a failed op from the visible list and, when given, stores the record that replaces the local view. */
   discardFailed(opId: string, record?: LocalRecord | null): Promise<void>;
-  /** Removes records, outbox, failed ops, conflicts and meta (device revoked). */
-  wipe(): Promise<void>;
+  /**
+   * Removes records, outbox, failed ops, conflicts and meta. With no options it also removes the aside
+   * slot (device revoked: everything goes). `keepAside` keeps it and `meta` is written in the same
+   * transaction, so a cut leaves either the old data or the new device, never a store without both (#262).
+   */
+  wipe(options?: WipeOptions): Promise<void>;
+  /**
+   * The aside slot: work of other accounts kept on this phone and the mark of an account switch under
+   * way (#262, P-13). It lives apart from meta so that an older app, whose wipe clears every meta key,
+   * does not reach it.
+   */
+  getAside(): Promise<string | null>;
+  setAside(value: string | null): Promise<void>;
+}
+
+export interface WipeOptions {
+  keepAside?: boolean;
+  meta?: Record<string, string>;
 }
 
 export function recordKey(entity: EntityName, id: string): string {

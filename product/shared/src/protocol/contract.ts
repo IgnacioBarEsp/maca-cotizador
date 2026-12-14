@@ -254,4 +254,28 @@ export const contractCases: ContractCase[] = [
       check((await store.getMeta('cursor')) === null, 'quedaron metadatos');
     },
   },
+  {
+    name: 'al revocar también borra lo apartado',
+    async run(store) {
+      await store.setAside('{"parked":[]}');
+      await store.wipe();
+      check((await store.getAside()) === null, 'quedó lo apartado tras revocar');
+    },
+  },
+  {
+    name: 'un cambio de cuenta conserva lo apartado y escribe el dispositivo nuevo en la misma transacción',
+    async run(store) {
+      await store.saveLocalMutation(material('m1', 'Uno'), op('op-1', 'm1'), { cursor: '3', deviceId: 'viejo' });
+      await store.setAside('apartado');
+      check((await store.getAside()) === 'apartado', 'no se lee lo apartado');
+      await store.wipe({ keepAside: true, meta: { deviceId: 'nuevo' } });
+      check((await store.listRecords()).length === 0, 'quedaron registros');
+      check((await store.listPending()).length === 0, 'quedaron operaciones');
+      check((await store.getMeta('cursor')) === null, 'quedaron metadatos de la cuenta anterior');
+      check((await store.getMeta('deviceId')) === 'nuevo', 'no escribió el dispositivo nuevo');
+      check((await store.getAside()) === 'apartado', 'perdió lo apartado');
+      await store.setAside(null);
+      check((await store.getAside()) === null, 'no quitó lo apartado');
+    },
+  },
 ];

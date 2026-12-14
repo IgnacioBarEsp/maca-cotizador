@@ -82,6 +82,17 @@ it('dirige los rechazos de pago a Pedidos sin pedir volver a guardar', () => {
   expect(collision + gone + initialCollision + missingPayment).not.toContain('volver a guardar');
 });
 
+it('#262: un pago rechazado dice qué se intentó guardar: importe, fecha y forma de pago', () => {
+  const now = new Date('2026-12-10T18:00:00Z');
+  const payment = { amountCents: 35000, effectiveDate: '2026-12-08', method: 'efectivo', orderId: 'pedido-ficticio' };
+  const refused = (fields: typeof payment, reason: string) =>
+    failedChangeNotice({ localSeq: 9, op: { ...op, entity: 'payment', entityId: 'pago', kind: 'create', fields }, record: null, reason }, now);
+  expect(refused(payment, 'unknown_order')).toBe('Pago de $350.00, del 8 de diciembre, en efectivo. Este pago no se sumó. Revísalo en Pedidos.');
+  expect(refused({ ...payment, effectiveDate: '2026-12-24', method: 'transferencia' }, 'bad_fields:effectiveDate:futuro'))
+    .toBe('Pago de $350.00, del 24 de diciembre, en transferencia. Tu cuenta no acepta pagos con fecha futura. Corrige la fecha en Pedidos.');
+  expect(refused(payment, 'id_in_use')).toBe('Pago de $350.00, del 8 de diciembre, en efectivo. Este pago ya quedó anotado. Revísalo en Pedidos.');
+});
+
 it('la acción de un aviso dice lo que borra de verdad (#256)', () => {
   const failed = { localSeq: 1, op: { ...op, entity: 'model' as const, fields: { name: 'Ramo Luna' } }, record: null, reason: 'bad_fields:name:texto' };
   expect(failedNoticeAction([failed], { name: 'Ramo Luna' })).toEqual({
@@ -113,4 +124,52 @@ it('un ajuste nunca se borra: su aviso solo se quita, aunque no haya llegado a l
   const action = failedNoticeAction([entry], { factors: '[]' });
   expect(action.label).toBe('Quitar aviso');
   expect(action.text).toMatch(/^Quitaste el aviso de /);
+});
+
+// Revisión nube #262a (m2): el «Deshacer» de un aviso de pedido dice qué pedido es, en minúscula a media frase.
+const orderRecord: RemoteRecord = {
+  entity: 'order', id: 'o1', revision: 2, seq: 16, lastOpId: null, updatedBy: 'D1', deleted: false,
+  fields: { folio: 'D1-0007', description: 'Ramo ficticio', deliveryDate: '2026-12-12', totalCents: 2000, state: 'confirmado' },
+};
+const orderOp: Operation = { ...op, entity: 'order', entityId: 'o1', kind: 'update', fields: { state: 'entregado' } };
+
+it('#262 (m2): el «Deshacer» del aviso de un cambio de pedido rechazado dice qué pedido es', () => {
+  const entry = { localSeq: 1, op: orderOp, record: orderRecord, reason: 'advance_reason_required' };
+  expect(failedChangeNotice(entry)).toContain('D1-0007');
+  expect(failedNoticeAction([entry], undefined)).toMatchObject({
+    text: 'Quitaste el aviso de pedido D1-0007.', spoken: 'volver a poner el aviso de pedido D1-0007',
+  });
+});
+
+it('#262 (m2): el «Deshacer» de un conflicto de pedido dice qué pedido es', () => {
+  expect(conflictNoticeAction({ opId: 'op', op: orderOp, current: orderRecord })).toEqual({
+    text: 'Quitaste el aviso de pedido D1-0007.', spoken: 'volver a poner el aviso de pedido D1-0007',
+  });
+});
+
+it('#262 (m3): una anulación rechazada no se anuncia como un pago que «no se sumó»', () => {
+  const now = new Date('2026-12-10T18:00:00Z');
+  const reversal: Operation = { ...op, entity: 'payment', entityId: 'rev-1', kind: 'append', fields: {
+    orderId: 'o1', amountCents: -35000, method: 'efectivo', effectiveDate: '2026-12-08', reverses: 'pay-1',
+  } };
+  const refused = (reason: string) => failedChangeNotice({ localSeq: 1, op: reversal, record: null, reason }, now);
+  expect(refused('reversal_mismatch')).toBe(
+    'Anulación de $350.00, del 8 de diciembre, en efectivo. No se aplicó: el pago original sigue contando. Revísala en Pedidos.');
+  expect(refused('id_in_use')).toBe('Anulación de $350.00, del 8 de diciembre, en efectivo. Esta anulación ya quedó anotada. Revísala en Pedidos.');
+});
+
+it('re-revisión nube 262a (N3): solo dice que «el pago original sigue contando» cuando la cuenta lo tiene', () => {
+  const now = new Date('2026-12-10T18:00:00Z');
+  const reversal: Operation = { ...op, entity: 'payment', entityId: 'rev-1', kind: 'append', fields: {
+    orderId: 'o1', amountCents: -35000, method: 'efectivo', effectiveDate: '2026-12-08', reverses: 'pay-1',
+  } };
+  const refused = (reason: string) => failedChangeNotice({ localSeq: 1, op: reversal, record: null, reason }, now);
+  const subject = 'Anulación de $350.00, del 8 de diciembre, en efectivo.';
+  // Pago y anulación sin internet, y el pago rechazado: la cuenta no tiene el pago que anulaba.
+  expect(refused('unknown_payment')).toBe(`${subject} No se aplicó: tu cuenta no tiene el pago que anulaba. Revísala en Pedidos.`);
+  expect(refused('gone')).toBe(`${subject} No se aplicó: tu cuenta no tiene ese pedido. Revísala en Pedidos.`);
+  expect(refused('unknown_order')).toBe(`${subject} No se aplicó: tu cuenta no tiene ese pedido. Revísala en Pedidos.`);
+  // Un rechazo que no dice qué pasó con el pago original no afirma nada de él.
+  expect(refused('bad_fields:method:valor')).toBe(`${subject} No se aplicó. Revísala en Pedidos.`);
+  for (const reason of ['unknown_payment', 'gone', 'unknown_order', 'bad_fields:method:valor']) expect(refused(reason)).not.toMatch(/sigue contando/);
 });

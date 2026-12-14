@@ -39,6 +39,31 @@ describe('vigencia de las escrituras del motor', () => {
     expect((await store.listPending()).map(({ op }) => op.entityId)).toEqual(['new-draft']);
   });
 
+  it('una cuenta que sale del allowlist borra lo suyo y deja lo apartado de otras cuentas (D-054)', async () => {
+    const store = new MemoryRecordStore();
+    const removed = { status: 401, body: { error: 'device_revoked', revoked: 'account' } } as const;
+    const engine = new SyncEngine(store, { push: async () => removed, pull: async () => removed }, { deviceId: 'linked-fixture', deviceCode: 'A1' }, () => 'fixture-op');
+    await engine.create('quote', 'borrador-de-bety', {});
+    await store.setAside('lo-apartado-de-ana');
+
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'revoked', revoked: 'account' });
+    expect(await store.listRecords()).toEqual([]);
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.getMeta(META.syncState)).toBe('revoked');
+    expect(await store.getAside()).toBe('lo-apartado-de-ana');
+    // A second pass on the same engine keeps the scope.
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'revoked', revoked: 'account' });
+  });
+
+  it('un dispositivo revocado borra también lo apartado (D-053)', async () => {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    await store.setAside('lo-apartado-de-ana');
+
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'revoked', revoked: 'device' });
+    expect(await store.getAside()).toBeNull();
+  });
+
   it('honra la marca de revocación persistida antes de sincronizar', async () => {
     const store = new MemoryRecordStore();
     const pull = vi.fn(async () => revoked);
@@ -292,5 +317,37 @@ describe('quitar un cambio rechazado (#256)', () => {
       expect(await kept()).toBe(true);
       expect(await left()).toHaveLength(2);
     });
+  });
+});
+
+describe('leer la cuenta tras restaurar (re-revisión 2 nube 262a, m3)', () => {
+  const order = (seq: number): RemoteRecord => ({ entity: 'order', id: 'o1', revision: 1, lastOpId: null, updatedBy: 'D1', seq, deleted: false,
+    fields: { folio: 'D1-0007' } as never });
+
+  async function restore(pages: { hasMore: boolean }[]) {
+    const store = new MemoryRecordStore();
+    await store.applyPullPage([order(5)], { [META.epoch]: 'copia-1', [META.cursor]: '9' });
+    let pulls = 0;
+    const transport: Transport = {
+      async push() { return { status: 200, body: { epoch: 'copia-2', results: [] } }; },
+      async pull() {
+        pulls++;
+        if (pulls === 1) return { status: 409, body: { error: 'epoch_changed', epoch: 'copia-2', restoredAtSeq: 3 } };
+        const page = pages[pulls - 2];
+        return page ? { status: 200, body: { epoch: 'copia-2', records: [], nextCursor: pulls, hasMore: page.hasMore, folioHighWater: 0 } }
+          : { status: 503, body: {} } as never;
+      },
+    };
+    await new SyncEngine(store, transport, { deviceId: 'dev-1', deviceCode: 'D1' }, () => crypto.randomUUID()).sync();
+    return store;
+  }
+
+  it('el cambio de copia deja anotado que falta leer la cuenta completa mientras el pull no termine', async () => {
+    expect(await (await restore([])).getMeta(META.restorePull)).toBe('1');
+    expect(await (await restore([{ hasMore: true }])).getMeta(META.restorePull)).toBe('1');
+  });
+
+  it('un pull que llega a la última página lo quita', async () => {
+    expect(await (await restore([{ hasMore: true }, { hasMore: false }])).getMeta(META.restorePull)).toBeNull();
   });
 });
