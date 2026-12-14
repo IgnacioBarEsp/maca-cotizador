@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   transport: null as unknown,
   store: null as unknown,
   maxSecurity: null as boolean | null,
+  appState: new Set<(next: string) => void>(),
+  unlocks: 0,
   scheduled: [] as { id: string; orderIds: string[] }[],
   // Each reminder plan reads the phone's scheduled notices first; a test can count the plans and hold them there.
   plans: 0,
@@ -24,10 +26,13 @@ const state = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: Record<string, unknown>) => options.android ?? options.default },
-  AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+  AppState: { currentState: 'active', addEventListener: (_event: string, listener: (next: string) => void) => {
+    state.appState.add(listener);
+    return { remove() { state.appState.delete(listener); } };
+  } },
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
-vi.mock('../platform/lock', () => ({ lockSupported: false, unlock: async () => 'desbloqueado' }));
+vi.mock('../platform/lock', () => ({ lockSupported: false, unlock: async () => { state.unlocks += 1; return 'desbloqueado'; } }));
 vi.mock('../platform/store', () => ({
   usesPassphrase: false,
   passphraseExists: async () => true,
@@ -280,6 +285,27 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     expect(state.maxSecurity).toBe(false);
     expect(probe.api!.phase).toBe('lista');
     expect(probe.api!.orderData?.orders.map((order) => order.id)).toEqual(['pedido-ficticio-9']);
+    await unmount();
+  });
+
+  it('P-30: el bloqueo de 5 minutos fuera de la app solo existe con «Máxima seguridad»', async () => {
+    const { probe, until, act, unmount } = await mount();
+    await until(() => probe.api?.phase === 'lista' && probe.api.maxSecurity);
+    const awayFor = async (ms: number) => {
+      await act(async () => { for (const listener of [...state.appState]) listener('background'); });
+      vi.setSystemTime(new Date(Date.now() + ms));
+      await act(async () => { for (const listener of [...state.appState]) listener('active'); });
+    };
+    const on = state.unlocks;
+    await awayFor(6 * 60_000);
+    await until(() => state.unlocks === on + 1 && probe.api?.phase === 'lista');
+
+    await act(async () => { await probe.api!.setMaxSecurity(false); });
+    await until(() => probe.api?.maxSecurity === false);
+    const off = state.unlocks;
+    await awayFor(6 * 60_000);
+    expect(state.unlocks).toBe(off);
+    expect(probe.api!.phase).toBe('lista');
     await unmount();
   });
 

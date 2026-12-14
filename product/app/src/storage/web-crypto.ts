@@ -205,6 +205,24 @@ export async function unlockToDeviceKey(storeName: string, passphrase: string, f
 }
 
 /**
+ * Checks the passphrase for the inactivity lock. Never creates a keyring: without one («Máxima seguridad» was turned off,
+ * for instance in another window) it answers false, so a key typed on the lock screen cannot take the store over.
+ * Throws "Esa clave no es la correcta." when a keyring exists and the passphrase does not open it.
+ */
+export async function verifyWithPassphrase(storeName: string, passphrase: string, factory: IDBFactory = indexedDB): Promise<boolean> {
+  const db = await openKeyring(`${storeName}-llave`, factory);
+  let existing: Keyring | undefined;
+  try {
+    existing = await readEntry<Keyring>(db, 'lock');
+  } finally {
+    db.close();
+  }
+  if (!existing) return false;
+  await dataKeyFromPassphrase(existing, passphrase);
+  return true;
+}
+
+/**
  * Returns the codec of a store with «Máxima seguridad» on. Without a keyring (only after «Olvidé mi clave») the first
  * call creates the data key and wraps it with this passphrase; later calls throw "Esa clave no es la correcta." when it
  * does not open the check. A forgotten passphrase means wiping the local data and linking again.

@@ -426,11 +426,17 @@ export function useSession() {
       setBusy(true);
       setMessage('');
       try {
-        if (sessionRef.current) await verifyPassphrase(passphrase);
-        else await open(passphrase);
+        if (sessionRef.current) {
+          // Review M1 of #337: with no passphrase left (turned off in another window) nothing is created from the lock
+          // screen; the state is read again and MACA opens as the option now says.
+          if (!(await verifyPassphrase(passphrase)) && !(await passphraseExists())) {
+            rememberMaxSecurity(false);
+            setMessage('Se quitó la clave en otra ventana: MACA abre sin clave.');
+          }
+        } else await open(passphrase);
         lastActivity.current = Date.now();
         setPassphraseIsNew(false);
-        rememberMaxSecurity(true);
+        if (!sessionRef.current || (await passphraseExists())) rememberMaxSecurity(true);
         setPhase('lista');
       } catch (error) {
         setMessage(floristError(error, 'No pude abrir con esa clave. Revísala y vuelve a intentar.'));

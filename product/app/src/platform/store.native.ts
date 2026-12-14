@@ -40,8 +40,9 @@ export async function openPlatformStore(_passphrase?: string): Promise<PlatformS
   return openEncryptedStore('maca.db');
 }
 
-export async function verifyPassphrase(_passphrase: string): Promise<void> {
+export async function verifyPassphrase(_passphrase: string): Promise<boolean> {
   // Not used on the phone: the inactivity lock asks for PIN or biometrics.
+  return true;
 }
 
 export async function forgetLocalData(_openStore?: RecordStore | null): Promise<void> {

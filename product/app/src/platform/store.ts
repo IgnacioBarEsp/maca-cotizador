@@ -3,7 +3,7 @@
 // user's passphrase and lives only in memory while the tab is open; off (the default), it stays in this browser.
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
-import { keyringExists, lockWithPassphrase, openWithDeviceKey, unlockToDeviceKey, unlockWithPassphrase } from '../storage/web-crypto';
+import { keyringExists, lockWithPassphrase, openWithDeviceKey, unlockToDeviceKey, unlockWithPassphrase, verifyWithPassphrase } from '../storage/web-crypto';
 
 const NAME = 'maca';
 
@@ -61,9 +61,12 @@ export async function openPlatformStore(passphrase?: string): Promise<PlatformSt
   return { store, notice: null, freshDatabase: fresh };
 }
 
-/** Checks the passphrase again for the inactivity lock, without reopening the store. */
-export async function verifyPassphrase(passphrase: string): Promise<void> {
-  await unlockWithPassphrase(NAME, passphrase);
+/**
+ * Checks the passphrase again for the inactivity lock, without reopening the store. False when there is no passphrase
+ * any more (turned off elsewhere): it never creates one.
+ */
+export async function verifyPassphrase(passphrase: string): Promise<boolean> {
+  return verifyWithPassphrase(NAME, passphrase);
 }
 
 /**

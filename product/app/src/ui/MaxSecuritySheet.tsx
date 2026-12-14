@@ -79,8 +79,9 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: color.cream, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, maxHeight: '90%' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   fields: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.md },
-  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
-  title: { ...type.title, fontSize: cappedSize(type.title.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.title.lineHeight, LARGE_TEXT) },
+  // Review of #337: «Cancelar» stays beside the title at 360 px; the long title wraps instead.
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
+  title: { flexShrink: 1, minWidth: 0, ...type.title, fontSize: cappedSize(type.title.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.title.lineHeight, LARGE_TEXT) },
   body: { ...type.body, fontSize: scalableSize(type.body.fontSize), lineHeight: scalableSize(type.body.lineHeight) },
   written: { fontFamily: fontAssets.sans, fontSize: scalableSize(type.body.fontSize), color: color.text },
   action: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.lg, gap: space.xs },

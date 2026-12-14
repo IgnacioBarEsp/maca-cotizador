@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { contractCases } from '../../../shared/src/protocol/contract';
 import { IndexedDbRecordStore } from './indexeddb-store';
-import { AesGcmCodec, deriveKey, keyringExists, lockWithPassphrase, openWithDeviceKey, PBKDF2_ITERATIONS, passphraseProblem, unlockToDeviceKey, unlockWithPassphrase } from './web-crypto';
+import { AesGcmCodec, deriveKey, keyringExists, lockWithPassphrase, openWithDeviceKey, PBKDF2_ITERATIONS, passphraseProblem, unlockToDeviceKey, unlockWithPassphrase, verifyWithPassphrase } from './web-crypto';
 
 // Review A3: D-020 on the web. Fewer iterations keep the suite fast; one case checks the default.
 const FAST = 1_000;
@@ -144,6 +144,19 @@ describe('máxima seguridad', () => {
     expect(await read(factory, name, await unlockWithPassphrase(name, 'girasol-ficticio-7', factory, FAST))).toBe('Ramo Aurora ficticio');
     const keyring = await readAll(factory, `${name}-llave`, 'keyring');
     expect(keyring.map((entry) => (entry as { id: string }).id)).toEqual(['lock']);
+  });
+
+  it('verificar la clave nunca crea un llavero (revisión M1 de #337)', async () => {
+    const factory = new IDBFactory();
+    const name = `verificar-${crypto.randomUUID()}`;
+    await openWithDeviceKey(name, factory);
+    expect(await verifyWithPassphrase(name, 'clave de un tercero ficticia', factory)).toBe(false);
+    expect(await keyringExists(name, factory)).toBe(false);
+    const keyring = await readAll(factory, `${name}-llave`, 'keyring');
+    expect(keyring.map((entry) => (entry as { id: string }).id)).toEqual(['device']);
+    await lockWithPassphrase(name, 'girasol-ficticio-7', factory, FAST);
+    expect(await verifyWithPassphrase(name, 'girasol-ficticio-7', factory)).toBe(true);
+    await expect(verifyWithPassphrase(name, 'otra-clave-ficticia', factory)).rejects.toThrow('no es la correcta');
   });
 
   it('desactivarla pide la clave actual y devuelve la llave a este navegador sin borrar datos', async () => {

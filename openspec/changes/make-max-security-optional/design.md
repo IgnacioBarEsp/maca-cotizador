@@ -25,6 +25,9 @@
 ## Riesgos
 
 - **Apagada:** quien abra ese navegador o ese teléfono desbloqueado ve precios y clientas. Una copia del perfil del navegador trae la llave junto a los datos. La protección pasa a ser la sesión de la computadora o el bloqueo del teléfono. La hoja de «Quitar la clave» lo dice.
+- **Llave cruda en el navegador:** con la opción apagada, los 32 bytes de la llave de datos viven sin envolver en IndexedDB (`maca-llave`, entrada `device`). Cualquier script que corra en el mismo origen (un XSS) puede leerla junto con los datos; la defensa es no tener XSS (sin HTML de terceros ni `eval`), no la llave.
+- **Borrado no inmediato en disco:** al activar la opción, `device` se borra en la misma transacción que escribe `lock`, pero el motor del navegador puede dejar esos bytes en el disco hasta compactar su base. Quien copie el perfil justo después podría recuperarlos; la protección completa llega cuando el navegador compacta, o al crear la clave en un navegador nuevo.
+- **Pestaña bloqueada y clave quitada en otra ventana (revisión M1 de #337):** verificar la clave nunca crea un llavero; si ya no hay clave, la pantalla bloqueada lee otra vez el estado y abre sin clave, como pidió la dueña.
 - **Navegador compartido:** se recomienda activarla; la opción está a un toque en Preferencias.
 - **Clave olvidada con la opción encendida:** igual que antes, se borra lo de este navegador; ahora la bienvenida ofrece también «Entrar sin clave».
 

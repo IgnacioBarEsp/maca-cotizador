@@ -142,6 +142,11 @@ test('QA en el navegador a 360 × 800, sin cuenta (#231)', { skip, timeout: 180_
       await page.goto(origin + '/');
       await page.getByRole('heading', { name: /Qué cotizamos hoy/ }).first().waitFor({ timeout: 30_000 });
       assert.equal(await page.getByLabel('Tu clave secreta').count(), 0);
+      // react-native-web draws the logo twice: the accessible div (role="img") and an inner <img> with the same alt.
+      // Only the div carries the explicit role and label, so this points at one element.
+      const logo = page.locator('[role="img"][aria-label="MACA D\'tallitos florales"]').filter({ visible: true });
+      await logo.first().waitFor();
+      assert.equal(await logo.count(), 1, 'el logotipo debe aparecer una vez para los lectores de pantalla');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'hay desplazamiento horizontal a 360 px');
       await shot(page, 'abre-directo');
     });

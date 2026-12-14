@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, writeMaxSecurity } from './store';
+import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, verifyPassphrase, writeMaxSecurity } from './store';
 
 // Web store with the real PBKDF2 cost; fake-indexeddb stands in for the browser.
 const withTimeout = <T>(promise: Promise<T>, ms: number) =>
@@ -38,7 +38,12 @@ describe('almacén web con frase de acceso', () => {
     (locked.store as unknown as { close(): void }).close();
 
     await expect(writeMaxSecurity(false, 'otra clave ficticia')).rejects.toThrow('Esa clave no es la correcta.');
+    expect(await verifyPassphrase('clave ficticia siete')).toBe(true);
+    await expect(verifyPassphrase('otra clave ficticia')).rejects.toThrow('Esa clave no es la correcta.');
     await writeMaxSecurity(false, 'clave ficticia siete');
+    // Review M1 of #337: once the key is off, the lock screen of another window cannot create one with any key.
+    expect(await verifyPassphrase('clave de un tercero ficticia')).toBe(false);
+    expect(await passphraseExists()).toBe(false);
     const open = await openPlatformStore();
     expect(open.freshDatabase).toBe(false);
     expect(await open.store.getMeta('deviceCode')).toBe('D7');
