@@ -189,8 +189,8 @@ test('Pedido, ramo y venta: ninguna hoja, menú o confirmación queda sobre el b
     await lock('menu-de-foto', ['Tomar foto', 'Elegir de tus fotos']);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
-    await button('Otras opciones').click();
-    await button('Borrar este ramo').click();
+    await button('Ofrecer o borrar el ramo').click();
+    await button('Borrar ramo').click();
     await lock('confirmacion', ['Sí, borrar', 'Ramo ficticio']);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });

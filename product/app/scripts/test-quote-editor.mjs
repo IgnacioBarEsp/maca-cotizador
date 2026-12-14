@@ -432,7 +432,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await page.getByRole('button', { name: /^Ramo de rosas de muestra/ }).click();
       await page.getByRole('textbox', { name: 'Veces que cambia Grande' }).waitFor();
       await text('$976.47').waitFor();
-      await button('Cotizar este ramo').click();
+      await button('Cotizar a partir de este ramo').click();
       await cents('initial');
       await button('Tamaño, Original').click();
       await option('Grande').click();

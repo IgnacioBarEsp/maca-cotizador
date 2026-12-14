@@ -128,7 +128,9 @@ describe('ficha del ramo en el lugar y aviso de foto', () => {
     expect(screen).toContain('Normal');
     expect(screen).toContain('value="Grande"');
     expect(screen).toContain('value="1.5"');
-    expect(screen).toContain('Agregar tamaño');
+    expect(screen).toContain('Agregar otro tamaño');
+    expect(screen).toContain('Cotizar a partir de este ramo');
+    expect(screen).toContain('Descripción que lee la clienta en la cotización');
   });
 
   it('conserva receta y tamaños sincronizados al guardar solo el nombre aunque tuvieran ceros a la derecha', async () => {

@@ -66,8 +66,15 @@ try {
   await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
   const button = (name) => page.getByRole('button', { name, exact: true });
   const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
-  const capture = async (name) => {
-    if (captureDir) await page.screenshot({ path: join(captureDir, name + '.png') });
+  // Scale 2 sets the text at 200 % like test-mobile-taps.mjs (P-33 captures: ficha-ramo-real-*).
+  const capture = async (name, scale = 1) => {
+    if (!captureDir) return;
+    if (scale !== 1) {
+      await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, `${16 * scale}px`);
+      await page.waitForTimeout(300);
+    }
+    await page.screenshot({ path: join(captureDir, name + '.png') });
+    if (scale !== 1) await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
   };
   if (captureDir) await mkdir(captureDir, { recursive: true });
   await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
@@ -81,8 +88,15 @@ try {
   assert.equal(await page.getByText('Receta', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tamaños', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Se cuenta en', { exact: true }).count(), 0);
-  assert((await button('Cotizar este ramo').boundingBox())?.height >= 48);
-  await capture('ficha-reposo');
+  assert((await button('Cotizar a partir de este ramo').boundingBox())?.height >= 48);
+  await text('Descripción que lee la clienta en la cotización').waitFor();
+  assert.equal(await button('Otras opciones').count(), 0);
+  await capture('ficha-ramo-real-100');
+  await capture('ficha-ramo-real-200', 2);
+  await page.mouse.wheel(0, 2000);
+  await capture('ficha-ramo-real-100-pie');
+  await capture('ficha-ramo-real-200-pie', 2);
+  await page.mouse.wheel(0, -4000);
 
   await text('Ver 2 más').click();
   await text('Girasol ficticio').waitFor();
@@ -122,7 +136,9 @@ try {
   const grandeMult = page.getByRole('textbox', { name: 'Veces que cambia Grande' });
   await grandeMult.fill('2');
   await grandeMult.blur();
-  await button('Agregar tamaño').click();
+  await button('Agregar otro tamaño').click();
+  await capture('ficha-ramo-real-100-tamanos');
+  await button('Otro nombre').click();
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Nombre del tamaño 2');
   await page.getByRole('textbox', { name: 'Nombre del tamaño 2' }).fill('Deluxe');
   const mult2 = page.getByRole('textbox', { name: 'Veces que cambia Deluxe' });
@@ -142,35 +158,47 @@ try {
   await mult2.blur();
 
   // Agregar y quitar tamaño extra.
-  await button('Agregar tamaño').click();
-  await button('Quitar tamaño 3').click();
+  await button('Agregar otro tamaño').click();
+  await button('Chico, por 0.75').click();
+  assert.equal(await page.getByRole('textbox', { name: 'Veces que cambia Chico' }).inputValue(), '0.75');
+  await button('Quitar tamaño Chico').click();
   assert.equal(await page.getByRole('textbox', { name: 'Nombre del tamaño 3' }).count(), 0);
 
-  // «Borrar este ramo» es texto rojo; la ventana de la casa nace de él hacia arriba, y Escape o tocar fuera no borran (#201).
-  await button('Otras opciones').click();
-  const deleteText = button('Borrar este ramo');
-  await deleteText.waitFor();
-  assert.equal(await text('Borrar este ramo').evaluate((node) => getComputedStyle(node).color), 'rgb(155, 44, 44)');
-  const deleteBox = await deleteText.boundingBox();
-  await deleteText.click();
+  // P-33: ⋮ abre la ventana de la casa con «Dejar de ofrecerlo» y «Borrar ramo» en rojo; borrar pide «Sí, borrar», y
+  // Escape o tocar fuera no borran (#201).
+  const menuButton = button('Ofrecer o borrar el ramo');
+  const deleteBox = await menuButton.boundingBox();
+  assert(deleteBox.height >= 48 && deleteBox.width >= 48 && deleteBox.y < 80, '⋮ arriba a la derecha, de 48 px');
+  const openDelete = async () => {
+    await menuButton.click();
+    await page.getByRole('dialog', { name: 'Ofrecer o borrar el ramo' }).waitFor();
+    await button('Borrar ramo').click();
+  };
+  await menuButton.click();
+  const menuWindow = page.getByRole('dialog', { name: 'Ofrecer o borrar el ramo' });
+  await menuWindow.waitFor();
+  await button('Dejar de ofrecerlo en Cotizar').waitFor();
+  assert.equal(await text('Borrar ramo').evaluate((node) => getComputedStyle(node).color), 'rgb(155, 44, 44)');
+  await page.waitForTimeout(300);
+  await capture('ficha-ramo-real-100-menu');
+  await button('Borrar ramo').click();
   const deleteWindow = page.getByRole('dialog', { name: '¿Borrar «Ramo ficticio»?' });
   await deleteWindow.waitFor();
   await button('Sí, borrar «Ramo ficticio»').waitFor();
   await button('Dejar de ofrecerlo').waitFor();
   const deleteWindowBox = await deleteWindow.boundingBox();
-  assert(deleteWindowBox.y + deleteWindowBox.height <= deleteBox.y + 1, 'la ventana abre arriba de «Borrar este ramo»');
+  assert(deleteWindowBox.y >= deleteBox.y + deleteBox.height - 1, 'la ventana abre bajo ⋮');
   for (const row of await deleteWindow.getByRole('button').all()) assert((await row.boundingBox())?.height >= 48);
   await page.waitForTimeout(300);
   await capture('ficha-borrar');
   await page.keyboard.press('Escape');
   await deleteWindow.waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Borrar este ramo');
-  await deleteText.click();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Ofrecer o borrar el ramo');
+  await openDelete();
   await deleteWindow.waitFor();
   await page.mouse.click(180, deleteWindowBox.y > 80 ? 12 : 788);
   await deleteWindow.waitFor({ state: 'detached' });
   assert.equal(await button('Guardar ramo').count(), 1);
-  await button('Ocultar opciones').click();
 
   // Salir con cambios abre la ventana desde «‹ Catálogo»; Escape, tocar fuera y «Seguir editando» no descartan (#201).
   const backBox = await button('Regresar a Catálogo').boundingBox();
@@ -224,9 +252,8 @@ try {
 
   await page.setViewportSize({ width: 320, height: 560 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
-  assert((await button('Cotizar este ramo').boundingBox())?.height >= 48);
-  await button('Otras opciones').click();
-  await button('Borrar este ramo').click();
+  assert((await button('Cotizar a partir de este ramo').boundingBox())?.height >= 48);
+  await openDelete();
   const smallWindow = page.getByRole('dialog', { name: '¿Borrar «Ramo editado»?' });
   await smallWindow.waitFor();
   const small = await smallWindow.boundingBox();
@@ -235,9 +262,8 @@ try {
   await capture('ficha-borrar-320');
   await page.keyboard.press('Escape');
   await smallWindow.waitFor({ state: 'detached' });
-  await button('Ocultar opciones').click();
 
-  await button('Cotizar este ramo').click();
+  await button('Cotizar a partir de este ramo').click();
   await text('Ajustar la cotización').waitFor();
 
   assert.deepEqual(errors, []);
