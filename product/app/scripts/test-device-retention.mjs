@@ -176,15 +176,18 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     api.state.revoked = true;
     await button('Guardar todo ahora').click();
     await page.getByText('Entra otra vez con tu cuenta').filter({ visible: true }).first().waitFor();
-    await capture('telefono-desconectado');
     const expected = { records: 0, outbox: 0, failed: 0, conflicts: 0, meta: ['syncState'] };
+    await capture('telefono-desconectado');
     assert.deepEqual(await stored(page), expected);
     await page.reload();
     await field('Tu clave secreta').fill(KEY);
     await button('Abrir').click();
+    // The disconnect wiped the account, so after the key this browser is new again: the P-32 welcome comes first.
+    await button('Usar sin cuenta, solo en este teléfono').click();
     await tab('Clientes');
     assert.doesNotMatch(await text(), /Alma|Ficticia/);
-    assert.deepEqual(await stored(page), expected);
+    // Opening the wiped browser again is a first run: it only adds the P-32 welcome and the first-tip flags, no account data.
+    assert.deepEqual(await stored(page), { ...expected, meta: ['firstTip', 'syncState', 'welcomeSeen'] });
   });
 
   await t.test('«Olvidé mi clave» avisa, «Cancelar» no borra y al confirmar se va la base', async () => {
