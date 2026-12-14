@@ -81,6 +81,43 @@ try {
     await setTextSize(page, 100);
   };
 
+  let realPath = process.env.MACA_ASPECTO_REAL_WEB && resolve(process.env.MACA_ASPECTO_REAL_WEB);
+  // La app real, exportada con una llave de Firebase ficticia: el acceso responde a lo que simulamos con page.route.
+  const realWeb = async () => {
+    if (!realPath) {
+      folder ??= await mkdtemp(join(await realpath(tmpdir()), 'maca-aspecto-'));
+      realPath = join(folder, 'real');
+      await promisify(execFile)(process.execPath, [join(app, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', realPath],
+        { cwd: app, windowsHide: true, maxBuffer: 1 << 26, env: { ...process.env, EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_FIREBASE_API_KEY: 'ficticia' } });
+    }
+    return realPath;
+  };
+  const solo = process.env.MACA_ASPECTO_SOLO?.split(',');
+  const partsDir = join(out, '..', 'partes');
+  const coverFile = (name) => join(partsDir, name + '.json');
+  const saveSlice = async (name, from) => {
+    await mkdir(partsDir, { recursive: true });
+    await writeFile(coverFile(name), JSON.stringify({ index: index.slice(from[0]), missing: missing.slice(from[1]), failures: failures.slice(from[2]) }, null, 1));
+  };
+  const current = { part: 'base' };
+  const failures = [];
+  const missing = [];
+  const attempt = async (name, work) => {
+    try { await work(); } catch (error) { failures.push(`${current.part}/${name}: ${String(error.message).split('\n').find((line) => line.trim())}`); }
+  };
+  const frame = async (page, name, description) => { await page.screenshot({ path: join(out, name + '.png') }); index.push(`- \`${name}.png\`: ${description}`); };
+  const zoom = async (page, name, description, target) => {
+    await settle(page);
+    const box = 'boundingBox' in target ? await target.boundingBox() : target;
+    assert(box, 'sin caja para ' + name);
+    const x = Math.max(0, box.x - 6);
+    const y = Math.max(0, box.y - 6);
+    await page.screenshot({ path: join(out, name + '.png'), clip: { x, y, width: Math.min(box.width + 12, 360 - x), height: Math.min(box.height + 12, 800 - y) } });
+    index.push(`- \`${name}.png\`: ${description}`);
+  };
+  const leave = async (page) => { const b = page.getByRole('button', { name: /^(Regresar|Volver)/ }).first(); if (await b.count()) await b.click(); await settle(page); };
+  const phone = { width: 360, height: 800 };
+  const base = async () => {
   const page = await open({ width: 360, height: 800 }, true);
   // 01 Inicio (Cotizar).
   await shot(page, '01-inicio', 'Inicio: «¿Qué cotizamos hoy?» con las tres maneras de cotizar');
@@ -124,13 +161,7 @@ try {
   await page.context().close();
 
   // 12 Bienvenida: la app real (sin la fixture), en un navegador nuevo y sin cuenta.
-  let real = process.env.MACA_ASPECTO_REAL_WEB && resolve(process.env.MACA_ASPECTO_REAL_WEB);
-  if (!real) {
-    folder ??= await mkdtemp(join(await realpath(tmpdir()), 'maca-aspecto-'));
-    real = join(folder, 'real');
-    await promisify(execFile)(process.execPath, [join(app, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', real],
-      { cwd: app, windowsHide: true, env: { ...process.env, EXPO_NO_TELEMETRY: '1' } });
-  }
+  const real = await realWeb();
   const realServer = await serveRouteFixture(real);
   try {
     const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: 'light', reducedMotion: 'reduce', hasTouch: true, isMobile: true });
@@ -152,23 +183,6 @@ try {
 
 
   // ====== Ampliación: cada aspecto de la app (grupos vacio, carga, aviso, imagen, dock, mov, oscuro) ======
-  const failures = [];
-  const missing = [];
-  const attempt = async (name, work) => {
-    try { await work(); } catch (error) { failures.push(`${name}: ${String(error.message).split('\n').find((line) => line.trim())}`); }
-  };
-  const frame = async (page, name, description) => { await page.screenshot({ path: join(out, name + '.png') }); index.push(`- \`${name}.png\`: ${description}`); };
-  const zoom = async (page, name, description, target) => {
-    await settle(page);
-    const box = 'boundingBox' in target ? await target.boundingBox() : target;
-    assert(box, 'sin caja para ' + name);
-    const x = Math.max(0, box.x - 6);
-    const y = Math.max(0, box.y - 6);
-    await page.screenshot({ path: join(out, name + '.png'), clip: { x, y, width: Math.min(box.width + 12, 360 - x), height: Math.min(box.height + 12, 800 - y) } });
-    index.push(`- \`${name}.png\`: ${description}`);
-  };
-  const leave = async (page) => { const b = page.getByRole('button', { name: /^(Regresar|Volver)/ }).first(); if (await b.count()) await b.click(); await settle(page); };
-  const phone = { width: 360, height: 800 };
 
   // -- Vacíos: la app real, navegador nuevo y sin datos.
   const emptyServer = await serveRouteFixture(real);
@@ -238,9 +252,8 @@ try {
     await rich.getByRole('button', { name: /^(Más|Aumentar|Sumar|Agregar uno)/ }).first().click();
     await rich.evaluate(() => globalThis.backFixture());
     await shot(rich, '40-confirmacion-salir-sin-guardar', 'Ventana «¿Salir sin guardar los cambios?» con «Descartar cambios»');
-    await rich.keyboard.press('Escape');
+    await press(rich, 'Descartar cambios');
   });
-  await rich.evaluate(() => globalThis.backFixture());
   await attempt('41', async () => { await tab(rich, 'Clientes'); await press(rich, 'Agregar clienta'); await shot(rich, '41-hoja-agregar-clienta', 'Hoja «Agregar clienta»'); await rich.keyboard.press('Escape'); });
   await attempt('42', async () => { await tab(rich, 'Pedidos'); await rich.getByRole('button', { name: /^Ver pedido D1-0002, / }).click(); await press(rich, 'Anotar pago', true); await shot(rich, '42-hoja-anotar-pago', 'Hoja «Anotar pago» del pedido'); await rich.keyboard.press('Escape'); });
   await attempt('43', async () => { await tab(rich, 'Clientes'); await tab(rich, 'Catálogo'); await rich.getByRole('textbox').first().fill('zzzz'); await shot(rich, '43-vacio-busqueda-sin-resultados', 'Catálogo: búsqueda sin resultados'); });
@@ -311,11 +324,40 @@ try {
   missing.push('- Modo Oscuro: no existe en la versión 0.6.2 (no hay ningún selector ni paleta oscura en `src/`); la app ignora la preferencia oscura del sistema. Se muestran 2 capturas que lo prueban.');
   emptyServer.close();
 
-  index.sort();
+  };
+  const env = { browser, server, out, open, settle, shot, frame, zoom, tab, press, back, leave, attempt, phone, realWeb, index, missing, failures, current,
+    scaleEveryText, setTextSize, serveRouteFixture, skipWelcome, assert, join, resolve };
+  const run = async (name, work) => {
+    if (solo && !solo.includes(name)) return;
+    current.part = name;
+    const from = [index.length, missing.length, failures.length];
+    await attempt('parte', work);
+    await saveSlice(name, from);
+  };
+  await run('base', base);
+  for (const name of ['acceso', 'flujos', 'borrar', 'ajustes']) {
+    await run(name, async () => (await import(`./capturar-aspecto-${name}.mjs`)).default(env));
+  }
+  // Índice y tabla de cobertura: se arman con lo que dejó cada parte.
+  const { readdir } = await import('node:fs/promises');
+  const all = { index: [], missing: [], failures: [] };
+  for (const file of (await readdir(partsDir)).sort()) {
+    const part = JSON.parse(await readFile(join(partsDir, file), 'utf8'));
+    for (const key of Object.keys(all)) all[key].push(...part[key]);
+  }
+  const rows = all.index.map((line) => {
+    const [, name, description] = /^- `(.+)\.png`: (.*)$/.exec(line) ?? [];
+    return `| ${description} | \`${name}.png\` | existe |`;
+  });
+  const notRows = all.missing.map((line) => { const [, state, why] = /^- ([^:]+): (.*)$/.exec(line) ?? [null, line, '']; return `| ${state} | sin captura | no existe: ${why} |`; });
+  const failRows = all.failures.map((line) => `| ${line.split(':')[0]} | sin captura | existe, no se pudo capturar |`);
   await writeFile(join(out, 'indice.md'), ['# Capturas del aspecto general', '',
-    'Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scripts/capturar-aspecto.mjs`. Teléfono 360 × 800 salvo que se diga otra cosa.', '',
-    ...index, '', '## Estados que no existen', '', ...missing, '', '## Capturas fallidas en la última ejecución', '', ...(failures.length ? failures.map((line) => `- ${line}`) : ['- Ninguna.']), ''].join('\n'));
-  console.log(`${index.length} capturas en ${out}`);
+    'Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scripts/capturar-aspecto.mjs` (y sus partes `capturar-aspecto-*.mjs`). Teléfono 360 × 800 salvo que se diga otra cosa.', '',
+    '## Tabla de cobertura', '', '| Pantalla o estado | Captura | Existe |', '|---|---|---|', ...rows, ...notRows, ...failRows, '',
+    '## Capturas (una línea cada una)', '', ...all.index.sort(), '',
+    '## Estados que no existen', '', ...all.missing, '',
+    '## Capturas fallidas o equivocadas en la última ejecución', '', ...(all.failures.length ? all.failures.map((line) => `- ${line}`) : ['- Ninguna.']), ''].join('\n'));
+  console.log(`${all.index.length} capturas en ${out}; fallidas: ${all.failures.length}`);
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
