@@ -242,7 +242,7 @@ function houseActionViolations(read: (name: string) => string): string[] {
   const ramo = read('RamoScreen.tsx');
   if ((ramo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !ramo.includes("label: 'Descartar cambios', danger: true")
     || !ramo.includes('label: `Sí, borrar «${model.name}»`, danger: true')) violations.push('confirmaciones de la ficha en la ventana');
-  if (!ramo.includes('<TextAction label="Borrar este ramo" tone="danger"') || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
+  if (!ramo.includes("{ label: 'Borrar ramo', danger: true,") || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
     violations.push('texto rojo en la ficha');
   }
   // Ronda 2, alternativa A: Cuenta va sobre el crema y su única acción es el contorno de tinta (P3). P-21: el título de la
@@ -825,7 +825,7 @@ describe('contrato visual', () => {
     }
   });
 
-  it('P-04 A: la carga es una pantalla con un solo contorno, «Nuevo» es palabra de tinta y «Cotizar este ramo ›» vive junto al precio', () => {
+  it('P-04 A: la carga es una pantalla con un solo contorno, «Nuevo» es palabra de tinta y «Cotizar a partir de este ramo» es el contorno al pie (P-33)', () => {
     const screen = source('ImportScreen.tsx');
     expect(screen.match(/<Button variant="outline"/g)).toHaveLength(3);
     expect(screen).not.toMatch(/<Button(?![^>]*variant="outline")/);
@@ -834,9 +834,12 @@ describe('contrato visual', () => {
     expect(styleOf('CatalogScreen.tsx', 'cardNew')).toContain('color: color.ink');
     expect(catalog).not.toMatch(/<(?:Tag|Chips|Badge)\b/);
     const ramo = source('RamoScreen.tsx');
-    expect(ramo).toMatch(/style=\{styles\.titlePrice\}[\s\S]{0,400}\{showQuote && \(/);
-    expect(ramo).toContain('footer={dirty ? <View style={styles.footer}>');
-    expect(ramo).not.toMatch(/label="Cotizar este ramo" onPress/);
+    expect(ramo).toContain('<Button variant="outline" label="Cotizar a partir de este ramo"');
+    expect(ramo).toContain('footer={footer}');
+    expect(ramo).not.toContain('Cotizar este ramo');
+    // P-33: ⋮ only for the rare actions of the whole screen, never for quoting or saving.
+    expect(ramo).toContain("<Icon name=\"menu\" size={22} />");
+    expect(ramo).not.toMatch(/Otras opciones/);
   });
 
   it('P-05 B: buscar encuentra o crea, y la clienta nueva va en una hoja de dos datos con un solo contorno', () => {
@@ -960,7 +963,7 @@ describe('contrato visual', () => {
       ['kit.tsx', '<Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>',
         '<Button compact variant="quiet" label={choice.label} onPress={choice.onPress} />', 'caja en la ventana'],
       ['RamoScreen.tsx', "label: 'Descartar cambios', danger: true", "label: 'Salir sin guardar', danger: true", 'confirmaciones de la ficha en la ventana'],
-      ['RamoScreen.tsx', '<TextAction label="Borrar este ramo" tone="danger"', '<TextAction label="Borrar este ramo" tone="ink"', 'texto rojo en la ficha'],
+      ['RamoScreen.tsx', "{ label: 'Borrar ramo', danger: true,", "{ label: 'Borrar ramo',", 'texto rojo en la ficha'],
       ['RamoScreen.tsx', '<TextAction label="Quitar" tone="danger"', '<Button compact variant="danger" label="Quitar"', 'caja blanca en RamoScreen.tsx'],
       ['DeviceScreen.tsx', '<View style={styles.account}>', '<Card>', 'cuenta sin tarjeta'],
       ['DeviceScreen.tsx', '<Button variant="outline" label={api.busy', '<Button label={api.busy', 'contorno en Tu cuenta'],

@@ -580,8 +580,10 @@ export function scalableSize(size: number): number {
   return Platform.OS === 'web' ? (`${size / 16}rem` as unknown as number) : size;
 }
 
-export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact, heading, bare }: {
+export function Toggle({ label, value, onChange, hint, disabled, unavailable, accessibilityLabel, compact, heading, bare }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
+  /** The switch cannot work here (a phone-only option on the web): the row looks off and its hint says why (#358). */
+  unavailable?: boolean;
   compact?: boolean;
   /** The switch is a row of the Ajustes board: its name in the serif of the other rows. */
   heading?: boolean;
@@ -593,11 +595,11 @@ export function Toggle({ label, value, onChange, hint, disabled, accessibilityLa
       accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
       onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
       {!bare && <View style={styles.flexText}>
-        <Text style={heading ? styles.toggleTitle : [type.strong, compact && styles.toggleCompact]}>{label}</Text>
+        <Text style={heading ? styles.toggleTitle : [type.strong, compact && styles.toggleCompact, unavailable && styles.toggleTitleOff]}>{label}</Text>
         {hint ? <Text style={heading ? styles.toggleDatum : type.small}>{hint}</Text> : null}
       </View>}
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
-      <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+      <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={unavailable ? styles.toggleUnavailable : undefined}>
         <SwitchMark value={value} tone={compact ? color.ink : color.blue} />
       </View>
     </Pressable>
@@ -1290,6 +1292,9 @@ export const styles = StyleSheet.create({
   switchTrackOff: { borderColor: color.switchOff, alignItems: 'flex-start' },
   switchThumbOn: { width: 18, height: 18, borderRadius: 9, backgroundColor: color.paper },
   switchThumbOff: { width: 14, height: 14, borderRadius: 7, marginLeft: 2, backgroundColor: color.switchOff },
+  // Only the switch fades; the title and the reason keep the muted ink at 4.5:1 or more.
+  toggleUnavailable: { opacity: 0.45 },
+  toggleTitleOff: { color: color.muted },
   toggleBare: { minWidth: 56, justifyContent: 'flex-end' },
   toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },

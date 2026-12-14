@@ -3,7 +3,7 @@ import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { color } from './theme';
 
 export type IconName =
-  | 'cotizar' | 'cotizaciones' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes' | 'mas' | 'back' | 'search' | 'check' | 'plus' | 'minus'
+  | 'cotizar' | 'cotizaciones' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes' | 'mas' | 'menu' | 'back' | 'search' | 'check' | 'plus' | 'minus'
   | 'camera' | 'chevron' | 'whatsapp' | 'message' | 'phone' | 'pencil' | 'lock' | 'cloud' | 'file' | 'tag' | 'bow' | 'image';
 
 const PATHS: Record<IconName, string[]> = {
@@ -18,6 +18,8 @@ const PATHS: Record<IconName, string[]> = {
   ],
   ajustes: ['M10 3h4l.6 2.8 2 .9 2.5-1.4 2 3.4-2 2v2.6l2 2-2 3.4-2.5-1.4-2 .9L14 21h-4l-.6-2.8-2-.9-2.5 1.4-2-3.4 2-2v-2.6l-2-2 2-3.4 2.5 1.4 2-.9z', 'M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z'],
   mas: ['M5 12h.01M12 12h.01M19 12h.01'],
+  // ⋮: the rare actions of a whole screen (08, «Menú ⋮», P-33).
+  menu: ['M12 5h.01M12 12h.01M12 19h.01'],
   back: ['M15 5l-7 7 7 7'],
   search: ['M16 16l4 4', 'M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0'],
   check: ['M5 12.5l4.2 4L19 7'],
@@ -39,7 +41,7 @@ const PATHS: Record<IconName, string[]> = {
 };
 
 export function Icon({ name, size = 22, tint = color.ink, weight = 1.8 }: { name: IconName; size?: number; tint?: string; weight?: number }) {
-  const dots = name === 'mas';
+  const dots = name === 'mas' || name === 'menu';
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
       {PATHS[name].map((d) => (
