@@ -3,6 +3,7 @@
 // carry a cost or reference that does not follow from its own lines (ADR-001 §5.2: one pricing module).
 
 import { type Material, type Model, recipeLines, trimDecimal } from './catalog';
+import { InvalidPresentationError, MissingPresentationError, purchaseFor } from './material-presentations';
 import { checkFinalPrice, PricingRangeError, totals, type AdjustmentLine, type Factor, type FinalPriceCheck, type MaterialLine, type Totals } from './pricing';
 import { Rational } from './rational';
 
@@ -43,6 +44,7 @@ export const WRITTEN_BY_SEND = ['sentAt', 'validUntil', 'shareDescription', 'sha
 /** A material line as stored in the quote: the price it was quoted with, plus what the florist reads. */
 export interface QuoteMaterialLine extends MaterialLine {
   materialId: string;
+  presentationId?: string;
   name: string;
   kind: string;
   recipeUnit: string;
@@ -75,26 +77,27 @@ export function linesFromModel(model: Model, materials: Map<string, Material>, v
   return priced.map((line, index) => {
     const recipe = model.recipe[index] as Model['recipe'][number];
     const material = materials.get(recipe.materialId) as Material;
-    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipe.note ?? null);
+    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipe.note ?? null, recipe.presentationId);
   });
 }
 
 /** A line for «Agregar flor o insumo» or «Cambiar por…», priced from the catalog today. */
-export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquete', qty: string, useSeasonPrices: boolean, note: string | null = null): QuoteMaterialLine {
-  const seasonal = useSeasonPrices && typeof material.seasonPriceCents === 'number';
+export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquete', qty: string, useSeasonPrices: boolean, note: string | null = null, presentationId?: string | null): QuoteMaterialLine {
+  const purchase = purchaseFor(material, presentationId, useSeasonPrices);
   return {
     type: 'material',
     measure,
     qty,
-    packagePriceCents: seasonal ? (material.seasonPriceCents as number) : material.packagePriceCents,
-    unitsPerPackage: material.unitsPerPackage,
+    packagePriceCents: purchase.packagePriceCents,
+    unitsPerPackage: purchase.unitsPerPackage,
     applyFactor: material.applyFactor,
     materialId: material.id,
+    ...(purchase.presentationId === null ? {} : { presentationId: purchase.presentationId }),
     name: material.name,
     kind: material.kind,
     recipeUnit: material.recipeUnit,
-    seasonApplied: seasonal,
-    otherPriceCents: seasonal ? material.packagePriceCents : material.seasonPriceCents ?? null,
+    seasonApplied: purchase.seasonApplied,
+    otherPriceCents: purchase.otherPriceCents,
     ...(note === null ? {} : { note }),
   };
 }
@@ -183,33 +186,35 @@ export function reasonRequired(lines: QuoteSnapshotLine[], references: QuoteRefe
   return checkFinalPrice(totals(lines, factors), finalPriceCents, factors).reasonRequired;
 }
 
-/** Indices of material lines whose catalog price or rule changed, or whose flower or supply is gone (HU-05). */
+/** The current catalog line, if its material and purchase are still usable. */
+function currentQuoteLine(line: QuoteMaterialLine, material: Material | undefined, useSeasonPrices: boolean): QuoteMaterialLine | undefined {
+  if (!material?.active) return undefined;
+  try {
+    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null, line.presentationId);
+  } catch (error) {
+    if (error instanceof MissingPresentationError || error instanceof InvalidPresentationError) return undefined;
+    throw error;
+  }
+}
+
+/** Indices of material lines whose catalog price or rule changed, or whose purchase is gone (HU-05). */
 export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Material>, useSeasonPrices?: boolean): number[] {
   const stale: number[] = [];
   lines.forEach((line, index) => {
     if (line.type !== 'material') return;
-    const material = materials.get(line.materialId);
-    if (!material || !material.active) {
-      stale.push(index);
-      return;
-    }
-    const seasonApplied = (useSeasonPrices ?? line.seasonApplied) && typeof material.seasonPriceCents === 'number';
-    const price = seasonApplied ? material.seasonPriceCents : material.packagePriceCents;
-    const otherPrice = seasonApplied ? material.packagePriceCents : material.seasonPriceCents ?? null;
-    if (price !== line.packagePriceCents || seasonApplied !== line.seasonApplied
-      || (line.otherPriceCents !== undefined && line.otherPriceCents !== otherPrice)
-      || material.unitsPerPackage !== line.unitsPerPackage || material.applyFactor !== line.applyFactor) stale.push(index);
+    const current = currentQuoteLine(line, materials.get(line.materialId), useSeasonPrices ?? line.seasonApplied);
+    if (!current || current.packagePriceCents !== line.packagePriceCents || current.seasonApplied !== line.seasonApplied
+      || (line.otherPriceCents !== undefined && line.otherPriceCents !== current.otherPriceCents)
+      || current.unitsPerPackage !== line.unitsPerPackage || current.applyFactor !== line.applyFactor) stale.push(index);
   });
   return stale;
 }
 
-/** «Usar los precios de hoy»: the same lines and quantities with today's catalog prices. Gone materials stay as they were. */
+/** «Usar los precios de hoy»: the same lines and quantities with today's catalog prices. Missing purchases keep their snapshots. */
 export function refreshLines(lines: QuoteSnapshotLine[], materials: Map<string, Material>, useSeasonPrices: boolean): QuoteSnapshotLine[] {
   return lines.map((line) => {
     if (line.type !== 'material') return line;
-    const material = materials.get(line.materialId);
-    if (!material || !material.active) return line;
-    return { ...lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null) };
+    return currentQuoteLine(line, materials.get(line.materialId), useSeasonPrices) ?? line;
   });
 }
 

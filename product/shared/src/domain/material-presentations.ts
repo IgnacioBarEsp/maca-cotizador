@@ -24,6 +24,7 @@ export interface Purchase {
   packagePriceCents: number;
   unitsPerPackage: number;
   seasonApplied: boolean;
+  otherPriceCents: number | null;
 }
 
 interface PricedMaterial {
@@ -53,9 +54,14 @@ function validCents(value: unknown): value is number {
 }
 
 /** A package of 1 to 100 000 whole units, with a price in whole non-negative cents. Zero is a valid price. */
-export function isValidPresentation(presentation: Pick<MaterialPresentation, 'unitsPerPackage' | 'packagePriceCents' | 'seasonPriceCents'>): boolean {
-  return Number.isSafeInteger(presentation.unitsPerPackage) && presentation.unitsPerPackage >= 1
-    && presentation.unitsPerPackage <= MAX_UNITS_PER_PACKAGE
+export function isValidPresentation(presentation: {
+  unitsPerPackage: unknown;
+  packagePriceCents: unknown;
+  seasonPriceCents?: unknown;
+}): boolean {
+  const { unitsPerPackage } = presentation;
+  return typeof unitsPerPackage === 'number' && Number.isSafeInteger(unitsPerPackage)
+    && unitsPerPackage >= 1 && unitsPerPackage <= MAX_UNITS_PER_PACKAGE
     && validCents(presentation.packagePriceCents)
     && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents));
 }
@@ -70,24 +76,21 @@ export function selectablePresentations(material: Pick<PricedMaterial, 'presenta
  * presentations existed; with one, its own price and units are used, even if it was deactivated later.
  */
 export function purchaseFor(material: PricedMaterial, presentationId?: string | null, useSeasonPrices = false): Purchase {
-  if (presentationId == null) {
-    const seasonal = useSeasonPrices && typeof material.seasonPriceCents === 'number';
-    return {
-      presentationId: null,
-      packagePriceCents: seasonal ? (material.seasonPriceCents as number) : material.packagePriceCents,
-      unitsPerPackage: material.unitsPerPackage,
-      seasonApplied: seasonal,
-    };
+  let purchase: Pick<PricedMaterial, 'packagePriceCents' | 'unitsPerPackage' | 'seasonPriceCents'> = material;
+  if (presentationId != null) {
+    const presentation = material.presentations?.find((entry) => entry.id === presentationId);
+    if (!presentation) throw new MissingPresentationError(material.id, presentationId);
+    if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
+    purchase = presentation;
   }
-  const presentation = material.presentations?.find((entry) => entry.id === presentationId);
-  if (!presentation) throw new MissingPresentationError(material.id, presentationId);
-  if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
-  const seasonal = useSeasonPrices && typeof presentation.seasonPriceCents === 'number';
+  const { packagePriceCents, seasonPriceCents, unitsPerPackage } = purchase;
+  const seasonal = useSeasonPrices && typeof seasonPriceCents === 'number';
   return {
-    presentationId,
-    packagePriceCents: seasonal ? (presentation.seasonPriceCents as number) : presentation.packagePriceCents,
-    unitsPerPackage: presentation.unitsPerPackage,
+    presentationId: presentationId ?? null,
+    packagePriceCents: seasonal ? seasonPriceCents : packagePriceCents,
+    unitsPerPackage,
     seasonApplied: seasonal,
+    otherPriceCents: seasonal ? packagePriceCents : seasonPriceCents ?? null,
   };
 }
 

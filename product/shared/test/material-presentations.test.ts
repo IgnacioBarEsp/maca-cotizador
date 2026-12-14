@@ -40,7 +40,7 @@ describe('presentaciones de insumo (#176)', () => {
       expect(modelTotals(model(), mapOf(material), factors).costCents).toBe(5000);
       expect(recipeLines(model(), mapOf(material), 'g', true)).toEqual([{ ...hoy, qty: '3', packagePriceCents: 30000 }]);
     }
-    expect(purchaseFor(sin)).toEqual({ presentationId: null, packagePriceCents: 25000, unitsPerPackage: 10, seasonApplied: false });
+    expect(purchaseFor(sin)).toEqual({ presentationId: null, packagePriceCents: 25000, unitsPerPackage: 10, seasonApplied: false, otherPriceCents: 30000 });
   });
 
   it('la presentación se aplica con el tamaño del ramo y su propio precio de temporada', () => {

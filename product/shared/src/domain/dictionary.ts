@@ -5,6 +5,7 @@ import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
+import { isValidPresentation, MAX_UNITS_PER_PACKAGE } from './material-presentations';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 
 export const SHORT_TEXT_MAX = 120;
@@ -220,13 +221,22 @@ const isShift = (entry: unknown): boolean =>
 const isZone = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.name) && Number.isInteger(entry.suggestedCents) && (entry.suggestedCents as number) >= 0;
 
+const isPresentationId = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
+
+const isPresentation = (entry: unknown): boolean =>
+  isObject(entry) && isPresentationId(entry.id) && isShortText(entry.label) && typeof entry.active === 'boolean'
+  && isValidPresentation({
+    unitsPerPackage: entry.unitsPerPackage,
+    packagePriceCents: entry.packagePriceCents,
+    seasonPriceCents: entry.seasonPriceCents,
+  });
+
 const isRecipeLine = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.materialId) && typeof entry.measure === 'string' && (MEASURES as readonly string[]).includes(entry.measure)
   && typeof entry.qty === 'string' && decimalPattern(3).test(entry.qty) && isPositiveDecimal(entry.qty)
   && Array.isArray(entry.alternatives) && entry.alternatives.length <= 10 && entry.alternatives.every(isId)
   && (entry.note === undefined || entry.note === null || (typeof entry.note === 'string' && entry.note.length <= SHORT_TEXT_MAX))
-  // #176: presentations are not persisted yet and the quote ignores them, so a synced reference is refused (task 2.2/2.3).
-  && (entry.presentationId === undefined || entry.presentationId === null);
+  && (entry.presentationId == null || isPresentationId(entry.presentationId));
 
 const isVariant = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
@@ -241,7 +251,8 @@ const isQuoteLine = (entry: unknown): boolean => {
     && typeof entry.measure === 'string' && (MEASURES as readonly string[]).includes(entry.measure)
     && typeof entry.qty === 'string' && decimalPattern(7).test(entry.qty) && isPositiveDecimal(entry.qty)
     && isSafeCents(entry.packagePriceCents)
-    && Number.isInteger(entry.unitsPerPackage) && (entry.unitsPerPackage as number) >= 1 && (entry.unitsPerPackage as number) <= 100_000
+    && Number.isInteger(entry.unitsPerPackage) && (entry.unitsPerPackage as number) >= 1 && (entry.unitsPerPackage as number) <= MAX_UNITS_PER_PACKAGE
+    && (entry.presentationId === undefined || isPresentationId(entry.presentationId))
     && typeof entry.seasonApplied === 'boolean'
     && (entry.otherPriceCents === undefined || entry.otherPriceCents === null
       || isSafeCents(entry.otherPriceCents))
@@ -299,8 +310,9 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     synonyms: opt(jsonList((entry) => isShortText(entry), 0, 20)),
     recipeUnit: req(oneOf(RECIPE_UNITS)),
     packagePriceCents: req(integer(0)),
-    unitsPerPackage: req(integer(1, 100_000)),
+    unitsPerPackage: req(integer(1, MAX_UNITS_PER_PACKAGE)),
     seasonPriceCents: opt(integer(0)),
+    presentations: opt(jsonList(isPresentation, 0, LIST_MAX_ITEMS, uniqueIds)),
     applyFactor: req(bool),
     active: req(bool),
     notes: opt(text(NOTE_MAX)),

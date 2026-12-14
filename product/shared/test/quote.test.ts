@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Material, Model } from '../src/domain/catalog';
+import { recipeLines, type Material, type Model } from '../src/domain/catalog';
 import { changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../src/domain/dictionary';
-import type { Factor } from '../src/domain/pricing';
+import { lineCost, type Factor } from '../src/domain/pricing';
 import {
   activeQuotePromo,
   addDays,
@@ -66,6 +66,12 @@ function quoteRecord(lines: QuoteSnapshotLine[], patch: Fields = {}, finalPriceC
 
 const hundredPesos: QuoteSnapshotLine[] = [lineFromMaterial({ ...papel, packagePriceCents: 10000 }, 'unidad', '1', false)];
 
+const paquete = { id: 'p-rosa-3', label: 'Paquete de 3', unitsPerPackage: 3, packagePriceCents: 1000, seasonPriceCents: 1201, active: true };
+const ramoConPresentacion: Model = {
+  ...ramo,
+  recipe: [{ materialId: rosa.id, measure: 'unidad', qty: '1', alternatives: [], presentationId: paquete.id }],
+};
+
 describe('cotización desde un ramo (build-quoter)', () => {
   it('copia nombre, tipo, unidad y nota de cada línea y nunca cambia el ramo', () => {
     const before = JSON.stringify(ramo);
@@ -76,6 +82,36 @@ describe('cotización desde un ramo (build-quoter)', () => {
 
   it('un tamaño multiplica las cantidades (×2)', () => {
     expect(linesFromModel(ramo, catalog, 'grande', false)[0]?.qty).toBe('8');
+  });
+
+  it.each([
+    { model: ramo, material: rosa, season: false, expected: 20000, presentationId: undefined },
+    { model: ramo, material: rosa, season: true, expected: 32000, presentationId: undefined },
+    { model: ramoConPresentacion, material: { ...rosa, presentations: [paquete] }, season: false, expected: 667, presentationId: paquete.id },
+    { model: ramoConPresentacion, material: { ...rosa, presentations: [paquete] }, season: true, expected: 801, presentationId: paquete.id },
+  ])('ficha y cotización calculan $expected centavos con temporada=$season', ({ model, material, season, expected, presentationId }) => {
+    const materials = new Map([[material.id, material]]);
+    const [sheetLine] = recipeLines(model, materials, 'grande', season);
+    const lines = linesFromModel(model, materials, 'grande', season);
+    expect(lines[0]).toMatchObject(sheetLine!);
+    expect(lines[0]?.presentationId).toBe(presentationId);
+    expect(lineCost(sheetLine!)).toEqual(lineCost(lines[0]!));
+    expect(storedNumbers(lines, factors, null).costCents).toBe(expected);
+    expect(validateRecord('quote', quoteRecord(lines))).toBeNull();
+  });
+
+  it('actualiza la compra elegida y conserva su instantánea si desaparece', () => {
+    const materials = new Map([[rosa.id, { ...rosa, presentations: [paquete] }]]);
+    const lines = linesFromModel(ramoConPresentacion, materials, 'grande', true);
+    expect(lines[0]).toMatchObject({ seasonApplied: true, otherPriceCents: 1000 });
+    expect(staleLines(lines, materials)).toEqual([]);
+    const changed = new Map([[rosa.id, { ...rosa, presentations: [{ ...paquete, seasonPriceCents: 1500, active: false }] }]]);
+    expect(staleLines(lines, changed)).toEqual([0]);
+    const refreshed = refreshLines(lines, changed, true);
+    expect(refreshed[0]).toMatchObject({ presentationId: paquete.id, packagePriceCents: 1500, unitsPerPackage: 3, qty: '2' });
+    expect(staleLines(refreshed, changed)).toEqual([]);
+    expect(staleLines(lines, catalog)).toEqual([0]);
+    expect(refreshLines(lines, catalog, true)).toEqual(lines);
   });
 
   it('CA-COT-01: referencias 260.00, 180.00 y 175.00, y ×2.1000 con 210.00', () => {

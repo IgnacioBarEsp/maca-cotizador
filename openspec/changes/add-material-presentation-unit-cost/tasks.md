@@ -6,12 +6,12 @@
 - [x] 1.2 `Material.presentations` y `RecipeLine.presentationId` opcionales; `recipeLines` usa `purchaseFor`.
 - [x] 1.3 Pruebas en `product/shared/test/material-presentations.test.ts`: 2 de 10 a $100 = $20, compatibilidad, redondeo, unidades inválidas, cero, referencia inexistente, desactivar y renombrar.
 
-## 2. Pantalla y persistencia (change posterior)
+## 2. Pantalla y persistencia
 
 - [ ] 2.1 Editor A de compras y elección B en la receta.
-- [x] 2.0 Mientras tanto, `isRecipeLine` rechaza `presentationId` no nulo (prueba en `dictionary.test.ts`).
-- [ ] 2.2 Presentaciones en el diccionario, la sincronización y el Worker; quitar el rechazo de 2.0.
-- [ ] 2.3 Presentación en la instantánea de la cotización (`linesFromModel`, `lineFromMaterial`).
+- [x] 2.0 El corte inicial rechazaba referencias sincronizadas; 2.2 sustituye ese rechazo.
+- [x] 2.2 Presentaciones en el diccionario compartido por la sincronización y el Worker; validación en `dictionary.test.ts`.
+- [x] 2.3 Presentación en la instantánea de la cotización (`linesFromModel`, `lineFromMaterial`); paridad con la ficha en `quote.test.ts`.
 
 ## 3. Evidencia
 

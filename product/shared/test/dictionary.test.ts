@@ -19,6 +19,7 @@ const material = (patch: Fields = {}): Fields => ({
 
 const line = { materialId: 'm-rosa', measure: 'unidad', qty: '3', alternatives: [] };
 const model = (patch: Fields = {}): Fields => ({ ...author, name: 'Ramo ficticio', recipe: JSON.stringify([line]), active: true, ...patch });
+const purchase = { id: 'p-10', label: 'Paquete de 10', unitsPerPackage: 10, packagePriceCents: 10000, active: true };
 
 describe('diccionario de datos (D-044)', () => {
   it('acepta registros válidos y los ajustes sembrados', () => {
@@ -55,10 +56,39 @@ describe('diccionario de datos (D-044)', () => {
     expect(validateRecord('model', model({ recipe: '[]' }))).toBe('bad_fields:recipe:lista');
     expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, qty: '0' }]) }))).toBe('bad_fields:recipe:elemento');
     expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, measure: 'caja' }]) }))).toBe('bad_fields:recipe:elemento');
-    expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, presentationId: 'p-10' }]) }))).toBe('bad_fields:recipe:elemento');
-    expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, presentationId: null }]) }))).toBeNull();
     expect(validateRecord('model', model({ recipe: JSON.stringify(Array.from({ length: LIST_MAX_ITEMS + 1 }, () => line)) }))).toBe('bad_fields:recipe:lista');
     expect(validateRecord('model', model({ recipe: 'no es json' }))).toBe('bad_fields:recipe:json');
+  });
+
+  it('acepta presentaciones opcionales con precio cero y unidades en ambos límites', () => {
+    const presentations = JSON.stringify([
+      { ...purchase, unitsPerPackage: 1, packagePriceCents: 0 },
+      { ...purchase, id: 'p-max', unitsPerPackage: 100_000, seasonPriceCents: 0, active: false },
+    ]);
+    expect(validateRecord('material', material({ presentations }))).toBeNull();
+    expect(validateRecord('material', material({ presentations: '[]' }))).toBeNull();
+  });
+
+  it('rechaza presentaciones mal formadas o con identificadores repetidos', () => {
+    for (const patch of [
+      { id: '' }, { label: ' ' }, { active: undefined }, { unitsPerPackage: 0 }, { unitsPerPackage: 1.5 },
+      { unitsPerPackage: 100_001 }, { packagePriceCents: -1 }, { packagePriceCents: 1.5 }, { seasonPriceCents: '100' },
+    ]) {
+      const presentations = JSON.stringify([{ ...purchase, ...patch }]);
+      expect(validateRecord('material', material({ presentations })), presentations).toBe('bad_fields:presentations:elemento');
+    }
+    const presentations = JSON.stringify([purchase, { ...purchase, label: 'Otra compra' }]);
+    expect(validateRecord('material', material({ presentations }))).toBe('bad_fields:presentations:lista');
+    expect(validateRecord('material', material({ presentations: '{}' }))).toBe('bad_fields:presentations:lista');
+  });
+
+  it('valida la forma de la referencia a una presentación sin consultar el catálogo', () => {
+    const withPresentation = (presentationId: unknown) => model({ recipe: JSON.stringify([{ ...line, presentationId }]) });
+    expect(validateRecord('model', withPresentation('p-10'))).toBeNull();
+    expect(validateRecord('model', withPresentation(null))).toBeNull();
+    for (const value of ['', ' ', 10, false, {}]) {
+      expect(validateRecord('model', withPresentation(value))).toBe('bad_fields:recipe:elemento');
+    }
   });
 
   it('exige exactamente un factor base con identificadores únicos', () => {

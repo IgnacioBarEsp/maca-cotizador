@@ -2,7 +2,7 @@
 
 ## Decisión
 
-Reglas puras en `shared`, sin almacenamiento ni pantalla.
+Reglas de dominio y validación de los campos sincronizados en `shared`.
 
 - La presentación es una compra: `unitsPerPackage` entero ≥ 1 y `packagePriceCents` entero ≥ 0 (cero es válido). `seasonPriceCents` opcional.
 - `purchaseFor(material, presentationId?, useSeason)` devuelve precio y unidades. Sin ID devuelve la compra base con la misma regla de temporada de siempre; así un insumo sin presentaciones no cambia.
@@ -10,20 +10,20 @@ Reglas puras en `shared`, sin almacenamiento ni pantalla.
 - Una presentación desactivada no se ofrece (`selectablePresentations`) pero sigue calculando las recetas que la usan. Renombrar no cambia el ID.
 - El costo sigue el motor actual: `lineCost` multiplica cantidad por precio y divide entre unidades con `Rational`; el redondeo a centavos ocurre una vez, mitad hacia arriba. `unitCostCents` es solo para mostrar.
 
-## Límite conocido
+## Persistencia y cotización
 
-`linesFromModel` (`quote.ts`) rehace cada línea con `lineFromMaterial`, que usa la compra base. Si una receta eligiera una presentación, la ficha del ramo y la cotización diferirían. Por eso el diccionario (`isRecipeLine`) rechaza un `presentationId` no nulo en la receta sincronizada hasta que las tareas 2.2 y 2.3 persistan las presentaciones y las lleven a la instantánea de la cotización (salida «b» de la revisión adversarial). Se eligió esta salida y no unificar ya la cotización porque las presentaciones aún no se guardan en el insumo: un ID sincronizado terminaría siempre en `MissingPresentationError`, y la cotización necesitaría además guardar la presentación en su instantánea, revisar `staleLines` y `refreshLines`, y validar esos campos en el diccionario, todo fuera de este corte.
-
-`unitsPerPackage` de una presentación usa el mismo tope que el insumo en el diccionario: de 1 a 100 000.
+- El diccionario admite `presentations` como una lista JSON opcional con identificadores únicos, etiqueta y estado activo. Comparte el tope de 100 000 unidades con la compra base. Una receta puede llevar un identificador no vacío. La ausencia y el valor nulo siguen indicando la compra base; `purchaseFor` comprueba que la referencia exista en el insumo.
+- La ficha y la cotización usan `purchaseFor`. La instantánea conserva el identificador elegido, el precio, las unidades y la información de temporada. Si desaparece la presentación, el borrador queda desactualizado y la actualización conserva la última compra registrada.
+- El Worker valida altas y ediciones con `validateRecord` de `shared` y almacena los campos como texto JSON en `records.fields`. Los campos opcionales son compatibles con las filas existentes de D1, por lo que no se requiere migración.
 
 ## Decisiones de deriva
 
-- El bloque readiness de #176 describe el issue completo (`material-presentations-in-recipes`, superficies ui, backend-api y data-migration-sync). Este corte usa otro nombre de change y solo `data-migration-sync` (sin persistencia) y `documentation`; queda anotado en el cuerpo del issue.
+- El bloque readiness de #176 describe el issue completo (`material-presentations-in-recipes`, superficies ui, backend-api y data-migration-sync). La propuesta, el TLDR y el expediente local de readiness describen el corte inicial de cálculo. CX-176P extiende el contrato de datos que consume el Worker; el expediente de cierre debe reflejar esta extensión antes del archivo.
 
 ## Pendiente
 
-- Editor A, receta B, persistencia en diccionario y sincronización, Worker e instantánea de la cotización.
+- Editor A, receta B e integración en la app, incluida la lectura de `presentations` desde los registros del catálogo y el uso de su precio al alternar temporada.
 
 ## Rollback
 
-Revertir el PR. No hay datos ni esquema.
+Revertir el PR antes de habilitar escrituras con los campos nuevos. Si ya hay registros que los usan, detener esas escrituras y respaldar los datos antes de volver a un diccionario que los rechaza.
