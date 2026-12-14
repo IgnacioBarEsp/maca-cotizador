@@ -224,14 +224,17 @@ jobs:
         # D-060: con el repositorio público, cualquiera con sesión en GitHub baja los artefactos de una corrida. El APK
         # sin firmar viaja cifrado (CMS, AES-256) para el certificado de firma: solo el job de firma, que tiene la llave
         # privada, lo abre. El APK sin cifrar no sale de este job.
+        # AES-256-GCM (AuthEnvelopedData) y RSA-OAEP: con AES-CBC, una llave equivocada no da error, porque OpenSSL
+        # sigue con una llave de contenido aleatoria (contramedida de Bleichenbacher) y el relleno sale válido 1 de
+        # cada ~256 veces; el descifrado terminaba en 0 con basura como APK. GCM verifica la etiqueta y falla siempre.
         env:
           APK_SIN_FIRMA: MACA-unsigned.apk
         shell: bash
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/maca-unsigned"
-          if ! openssl cms -encrypt -binary -aes256 -outform DER -in "$dir/$APK_SIN_FIRMA" -out "$dir/$APK_SIN_FIRMA.cms" \
-            "$RUNNER_TEMP/maca-certificado/certificado.pem"; then
+          if ! openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$dir/$APK_SIN_FIRMA" -out "$dir/$APK_SIN_FIRMA.cms" \
+            -recip "$RUNNER_TEMP/maca-certificado/certificado.pem" -keyopt rsa_padding_mode:oaep; then
             rm -f -- "$dir/$APK_SIN_FIRMA" "$dir/$APK_SIN_FIRMA.cms"
             echo "::error::No se pudo cifrar el APK sin firmar; no se sube nada."
             exit 1
@@ -317,7 +320,9 @@ jobs:
           # La llave privada pasa por una tubería: no se escribe en disco.
           if ! openssl cms -decrypt -binary -inform DER -in "$dir/$APK_SIN_FIRMA.cms" -out "$dir/$APK_SIN_FIRMA" \
             -inkey <(llave "${legacy[@]}"); then
-            echo "::error::No se pudo descifrar el APK con la llave de firma: el certificado de cifrado no corresponde a esta llave."
+            # GCM comprueba la etiqueta al final: lo que se haya escrito antes no es un APK.
+            rm -f -- "$dir/$APK_SIN_FIRMA"
+            echo "::error::No se pudo descifrar el APK con la llave de firma: el certificado de cifrado no corresponde a esta llave o el artefacto está alterado."
             exit 1
           fi
           rm -f -- "$dir/$APK_SIN_FIRMA.cms"
