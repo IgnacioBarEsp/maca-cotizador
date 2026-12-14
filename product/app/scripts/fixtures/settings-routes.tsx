@@ -445,7 +445,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     deliveryQuestions,
     account, people, accountNote, clearAccountNote: () => setAccountNote(''),
     refreshAccount: async () => undefined,
-    loadPeople: async () => setPeople(PEOPLE),
+    loadPeople: async () => setPeople((current) => current ?? PEOPLE),
     changePerson: async (uid: string, change: AccountAction) => {
       setPeople((current) => (current ?? PEOPLE).flatMap((entry) => entry.uid !== uid ? [entry]
         : change.action === 'rechazar' || change.action === 'quitar' ? []
