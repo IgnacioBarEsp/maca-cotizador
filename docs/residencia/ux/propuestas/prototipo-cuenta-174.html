@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuenta y Guardado y avisos (#174), ronda 1</title>
+<style>
+:root{--cream:#F5F1EA;--ink:#2E4A63;--blue:#4A6D8C;--text:#4A4A4A;--muted:#5E6873;--line:#D9DAD7;--edit:#7D8A96;--gold:#C9A227;--goldText:#755B00;--paper:#FFFDF9;--danger:#9B2C2C}
+*{box-sizing:border-box}body{margin:0;background:#e4e0d8;font:15px/22px system-ui,"Segoe UI",sans-serif;color:var(--text)}
+.wall{display:flex;flex-wrap:wrap;gap:28px;padding:24px;align-items:flex-start}
+.cap{font:600 13px/19px system-ui;color:var(--muted);margin:0 0 6px}
+.f{width:360px;height:800px;background:var(--cream);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:hidden;padding:0 20px}
+.back{height:48px;display:flex;align-items:center;font:600 15px system-ui;color:var(--blue);padding:0 20px}
+h1{font:400 28px/33px Georgia,serif;color:var(--ink);margin:8px 0 6px}
+h2{font:400 18px/24px Georgia,serif;color:var(--ink);margin:0}
+.bow{width:26px;height:12px;margin:0 0 14px;color:var(--gold)}
+.sec{margin-top:28px}.sec h2{margin-bottom:6px}
+p{margin:0}.m{color:var(--muted)}.s{font-size:13px;line-height:19px}
+.rows{margin-top:6px}
+.row{min-height:48px;display:flex;align-items:center;justify-content:space-between;font:600 15px system-ui;color:var(--ink)}
+.row.blue{color:var(--blue)}.row.danger{color:var(--danger)}
+.row .t{font:400 13px/19px system-ui;color:var(--muted);font-weight:400}
+.row.go{font:400 18px/24px Georgia,serif}
+.chev{color:var(--edit);font:400 18px system-ui}
+.ext{color:var(--blue);font:600 15px system-ui}
+.sep{border-top:1px solid var(--line)}
+.tabs{height:56px;background:var(--paper);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font:600 13px system-ui;color:var(--muted)}
+.tabs b{color:var(--ink)}
+label{display:block;font:13px/19px system-ui;color:var(--muted);margin-top:12px}
+.in{height:48px;border-bottom:1px solid var(--edit);display:flex;align-items:center;color:var(--ink)}
+.btn{margin-top:18px;height:48px;border:1px solid var(--ink);border-radius:24px;display:flex;align-items:center;justify-content:center;font:700 15.5px system-ui;color:var(--ink)}
+.seg{display:flex;gap:20px;margin:6px 0 4px;font:600 15px system-ui}.seg span{min-height:48px;display:flex;align-items:center;color:var(--muted)}.seg .on{color:var(--ink);border-bottom:2px solid var(--ink)}
+.scrim{position:absolute;inset:0 0 56px 0;background:rgba(46,74,99,.18)}
+.sheet{position:absolute;left:0;right:0;bottom:56px;background:var(--cream);border-top:1px solid var(--line);padding:16px 20px 20px}
+.gold{color:var(--goldText)}
+.note{margin-top:10px;font:13px/19px system-ui;color:var(--muted)}
+</style>
+<style>
+.r2-prototype { width: min(360px, 100%); min-width: 0; }
+.r2 {
+  container-type: inline-size;
+  min-height: 800px;
+  background: var(--cream);
+  font-size: .9375rem;
+  line-height: 1.47;
+  overflow-wrap: anywhere;
+}
+.r2-prototype:has([name="r2-large"]:checked) .r2 { font-size: 1.875rem; }
+.r2 [hidden] { display: none; }
+.r2 section { padding: 0 20px 24px; }
+.r2 h1 { font-size: 1.867em; line-height: 1.18; }
+.r2 h2 { font-size: 1.2em; line-height: 1.33; }
+.r2 button, .r2 a {
+  display: flex;
+  align-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.r2 button:focus-visible, .r2 a:focus-visible, .r2 input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.r2 .r2-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  color: var(--ink);
+}
+.r2-row-text { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
+.r2-row-title { font: 1.2em/1.33 Georgia, serif; }
+.r2-small { color: var(--muted); font-size: .867em; }
+.r2 .r2-warning, .r2 .r2-error, .r2 .r2-danger { color: var(--danger); }
+@container (max-width: 20em) {
+  .r2-row-text { flex-direction: column; align-items: start; }
+}
+.r2-session { display: grid; gap: 12px; margin-top: 20px; }
+.r2-delete { margin-top: 28px; }
+.r2-privacy { margin-top: 28px; }
+.r2-privacy a { display: inline-flex; gap: 8px; }
+.r2 form, .r2-field, .r2-confirmation { margin-top: 16px; }
+.r2-field label { margin: 0; font: inherit; }
+.r2-input { display: flex; align-items: stretch; flex-wrap: wrap; gap: 4px 8px; }
+.r2 input {
+  flex: 1 1 6em;
+  min-width: 48px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--edit);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.r2 input[aria-invalid="true"] { border-color: var(--danger); }
+.r2 .r2-submit {
+  margin-top: 18px;
+  padding: 8px 20px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.r2 button:disabled { opacity: .7; cursor: default; }
+.r2-form-message:not(:empty) { margin: 8px 0; }
+.r2-sr-only { position: absolute; clip-path: inset(50%); }
+.r2-controls { padding: 12px 20px; background: var(--paper); }
+.r2-controls label { margin: 0; font: inherit; }
+.r2-controls select { max-width: 100%; font: inherit; }
+</style></head><body><div class="wall" id="wall"></div>
+<script>
+const bow='<svg class="bow" viewBox="0 0 26 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 6C9 0 2 1 2 6s7 6 11 0c4 6 11 5 11 0s-7-6-11 0z"/></svg>';
+const tabs='<div class="tabs"><span>Clientes</span><span>Pedidos</span><span>Cotizar</span><b>Ajustes</b></div>';
+const row=(l,o={})=>`<div class="row ${o.c||''}"><span>${l}</span>${o.r||''}</div>`;
+const priv=row('Aviso de privacidad',{r:'<span class="ext" aria-label="se abre en el navegador">↗</span>',c:'blue'});
+const person=`<h2>Marisol Rivas</h2><p>Administradora</p><p class="m">Lo que guardes aquí también lo ve el equipo.</p>`;
+const phone=(pend)=>`<div class="sec"><h2>Este teléfono</h2><div class="rows">${row('Guardar todo ahora')}</div><p class="m">${pend}</p></div>`;
+const notices=`<div class="sec"><h2>Cambios que no se pudieron guardar</h2><p class="m">Un precio de «Ramo Aurora» cambió en otro teléfono.</p>${row('Revisar en Precios y descuentos')}${row('Entendido',{c:'blue'})}</div>`;
+const fr=(id,cap,back,title,body,extra='',bowOn=false)=>`<div><p class="cap">${cap}</p><div class="f" id="${id}"><div class="back">‹ ${back}</div><div class="scroll"><h1>${title}</h1>${bowOn?bow:''}${body}</div>${extra}${tabs}</div></div>`;
+const pwSheet=`<div class="scrim"></div><div class="sheet"><h2>Cambiar contraseña</h2><label>Contraseña actual</label><div class="in">••••••••</div><label>Contraseña nueva · al menos 6 letras o números</label><div class="in">Ramos2027</div><label>Repite la contraseña nueva</label><div class="in">Ramos2027</div><div class="btn">Cambiar contraseña</div><div class="row blue" style="justify-content:center">Cancelar</div></div>`;
+const A1=fr('a1','A1 · Cuenta con «Este teléfono» debajo (conserva P-21 B)','Ajustes','Cuenta',
+ `${person}<div class="rows sep" style="margin-top:12px">${row('Cambiar contraseña')}${row('Cambiar de cuenta',{c:'blue'})}${row('Cerrar sesión')}${priv}</div>${phone('2 cambios por enviar. Estado: sin conexión.')}${notices}<div class="rows sec">${row('Borrar mi cuenta…',{c:'danger'})}</div>`);
+const A2=fr('a2','A2 · Hoja corta «Cambiar contraseña»','Ajustes','Cuenta',`${person}<div class="rows">${row('Cambiar contraseña')}${row('Cambiar de cuenta',{c:'blue'})}${row('Cerrar sesión')}</div>`,pwSheet);
+const A3=fr('a3','A3 · Sin sesión','Ajustes','Cuenta',`<div class="seg"><span class="on">Iniciar sesión</span><span>Crear cuenta</span></div><label>Correo de tu cuenta</label><div class="in"></div><label>Contraseña</label><div class="in"></div><div class="btn">Entrar con mi cuenta</div><div class="rows" style="margin-top:12px">${priv}</div>${phone('No hay nada pendiente.')}`);
+const B1=fr('b1','B1 · Ajustes: dos filas propias (lo que pide la issue)','Cotizar','Ajustes',
+ `<div class="rows"><div class="row go"><span>Cuenta</span><span class="t">Marisol Rivas <span class="chev">›</span></span></div><div class="row go"><span>Guardado y avisos</span><span class="t">2 por enviar <span class="chev">›</span></span></div><div class="row go"><span>Preferencias</span><span class="chev">›</span></div><div class="row go"><span>Ayuda</span><span class="chev">›</span></div></div>`,'',true);
+const B2=fr('b2','B2 · Cuenta, sin lista de guardado','Ajustes','Cuenta',`${person}<div class="rows sep" style="margin-top:12px">${row('Cambiar contraseña')}${row('Cambiar de cuenta',{c:'blue'})}${row('Cerrar sesión')}${priv}</div><div class="rows sec">${row('Borrar mi cuenta…',{c:'danger'})}</div>`);
+const B3=fr('b3','B3 · Guardado y avisos','Ajustes','Guardado y avisos',`<p class="m">2 cambios por enviar. Estado: sin conexión.</p><div class="rows">${row('Guardar todo ahora')}</div>${notices}`);
+const C1=fr('c1','C1 · Cuenta con una fila resumen que lleva a Guardado y avisos','Ajustes','Cuenta',`${person}<div class="rows sep" style="margin-top:12px">${row('Cambiar contraseña',{r:'<span class="chev">›</span>'})}${row('Cambiar de cuenta',{c:'blue'})}${row('Cerrar sesión')}${priv}</div><div class="rows sec sep"><div class="row go"><span>Guardado y avisos</span><span class="t">2 por enviar <span class="chev">›</span></span></div></div><div class="rows sec">${row('Borrar mi cuenta…',{c:'danger'})}</div>`);
+const C2=fr('c2','C2 · Cambiar contraseña en su propia pantalla','Cuenta','Cambiar contraseña',`<label>Contraseña actual</label><div class="in">••••••••</div><label>Contraseña nueva · al menos 6 letras o números</label><div class="in">Ramos2027</div><label>Repite la contraseña nueva</label><div class="in">Ramos2027</div><div class="btn">Cambiar contraseña</div>`);
+const C3=fr('c3','C3 · Guardado y avisos (desde Cuenta)','Cuenta','Guardado y avisos',`<p class="m">2 cambios por enviar. Estado: sin conexión.</p><div class="rows">${row('Guardar todo ahora')}</div>${notices}`);
+const r2Statuses = {
+  saved: 'Todo guardado · 10:42',
+  offline: 'Sin conexión · 2 en espera',
+  conflict: '1 cambio con conflicto',
+};
+const r2Row = (screen, title, value = '') => `
+  <button type="button" class="r2-row" data-screen="${screen}">
+    <span class="r2-row-text"><span class="r2-row-title">${title}</span>${value}</span>
+    <span aria-hidden="true">›</span>
+  </button>`;
+const r2Field = (id, label, autocomplete) => `
+  <div class="r2-field">
+    <label for="r2-${id}">${label}</label>
+    <div class="r2-input">
+      <input id="r2-${id}" type="password" required autocomplete="${autocomplete}" aria-describedby="r2-${id}-error">
+      <button type="button" data-toggle="r2-${id}" aria-controls="r2-${id}" aria-label="Mostrar (${label})">Mostrar</button>
+    </div>
+    <p id="r2-${id}-error" class="r2-error" aria-live="polite"></p>
+  </div>`;
+const r2Back = (screen, title) => `<button type="button" data-screen="${screen}"><span aria-hidden="true">‹&nbsp;</span>${title}</button>`;
+const r2Status = '<span class="r2-small" data-r2-status></span>';
+const BR2 = `
+  <div class="r2-prototype">
+    <p class="cap">B-R2 · Cuenta y Guardado y avisos</p>
+    <div class="r2" aria-label="Prototipo B-R2">
+      <section id="r2-settings">
+        <h1 tabindex="-1">Ajustes</h1>
+        ${bow}
+        ${r2Row('account', 'Cuenta', '<span class="r2-small">Marisol Rivas</span>')}
+        ${r2Row('sync', 'Guardado y avisos', r2Status)}
+      </section>
+      <section id="r2-account" hidden>
+        ${r2Back('settings', 'Ajustes')}
+        <h1 tabindex="-1">Cuenta</h1>
+        ${person}
+        <div class="r2-session">
+          ${r2Row('password', 'Cambiar contraseña')}
+          <button type="button" data-account-action>Cambiar de cuenta</button>
+          <button type="button" data-account-action>Cerrar sesión</button>
+        </div>
+        <div class="r2-delete"><button type="button" class="r2-danger" data-account-action>Borrar mi cuenta…</button></div>
+        <p role="status" data-account-notice></p>
+        <footer class="r2-privacy">
+          <a href="https://example.com/" target="_blank" rel="noopener" aria-label="Aviso de privacidad (se abre en el navegador)">Aviso de privacidad <span aria-hidden="true">↗</span></a>
+        </footer>
+      </section>
+      <section id="r2-sync" hidden>
+        ${r2Back('settings', 'Ajustes')}
+        <h1 tabindex="-1">Guardado y avisos</h1>
+        <p>${r2Status}</p>
+        <p data-r2-offline hidden>Los cambios se enviarán cuando vuelva la conexión.</p>
+        <div class="r2-confirmation" data-r2-conflict hidden>
+          <h2>Cambios que no se pudieron guardar</h2>
+          <p>Un precio de «Ramo Aurora» cambió en otro teléfono.</p>
+        </div>
+      </section>
+      <section id="r2-password" hidden>
+        <h1 tabindex="-1">Cambiar contraseña</h1>
+        <form novalidate>
+          ${r2Field('current', 'Contraseña actual', 'current-password')}
+          ${r2Field('next', 'Contraseña nueva', 'new-password')}
+          ${r2Field('repeat', 'Repite la contraseña nueva', 'new-password')}
+          <p class="r2-error r2-form-message" role="alert"></p>
+          <button class="r2-submit" type="submit">Cambiar contraseña</button>
+          <button type="button" data-screen="account">Cancelar</button>
+        </form>
+        <p class="r2-sr-only" role="status" data-r2-progress></p>
+        <div class="r2-confirmation" data-r2-done hidden>
+          <p tabindex="-1">Contraseña cambiada.</p>
+          <button type="button" data-screen="account">Volver a Cuenta</button>
+        </div>
+      </section>
+    </div>
+    <aside class="r2-controls" aria-label="Controles del prototipo">
+      <label>Estado de ejemplo
+        <select name="r2-status">${Object.entries(r2Statuses).map(([key, value]) => `<option value="${key}">${value}</option>`).join('')}</select>
+      </label>
+      <label><input type="checkbox" name="r2-large"> Texto al 200 %</label>
+      <p class="s">Usa «Ramos2026» como contraseña actual de prueba. El enlace de privacidad también es de ejemplo.</p>
+    </aside>
+  </div>`;
+const all={a1:A1,a2:A2,a3:A3,b1:B1,b2:B2,b3:B3,c1:C1,c2:C2,c3:C3,'b-r2':BR2};
+const params = new URLSearchParams(location.search);
+const solo=params.get('solo');
+document.getElementById('wall').innerHTML=Object.hasOwn(all, solo)?all[solo]:Object.values(all).join('');
+if(Object.hasOwn(all, solo)){document.body.style.background='#F5F1EA';document.getElementById('wall').style.padding=0;document.querySelector('.cap').remove()}
+
+const r2 = document.querySelector('.r2-prototype');
+if (r2) {
+  const select = r2.querySelector('[name="r2-status"]');
+  const form = r2.querySelector('form');
+  const fields = [...form.querySelectorAll('input')];
+  const [current, next, repeat] = fields;
+  const formMessage = form.querySelector('[role="alert"]');
+  const progress = r2.querySelector('[data-r2-progress]');
+  const done = r2.querySelector('[data-r2-done]');
+  const submit = form.querySelector('[type="submit"]');
+  const controls = [...form.elements];
+
+  function updateStatus() {
+    for (const status of r2.querySelectorAll('[data-r2-status]')) {
+      status.textContent = r2Statuses[select.value];
+      status.classList.toggle('r2-warning', select.value === 'conflict');
+    }
+    r2.querySelector('[data-r2-offline]').hidden = select.value !== 'offline';
+    r2.querySelector('[data-r2-conflict]').hidden = select.value !== 'conflict';
+    if (select.value !== 'offline') formMessage.textContent = '';
+  }
+
+  function showScreen(screen, focus = true) {
+    for (const section of r2.querySelectorAll('.r2 section')) section.hidden = section.id !== 'r2-' + screen;
+    if (focus) r2.querySelector('.r2 section:not([hidden]) h1').focus();
+  }
+
+  function fieldError(field, message) {
+    if (message) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+    document.getElementById(field.id + '-error').textContent = message;
+  }
+
+  function setVisibility(input, toggle, visible) {
+    input.type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? 'Ocultar' : 'Mostrar';
+    toggle.setAttribute('aria-label', `${toggle.textContent} (${input.labels[0].textContent})`);
+  }
+
+  function resetPassword() {
+    form.reset();
+    for (const field of fields) {
+      fieldError(field, '');
+      setVisibility(field, form.querySelector(`[data-toggle="${field.id}"]`), false);
+    }
+    formMessage.textContent = '';
+    form.hidden = false;
+    done.hidden = true;
+  }
+
+  r2.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.screen) {
+      if (button.dataset.screen === 'password') resetPassword();
+      showScreen(button.dataset.screen);
+      return;
+    }
+    if (button.dataset.toggle) {
+      const field = document.getElementById(button.dataset.toggle);
+      setVisibility(field, button, field.type === 'password');
+    }
+    if (button.hasAttribute('data-account-action')) {
+      r2.querySelector('[data-account-notice]').textContent = 'Acción de ejemplo.';
+    }
+  });
+
+  select.addEventListener('change', updateStatus);
+  form.addEventListener('input', (event) => {
+    fieldError(event.target, '');
+    if (event.target === next) fieldError(repeat, '');
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    if (select.value === 'offline' || !navigator.onLine) {
+      formMessage.textContent = 'Sin conexión. Vuelve a intentarlo cuando tengas internet.';
+      return;
+    }
+    formMessage.textContent = '';
+    fieldError(current, current.value === 'Ramos2026' ? '' : 'Contraseña actual incorrecta');
+    fieldError(next, next.value.length >= 6 ? '' : 'Escribe al menos 6 letras o números.');
+    fieldError(repeat, repeat.value === next.value ? '' : 'No coinciden');
+    const invalid = form.querySelector('[aria-invalid="true"]');
+    if (invalid) {
+      invalid.focus();
+      return;
+    }
+    for (const control of controls) control.disabled = true;
+    submit.textContent = 'Guardando…';
+    progress.textContent = 'Guardando…';
+    await new Promise(resolve => setTimeout(resolve, 900));
+    for (const control of controls) control.disabled = false;
+    submit.textContent = 'Cambiar contraseña';
+    progress.textContent = '';
+    if (select.value === 'offline' || !navigator.onLine) {
+      formMessage.textContent = 'Sin conexión. Vuelve a intentarlo cuando tengas internet.';
+      submit.focus();
+      return;
+    }
+    resetPassword();
+    form.hidden = true;
+    done.hidden = false;
+    done.querySelector('p').focus();
+  });
+
+  const initialScreen = params.get('vista');
+  const initialStatus = params.get('estado');
+  if (Object.hasOwn(r2Statuses, initialStatus)) select.value = initialStatus;
+  r2.querySelector('[name="r2-large"]').checked = params.get('texto') === '200';
+  updateStatus();
+  if (['account', 'sync', 'password'].includes(initialScreen)) showScreen(initialScreen, false);
+}
+</script></body></html>

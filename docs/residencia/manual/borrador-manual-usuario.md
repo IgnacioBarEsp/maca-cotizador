@@ -91,14 +91,16 @@ Cada persona del taller entra con su propia cuenta.
 
 **La primera vez (pedir acceso):**
 1. Abre la pestaña **Ajustes** y toca **«Cuenta»**.
-2. Escribe tu nombre (por ejemplo, Dora Ficticia), tu correo y una contraseña.
-3. Toca **«Crear cuenta y pedir acceso»**.
-4. Tu solicitud queda pendiente hasta que una administradora la aprueba en su teléfono (ver 5.5).
+2. Toca **«Crear cuenta»**.
+3. Escribe **«Tu nombre»** (por ejemplo, Dora Ficticia), **«Correo»**, **«Contraseña»** (al menos 6 letras o números) y **«Repite la contraseña»**.
+4. Toca **«Crear cuenta y pedir acceso»**.
+5. Tu solicitud queda pendiente hasta que una administradora la aprueba y elige qué puedes cambiar (ver 5.5).
 
 **Entrar después:**
-1. En **Ajustes** › **«Cuenta»**, escribe tu correo y tu contraseña.
-2. Toca **«Iniciar sesión»**.
-3. Al entrar ves lo que el taller tiene guardado.
+1. En **Ajustes** › **«Cuenta»**, toca **«Iniciar sesión»**.
+2. Escribe **«Correo de tu cuenta»** y **«Contraseña»**.
+3. Toca **«Entrar con mi cuenta»**.
+4. Al entrar ves lo que el taller tiene guardado.
 
 **Bloqueo del dispositivo:**
 - **En el teléfono:** MACA usa el bloqueo de tu teléfono. Si ves **«MACA se bloqueó»**, toca **«Desbloquear»** y pon tu huella o tu PIN.
@@ -419,7 +421,7 @@ Toca una fila para ver su detalle.
 - Si dice **«Pedidos está en pausa un momento; tus cotizaciones siguen funcionando»**, tu teléfono todavía no termina de recibir lo de tu cuenta. Mientras tanto no puedes apartar pedidos, anotar pagos ni registrar ventas, pero sí cotizar. Pasa sobre todo justo después de entrar con tu cuenta. Para que se quite:
   1. Revisa que tengas internet.
   2. Deja MACA abierta un momento. Se pone al día sola cada pocos segundos, al abrirla y cuando regresa el internet.
-  3. Si no se quita, ve a Ajustes › **«Tu cuenta y este teléfono»** y toca **«Guardar todo ahora»** (5.5).
+  3. Si no se quita, ve a Ajustes › **«Cuenta»** y, abajo, en **«Este teléfono»**, toca **«Guardar todo ahora»** (5.5).
   4. Si sigue igual, avisa a Ignacio: puede ser un problema del servidor de la cuenta.
 
 ### 2.2 Apartar un pedido desde una cotización aceptada
@@ -770,22 +772,25 @@ Si algún ramo lo lleva, la app no deja borrarlo: «No se puede borrar porque lo
 
 ### 4.4 Cargar tu lista desde Excel
 
-Sirve para meter muchos insumos de una vez.
+Sirve para meter muchos insumos de una vez. Puedes elegir un archivo de Excel (**.xlsx**), un CSV o pegar las celdas.
 
 **Prepara tu hoja:**
-1. La primera fila lleva estos títulos, escritos así: `nombre`, `tipo`, `unidad`, `precio_paquete`, `unidades_por_paquete`, `aplica_factor`, `sinonimos`, `precio_temporada`, `nota`.
-2. Los cuatro primeros son obligatorios.
+1. Pon la lista de insumos en la **primera hoja** del libro. MACA solo lee esa.
+2. Arriba de cada columna escribe qué dato es. No tienen que llamarse igual que en MACA: la app entiende nombres comunes («producto», «categoría», «costo», «piezas por paquete», «notas»…). Si hay títulos o fechas arriba, no pasa nada: busca los encabezados en las primeras 10 filas.
+3. Hacen falta cuatro datos: nombre, tipo, unidad y precio del paquete.
    - `tipo`: flor, surtido, follaje, insumo o adicional.
    - `unidad`: tallo, pieza, varita, manojo, pliego, cuadro, metro o paquete.
-   - `aplica_factor`: sí o no.
-3. **Guárdala como CSV.** En Excel: Archivo › Guardar como › «CSV». La app **no lee archivos .xlsx**, aunque el botón diga «Excel».
-4. Máximo 1000 filas y 2 MB por carga.
+4. Pueden venir además: unidades por paquete, si aplica el factor (sí o no), sinónimos, precio de temporada y nota.
+5. Máximo 1000 filas por importación y 2 MB por carga (un Excel .xlsx puede tener hasta 5000 filas, pero solo entran 1000 por vez; las demás salen con «pasa del máximo de 1000 filas por importación»: divídelo en tandas).
+6. Si tu Excel tiene contraseña o es antiguo (.xls), o está guardado como «Libro binario» (.xlsb), guárdalo de nuevo como **«Libro de Excel»** (.xlsx) sin contraseña.
 
 **Carga:**
 1. En Catálogo, toca **«Cargar desde Excel»**.
-2. Elige tu archivo.
+2. Toca **«Elegir archivo CSV»** y elige tu archivo (el botón dice «CSV», pero también abre .xlsx).
 3. Revisa la pantalla:
    - cuántas cosas entran («11 flores e insumos»);
+   - **«Usé:»**: cada columna de tu hoja y el dato que llenó, por ejemplo «Producto → nombre»;
+   - **«Dejé fuera:»**: las columnas que no usó y por qué («no sé qué dato es», «no tiene encabezado», «ya usé …»);
    - **«Por corregir»**: las filas con problema y por qué;
    - **«Así se van a cargar»**: cada fila con su precio.
 4. Toca el botón de abajo, por ejemplo **«Cargar 11 flores e insumos»**.
@@ -802,17 +807,24 @@ Si la carga falló o no hay nada que cargar, sale sin preguntar.
 - Cada fila que quedó fuera trae **«Agregar»**. Ábrela, completa lo que falta y guarda.
 - «Nuevo» y «Deshacer» duran hasta que sales de Catálogo o cargas otra vez.
 
-**Sin archivo:** si cancelas el selector, puedes tocar **«Pegar celdas»**:
+**Sin archivo:** puedes tocar **«Pegar celdas»**:
 1. Copia las celdas de tu hoja con sus títulos.
 2. Pégalas en **«Tu lista»**.
 3. Toca **«Revisar la lista»**.
 
 **Si algo falla:**
 - «Corrige el archivo en Excel» → ninguna fila sirve. Lee el motivo de cada fila, corrige y vuelve a cargar.
-- «Faltan columnas: …» → revisa los títulos de la primera fila.
+- «No encontré una fila de encabezados en las primeras 10 filas…» → pon arriba de cada columna qué dato es, por ejemplo nombre, tipo, unidad y precio.
+- «No encontré la columna de …» → falta uno de los cuatro datos obligatorios, o su título no se reconoce. La app te deja decirle cuál columna es o elegir un valor para toda la lista; si prefieres, cámbiale el título en tu hoja y vuelve a cargar.
 - «Fila 7: falta el precio.» → esa fila no entra. Corrígela en tu hoja, o usa «Agregar» después de cargar.
+- «Ese Excel tiene contraseña o es antiguo. Guárdalo de nuevo sin contraseña.» → quítale la contraseña y guárdalo como «Libro de Excel».
+- «Ese Excel está guardado en otro formato. Guárdalo como «Libro de Excel» y elígelo otra vez.» → guárdalo como .xlsx.
+- «Ese archivo no se puede abrir como Excel. Elige un libro de Excel o un CSV.» → elige otro archivo.
+- «No pude abrir el archivo. Guárdalo de nuevo en Excel o pega tus celdas.» → el archivo está dañado; guárdalo de nuevo o pega las celdas.
+- «Pon la lista de insumos en la primera hoja del archivo.» → la primera hoja está vacía; mueve ahí tu lista.
+- «El archivo tiene más de 5000 filas. Divídelo en tandas.» o «El archivo es demasiado grande. Divídelo en tandas.» → parte la hoja en dos.
 - «El archivo pasa de 2 MB. Divídelo en tandas.» → parte la hoja en dos.
-- «No pude leer el archivo. Elígelo otra vez o pega tus celdas.» → revisa que esté guardado como CSV.
+- «No pude leer el archivo. Elígelo otra vez o pega tus celdas.» → vuelve a elegir el archivo o pega las celdas.
 
 ![pantalla «Cargar desde Excel» con una fila por corregir](img/12-excel.png)
 
@@ -878,7 +890,7 @@ Toca la pestaña **Ajustes**. Arriba dice **«Ajustes»** y, al lado, **«Taller
 
 Hasta abajo está **«Fechas especiales»** (5.2).
 
-Si hay algo que revisar, arriba sale «Hay 2 avisos por revisar en «Tu cuenta y este teléfono».» con **«Abrir Tu cuenta y este teléfono»**.
+Si hay algo que revisar, arriba sale «Hay 2 avisos por revisar en «Cuenta».» con **«Abrir Cuenta»**.
 
 ![Ajustes con las cinco filas y Fechas especiales](img/13-ajustes.png)
 
@@ -897,7 +909,7 @@ Si hay algo que revisar, arriba sale «Hay 2 avisos por revisar en «Tu cuenta y
 3. Arriba sale un ramo de ejemplo y cuánto te cuesta.
 4. Cada precio dice **«Vendes en $X · ganas $Y»** y su **«costo ×»**. Si sale **«pierdes»** en rojo, ese precio queda abajo de tu costo.
 
-> Antes de cambiar precios tienes que haber entrado con tu cuenta. Si no, sale «Para cambiar precios, entra con tu cuenta en «Tu cuenta y este teléfono».».
+> Antes de cambiar precios tienes que haber entrado con tu cuenta. Si no, sale «Para cambiar precios, entra con tu cuenta en «Cuenta».».
 
 **Cambiar un precio:**
 1. Toca el precio.
@@ -981,7 +993,7 @@ Las fechas de México **no se quitan**: solo se apagan con su interruptor.
 - «Febrero no tiene día 30.» → ese día no existe.
 - «No pude guardar el cambio. Vuelve a intentarlo.» → vuelve a intentarlo.
 - «No pude leer todas tus fechas guardadas. Revísalas: lo que cambies se guarda de nuevo.» → revisa tu lista; lo que cambies se guarda bien.
-- Si el aviso abre Precios y dice «Entra con tu cuenta en «Tu cuenta y este teléfono» para preparar Promoción de San Valentín.», entra con tu cuenta (5.5).
+- Si el aviso abre Precios y dice «Entra con tu cuenta en «Cuenta» para preparar Promoción de San Valentín.», entra con tu cuenta (5.5).
 - «Ya tienes 10 precios. Quita o ajusta uno para preparar Promoción de San Valentín.» → quita un precio que ya no uses (5.1).
 
 ![Fechas especiales encendidas con tres fechas](img/15-fechas.png)
@@ -1002,7 +1014,7 @@ Sale «Guardé la vigencia y el anticipo de tus cotizaciones.».
 - Las que ya mandaste conservan lo que dice su tarjeta.
 - El atajo **«Usar anticipo de $…»** al apartar un pedido (2.2) usa este porcentaje.
 
-**Sin cuenta:** si no has entrado con tu cuenta, solo ves tus reglas y el aviso «Entra con tu cuenta en «Tu cuenta y este teléfono» para cambiar estas reglas.».
+**Sin cuenta:** si no has entrado con tu cuenta, solo ves tus reglas y el aviso «Entra con tu cuenta en «Cuenta» para cambiar estas reglas.».
 
 **Si algo falla:**
 - «Escribe de 1 a 60 días.» o «Escribe de 0 a 100.» → el número está fuera de rango.
@@ -1025,43 +1037,46 @@ Son cuatro interruptores. Cada cambio se guarda solo, en este teléfono.
 
 ### 5.5 Cuenta
 
-Aquí inicias sesión, ves si todo está guardado, manejas tu sesión y, si eres administradora, apruebas quién entra al taller.
+Aquí entras o creas tu cuenta, ves si todo está guardado, cierras sesión, cambias de cuenta, borras tu cuenta y, si eres administradora, apruebas quién entra al taller.
 
-**Qué dice la fila en Ajustes:**
+**Qué dice la fila en Ajustes** (junto al nombre y tu rol, por ejemplo «Ana Ficticia · Administradora · Todo guardado»):
 - «Todo guardado» → todo está en la cuenta.
 - «Guardando 2 cambios…» o «3 por enviar al tener internet» → falta que terminen de subir.
 - «Guardado solo aquí» → no has entrado con tu cuenta.
 - «1 por aprobar» → hay solicitudes esperando en **«Personas»** (solo llega este aviso dentro de la app; no llega correo).
 - «1 aviso por revisar» → hay un cambio pendiente de revisar abajo.
 
-**Iniciar sesión o pedir acceso:**
-- Si ya tienes acceso, escribe tu correo y contraseña y toca **«Iniciar sesión»**.
-- Si eres nueva, toca **«Crear cuenta y pedir acceso»** (ver 0.2) y espera a que una administradora te apruebe.
+**Entrar o crear cuenta:** arriba hay dos opciones, **«Iniciar sesión»** y **«Crear cuenta»**.
+- Si ya tienes acceso, escribe tu correo y contraseña y toca **«Entrar con mi cuenta»**.
+- Si eres nueva, elige **«Crear cuenta»**, llena los cuatro campos y toca **«Crear cuenta y pedir acceso»** (ver 0.2). Espera a que una administradora te apruebe.
 
-> **Cuidado antes de entrar.** Si trabajaste sin cuenta, lo guardado solo en este teléfono se reemplaza con lo del taller cuando inicias sesión.
+> **Cuidado antes de entrar.** Si trabajaste sin cuenta, lo guardado solo en este teléfono se reemplaza con lo del taller cuando entras. La pantalla lo avisa debajo de los campos.
+
+**Ya con la sesión abierta,** arriba ves tu nombre, qué puedes hacer («Administradora: cambia todo y aprueba personas.» o «Colaboradora: cotiza y registra clientas.») y qué no, y «Lo que guardes aquí también lo ve el resto del equipo.»
 
 **Qué puede hacer cada rol:**
-- **Colaboradora** (por ejemplo, Dora Ficticia): cotiza, registra clientas y cambia pedidos y pagos. No puede cambiar el catálogo, los precios ni las reglas: eso lo cambia una administradora (a menos que le den permiso; ver abajo).
-- **Administradora** (por ejemplo, Ana Ficticia): puede hacer todo lo anterior, cambiar catálogo, precios y reglas, y administrar **«Personas»**.
+- **Colaboradora** (por ejemplo, Dora Ficticia): cotiza y registra clientas. Puede además cambiar **«Catálogo, precios y reglas»** y **«Pedidos y pagos»** si una administradora se lo permite. Sin permiso, esas cosas las cambia una administradora.
+- **Administradora** (por ejemplo, Ana Ficticia): cambia todo y administra **«Personas»**.
 
 **Cerrar sesión, cambiar de cuenta y borrar tu cuenta:**
-- **Cerrar sesión:** toca **«Cerrar sesión»**. Si hay cambios sin subir, súbelos antes con **«Guardar todo ahora»**.
-- **Cambiar de cuenta:** cierra la sesión actual y entra con el otro correo en **«Iniciar sesión»**.
-- **Borrar mi cuenta:** toca **«Borrar mi cuenta»** y confirma. Te quita del taller y cierra tu sesión; lo que ya registraste para el taller (cotizaciones, pedidos y clientas) se conserva. Si eres la última administradora, primero nombra a otra.
+- **Cerrar sesión:** toca **«Cerrar sesión»**. La app pregunta; confirma con **«Cerrar sesión»** o toca **«Seguir dentro»**. Si hay cambios sin enviar, la pregunta lo dice: se quedan en este teléfono hasta que vuelvas a entrar. Antes puedes subirlos con **«Guardar todo ahora»**.
+- **Cambiar de cuenta:** toca **«Cambiar de cuenta»**, escribe el otro correo y contraseña y toca **«Entrar con mi cuenta»** (o **«Cancelar»**). Lo que no se había enviado de la cuenta anterior no se borra: la app te pregunta qué hacer con ello.
+- **Borrar mi cuenta:** abajo, toca **«Borrar mi cuenta…»**, escribe **«Tu contraseña»** y toca **«Borrar mi cuenta»**. La app pregunta «¿Borrar tu cuenta? No se puede deshacer.»: **«Conservar»** o **«Borrar»**. Tu correo y contraseña dejan de servir y este teléfono borra lo tuyo; lo que guardaste en la cuenta del taller se queda.
 
-**Guardar y revisar avisos:**
-- Toca **«Guardar todo ahora»** para subir lo pendiente al instante.
-- Si un cambio chocó o no pudo guardarse, usa **«Revisar en Precios y descuentos»**, **«Abrir cotización»**, **«Quitar aviso»**, **«Borrar …»** o **«Entendido»**. Se aplican al salir de la pantalla y mientras sigas aquí puedes tocar **«Deshacer»**.
+**Este teléfono:** toca **«Guardar todo ahora»** para subir lo pendiente al instante. Debajo dice cuántos cambios faltan por enviar.
+
+**Avisos por revisar:** si un cambio chocó o no pudo guardarse, salen bajo **«Cambios que no se pudieron guardar»** o **«Cambios al mismo tiempo»**. Usa **«Revisar en Precios y descuentos»**, **«Abrir cotización»**, **«Quitar aviso»**, **«Borrar …»** o **«Entendido»**. Se aplican al salir de la pantalla y mientras sigas aquí puedes tocar **«Deshacer»**.
 
 #### Personas (solo administradoras)
 
-En **Ajustes** › **«Cuenta»**, abajo aparece **«Personas»**. Cuando alguien pide entrar, ves el aviso **«1 por aprobar»** dentro de la app (no llega correo).
+En **Ajustes** › **«Cuenta»** aparece **«Personas»**. Cuando alguien pide entrar, ves «1 persona espera tu aprobación» y, en Ajustes, el aviso **«1 por aprobar»** (dentro de la app; no llega correo).
 
-1. **Quién espera:** ves el nombre y correo de quien pidió acceso, por ejemplo Dora Ficticia (`dora.ficticia@ejemplo.test`).
-2. **«Correo sin confirmar»:** sale junto a la solicitud si esa persona aún no confirma su correo. Es solo un aviso: «Aprobar» sigue disponible, así que antes revisa que la solicitud sea de alguien que conoces.
-3. **«Aprobar a …»** (con su nombre): tócalo para darle entrada al taller. Al aprobar eliges su rol y sus permisos.
-4. **«Cambiar permisos»:** en la fila de cada persona eliges si puede cambiar el catálogo y los pedidos, según lo que necesite hacer en el taller.
-5. **«Quitar acceso»:** abre una ventana que pregunta antes; «Conservar» va primero. Si confirmas, esa persona sale del taller y ya no podrá entrar ni ver los datos. **La última administradora no se puede quitar**: siempre debe quedar al menos una administradora activa.
+1. **Quién espera:** nombre y correo de quien pidió acceso, por ejemplo Dora Ficticia (`dora.ficticia@ejemplo.test`), con el rol y los permisos que quedarían.
+2. **«Correo sin confirmar: revisa que sea de alguien que conoces.»** sale junto a la solicitud si esa persona aún no confirma su correo. Es solo un aviso: **«Aprobar a …»** sigue disponible.
+3. **Aprobar:** antes de tocar **«Aprobar a …»** (con su nombre) elige su rol y permisos con los interruptores: **«Administradora»** («Puede cambiar todo y aprobar personas»), **«Catálogo, precios y reglas»** y **«Pedidos y pagos»**. Sin ninguno queda como colaboradora que cotiza y registra clientas.
+4. **«Rechazar»:** pregunta «¿Rechazar a …? Su solicitud se borra; puede volver a pedirla.» con **«Conservar»** y **«Rechazar»**.
+5. **«Cambiar permisos»:** en la fila de cada persona activa. Ajusta los interruptores y toca **«Guardar permisos»** (o **«Cancelar»**).
+6. **«Quitar acceso»:** abre una ventana que pregunta antes; **«Conservar»** va primero. Si confirmas, esa persona sale del taller y su teléfono borra lo suyo la próxima vez que se conecte; lo que ya guardó en la cuenta se queda. No sale esta opción en tu propia fila.
 
 ![Cuenta con estado de guardado y sección Personas](img/16-cuenta.png)
 
@@ -1092,10 +1107,10 @@ Cuando pidas ayuda, di la versión que sale aquí.
 | «No pude guardar este cambio. Vuelve a intentarlo.» | Espera un momento y vuelve a intentar. Si sigue, revisa tu internet. |
 | «No pudimos completar este cambio. Intenta de nuevo.» (en una cotización) | Vuelve a tocar el botón. Si sigue, revisa tu internet. |
 | «Por guardar en tu cuenta» con «Volver a intentar» | Está guardado en tu teléfono y falta subirlo a la cuenta. Toca «Volver a intentar» cuando tengas internet. |
-| «Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.» | Instala la versión nueva. [VERIFICAR cómo se les avisa y desde dónde instalan.] |
+| «Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.» | Instala la versión nueva. [VERIFICAR con MACA: la app solo da el aviso; hay que decidir desde dónde instalan la versión nueva.] |
 | «Esto ya no existe: tu socia lo borró.» | Tu socia borró eso al mismo tiempo. Habla con ella antes de volver a crearlo. |
 | «Tu socia cambió esta cotización. Revísala.» | Vale lo que hizo tu socia. Revisa la cotización antes de seguir. |
-| «Hay N avisos por revisar en «Tu cuenta y este teléfono».» | Ve a Ajustes y toca «Abrir Tu cuenta y este teléfono» (5.5). |
+| «Hay N avisos por revisar en «Cuenta».» | Ve a Ajustes y toca «Abrir Cuenta» (5.5). |
 | «El pedido ya no está disponible. Revisa tus avisos en Ajustes.» | Ese pedido ya no existe. Revisa los avisos en Ajustes. |
 | Una pantalla se queda en blanco o la app se cierra | Cierra MACA y ábrela otra vez. Si sigue, avisa a Ignacio por WhatsApp al 351 121 3162, con una foto de la pantalla y la versión de Ayuda (5.6). |
 
@@ -1123,7 +1138,7 @@ Cuando pidas ayuda, di la versión que sale aquí.
 
 **B. Notas del v1 que siguen abiertas**
 
-1. **«Cargar desde Excel» no acepta .xlsx**, solo .csv, .tsv o .txt. El manual pide guardar como CSV. ¿Cambiar el nombre del botón o aceptar .xlsx?
+1. **«Cargar desde Excel» ya acepta .xlsx** (P-23, 14 dic). Resuelta. Queda el botón «Elegir archivo CSV» (`ImportScreen.tsx:468`), que también abre .xlsx; el manual lo explica.
 2. **«Forma de calcular» / «Porcentajes corregidos»** ya no están en la pantalla, aunque el criterio CA-COT-11 todavía los menciona. No se volvió a revisar el criterio.
 3. **Diferencias que siguen con `docs/residencia/ux/10-flujos.md`** (leído al 12 dic):
    - F-09 no describe el envío («Marcar en espera de envío» → «Salió a envío»).
@@ -1144,12 +1159,13 @@ Cuando pidas ayuda, di la versión que sale aquí.
 4. **Entrar con la cuenta reemplaza lo local:** el aviso de `DeviceScreen.tsx` lo dice. El manual lo pone como «Cuidado». Conviene confirmarlo con Ignacio antes de dar el manual.
 5. **Textos que P-06 deja para #63:** «Quedó por responder.» y «Vencida · del 10 de diciembre» (E-057, aceptado). El manual los usa tal cual.
 
-**D. Lista de [VERIFICAR] (4 marcas en el texto; el contacto de soporte se resolvió el 13 de diciembre)**
+**D. Lista de [VERIFICAR] (3 marcas en el texto; el contacto de soporte se resolvió el 13 de diciembre)**
 
 1. 1.5: si WhatsApp recibe la imagen y el texto, o solo la imagen. Es el Minor 2 aceptado en E-057 y no se ha medido en el teléfono.
 2. 1.5: que al volver de WhatsApp, en el Galaxy S21, diga «Por responder». E-057 lo deja en SKIP para #254.
-3. 5.5: quién les da el correo y la contraseña de la cuenta, y si las dos usan la misma cuenta.
-4. 6: cómo se avisa de una versión nueva y desde dónde se instala. Viene del v1.
+3. 6: la app solo avisa «Hay una versión nueva de MACA…» (`useSession.ts:544`); desde dónde se instala lo decide MACA con Ignacio (el APK sale como prerelease, ver manual técnico).
+
+Resuelto el 14 dic: cada persona crea su propia cuenta y una administradora la aprueba (P-21), así que ya no hay que repartir correo y contraseña.
 
 Resuelto: el soporte es Ignacio por WhatsApp al 351 121 3162, el mismo contacto de Ayuda (5.6 y 6).
 
