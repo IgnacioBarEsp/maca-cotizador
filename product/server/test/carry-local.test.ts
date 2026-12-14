@@ -8,7 +8,9 @@ import { MemoryRecordStore } from '../../shared/src/protocol/memory-store';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
 import { push } from '../src/sync';
-import { carryLocalWork, sendCarried, switchAccount, UID_META } from '../../app/src/shell/accountLink';
+// Only shared code: the app's files need Expo's tsconfig, which this job does not install (#384, CI).
+import { carryOp, sendCarried, splitCarried } from '../../shared/src/protocol/carry';
+import type { Operation } from '../../shared/src/protocol/types';
 import { acceptedQuote, clientFields, confirmOrderFields, deviceOf, newClient, orderFields, paymentFields, serverRecord, type TestClient } from './helpers';
 
 const id = () => crypto.randomUUID();
@@ -36,15 +38,20 @@ async function localWork(user: TestClient) {
   return { store, ids };
 }
 
-const target = (user: TestClient) => ({
-  uid: user.link.uid, email: null, deviceId: user.link.deviceId, deviceCode: user.link.deviceCode, folioServerHigh: user.link.folioHighWater, now: new Date().toISOString(),
-});
+/** What carryLocalWork puts aside, built from the same shared functions: the outbox split and each change rewritten. */
+async function carry(store: MemoryRecordStore, user: TestClient): Promise<{ ops: Operation[]; carried: { opIds: string[] } }> {
+  const { carried } = splitCarried((await store.listPending()).sort((a, b) => a.localSeq - b.localSeq).map((entry) => entry.op));
+  let high = user.link.folioHighWater;
+  const folios = new Map<string, string>();
+  const ops = carried.map((op) => carryOp(op, { uid: user.link.uid, deviceId: user.link.deviceId, deviceCode: user.link.deviceCode }, folios, () => (high += 1)));
+  return { ops, carried: { opIds: ops.map((op) => op.opId) } };
+}
 
 describe('P-43: el Worker real acepta lo llevado', () => {
   it('takes every carried change, then the switched phone sends nothing twice', async () => {
     const user = await newClient();
     const { store, ids } = await localWork(user);
-    const entry = (await carryLocalWork(store, target(user)))!;
+    const entry = await carry(store, user);
     const refused = await sendCarried(entry, user.link.epoch, async (request) => {
       const response = await user.transport.push(request);
       return 'results' in response.body ? response.body.results : [];
@@ -55,22 +62,21 @@ describe('P-43: el Worker real acepta lo llevado', () => {
     // The reversal arrived after the payment it voids, with her account as author.
     expect(fieldsOf(await serverRecord('payment', ids.voided))).toMatchObject({ reverses: ids.wrong, createdBy: user.link.uid, amountCents: -5000 });
     expect(fieldsOf(await serverRecord('payment', ids.wrong))).toMatchObject({ amountCents: 5000 });
-    // The wipe and the outbox again: the Worker answers each as a duplicate.
-    await switchAccount(store, {
-      park: false, enteringUid: user.link.uid, restore: true, credential: user.link.credential,
-      deviceMeta: { deviceId: user.link.deviceId, deviceCode: user.link.deviceCode, [UID_META]: user.link.uid, epoch: user.link.epoch, folioServerHigh: String(user.link.folioHighWater) },
-    }, { clearCredential: async () => {}, saveCredential: async () => {}, newId: id, now: () => new Date().toISOString() });
-    const engine = new SyncEngine(store, user.transport, { deviceId: user.link.deviceId, deviceCode: user.link.deviceCode }, id);
-    // The app syncs again while something waits; the Worker answers a batch in parts.
-    for (let round = 0; round < 5 && (await store.listPending()).length > 0; round++) await engine.sync();
-    expect(await store.listPending()).toEqual([]);
-    expect(await store.listFailed()).toEqual([]);
+    // The switched phone sends the same changes again: the Worker answers each as a duplicate, nothing twice.
+    const again: string[] = [];
+    expect(await sendCarried(entry, user.link.epoch, async (request) => {
+      const response = await user.transport.push(request);
+      const results = 'results' in response.body ? response.body.results : [];
+      again.push(...results.map((result) => result.status));
+      return results;
+    })).toEqual([]);
+    expect(new Set(again)).toEqual(new Set(['duplicate']));
   });
 
   it('a collaborator without orders refuses the order and its payments: the phone is not wiped', async () => {
     const user = await newClient();
     const { store } = await localWork(user);
-    const entry = (await carryLocalWork(store, target(user)))!;
+    const entry = await carry(store, user);
     const device = { ...deviceOf(user), role: 'colaboradora', permissions: [] } as unknown as ReturnType<typeof deviceOf>;
     const refused = await sendCarried(entry, user.link.epoch, async ({ ops }) => {
       const budget = new QueryBudget();

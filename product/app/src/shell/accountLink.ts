@@ -3,7 +3,11 @@
 import { META, hiddenKeys } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { recordKey } from '../../../shared/src/protocol/store';
-import { formatFolio, PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type EntityName, type Fields, type OpResult, type Operation } from '../../../shared/src/protocol/types';
+import type { EntityName, Operation } from '../../../shared/src/protocol/types';
+import { carryOp, LOCAL_AUTHOR_ID, reauthor, splitCarried } from '../../../shared/src/protocol/carry';
+
+// The pure part of «Llevarlo a mi cuenta» lives in shared, so the Worker's tests check it without the app (P-43, #384).
+export { CARRIED, LOCAL_AUTHOR_ID, reauthor, sendCarried } from '../../../shared/src/protocol/carry';
 import { pendingImages } from '../catalog/images';
 import { recoveredMeta } from '../sync/recovered';
 
@@ -562,28 +566,9 @@ export async function finishSwitch(store: RecordStore, deps: Pick<SwitchDeps, 'c
   return 'done';
 }
 
-/**
- * What travels when she takes her work without an account to her account (P-43, #374): clients, quotes, orders and
- * payments, which have ids of their own. Prices and the catalog stay out: the account keeps its own, and a phone without
- * an account starts from the house's catalog, whose ids every account shares, so a change there would overwrite the shop.
- */
-export const CARRIED: readonly EntityName[] = ['client', 'quote', 'order', 'payment'];
-
 /** The local outbox split into what travels and what stays out, in the order it was saved. */
 async function carrySplit(store: RecordStore): Promise<{ carried: Operation[]; left: Operation[] }> {
-  const ops = await unsentOps(store);
-  const born = new Set<string>();
-  const carried: Operation[] = [];
-  const left: Operation[] = [];
-  for (const op of ops) {
-    const key = recordKey(op.entity, op.entityId);
-    // A change to a record that was not created here (the house's sample data) has nothing to land on in the account.
-    if (CARRIED.includes(op.entity) && (op.kind === 'create' || op.kind === 'append' || born.has(key))) {
-      born.add(key);
-      carried.push(op);
-    } else left.push(op);
-  }
-  return { carried, left };
+  return splitCarried(await unsentOps(store));
 }
 
 /** In her words: what goes to the account and what stays out, for the window that asks (P-43). */
@@ -613,42 +598,6 @@ export const CARRY_REVOKED = 'Esta cuenta tiene trabajo apartado de un teléfono
 /** Starts with «No» so floristError shows it as written. Nothing was erased: the phone keeps her work. */
 export const carryRefused = (count: number) =>
   `No pude llevar ${count === 1 ? 'un cambio' : `${count} cambios`} a tu cuenta. No se borró nada: sigue en este teléfono.`;
-
-/** The author of what she does without an account (LOCAL_AUTHOR in useSession). */
-export const LOCAL_AUTHOR_ID = 'local';
-
-/**
- * The same fields with the account as their author (revisión #384, Blocker): the Worker takes a client, quote, order or
- * payment only from its own uid (createdBy, deliveryCapturedBy, and «by» in stateHistory, ruleOverrides and deliveries).
- */
-export function reauthor(fields: Fields, uid: string): Fields {
-  const swap = (value: unknown, key: string): unknown => {
-    if (value === LOCAL_AUTHOR_ID && (key === 'by' || key.endsWith('By'))) return uid;
-    if (Array.isArray(value)) return value.map((item) => swap(item, ''));
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, swap(v, k)]));
-    return value;
-  };
-  const out: Fields = {};
-  for (const [key, value] of Object.entries(fields)) {
-    if (typeof value === 'string' && (value.startsWith('[') || value.startsWith('{')) && value.includes(`"${LOCAL_AUTHOR_ID}"`)) {
-      try {
-        out[key] = JSON.stringify(swap(JSON.parse(value), key));
-        continue;
-      } catch {
-        // Not JSON: kept as written.
-      }
-    }
-    out[key] = swap(value, key) as Fields[string];
-  }
-  return out;
-}
-
-const reauthorOp = (op: Operation, uid: string): Operation => ({
-  ...op,
-  fields: reauthor(op.fields, uid),
-  ...(op.counterQuote ? { counterQuote: { ...op.counterQuote, fields: reauthor(op.counterQuote.fields, uid) } } : {}),
-  ...(op.initialPayment ? { initialPayment: { ...op.initialPayment, fields: reauthor(op.initialPayment.fields, uid) } } : {}),
-});
 
 /**
  * Copies her work without an account into the aside of the account entering, rewritten as its new device and author:
@@ -680,13 +629,7 @@ export async function carryLocalWork(store: RecordStore, target: CarryTarget): P
       before.delete(op.opId);
       continue;
     }
-    let fields = op.fields;
-    if (op.entity === 'order' && typeof fields.folio === 'string') {
-      const folio = folios.get(op.entityId) ?? formatFolio(target.deviceCode, (high += 1));
-      folios.set(op.entityId, folio);
-      fields = { ...fields, folio };
-    }
-    ops.push(reauthorOp({ ...op, deviceId: target.deviceId, fields }, target.uid));
+    ops.push(carryOp(op, target, folios, () => (high += 1)));
   }
   for (const [key, record] of local) {
     const folio = record.entity === 'order' ? folios.get(record.id) : undefined;
@@ -710,29 +653,6 @@ export async function carryLocalWork(store: RecordStore, target: CarryTarget): P
   };
   await writeAside(store, { ...aside, parked: [...aside.parked.filter((item) => item.uid !== target.uid), entry] });
   return entry;
-}
-
-/**
- * Sends the carried changes as the new device before anything is erased (revisión #384, Blocker): the phone is wiped
- * only once the account took every one. Returns the changes it refused; a change it already had counts as taken.
- */
-export async function sendCarried(entry: ParkedWork, epoch: string, push: (request: { protocolVersion: number; epoch: string; ops: Operation[] }) => Promise<OpResult[]>): Promise<OpResult[]> {
-  const ids = new Set(entry.carried?.opIds ?? []);
-  const ops = entry.ops.filter((op) => ids.has(op.opId));
-  const refused: OpResult[] = [];
-  // The Worker may answer only the first changes of a batch (its query budget): the rest go again, in order, and a
-  // change never answered counts as not arrived, so nothing is erased (revisión #384, prueba con el Worker real).
-  let waiting = ops;
-  while (waiting.length > 0) {
-    const batch = waiting.slice(0, PUSH_BATCH_LIMIT);
-    const results = await push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: batch });
-    const answered = new Set(results.map((result) => result.opId));
-    refused.push(...results.filter((result) => result.status !== 'applied' && result.status !== 'duplicate'));
-    if (!batch.some((op) => answered.has(op.opId))) break;
-    waiting = waiting.filter((op) => !answered.has(op.opId));
-  }
-  refused.push(...waiting.map((op): OpResult => ({ opId: op.opId, status: 'invalid', record: null, reason: 'sin_respuesta' })));
-  return refused;
 }
 
 /** Takes back what «Llevarlo a mi cuenta» put aside, when she erases or stays instead (revisión #384, m1). */
