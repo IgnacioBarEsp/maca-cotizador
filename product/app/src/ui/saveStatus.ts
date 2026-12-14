@@ -22,10 +22,14 @@ export function saveStatus({ linked, state, revoked, pending, notices }: SaveInp
   // Until the next pass the report stays 'revoked'; when only the account left, its own notice says why (rerevisión 2, m5).
   if (state === 'revoked' && revoked === 'account') return { label: 'Tu cuenta ya no tiene acceso', tone: 'warn', needsAction: true };
   if (state === 'revoked') return { label: 'Entra otra vez con tu cuenta', tone: 'warn', needsAction: true };
-  if (!linked) return { label: 'Guardado solo aquí', tone: 'calm', needsAction: false };
+  // A rejected change still needs her on a phone without an account (it was linked when the account refused it), so
+  // the notices outrank «Guardado solo aquí», as the old notice of Ajustes did (NUBE-174E).
+  const noticeStatus: SaveStatus | null = notices > 0
+    ? { label: notices === 1 ? '1 aviso por revisar' : `${notices} avisos por revisar`, tone: 'warn', needsAction: true } : null;
+  if (!linked) return noticeStatus ?? { label: 'Guardado solo aquí', tone: 'calm', needsAction: false };
   if (state === 'needs_password') return { label: 'Escribe otra vez tu contraseña', tone: 'warn', needsAction: true };
   if (state === 'update_required') return { label: 'Actualiza la app para seguir guardando', tone: 'warn', needsAction: true };
-  if (notices > 0) return { label: notices === 1 ? '1 aviso por revisar' : `${notices} avisos por revisar`, tone: 'warn', needsAction: true };
+  if (noticeStatus) return noticeStatus;
   if (pending > 0 && (state === 'offline' || state === 'backoff')) return { label: `${pending} por enviar al tener internet`, tone: 'calm', needsAction: false };
   if (pending > 0) return { label: pending === 1 ? 'Guardando 1 cambio…' : `Guardando ${pending} cambios…`, tone: 'calm', needsAction: false };
   return { label: 'Todo guardado', tone: 'ok', needsAction: false };

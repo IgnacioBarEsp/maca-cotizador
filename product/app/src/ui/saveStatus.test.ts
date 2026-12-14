@@ -26,6 +26,8 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
   it('sin cuenta dice que se guarda solo aquí, también en una computadora', () => {
     expect(saveStatus({ ...base, linked: false }).label).toBe('Guardado solo aquí');
     expect(saveStatus({ ...base, linked: false, state: null }).needsAction).toBe(false);
+    // NUBE-174E: a refused change left on a phone without an account still asks to be reviewed.
+    expect(saveStatus({ ...base, linked: false, state: null, notices: 3 })).toMatchObject({ label: '3 avisos por revisar', needsAction: true });
   });
 
   it('cuando la sesión fue revocada y ya se limpió linkedCode conserva el aviso accionable (#171)', () => {
