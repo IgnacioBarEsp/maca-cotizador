@@ -143,7 +143,7 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
 
-**F-10 Clientas.** En Clientes se busca por nombre o teléfono y se abre a quien ya está. Si no está, la fila «+» con lo buscado (o el «+» junto al título) abre una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta»; «Cancelar» no deja una ficha a medias. Si el teléfono ya está en otra ficha, la hoja dice de quién es y su botón pasa a «Usar esa ficha». Un nombre igual, o un teléfono que sin su «+» es de alguien, avisa y deja guardar. En la ficha, nombre, canal, teléfono y nota se editan en su lugar. El caso usual son 4 toques (pestaña, ficha, teléfono, escribir), el largo 13 y una clienta nueva, 7 hasta cotizar. «Cotizar» lleva a F-01.
+**F-10 Clientas.** En Clientes se busca por nombre o teléfono y se abre a quien ya está. Si no está, la fila «+» con lo buscado (o el «+» junto al título) abre una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta»; «Cancelar» no deja una ficha a medias. Si el teléfono ya está en otra ficha, la hoja dice de quién es y su botón pasa a «Usar esa ficha». Un nombre igual, o un teléfono que sin su «+» es de alguien, avisa y deja guardar. En la ficha, nombre, canal, teléfono y nota se editan en su lugar. El caso usual son 4 toques (pestaña, ficha, teléfono, escribir), el largo 13 y una clienta nueva, 7 hasta cotizar. «Cotizar» lleva a F-01. Debajo de la cinta de cotizaciones, el Club Florece (#199, P-28) muestra la tarjeta de 8 d'tallitos y cada pedido del historial dice por qué suma o no. Con 8 de 8, «Canjear d'tallito sorpresa» abre la tarjeta siguiente en 0 de 8 y ofrece «Deshacer» mientras el regalo no se entregue; el canje se guarda solo en ese teléfono hasta que exista su registro de sincronización.
 
 **F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando». Tocar otra pestaña con cambios en la ficha del ramo o del insumo pregunta lo mismo, y con la carga desde Excel a medias, tanto otra pestaña como «‹ Catálogo» preguntan «Descartar la carga» o «Seguir con la carga» (#264).
 
@@ -167,14 +167,14 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 ## Acciones que borran o mueven dinero
 
-Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido y Olvidé mi clave. Una acción con otro verbo se agrega a esa lista en el mismo change.
+Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 52. Cada una tiene una vuelta atrás:
+El registro declara 53. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
 | Confirmar en su lugar | 25 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22) |
-| «Deshacer» | 14 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Cuenta, y «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18) |
+| «Deshacer» | 15 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Cuenta, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
 | Sin guardar hasta otra acción | 8 | «Liquidar restante», «Pagó todo» y los «Quitar» de la ficha del ramo |
 | Inversa a la vista | 5 | − y +; «Deshacer la carga»; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
 | **Sin vuelta atrás** | 0 | — |
