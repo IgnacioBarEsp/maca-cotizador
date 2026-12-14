@@ -1,0 +1,3 @@
+# Los datos personales también salen del teléfono
+
+La retención ya borra del servidor los datos personales vencidos. En el teléfono quedaban copias: lo escrito en un cambio rechazado o en un conflicto, la copia de «recuperados» y las imágenes de referencia descargadas. Este cambio las quita en la misma escritura que recibe el registro ya limpio, así que una interrupción no deja nada a medias. Lo que no se ha enviado nunca se borra. Tampoco se pierden la foto del catálogo, la imagen de otro registro ni el monto de un pago sin guardar. Cierra [#222](https://github.com/IgnacioBarEsp/maca-cotizador/issues/222).

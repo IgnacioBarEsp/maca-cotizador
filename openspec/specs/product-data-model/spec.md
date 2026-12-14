@@ -123,6 +123,8 @@ Each period SHALL run from the later of the record's date, as the phone wrote it
 
 Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL check, in the same write that clears a client, that her merge group is still not busy. It SHALL delete the reference images from KV only after the write that clears their record applied, never an image that a live record still holds in any image field, and an image whose deletion fails SHALL stay pending for the next run; a run SHALL take off the pending list only the annotations it read. The backup SHALL copy `meta` after `records`. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit, that budget or a record that changed during the run leaves work for the next run, and `sin_marcador`, clearing nothing, when the tracking mark of migration 0004 is missing. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
 
+When a device receives an anonymized record it SHALL remove, in the same write, the personal fields kept in the rejected changes, the conflicts and the recovered copy of that record. When it receives or makes a deletion, or receives an anonymized record, it SHALL remove the stored reference images of that record that no other record, operation, catalog photo or upload queue uses. It SHALL NOT remove an unsent operation, a photo waiting to be uploaded, or the amount and reason of an unsaved payment. A rejected change and a conflict SHALL stay visible without the personal data. If the write fails, nothing SHALL change and the next sync SHALL finish the cleanup. Once the server anonymized a record, a rejected change of it SHALL NOT hold its later updates: the device SHALL send them on the next sync and finish the cleanup with the answer. The notice of an update refused or in conflict because the record is anonymized SHALL say that the retention period ended and that the change can no longer be saved. A downloaded image SHALL be stored only while a record uses it.
+
 #### Scenario: A delivered order passes its retention period
 - **WHEN** an order was delivered longer ago than the recipient retention period
 - **THEN** its recipient, receiver, address, card message and reference images are cleared, also in its delivery history and in KV
@@ -218,6 +220,26 @@ Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, 
 #### Scenario: A record skipped during the run
 - **WHEN** a record past its period changes between the read and the write of the retention
 - **THEN** the status of that run says `incompleto` and the next run clears it.
+
+#### Scenario: The phone keeps copies outside the record
+- **WHEN** a device with a rejected change, a conflict and a downloaded reference image receives the anonymized record
+- **THEN** the notices stay without the personal data and the image is deleted
+- **AND** a catalog photo and an image of another record stay.
+
+#### Scenario: An unsent change meets the retention
+- **WHEN** a record is anonymized while the phone has an unsent change of it
+- **THEN** the unsent change stays until the server answers
+- **AND** once it is refused, the phone keeps neither the personal data nor the record as it was, and later changes are sent.
+
+#### Scenario: An unresolved rejection has another change behind it
+- **WHEN** the anonymized record arrives while the phone shows a rejected change of it and holds a later unsent one
+- **THEN** the rejected change loses its personal data and the unsent one stays
+- **AND** the next sync sends it, the server saves what it still accepts, and the phone keeps no personal data.
+
+#### Scenario: The cleanup is interrupted
+- **WHEN** the write that cleans the device fails halfway
+- **THEN** the device keeps what it had, with the same cursor
+- **AND** the next sync leaves it clean.
 
 ### Requirement: Workshop pricing stores both calculation inputs
 

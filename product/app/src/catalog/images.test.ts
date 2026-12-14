@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { RecordStore } from '../../../shared/src/protocol/store';
+import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { IMAGE_MAX_BYTES, base64Bytes, keepImage, newImageKey, pendingImages, readImage, rejectedPhotos, resolveImage, sniffType, uploadQueued, type ImageTransport } from './images';
 
-function metaStore(): RecordStore {
+function metaStore(records: LocalRecord[] = []): RecordStore {
   const meta = new Map<string, string>();
   return {
     getMeta: async (key: string) => meta.get(key) ?? null,
+    listRecords: async () => records,
     setMeta: async (entries: Record<string, string | null>) => {
       for (const [key, value] of Object.entries(entries)) {
         if (value === null) meta.delete(key);
@@ -94,11 +95,18 @@ describe('fotos de los ramos en el dispositivo', () => {
   });
 
   it('el otro dispositivo descarga la foto una vez y la conserva', async () => {
-    const store = metaStore();
     const key = 'e'.repeat(32);
+    const store = metaStore([{ entity: 'model', id: 'ramo', revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields: { photoKey: key } }]);
     expect(await resolveImage(store, key, null)).toBeNull();
     expect(await resolveImage(store, key, transport([], { [key]: tiny }))).toEqual(tiny);
     expect(await resolveImage(store, key, transport([], {}))).toEqual(tiny);
+  });
+
+  it('una foto cuyo registro ya se limpió mientras bajaba no se guarda (#222)', async () => {
+    const store = metaStore();
+    const key = 'd'.repeat(32);
+    expect(await resolveImage(store, key, transport([], { [key]: tiny }))).toEqual(tiny);
+    expect(await readImage(store, key)).toBeNull();
   });
 
   it('una foto tomada mientras se suben otras se queda en la cola (revisión M1)', async () => {

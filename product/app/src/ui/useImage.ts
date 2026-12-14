@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { resolveImage, toDataUri } from '../catalog/images';
 import type { SessionApi } from '../shell/useSession';
 
-// One cache per opened store: forgetting the key or a revoked phone opens a new store, and its photos start empty.
+// One cache per session: a revoked phone or another account reuses the same store, and its photos must start empty (#222).
 const caches = new WeakMap<object, Map<string, string>>();
 const emptyCache = new Map<string, string>();
 let current: Map<string, string> = new Map();
-function cacheFor(store: object | undefined): Map<string, string> {
-  if (!store) return emptyCache;
-  let cache = caches.get(store);
+function cacheFor(session: object | undefined): Map<string, string> {
+  if (!session) return emptyCache;
+  let cache = caches.get(session);
   if (!cache) {
     cache = new Map();
-    caches.set(store, cache);
+    caches.set(session, cache);
   }
   current = cache;
   return cache;
@@ -24,7 +24,7 @@ export function useImage(api: SessionApi, key: string | null | undefined): strin
 
 export function useImageSource(api: SessionApi, key: string | null | undefined) {
   const session = api.session;
-  const cache = cacheFor(session?.store);
+  const cache = cacheFor(session ?? undefined);
   const [resolved, setResolved] = useState<{ cache: typeof cache; key: string; uri: string | null } | null>(null);
   const known = key ? cache.get(key) : undefined;
   useEffect(() => {
