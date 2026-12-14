@@ -1,3 +1,4 @@
+import type { Permission, Role } from '../../shared/src/domain/accounts';
 import type { BackupParams } from './backup';
 
 export interface Env {
@@ -22,4 +23,7 @@ export interface DeviceContext {
   id: string;
   code: string;
   uid: string;
+  /** Role and permissions of the device's account (P-21); an administrator may write everything. */
+  role: Role;
+  permissions: Permission[];
 }

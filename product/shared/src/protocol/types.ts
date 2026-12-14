@@ -123,6 +123,12 @@ export interface ErrorBody {
    * and erases everything, as D-053 says for a revoked device.
    */
   revoked?: 'account';
+  /**
+   * With `not_allowed`: 'pending' when the account asked to join and waits for an administrator (P-21); an older app
+   * ignores it and says the account is not authorized. With `bad_request`: 'last_admin' when the change would leave the
+   * shop without an administrator.
+   */
+  account?: 'pending' | 'last_admin';
 }
 
 export function isProtected(entity: EntityName): boolean {

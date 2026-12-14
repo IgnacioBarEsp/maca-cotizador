@@ -18,6 +18,7 @@ import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossible
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
+import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
@@ -523,6 +524,8 @@ async function prepareOrder(
 function validate(op: Operation, device: DeviceContext): string | null {
   if (op.deviceId !== device.id) return 'device_mismatch';
   if (!ENTITIES.includes(op.entity)) return 'bad_entity';
+  // P-21: a collaborator writes only what an administrator allowed her. The record stays as the server has it.
+  if (!can(device, permissionFor(op.entity))) return 'sin_permiso';
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
   const problem = validatePatch(op.fields, op.entity);
   if (problem) return problem;

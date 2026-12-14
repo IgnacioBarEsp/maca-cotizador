@@ -198,7 +198,13 @@ export async function backupPage(env: Env, id: string, table: BackupTable, index
     .all<Row & { rowid__: number }>();
   if (results.length === 0) return { chunk: null, lastRowid: afterRowid };
   const lastRowid = results[results.length - 1]?.rowid__ ?? afterRowid;
-  const rows = results.map(({ rowid__: _rowid, ...row }) => (anonymizeAt && table === 'records' ? withoutPersonalData(row, anonymizeAt) : row));
+  const rows = results.map(({ rowid__: _rowid, ...row }) => {
+    if (!anonymizeAt) return row;
+    if (table === 'records') return withoutPersonalData(row, anonymizeAt);
+    // A monthly backup keeps who has which role, not names nor e-mails (P-21); requests are not kept at all.
+    if (table === 'accounts') return row.status === 'pendiente' ? null : { ...row, name: null, email: null };
+    return row;
+  }).filter((row): row is Row => row !== null);
   const key = chunkKey(id, table, index);
   const envelope = await encryptChunk(await importPublicKey(publicJwk), key, encodePayload({ table, rows }));
   await env.KV.put(key, envelope);
