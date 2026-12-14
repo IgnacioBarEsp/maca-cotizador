@@ -83,6 +83,8 @@ interface TapProps {
   instant?: boolean;
   onKeyDown?: (event: KeyboardEvent) => void;
   tabIndex?: 0 | -1;
+  /** The control draws its own disabled colors, readable on cream, instead of fading (P-21, Orquestador). */
+  solidDisabled?: boolean;
 }
 
 const pressTransition = {
@@ -96,7 +98,7 @@ const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_
 
 /** Move the visual surface while its target remains fixed. */
 export const Tap = forwardRef<View, TapProps>(function Tap(
-  { onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, checked, wide, instant, onKeyDown, tabIndex }: TapProps,
+  { onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, checked, wide, instant, onKeyDown, tabIndex, solidDisabled }: TapProps,
   ref,
 ) {
   const reduced = useReducedMotion();
@@ -124,7 +126,7 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
       {({ pressed }) => (
         <Animated.View style={[
           style, animatePress && pressTransition, animatePress && (pressed && !keyboardPress.current ? pressedScale : restScale),
-          wide && pressed && styles.pressedWide, !wide && !animatePress && pressed && styles.pressedInstant, disabled && styles.disabled,
+          wide && pressed && styles.pressedWide, !wide && !animatePress && pressed && styles.pressedInstant, disabled && !solidDisabled && styles.disabled,
         ]}>
           {children}
         </Animated.View>
@@ -361,13 +363,17 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   // P3: the single action of a screen is an ink outline without fill, like «Compartir» in the quote preview (#201).
   outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
+// P-21 (Orquestador): a faded ink outline read too light on cream; disabled, it turns gray at full strength (muted text
+// is 5.0:1 on cream) with a light line, so it still reads as «not yet» and its words stay legible.
+const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };
 
 export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style }: ButtonProps) {
-  const palette = BUTTON_COLORS[variant];
+  const palette = disabled && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
       disabled={disabled}
+      solidDisabled={disabled && variant === 'outline'}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,

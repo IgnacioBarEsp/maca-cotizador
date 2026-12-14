@@ -7,17 +7,13 @@ import {
 } from '../../../shared/src/domain/accounts';
 import { formatShopDate } from '../catalog/format';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, Body, Button, ConfirmWindow, Heading, Toggle, styles as kit } from './kit';
+import { ActionRow, ActionRows, Body, Button, ConfirmWindow, Heading, Notice, Toggle, styles as kit } from './kit';
+import { rightsLine } from './accountCopy';
 import { space, type } from './theme';
 
 interface Rights { role: Role; permissions: Permission[] }
 
-/** What a person may do, in the florist's words. */
-export function rightsLine({ role, permissions }: Rights): string {
-  if (role === 'admin') return 'Administradora: cambia todo y aprueba personas.';
-  if (permissions.length === 0) return 'Colaboradora: cotiza y registra clientas.';
-  return `Colaboradora: cotiza, registra clientas y cambia ${permissions.map((permission) => PERMISSION_LABELS[permission].title.toLowerCase()).join(' y ')}.`;
-}
+export { limitsLine, rightsLine } from './accountCopy';
 
 export const PEOPLE_COPY = {
   heading: 'Personas',
@@ -111,7 +107,8 @@ export function PeopleSection({ api, active = true }: { api: SessionApi; active?
           <Text style={type.strong}>{nameOf(entry)}</Text>
           {entry.email && <Body muted>{entry.email}</Body>}
           {entry.requestedAt && <Text style={type.small}>Pidió acceso el {formatShopDate(entry.requestedAt, today)}</Text>}
-          {!entry.emailVerified && <Body muted>{PEOPLE_COPY.unverified}</Body>}
+          {/* Orquestador m4 (#292): a warning before «Aprobar», not a gray note under the date. */}
+          {!entry.emailVerified && <Notice tone="warn">{PEOPLE_COPY.unverified}</Notice>}
           <RightsEditor value={draftOf(entry)} onChange={(value) => setDraft(entry.uid, value)} disabled={api.busy} />
           <Body muted>{rightsLine(draftOf(entry))}</Body>
           <Button variant="outline" wrapLabel label={`${PEOPLE_COPY.approve} a ${nameOf(entry)}`} disabled={api.busy} onPress={() => void decide(entry, 'aprobar')} />
