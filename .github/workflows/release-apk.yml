@@ -187,6 +187,12 @@ jobs:
           # Un corte breve del portal no debe tumbar la Release: hasta tres intentos.
           for intento in 1 2 3; do
             if ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a; then break; fi
+            if (( intento == 1 )); then
+              # Diagnóstico sin secretos: por qué Gradle no resuelve plugins (solo nombres de claves y causas).
+              echo "Claves de android/gradle.properties: $(grep -E '^[A-Za-z]' gradle.properties | cut -d= -f1 | tr '\n' ' ')"
+              echo "init.d: $(ls ~/.gradle/init.d 2>/dev/null | tr '\n' ' ') · variables: $(env | grep -oE '^(GRADLE|JAVA_TOOL|_JAVA|JDK_JAVA|ORG_GRADLE)[A-Z_]*' | tr '\n' ' ')"
+              ./gradlew help --no-daemon --info --stacktrace 2>&1 | grep -iE 'pkix|ssl|certif|could not (get|head|resolve|find)|caused by|proxy|offline|status code|timed out|refused|unknownhost|forbidden|no matching|incompatible|requires|exception' | sort -u | head -60 || true
+            fi
             if (( intento == 3 )); then exit 1; fi
             echo "::warning::Gradle falló en el intento $intento; se reintenta en 60 s."
             sleep 60
