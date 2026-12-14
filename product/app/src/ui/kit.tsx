@@ -1107,7 +1107,7 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
   // P-40: a note adds its lines (about 8 px a letter at 15 px) so the window still fits on its side.
   const noteHeight = note === undefined ? 0
     : Math.ceil((note.length * 8 * scale) / (width - 2 * space.lg)) * type.body.lineHeight * scale + space.sm + space.xs;
-  const height = choices.length * TARGET * scale + 2 * space.xs + noteHeight;
+  const height = choices.length * TARGET * Math.max(1, screen.fontScale) + 2 * space.xs + noteHeight;
   let at: ViewStyle | null = null;
   if (place !== null) {
     const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
