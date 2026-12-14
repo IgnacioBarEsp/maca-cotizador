@@ -429,7 +429,7 @@ Ejemplo: Lucía Pérez aceptó el «Ramo Primavera» de $650.
    - **A domicilio**, además:
      - elige el **«Turno»**;
      - en **«Dirección»**, escribe el **«Domicilio de entrega»** y **«Cómo llegar»**;
-     - elige la zona: el **«Costo del envío»** se llena solo, y lo puedes cambiar;
+     - si aparecen zonas, elige la tuya: el **«Costo del envío»** se llena solo, y lo puedes cambiar;
      - escribe el **«Teléfono de quien recibe»**. Después lo ves en el detalle del pedido, con «Llamar» y «Escribir» (2.4).
 6. Si recibe otra persona, toca **«Recibe»** y escribe el **«Nombre de quien recibe»**. Si recoge otra persona en tienda, enciende **«Recoge otra persona»**.
 7. Si lleva mensaje, toca **«Tarjeta»**, enciende **«Incluir tarjeta»** y escribe el **«Mensaje de la tarjeta»**.
@@ -730,7 +730,7 @@ Ejemplo: rosa roja a $25 el tallo.
 4. Si la compras por paquete, en **«Compra»** elige **«Por paquete»** y escribe **«Cuántos trae»**. La app calcula cuánto sale cada tallo.
 5. Revisa:
    - **«Unidad en la receta»**: tallos, piezas, varitas…;
-   - **«Tipo»**: flor, surtido, follaje, insumo o regalo.
+   - **«Tipo»**: flor, surtido, follaje, insumo o «Regalo o adicional».
 6. Si tiene precio en temporadas caras, escríbelo en **«Precio de temporada»**.
 7. **«Se cobra con ganancia»:** déjalo encendido para que a esa cosa se le sume tu ganancia. Apágalo para cosas que cobras a su precio, como un regalo.
 8. Si quieres, en **«Más detalles»** escribe otros nombres en **«También le dicen»** y una **«Nota»**.
