@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { Rational } from '../../../shared/src/domain/rational';
@@ -56,7 +56,12 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
     onPanResponderTerminationRequest: () => true,
   }), []);
   const gain = price === undefined || cost === undefined ? undefined : price - cost;
-  const stacked = useTextScale() >= STACKED_TEXT;
+  const scale = useTextScale();
+  const stacked = scale >= STACKED_TEXT;
+  // Rule 7 (P-39 round 2, #387): the pencil sits at the end of the name, not at the end of the row, and grows with the text.
+  // The one-line field takes the width of its text: native TextInput measures its content, and the web asks the browser
+  // for `field-sizing: content`.
+  const pencil = Math.round(14 * Math.min(Math.max(scale, 1), 2));
   return (
     <Animated.View style={[styles.row, selected && styles.selected, stillFlash, flash && !selected && !reduced && flashStyle]}>
       <View style={[styles.line, stacked && styles.rowStacked]} {...swipe.panHandlers}>
@@ -66,9 +71,11 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
             <TextInput ref={nameInput} value={name} placeholder="Nombre" placeholderTextColor={color.pricePlaceholder}
               accessibilityLabel={name ? 'Nombre de ' + name : 'Nombre del precio'} maxLength={SHORT_TEXT_MAX}
               multiline={promo} submitBehavior="blurAndSubmit"
-              onChangeText={onName} style={[styles.nameInput, promo && styles.promoInput]}
+              onChangeText={onName} style={[styles.nameInput, promo && styles.promoInput, !promo && styles.nameFit]}
               {...(Platform.OS === 'android' ? { underlineColorAndroid: 'transparent' } : {})} />
           ) : <Text style={[type.heading, !name && styles.faint]}>{name || 'Nombre'}</Text>}
+          {/* Rule 7 (P-39 round 2): the name she renames here carries the house's fine line and the pencil at its end. */}
+          {selected && editable && <View pointerEvents="none"><Icon name="pencil" size={pencil} tint={color.priceEditableSelected} /></View>}
           {promo && <View accessible accessibilityLabel="Promoción de fecha especial"><Icon name="bow" size={16} /></View>}
         </View>
         {gain !== undefined && price !== undefined && cost !== undefined && (stacked ? (
@@ -108,9 +115,11 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: color.priceSelected },
   copy: { flex: 1, minWidth: 0 },
   nameLine: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
-  nameInput: { ...type.heading, minHeight: TARGET, minWidth: TARGET, flex: 1, zIndex: 1, padding: 0,
-    textDecorationLine: 'underline', textDecorationColor: color.priceEditableSelected },
-  promoInput: { textAlignVertical: 'top' },
+  nameInput: { ...type.heading, minHeight: TARGET, minWidth: TARGET, zIndex: 1, padding: 0,
+    textDecorationLine: 'underline', textDecorationColor: color.priceEditableSelected,
+    ...(Platform.OS === 'web' ? { textUnderlineOffset: '3px', textDecorationThickness: '1px' } : null) } as TextStyle,
+  promoInput: { flex: 1, textAlignVertical: 'top' },
+  nameFit: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', ...(Platform.OS === 'web' ? { fieldSizing: 'content', paddingRight: 2 } : null) } as TextStyle,
   cost: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs, flexShrink: 0 },
   faint: { color: color.pricePlaceholder },
   loss: { color: color.danger },

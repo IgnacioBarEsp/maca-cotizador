@@ -3,9 +3,14 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, PanResponder, Platform, StyleSheet, Text, View, type DimensionValue, type ViewStyle } from 'react-native';
 import { selectionTick } from '../platform/haptics';
 import { fixedPriceScaleAccessibilityValue, fixedPriceScaleArrowDirection } from './fixedPriceScaleAccessibility';
-import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
+import { cappedSize, useTextScale } from './textScale';
 import { color, space, TARGET, type } from './theme';
 
+// P-39 round 2 (INFORME-GEMINI-387, Major 1): the figures live inside the slider's own box, 20 px in from each side, so
+// its focus ring never crosses «50» or «100»; and they grow with the text up to 200 %, the box growing with them.
+const PAD = 20;
+const LABEL_SCALE = 2;
+const LABEL_LINE = 13;
 const webDragStyle = { touchAction: 'none', cursor: 'ew-resize', userSelect: 'none' } as unknown as ViewStyle;
 
 type AndroidScaleKeys = {
@@ -44,7 +49,7 @@ export function FixedPriceScale({ min, max, step, majorEvery, labelEvery, value,
 
   function at(x: number) {
     const scale = current.current;
-    if (scale.width > 0) change(scale.min + x * (scale.max - scale.min) / scale.width);
+    if (scale.width > 2 * PAD) change(scale.min + (x - PAD) * (scale.max - scale.min) / (scale.width - 2 * PAD));
   }
 
   const gesture = useMemo(() => PanResponder.create({
@@ -101,6 +106,9 @@ export function FixedPriceScale({ min, max, step, majorEvery, labelEvery, value,
       }
     },
   } : {};
+  const grow = Math.min(Math.max(useTextScale(), 1), LABEL_SCALE);
+  const band = Math.ceil(LABEL_LINE * grow) + 4;
+  const caption = { bottom: -(21 + band - 2) };
   const left = (tick: number) => (Math.max(0, Math.min(100, (tick - min) / (max - min) * 100)) + '%') as DimensionValue;
 
   return <View style={styles.inset}>
@@ -113,17 +121,17 @@ export function FixedPriceScale({ min, max, step, majorEvery, labelEvery, value,
         if (nativeEvent.actionName === 'decrement') adjust(-1);
       }}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-      style={[styles.scale, Platform.OS === 'web' && webDragStyle]}>
-      <View style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+      style={[styles.scale, { height: TARGET + band }, Platform.OS === 'web' && webDragStyle]}>
+      <View style={styles.track} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
         {Array.from({ length: count + 1 }, (_, index) => {
           const tick = min + index * step;
-          return <View key={tick} style={[styles.tick, index % majorEvery === 0 && styles.major, { left: left(tick) }]}>
-            {index % labelEvery === 0 && Math.abs(tick - value) >= (max - min) * .065 &&
-              <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.caption}>{format(tick)}</Text>}
+          return <View key={tick} style={[styles.tick, { bottom: 21 + band }, index % majorEvery === 0 && styles.major, { left: left(tick) }]}>
+            {index % labelEvery === 0 && Math.abs(tick - value) >= (max - min) * .065 * grow &&
+              <Text maxFontSizeMultiplier={LABEL_SCALE} style={[styles.caption, caption, tick === min && styles.first, tick === max && styles.last]}>{format(tick)}</Text>}
           </View>;
         })}
-        <View style={[styles.needle, { left: left(value) }]}>
-          <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.caption, styles.current]}>{format(value)}</Text>
+        <View style={[styles.needle, { bottom: 21 + band, left: left(value) }]}>
+          <Text maxFontSizeMultiplier={LABEL_SCALE} style={[styles.caption, caption, styles.current]}>{format(value)}</Text>
         </View>
       </View>
     </View>
@@ -131,12 +139,17 @@ export function FixedPriceScale({ min, max, step, majorEvery, labelEvery, value,
 }
 
 const styles = StyleSheet.create({
-  inset: { paddingHorizontal: space.sm },
+  // The track keeps its old place: the box reaches 12 px further out on each side and the track starts 20 px inside it.
+  inset: { marginHorizontal: space.sm - PAD },
   scale: { height: TARGET, position: 'relative' },
+  track: { position: 'absolute', top: 0, bottom: 0, left: PAD, right: PAD },
   tick: { position: 'absolute', bottom: 21, width: 1.5, height: 8, backgroundColor: color.lineStrong },
   major: { height: 14, backgroundColor: color.priceEditable },
   needle: { position: 'absolute', bottom: 21, width: 2, height: 26, marginLeft: -1, backgroundColor: color.ink },
-  // The scale keeps its height, so its figures grow a little and never over the marks; the value is large above it.
-  caption: { ...type.small, position: 'absolute', bottom: -21, left: -19, width: 40, textAlign: 'center', fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.small.lineHeight, ONE_LINE_MAX_SCALE) },
+  // The box grows with its figures (up to 200 %), so they never reach the marks; the value is large above it.
+  caption: { ...type.small, position: 'absolute', left: -27, width: 56, textAlign: 'center', fontSize: cappedSize(11, LABEL_SCALE), lineHeight: cappedSize(LABEL_LINE, LABEL_SCALE) },
   current: { color: color.ink, fontFamily: type.strong.fontFamily },
+  // The end figures lean inward, so at 200 % «100» still ends inside the box and its focus ring.
+  first: { left: -1, textAlign: 'left' },
+  last: { left: -55, textAlign: 'right' },
 });

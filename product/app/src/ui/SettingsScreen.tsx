@@ -112,7 +112,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     revealRow.current?.measureLayout(content.current, (_x, y) => {
       if (completedReveal.current === reveal) return;
       completedReveal.current = reveal;
-      scroll.current?.scrollTo({ y, animated: false });
+      // The row lands flush under «‹ Ajustes»: with the screen's 20 px above it, the end of the caption showed cut at the
+      // seam at 200 % (P-39 round 2, Minor).
+      scroll.current?.scrollTo({ y: y + space.xl, animated: false });
       if (reveal.flash) setFlashId(reveal.id);
       setReveal((current) => current === reveal ? null : current);
     }, () => {});
@@ -127,8 +129,8 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     const base = pricing?.prices.find((price) => price.isBase);
     const cents = (price: WorkshopPrice) => example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents;
     if (!row || !base || !example || cents(row) === undefined || cents(base) === undefined) return null;
-    return { row: { name: priceName(row), isBase: row.isBase, multiplier: row.multiplier, priceCents: cents(row)! },
-      base: { name: priceName(base), isBase: true, multiplier: base.multiplier, priceCents: cents(base)! }, costCents: example.totals.costCents };
+    return { row: { isBase: row.isBase, multiplier: row.multiplier, priceCents: cents(row)! },
+      base: { isBase: true, multiplier: base.multiplier, priceCents: cents(base)! }, costCents: example.totals.costCents };
   };
   const latestRow = useRef(tutorialRow);
   latestRow.current = tutorialRow;
@@ -139,7 +141,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   useEffect(() => {
     if (!released) return;
     const data = tutorialOn && selectedId ? latestRow.current(selectedId) : null;
-    if (data) setTutorialLine({ text: tutorialReleaseLine(data.row.priceCents, data.costCents), released: true });
+    if (data) setTutorialLine({ text: tutorialReleaseLine(data), released: true });
   }, [released]);
 
   function understood() {
@@ -498,6 +500,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
           controlRef={control('discard')} onUndo={bringBackChanges} />}
         {selected && <Pressable accessible={false} focusable={false} style={styles.dismissArea} onPress={() => select(null)} />}
         <ChevronRow label="Calcular porcentaje" onPress={() => {
+          // The block of «Guardar precios» and «Descartar cambios» closes on discarding, so this row rises under the same
+          // pointer: the second click of a double click must not open the calculator (#380 review). Same window as #358.
+          if (Date.now() - discardedAt.current < 600) return;
           select(null);
           setFlashId(null);
           setCalculatorOpen(true);
@@ -520,8 +525,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.xs },
   intro: { gap: space.md },
-  caption: { ...type.small, textAlign: 'center', marginBottom: space.sm },
-  captionLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: space.sm },
+  // P-39 round 2: on the screen's left edge, with «Cambiar» or «Listo» at the right of the same line (ronda1-b1).
+  caption: { ...type.small, marginBottom: space.sm },
+  captionLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.sm },
   captionText: { marginBottom: 0, flexShrink: 1 },
   change: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'center' },
   changeLabel: { ...type.strong, color: color.blue },
@@ -530,9 +536,11 @@ const styles = StyleSheet.create({
   pickChosen: { color: color.ink },
   // The line lives inside the chosen row, in its cream gold, between the row and the ruler: no edge and no bold (P-39).
   chosen: { paddingBottom: space.sm, gap: space.xs },
-  explain: { gap: 0 },
+  // With the block's own 4 px, 8 px of air before the ruler, so a tap on «Entendido» never lands on the slider (P-39 round 2).
+  explain: { gap: 0, marginBottom: space.xs },
   understood: { minHeight: TARGET, minWidth: TARGET, alignSelf: 'flex-start', justifyContent: 'center' },
-  understoodLabel: { ...type.strong, color: color.blue },
+  // On priceSelected blue gives 4.34:1; ink gives 7.35:1 (INFORME-GEMINI-387, Major 3).
+  understoodLabel: { ...type.strong, color: color.ink },
   table: { marginHorizontal: -space.xl, borderTopColor: color.line, borderTopWidth: StyleSheet.hairlineWidth },
   undoPrice: { paddingHorizontal: space.xl },
   plus: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm },
