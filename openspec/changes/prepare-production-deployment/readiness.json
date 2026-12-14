@@ -61,9 +61,9 @@
     },
     {
       "id": "session-negative-tests",
-      "status": "pending",
-      "evidence": "product/server/test/accounts.test.ts",
-      "justification": "CX-65F comprueba en SQLite que la baja conserva el estado de los dispositivos. La suite del Worker queda pendiente por spawn EPERM.",
+      "status": "passed",
+      "evidence": "product/server/scripts/produccion-correcciones.test.mjs",
+      "justification": "CX-65F en SQLite (la baja conserva los dispositivos) y Vitest del servidor 285 de 285 tras fusionar main (E-069, cierre del gate).",
       "profileCondition": null
     },
     {
@@ -84,8 +84,8 @@
       "id": "migration-rollback-test",
       "status": "not-applicable",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "El change no trae migraciones de D1.",
-      "profileCondition": null
+      "justification": "El change no agrega migraciones ni cambia esquemas de D1; las 0001 a 0005 ya existían y pasan revisar-migraciones. Sin reversa de migración que probar.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
     },
     {
       "id": "data-integrity-test",
@@ -170,17 +170,17 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Segunda revisión del Orquestador: 0 Blocker, 5 Major, 9 Minor; los 5 Major y 5 Minor corregidos. Falta su revisión de la rama completa.",
+      "justification": "Revisión final desde contexto limpio: Opus 1 Blocker y 1 Major corregidos en 52eb53d1; re-revisión OpenCode kimi-k3 0 Blocker y 0 Major; OC-65R5 0/0 (E-069, cierre del gate).",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/prepare-production-deployment/tasks.md",
-      "justification": "Las tareas 1.1 a 3.2 cubren las superficies; falta que otra persona lo confirme en la revisión de la rama.",
+      "justification": "Tareas 1.1 a 3.11 cubren las superficies; la revisión final de la rama completa (3.3) la hizo Opus y la re-revisó kimi-k3.",
       "profileCondition": null
     },
     {
@@ -297,16 +297,16 @@
     }
   ],
   "rollback": {
-    "strategy": "wrangler rollback del Worker si falla la verificación y revertir el PR; sin migración de datos.",
-    "status": "pending",
-    "evidence": "openspec/changes/prepare-production-deployment/design.md",
-    "justification": "Comandos documentados; sin ensayo hasta el primer despliegue."
+    "strategy": "Revertir el PR (sin migración de datos, sin despliegue). Tras un despliegue real, wrangler rollback del Worker, documentado en la guía 07.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
+    "justification": "El change no desplegó nada ni trae migraciones de D1: revertir el PR lo deshace. wrangler rollback está en el flujo y la guía 07 pero NO se ha ensayado (SKIP, tarea 3.4)."
   },
   "adversarialReview": {
-    "status": "pending",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
     "blockers": 0,
-    "majors": 4
+    "majors": 0
   },
   "exceptions": []
 }

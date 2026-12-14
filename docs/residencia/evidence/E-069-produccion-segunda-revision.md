@@ -161,3 +161,26 @@ Pruebas (copia local, D1 local y datos inventados):
 Revisión independiente de `ebf98c12` (subagente, contexto limpio): OK, 0 Blocker, 0 Major, 2 Minor, 2 Question. Corregidos: la guía 07 dice que un primer despliegue con **todas** las migraciones aplicadas y luego fallido sale igual (base vacía nueva); y que relanzar a mano una copia cuyo id ya usó una instancia en `error` necesita otro id de instancia (4.3; guía 06). Preguntas: `backup.test.ts` imprime «uncaught exception … code had hung» (WARN: ya salía en `4492f123`, viene de la prueba del Workflow con el cron y no falla ninguna prueba); el job de limpieza también corre si la corrida se cancela (guía 0.6, sin probar).
 
 Sin despliegue, sin secretos ni recursos creados, sin PR.
+
+## Cierre del gate de archivo (Orquestador, 14 de diciembre)
+
+Revisión final de la rama completa (tarea 3.3), desde contexto limpio.
+
+| Revisión | Resultado |
+|---|---|
+| Opus | 1 Blocker (`alta-cuenta` no promovía la fila pendiente de `accounts`) y 1 Major (`baja-cuenta` revocaba y borraba el teléfono, D-054); corregidos en `52eb53d1` (CX-65F) |
+| OpenCode kimi-k3, re-revisión | 0 Blocker, 0 Major; su Minor (prueba temporal frágil) quedó corregido con el margen de 2 s de SQLite |
+| OpenCode kimi-k3, OC-65R5 (previa) | 0 Blocker, 0 Major |
+
+Pruebas tras fusionar `main` (tarea 2.2):
+
+| Comprobación | Resultado |
+|---|---|
+| Servidor: Vitest | PASS, 285 de 285 |
+| Servidor: `tsc` | PASS, sin errores |
+| `node --test scripts/*.test.mjs` | PASS, 126; los únicos fallos locales son las pruebas de certificado y cifrado del APK (necesitan `keytool` y `openssl`): SKIP local, no PASS |
+| Pruebas CX-65F de cuentas (`produccion-correcciones.test.mjs`) | PASS: `promueve una solicitud pendiente y permite el alta con un dispositivo conservado`; la baja conserva los dispositivos |
+| Pruebas de respaldo antes de migrar (`produccion-esquema.test.mjs`, `produccion-codex.test.mjs`) | PASS: primer despliegue con esquema vacío, respaldo `ok` de menos de 26 h |
+| `wrangler rollback`, `/health`, simulacro del flujo, actionlint, shellcheck | SKIP: no se ejecutaron; son la tarea 3.4 (gate manual de Ignacio) |
+
+Reversa: el change no desplegó nada y no trae migraciones de D1. Revertir el PR basta; la reversa operativa (`wrangler rollback`) está en la guía 07 y en el flujo, y no se ha ensayado.
