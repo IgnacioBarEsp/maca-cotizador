@@ -441,11 +441,10 @@ describe('cuentas autorizadas', () => {
 
   it('arma INSERT que no duplica, DELETE y comprobaciones', () => {
     const sql = allowlistSql(uid);
-    assert.equal(sql.insert, `INSERT INTO allowlist (uid) VALUES ('${uid}') ON CONFLICT (uid) DO NOTHING`);
-    assert.equal(sql.remove, `DELETE FROM allowlist WHERE uid = '${uid}'`);
+    assert.match(sql.insert, /^INSERT INTO accounts .* ON CONFLICT \(uid\) DO UPDATE .*; INSERT INTO allowlist .* DO NOTHING$/);
+    assert.match(sql.remove, /^DELETE FROM allowlist .*; DELETE FROM accounts .* NOT IN \(SELECT uid FROM allowlist\)$/);
     assert.equal(sql.check, `SELECT COUNT(*) AS n FROM allowlist WHERE uid = '${uid}'`);
     assert.match(sql.devices, /revoked_at IS NULL/);
-    assert.match(sql.revoke, /^UPDATE devices SET revoked_at = strftime\('%Y-%m-%dT%H:%M:%fZ', 'now'\) WHERE uid = '.*' AND revoked_at IS NULL$/);
   });
 
   it('rechaza uids con comillas, espacios, vacíos o largos', () => {
@@ -459,7 +458,7 @@ describe('cuentas autorizadas', () => {
     const code = await main(['alta-cuenta', '--config', config, '--uid', uid], { print: out.print, run: () => assert.fail('no debe llamar a Wrangler') });
     assert.equal(code, 0);
     assert.equal(out.lines[0], 'Destino: Worker worker-ficticio-produccion, base d1-ficticia-produccion, REMOTA');
-    assert.match(out.text(), /d1 execute DB --remote --config .* --command "INSERT INTO allowlist/);
+    assert.match(out.text(), /d1 execute DB --remote --config .* --command "INSERT INTO accounts/);
   });
 
   it('alta con --ejecutar si inserta y comprueba; falla si no quedó la fila', async () => {
@@ -505,27 +504,19 @@ describe('cuentas autorizadas', () => {
     assert.ok(calls.every((args) => args.includes('--json')), 'sin --dispositivos-sincronizados no borra');
   });
 
-  it('baja con las dos confirmaciones borra, revoca dispositivos y comprueba ambas cosas', async () => {
+  it('baja detecta si quedó una ficha personal tras quitar el acceso', async () => {
     let removed = false;
-    let revoked = false;
     const run = (args) => {
-      const statement = args.at(-1);
-      if (!args.includes('--json') && statement.includes('DELETE FROM allowlist')) removed = true;
-      if (!args.includes('--json') && statement.includes('UPDATE devices')) revoked = true;
-      if (!args.includes('--json')) return { status: 0, stdout: '' };
-      return d1(removed ? 0 : 1, revoked ? 0 : 2)(args);
+      if (!args.includes('--json')) {
+        removed = true;
+        return { status: 0, stdout: '' };
+      }
+      return d1(removed && args.at(-1).includes('FROM allowlist') ? 0 : 1, 2)(args);
     };
     const args = ['baja-cuenta', '--config', config, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si'];
     const out = capture();
-    assert.equal(await main(args, { print: out.print, run }), 0);
-    assert.equal(removed, true);
-    assert.equal(revoked, true);
-    assert.match(out.text(), /PASS baja: .* sus 2 dispositivo\(s\) quedaron revocados/);
-    // Si el DELETE o la revocación no quedaron, falla.
-    assert.equal(await main(args, { print: silent, run: d1(1, 1) }), 1);
-    const absent = capture();
-    assert.equal(await main(args, { print: absent.print, run: d1(0) }), 0);
-    assert.match(absent.text(), /no está en el allowlist/);
+    assert.equal(await main(args, { print: out.print, run }), 1);
+    assert.match(out.text(), /FAIL baja: la fila sigue en accounts/);
   });
 
   // Prueba local de punta a punta: Wrangler contra una D1 local en una carpeta temporal, sin red ni cuenta.
@@ -543,13 +534,13 @@ describe('cuentas autorizadas', () => {
     const add = capture();
     assert.equal(await main(['alta-cuenta', ...common, '--uid', uid, '--ejecutar', 'si'], opts(add)), 0);
     assert.equal(await main(['alta-cuenta', ...common, '--uid', uid, '--ejecutar', 'si'], opts(add)), 0);
-    assert.deepEqual(add.lines.filter((line) => line.startsWith('PASS')), Array(2).fill('PASS alta: la cuenta está en el allowlist (1 fila).'));
+    assert.deepEqual(add.lines.filter((line) => line.startsWith('PASS')), Array(2).fill('PASS alta: la cuenta está en el allowlist como administradora activa.'));
     assert.match(add.lines[0], /^Destino: Worker .*, base .*, LOCAL$/);
     const listed = capture();
     assert.equal(await main(['lista-cuentas', ...common], opts(listed)), 0);
     assert.match(listed.text(), new RegExp(`1 cuenta\\(s\\) en el allowlist\\.\\n- ${uid}: 0 dispositivo\\(s\\) activo\\(s\\)`));
     const removed = capture();
-    assert.equal(await main(['baja-cuenta', ...common, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si'], opts(removed)), 0);
+    assert.equal(await main(['baja-cuenta', ...common, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si', '--ultima-admin', 'si'], opts(removed)), 0);
     assert.match(removed.text(), /PASS baja/);
   });
 });

@@ -55,15 +55,15 @@
     {
       "id": "authorization-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "produccion-correcciones.test.mjs: baja a medias y alta bloqueada, con D1 local.",
+      "evidence": "product/server/scripts/produccion-correcciones.test.mjs",
+      "justification": "CX-65F en SQLite: promoción de una solicitante y protección de la última administradora salvo confirmación explícita.",
       "profileCondition": null
     },
     {
       "id": "session-negative-tests",
-      "status": "passed",
-      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Un dispositivo de una baja a medias no revive al dar de alta la cuenta (prueba local con D1).",
+      "status": "pending",
+      "evidence": "product/server/test/accounts.test.ts",
+      "justification": "CX-65F comprueba en SQLite que la baja conserva el estado de los dispositivos. La suite del Worker queda pendiente por spawn EPERM.",
       "profileCondition": null
     },
     {
@@ -90,15 +90,15 @@
     {
       "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Baja en una operación: revoca y quita, y comprueba ambas cosas aunque la cuenta ya no esté.",
+      "evidence": "product/server/scripts/produccion-correcciones.test.mjs",
+      "justification": "CX-65F en SQLite: la baja quita el acceso y la ficha personal y conserva los dispositivos activos y revocados.",
       "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Repetir la baja tras un corte revoca los dispositivos que quedaron.",
+      "evidence": "product/server/scripts/produccion-correcciones.test.mjs",
+      "justification": "CX-65F en SQLite: repetir la baja de una cuenta ausente devuelve éxito y una ficha sin acceso se puede limpiar.",
       "profileCondition": null
     },
     {
@@ -202,9 +202,9 @@
     {
       "id": "recovery-path-verification",
       "kind": "manual",
-      "status": "verified",
+      "status": "pending",
       "ref": "product/server/scripts/produccion-correcciones.test.mjs",
-      "justification": "Prueba con D1 local: repetir la baja tras un corte revoca los dispositivos que quedaron.",
+      "justification": "Recuperación probada automáticamente en SQLite dejando los dispositivos intactos. Falta el ensayo operativo.",
       "profileCondition": null
     },
     {

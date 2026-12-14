@@ -2,12 +2,13 @@
 // Valores ficticios. Importa el módulo entero para que una función que falte falle solo su prueba.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { after, before, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import * as produccion from './produccion.mjs';
 
 const SERVER = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,107 +69,89 @@ async function problems(env) {
   assert.fail('se esperaba configuracion_invalida');
 }
 
-describe('baja a medias (Major 1)', () => {
+describe('alta y baja de cuentas con rol (CX-65F)', () => {
   const uid = 'UidFicticio0000000000000001';
-  let config;
-  before(() => {
-    config = join(work, 'wrangler.cuentas.jsonc');
-    writeFileSync(config, JSON.stringify({ name: 'worker-ficticio-produccion', d1_databases: [{ binding: 'DB', database_name: 'd1-ficticia-produccion' }] }));
-  });
-  /** D1 simulada: allowlist y dispositivos activos, con lo que hacen las escrituras. */
-  const fakeD1 = (state) => {
-    const writes = [];
-    const run = (args) => {
-      const statement = args.at(-1);
-      if (!args.includes('--json')) {
-        writes.push(statement);
-        if (state.failWrite) return { status: 1, stderr: 'error ficticio' };
-        if (/UPDATE devices SET revoked_at/.test(statement)) state.devices = 0;
-        if (/DELETE FROM allowlist/.test(statement)) state.listed = 0;
-        if (/INSERT INTO allowlist/.test(statement)) state.listed = 1;
-        return { status: 0, stdout: '' };
-      }
-      const n = statement.includes('FROM devices') ? state.devices : state.listed;
-      return { status: 0, stdout: JSON.stringify([{ results: [{ n }] }]) };
-    };
-    return { run, writes };
+  const founder = 'FundadoraFicticia';
+  const oldDate = '2026-12-11T00:00:00.000Z';
+  let db;
+  let common;
+  const run = (args) => {
+    const statement = args.at(-1);
+    if (!args.includes('--json')) {
+      db.exec(statement);
+      return { status: 0, stdout: '' };
+    }
+    return { status: 0, stdout: JSON.stringify([{ results: sql(statement) }]) };
   };
-  const confirmed = () => ['baja-cuenta', '--config', config, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si'];
+  const opts = { print: silent, run };
+  const alta = () => ['alta-cuenta', ...common, '--uid', uid, '--ejecutar', 'si'];
+  const baja = () => ['baja-cuenta', ...common, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si'];
+  const sql = (statement) => db.prepare(statement).all().map((row) => ({ ...row }));
+  const account = () => sql(`SELECT name, email, role, status, decided_at FROM accounts WHERE uid = '${uid}'`);
+  const listed = () => sql(`SELECT uid FROM allowlist WHERE uid = '${uid}'`);
+  const devices = () => sql(`SELECT id, revoked_at FROM devices WHERE uid = '${uid}' ORDER BY id`);
 
-  it('quita y revoca en una sola escritura, revocando primero', async () => {
-    const d1 = fakeD1({ listed: 1, devices: 2 });
-    const out = capture();
-    assert.equal(await produccion.main(confirmed(), { print: out.print, run: d1.run }), 0);
-    assert.equal(d1.writes.length, 1, 'una sola operación');
-    const [write] = d1.writes;
-    assert.ok(write.indexOf('UPDATE devices SET revoked_at') >= 0 && write.indexOf('DELETE FROM allowlist') > write.indexOf('UPDATE devices'));
-    assert.match(out.text(), /PASS baja/);
+  before(() => {
+    const config = join(work, 'wrangler.cuentas.jsonc');
+    writeFileSync(config, JSON.stringify({ name: 'worker-ficticio-produccion' }), 'utf8');
+    common = ['--config', config, '--local', 'si'];
   });
 
-  it('si la cuenta ya no está pero quedan dispositivos activos, los revoca y lo comprueba', async () => {
-    const d1 = fakeD1({ listed: 0, devices: 2 });
-    const out = capture();
-    assert.equal(await produccion.main(confirmed(), { print: out.print, run: d1.run }), 0);
-    assert.equal(d1.writes.length, 1);
-    assert.match(d1.writes[0], /UPDATE devices SET revoked_at/);
-    assert.match(out.text(), /quedó a medias/);
-    assert.match(out.text(), /PASS baja/);
-    assert.equal(d1.run(['--json', 'SELECT COUNT(*) AS n FROM devices']).stdout, JSON.stringify([{ results: [{ n: 0 }] }]));
+  beforeEach(() => {
+    db = new DatabaseSync(':memory:');
+    for (const migration of produccion.localMigrations()) {
+      db.exec(readFileSync(join(SERVER, 'migrations', migration), 'utf8'));
+    }
+    db.exec(`
+      INSERT INTO devices (id, uid, credential_hash, created_at, last_seen, revoked_at) VALUES
+        ('activo', '${uid}', 'x', '${oldDate}', '${oldDate}', NULL),
+        ('revocado', '${uid}', 'y', '${oldDate}', '${oldDate}', '${oldDate}')`);
   });
 
-  it('sin confirmar, una baja a medias solo se informa', async () => {
-    const d1 = fakeD1({ listed: 0, devices: 1 });
-    const out = capture();
-    assert.equal(await produccion.main(['baja-cuenta', '--config', config, '--uid', uid], { print: out.print, run: d1.run }), 0);
-    assert.equal(d1.writes.length, 0);
-    assert.match(out.text(), /quedó a medias/);
-    assert.match(out.text(), /No se ejecutó/);
+  afterEach(() => db.close());
+
+  it('promueve una solicitud pendiente y permite el alta con un dispositivo conservado', async () => {
+    db.exec(`INSERT INTO accounts (uid, name, email, status, requested_at)
+      VALUES ('${uid}', 'Florista ficticia', 'florista@example.test', 'pendiente', '${oldDate}')`);
+    const before = Date.now();
+    assert.equal(await produccion.main(alta(), opts), 0);
+    assert.deepEqual(listed(), [{ uid }]);
+    const [{ decided_at, ...profile }] = account();
+    assert.deepEqual(profile, { name: 'Florista ficticia', email: 'florista@example.test', role: 'admin', status: 'activa' });
+    assert.equal(new Date(decided_at).toISOString(), decided_at);
+    assert.ok(Date.parse(decided_at) >= before && Date.parse(decided_at) <= Date.now());
   });
 
-  it('sin cuenta ni dispositivos no hay nada que hacer', async () => {
-    const d1 = fakeD1({ listed: 0, devices: 0 });
+  it('protege a la última administradora y permite quitarla con confirmación explícita', async () => {
+    assert.equal(await produccion.main(alta(), opts), 0);
+    db.exec(`INSERT INTO accounts (uid, role, status) VALUES ('otra-cuenta', 'colaboradora', 'activa');
+      INSERT INTO allowlist (uid) VALUES ('otra-cuenta')`);
+    const original = account();
     const out = capture();
-    assert.equal(await produccion.main(confirmed(), { print: out.print, run: d1.run }), 0);
-    assert.equal(d1.writes.length, 0);
-    assert.match(out.text(), /no está en el allowlist y no tiene dispositivos activos/);
+    assert.equal(await produccion.main(baja(), { ...opts, print: out.print }), 1);
+    assert.match(out.text(), /última administradora.*--ultima-admin si/);
+    assert.deepEqual(listed(), [{ uid }]);
+    assert.deepEqual(account(), original);
+    await assert.rejects(produccion.main([...baja(), '--ultima-admin', 'no'], opts), /--ultima-admin solo acepta si/);
+    assert.equal(await produccion.main([...baja(), '--ultima-admin', 'si'], opts), 0);
+    assert.deepEqual(listed(), []);
+    assert.deepEqual(account(), []);
+    assert.deepEqual(devices(), [{ id: 'activo', revoked_at: null }, { id: 'revocado', revoked_at: oldDate }]);
+    assert.equal(await produccion.main(baja(), opts), 0);
   });
 
-  it('si la escritura falla, no sigue y sale con error', async () => {
-    const d1 = fakeD1({ listed: 1, devices: 1, failWrite: true });
-    await assert.rejects(produccion.main(confirmed(), { print: silent, run: d1.run }), /wrangler_fallo:baja/);
-    assert.equal(d1.writes.length, 1);
-  });
+  it('cuenta a una fundadora sin ficha y limpia una ficha huérfana sin revocar', async () => {
+    db.exec(`INSERT INTO allowlist (uid) VALUES ('${founder}')`);
+    assert.equal(await produccion.main(alta(), opts), 0);
+    assert.equal(await produccion.main(baja(), opts), 0);
+    assert.deepEqual(listed(), []);
+    assert.deepEqual(account(), []);
+    assert.deepEqual(sql(`SELECT uid FROM allowlist WHERE uid = '${founder}'`), [{ uid: founder }]);
 
-  it('el alta se niega si la cuenta trae dispositivos viejos activos', async () => {
-    const d1 = fakeD1({ listed: 0, devices: 1 });
-    const out = capture();
-    assert.equal(await produccion.main(['alta-cuenta', '--config', config, '--uid', uid, '--ejecutar', 'si'], { print: out.print, run: d1.run }), 1);
-    assert.equal(d1.writes.length, 0, 'no inserta');
-    assert.match(out.text(), /FAIL alta: .*1 dispositivo\(s\) activo\(s\).*baja-cuenta/);
-  });
-
-  it('en una D1 local: baja a medias, alta bloqueada, baja completa y alta otra vez', { timeout: 180_000 }, async () => {
-    const persist = join(work, 'd1-local');
-    const wrangler = join(SERVER, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-    const env = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' };
-    const d1 = (...args) => spawnSync(process.execPath, [wrangler, 'd1', ...args, '--local', '--persist-to', persist, '--config', 'wrangler.jsonc'], { cwd: SERVER, encoding: 'utf8', env });
-    const migrate = d1('migrations', 'apply', 'DB');
-    assert.equal(migrate.status, 0, migrate.stderr);
-    const common = ['--config', 'wrangler.jsonc', '--local', 'si', '--persistir-en', persist];
-    const opts = { print: silent, cwd: SERVER };
-    assert.equal(await produccion.main(['alta-cuenta', ...common, '--uid', uid, '--ejecutar', 'si'], opts), 0);
-    const now = '2026-12-11T00:00:00.000Z';
-    const seeded = d1('execute', 'DB', '--command', `INSERT INTO devices (id, uid, credential_hash, created_at, last_seen) VALUES ('disp-ficticio-1', '${uid}', 'x', '${now}', '${now}')`);
-    assert.equal(seeded.status, 0, seeded.stderr);
-    // Baja a medias como la de 17af3da: se quitó la cuenta y la revocación no llegó.
-    assert.equal(d1('execute', 'DB', '--command', `DELETE FROM allowlist WHERE uid = '${uid}'`).status, 0);
-    assert.equal(await produccion.main(['alta-cuenta', ...common, '--uid', uid, '--ejecutar', 'si'], opts), 1);
-    const out = capture();
-    assert.equal(await produccion.main(['baja-cuenta', ...common, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si'], { ...opts, print: out.print }), 0);
-    assert.match(out.text(), /PASS baja/);
-    const revoked = d1('execute', 'DB', '--json', '--command', `SELECT revoked_at FROM devices WHERE id = 'disp-ficticio-1'`);
-    assert.match(JSON.parse(revoked.stdout)[0].results[0].revoked_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-    assert.equal(await produccion.main(['alta-cuenta', ...common, '--uid', uid, '--ejecutar', 'si'], opts), 0);
+    db.exec(`INSERT INTO accounts (uid, email, status) VALUES ('${uid}', 'florista@example.test', 'pendiente')`);
+    assert.equal(await produccion.main(baja(), opts), 0);
+    assert.deepEqual(account(), []);
+    assert.deepEqual(devices(), [{ id: 'activo', revoked_at: null }, { id: 'revocado', revoked_at: oldDate }]);
   });
 });
 

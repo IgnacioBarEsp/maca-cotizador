@@ -4,7 +4,7 @@ MACA necesita un camino de producción separado de QA, manual y reversible, ante
 ## What Changes
 - Flujos manuales `deploy-produccion.yml` y `apk-produccion.yml`, solo desde `main`, con `confirmar=produccion` y el entorno `produccion`.
 - Separación de QA obligatoria: cada referencia de QA debe existir; IDs y nombres se normalizan, la URL se compara por origen y el APK compara la huella SHA-256 del certificado de firma, no el texto del almacén.
-- `produccion.mjs`: alta y baja del allowlist. La baja revoca dispositivos y quita la cuenta en una sola operación y comprueba las dos cosas aunque la cuenta ya no esté; el alta se niega si encuentra una baja a medias.
+- `produccion.mjs`: el alta registra una administradora activa en `accounts` y habilita su acceso en el allowlist. La baja retira ese acceso y borra la ficha personal, conserva los dispositivos según D-054 y protege a la última administradora salvo confirmación explícita.
 - Vigilante del respaldo con un token que solo lee KV y avisos de texto fijo; busca el issue de aviso en todas las páginas.
 - Compuerta de migraciones: también detecta `UPDATE` con espacios alrededor del punto y `ON CONFLICT ... DO UPDATE`; la exportación web se revisa antes de tocar D1.
 - APK: el resultado de `sdkmanager` se conserva con `pipefail`; una etiqueta `produccion-vX.Y.Z` que ya existe en otro commit detiene el flujo.

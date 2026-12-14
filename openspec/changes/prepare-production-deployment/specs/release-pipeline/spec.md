@@ -76,12 +76,19 @@ The backup watcher SHALL read KV with a read-only token and SHALL write only fix
 
 ### Requirement: Allowlist removal and addition
 
-Removing an account SHALL revoke its active devices and remove it from the allowlist in one operation, revoking first, and SHALL check both results even when the account is no longer listed. Adding an account SHALL be refused while it still has active devices from an unfinished removal.
+Adding an account SHALL upsert its active administrator profile with the current decision time and add the UID to the allowlist in one operation. Removing an account SHALL delete its allowlist entry and its personal profile in one operation, preserve device records and their revocation state, and refuse to remove the last administrator unless the operator explicitly supplies `--ultima-admin si`.
 
-#### Scenario: A previous removal stopped halfway
-- **WHEN** an account is missing from the allowlist but has active devices
-- **THEN** adding it fails without inserting anything
-- **AND** repeating the removal revokes those devices.
+#### Scenario: The first administrator already requested access
+- **WHEN** the operator adds a UID with a pending account profile and a device that was retained
+- **THEN** the account enters the allowlist and its profile becomes an active administrator with the current decision time.
+
+#### Scenario: The operator tries to remove the last administrator
+- **WHEN** the operator confirms removal of the last administrator without `--ultima-admin si`
+- **THEN** the command fails and preserves both the allowlist entry and the personal profile.
+
+#### Scenario: An account already lost access
+- **WHEN** the operator confirms removal of a UID that still has a profile but is absent from the allowlist
+- **THEN** the command deletes the remaining profile and preserves all device revocation states.
 
 ### Requirement: Separate test app package
 

@@ -43,7 +43,7 @@
 //       Lee respaldo/estado del KV remoto; sale con 1 si no está bien.
 //   node scripts/produccion.mjs lista-cuentas --config <archivo>
 //   node scripts/produccion.mjs alta-cuenta --config <archivo> --uid <uid> [--ejecutar si]
-//   node scripts/produccion.mjs baja-cuenta --config <archivo> --uid <uid> [--ejecutar si --dispositivos-sincronizados si]
+//   node scripts/produccion.mjs baja-cuenta --config <archivo> --uid <uid> [--ejecutar si --dispositivos-sincronizados si] [--ultima-admin si]
 //       Cuentas del allowlist de D1. Alta y baja solo imprimen el comando si no llevan --ejecutar si.
 //       Comunes: --local si y --persistir-en <carpeta> para probar contra una D1 local.
 import { spawnSync } from 'node:child_process';
@@ -141,7 +141,7 @@ const ALLOWED_OPTIONS = {
   'respaldo-antes-de-migrar': ['config', 'max-horas', 'primer-despliegue'],
   'lista-cuentas': ACCOUNT_OPTIONS,
   'alta-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar'],
-  'baja-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar', 'dispositivos-sincronizados'],
+  'baja-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar', 'dispositivos-sincronizados', 'ultima-admin'],
 };
 
 /** Parses `--name value` pairs and refuses options the command does not take. */
@@ -615,15 +615,22 @@ export function kvRead({ status, stdout = '', stderr = '' }) {
 }
 
 /** SQL for one allowlist account; refuses anything that is not a plain Firebase uid. */
-export function allowlistSql(uid) {
+export function allowlistSql(uid, allowLastAdmin = false) {
   if (!UID.test(uid ?? '')) throw new Error('uid_invalido: solo letras, números, - y _, hasta 128');
+  // Como en accounts.ts, una fundadora en el allowlist sin fila en accounts cuenta como administradora.
+  const canRemove = `COALESCE((SELECT role FROM accounts WHERE uid = '${uid}'), 'admin') != 'admin'
+    OR EXISTS (SELECT 1 FROM allowlist l LEFT JOIN accounts a ON a.uid = l.uid
+      WHERE l.uid != '${uid}' AND COALESCE(a.role, 'admin') = 'admin')`;
   return {
-    insert: `INSERT INTO allowlist (uid) VALUES ('${uid}') ON CONFLICT (uid) DO NOTHING`,
-    remove: `DELETE FROM allowlist WHERE uid = '${uid}'`,
+    insert: `INSERT INTO accounts (uid, role, status, decided_at) VALUES ('${uid}', 'admin', 'activa', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      ON CONFLICT (uid) DO UPDATE SET role = excluded.role, status = excluded.status, decided_at = excluded.decided_at;
+      INSERT INTO allowlist (uid) VALUES ('${uid}') ON CONFLICT (uid) DO NOTHING`.replace(/\n\s*/g, ' '),
+    remove: `DELETE FROM allowlist WHERE uid = '${uid}'${allowLastAdmin ? '' : ` AND (${canRemove})`};
+      DELETE FROM accounts WHERE uid = '${uid}' AND uid NOT IN (SELECT uid FROM allowlist)`.replace(/\n\s*/g, ' '),
     check: `SELECT COUNT(*) AS n FROM allowlist WHERE uid = '${uid}'`,
+    profile: `SELECT COUNT(*) AS n FROM accounts WHERE uid = '${uid}'`,
+    admin: `SELECT COUNT(*) AS n FROM accounts a JOIN allowlist l ON l.uid = a.uid WHERE a.uid = '${uid}' AND a.role = 'admin' AND a.status = 'activa' AND a.decided_at IS NOT NULL`,
     devices: `SELECT COUNT(*) AS n FROM devices WHERE uid = '${uid}' AND revoked_at IS NULL`,
-    // Mismo formato que auth.ts (toISOString). No se borran filas de devices: el código es la autoría (D-014).
-    revoke: `UPDATE devices SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE uid = '${uid}' AND revoked_at IS NULL`,
   };
 }
 
@@ -873,8 +880,10 @@ export async function main(argv, { env = process.env, print = console.log, run =
   if (parsed['dispositivos-sincronizados'] !== undefined && parsed['dispositivos-sincronizados'] !== 'si') {
     throw new Error('opcion_invalida:--dispositivos-sincronizados solo acepta si');
   }
+  if (parsed['ultima-admin'] !== undefined && parsed['ultima-admin'] !== 'si') throw new Error('opcion_invalida:--ultima-admin solo acepta si');
+  const allowLastAdmin = parsed['ultima-admin'] === 'si';
   const local = parsed.local === 'si';
-  const sql = command === 'lista-cuentas' ? null : allowlistSql(parsed.uid);
+  const sql = command === 'lista-cuentas' ? null : allowlistSql(parsed.uid, allowLastAdmin);
   const base = ['d1', 'execute', 'DB', local ? '--local' : '--remote', ...(parsed['persistir-en'] ? ['--persist-to', parsed['persistir-en']] : []), '--config', config];
   let target;
   try {
@@ -899,49 +908,38 @@ export async function main(argv, { env = process.env, print = console.log, run =
       print(shown(sql.insert));
       return 0;
     }
-    // Una baja que quitó la cuenta y no revocó deja dispositivos activos: darla de alta los reviviría.
-    if (countFromJson(query(sql.check, 'comprobacion')) === 0) {
-      const leftover = countFromJson(query(sql.devices, 'dispositivos'));
-      if (leftover > 0) {
-        print(`FAIL alta: la cuenta no está en el allowlist pero tiene ${leftover} dispositivo(s) activo(s) de una baja a medias. Termina antes la baja con baja-cuenta; no se insertó nada.`);
-        return 1;
-      }
-    }
     succeed(run([...base, '--yes', '--command', sql.insert]), 'alta');
-    const n = countFromJson(query(sql.check, 'comprobacion'));
-    print(n === 1 ? 'PASS alta: la cuenta está en el allowlist (1 fila).' : `FAIL alta: se esperaba 1 fila y hay ${n}.`);
+    const n = countFromJson(query(sql.admin, 'comprobacion'));
+    print(n === 1 ? 'PASS alta: la cuenta está en el allowlist como administradora activa.' : 'FAIL alta: la cuenta no quedó en el allowlist como administradora activa.');
     return n === 1 ? 0 : 1;
   }
-  // baja-cuenta: al salir del allowlist, sus dispositivos borran lo local, incluido lo no sincronizado (A18).
-  // Se revisan las dos cosas aunque la cuenta ya no esté: una baja anterior pudo quitarla sin revocar.
+  // D-054: conservar los dispositivos para que el Worker indique una baja de cuenta.
   const listed = countFromJson(query(sql.check, 'comprobacion'));
-  const devices = countFromJson(query(sql.devices, 'dispositivos'));
-  if (listed === 0 && devices === 0) {
-    print('La cuenta no está en el allowlist y no tiene dispositivos activos; no hay nada que dar de baja.');
+  const profile = countFromJson(query(sql.profile, 'cuenta'));
+  if (listed === 0 && profile === 0) {
+    print('La cuenta ya no está en el allowlist ni en accounts.');
     return 0;
   }
-  if (listed === 0) {
-    print(`La cuenta ya no está en el allowlist pero tiene ${devices} dispositivo(s) activo(s): una baja anterior quedó a medias. Hay que revocarlos.`);
-  } else {
-    print(`La cuenta tiene ${devices} dispositivo(s) activo(s). Al darla de baja se revocan, y borran sus datos locales, incluido lo no sincronizado.`);
-  }
-  // Una sola escritura: primero revoca, luego quita. Si se detuviera a la mitad, la cuenta sigue en el allowlist
-  // con sus dispositivos revocados (se puede repetir la baja), nunca fuera de él con dispositivos vivos.
-  const both = `${sql.revoke}; ${sql.remove}`;
+  const devices = countFromJson(query(sql.devices, 'dispositivos'));
+  print(`La cuenta tiene ${devices} dispositivo(s) activo(s). Al sincronizar tras la baja, borrarán solo los datos locales de esta cuenta, incluido lo no sincronizado.`);
   if (!execute || parsed['dispositivos-sincronizados'] !== 'si') {
     print('No se ejecutó. Sincroniza antes cada dispositivo de la cuenta y repite con --ejecutar si --dispositivos-sincronizados si.');
-    print(`Comando: ${shown(both)}`);
+    print(`Comando: ${shown(sql.remove)}`);
     return 0;
   }
-  // Guía 07, sección 7: quitarla del allowlist y revocar sus dispositivos, para que no vuelvan a entrar si la
-  // cuenta se da de alta otra vez.
-  succeed(run([...base, '--yes', '--command', both]), 'baja');
+  succeed(run([...base, '--yes', '--command', sql.remove]), 'baja');
   const n = countFromJson(query(sql.check, 'comprobacion'));
-  const active = countFromJson(query(sql.devices, 'dispositivos'));
-  if (n !== 0) print(`FAIL baja: la cuenta sigue en el allowlist (${n}).`);
-  if (active !== 0) print(`FAIL baja: quedan ${active} dispositivo(s) sin revocar.`);
-  if (n !== 0 || active !== 0) return 1;
-  print(`PASS baja: la cuenta ya no está en el allowlist y sus ${devices} dispositivo(s) quedaron revocados.`);
+  if (n !== 0) {
+    print(allowLastAdmin
+      ? 'FAIL baja: la cuenta sigue en el allowlist.'
+      : 'FAIL baja: la cuenta sigue en el allowlist. Para quitar a la última administradora, usa --ultima-admin si.');
+    return 1;
+  }
+  if (countFromJson(query(sql.profile, 'cuenta')) !== 0) {
+    print('FAIL baja: la fila sigue en accounts.');
+    return 1;
+  }
+  print('PASS baja: la cuenta ya no está en el allowlist ni en accounts.');
   return 0;
 }
 
