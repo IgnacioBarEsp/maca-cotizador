@@ -7,4 +7,10 @@
 ## 2. Evidencia
 
 - [x] 2.1 Vitest app 1216/1216, shared 317/317, `tsc --noEmit` sin errores, `src/flows` en verde (14 dic).
+## 3. Ronda 2 (crítica de Antigravity, P-29)
+
+- [x] 3.1 Galería P-29 ronda 2: Alt. 1 frente a Alt. 2 con capturas `fechas-ronda2-*.png`; elegida Alt. 1 por delegación.
+- [x] 3.2 `SpecialDates.tsx`: el general apagado oculta lista y «Agregar fecha»; día siempre en gris; plegada tras las 3 próximas que avisan, fijas mientras conmuta; «Fechas especiales» con la letra de las otras preferencias.
+- [x] 3.3 Vitest de dibujo (3) y Edge `test-special-dates.mjs` 4/4 con capturas `fechas-ronda2-real-*.png` al 100 y 200 %.
+
 - [ ] 2.2 Revisión adversarial de otro asiento (código y diseño) antes de fusionar.

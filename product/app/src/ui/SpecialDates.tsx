@@ -1,14 +1,14 @@
-// «Fechas especiales», the last row of the Ajustes board (P-07, #256; «Ajustes A» of #135). The general switch rules every
-// reminder: while it is off no date shows a switch. If the phone blocks MACA's notices, the switches keep her choice and the
+// «Fechas especiales», the last preference of Ajustes › Preferencias (P-07, #256; P-21). The general switch rules every
+// reminder: while it is off the list and «Agregar fecha» are hidden, as in the phone's own settings (P-29 ronda 2). If the phone blocks MACA's notices, the switches keep her choice and the
 // line under the general one says what is missing.
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SessionApi } from '../shell/useSession';
 import { canAddSpecialDate, formatSpecialDate, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, undoableSpecialDates, withSpecialDateBack, type SpecialDate } from '../specialDates/dates';
 import { specialDatesDatum } from '../specialDates/notifications';
 import { Icon } from './art';
-import { ChevronRow, Notice, scalableSize, Tap, Toggle } from './kit';
+import { ChevronRow, Notice, Tap, Toggle } from './kit';
 import { SpecialDateSheet } from './SpecialDateSheet';
 import { LARGE_TEXT, useTextScale } from './textScale';
 import { color, space, TARGET, type } from './theme';
@@ -34,7 +34,10 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
   // With the list full again no «Deshacer» is offered: it would go away without bringing the date back (r2-3).
   const gone = undoableSpecialDates(state, removed);
   const rows = sortUpcomingSpecialDates([...state.dates, ...gone], new Date());
-  const shown = expanded ? rows : rows.slice(0, SHOWN);
+  // Folded, the list shows the next dates that send a reminder. Which ones is decided when she arrives, turns the general
+  // switch or adds, removes or brings back a date: turning one off keeps it in its place, so no row moves under her finger (rule 10).
+  const pinned = useMemo(() => upcomingOn(rows), [active, enabled, state.dates.length, gone.length]);
+  const shown = expanded ? rows : rows.filter(({ id }) => pinned.includes(id));
 
   async function write(action: () => Promise<void>): Promise<boolean> {
     setFailed(false);
@@ -54,7 +57,7 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
     const dates = [...state.dates.filter(({ id }) => id !== entry.id), entry];
     // With the list full again, the removed date no longer has room to come back.
     if (!canAddSpecialDate({ ...state, dates })) setRemoved([]);
-    if (sortUpcomingSpecialDates([...dates, ...gone], new Date()).findIndex(({ id }) => id === entry.id) >= SHOWN) setExpanded(true);
+    if (!upcomingOn(sortUpcomingSpecialDates([...dates, ...gone], new Date())).includes(entry.id)) setExpanded(true);
     focus(entry.id);
   }
 
@@ -82,7 +85,7 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
 
   return (
     <View style={styles.section}>
-      <Toggle heading label="Fechas especiales" value={enabled} disabled={!supported}
+      <Toggle label="Fechas especiales" value={enabled} disabled={!supported}
         hint={!supported ? 'Solo en la app del teléfono' : api.specialDateReminderStatus === 'denied' && enabled ? undefined : specialDatesDatum(state, new Date())}
         onChange={(value) => void write(() => api.toggleSpecialDates(value))} />
       {state.review && (
@@ -91,66 +94,60 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
       {enabled && api.specialDateReminderStatus === 'denied' && (
         <Notice>Permite los avisos de MACA en los ajustes del teléfono para recibirlos.</Notice>
       )}
+      {enabled && <>
       {shown.map(({ nextDate: _, ...entry }) => {
         const day = formatSpecialDate(entry.month, entry.day);
         if (gone.some(({ id }) => id === entry.id)) {
           return <UndoLine key={entry.id} text={`Quitaste ${entry.name}.`} spoken={`volver a poner ${entry.name}`}
             controlRef={control(entry.id)} onUndo={() => void bringBack(entry)} />;
         }
-        // A date that is not on shows only its name and its switch; the day appears when it is turned on (P-29).
-        const on = enabled && !entry.off;
+        // Every date shows its day in grey, on or off: the switch alone says whether it sends a reminder (P-29 ronda 2).
         return (
           <View key={entry.id} style={[styles.date, large && styles.dateLarge]}>
             <View style={styles.flex}>
-              <Tap ref={control(entry.id)} wide instant style={styles.open} accessibilityLabel={on ? `${entry.name}, ${day}` : entry.name} onPress={() => setEditing(entry)}>
-                <View style={styles.openLine}>
-                  <View style={styles.flex}>
-                    <Text style={styles.name}>{entry.name}</Text>
-                    {on && <Text style={styles.small}>{day}</Text>}
-                  </View>
-                  {/* With the general switch off no switch is left to say the line is a control: the chevron of the other rows does (P-29). */}
-                  {!enabled && <Icon name="chevron" size={15} tint={color.muted} />}
-                </View>
+              <Tap ref={control(entry.id)} wide instant style={styles.open} accessibilityLabel={`${entry.name}, ${day}`} onPress={() => setEditing(entry)}>
+                <Text style={type.strong}>{entry.name}</Text>
+                <Text style={type.small}>{day}</Text>
               </Tap>
             </View>
-            {enabled && <>
-              {!large && <View style={styles.split} />}
-              <Toggle bare label={`Avisar de ${entry.name}, ${day}`} value={!entry.off}
-                onChange={(on) => void write(() => api.turnSpecialDate(entry.id, on))} />
-            </>}
+            {!large && <View style={styles.split} />}
+            <Toggle bare label={`Avisar de ${entry.name}, ${day}`} value={!entry.off}
+              onChange={(on) => void write(() => api.turnSpecialDate(entry.id, on))} />
           </View>
         );
       })}
-      {rows.length > SHOWN && (
+      {rows.length > pinned.length && (
         <ChevronRow label={expanded ? 'Ver menos fechas' : `Ver tus ${rows.length - gone.length} fechas`} expanded={expanded}
           onPress={() => setExpanded((current) => !current)} />
       )}
-      {failed && <Notice tone="error">No pude guardar el cambio. Vuelve a intentarlo.</Notice>}
       {!canAddSpecialDate(state) ? (
         // One line says why no other date fits, also when a «Deshacer» found the list full (r4).
-        <Text style={styles.small}>{noRoom !== '' ? `No volvió ${noRoom}: ya` : 'Ya'} tienes {MAX_SPECIAL_DATES} fechas tuyas. Quita una para agregar otra.</Text>
+        <Text style={type.small}>{noRoom !== '' ? `No volvió ${noRoom}: ya` : 'Ya'} tienes {MAX_SPECIAL_DATES} fechas tuyas. Quita una para agregar otra.</Text>
       ) : (
         <Tap wide instant style={styles.add} accessibilityLabel="Agregar fecha especial" onPress={() => setEditing('new')}>
           <Icon name="plus" size={18} tint={color.ink} />
-          <Text style={styles.name}>Agregar fecha</Text>
+          <Text style={type.strong}>Agregar fecha</Text>
         </Tap>
       )}
+      </>}
+      {failed && <Notice tone="error">No pude guardar el cambio. Vuelve a intentarlo.</Notice>}
       {editing && <SpecialDateSheet api={api} date={editing === 'new' ? null : editing} newId={randomUUID}
         onClose={() => setEditing(null)} onSaved={saved} onRemove={(entry) => void remove(entry)} />}
     </View>
   );
 }
 
-const small = { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) };
+/** What the folded list shows: every date when they are three or fewer, else the next three that send a reminder. */
+function upcomingOn(rows: SpecialDate[]): string[] {
+  return (rows.length <= SHOWN ? rows : rows.filter(({ off }) => !off).slice(0, SHOWN)).map(({ id }) => id);
+}
+
 const styles = StyleSheet.create({
   section: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: space.sm },
   flex: { flex: 1, minWidth: 0 },
   date: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md },
   dateLarge: { gap: 0 },
   open: { minHeight: 56, justifyContent: 'center', paddingVertical: space.xs },
-  openLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  name: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), lineHeight: scalableSize(22) },
-  small,
   // Tapping the name opens the date; tapping past the line turns it on or off, as in the phone's own settings.
   split: { width: 1, height: space.xxl, backgroundColor: color.line },
   add: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm },

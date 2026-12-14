@@ -1,6 +1,6 @@
 ## Diseño
 
-Variantes y elección en [P-29](../../../docs/residencia/ux/11-galeria.md): A plegar a nombre e interruptor (elegida) · B plegar con un chevron por fecha.
+Variantes y elección en [P-29](../../../docs/residencia/ux/11-galeria.md): A plegar a nombre e interruptor (elegida) · B plegar con un chevron por fecha. Ronda 2: Alt. 1 (el general apagado oculta la lista; día siempre visible; plegada tras las próximas que avisan, elegida) · Alt. 2 fila resumen con su pantalla.
 
 ## Evidencia local
 
