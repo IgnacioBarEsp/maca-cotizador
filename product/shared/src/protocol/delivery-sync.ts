@@ -325,7 +325,6 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
   });
   // Each write applied again lands on top of the one before: the last one saved has to be the last one applied.
   const conflicts = inSavedOrder(kept, stale);
-  const questions = await readDeliveryQuestions(deps.store);
   let rebased = 0;
   let asked = 0;
   for (const conflict of conflicts) {
@@ -334,9 +333,9 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
       for (let attempt = 1; ; attempt += 1) {
         // An engine retired by an account change (#262) writes nothing: stop before taking any entry out of the meta.
         deps.engine.assertWritable();
-        const questionsBefore = questions.length;
         const askedBefore = asked;
-        // Read each time: the write sent again below stores its own entry.
+        // Read each time: the write sent again below stores its own entry, and an answer on screen may have taken a
+        // question off meanwhile.
         const taken = await withMetaLock(deps.store, async () => {
           const saved = await readSavedOps(deps.store);
           const index = entryOf(saved, conflict.op);
@@ -347,15 +346,17 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
           const existing = await currentSetting(deps.store);
           const result = applyDeliveryOps(readDeliveryRules(existing.fields), entry.ops);
           const applied = entry.ops.filter((op) => !result.conflicts.some((found) => found.op === op));
-          for (const found of result.conflicts) {
-            questions.push({ conflict: found, restore: rowSnapshot(conflict.op.fields, found) });
-            asked += 1;
-          }
-          await deps.store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null, [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
-          return { entry, index, applied };
+          const added = result.conflicts.map((found) => ({ conflict: found, restore: rowSnapshot(conflict.op.fields, found) }));
+          const questions = [...await readDeliveryQuestions(deps.store), ...added];
+          asked += added.length;
+          await deps.store.setMeta({
+            [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null,
+            [DELIVERY_QUESTIONS_META]: questions.length ? JSON.stringify(questions) : null,
+          });
+          return { entry, index, applied, added };
         });
         if (!taken) break;
-        const { entry, index, applied } = taken;
+        const { entry, index, applied, added } = taken;
         if (applied.length) {
           try {
             const again = await saveDeliveryOps(deps, applied, today, { at: index });
@@ -369,10 +370,11 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
             // answer: its operations go back where they were and its questions come off, so it is planned again as if this
             // try never ran (m-C, Q1).
             asked = askedBefore;
-            questions.splice(questionsBefore);
             await withMetaLock(deps.store, async () => {
               const back = await readSavedOps(deps.store);
               back.splice(Math.min(index, back.length), 0, entry);
+              // Only the questions this try added come off; any other question, or an answer given meanwhile, stays.
+              const questions = withoutQuestions(await readDeliveryQuestions(deps.store), added);
               await deps.store.setMeta({
                 [DELIVERY_OPS_META]: JSON.stringify(back),
                 [DELIVERY_QUESTIONS_META]: questions.length ? JSON.stringify(questions) : null,
@@ -397,6 +399,18 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
   return { rebased, questions: asked };
 }
 
+const sameQuestion = (a: DeliveryQuestion, b: DeliveryQuestion) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The list without one copy of each question in `gone`, matched by value: the meta is read again, so not by position. */
+function withoutQuestions(list: readonly DeliveryQuestion[], gone: readonly DeliveryQuestion[]): DeliveryQuestion[] {
+  const left = [...list];
+  for (const question of gone) {
+    const at = left.findIndex((item) => sameQuestion(item, question));
+    if (at >= 0) left.splice(at, 1);
+  }
+  return left;
+}
+
 /** «Conservar la otra» drops this phone's change; «Usar la mía» writes it over the other one; «Volver a ponerlo» restores the row. */
 export async function answerDeliveryQuestion(
   deps: DeliveryDeps,
@@ -416,6 +430,9 @@ export async function answerDeliveryQuestion(
       await saveDeliveryOps(deps, ops, today);
     }
   }
-  questions.splice(index, 1);
-  await deps.store.setMeta({ [DELIVERY_QUESTIONS_META]: questions.length ? JSON.stringify(questions) : null });
+  // Read again under the meta lock: the retry may have added a question while this answer was being saved (D-059).
+  await withMetaLock(deps.store, async () => {
+    const left = withoutQuestions(await readDeliveryQuestions(deps.store), [question]);
+    await deps.store.setMeta({ [DELIVERY_QUESTIONS_META]: left.length ? JSON.stringify(left) : null });
+  });
 }

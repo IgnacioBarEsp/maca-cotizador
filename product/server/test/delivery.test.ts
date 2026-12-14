@@ -577,6 +577,8 @@ describe('archivo de #95: un guardado que espera al motor no pierde sus operacio
     // Espera a que el guardado deje su entrada y quede detrás del candado.
     for (let tries = 0; tries < 50 && (await savedOps(second)).length < 2; tries += 1) await new Promise((resolve) => setTimeout(resolve, 1));
     expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 1, questions: 0 });
+    // La poda no la quitó: sigue en el meta, todavía sin opId, mientras espera (revisión independiente, Major 2).
+    expect((await savedOps(second)).filter((saved) => saved.opId === null).map((saved) => saved.ops[0]?.kind)).toEqual(['zone-add']);
     open();
     const { op } = await save;
     const entry = (await savedOps(second)).find((saved) => saved.opId === op?.opId);
@@ -600,6 +602,43 @@ describe('archivo de #95: un guardado que espera al motor no pierde sus operacio
     };
     const { op } = await saveDeliveryOps({ store: client.store, engine: clearing }, [{ kind: 'date-add', date: '2027-06-04' }], today);
     expect((await savedOps(client)).map((saved) => saved.opId)).toEqual([op?.opId]);
+  });
+});
+
+describe('archivo de #95: las preguntas no se pisan entre el reintento y una respuesta en pantalla (D-059)', () => {
+  async function endOf(client: TestClient, id: string, end: string): Promise<DeliveryOp[]> {
+    const row = (await rulesOf(client)).shifts.find((item) => item.id === id)!;
+    return planShiftEdit(await rulesOf(client), id, { label: row.label, start: row.start, end }, 0, () => 'sin-uso').ops;
+  }
+
+  it('una respuesta que espera al motor no borra la pregunta que el reintento agregó mientras tanto', async () => {
+    const first = await seededDevice();
+    const second = await device();
+    await saveDeliveryOps(first, await endOf(first, 't2', '19:00'), today);
+    await saveDeliveryOps(second, await endOf(second, 't2', '20:00'), today);
+    await first.engine.sync();
+    await second.engine.sync();
+    expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 0, questions: 1 });
+    await saveDeliveryOps(first, await endOf(first, 't1', '15:00'), today);
+    await saveDeliveryOps(second, await endOf(second, 't1', '16:00'), today);
+    await first.engine.sync();
+    await second.engine.sync();
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    const waiting = Object.create(second.engine) as SyncEngine;
+    waiting.update = async (...args: Parameters<SyncEngine['update']>) => {
+      await gate;
+      return second.engine.update(...args);
+    };
+    const answer = answerDeliveryQuestion({ store: second.store, engine: waiting }, 0, 'mine', today);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 0, questions: 1 });
+    expect(await second.store.listConflicts()).toEqual([]);
+    open();
+    await answer;
+    const left = await readDeliveryQuestions(second.store);
+    expect(left).toHaveLength(1);
+    expect(left[0]!.conflict).toMatchObject({ id: 't1' });
   });
 });
 
