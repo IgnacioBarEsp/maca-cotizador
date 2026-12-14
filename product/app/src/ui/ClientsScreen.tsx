@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { localDate } from '../../../shared/src/domain/quote';
+import type { ClubRedemption } from '../../../shared/src/domain/club-florece';
+import { CLUB_META, CLUB_PROBLEMS, clubMotive, clubView, readClubRedemptions, redeemClubCard, undoClubRedemption, type ClubWrite } from '../club/clubFlorece';
 import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import type { ClientChannel } from '../../../shared/src/domain/quote';
@@ -8,6 +11,7 @@ import { clientToAdd, phoneProblem, startNewClient, type NewClientDraft } from '
 import { clientInputOf, createClientFromPicker, newClientName, saveClientField, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { ClientList, ClientProfile, type ClientEditField } from './ClientRelationships';
+import { ClubFloreceCard } from './ClubFloreceCard';
 import { BackBar, Empty, Notice, Screen, Tap, useBack } from './kit';
 import { NewClientSheet } from './NewClientSheet';
 import { color, TARGET, type } from './theme';
@@ -233,6 +237,7 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
   }
 
   useBack(back, api.phase === 'lista');
+  const club = useClubFlorece(api, client.id);
   const notice = feedback ? { field: feedback.field, content: 'duplicate' in feedback ? (
     <>
       <Notice>Ese teléfono ya está en la ficha de {feedback.duplicate.name}.</Notice>
@@ -253,10 +258,56 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
             const quote = api.quoteData?.quotes.find((item) => item.id === id);
             if (quote) onOpenQuote(quote);
           }}
-          onOpenOrder={onOpenOrder} onNewQuote={() => afterDraft(() => onNewQuote(client.id))} />
+          onOpenOrder={onOpenOrder} onNewQuote={() => afterDraft(() => onNewQuote(client.id))}
+          club={club.card} clubMotive={club.motive} />
       </Screen>
     </View>
   );
+}
+
+/**
+ * Club Florece on the profile (#199). The redemptions of this phone live in its store's meta until the sync entity
+ * exists (task 3.3); the gift orders that already synced add theirs. Only orders of this client card count: merged
+ * cards join here when client merging exists (task 3.4).
+ */
+function useClubFlorece(api: SessionApi, clientId: string) {
+  const store = api.session?.store;
+  const [stored, setStored] = useState<ClubRedemption[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void store?.getMeta(CLUB_META).then((raw) => { if (live) setStored(readClubRedemptions(raw)); }).catch(() => { if (live) setStored([]); });
+    return () => { live = false; };
+  }, [store]);
+  const orders = api.orderData?.orders ?? [];
+  const payments = api.orderData?.payments ?? [];
+  const now = new Date();
+  const base = { clientIds: [clientId], orders, payments, today: localDate(now), synced: api.pending === 0 };
+  if (!api.ordersEnabled || !store || stored === null) return { card: null, motive: undefined };
+  const view = clubView({ ...base, stored });
+  async function write(action: () => Promise<ClubWrite>) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await action();
+      if (result.ok) setStored(result.stored);
+      else setError(CLUB_PROBLEMS[result.reason] ?? 'No se guardó el canje.');
+    } catch {
+      setError('No se guardó el canje.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const at = () => new Date().toISOString();
+  const card = <ClubFloreceCard view={view} busy={busy} error={error}
+    onRedeem={() => void write(() => redeemClubCard(store, { ...base, cardNumber: view.cardNumber, now: at(), by: api.session?.author ?? 'local' }))}
+    onUndo={(id) => void write(() => undoClubRedemption(store, { ...base, id, now: at() }))} />;
+  return { card, motive: (orderId: string) => {
+    const order = orders.find((item) => item.id === orderId);
+    return order ? clubMotive(order, payments) : null;
+  } };
 }
 
 export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {

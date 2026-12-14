@@ -188,6 +188,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'ClientsScreen', action: 'Buscar por nombre o teléfono y abrir a quien ya está; si no está, «+ «nombre»»', result: 'La ficha, o la hoja con lo buscado ya escrito', place: 'pantalla' },
         { screen: 'ClientsScreen', action: 'Nombre, teléfono y «Guardar clienta»; si el teléfono ya tiene ficha, «Usar esa ficha»', result: 'La ficha nueva o la que ya existía', place: 'hoja' },
         { screen: 'ClientProfileScreen', action: 'Editar nombre, canal, teléfono y nota en su lugar; «Cotizar»', result: 'La ficha al día o una cotización nueva', place: 'dato' },
+        { screen: 'ClientProfileScreen', action: "Ver el Club Florece y por qué cada pedido suma o no; con 8 de 8, «Canjear d'tallito sorpresa»", result: 'La tarjeta siguiente en 0 de 8, con «Deshacer» mientras el regalo no se entregue', place: 'dato' },
       ],
       taps: { usual: 4, long: 13, source: 'recorrido' },
       remember: 'La búsqueda; y lo escrito en la hoja sin guardar, para esa misma búsqueda',
@@ -397,5 +398,6 @@ export const FLOWS: FlowRegistry = {
     { label: 'Quitar opciones', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita las alternativas de la línea; nada se guarda hasta «Guardar ramo»' },
     { label: 'Quitar tamaño …', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'El nombre hablado de «Quitar» el tamaño' },
     { label: 'Descartar cambios', file: 'src/ui/SettingsScreen.tsx', kind: 'borra', guard: 'deshacer', how: '«Deshacer» recupera los precios sin guardar hasta salir de Precios o empezar otro cambio' },
+    { label: "Canjear d'tallito sorpresa", file: 'src/ui/ClubFloreceCard.tsx', kind: 'dinero', guard: 'deshacer', how: '«Deshacer» de 48 px junto a «Tarjeta N canjeada», solo en la última tarjeta y mientras el regalo no se entregue ni sea desconocido (#199, P-28)' },
   ],
 };
