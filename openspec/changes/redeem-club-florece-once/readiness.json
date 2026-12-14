@@ -66,7 +66,7 @@
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "product/shared/test/club-florece.test.ts · ya_canjeada, tarjeta_equivocada, jardin_incompleto, fuera_de_fechas, no_es_la_ultima, regalo_desconocido, regalo_entregado, ids imposibles. Mutación (199B): 11 mutantes, 11 muertos.",
+      "evidence": "product/shared/test/club-florece.test.ts · ya_canjeada, tarjeta_equivocada, jardin_incompleto, fuera_de_fechas, no_es_la_ultima, regalo_desconocido, regalo_entregado, ids imposibles; 199C: regalo entregado gana al juntar, los dos entregados dan `extra` y `extraGifts`, regalo cancelado o borrado no cuenta, ficha con id menor no cancela el entregado, deshecho pierde ante activo; 199D: `orders` obligatorio al deshacer. Mutación (199C): 6 mutantes, 6 muertos.",
       "justification": null,
       "profileCondition": null
     },
