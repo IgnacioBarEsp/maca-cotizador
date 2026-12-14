@@ -2,7 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import { readSheet } from 'read-excel-file/universal-single-thread';
 import { describe, expect, it, vi } from 'vitest';
 import { importCatalogFlexible } from '../../../shared/src/domain/catalog-import-flexible';
-import { XLSX_MAX_UNCOMPRESSED_BYTES, XLSX_MESSAGES, checkXlsx, looksLikeXlsx, readXlsxText } from './xlsx';
+import { XLSX_MAX_UNCOMPRESSED_BYTES, XLSX_MAX_ZIP_ENTRIES, XLSX_MESSAGES, checkXlsx, looksLikeXlsx, readXlsxText } from './xlsx';
 
 vi.mock('read-excel-file/universal-single-thread', { spy: true });
 
@@ -154,5 +154,25 @@ describe('leer .xlsx para importar insumos (#261, fase 2)', () => {
 
   it('una primera hoja vacía lo dice', async () => {
     expect(await readXlsxText(buildXlsx([[[]], [['nombre']]]))).toEqual({ error: XLSX_MESSAGES.empty });
+  });
+
+  it.each([5000, 5001])('aplica el límite a una primera hoja con %i filas', async (count) => {
+    const rows = Array.from({ length: count }, () => ['Rosa ficticia']);
+    const result = await readXlsxText(buildXlsx([rows]));
+    if (count === 5000) expect(result).toHaveProperty('text');
+    else expect(result).toEqual({ error: 'El archivo tiene más de 5000 filas; divídelo en partes.' });
+  });
+
+  it('limita las entradas del ZIP aunque su tamaño declarado sea mínimo', async () => {
+    const files: Record<string, Uint8Array> = {};
+    for (let index = 0; index < XLSX_MAX_ZIP_ENTRIES; index += 1) {
+      files[`prueba-${index}.xml`] = new Uint8Array();
+    }
+    expect(checkXlsx(zipSync(files))).toBeNull();
+
+    files['entrada-adicional.xml'] = new Uint8Array();
+    vi.mocked(readSheet).mockClear();
+    expect(await readXlsxText(zipSync(files))).toEqual({ error: XLSX_MESSAGES.tooBig });
+    expect(readSheet).not.toHaveBeenCalled();
   });
 });

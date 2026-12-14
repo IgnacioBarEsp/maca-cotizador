@@ -6,11 +6,13 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
+import { importCatalogFlexible } from '../../../shared/src/domain/catalog-import-flexible';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
 import { importMaterialsWithIds, type ImportedMaterial } from '../catalog/repository';
+import { readXlsxText, XLSB_MIME, XLSX_MESSAGES, XLSX_MIME } from '../catalog/xlsx';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, BackBar, BackCopy, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
@@ -20,12 +22,12 @@ import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, space, type } from './theme';
 
 const SHEET_MAX_BYTES = 2 * 1024 * 1024;
-const SHEET_ACCEPT = '.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values';
+const SHEET_ACCEPT = `.csv,.tsv,.txt,.xlsx,.xlsb,text/csv,text/plain,text/tab-separated-values,${XLSX_MIME},${XLSB_MIME}`;
 const PACKAGE_ACCEPT = '.json,application/json';
 
 export type SheetSource =
   | { kind: 'none' }
-  | { kind: 'file'; name: string; text: string }
+  | { kind: 'file'; name: string; text: string; format?: 'xlsx' }
   | { kind: 'paste'; text: string };
 
 /** What entered in one sheet load: Catálogo marks it «Nuevo», offers «Deshacer» and names each row that stayed out. */
@@ -57,7 +59,13 @@ export function pickSheetFile(wholeCatalog = false): Promise<PickedSheetFile | n
     input.accept = wholeCatalog ? PACKAGE_ACCEPT : SHEET_ACCEPT;
     input.onchange = () => {
       const file = input.files?.[0];
-      resolve(file ? { name: file.name, size: file.size, text: () => file.text() } : null);
+      resolve(file ? {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        text: () => file.text(),
+        bytes: async () => new Uint8Array(await file.arrayBuffer()),
+      } : null);
     };
     input.oncancel = () => resolve(null);
     input.click();
@@ -153,11 +161,14 @@ export function draftPriceLine(draft: { packagePriceCents: number; unitsPerPacka
 /** The plan of a sheet or pasted list, or null while there is nothing to read. */
 export function planSheet(source: SheetSource, existingNames: string[]): ListPlan | null {
   if (source.kind === 'none' || source.text.trim() === '') return null;
+  const flexible = source.kind === 'file' && source.format === 'xlsx'
+    ? importCatalogFlexible(source.text, existingNames)
+    : null;
   return {
     kind: 'lista',
     sourceLabel: sourceLabelFor(source),
-    rowNames: rowNamesFromSheet(source.text),
-    result: importCatalog(source.text, existingNames),
+    rowNames: rowNamesFromSheet(flexible ? flexible.reading.text : source.text),
+    result: flexible?.result ?? importCatalog(source.text, existingNames),
   };
 }
 
@@ -298,6 +309,19 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
         else setFileError(file.size === null
           ? 'No pude comprobar cuánto pesa el archivo. Prueba con otro o pega tus celdas.'
           : 'El archivo pasa de 2 MB. Divídelo en tandas.');
+        return;
+      }
+      if (!wholeCatalog && (/\.xlsb$/i.test(file.name) || file.type?.toLowerCase() === XLSB_MIME)) {
+        setFileError(XLSX_MESSAGES.unsupported);
+        return;
+      }
+      if (!wholeCatalog && (/\.xlsx$/i.test(file.name) || file.type?.toLowerCase() === XLSX_MIME)) {
+        const bytes = await file.bytes();
+        if (!current()) return;
+        const workbook = await readXlsxText(bytes);
+        if (!current()) return;
+        if ('error' in workbook) setFileError(workbook.error);
+        else setSource({ kind: 'file', name: file.name, text: workbook.text, format: 'xlsx' });
         return;
       }
       const content = await file.text();

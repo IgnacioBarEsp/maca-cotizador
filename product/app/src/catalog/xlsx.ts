@@ -2,7 +2,6 @@
 // read-excel-file). The first sheet becomes tab separated text that goes through the flexible reading and then
 // `importCatalog`, so the domain, the row messages and «Deshacer» do not change. The guards before the library
 // distinguish non-ZIP input, old or locked Excel files, binary workbooks, and oversized ZIPs.
-// Not connected to ImportScreen yet: that goes with the «Así entendí tus columnas» screen and the design gate.
 
 import { unzipSync } from 'fflate';
 import { readSheet } from 'read-excel-file/universal-single-thread';
@@ -10,18 +9,23 @@ import { sheetRowsToText, type SheetCell } from '../../../shared/src/domain/cata
 
 /** One thousand real rows take about 0.2 MB of XML; above this the file is rejected before reading (guard 1). */
 export const XLSX_MAX_UNCOMPRESSED_BYTES = 8 * 1024 * 1024;
+export const XLSX_MAX_ZIP_ENTRIES = 256;
+const XLSX_MAX_ROWS = 5000;
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const XLSB_MIME = 'application/vnd.ms-excel.sheet.binary.macroenabled.12';
 
 export const XLSX_MESSAGES = {
-  oldOrLocked: 'Este archivo tiene contraseña o es de un Excel antiguo. Ábrelo en Excel y guárdalo sin contraseña como .xlsx, o copia las celdas y pégalas aquí.',
-  notExcel: 'Este archivo no es de Excel (.xlsx). Elige un .xlsx o un .csv, o copia las celdas y pégalas aquí.',
-  unsupported: 'Este archivo usa un formato no compatible (.xlsb). Ábrelo en Excel y guárdalo como .xlsx, o copia las celdas y pégalas aquí.',
-  damaged: 'No pude abrir el archivo de Excel; puede estar dañado. Ábrelo en Excel y guárdalo otra vez, o copia las celdas y pégalas aquí.',
-  tooBig: 'Este archivo de Excel es demasiado grande para cargarlo de una vez. Deja solo la lista de insumos en la primera hoja, o copia las celdas y pégalas aquí.',
-  empty: 'La primera hoja del archivo está vacía. Pon la lista de insumos en la primera hoja.',
+  oldOrLocked: 'Guarda una copia sin contraseña en formato .xlsx.',
+  notExcel: 'Elige un archivo de Excel en formato .xlsx o un CSV.',
+  unsupported: 'Como .xlsb es un formato no compatible, guarda una copia en formato .xlsx.',
+  damaged: 'Si el archivo está dañado, guárdalo de nuevo en Excel o pega tus celdas.',
+  tooBig: 'El archivo es demasiado grande, divídelo en archivos más pequeños.',
+  tooManyRows: 'El archivo tiene más de 5000 filas; divídelo en partes.',
+  empty: 'Pon la lista de insumos en la primera hoja del archivo.',
 } as const;
 
+const tooManyEntries = Symbol('too many ZIP entries');
 const startsWith = (bytes: Uint8Array, prefix: readonly number[]) => prefix.every((value, index) => bytes[index] === value);
 
 /** True when the bytes look like a .xlsx (a zip), whatever the file name says. */
@@ -33,18 +37,22 @@ export function looksLikeXlsx(bytes: Uint8Array): boolean {
 export function checkXlsx(bytes: Uint8Array): string | null {
   if (startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0])) return XLSX_MESSAGES.oldOrLocked;
   if (!looksLikeXlsx(bytes)) return XLSX_MESSAGES.notExcel;
+  let entryCount = 0;
   let total = 0;
   let hasBinaryWorkbook = false;
   try {
     // Inspect the ZIP directory without decompressing any entries.
     unzipSync(bytes, {
       filter: (entry) => {
+        entryCount += 1;
+        if (entryCount > XLSX_MAX_ZIP_ENTRIES) throw tooManyEntries;
         total += entry.originalSize;
         if (entry.name === 'xl/workbook.bin') hasBinaryWorkbook = true;
         return false;
       },
     });
-  } catch {
+  } catch (error) {
+    if (error === tooManyEntries) return XLSX_MESSAGES.tooBig;
     return XLSX_MESSAGES.damaged;
   }
   if (hasBinaryWorkbook) return XLSX_MESSAGES.unsupported;
@@ -65,6 +73,7 @@ export async function readXlsxText(bytes: Uint8Array): Promise<{ text: string } 
     if (code === 'FILE_NOT_SUPPORTED' || code === 'INPUT_TYPE_NOT_SUPPORTED') return { error: XLSX_MESSAGES.notExcel };
     return { error: XLSX_MESSAGES.damaged };
   }
+  if (rows.length > XLSX_MAX_ROWS) return { error: XLSX_MESSAGES.tooManyRows };
   if (!rows.some((row) => row.some((cell) => cell !== null && cell !== undefined && String(cell).trim() !== ''))) return { error: XLSX_MESSAGES.empty };
   return { text: sheetRowsToText(rows) };
 }
