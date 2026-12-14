@@ -48,8 +48,8 @@ function redeem(input: ClubCardInput, cardNumber: number, now = '2026-12-14T16:0
   return planRedemption({ ...input, cardNumber, now, by });
 }
 
-function undo(redemptions: ClubRedemption[], id: string, giftState: GiftState, clientIds: string[] = [CLIENT], now = '2026-12-14T17:00:00.000Z') {
-  return planUndoRedemption({ clientIds, redemptions, id, now, giftState });
+function undo(redemptions: ClubRedemption[], id: string, giftState: GiftState, clientIds: string[] = [CLIENT], now = '2026-12-14T17:00:00.000Z', orders: ClubOrder[] = []) {
+  return planUndoRedemption({ clientIds, redemptions, id, now, giftState, orders });
 }
 
 describe('Club Florece: which orders earn a flower', () => {
@@ -288,6 +288,10 @@ describe('Club Florece: merged records whose gift was already delivered (199C)',
     // The undo sees the same winner when it gets the orders: B cannot be undone (delivered), A is no longer a card.
     expect(planUndoRedemption({ clientIds: group, redemptions: [a, b], id: a.id, now: 't', giftState: 'listo', orders })).toEqual({ ok: false, reason: 'no_existe' });
     expect(planUndoRedemption({ clientIds: group, redemptions: [a, b], id: b.id, now: 't', giftState: 'entregado', orders })).toEqual({ ok: false, reason: 'regalo_entregado' });
+    // 199D m-b: the orders are required, so the undo can never skip the delivered gift and accept the losing record.
+    // @ts-expect-error orders is required
+    planUndoRedemption({ clientIds: group, redemptions: [a, b], id: a.id, now: 't', giftState: 'listo' });
+    expect(undo([a, b], a.id, 'listo', group, 't', orders)).toEqual({ ok: false, reason: 'no_existe' });
   });
 
   it('m1: with both gifts delivered, one is reported as a gift given twice and its 8 flowers never count again', () => {
