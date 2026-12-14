@@ -247,6 +247,14 @@ jobs:
             echo "::warning::Primer despliegue: no hay versión anterior; si falla, no hay rollback automático."
           fi
 
+          # Antes de tocar D1: con migraciones pendientes, el último respaldo tiene que estar en ok y ser reciente.
+          # En el primer despliegue solo pasa si la base no tiene ninguna migración aplicada (base nueva).
+          first=()
+          if [[ -z "$previous" ]]; then first=(--primer-despliegue si); fi
+          if ! produccion respaldo-antes-de-migrar "${first[@]}" | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::No se migró nada: la comprobación del respaldo antes de migrar falló (el motivo está en la línea FAIL de arriba). Guía 07, sección 3, paso 3."
+            exit 1
+          fi
           if ! produccion revisar-migraciones | tee -a "$GITHUB_STEP_SUMMARY"; then
             echo "::error::La revisión de migraciones pendientes no pasó. No se aplicó ninguna migración."
             exit 1

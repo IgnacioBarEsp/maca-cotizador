@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node --test scripts/respaldo.test.mjs scripts/produccion.test.mjs scripts/produccion-correcciones.test.mjs scripts/produccion-flujos.test.mjs scripts/produccion-tercera.test.mjs scripts/produccion-publico.test.mjs",
+    "test": "vitest run && node --test scripts/respaldo.test.mjs scripts/produccion.test.mjs scripts/produccion-correcciones.test.mjs scripts/produccion-flujos.test.mjs scripts/produccion-tercera.test.mjs scripts/produccion-publico.test.mjs scripts/produccion-codex.test.mjs",
     "simulate": "vitest run test/simulator.test.ts",
     "dev:app": "wrangler d1 migrations apply maca-product-sync --local -c wrangler.app.jsonc && wrangler dev -c wrangler.app.jsonc --port 8788",
     "respaldo": "node scripts/respaldo.mjs"

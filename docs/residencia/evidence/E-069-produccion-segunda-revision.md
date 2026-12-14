@@ -109,3 +109,22 @@ Sin despliegue, sin secretos ni recursos creados, sin PR.
 | Familia | Mismo logo dorado y la misma tipografía de MACA; el naranja de la banda es el del aviso de la casa. |
 
 Regla que se rompe: ninguna. Minor: «PRUEBAS» apenas se lee a 64 px; el nombre del lanzador, «MACA pruebas», lo completa.
+
+## Revisión final de Codex (Orquestador, 14 de diciembre)
+
+| Hallazgo | Arreglo |
+|---|---|
+| Major: el APK sin firmar se puede bajar de Actions con el repositorio público | Viaja cifrado (CMS, AES-256) para el certificado de firma del entorno; solo el job de firma lo descifra. Ningún artefacto sube un `.apk`. Se borran APK cifrado y certificado al terminar |
+| Major: el APK de QA sale en verde aunque falte su almacén de firma | `release-apk.yml`: falta de configuración o de un secreto `ANDROID_*` es error que lo nombra; ya no hay SKIP ni salidas `ready` |
+| Major: la base de producción se migra antes de comprobar el respaldo | `produccion.mjs respaldo-antes-de-migrar` en `deploy-produccion.yml` antes de `revisar-migraciones` y de aplicar: con pendientes exige `ok` de menos de 26 h; primer despliegue solo con la base sin migraciones |
+
+Pruebas (copia local, almacenes y datos inventados):
+
+| Comprobación | Resultado |
+| --- | --- |
+| `produccion-codex.test.mjs` con flujos y script de `d53ea93` | 9 de 9 fallan |
+| `produccion-codex.test.mjs` después | 17 de 17 pasan (cifrado y descifrado reales con `keytool` y `openssl`) |
+| Servidor: tsc y Vitest | PASS, 210 de 210 |
+| Servidor: node --test | PASS, 129 de 129 |
+
+Revisión independiente de `80b6738` (subagente, contexto limpio): OK, 0 Blocker, 0 Major, 6 Minor. Probó el cifrado con almacenes de keytool (RSA y EC), almacenes antiguos (`-legacy`) y contraseñas con espacios y `$`. Corregidos: el error de cifrado ahora sí se imprime; el mensaje del despliegue ya no supone la causa; la guía explica cómo salir de un primer despliegue a medias y pide un titular neutro en el certificado (se puede bajar durante la corrida); ACTIVAR dice qué jobs leen el almacén; design.md ordenado; la prueba toma las migraciones del repositorio. Quedan como límites conocidos en design.md: un almacén con varias llaves falla cerrado, CMS sin integridad, borrado solo desde el job de firma.

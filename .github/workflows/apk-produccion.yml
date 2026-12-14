@@ -205,6 +205,36 @@ jobs:
           PROD_FIRMA_SHA256=${firma#firma=} node product/server/scripts/produccion.mjs revisar-apk | tee -a "$GITHUB_STEP_SUMMARY"
           # La llave web tiene que ser del proyecto de Firebase del Worker de producción.
           node product/server/scripts/produccion.mjs revisar-firebase | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Exportar el certificado de firma (público)
+        # D-060: el APK sin firmar viaja cifrado para este certificado (ver «Cifrar el APK sin firmar»). El certificado
+        # no es secreto, pero mientras dure la corrida lo puede bajar cualquiera: su titular debe ser neutro (guía 07, 0.6).
+        env:
+          MACA_ALMACEN_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
+          MACA_ALMACEN_CLAVE: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
+          MACA_ALMACEN_ALIAS: ${{ secrets.PROD_ANDROID_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          mkdir -p "$RUNNER_TEMP/maca-certificado"
+          if ! printf '%s' "$MACA_ALMACEN_BASE64" | base64 --decode >"$temp/firma.p12" || [[ ! -s "$temp/firma.p12" ]]; then
+            echo "::error::El almacén de firma no es base64 válido. No se compiló nada."
+            exit 1
+          fi
+          if ! keytool -exportcert -rfc -keystore "$temp/firma.p12" -storetype PKCS12 -alias "$MACA_ALMACEN_ALIAS" \
+            -storepass:env MACA_ALMACEN_CLAVE >"$RUNNER_TEMP/maca-certificado/certificado.pem" 2>"$temp/keytool.log"; then
+            echo "::error::No se pudo leer el certificado del almacén de firma (alias o contraseña). No se compiló nada."
+            exit 1
+          fi
+          openssl x509 -in "$RUNNER_TEMP/maca-certificado/certificado.pem" -noout
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maca-certificado-firma-produccion
+          path: ${{ runner.temp }}/maca-certificado/certificado.pem
+          if-no-files-found: error
+          retention-days: 1
 
   build:
     name: Compilar APK arm64 de producción sin firmar
@@ -293,10 +323,35 @@ jobs:
             echo "::error::El APK contiene una ABI distinta de arm64-v8a."
             exit 1
           fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: maca-certificado-firma-produccion
+          path: ${{ runner.temp }}/maca-certificado
+      - name: Cifrar el APK sin firmar para la llave de firma
+        # D-060: con el repositorio público, cualquiera con sesión en GitHub baja los artefactos de una corrida. El APK
+        # sin firmar viaja cifrado (CMS, AES-256) para el certificado de firma: solo el job de firma, que tiene la llave
+        # privada, lo abre. El APK sin cifrar no sale de este job.
+        env:
+          APK_SIN_FIRMA: MACA-produccion-unsigned.apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/maca-unsigned"
+          if ! openssl cms -encrypt -binary -aes256 -outform DER -in "$dir/$APK_SIN_FIRMA" -out "$dir/$APK_SIN_FIRMA.cms" \
+            "$RUNNER_TEMP/maca-certificado/certificado.pem"; then
+            rm -f -- "$dir/$APK_SIN_FIRMA" "$dir/$APK_SIN_FIRMA.cms"
+            echo "::error::No se pudo cifrar el APK sin firmar; no se sube nada."
+            exit 1
+          fi
+          rm -f -- "$dir/$APK_SIN_FIRMA"
+          if [[ ! -s "$dir/$APK_SIN_FIRMA.cms" ]]; then
+            echo "::error::No se pudo cifrar el APK sin firmar."
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: maca-apk-produccion-unsigned
-          path: ${{ runner.temp }}/maca-unsigned/MACA-produccion-unsigned.apk
+          name: maca-apk-produccion-cifrado
+          path: ${{ runner.temp }}/maca-unsigned/MACA-produccion-unsigned.apk.cms
           if-no-files-found: error
           retention-days: 1
 
@@ -326,8 +381,37 @@ jobs:
           fi
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: maca-apk-produccion-unsigned
+          name: maca-apk-produccion-cifrado
           path: ${{ runner.temp }}/maca-release
+      - name: Descifrar el APK sin firmar
+        env:
+          MACA_ALMACEN_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
+          MACA_ALMACEN_CLAVE: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
+          APK_SIN_FIRMA: MACA-produccion-unsigned.apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          dir="$RUNNER_TEMP/maca-release"
+          if ! printf '%s' "$MACA_ALMACEN_BASE64" | base64 --decode >"$temp/firma.p12" || [[ ! -s "$temp/firma.p12" ]]; then
+            echo "::error::El almacén de firma no es base64 válido."
+            exit 1
+          fi
+          # Un almacén de un JDK viejo puede usar cifrados que OpenSSL 3 solo lee con -legacy.
+          llave() { openssl pkcs12 -in "$temp/firma.p12" -nocerts -nodes -passin env:MACA_ALMACEN_CLAVE "$@" 2>/dev/null; }
+          if llave >/dev/null; then legacy=(); elif llave -legacy >/dev/null; then legacy=(-legacy); else
+            echo "::error::No se pudo leer la llave del almacén de firma (contraseña distinta de la del almacén o formato)."
+            exit 1
+          fi
+          # La llave privada pasa por una tubería: no se escribe en disco.
+          if ! openssl cms -decrypt -binary -inform DER -in "$dir/$APK_SIN_FIRMA.cms" -out "$dir/$APK_SIN_FIRMA" \
+            -inkey <(llave "${legacy[@]}"); then
+            echo "::error::No se pudo descifrar el APK con la llave de firma: el certificado de cifrado no corresponde a esta llave."
+            exit 1
+          fi
+          rm -f -- "$dir/$APK_SIN_FIRMA.cms"
       - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
         with:
           distribution: temurin
@@ -408,18 +492,18 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MACA $TAG · Producción" \
             --notes-file "Notas-$RELEASE.md" "${visibility[@]}"
           echo "PASS APK de producción. $kind $RELEASE con firma, alineación de 16 KB y SHA-256 verificados." >> "$GITHUB_STEP_SUMMARY"
-      - name: Borrar el APK sin firmar de los artefactos
-        # D-060: con el repositorio público, un artefacto lo baja cualquiera con sesión en GitHub. El APK sin firmar
-        # solo vive mientras se firma; este paso lo borra aunque la firma falle. Si el trabajo ni arranca, caduca en 1 día.
+      - name: Borrar los artefactos intermedios
+        # El APK sin firmar ya viaja cifrado; se borra igual, con el certificado, aunque la firma falle. Si este job ni
+        # arranca, caducan en 1 día.
         if: ${{ always() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
-            --jq '.artifacts[] | select(.name == "maca-apk-produccion-unsigned") | .id')
+            --jq '.artifacts[] | select(.name == "maca-apk-produccion-cifrado" or .name == "maca-certificado-firma-produccion") | .id')
           count=0
           for id in $ids; do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
             count=$((count + 1))
           done
-          echo "Artefactos maca-apk-produccion-unsigned borrados de esta ejecución: $count."
+          echo "Artefactos intermedios (maca-apk-produccion-cifrado y maca-certificado-firma-produccion) borrados de esta ejecución: $count."
