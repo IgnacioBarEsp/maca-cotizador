@@ -239,6 +239,7 @@ La mediana del tiempo de cotización con el sistema es menor que la mediana con 
 - **Infraestructura gratuita:** los servicios se usan dentro de sus planes gratuitos (D-037). Si el uso creciera, existe una ruta de escalamiento documentada que requiere la aprobación de la empresa.
 - **Plataformas:** en iPhone el sistema se usa como aplicación web. Su instalación como aplicación de iPhone queda condicionada a una cuenta de Apple de la empresa (D-032, D-041).
 - **Dependencia de las usuarias:** la línea base, la validación de la interfaz y el piloto requieren su disponibilidad en las fechas acordadas.
+- **Medición del tiempo:** el 11 de diciembre de 2026 el autor canceló el cronometraje (D-052). La línea base quedó como la respuesta de una florista, con dos tiempos que ella misma tomó con la hoja de cálculo, y no hubo tanda con el sistema. La hipótesis queda sin contrastar: no se sostiene ni se rechaza (sección 6.4).
 
 ## Conclusiones del capítulo
 
