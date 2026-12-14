@@ -118,6 +118,12 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
       .map((node) => { const rect = node.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }; }));
     assert.equal(pair.length, 2, 'el botón y su copia elevada sobre el velo');
     for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(pair[0][key] - pair[1][key]) <= 1, `la copia elevada coincide con el botón en ${key}: ${JSON.stringify(pair)}`);
+    // The re-measure never takes the focus back: Tab to the second answer, wait past every re-measure, and it stays there.
+    const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+    for (let tries = 0; tries < 5 && (await focused()) !== 'Borrar de este teléfono y entrar'; tries += 1) await page.keyboard.press('Tab');
+    assert.equal(await focused(), 'Borrar de este teléfono y entrar', 'el foco llega a la segunda opción');
+    await page.waitForTimeout(700);
+    assert.equal(await focused(), 'Borrar de este teléfono y entrar', 'la remedición no mueve el foco');
     // #381: on the web the house window learns the 200 % scale from 1 rem; it fits inside the screen or scrolls, so no
     // answer is cut at the bottom.
     await page.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).first().waitFor();
