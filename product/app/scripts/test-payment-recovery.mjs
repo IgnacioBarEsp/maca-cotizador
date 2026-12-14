@@ -231,11 +231,11 @@ try {
   await text('Pagado $350.00 de $520.00').waitFor();
   await text('$170.00').first().waitFor();
 
-  // #204, alternativa A: en Tu cuenta, «Cambios que no se pudieron guardar» va sobre el crema.
+  // #204, alternativa A: en «Guardado y avisos» (#174), «Cambios que no se pudieron guardar» va sobre el crema.
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(url + '/?photo');
   await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-  await page.getByRole('button', { name: /^Cuenta/ }).click();
+  await page.getByRole('button', { name: /^Guardado y avisos/ }).click();
   await text('Cambios que no se pudieron guardar').waitFor();
   await plainSection('Cambios que no se pudieron guardar');
   await text('Cambios que no se pudieron guardar').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
@@ -245,7 +245,7 @@ try {
   // P-06 (#253): un pedido pagado cuya cotización cambió la socia sigue aquí completo, con su pago, y se recupera.
   await page.goto(url + '/?photo&rechazado');
   await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-  await page.getByRole('button', { name: /^Cuenta/ }).click();
+  await page.getByRole('button', { name: /^Guardado y avisos/ }).click();
   await text('Pedido «Ramo de peonias». Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta. El pedido y su pago siguen en este teléfono.').waitFor();
   await text('Revisa esta captura en Pedidos.').waitFor();
   await capture('cuenta-pedido-rechazado');
