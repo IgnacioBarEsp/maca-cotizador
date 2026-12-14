@@ -58,6 +58,10 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   const [expanded, setExpanded] = useState(false);
   const { control, focus } = useControlFocus();
   const [reveal, setReveal] = useState<{ id: string; flash?: boolean } | null>(null);
+  // A double click or tap lands twice on the same spot: the second press must not reach what the first one brought
+  // under the pointer («Descartar cambios» appears where «Quitar» was). #358
+  const settledAt = useRef(0);
+  const settling = () => Date.now() - settledAt.current < 600;
   const scroll = useRef<ScrollView>(null);
   const content = useRef<View>(null);
   const revealRow = useRef<View>(null);
@@ -228,6 +232,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     if (draft.pricing.prices.length === MAX_PRICES - 1) setRemoved(null);
     const last = draft.pricing.prices.at(-1);
     if (!last) return;
+    settledAt.current = Date.now();
     const price: WorkshopPrice = { id: randomUUID(), label: '', multiplier: last.multiplier, percent: '100', isBase: false, isPromo: false };
     const prices = [...draft.pricing.prices, price];
     setEdit({ ...draft, newIds: [...draft.newIds, price.id], pricing: { ...draft.pricing, prices } });
@@ -259,6 +264,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
 
   function removePrice(price: WorkshopPrice) {
     if (!pricing || price.isBase || !editable) return;
+    settledAt.current = Date.now();
     setRemoved({ price, index: pricing.prices.findIndex(({ id }) => price.id === id) });
     patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
       prices: draft.pricing.prices.filter(({ id }) => id !== price.id),
@@ -272,7 +278,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   }
 
   function discard() {
-    if (!edit || !compiled) return;
+    if (!edit || !compiled || settling()) return;
     const count = changeCount(edit, compiled.prices);
     setDiscarded({ edit, touched, removed, notice,
       text: edit.conflictId || edit.failedId || !count ? 'Dejaste esos precios sin guardar.' : `Descartaste ${count === 1 ? 'un cambio' : `${count} cambios`}.` });
@@ -304,6 +310,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   }
 
   async function save() {
+    if (settling()) return;
     if (!edit || !compiled || !valid || saving) return;
     setSaving(true);
     try {

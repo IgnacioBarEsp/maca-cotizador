@@ -12,6 +12,11 @@
     <link rel="apple-touch-icon" href="/icon.png" />
     <title>%WEB_TITLE%</title>
     <!-- Expo's default react-native-web style reset. -->
+    <style id="maca-pointer">
+      /* #358: everything that can be pressed shows the hand; what cannot, says so. */
+      [role="button"], [role="switch"], [role="tab"], [role="radio"], [role="checkbox"], [role="link"], [role="menuitem"] { cursor: pointer; }
+      [aria-disabled="true"] { cursor: not-allowed !important; }
+    </style>
     <style id="expo-reset">
       html,
       body {
