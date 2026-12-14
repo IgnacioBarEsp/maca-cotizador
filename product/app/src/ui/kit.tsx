@@ -1051,11 +1051,13 @@ export interface ConfirmChoice { label: string; danger?: boolean; onPress: () =>
  * above it, with a copy of that control over the veil. Its rows are the answers and it has no title nor «No»: tapping
  * outside, going back or Escape closes it, and the screen gives the focus back to the control.
  */
-export function ConfirmWindow({ open, anchor, raised, side = 'below', label, note, choices, disabled, onClose }: {
+export function ConfirmWindow({ open, anchor, raised, side = 'below', label, note, choices, disabled, onClose, nearFirst }: {
   open: boolean; anchor: () => View | null | undefined; raised: ReactNode; side?: 'below' | 'above'; label: string;
   /** P-40 ronda 2: one visible line of data above the choices, when the choices alone cannot say what is at stake. */
   note?: string;
   choices: ConfirmChoice[]; disabled?: boolean; onClose: () => void;
+  /** P-43 ronda 2: the first choice stays next to its control, also when the window turns and opens the other way. */
+  nearFirst?: boolean;
 }) {
   const reduced = useReducedMotion();
   const screen = useWindowDimensions();
@@ -1123,6 +1125,7 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
   const room = screen.height - 2 * space.lg;
   const height = laidOut ?? choices.length * TARGET * scale + 2 * space.xs + noteHeight;
   let at: ViewStyle | null = null;
+  let opensUp = false;
   if (place !== null) {
     const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
     const below = place.y + place.height + PHOTO_MENU_GAP;
@@ -1135,6 +1138,7 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
     const upwards = fitsBelow || fitsAbove
       ? (side === 'above' ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove)
       : roomier === 'above';
+    opensUp = upwards;
     const originX = place.x + place.width / 2 - left;
     const top = Math.max(space.lg, Math.min(upwards ? above : below, screen.height - space.lg - height));
     at = upwards
@@ -1164,7 +1168,7 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, not
               <ScrollView bounces={false} style={{ maxHeight: room - 2 * space.xs }}>
                 <View ref={box} tabIndex={-1}>
                   {note !== undefined && <Text style={[type.body, styles.confirmNote]}>{note}</Text>}
-                  {choices.map((choice, index) => (
+                  {(nearFirst && opensUp ? [...choices].reverse() : choices).map((choice, index) => (
                     <Tap key={choice.label} wide disabled={disabled} accessibilityLabel={choice.label}
                       onPress={() => { onClose(); choice.onPress(); }} style={[styles.photoMenuRow, index > 0 && styles.photoMenuDivider]}>
                       <Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>

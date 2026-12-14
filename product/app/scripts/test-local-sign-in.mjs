@@ -86,13 +86,15 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
 
   await t.test('la ventana nombra lo que se borra y no vincula nada', async () => {
     await tryToEnter();
-    const window = page.getByRole('dialog', { name: '¿Entrar y borrar lo de este teléfono? Lo hecho sin cuenta (1 clienta) no pasa a tu cuenta.' });
+    const window = page.getByRole('dialog', { name: '¿Qué hago con lo hecho sin cuenta? En este teléfono: 1 clienta.' });
     await window.waitFor();
     await button('Seguir sin cuenta').waitFor();
     await button('Borrar de este teléfono y entrar').waitFor();
     assert.equal(calls.link, 0);
     // Ronda 2: what goes is a visible line (Gemini M-1), the help line names it without «cambio» (M-2).
-    await window.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').waitFor();
+    // P-43: «Llevarlo a mi cuenta» comes first; with only a client nothing stays out, so the line just names it.
+    await button('Llevarlo a mi cuenta').waitFor();
+    await window.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).waitFor();
     await page.getByText('En este teléfono, sin cuenta: 1 clienta.').first().waitFor();
     // M-3: the window opens below the button, so the choice nearest the thumb keeps her work.
     const enter = await page.getByRole('button', { name: 'Entrar con mi cuenta' }).first().boundingBox();
@@ -112,7 +114,7 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
     await capture('p40-real-ventana-360-200');
     // #381: on the web the house window learns the 200 % scale from 1 rem; it fits inside the screen or scrolls, so no
     // answer is cut at the bottom.
-    await page.getByText('Lo de este teléfono no pasa a tu cuenta: 1 clienta.').first().waitFor();
+    await page.getByText('Pasa a tu cuenta: 1 clienta.', { exact: false }).first().waitFor();
     const dialog = await page.getByRole('dialog').filter({ visible: true }).last().boundingBox();
     assert.ok(dialog.y >= 0 && dialog.y + dialog.height <= 800, `la ventana cabe en la pantalla (${dialog.y} + ${dialog.height})`);
     const last = button('Borrar de este teléfono y entrar');

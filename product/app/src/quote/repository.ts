@@ -706,7 +706,7 @@ export function createQuoteAutosave(
   let invalidated: LocalWriteScopeError | null = null;
 
   function invalidate(error: LocalWriteScopeError): void {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     pending = null;
     invalidated = error;
   }
@@ -736,7 +736,7 @@ export function createQuoteAutosave(
   }
 
   async function flush(): Promise<QuoteRecord | null> {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     for (;;) {
       if (invalidated) throw invalidated;
       const save = savePending();
@@ -752,7 +752,7 @@ export function createQuoteAutosave(
 
   function resumePending(): void {
     if (!pending) return;
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
       void flush().catch((error) => {
         if (!(error instanceof LocalWriteScopeError)) callbacks.onError?.(error);
@@ -763,7 +763,7 @@ export function createQuoteAutosave(
   function change(draft: QuoteDraft): void {
     if (invalidated) return;
     pending = draft;
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     if (!draft.id && !saved && !active) {
       void savePending()?.result.catch((error) => {
         if (pending === draft) callbacks.onError?.(error);
@@ -774,7 +774,7 @@ export function createQuoteAutosave(
   }
 
   async function discardPending(discard: (latest: QuoteRecord | null) => Promise<void>): Promise<void> {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     // Let an in-flight autosave settle before discarding its record. Do not write queued edits just to discard them.
     const queued = pending;
     pending = null;
