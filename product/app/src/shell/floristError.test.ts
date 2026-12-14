@@ -41,3 +41,32 @@ describe('lo que se escribe al salir de una pantalla (#256)', () => {
     expect(session.match(/\{ dataScope, background: true, failure: NOTICE_FAILED \}/g)).toHaveLength(4);
   });
 });
+
+// Lote 1, punto 5: what Firebase says when entering or creating an account reached her as «No pude guardar este cambio».
+describe('errores al entrar o crear cuenta (lote 1, punto 5)', () => {
+  it.each([
+    'Correo o contraseña incorrectos.',
+    'Demasiados intentos. Espera unos minutos.',
+    'No hay conexión. Revisa tu internet y vuelve a intentar.',
+    'Esta cuenta está desactivada. Pide ayuda a quien administra tu taller.',
+    'Revisa el correo.',
+    'Ese correo ya tiene cuenta. Entra con tu contraseña.',
+    'La contraseña necesita al menos 8 letras o números.',
+  ])('dice tal cual %s', (message) => {
+    expect(floristError(new Error(message))).toBe(message);
+  });
+
+  it('«Crear cuenta» nunca muestra el error crudo («Failed to fetch»)', () => {
+    expect(floristError(new TypeError('Failed to fetch'), 'No pude crear tu cuenta.')).toBe('No pude crear tu cuenta.');
+    const session = readFileSync(join(__dirname, 'useSession.ts'), 'utf8');
+    expect(session).toContain("setMessage(floristError(error, 'No pude crear tu cuenta.'));");
+    expect(session).not.toContain("error instanceof Error ? error.message : 'No pude crear tu cuenta.'");
+  });
+
+  it('el error se borra al escribir y al abrir o cerrar «Olvidé mi contraseña»', () => {
+    const welcome = readFileSync(join(__dirname, 'FirstRunWelcome.tsx'), 'utf8');
+    expect(welcome).toContain('onChangeText={(value) => { setEmail(value); setReset(null); clearError(); }}');
+    expect(welcome).toContain('onChangeText={(value) => { setPassword(value); clearError(); }}');
+    expect(welcome).toContain('onPress={() => { setForgot(true); clearError(); }}');
+  });
+});

@@ -336,7 +336,9 @@ describe('Pedidos en el árbol renderizado', () => {
       expect(detail).not.toContain('data-stacked');
       const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], advance: false,
         onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
-      expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''} data-variant="quiet">Liquidar restante</button>`);
+      // Lote 1: the shortcut carries its figure when something is still owed.
+      expect(markup).toMatch(new RegExp(`<button${disabled ? ' disabled=""' : ''} data-variant="quiet">Liquidar restante${disabled ? '' : ' · \\$[\\d,.]+'}</button>`));
+      if (!disabled) expect(markup).toMatch(/<div>Falta \$[\d,.]+<\/div>/);
       expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
     });
 
@@ -394,7 +396,7 @@ describe('Pedidos en el árbol renderizado', () => {
       const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments, advance,
         onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
       expect(markup).toContain('aria-checked="true">Transferencia</button>');
-      expect(markup).toContain('>Anticipo sugerido</button>');
+      expect(markup).toMatch(/>Anticipo sugerido · \$[\d,.]+<\/button>/);
     }
   });
 
@@ -445,7 +447,9 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(fromQuote).toContain('Apartar el pedido');
     expect(fromQuote).toContain('Rosas rojas · Mariana');
     expect(fromQuote).toContain('aria-label="Fecha de entrega · obligatoria" value=""');
-    expect(fromQuote).toContain('disabled="" data-variant="outline">Confirmar pedido</button>');
+    // Lote 1, punto 6: one filled exit, and the suggested deposit named with its figure.
+    expect(fromQuote).toContain('<button disabled="">Confirmar pedido</button>');
+    expect(fromQuote).toContain('<span>Sugerido $5.00</span>');
     expect(fromQuote).toContain('$10.00 total');
     expect(fromQuote).not.toMatch(/Continuar al|Guardar pedido|Convertir en pedido|¿Cuándo lo entregas/);
     expect(fromQuote).not.toContain('data-stacked');

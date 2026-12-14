@@ -500,7 +500,9 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               if (finalPriceCents !== draftRef.current.finalPriceCents || draftRef.current.manualPriceReferenceCents === null) {
                 update((current) => editDraft(current, { finalPriceCents }));
               }
-            }} />
+            }}
+            // Lote 1, E2: on leaving the field a valid price reads in the app's one format («1,040.00»).
+            onBlurAmount={() => { if (parseMoney(enteredAmount ?? '') !== null) setEnteredAmount(null); }} />
           {showChecks && invalidPrice && <Text style={styles.error}>Escribe el precio antes de continuar.</Text>}
           {belowCost && <Text style={styles.error}>Con este precio no cubres lo que te cuesta ({formatMoney(draft.costCents)}).</Text>}
           {suggestedPrice !== null && mainReference && (
@@ -536,8 +538,10 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
                 {showChecks && invalidReason && <Text style={styles.error}>Elige un motivo para continuar.</Text>}
               </>
             )}
-            <Toggle compact label="Precios de temporada" value={draft.useSeasonPrices} disabled={editorDisabled}
-              onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />
+            {/* Lote 1, V6: the switch only appears when some supply has a season price, so it never changes nothing. */}
+            {(draft.useSeasonPrices || materials.some((material) => material.active && typeof material.seasonPriceCents === 'number')) &&
+              <Toggle compact label="Precios de temporada" value={draft.useSeasonPrices} disabled={editorDisabled}
+                onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />}
           </View>
           {staleNotice && (
             <View style={styles.feedbackRow}>
@@ -700,8 +704,8 @@ function QuoteOptions<T extends string>({ label, options, value, names, onChange
 // How wide the price field grows: 190 px at 100 %, and as much more as the price grows with the text (#48).
 const PRICE_FIELD_MOST = Math.round(190 * ONE_LINE_MAX_SCALE);
 
-function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
-  draft: QuoteDraft; amount: string; invalid: boolean; busy: boolean; onChangeAmount: (text: string) => void;
+function FinalPrice({ draft, amount, invalid, busy, onChangeAmount, onBlurAmount }: {
+  draft: QuoteDraft; amount: string; invalid: boolean; busy: boolean; onChangeAmount: (text: string) => void; onBlurAmount: () => void;
 }) {
   const [amountWidth, setAmountWidth] = useState(0);
   const gain = draft.finalPriceCents === null ? null : draft.finalPriceCents - draft.costCents;
@@ -712,7 +716,7 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
           <Text aria-hidden maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.amountType, styles.priceMeasure]}
             onLayout={({ nativeEvent }) => setAmountWidth(nativeEvent.layout.width)}>{'$' + (amount || '0.00')}</Text>
           <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.amountType, styles.priceSign]}>$</Text>
-          <TextInput maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} value={amount} onChangeText={onChangeAmount} editable={!busy} tabIndex={busy ? -1 : undefined} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
+          <TextInput maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} value={amount} onChangeText={onChangeAmount} onBlur={onBlurAmount} editable={!busy} tabIndex={busy ? -1 : undefined} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
             accessibilityLabel="Tu precio final, lo que vas a cobrar" placeholder="0.00" placeholderTextColor={color.muted}
             style={[styles.amountType, styles.priceInput, { width: Math.max(TARGET, Math.min(PRICE_FIELD_MOST, Math.ceil(amountWidth) - 12)) }]} />
           <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(PRICE_FIELD_MOST + 20, amountWidth + 2) }]} />
@@ -772,7 +776,7 @@ function PriceChoices({ draft, disabled, onChoose }: { draft: QuoteDraft; disabl
       {draft.references.map((reference, index) => {
         const checked = reference === chosen;
         const name = referenceName(reference);
-        const difference = percentDifference(reference.label);
+        const difference = percentDifference(reference, draft.references[0]);
         return (
           <Tap key={`${reference.factorId}-${reference.isPromo ? 'promo' : 'regular'}`} ref={(node) => { controls.current[index] = node; }}
             wide instant accessibilityRole="radio" checked={checked} disabled={disabled}

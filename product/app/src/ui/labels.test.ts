@@ -28,10 +28,16 @@ describe('unidad con su artículo', () => {
 
 describe('distancia al precio completo (#353)', () => {
   it('dice cuánto baja o sube un precio en porcentaje y nada en el 100 % o en un nombre', () => {
-    expect(percentDifference('69 %')).toBe('\u221231\u00a0%');
-    expect(percentDifference('al 67 %')).toBe('\u221233\u00a0%');
-    expect(percentDifference('120 %')).toBe('+20\u00a0%');
-    expect(percentDifference('100 %')).toBeNull();
-    expect(percentDifference('Mayoreo')).toBeNull();
+    const base = { multiplier: '2.6' };
+    expect(percentDifference({ label: '69 %', multiplier: '1.8' }, base)).toBe('\u221231\u00a0%');
+    expect(percentDifference({ label: 'al 67 %', multiplier: '1.75' }, base)).toBe('\u221233\u00a0%');
+    expect(percentDifference({ label: '120 %', multiplier: '3.12' }, base)).toBe('+20\u00a0%');
+    expect(percentDifference({ label: '100 %', multiplier: '2.6' }, base)).toBeNull();
+    expect(percentDifference({ label: 'Mayoreo', multiplier: '1.8' }, base)).toBeNull();
+  });
+
+  it('calcula la distancia con los factores y no con la etiqueta guardada (V5)', () => {
+    expect(percentDifference({ label: 'Al 69 %', multiplier: '1.80' }, { multiplier: '2.70' })).toBe('\u221233\u00a0%');
+    expect(percentDifference({ label: 'Al 69 %', multiplier: '1.80' }, undefined)).toBeNull();
   });
 });

@@ -4,8 +4,8 @@ import { savingSummary, saveStatus, syncStateName } from './saveStatus';
 const base = { linked: true, state: 'synced' as const, pending: 0, notices: 0 };
 
 describe('estado de guardado de la barra de marca (revisión M3)', () => {
-  it('todo al día dice «Todo guardado»', () => {
-    expect(saveStatus(base)).toEqual({ label: 'Todo guardado', tone: 'ok', needsAction: false });
+  it('todo al día dice «Guardado»', () => {
+    expect(saveStatus(base)).toEqual({ label: 'Guardado', tone: 'ok', needsAction: false });
   });
 
   it('con la sesión vencida no dice «Todo guardado» aunque no haya pendientes', () => {
@@ -15,19 +15,19 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
   });
 
   it('un cambio rechazado o un conflicto se avisa y lleva a revisarlo', () => {
-    expect(saveStatus({ ...base, notices: 2 })).toMatchObject({ label: '2 avisos por revisar', needsAction: true });
+    expect(saveStatus({ ...base, notices: 2 })).toMatchObject({ label: '2 por resolver', needsAction: true });
   });
 
   it('distingue «sin internet» de «guardando» cuando hay pendientes', () => {
-    expect(saveStatus({ ...base, state: 'offline', pending: 3 }).label).toBe('3 por enviar al tener internet');
+    expect(saveStatus({ ...base, state: 'offline', pending: 3 }).label).toBe('Sin conexión · 3 solo en este teléfono');
     expect(saveStatus({ ...base, pending: 1 }).label).toBe('Guardando 1 cambio…');
   });
 
-  it('sin cuenta dice que se guarda solo aquí, también en una computadora', () => {
-    expect(saveStatus({ ...base, linked: false }).label).toBe('Guardado solo aquí');
+  it('sin cuenta dice que está solo en este teléfono, también en una computadora', () => {
+    expect(saveStatus({ ...base, linked: false }).label).toBe('Solo en este teléfono');
     expect(saveStatus({ ...base, linked: false, state: null }).needsAction).toBe(false);
     // NUBE-174E: a refused change left on a phone without an account still asks to be reviewed.
-    expect(saveStatus({ ...base, linked: false, state: null, notices: 3 })).toMatchObject({ label: '3 avisos por revisar', needsAction: true });
+    expect(saveStatus({ ...base, linked: false, state: null, notices: 3 })).toMatchObject({ label: '3 por resolver', needsAction: true });
   });
 
   it('cuando la sesión fue revocada y ya se limpió linkedCode conserva el aviso accionable (#171)', () => {
@@ -52,18 +52,17 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
 
 describe('fila «Guardado y avisos» (#174, B-R2)', () => {
   const base = { linked: true, state: 'synced' as const, revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' };
-  it('dice los tres estados del prototipo: guardado con hora, sin conexión con lo que espera y conflicto', () => {
-    expect(savingSummary(base)).toEqual({ label: 'Todo guardado · 10:42', tone: 'ok', needsAction: false });
-    expect(savingSummary({ ...base, state: 'offline', pending: 2 })).toEqual({ label: 'Sin conexión · 2 en espera', tone: 'calm', needsAction: false });
-    expect(savingSummary({ ...base, state: 'backoff', pending: 1 })).toMatchObject({ label: 'Sin respuesta · 1 en espera' });
-    expect(savingSummary({ ...base, notices: 1, conflicts: 1 })).toEqual({ label: '1 cambio con conflicto', tone: 'warn', needsAction: true });
-    expect(savingSummary({ ...base, notices: 3, conflicts: 3 })).toMatchObject({ label: '3 cambios con conflicto' });
+  it('dice los tres estados (#399, lote 1): guardado con hora, sin conexión con lo que queda aquí y por resolver', () => {
+    expect(savingSummary(base)).toEqual({ label: 'Guardado · 10:42', tone: 'ok', needsAction: false });
+    expect(savingSummary({ ...base, state: 'offline', pending: 2 })).toEqual({ label: 'Sin conexión · 2 solo en este teléfono', tone: 'calm', needsAction: false });
+    expect(savingSummary({ ...base, notices: 1, conflicts: 1 })).toEqual({ label: '1 por resolver', tone: 'warn', needsAction: true });
+    expect(savingSummary({ ...base, notices: 3, conflicts: 3 })).toMatchObject({ label: '3 por resolver' });
   });
   it('sin hora, con otros avisos o sin cuenta usa las palabras de siempre', () => {
-    expect(savingSummary({ ...base, lastSyncAt: null })).toMatchObject({ label: 'Todo guardado' });
-    expect(savingSummary({ ...base, notices: 2, conflicts: 1 })).toMatchObject({ label: '2 avisos por revisar', tone: 'warn' });
+    expect(savingSummary({ ...base, lastSyncAt: null })).toMatchObject({ label: 'Guardado' });
+    expect(savingSummary({ ...base, notices: 2, conflicts: 1 })).toMatchObject({ label: '2 por resolver', tone: 'warn' });
     expect(savingSummary({ ...base, state: 'needs_password' })).toMatchObject({ label: 'Escribe otra vez tu contraseña', tone: 'warn' });
-    expect(savingSummary({ ...base, linked: false })).toMatchObject({ label: 'Guardado solo aquí', tone: 'calm' });
+    expect(savingSummary({ ...base, linked: false })).toMatchObject({ label: 'Solo en este teléfono', tone: 'calm' });
     expect(savingSummary({ ...base, pending: 2 })).toMatchObject({ label: 'Guardando 2 cambios…' });
   });
   it('con un conflicto, la contraseña vencida, el teléfono desconectado o la actualización siguen pidiendo actuar', () => {
@@ -72,5 +71,31 @@ describe('fila «Guardado y avisos» (#174, B-R2)', () => {
     expect(savingSummary({ ...conflict, state: 'revoked' })).toEqual({ label: 'Entra otra vez con tu cuenta', tone: 'warn', needsAction: true });
     expect(savingSummary({ ...conflict, state: 'revoked', revoked: 'account' })).toEqual({ label: 'Tu cuenta ya no tiene acceso', tone: 'warn', needsAction: true });
     expect(savingSummary({ ...conflict, state: 'update_required' })).toEqual({ label: 'Actualiza la app para seguir guardando', tone: 'warn', needsAction: true });
+  });
+});
+
+describe('#399, lote 1: el guardado nunca dice «Guardado» si no es verdad (E3)', () => {
+  const summary = { linked: true, state: 'synced' as const, revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: null, clock: () => '' };
+  it('sin red y sin nada por enviar dice «Sin conexión», no «Guardado»', () => {
+    expect(saveStatus({ ...base, state: 'offline' })).toMatchObject({ label: 'Sin conexión', tone: 'calm' });
+    expect(savingSummary({ ...summary, state: 'offline' }).label).toBe('Sin conexión');
+    expect(saveStatus({ ...base, online: false }).label).toBe('Sin conexión');
+  });
+  it('sin red con cambios dice cuántos quedan solo en este teléfono', () => {
+    expect(saveStatus({ ...base, state: 'offline', pending: 2 }).label).toBe('Sin conexión · 2 solo en este teléfono');
+    expect(savingSummary({ ...summary, state: 'backoff', pending: 1 }).label).toBe('Sin conexión · 1 solo en este teléfono');
+  });
+  it('las copias por recapturar cuentan como por resolver, igual que las filas de «Guardado y avisos»', () => {
+    expect(saveStatus({ ...base, recovered: 1 })).toMatchObject({ label: '1 por resolver', tone: 'warn', needsAction: true });
+    expect(saveStatus({ ...base, notices: 2, recovered: 1 }).label).toBe('3 por resolver');
+    expect(savingSummary({ ...summary, notices: 1, conflicts: 1, recovered: 2 }).label).toBe('3 por resolver');
+  });
+  it('sin cuenta no dice «Guardado»: lo hecho está solo en este teléfono', () => {
+    expect(saveStatus({ ...base, linked: false, state: null }).label).toBe('Solo en este teléfono');
+    expect(saveStatus({ ...base, linked: false, state: null, pending: 4 }).label).toBe('Solo en este teléfono');
+  });
+  it('al día dice «Guardado», con la hora en Ajustes', () => {
+    expect(saveStatus(base).label).toBe('Guardado');
+    expect(savingSummary({ ...summary, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Guardado · 10:42');
   });
 });

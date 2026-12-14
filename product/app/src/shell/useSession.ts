@@ -711,6 +711,8 @@ export function useSession() {
     };
     if (Platform.OS === 'web') {
       window.addEventListener('online', online);
+      // #399: losing the network is read at once (the sync fails as offline), not at the next poll.
+      window.addEventListener('offline', online);
       document.addEventListener('visibilitychange', onVisibility);
     }
     return () => {
@@ -718,6 +720,7 @@ export function useSession() {
       subscription.remove();
       if (Platform.OS === 'web') {
         window.removeEventListener('online', online);
+        window.removeEventListener('offline', online);
         document.removeEventListener('visibilitychange', onVisibility);
       }
     };
@@ -1046,7 +1049,7 @@ export function useSession() {
       }
       status = await requestAccess(apiBase, idToken, name);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No pude crear tu cuenta.');
+      setMessage(floristError(error, 'No pude crear tu cuenta.'));
       return false;
     } finally {
       setBusy(false);

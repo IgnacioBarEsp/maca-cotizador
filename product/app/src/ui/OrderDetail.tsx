@@ -17,7 +17,7 @@ import { bouquetFor } from './art';
 import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, TextAction, Title, useBack } from './kit';
 import { phoneForDisplay } from './labels';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
-import { OrderOutcome } from './OrderOutcome';
+import { OrderOutcome, OUTCOMES } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
@@ -44,7 +44,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [paymentSaved, setPaymentSaved] = useState(false);
+  const [paymentSaved, setPaymentSaved] = useState<number | null>(null);
   const [showSavedNotice, setShowSavedNotice] = useState(Boolean(savedNotice));
   const writing = useRef(false);
   const sheet = useRef<View>(null);
@@ -101,7 +101,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const showPanel = (panel: Panel | null) => {
     api.setMessage('');
     setMode(panel);
-    setPaymentSaved(false);
+    setPaymentSaved(null);
     setShowSavedNotice(false);
     setReason('');
     setTarget(null);
@@ -141,9 +141,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       void move(next, { hasAdvance: paid > 0n });
     }
   };
-  const finishPayment = () => {
+  const finishPayment = (cents: number) => {
     showPanel(mode === 'delivery-payment' && next === 'entregado' ? 'delivery' : null);
-    setPaymentSaved(true);
+    setPaymentSaved(cents);
   };
   const receiptRow = state !== 'entregado' && <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;
   const correctionRow = correctable && <ActionRow label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />;
@@ -215,13 +215,20 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {!mode && api.message !== '' && <Notice tone="error">{api.message}</Notice>}
 
         <View style={styles.group}>
-          <Body muted>{balanceLabel}</Body>
-          <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
-          <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
-          {paymentSaved && !mode && <Notice tone="ok">Pago anotado.</Notice>}
-          {balance > 0n
+          {state === 'cancelado' ? <>
+            {/* Lote 1, punto 2 (V2): a cancelled order owes nothing; it shows what was paid and what was agreed. */}
+            <Body muted>Pagado</Body>
+            <Text style={type.bigPrice}>{formatMoney(paid)}</Text>
+            <Body muted>{cancelAgreement(order)}</Body>
+          </> : <>
+            <Body muted>{balanceLabel}</Body>
+            <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
+            <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
+          </>}
+          {paymentSaved !== null && !mode && <Notice tone="ok">{paymentSavedLine(paymentSaved, balance)}</Notice>}
+          {balance > 0n && state !== 'cancelado'
             ? <Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />
-            : <ActionRow label="Ver pagos" disabled={busy} onPress={() => select('payment-history')} />}
+            : (state !== 'cancelado' || payments.length > 0) && <ActionRow label="Ver pagos" disabled={busy} onPress={() => select('payment-history')} />}
         </View>
         {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
           <Heading>Continuar sin anticipo</Heading>
@@ -295,7 +302,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
               {cancelOpen && (
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
                   <View testID="active-order-sheet" style={styles.sheetFields}>
-                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} run={(action) => void run(action)} onBack={back} />
+                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} paidLabel={'Pagado ' + formatMoney(paid)} run={(action) => void run(action)} onBack={back} />
                   </View>
                 </ScrollView>
               )}
@@ -305,6 +312,18 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       )}
     </View>
   );
+}
+
+/** Lote 1, punto 1: the notice after a payment says how much and what is left, from the balance just recomputed. */
+export function paymentSavedLine(cents: number, balance: bigint): string {
+  const rest = balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : 'Saldo ' + formatMoney(balance);
+  return 'Pago de ' + formatMoney(cents) + ' anotado · ' + rest;
+}
+
+/** Lote 1, punto 2: «Cancelado · Acuerdo: Crédito», the agreement she chose when cancelling. */
+export function cancelAgreement(order: Pick<OrderRecord, 'fields'>): string {
+  const outcome = OUTCOMES[order.fields.cancelOutcome as keyof typeof OUTCOMES];
+  return outcome ? 'Cancelado · Acuerdo: ' + outcome : 'Cancelado';
 }
 
 function OrderMovements({ order, payments, author }: { order: OrderRecord; payments: Payment[]; author?: string | null }) {

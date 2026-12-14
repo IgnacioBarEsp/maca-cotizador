@@ -50,8 +50,8 @@ describe('textos de días y horas de envío (P-11)', () => {
     expect(deliverySummary(rules, '2026-12-11')).toBe('Lunes a sábado · 2 fechas sin envío');
     expect(deliverySummary({ ...rules, noDeliveryDates: [] }, '2026-12-11')).toBe('Lunes a sábado');
     expect(deliverySummary({ ...rules, shifts: [] }, '2026-12-11')).toBe('Sin días de envío · 2 fechas sin envío');
-    expect(zonesSummary([{ id: 'a', name: 'Centro', suggestedCents: 9000 }, { id: 'b', name: 'Sur', suggestedCents: 25000 }])).toBe('2 zonas, de $90 a $250');
-    expect(zonesSummary([{ id: 'a', name: 'Centro', suggestedCents: 9000 }])).toBe('1 zona, $90');
+    expect(zonesSummary([{ id: 'a', name: 'Centro', suggestedCents: 9000 }, { id: 'b', name: 'Sur', suggestedCents: 25000 }])).toBe('2 zonas, de $90.00 a $250.00');
+    expect(zonesSummary([{ id: 'a', name: 'Centro', suggestedCents: 9000 }])).toBe('1 zona, $90.00');
   });
 
   it('lee una fecha sin envío como la próxima vez que llega ese día', () => {
@@ -127,9 +127,9 @@ describe('textos de días y horas de envío (P-11)', () => {
     const zoneOp = { kind: 'zone-edit' as const, id: 'z', to: { name: 'Centro', suggestedCents: 9000 }, was: { name: 'Centro', suggestedCents: 8000 } };
     expect(questionText({ kind: 'removed', op: zoneOp, id: 'z', label: 'Centro' }).mine).toBe('Volver a ponerla');
     expect(flat(questionText({ kind: 'changed', op: zoneOp, id: 'z', label: 'Centro', theirs: { name: 'Centro', suggestedCents: 12000 }, mine: zoneOp.to })))
-      .toMatchObject({ text: 'En el otro teléfono dejaron Centro en $120. Tú pusiste $90.' });
+      .toMatchObject({ text: 'En el otro teléfono dejaron Centro en $120.00. Tú pusiste $90.00.' });
     expect(flat(questionText({ kind: 'changed', op: zoneOp, id: 'z', label: 'Centro', theirs: { name: 'Centro histórico', suggestedCents: 9000 }, mine: zoneOp.to })))
-      .toMatchObject({ text: 'En el otro teléfono dejaron Centro como Centro histórico, $90. Tú pusiste Centro, $90.' });
+      .toMatchObject({ text: 'En el otro teléfono dejaron Centro como Centro histórico, $90.00. Tú pusiste Centro, $90.00.' });
   });
 });
 

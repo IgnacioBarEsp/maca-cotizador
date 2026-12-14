@@ -56,6 +56,8 @@ async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, i
   await deps.engine.appendPayment(id, fields, async () => {
     const order = await deps.store.getRecord('order', orderId);
     if (!order || order.deleted) throw new Error('Este pedido ya no está disponible.');
+    // Lote 1, V2: a cancelled order takes no new payment; a reversal of an earlier one still goes through.
+    if (!reverses && order.fields.state === 'cancelado') throw new Error('El pedido está cancelado. No se anota otro pago.');
     if (reverses || reviewedBalance !== undefined) {
       const payments = readPayments(await deps.store.listRecords());
       if (reverses && payments.some((payment) => payment.reverses === reverses)) throw new Error('Ya se anuló este pago.');

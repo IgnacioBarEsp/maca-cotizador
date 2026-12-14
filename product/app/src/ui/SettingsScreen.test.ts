@@ -9,7 +9,7 @@ import type { PriceEditor } from './PriceEditor';
 import { SettingsScreen } from './SettingsScreen';
 
 type Action = { onPress: () => void; disabled?: boolean };
-type PriceRow = Pick<Parameters<typeof PriceEditor>[0], 'name' | 'onName' | 'selected'>;
+type PriceRow = Pick<Parameters<typeof PriceEditor>[0], 'name' | 'onName' | 'onRemove' | 'selected'>;
 const actions = new Map<string, Action>();
 const rows = new Set<PriceRow>();
 
@@ -157,4 +157,20 @@ it('guarda el precio recién editado al tocar «Guardar precios» de inmediato',
     expect.objectContaining({ id: 'precio-ficticio', label: edited }),
   );
   expect(actions.has(save)).toBe(false);
+});
+
+it('recupera la fila quitada al tocar «Descartar cambios» cuando el reloj avanza (V9)', async () => {
+  await mountPrices();
+  const row = [...rows].find(({ name }) => name === original);
+  if (!row?.onRemove) throw new Error('La fila no se puede quitar');
+  await act(async () => row.onRemove!());
+  expect(names()).not.toContain(original);
+
+  // Un toque dentro de los 600 ms de asentarse se ignora; con el reloj detenido nunca salía de ahí.
+  await press(discard);
+  expect(names()).not.toContain(original);
+
+  vi.setSystemTime(Date.now() + 1_000);
+  await press(discard);
+  expect(names()).toContain(original);
 });

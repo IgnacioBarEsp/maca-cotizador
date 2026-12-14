@@ -150,6 +150,8 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const shippingAmount = shippingOrder && shipping ? parseMoney(shipping) : 0;
   const total = cents + (shippingAmount ?? 0);
   const advance = suggestedAdvance(total, api.quoteData?.depositPercent ?? 0);
+  // Lote 1, punto 6: with nothing paid the row names the suggested deposit with its figure; it is never pre-filled (V7).
+  const depositHint = advance > 0 ? 'Sugerido ' + formatMoney(advance) : 'Sin anticipo';
   const paid = deposit.trim() ? parseMoney(deposit) : null;
   const invalidDeposit = deposit.trim() !== '' && (paid === null || paid <= 0);
   const validShipping = !shippingOrder || Boolean(input.address?.trim() && selectedShift && shippingAmount !== null);
@@ -405,11 +407,11 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
           </View>
         ) : (
           <Tap ref={refOf('payment')} wide instant expanded={false} disabled={busy}
-            accessibilityLabel={`Anticipo: ${paid && paid > 0 ? formatMoney(paid) : 'Sin anticipo'} · Total ${formatMoney(total)}`}
+            accessibilityLabel={`Anticipo: ${paid && paid > 0 ? formatMoney(paid) : depositHint} · Total ${formatMoney(total)}`}
             style={[styles.amountRow, stackedText && styles.stackedRow]} onPress={() => { setConfirmLeave(false); setOpenSection('payment'); }}>
             <Text style={[styles.rowLabel, stackedText && styles.stackedLabel]}>Anticipo</Text>
             <View style={[styles.amountSummary, stackedText && styles.stackedValue]}>
-              <Text style={styles.amountValue}>{paid && paid > 0 ? formatMoney(paid) : 'Sin anticipo'}</Text>
+              <Text style={styles.amountValue}>{paid && paid > 0 ? formatMoney(paid) : depositHint}</Text>
               <Body muted>{formatMoney(total)} total</Body>
             </View>
           </Tap>
@@ -433,7 +435,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
             onPress={() => { setConfirmLeave(false); setDeposit(''); setWithoutAdvance(true); setOpenSection('withoutAdvance'); }} />
         ))}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        <Button variant="outline" label={busy ? 'Guardando…' : 'Confirmar pedido'}
+        <Button label={busy ? 'Guardando…' : 'Confirmar pedido'} busy={busy}
           disabled={busy || !api.ordersEnabled || !canConfirm} onPress={() => void save()} />
       </Screen>
     </View>

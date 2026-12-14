@@ -37,7 +37,7 @@ describe('portada y pantallas de Ajustes', () => {
   });
   it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {
     expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, 'Ana Ficticia · Administradora', undefined, { label: 'Todo guardado · 10:42 a. m.', tone: 'calm' })).toEqual([
-      { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: 'Te cuesta $200, lo vendes en $500' },
+      { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: 'Te cuesta $200.00, lo vendes en $500.00' },
       { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: 'Vigencia 10 días · anticipo 0 %' },
       { page: 'preferencias', title: 'Preferencias', detail: 'Vibración, avisos y fechas especiales' },
       { page: 'cuenta', title: 'Cuenta', value: 'Ana Ficticia · Administradora', inline: true },

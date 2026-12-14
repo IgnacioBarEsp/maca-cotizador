@@ -545,7 +545,10 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         const result = await action(deps);
         const catalog = await loadCatalog(store);
         const quoteData = await loadQuotes(store);
-        setData((current) => current && { ...current, catalog, quoteData });
+        // #399, lote 1 (V1): like the app (useSession re-reads everything), a write reloads orders and payments, so a
+        // saved payment moves the balance on screen. Its own name, so the scripts that add `orderData` still apply.
+        const storedOrders = readOrders(await store.listRecords());
+        setData((current) => current && { ...current, catalog, quoteData, ...(current.orderData && { orderData: storedOrders }) });
         setPending(1);
         return result;
       } catch (error) {

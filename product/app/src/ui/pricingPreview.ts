@@ -1,14 +1,14 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { priceFromCosts, PricingRangeError, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, realPercentLabels, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
 import { modelCost, readWorkshopPricing, type Catalog } from '../catalog/repository';
 import { referenceName } from './labels';
 
-export const pricingMoney = (cents: number | bigint) => formatMoney(cents).replace(/\.00$/, '');
+export const pricingMoney = (cents: number | bigint) => formatMoney(cents);
 
 export function priceGainLabel(priceCents: number, costCents: number): string {
   const gain = priceCents - costCents;
@@ -65,11 +65,11 @@ export interface PriceDraft {
 
 export function compilePriceDraft({ pricing, newIds }: PriceDraft): WorkshopPricing {
   const base = pricing.prices.find((price) => price.isBase);
-  return { mode: 'independent', prices: pricing.prices.map((price) => ({
+  return { mode: 'independent', prices: realPercentLabels(pricing.prices.map((price) => ({
     ...price,
     label: price.label.trim(),
     percent: base && isMultiplier(base.multiplier) && isMultiplier(price.multiplier) && newIds.includes(price.id) ? percentOfFactor(base.multiplier, price.multiplier) : price.percent,
-  })) };
+  }))) };
 }
 
 export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): string | null {

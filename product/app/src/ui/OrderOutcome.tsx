@@ -12,7 +12,7 @@ import { OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit
 import { useSheetState } from './sheet';
 import { color, space, type } from './theme';
 
-const OUTCOMES = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
+export const OUTCOMES: Record<CancelOutcome | '', string> = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
 
 const DELIVERY_HINT = 'order-delivery-requirement';
 
@@ -25,10 +25,10 @@ function deliveryTime(value: string): string | null {
   return String(hour).padStart(2, '0') + ':' + parts[2];
 }
 
-export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryContext, pickupName, amountDue, onCollect }: {
+export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryContext, pickupName, amountDue, onCollect, paidLabel }: {
   api: SessionApi; order: OrderRecord; mode: 'delivery' | 'cancel'; busy: boolean;
   run: (action: () => Promise<boolean | null>) => void; onBack: () => void;
-  deliveryContext?: string; pickupName?: string; amountDue?: string; onCollect?: () => void;
+  deliveryContext?: string; pickupName?: string; amountDue?: string; onCollect?: () => void; paidLabel?: string;
 }) {
   const [today] = useState(() => new Date());
   const [date, setDate] = useSheetState(`${mode}.date`, () => localDate(today));
@@ -86,6 +86,8 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
           : <Button wrapLabel variant="outline" label="Confirmar entrega" disabled={locked || missing !== null} onPress={confirmDelivery} />}
       </> : <>
         <View>
+          {/* Lote 1, punto 2: the sheet names what is being cancelled and what was already paid. */}
+          <Body>{[order.folio, paidLabel].filter(Boolean).join(' · ')}</Body>
           <Body>¿Qué acordaste con el cliente?</Body>
           <View accessibilityRole="radiogroup" accessibilityLabel="Acuerdo de cancelación">
             {CANCEL_OUTCOMES.map((item) => <PaperRow key={item} plain label={OUTCOMES[item]} selected={outcome === item}

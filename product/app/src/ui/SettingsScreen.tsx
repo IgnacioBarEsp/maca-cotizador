@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { MAX_PRICES, priceNameKey, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { MAX_PRICES, priceNameKey, realPercentLabels, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { saveFactors } from '../catalog/repository';
 import { pricingTutorialMarks, pricingTutorialOn } from '../shell/firstRun';
@@ -99,6 +99,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   const ordered = [...(pricing?.prices ?? [])].sort(baseFirst);
   const hiddenSelection = !expanded && beyondPreview(ordered, selectedId) ? selectedId : null;
   const shown = previewRows(ordered, expanded || !!hiddenSelection);
+  // V5: a row shows the name it will be saved with, so «Al N %» follows its multiplier live.
+  const liveLabels = new Map(realPercentLabels(pricing?.prices ?? []).map(({ id, label }) => [id, label]));
+  const liveName = (price: WorkshopPrice) => priceName({ ...price, label: liveLabels.get(price.id) ?? price.label });
 
   function revealPrice(prices: WorkshopPrice[], id: string, flash = false) {
     if (!beyondPreview([...prices].sort(baseFirst), id)) return false;
@@ -454,7 +457,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
             {removedAt === row && undoRemoved}
             <View collapsable={false} ref={reveal?.id === price.id ? revealRow : undefined}
               onLayout={reveal?.id === price.id ? scrollToReveal : undefined}>
-              <PriceEditor name={priceName(price)} multiplier={price.multiplier}
+              <PriceEditor name={liveName(price)} multiplier={price.multiplier}
                 price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
                 cost={example?.totals.costCents} promo={price.isPromo} editable={editable}
                 selected={(editable || tutorialOn) && selectedId === price.id} focusRequest={focusRequest}
@@ -471,7 +474,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
                     <Text style={styles.understoodLabel}>Entendido</Text>
                   </Tap>}
                 </View>}
-                {editable && <PriceRuler priceId={price.id} name={priceName(price)} value={price.multiplier}
+                {editable && <PriceRuler priceId={price.id} name={liveName(price)} value={price.multiplier}
                   reduced={reduced} vibration={api.preferences.vibration}
                   onTouch={() => setTouched((ids) => ids.includes(price.id) ? ids : [...ids, price.id])}
                   onChange={(multiplier) => changePrice(price.id, { multiplier })}

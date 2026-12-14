@@ -27,6 +27,16 @@ describe('order payments', () => {
     expect(paymentSummary(100, readPayments(await deps.store.listRecords())).balance).toBe(-60n);
   });
 
+  it('no anota un pago nuevo en un pedido cancelado y sí deja anular el anterior (lote 1, V2)', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order', { ...payment, amountCents: 40 }, 'anticipo');
+    await deps.store.applyPullPage([{ id: 'order', entity: 'order', revision: 2, seq: 2, fields: { totalCents: 100, state: 'cancelado' }, deleted: false, lastOpId: null, updatedBy: null }], {});
+    await expect(savePayment(deps, 'order', payment, 'despues')).rejects.toThrow('El pedido está cancelado');
+    expect(await deps.store.getRecord('payment', 'despues')).toBeNull();
+    const [original] = readPayments(await deps.store.listRecords());
+    await expect(reversePayment(deps, original!)).resolves.toBe(true);
+  });
+
   it('rejects local removal of an append-only payment without a tombstone or another queued write', async () => {
     const deps = await fixture();
     await savePayment(deps, 'order', payment, 'realizado');

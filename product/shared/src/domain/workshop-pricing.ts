@@ -48,6 +48,11 @@ export function percentOfFactor(base: string, multiplier: string): string {
   return trimFraction(factorRatio(base, multiplier).toFixed(16));
 }
 
+/** The whole percentage a percent name shows, «67» for ×1.80 against ×2.70 (half up, as the «Al N %» names). */
+export function roundedPercentOfFactor(base: string, multiplier: string): string | null {
+  return isMultiplier(base) && isMultiplier(multiplier) ? factorRatio(base, multiplier).toFixed(0) : null;
+}
+
 export function priceNameKey(label: string): string {
   const name = label.trim().replace(/\s+/g, ' ').toLowerCase();
   const numeric = PERCENT_LABEL.exec(name)?.[1];
@@ -106,6 +111,16 @@ export function normalizeHistoricalPriceLabels(prices: WorkshopPrice[]): Worksho
   // v3 kept these original seed labels and their nominal percentages without marking their provenance.
   return normalizePriceLabels(prices, base.multiplier, ({ id, label, percent }) =>
     (id === 'f80' && label === '80 %' && percent === '80') || (id === 'f75' && label === '75 %' && percent === '75'));
+}
+
+/**
+ * Every «Al N %» name renamed to its real percentage against the 100 % price (V5): a stored name is never recomputed
+ * elsewhere, so it says what the multiplier really is. Free names and rows without a valid multiplier keep theirs.
+ */
+export function realPercentLabels<T extends Factor>(prices: T[]): T[] {
+  const base = prices.find((price) => price.isBase);
+  if (!base || !isMultiplier(base.multiplier)) return prices;
+  return normalizePriceLabels(prices, base.multiplier, (price) => isMultiplier(price.multiplier) && PERCENT_LABEL.test(price.label.trim()));
 }
 
 export function resolveFactors({ mode, prices }: WorkshopPricing): Factor[] | null {

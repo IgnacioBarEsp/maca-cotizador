@@ -1,7 +1,7 @@
 // Words of the florist for the catalog data (plan de experiencia §3): kinds, units in plural, prices per piece or per
 // package, and the reference prices named as MACA names them («al 100 %»).
 import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/dictionary';
-import { PERCENT_LABEL } from '../../../shared/src/domain/workshop-pricing';
+import { PERCENT_LABEL, roundedPercentOfFactor } from '../../../shared/src/domain/workshop-pricing';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
 import { formatMoney, keepTogether } from '../catalog/format';
@@ -74,16 +74,16 @@ export function referenceName(factor: Pick<Factor, 'label'>): string {
 }
 
 /**
- * How far a percentage price is from the full price: «−31 %» for «69 %», «+20 %» for «120 %». Null for 100 % and for
- * a label that is not a percentage. «al 69 %» alone read as a 69 % discount (#353).
+ * How far a percentage price is from the full price: «−31 %» for ×1.8 against ×2.6, «+20 %» for ×3.12. Computed from the
+ * multipliers, never from the stored «Al N %» name (V5). Null for 100 %, for a name that is not a percentage and without
+ * a full price. «al 69 %» alone read as a 69 % discount (#353).
  */
-export function percentDifference(label: string): string | null {
-  const match = /^(?:al\s+)?(\d+(?:[.,]\d+)?)\s*%$/i.exec(label.trim());
-  if (!match) return null;
-  const value = Number(match[1]!.replace(',', '.'));
+export function percentDifference(price: Pick<Factor, 'label' | 'multiplier'>, base: Pick<Factor, 'multiplier'> | undefined): string | null {
+  if (!base || !PERCENT_LABEL.test(price.label.trim())) return null;
+  const percent = roundedPercentOfFactor(base.multiplier, price.multiplier);
+  const value = percent === null ? NaN : Number(percent);
   if (!Number.isFinite(value) || value === 100) return null;
-  const delta = Math.round(Math.abs(100 - value) * 100) / 100;
-  return `${value < 100 ? '\u2212' : '+'}${delta}\u00a0%`;
+  return `${value < 100 ? '\u2212' : '+'}${Math.abs(100 - value)}\u00a0%`;
 }
 
 export function basePriceOf(model: ModelRecord, materials: MaterialRecord[], factors: Factor[]): number | null {

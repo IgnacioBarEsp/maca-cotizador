@@ -1035,7 +1035,8 @@ describe('contrato visual', () => {
     expect(wizard).toContain('<PaperRow');
     expect(wizard).not.toMatch(/\bdepositPaper\b/);
     expect(wizard.indexOf('<ShopDateWrite')).toBeLessThan(wizard.indexOf('label="Entrega"'));
-    expect(wizard).toContain('variant="outline" label={busy');
+    // Lote 1, punto 6: «Confirmar pedido» is the one filled exit of the wizard.
+    expect(wizard).toContain("<Button label={busy ? 'Guardando…' : 'Confirmar pedido'} busy={busy}");
     expect(sale).toContain('variant="outline" wrapLabel');
     expect(wizard + sale).not.toContain('<Photo');
     for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
@@ -1083,8 +1084,8 @@ describe('contrato visual', () => {
   it('el saldo del detalle va directo sobre el fondo sin recuadro ni borde exterior', () => {
     const detail = source('OrderDetail.tsx');
     expect(balanceAncestorStyles(detail)).not.toMatch(/\b(?:backgroundColor|borderWidth|borderColor|borderRadius)\b/);
-    withMutatedCopy('OrderDetail.tsx', '<View style={styles.group}>\n          <Body muted>{balanceLabel}</Body>',
-      '<View style={{ backgroundColor: color.softGold }}>\n          <Body muted>{balanceLabel}</Body>', (read) => {
+    withMutatedCopy('OrderDetail.tsx', "<View style={styles.group}>\n          {state === 'cancelado' ? <>",
+      "<View style={{ backgroundColor: color.softGold }}>\n          {state === 'cancelado' ? <>", (read) => {
         expect(balanceAncestorStyles(read('OrderDetail.tsx'))).toMatch(/\bbackgroundColor\b/);
       });
   });

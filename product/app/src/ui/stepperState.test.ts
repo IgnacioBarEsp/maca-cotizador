@@ -33,3 +33,24 @@ describe('cantidad que no se entiende en el Stepper (re-revisión 4, nit 6)', ()
     expect(stepperUnreadable('abc', false)).toBe(false);
   });
 });
+
+// Lote 1, punto 8: from a physical keyboard or the web the quantity took letters. Only what parseQuoteQuantity reads
+// (digits, «.» or «,») and the «½» the field shows get in.
+describe('la cantidad solo acepta números (lote 1, punto 8)', () => {
+  it('quita letras y signos y conserva el punto, la coma y ½', async () => {
+    const { stepperTyped } = await import('./stepperState');
+    expect(stepperTyped('abc')).toBe('');
+    expect(stepperTyped('2a')).toBe('2');
+    expect(stepperTyped('-1e3')).toBe('13');
+    expect(stepperTyped('1,5')).toBe('1.5');
+    expect(stepperTyped('1.25')).toBe('1.25');
+    expect(stepperTyped('½')).toBe('0.5');
+    expect(stepperTyped('2 ½')).toBe('2.5');
+    expect(stepperTyped('')).toBe('');
+  });
+
+  it('el Stepper pasa lo escrito por ese filtro', () => {
+    const kit = readFileSync(join(__dirname, 'kit.tsx'), 'utf8');
+    expect(kit).toContain('onChangeText={(text) => onChange(stepperTyped(text))}');
+  });
+});

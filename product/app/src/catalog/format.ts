@@ -18,10 +18,10 @@ export function formatMoney(cents: number | bigint): string {
   return `${sign}$${whole}.${String(absolute % 100n).padStart(2, '0')}`;
 }
 
-/** Cents as the text an input shows: 125050 → "1250.50". */
+/** Cents as the text an input shows, in the one format of the app (lote 1, E2): 125050 → "1,250.50". */
 export function moneyInput(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return '';
-  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+  return formatMoney(cents).replace('$', '');
 }
 
 /** A positive quantity with up to 3 decimals ("0.5", "3"); null otherwise. */

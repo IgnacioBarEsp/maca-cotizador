@@ -19,7 +19,7 @@ import { space, type } from './theme';
 
 export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, saving = false, onBack, onPaymentSaved, onSavingChange }: {
   api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
-  settleBalance?: boolean; historyFirst?: boolean; saving?: boolean; onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
+  settleBalance?: boolean; historyFirst?: boolean; saving?: boolean; onPaymentSaved: (cents: number) => void; onSavingChange: (saving: boolean) => void;
 }) {
   const { balance } = paymentSummary(order.totalCents, payments);
   const reversed = new Set(payments.map((payment) => payment.reverses));
@@ -36,6 +36,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const busy = writingHere || saving;
   const [saved, setSaved] = useState('');
   const writing = useRef(false);
+  const savedCents = useRef(0);
   const suggested = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
   const amount = draft?.amount ?? (settleBalance && balance > 0n ? moneyInput(Number(balance)) : '');
   const setAmount = (amount: string) => setDraft({ amount, balance: draft?.balance ?? balance });
@@ -62,7 +63,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
           // If MACA locked while it was being saved, the sheet must not open again with a payment already written.
           setDraft(null);
           setNote('');
-          onPaymentSaved();
+          onPaymentSaved(savedCents.current);
         }
       }
     } finally {
@@ -75,6 +76,8 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
   return <>
     <Heading>{advance ? 'Anotar anticipo' : historyFirst ? 'Ver pagos' : 'Anotar pago'}</Heading>
+    {/* Lote 1, punto 1: what is still owed stays in sight while she writes the amount. */}
+    {!historyFirst && balance > 0n && <Body>Falta {formatMoney(balance)}</Body>}
     {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
     {historyFirst && method === null && !reversing && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setMethod(suggestMethod())} />}
@@ -83,8 +86,8 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
         editable={!locked} value={amount} onChangeText={setAmount} />
       <Row>
         {(advance || (!settleBalance && !historyFirst && suggested > 0)) &&
-          <Button compact variant="quiet" label="Anticipo sugerido" disabled={locked || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />}
-        <Button compact variant="quiet" label="Liquidar restante" disabled={locked || balance <= 0n}
+          <Button compact variant="quiet" label={'Anticipo sugerido · ' + formatMoney(suggested)} disabled={locked || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />}
+        <Button compact variant="quiet" label={'Liquidar restante' + (balance > 0n ? ' · ' + formatMoney(balance) : '')} disabled={locked || balance <= 0n}
           onPress={() => settleBalance ? setDraft(null) : setAmount(moneyInput(Number(balance)))} />
       </Row>
       {balanceChanged && <>
@@ -102,9 +105,10 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
         <ShopDateWrite plainLabel inkControl label="Fecha en que se recibió" now={today} editable={!locked} value={date} onDate={setDate} />
         <OrderWrite plainLabel inkControl label="Nota del pago" accessibilityHint="Opcional" editable={!locked} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
-      <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={locked || balanceChanged || cents === null || cents <= 0}
+      <Button label={advance ? 'Guardar anticipo' : 'Guardar pago'} busy={busy} disabled={locked || balanceChanged || cents === null || cents <= 0}
         onPress={() => {
           if (!cents || balanceChanged) return;
+          savedCents.current = cents;
           void run(() => api.change((deps) => savePayment(deps, order.id,
             { amountCents: cents, method, effectiveDate: date, note }, undefined, settleBalance ? balance : undefined)), paymentCue(balance, cents));
         }} />

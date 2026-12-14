@@ -4,7 +4,7 @@ import { priceFromCosts, PricingRangeError } from '../../../shared/src/domain/pr
 import { factorFromPercent, initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice, withPriceBack } from './pricingPreview';
+import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, pricingMoney, proposedPricing, quoteStaleNotice, withPriceBack } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -95,7 +95,14 @@ describe('vista previa de precios', () => {
     const result = compilePriceDraft({ pricing: edited, newIds: [] });
     expect(result.mode).toBe('independent');
     expect(result.prices[1]).toEqual(seen.prices[1]);
-    expect(result.prices[2]).toMatchObject({ label: 'Al 90 %', multiplier: '1.60', percent: '67.3076923076923077' });
+    expect(result.prices[2]).toMatchObject({ label: 'Al 62 %', multiplier: '1.60', percent: '67.3076923076923077' });
+  });
+
+  it('al guardar renombra «Al N %» a su porcentaje real frente al 100 % y conserva los nombres libres (V5)', () => {
+    const moved = { ...pricing, prices: pricing.prices.map((row) => row.isBase ? { ...row, multiplier: '2.70' } : row) };
+    expect(compilePriceDraft({ pricing: moved, newIds: [] }).prices.map(({ label }) => label)).toEqual(['100 %', 'Al 67 %', 'Al 65 %']);
+    const free = { ...moved, prices: moved.prices.map((row) => row.id === 'f75' ? { ...row, label: ' Mayoreo ' } : row) };
+    expect(compilePriceDraft({ pricing: free, newIds: [] }).prices.map(({ label }) => label)).toEqual(['100 %', 'Al 67 %', 'Mayoreo']);
   });
 
   it('inicializa solo el dato de compatibilidad de la fila nueva', () => {
@@ -133,8 +140,9 @@ describe('vista previa de precios', () => {
   });
 
   it('describe la ganancia o pérdida para la fila accesible', () => {
-    expect(priceGainLabel(41600, 20000)).toBe('ganas $216');
-    expect(priceGainLabel(16000, 20000)).toBe('queda $40 debajo de tu costo');
+    expect(priceGainLabel(41600, 20000)).toBe('ganas $216.00');
+    expect(priceGainLabel(16000, 20000)).toBe('queda $40.00 debajo de tu costo');
+    expect(pricingMoney(162000)).toBe('$1,620.00');
   });
 
   it('combina cambio de modo y conteo de líneas del catálogo en el aviso', () => {

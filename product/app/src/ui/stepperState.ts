@@ -25,3 +25,12 @@ export function stepperUnreadable(value: string, invalid: boolean): boolean {
   const typed = value.trim();
   return invalid && typed !== '' && !/^\d*\.$/.test(typed) && !/^0*\.?0*$/.test(typed);
 }
+
+/**
+ * What the quantity field keeps of what was typed (lote 1, punto 8): only what parseQuoteQuantity reads (digits and «.»
+ * or «,») and the «½» the field shows, so a physical keyboard or the web can't put letters in it. «,» becomes «.» and
+ * «½» (alone or after a whole number) becomes «.5».
+ */
+export function stepperTyped(text: string): string {
+  return text.replace(/[^\d.,½]/g, '').replace(',', '.').replace(/^(\d+)½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5');
+}

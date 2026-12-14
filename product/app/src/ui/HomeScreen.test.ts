@@ -87,7 +87,7 @@ const baseApi = {
   phase: 'lista',
   lockNote: '',
   failed: [],
-  conflicts: [],
+  conflicts: [], recovered: [],
   remindersAvailable: false,
   reminderStatus: 'ready',
   preferences: { vibration: true, reminders: true, motion: 'sistema' },
@@ -227,7 +227,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
   it('conserva las alertas accionables de cuenta en Ajustes al retirar BrandBar, ahora en la fila «Guardado y avisos» (#174)', () => {
     const needsPassword = renderToStaticMarkup(createElement(AjustesScreen, {
       api: {
-        ...baseApi, session: { linkedCode: 'ficticio' }, report: { state: 'needs_password' }, pending: 0, failed: [], conflicts: [],
+        ...baseApi, session: { linkedCode: 'ficticio' }, report: { state: 'needs_password' }, pending: 0, failed: [], conflicts: [], recovered: [],
         lastPull: { get: () => null, subscribe: () => () => undefined },
       } as unknown as SessionApi,
       onOpenQuote() {},

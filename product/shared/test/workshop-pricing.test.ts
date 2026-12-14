@@ -2,13 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { validateRecord } from '../src/domain/dictionary';
 import { totals, type Factor } from '../src/domain/pricing';
 import { SEED_SETTINGS } from '../src/domain/seed';
-import { factorFromPercent, initializePrices, percentOfFactor, resolveFactors, type WorkshopPrice } from '../src/domain/workshop-pricing';
+import { factorFromPercent, initializePrices, percentOfFactor, realPercentLabels, resolveFactors, type WorkshopPrice } from '../src/domain/workshop-pricing';
 
 const legacy = JSON.parse(SEED_SETTINGS.factors as string) as Factor[];
 const prices = initializePrices(legacy);
 const record = (list: WorkshopPrice[]) => ({ ...SEED_SETTINGS, pricingMode: 'percentage', factors: JSON.stringify(list) });
 
 describe('precios del taller', () => {
+  it('renombra cada etiqueta «Al N %» a su porcentaje real frente al 100 % y conserva los nombres libres (V5)', () => {
+    const moved = prices.map((price) => price.isBase ? { ...price, multiplier: '2.70' } : price.id === 'f80' ? { ...price, multiplier: '1.80' } : price);
+    expect(realPercentLabels(moved).map(({ label }) => label)).toEqual(['100 %', 'Al 67 %', 'Al 65 %']);
+    const free = moved.map((price) => price.id === 'f75' ? { ...price, label: 'Mayoreo' } : price);
+    expect(realPercentLabels(free).map(({ label }) => label)).toEqual(['100 %', 'Al 67 %', 'Mayoreo']);
+    // A rename never creates a duplicate name: the row that already holds «Al 67 %» keeps it.
+    const clash = moved.map((price) => price.id === 'f75' ? { ...price, multiplier: '1.80' } : price);
+    const labels = realPercentLabels(clash).map(({ label }) => label);
+    expect(new Set(labels).size).toBe(3);
+    expect(labels).toEqual(['100 %', 'Al 69 %', 'Al 67 %']);
+    expect(realPercentLabels([...moved.slice(0, 1), { ...moved[1]!, multiplier: '' }]).map(({ label }) => label)).toEqual(['100 %', 'Al 69 %']);
+  });
+
   it('renombra 80/75 como 69/67 y conserva los factores y el orden del Excel', () => {
     expect(prices.map(({ label }) => label)).toEqual(['100 %', 'Al 69 %', 'Al 67 %']);
     expect(prices.map(({ percent }) => percent)).toEqual(['100', '69.2307692307692308', '67.3076923076923077']);

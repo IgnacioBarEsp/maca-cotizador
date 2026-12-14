@@ -20,8 +20,14 @@ describe('formato de dinero y cantidades', () => {
     expect(formatMoney(5)).toBe('$0.05');
     expect(formatMoney(-30000)).toBe('-$300.00');
     expect(formatMoney(-18_014_398_509_481_981n)).toBe('-$180,143,985,094,819.81');
-    expect(moneyInput(125050)).toBe('1250.50');
     expect(moneyInput(null)).toBe('');
+  });
+
+  it('lote 1, E2: el campo de importe usa el mismo formato que el resto y se relee igual', () => {
+    expect(moneyInput(125050)).toBe('1,250.50');
+    expect(moneyInput(104000)).toBe('1,040.00');
+    expect(moneyInput(5)).toBe('0.05');
+    for (const cents of [0, 5, 99_999, 104_000, 999_999_999]) expect(parseMoney(moneyInput(cents))).toBe(cents);
   });
 
   it('solo admite un anticipo entero de 0 a 100 inclusive', () => {

@@ -1,0 +1,40 @@
+{
+ "index": [
+  "- `300-borrar-ramo-1-antes.png`: Borrar un ramo: el catálogo antes",
+  "- `301-borrar-ramo-2-ficha.png`: Borrar un ramo: la ficha de «Ramo Luna»",
+  "- `302-borrar-ramo-3-confirmar.png`: Borrar un ramo: la confirmación «¿Borrar el ramo?»",
+  "- `303-borrar-ramo-4-despues.png`: Borrar un ramo: el catálogo después (con «Deshacer» si lo hay)",
+  "- `304-borrar-insumo-1-antes.png`: Borrar un insumo: la lista de insumos antes",
+  "- `305-borrar-insumo-2-ficha.png`: Borrar un insumo: la ficha de «Rosa ficticia»",
+  "- `306-borrar-insumo-3-confirmar.png`: Borrar un insumo: la confirmación",
+  "- `307-borrar-insumo-4-despues.png`: Borrar un insumo: después",
+  "- `308-borrar-clienta-1-lista.png`: Clientas: la lista; la app no ofrece borrar una clienta",
+  "- `309-borrar-clienta-2-ficha.png`: Clientas: su ficha, sin acción de borrar",
+  "- `310-borrar-cotizacion-1-lista.png`: Descartar una cotización: la lista antes",
+  "- `311-borrar-cotizacion-2-borrador.png`: Descartar una cotización: el borrador abierto",
+  "- `312-borrar-cotizacion-3-confirmar.png`: Descartar una cotización: al salir con cambios pregunta «¿Descartar este borrador?»",
+  "- `313-borrar-cotizacion-4-despues.png`: Descartar una cotización: después de «Descartar»",
+  "- `314-borrar-flor-1-antes.png`: Quitar una flor: Ramo especial con varias flores",
+  "- `315-borrar-flor-2-editor.png`: Quitar una flor: el editor con la receta",
+  "- `316-borrar-flor-3-quitada.png`: Quitar una flor: «Quitaste …» con «Deshacer»",
+  "- `317-borrar-flor-4-deshacer.png`: Quitar una flor: después de «Deshacer»",
+  "- `318-borrar-pedido-1-antes.png`: Cancelar un pedido: la agenda antes",
+  "- `319-borrar-pedido-2-detalle.png`: Cancelar un pedido: el detalle",
+  "- `320-borrar-pedido-3-confirmar.png`: Cancelar un pedido: la hoja «Cancelar pedido»",
+  "- `321-borrar-pedido-4-despues.png`: Cancelar un pedido: después de «Confirmar cancelación»",
+  "- `322-borrar-pago-1-detalle.png`: Anular un pago: el detalle con sus pagos",
+  "- `323-borrar-pago-2-historial.png`: Anular un pago: «Historial de pagos»",
+  "- `326-borrar-precio-1-antes.png`: Quitar un precio: Precios antes",
+  "- `327-borrar-precio-2-quitar.png`: Quitar un precio: la fila abierta para editar",
+  "- `328-borrar-precio-3-quitado.png`: Quitar un precio: «Quitar» deja la línea con «Deshacer»",
+  "- `329-borrar-precio-4-descartar.png`: Precios: «Descartar cambios» deja «Deshacer» en su lugar",
+  "- `330-borrar-precio-5-deshacer.png`: Precios: después de «Deshacer» los cambios vuelven"
+ ],
+ "missing": [
+  "- Borrar una clienta: no existe. La ficha solo edita nombre, canal, teléfono y notas; una ficha a medias no se guarda («Cancelar» en la hoja)."
+ ],
+ "failures": [
+  "borrar/324-borrar-pago-3-confirmar: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]",
+  "borrar/325-borrar-pago-4-despues: locator.click: Timeout 15000ms exceeded. [Regresar a Pedidos | Anotar pago | Datos del envío | Ver los 5 movimientos | Receta del ramo | Comprobante del pedido | Volver a un estado anterior | Cancelar pedido | Marcar entregado]"
+ ]
+}

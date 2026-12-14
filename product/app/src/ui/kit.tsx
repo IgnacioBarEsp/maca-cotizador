@@ -16,7 +16,7 @@ import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
-import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState';
+import { stepperLabel, stepperTyped, stepperUnitText, stepperUnreadable } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { fieldLineLook } from './fieldLine';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
@@ -687,7 +687,7 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
           accessibilityLabel={stepperLabel(name, unit, unreadable)}
           aria-invalid={unreadable}
           value={value === '0.5' ? '½' : value}
-          onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
+          onChangeText={(text) => onChange(stepperTyped(text))}
           keyboardType="decimal-pad"
           inputMode="decimal"
           enterKeyHint="done"

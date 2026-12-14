@@ -85,7 +85,8 @@ describe('render del editor de cotización', () => {
     expect(markup).toContain('aria-label="Mayoreo, $18.02" aria-checked="false"');
     expect(markup).toContain('aria-label="Evento, $17.52" aria-checked="false"');
     expect(markup.match(/aria-checked="true"/g)).toHaveLength(1);
-    expect(markup).toContain('Precios de temporada');
+    // Lote 1, V6: no supply of this test has a season price, so the switch that would change nothing is not shown.
+    expect(markup).not.toContain('Precios de temporada');
     expect(markup).not.toMatch(/Precio de lista|Tu costo ×/);
   });
 
