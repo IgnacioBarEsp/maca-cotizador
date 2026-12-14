@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "issue": 262,
+  "issue": 288,
   "change": "guard-client-links-and-hide-recovered",
   "surfaces": [
     "documentation",

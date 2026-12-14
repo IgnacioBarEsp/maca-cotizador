@@ -17,7 +17,7 @@
 
 ## 4. Pendiente en la PC (Orquestador)
 
-- [ ] 4.1 Issue: #262 está cerrado y sus criterios incluían m5; decidir si se reabre o se abre uno nuevo que enlace a #262, y poner su número en `readiness.json` y en la propuesta.
-- [ ] 4.2 Recorrido en Edge (agregar el paso a `test-account-switch.mjs`; el fixture ya tiene `hideRecovered` y `showHiddenRecovered`) de «Tu cuenta» con lo perdido sembrado: «Ya lo capturé», «Deshacer», «Volver a mostrarlos», a 360 × 800 y a 320 × 640 con texto al 200 %; capturas contra P-19 B y crítica externa.
+- [x] 4.1 Issue: #262 está cerrado y sus criterios incluían m5; decidir si se reabre o se abre uno nuevo que enlace a #262, y poner su número en `readiness.json` y en la propuesta.
+- [x] 4.2 Recorrido en Edge (agregar el paso a `test-account-switch.mjs`; el fixture ya tiene `hideRecovered` y `showHiddenRecovered`) de «Tu cuenta» con lo perdido sembrado: «Ya lo capturé», «Deshacer», «Volver a mostrarlos», a 360 × 800 y a 320 × 640 con texto al 200 %; capturas contra P-19 B y crítica externa.
 - [ ] 4.3 Lector de pantalla con el lote de #254.
 - [ ] 4.4 Gate de archivo en la PC, PR, CI, fusión y archivo.

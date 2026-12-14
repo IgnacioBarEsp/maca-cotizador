@@ -1,3 +1,5 @@
+Issue: [#288](https://github.com/IgnacioBarEsp/maca-cotizador/issues/288), que sigue a #262.
+
 ## Why
 
 [#262](https://github.com/IgnacioBarEsp/maca-cotizador/issues/262) se cerró con M1, M2 y M3, pero dejó fuera dos puntos de la revisión del 11 de diciembre (`nube/sync-perdidas`):

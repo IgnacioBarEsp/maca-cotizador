@@ -267,7 +267,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                     )}
                     {/* Focus comes back to the row's first step after «Deshacer», never straight to «Borrar». */}
                     <ActionRow ref={row.hide ? undefined : control(row.key)} label={unbrokenFolio(row.action)} accessibilityLabel={row.action} tone={row.tone}
-                      onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
+                      onPress={() => takeAway(row.key, { text: unbrokenFolio(row.text), spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
                   </ActionRows>
                 )}
               </View>

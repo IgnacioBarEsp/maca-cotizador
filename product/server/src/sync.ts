@@ -70,6 +70,9 @@ interface Plan {
 }
 
 const RETRY = Symbol('retry');
+const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
+  WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
+const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
 
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now()): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
@@ -150,7 +153,11 @@ async function applyOperation(
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 0 && !budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
     if (await isApplied(env, op.opId)) {
-      const record = await readRecord(env, op.entity, op.entityId);
+      const row = await readRow(env, op.entity, op.entityId);
+      if (op.entity === 'client' && op.kind === 'delete' && row?.deleted_at && row.last_op_id === op.opId) {
+        await recordClientErasure(env, op, row.deleted_at, true);
+      }
+      const record = row ? toRemote(row) : null;
       const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
       const related = payment?.lastOpId === op.opId ? [payment] : undefined;
       return { opId: op.opId, status: 'duplicate', record, ...(related && { related }) };
@@ -182,6 +189,7 @@ async function applyOperation(
       outcome.retries += 1;
       continue;
     }
+    if (op.entity === 'client' && op.kind === 'delete') await recordClientErasure(env, op, nowIso);
     return { opId: op.opId, status: 'applied', record: await readRecord(env, op.entity, op.entityId) };
   }
   throw new HttpError('server_error', { message: 'No se pudo aplicar la operación por contención.' });
@@ -208,10 +216,12 @@ async function planOperation(
     env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, id);
   const insertRecord = (fields: Fields, dependency?: { entity: EntityName; id: string; revision?: number }) => {
     const received = receivedInstants(op.entity, null, fields, null, nowIso);
+    const clientId = op.entity === 'quote' ? fields.clientId : null;
     const value = dependency
       ? 'CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = ? AND id = ? AND deleted_at IS NULL AND (? IS NULL OR revision = ?)) THEN ? END'
-      : '?';
-    const parameters = dependency ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null] : [];
+      : typeof clientId === 'string' ? `CASE WHEN ${CLIENT_NOT_DELETED} THEN ? END` : '?';
+    const parameters = dependency ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null]
+      : typeof clientId === 'string' ? [clientId] : [];
     // A missing prerequisite inserts NULL into the NOT NULL fields column, aborting the entire batch.
     return env.DB.prepare(
       `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
@@ -235,7 +245,7 @@ async function planOperation(
         if (snapshotProblem) return invalid(op, snapshotProblem, null);
         const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
         if (dateProblem) return invalid(op, dateProblem, null);
-        const clientProblem = await deletedClientProblem(env, op.fields);
+        const clientProblem = await deletedClientProblem(env, op.fields.clientId);
         if (clientProblem) return invalid(op, clientProblem, null);
       }
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
@@ -305,9 +315,10 @@ async function planOperation(
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
       if (op.entity === 'quote') {
         const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso))
-          ?? (merged.clientId !== before.clientId ? await deletedClientProblem(env, merged) : null);
+          ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
       }
       if (op.entity === 'order') {
@@ -318,12 +329,13 @@ async function planOperation(
         statements: [
           applied,
           env.DB.prepare(
-            'UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
+            `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
+             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED}`,
           ).bind(
             JSON.stringify(merged),
             // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
             receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
-            op.opId, device.code, op.entity, op.entityId, current.revision,
+            op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
           ),
           guard(),
           log(op.entity, op.entityId, 'update'),
@@ -335,18 +347,17 @@ async function planOperation(
     case 'delete': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return { opId: op.opId, status: 'applied', record: toRemote(current) };
-      if (op.entity === 'client') {
-        // Erasure log outside D1, ids and dates only, so a restore can re-apply the deletion.
-        await env.KV.put(
-          `erasure/${nowIso.slice(0, 10)}-${op.opId}`,
-          JSON.stringify({ entity: op.entity, id: op.entityId, at: nowIso }),
-        );
+      const clientDelete = op.entity === 'client';
+      if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
+        return invalid(op, 'bad_fields:clientId:en_uso', current);
       }
+      // Recheck within the write batch in case another device created a link after the read.
       const statements = [
         applied,
         env.DB.prepare(
-          "UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL",
-        ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision),
+          `UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ?
+           WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL${clientDelete ? ` AND NOT ${LIVE_CLIENT_LINK}` : ''}`,
+        ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision, ...(clientDelete ? [op.entityId] : [])),
         guard(),
         log(op.entity, op.entityId, 'delete'),
         touchSeq(op.entity, op.entityId),
@@ -469,20 +480,21 @@ async function prepareOrder(
         : quoteShareSnapshot(accepted) ?? quoteDates(accepted, undefined, now));
     // A counter sale creates or changes a quote too: it never points at an erased client (sync-perdidas, m5). An order of
     // a quote accepted before its client was erased is not refused: the sale already happened.
-    const counterClient = counterProblem ?? (!before || accepted.clientId !== before.clientId ? await deletedClientProblem(env, accepted) : null);
+    const newCounterClient = accepted.clientId !== before?.clientId ? accepted.clientId ?? null : null;
+    const counterClient = counterProblem ?? await deletedClientProblem(env, newCounterClient);
     if (counterClient) return invalid(op, counterClient, null);
     quoteWrites.push(log('quote', quoteId, quote ? 'update' : 'create'));
     if (quote) {
       // A stale revision must abort, even if another writer changed the draft to an accepted quote.
       quoteWrites.push(env.DB.prepare(
-        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL THEN ? END, received = ?,
+        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED} THEN ? END, received = ?,
          revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid() WHERE entity = 'quote' AND id = ?`,
-      ).bind(quoteRevision, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null, quote.last_write ?? null), op.opId, device.code, quoteId));
+      ).bind(quoteRevision, newCounterClient, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null, quote.last_write ?? null), op.opId, device.code, quoteId));
     } else {
       quoteWrites.push(env.DB.prepare(
         `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
-         VALUES ('quote', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?)`,
-      ).bind(quoteId, op.opId, device.code, JSON.stringify(accepted), receivedInstants('quote', null, accepted, null, nowIso)));
+         VALUES ('quote', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, CASE WHEN ${CLIENT_NOT_DELETED} THEN ? END, ?)`,
+      ).bind(quoteId, op.opId, device.code, newCounterClient, JSON.stringify(accepted), receivedInstants('quote', null, accepted, null, nowIso)));
     }
     quoteRevision += 1;
   }
@@ -764,10 +776,18 @@ async function readRow(env: Env, entity: EntityName, id: string): Promise<Record
  * A quote never points at a client the account erased (sync-perdidas, m5). A client the server never saw is not checked:
  * older phones and the tests send quotes for clients that live only on the phone.
  */
-async function deletedClientProblem(env: Env, fields: Fields): Promise<string | null> {
-  if (typeof fields.clientId !== 'string') return null;
-  const client = await readRow(env, 'client', fields.clientId);
+async function deletedClientProblem(env: Env, clientId: Fields[string] | undefined): Promise<string | null> {
+  if (typeof clientId !== 'string') return null;
+  const client = await readRow(env, 'client', clientId);
   return client?.deleted_at ? 'bad_fields:clientId:borrada' : null;
+}
+
+async function recordClientErasure(env: Env, op: Operation, at: string, retry = false): Promise<void> {
+  // Log committed deletions only. A retry repairs the log if KV failed after the D1 batch.
+  const key = `erasure/${at.slice(0, 10)}-${op.opId}`;
+  if (!retry || await env.KV.get(key) === null) {
+    await env.KV.put(key, JSON.stringify({ entity: op.entity, id: op.entityId, at }));
+  }
 }
 
 async function readRecord(env: Env, entity: EntityName, id: string): Promise<RemoteRecord | null> {
