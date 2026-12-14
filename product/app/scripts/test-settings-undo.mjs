@@ -376,7 +376,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
       const account = async () => {
         await open('?avisos');
         noticeTaps = 1;
-        await button(/^Tu cuenta y este teléfono/).click();
+        await button(/^Cuenta/).click();
         await button('Borrar Ramo Luna').waitFor();
       };
 
@@ -417,7 +417,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
       const keepLuna = button('Deshacer: conservar Ramo Luna');
       const twice = async (query = '?avisos=doble') => {
         await open(query);
-        await button(/^Tu cuenta y este teléfono/).click();
+        await button(/^Cuenta/).click();
         await refuse.waitFor();
         assert.equal(await refuse.count(), 1, 'un ramo rechazado dos veces es un solo aviso');
         return notices();
@@ -432,7 +432,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await keepLuna.click();
         await focused(refuse);
         await button('Regresar a Ajustes').click();
-        await text('Hay 3 avisos por revisar en «Tu cuenta y este teléfono».').waitFor();
+        await text('Hay 3 avisos por revisar en «Cuenta».').waitFor();
         await page.waitForTimeout(300);
         assert.deepEqual(await notices(), before);
       });

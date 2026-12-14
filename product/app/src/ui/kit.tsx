@@ -187,7 +187,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         </View>
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
-      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Tu cuenta y este teléfono»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
+      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Cuenta»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
         <View style={[styles.savedPill, status.needsAction && styles.savedPillWarn]}>{pill}</View>
       </Pressable>
     </View>

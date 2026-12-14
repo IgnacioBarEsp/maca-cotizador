@@ -446,7 +446,8 @@ export interface SwitchInput {
   restore: boolean;
   /** The device of the account entering (deviceId, deviceCode, uid, epoch, folios, e-mail, installId). */
   deviceMeta: Record<string, string>;
-  credential: string;
+  /** Absent when she signs out (P-21): the phone opens without an account, in its local mode. */
+  credential?: string;
   /** Parked work of the account entering that belongs to a revoked device: it goes when the switch is done (D-054). */
   dropParkedUid?: string;
 }

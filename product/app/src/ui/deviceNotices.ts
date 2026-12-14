@@ -123,8 +123,16 @@ function paymentSubject(fields: Fields, now: Date): string {
   return attempt ? `${what} de ${attempt}` : what;
 }
 
+export const SIN_PERMISO = 'sin_permiso';
+export const NO_PERMISSION = 'Tu cuenta no tiene permiso para este cambio y no se guardó. Pide a una administradora que te lo dé en «Cuenta».';
+
 export function failedChangeNotice(entry: FailedOp, now = new Date()): string {
   const { op, reason, record } = entry;
+  // P-21: a collaborator without the permission; nothing was saved in the account, and an administrator can grant it.
+  if (reason === SIN_PERMISO) {
+    const name = op.entity === 'payment' ? paymentSubject(op.fields, now) : subject(op.entity, op.fields, record?.fields);
+    return `${name}. ${NO_PERMISSION}`;
+  }
   if (isRejectedOrder(entry)) {
     const description = typeof op.fields.description === 'string' && op.fields.description ? ` «${op.fields.description}»` : '';
     return `Pedido${description}. ${rejectedOrderReason(reason)} ${op.initialPayment ? 'El pedido y su pago siguen' : 'El pedido sigue'} en este teléfono.`;

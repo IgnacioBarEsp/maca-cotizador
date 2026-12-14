@@ -1,4 +1,5 @@
-// Account access, saving state and changes that need review.
+// «Cuenta» (P-21): who is inside, signing in, out or up, the people of the shop for an administrator, and what this
+// phone keeps: saving state and changes that need review.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { changesPricing } from '../../../shared/src/protocol/types';
@@ -11,7 +12,8 @@ import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
 import { syncStateName } from './saveStatus';
 import { parkedWords, SWITCH_COPY } from './switchCopy';
-import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Title, useBack, styles as kit } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Segmented, Title, useBack, styles as kit } from './kit';
+import { PeopleSection, rightsLine } from './PeopleSection';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
 import { useDeferredNotices } from './useDeferredNotices';
@@ -28,6 +30,10 @@ function focusOn(control: View | null) {
 }
 
 /** Who asked for the switch decision on this screen: the sign-in form, or the owner of some parked work (#262). */
+const ACCESS_MODES = ['entrar', 'crear'] as const;
+type AccessMode = (typeof ACCESS_MODES)[number];
+const ACCESS_NAMES: Record<AccessMode, string> = { entrar: 'Iniciar sesión', crear: 'Crear cuenta' };
+
 type DecisionAsker = { kind: 'form' } | { kind: 'parked'; uid: string };
 
 export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPrices }: {
@@ -44,6 +50,16 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
   const [confirmParked, setConfirmParked] = useState<string | null>(null);
+  // P-21: «Iniciar sesión» or «Crear cuenta» without an account; «Cambiar de cuenta» opens the same sign-in form.
+  const [mode, setMode] = useState<AccessMode>('entrar');
+  const [switching, setSwitching] = useState(false);
+  const [name, setName] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [confirmLeave, setConfirmLeave] = useState<'salir' | 'borrar' | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const signOutRow = useRef<View>(null);
+  const deleteRow = useRef<View>(null);
   const parkedRows = useRef(new Map<string, View>()).current;
   const decision = useRef<View>(null);
   useBack(onDone, api.phase === 'lista');
@@ -64,6 +80,9 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const waiting = prompt ? (fromParked ? SWITCH_COPY.waitingHere(prompt.unsent, prompt.account) : SWITCH_COPY.waiting(prompt.unsent, prompt.account)) : '';
   // When the decision appears the sign-in form folds and the focus moves to the decision (#262, Codex).
   const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
+  const showSignIn = (needsLink || switching) && !prompt && (linked !== null || mode === 'entrar');
+  const showSignUp = !linked && !prompt && mode === 'crear';
+  const signUpReady = name.trim() !== '' && email.trim() !== '' && password.length >= 6 && password === repeat;
   const lost = recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
   const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
@@ -104,8 +123,25 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
 
   const link = async (keepUnsent = false) => {
     setAsker({ kind: 'form' });
+    api.clearAccountNote();
     const ok = await api.link(email, password, { keepUnsent });
-    if (ok) setPassword('');
+    if (ok) {
+      setPassword('');
+      setSwitching(false);
+    }
+  };
+  const register = async () => {
+    const ok = await api.register(name, email, password);
+    if (ok) {
+      setPassword('');
+      setRepeat('');
+      setMode('entrar');
+    }
+  };
+  const deleteAccount = async () => {
+    const ok = await api.deleteMyAccount(deletePassword);
+    setDeletePassword('');
+    if (ok) setDeleting(false);
   };
   const goBack = async () => {
     const ok = await api.returnToPrevious(previousPassword, previousEmail);
@@ -136,26 +172,62 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
     <View style={{ flex: 1, backgroundColor: color.cream }}>
       <BackBar label="Ajustes" onPress={onDone} />
       <Screen>
-        <Title>Tu cuenta y este teléfono</Title>
+        <Title>Cuenta</Title>
         {showMessage && <Notice tone="error">{api.message}</Notice>}
+        {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
         <View style={styles.account}>
-          <Heading>Tu cuenta</Heading>
           {linked ? (
-            <Body>Entraste con tu cuenta. Lo que guardes aquí también lo ve tu socia.</Body>
+            <>
+              <Heading>{api.account?.name ?? 'Tu cuenta'}</Heading>
+              {api.account && <Body>{rightsLine(api.account)}</Body>}
+              <Body muted>Lo que guardes aquí también lo ve el resto del equipo.</Body>
+            </>
           ) : (
-            <Notice tone="warn">Todavía no entras con tu cuenta: lo que guardes se queda solo en este teléfono, y se reemplaza con lo de la cuenta cuando entres.</Notice>
+            <>
+              <Heading>Sin cuenta</Heading>
+              <Notice tone="warn">Todavía no entras con tu cuenta: lo que guardes se queda solo en este teléfono, y se reemplaza con lo de la cuenta cuando entres.</Notice>
+              {!prompt && <Segmented options={ACCESS_MODES} names={ACCESS_NAMES} value={mode} onChange={(next) => { setMode(next); api.setMessage(''); }} />}
+            </>
           )}
-          {needsLink ? (
+          {showSignIn && (
             <>
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              {switching && !needsLink && (
+                <ActionRows>
+                  <ActionRow label="Cancelar" disabled={api.busy} onPress={() => { setSwitching(false); setPassword(''); api.setMessage(''); }} />
+                </ActionRows>
+              )}
             </>
-          ) : !prompt && (
+          )}
+          {showSignUp && (
+            <>
+              <Field label="Tu nombre" value={name} onChangeText={setName} autoCapitalize="words" />
+              <Field label="Correo" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+              <Field label="Contraseña" hint="Al menos 6 letras o números" value={password} onChangeText={setPassword} secureTextEntry />
+              <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
+                error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
+              <Button variant="outline" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />
+              <Body muted>Una administradora aprueba tu cuenta y elige qué puedes cambiar. Hasta entonces no entras a la cuenta del taller.</Body>
+            </>
+          )}
+          {linked && !needsLink && !switching && !prompt && (
             <ActionRows>
-              <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
+              <ActionRow tone="blue" label="Cambiar de cuenta" disabled={api.busy} onPress={() => { setSwitching(true); setEmail(''); setPassword(''); api.clearAccountNote(); }} />
+              <ActionRow ref={signOutRow} label="Cerrar sesión" disabled={api.busy} onPress={() => setConfirmLeave('salir')} />
             </ActionRows>
           )}
+          <ConfirmWindow open={confirmLeave === 'salir'} anchor={() => signOutRow.current} side="above" disabled={api.busy}
+            label={api.pending > 0
+              ? `¿Cerrar sesión? ${api.pending === 1 ? 'Un cambio sin enviar queda' : `${api.pending} cambios sin enviar quedan`} apartados en este teléfono hasta que vuelvas a entrar.`
+              : '¿Cerrar sesión en este teléfono? Lo de la cuenta sigue guardado.'}
+            raised={<View style={kit.actionRow}><Text style={kit.actionRowText}>Cerrar sesión</Text></View>}
+            choices={[
+              { label: 'Seguir dentro', onPress: () => undefined },
+              { label: 'Cerrar sesión', onPress: () => void api.signOut() },
+            ]}
+            onClose={() => setConfirmLeave(null)} />
           {/* #262, P-13 (alternative C with Codex's changes): another account never erases the previous account's work. The
               account signing in has not proved it is the previous one, so the decision shows only how much waits. */}
           {prompt && (
@@ -192,6 +264,17 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                 </ActionRows>
               )}
             </View>
+          )}
+        </View>
+
+        {linked && api.account?.role === 'admin' && !prompt && <PeopleSection api={api} active={active} />}
+
+        <View style={styles.section}>
+          <Heading>Este teléfono</Heading>
+          {linked && !needsLink && !prompt && (
+            <ActionRows>
+              <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
+            </ActionRows>
           )}
           <Body muted>
             {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
@@ -314,6 +397,37 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
 
         {api.web?.ios && !api.web.standalone && (
           <Notice tone="warn">En iPhone, agrega esta página a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí: así se conserva lo que guardas sin internet.</Notice>
+        )}
+
+        {/* P-21: at the bottom and in red, behind her password and a question that says what goes. */}
+        {linked && !prompt && (
+          <View style={styles.section}>
+            <Heading>Borrar mi cuenta</Heading>
+            <Body muted>Tu correo y contraseña dejan de servir en MACA y este teléfono borra lo tuyo. Lo que guardaste en la cuenta del taller se queda.</Body>
+            {deleting ? (
+              <>
+                <Field label="Tu contraseña" value={deletePassword} onChangeText={setDeletePassword} secureTextEntry autoFocus />
+                <ActionRows>
+                  <ActionRow ref={deleteRow} tone="danger" label="Borrar mi cuenta" disabled={api.busy || deletePassword === ''} onPress={() => setConfirmLeave('borrar')} />
+                  <ActionRow label="Cancelar" disabled={api.busy} onPress={() => { setDeleting(false); setDeletePassword(''); }} />
+                </ActionRows>
+                <ConfirmWindow open={confirmLeave === 'borrar'} anchor={() => deleteRow.current} side="above" disabled={api.busy}
+                  label={api.pending > 0
+                    ? `¿Borrar tu cuenta? ${api.pending === 1 ? 'Un cambio sin enviar se pierde' : `${api.pending} cambios sin enviar se pierden`}. No se puede deshacer.`
+                    : '¿Borrar tu cuenta? No se puede deshacer.'}
+                  raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>Borrar mi cuenta</Text></View>}
+                  choices={[
+                    { label: 'Conservar', onPress: () => undefined },
+                    { label: 'Borrar', danger: true, onPress: () => void deleteAccount() },
+                  ]}
+                  onClose={() => setConfirmLeave(null)} />
+              </>
+            ) : (
+              <ActionRows>
+                <ActionRow tone="danger" label="Borrar mi cuenta…" disabled={api.busy} onPress={() => setDeleting(true)} />
+              </ActionRows>
+            )}
+          </View>
         )}
 
       </Screen>

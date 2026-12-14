@@ -73,7 +73,7 @@ export function QuoteRulesScreen({ api, onDone, onOpenOrders }: { api: SessionAp
         </> : <>
           <Body>Vigencia de {validDays} días</Body>
           <Body>Anticipo para reservar: {depositPercent} %</Body>
-          <Notice>Entra con tu cuenta en «Tu cuenta y este teléfono» para cambiar estas reglas.</Notice>
+          <Notice>Entra con tu cuenta en «Cuenta» para cambiar estas reglas.</Notice>
         </>}
         <View style={styles.rows}>
           {[

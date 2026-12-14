@@ -324,7 +324,7 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
 
       await step('m-B: Tu cuenta muestra el turno, la fecha y la zona del ajuste perdido', async () => {
         await settings('recuperado');
-        await button(/^Tu cuenta y este teléfono/).click();
+        await button(/^Cuenta/).click();
         await text('Se perdió al restaurar tu cuenta').waitFor();
         const hours = text('Turno «Turno de recuperación»: 10:00 a. m. a 2:00 p. m., sale de lunes a viernes');
         await hours.scrollIntoViewIfNeeded();

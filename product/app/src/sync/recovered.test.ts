@@ -494,6 +494,8 @@ describe('re-revisión 3 nube 262a: lo que «Borrar …» se lleva y cómo leer 
   it('«Tu cuenta» le dice a la sección cuándo dibuja el formulario en vez de «Guardar todo ahora»', () => {
     const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
     expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null })');
-    expect(screen).toMatch(/\{needsLink \? \(/);
+    // P-21: el formulario de entrar se dibuja en su lugar cuando falta la cuenta o se cambia de cuenta.
+    expect(screen).toMatch(/\{showSignIn && \(/);
+    expect(screen).toMatch(/const showSignIn = \(needsLink \|\| switching\)/);
   });
 });

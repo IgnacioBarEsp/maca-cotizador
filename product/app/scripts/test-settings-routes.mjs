@@ -101,8 +101,8 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
     await suite.test('Ajustes abre Cuenta, Atrás recorre la pila y el aviso abre el pedido por ID', async () => {
       await page.goto(url);
       await tab('Ajustes').click();
-      await button(/^Tu cuenta y este teléfono/).click();
-      await text('Tu cuenta y este teléfono').waitFor();
+      await button(/^Cuenta/).click();
+      await text('Cuenta').waitFor();
       // #201, ronda 2, alternativa A: Tu cuenta va sobre el crema y «Entrar con mi cuenta» es un contorno de tinta sin relleno.
       const signIn = await button('Entrar con mi cuenta').evaluate((node) => {
         // Tap draws its look on the Animated.View inside the Pressable.
@@ -191,15 +191,15 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');
       await back();
       await back();
-      await button(/^Tu cuenta y este teléfono/).click();
-      await text('Tu cuenta y este teléfono').waitFor();
+      await button(/^Cuenta/).click();
+      await text('Cuenta').waitFor();
       await back();
       await button(/^Precios y descuentos/).click();
       await select('Eventos ficticios');
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');
       await button('Regresar a Ajustes').click();
-      await button(/^Tu cuenta y este teléfono/).click();
-      await text('Tu cuenta y este teléfono').waitFor();
+      await button(/^Cuenta/).click();
+      await text('Cuenta').waitFor();
       await back();
       await button(/^Precios y descuentos/).click();
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');

@@ -305,15 +305,15 @@ try {
   ]) {
     await page.goto(url + '/?photo&' + flag);
     await tab('Ajustes').click();
-    await text('Hay un aviso de cuenta en «Tu cuenta y este teléfono».').waitFor();
+    await text('Hay un aviso en «Cuenta».').waitFor();
     await text(rowLabel).waitFor();
     if (flag === 'needs-password') await capture('ajustes-aviso');
     await tab('Cotizar').click();
     await tab('Ajustes').click();
-    await text('Hay un aviso de cuenta en «Tu cuenta y este teléfono».').waitFor();
+    await text('Hay un aviso en «Cuenta».').waitFor();
     await text(rowLabel).waitFor();
-    await button('Abrir Tu cuenta y este teléfono').click();
-    await text('Tu cuenta y este teléfono').waitFor();
+    await button('Abrir Cuenta').click();
+    await text('Cuenta').waitFor();
     await button('Regresar a Ajustes').click();
   }
 

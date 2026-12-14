@@ -147,7 +147,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     onConsumePreparedPromo?.();
     const label = promoDraftLabel(preparedPromo.name);
     if (!catalog?.settingsEditable) {
-      setNotice(`Entra con tu cuenta en «Tu cuenta y este teléfono» para preparar ${label}.`);
+      setNotice(`Entra con tu cuenta en «Cuenta» para preparar ${label}.`);
       return;
     }
     const baseDraft = withoutEmptyPriceRows(edit ?? makeEdit(saved, stored), null)!;
@@ -344,7 +344,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
             accessibilityLabel="Ramo de demostración" accessibilityRole="image" />}
           {example && <Text style={styles.caption}>Ramo de demostración · te cuesta {pricingMoney(example.totals.costCents)}</Text>}
         </Pressable>
-        {!catalog.settingsEditable && <Notice>Para cambiar precios, entra con tu cuenta en «Tu cuenta y este teléfono».</Notice>}
+        {!catalog.settingsEditable && <Notice>Para cambiar precios, entra con tu cuenta en «Cuenta».</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {notice !== '' && <Notice>{notice}</Notice>}
         {api.pending > 0 && <Body muted>Tienes cambios por enviar.</Body>}

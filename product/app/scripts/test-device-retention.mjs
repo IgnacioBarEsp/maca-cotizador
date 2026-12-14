@@ -94,7 +94,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
   };
   const openAccount = async () => {
     await tab('Ajustes');
-    await page.getByRole('button', { name: /^Tu cuenta y este teléfono/ }).filter({ visible: true }).click();
+    await page.getByRole('button', { name: /^Cuenta/ }).filter({ visible: true }).click();
   };
   const link = async () => {
     await openAccount();
@@ -102,7 +102,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await field('Contraseña').fill('ficticia');
     await button('Entrar con mi cuenta').click();
     // Entering opens the data of the account, so Ajustes starts again from its menu.
-    await page.getByRole('button', { name: /^Tu cuenta y este teléfono.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    await page.getByRole('button', { name: /^Cuenta.*Todo guardado/s }).filter({ visible: true }).waitFor();
   };
 
   await page.goto(origin);
