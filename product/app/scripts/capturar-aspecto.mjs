@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { scaleEveryText, setTextSize } from './large-text.mjs';
-import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
+import { buildRouteFixture, serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
 
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
@@ -51,16 +51,19 @@ try {
   const url = `http://127.0.0.1:${server.address().port}/?presupuesto`;
   browser = await chromium.launch({ executablePath: edge, headless: true });
 
-  async function open(viewport, large = false) {
-    const context = await browser.newContext({ viewport, colorScheme: 'light', reducedMotion: 'reduce', deviceScaleFactor: 1,
+  // `query` elige las banderas de la fixture (?avisos, ?cuenta=admin, ?tutorial…); `scale` agranda para los acercamientos;
+  // `motion` deja correr las animaciones; `slowImages` retrasa las imágenes para cazar el esqueleto.
+  async function open(viewport, large = false, { query = '?presupuesto', scale = 1, motion = false, slowImages = false } = {}) {
+    const context = await browser.newContext({ viewport, colorScheme: 'light', reducedMotion: motion ? 'no-preference' : 'reduce', deviceScaleFactor: scale,
       ...(viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
     if (large) await scaleEveryText(context);
     await context.route(/^https?:/, (route) => route.request().url().startsWith(`http://127.0.0.1:${server.address().port}/`) ? route.continue() : route.abort());
+    if (slowImages) await context.route(/\/assets\/.*\.(png|webp|jpe?g)/, async (route) => { await new Promise((done) => setTimeout(done, 6000)); await route.fallback(); });
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
     await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
-    await page.goto(url);
-    await page.getByRole('tab', { name: 'Cotizar', exact: true }).waitFor({ timeout: 40_000 });
+    await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
+    if (!slowImages) await page.getByRole('tab', { name: 'Cotizar', exact: true }).waitFor({ timeout: 40_000 });
     return page;
   }
   const settle = (page) => page.waitForTimeout(1000);
@@ -147,10 +150,171 @@ try {
   await shot(desk, '05-pedidos-lista-escritorio', 'Lista de pedidos, en escritorio 1280 × 800');
   await desk.context().close();
 
+
+  // ====== Ampliación: cada aspecto de la app (grupos vacio, carga, aviso, imagen, dock, mov, oscuro) ======
+  const failures = [];
+  const missing = [];
+  const attempt = async (name, work) => {
+    try { await work(); } catch (error) { failures.push(`${name}: ${String(error.message).split('\n').find((line) => line.trim())}`); }
+  };
+  const frame = async (page, name, description) => { await page.screenshot({ path: join(out, name + '.png') }); index.push(`- \`${name}.png\`: ${description}`); };
+  const zoom = async (page, name, description, target) => {
+    await settle(page);
+    const box = 'boundingBox' in target ? await target.boundingBox() : target;
+    assert(box, 'sin caja para ' + name);
+    const x = Math.max(0, box.x - 6);
+    const y = Math.max(0, box.y - 6);
+    await page.screenshot({ path: join(out, name + '.png'), clip: { x, y, width: Math.min(box.width + 12, 360 - x), height: Math.min(box.height + 12, 800 - y) } });
+    index.push(`- \`${name}.png\`: ${description}`);
+  };
+  const leave = async (page) => { const b = page.getByRole('button', { name: /^(Regresar|Volver)/ }).first(); if (await b.count()) await b.click(); await settle(page); };
+  const phone = { width: 360, height: 800 };
+
+  // -- Vacíos: la app real, navegador nuevo y sin datos.
+  const emptyServer = await serveRouteFixture(real);
+  const emptyContext = await browser.newContext({ viewport: phone, colorScheme: 'light', reducedMotion: 'reduce', hasTouch: true, isMobile: true });
+  const empty = await emptyContext.newPage();
+  empty.setDefaultTimeout(15_000);
+  await empty.goto(`http://127.0.0.1:${emptyServer.address().port}/`);
+  await skipWelcome(empty);
+  await empty.getByRole('tab', { name: 'Cotizar', exact: true }).waitFor({ timeout: 40_000 });
+  await attempt('18', () => shot(empty, '18-vacio-cotizar', 'Cotizar sin ramos ni cotizaciones, con el aviso de primer uso «Empieza por tu Catálogo»'));
+  await attempt('19', async () => { await press(empty, 'Entendido', true); await shot(empty, '19-vacio-cotizar-sin-aviso', 'Cotizar sin datos, ya sin el aviso de primer uso'); });
+  await attempt('20', async () => { await tab(empty, 'Catálogo'); await shot(empty, '20-vacio-catalogo-ramos', 'Catálogo, pestaña Ramos, vacío'); });
+  await attempt('21', async () => { await tab(empty, 'Insumos'); await shot(empty, '21-vacio-catalogo-insumos', 'Catálogo, pestaña Insumos, vacío'); });
+  await attempt('22', async () => { await tab(empty, 'Pedidos'); await shot(empty, '22-vacio-pedidos', 'Pedidos sin pedidos de hoy'); });
+  await attempt('23', async () => { await tab(empty, 'Clientes'); await shot(empty, '23-vacio-clientas', 'Clientas sin ninguna clienta'); });
+  await attempt('24', async () => { await tab(empty, 'Cotizar'); await press(empty, 'Ver cotizaciones'); await shot(empty, '24-vacio-cotizaciones', 'Lista de cotizaciones vacía'); await leave(empty); });
+  await attempt('25', async () => { await tab(empty, 'Cotizar'); await press(empty, 'Desde un ramo'); await shot(empty, '25-vacio-desde-un-ramo', 'Cotizar › Desde un ramo, sin ramos'); await leave(empty); });
+  await attempt('26', async () => { await tab(empty, 'Cotizar'); await press(empty, 'Por presupuesto'); await shot(empty, '26-vacio-por-presupuesto', 'Cotizar › Por presupuesto, sin ramos'); await leave(empty); });
+  missing.push('- Precios vacíos: no existe. «Precios y descuentos» siempre trae los tres precios de la semilla (al 100 %, 69 % y 67 %).');
+  await emptyContext.close();
+
+  // -- Carga.
+  await attempt('27', async () => {
+    const context = await browser.newContext({ viewport: phone, colorScheme: 'light', hasTouch: true, isMobile: true });
+    await context.route(/\.js(\?|$)/, async (route) => { await new Promise((done) => setTimeout(done, 5000)); await route.fallback(); });
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${emptyServer.address().port}/`, { waitUntil: 'commit' });
+    await page.waitForTimeout(1500);
+    await frame(page, '27-carga-codigo-lento', 'Primera carga con el código lento: pantalla en blanco antes de que arranque la app');
+    await context.close();
+  });
+  await attempt('28', async () => {
+    const context = await browser.newContext({ viewport: phone, colorScheme: 'light', hasTouch: true, isMobile: true });
+    await context.route(/\.ttf(\?|$)/, async (route) => { await new Promise((done) => setTimeout(done, 5000)); await route.fallback(); });
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${emptyServer.address().port}/`);
+    await page.waitForTimeout(2500);
+    await frame(page, '28-carga-tipografias-lentas', 'Arranque con las tipografías lentas');
+    await context.close();
+  });
+  const slow = await open(phone, false, { slowImages: true });
+  await attempt('29', async () => { await slow.getByRole('tab', { name: 'Cotizar', exact: true }).waitFor(); await slow.waitForTimeout(1500); await frame(slow, '29-carga-imagenes-lentas-cotizar', 'Cotizar con las imágenes tardando (6 s): lo que se ve mientras llegan'); });
+  await attempt('30', async () => { await tab(slow, 'Catálogo'); await slow.waitForTimeout(1200); await frame(slow, '30-carga-imagenes-lentas-catalogo', 'Catálogo con las imágenes tardando'); });
+  await attempt('31', async () => { await slow.waitForTimeout(3500); await frame(slow, '31-carga-imagenes-lentas-pulso', 'Catálogo, 5 s después, con la espera larga (el esqueleto empieza a pulsar)'); });
+  await slow.context().close();
+  missing.push('- Esqueletos de lista o pantalla: no existe. Solo hay esqueleto en las fotos (kit.tsx, SkeletonBlock); una pantalla que carga se ve en blanco o con «Abriendo MACA…».');
+  missing.push('- Spinner: solo en los botones que guardan (kit.tsx, ActivityIndicator); no hay spinner de pantalla.');
+
+  // -- Avisos, errores, ventanas, menús y hojas.
+  const warn = await open(phone, false, { query: '?avisos' });
+  await attempt('32', async () => { await tab(warn, 'Ajustes'); await press(warn, 'Guardado y avisos'); await shot(warn, '32-aviso-guardado-y-avisos', 'Ajustes › Guardado y avisos con cambios que la cuenta rechazó'); });
+  await attempt('33', async () => { await tab(warn, 'Catálogo'); await shot(warn, '33-aviso-catalogo-con-avisos', 'Catálogo con cambios rechazados'); });
+  await warn.context().close();
+  const account = await open(phone, false, { query: '?cuenta=admin&recuperado&apartado' });
+  await attempt('34', async () => { await tab(account, 'Ajustes'); await shot(account, '34-aviso-ajustes-cuenta-vinculada', 'Ajustes con una cuenta vinculada y una solicitud esperando'); });
+  await attempt('35', async () => { await press(account, 'Cuenta'); await shot(account, '35-aviso-cuenta-recuperado-apartado', 'Cuenta: «Se perdió al restaurar tu cuenta» y trabajo de otra cuenta apartado'); });
+  await attempt('36', async () => { await account.context().setOffline(true); await account.evaluate(() => window.dispatchEvent(new Event('offline'))); await leave(account); await press(account, 'Guardado y avisos'); await shot(account, '36-aviso-sin-conexion', 'Guardado y avisos con el navegador sin conexión'); await account.context().setOffline(false); });
+  await account.context().close();
+  missing.push('- Aviso global de «sin conexión»: no existe. La app trabaja guardando en el teléfono; solo «Cambiar contraseña» dice «Sin conexión».');
+  missing.push('- Toast flotante: no existe. Los avisos son franjas dentro de la pantalla (Notice), y «Deshacer» es una línea (UndoLine) o un botón de texto.');
+
+  const rich = await open(phone);
+  await attempt('37', async () => { await tab(rich, 'Catálogo'); await rich.getByRole('button', { name: /^Ramo Luna/ }).click(); await shot(rich, '37-confirmacion-ramo-luna', 'Pantalla de un ramo, antes de abrir el menú'); });
+  await attempt('38', async () => { await press(rich, 'Ofrecer o borrar el ramo'); await shot(rich, '38-menu-ofrecer-o-borrar', 'Menú ⋮ del ramo (ConfirmWindow)'); });
+  await attempt('39', async () => { await rich.getByRole('button', { name: /^Borrar ramo/ }).click(); await shot(rich, '39-confirmacion-borrar-ramo', 'Ventana «¿Borrar el ramo?» (ConfirmWindow, acción de borrar)'); await rich.keyboard.press('Escape'); await settle(rich); });
+  await attempt('40', async () => {
+    await rich.getByRole('button', { name: /^(Más|Aumentar|Sumar|Agregar uno)/ }).first().click();
+    await rich.evaluate(() => globalThis.backFixture());
+    await shot(rich, '40-confirmacion-salir-sin-guardar', 'Ventana «¿Salir sin guardar los cambios?» con «Descartar cambios»');
+    await rich.keyboard.press('Escape');
+  });
+  await rich.evaluate(() => globalThis.backFixture());
+  await attempt('41', async () => { await tab(rich, 'Clientes'); await press(rich, 'Agregar clienta'); await shot(rich, '41-hoja-agregar-clienta', 'Hoja «Agregar clienta»'); await rich.keyboard.press('Escape'); });
+  await attempt('42', async () => { await tab(rich, 'Pedidos'); await rich.getByRole('button', { name: /^Ver pedido D1-0002, / }).click(); await press(rich, 'Anotar pago', true); await shot(rich, '42-hoja-anotar-pago', 'Hoja «Anotar pago» del pedido'); await rich.keyboard.press('Escape'); });
+  await attempt('43', async () => { await tab(rich, 'Clientes'); await tab(rich, 'Catálogo'); await rich.getByRole('textbox').first().fill('zzzz'); await shot(rich, '43-vacio-busqueda-sin-resultados', 'Catálogo: búsqueda sin resultados'); });
+  await attempt('44', async () => { await tab(rich, 'Clientes'); await tab(rich, 'Ajustes'); await press(rich, 'Precios y descuentos'); await press(rich, 'Calcular porcentaje', true); await shot(rich, '44-hoja-calcular-porcentaje', 'Hoja «Calcular porcentaje» en Precios'); });
+  await rich.context().close();
+  const tutorial = await open(phone, false, { query: '?tutorial' });
+  await attempt('45', async () => { await tab(tutorial, 'Ajustes'); await press(tutorial, 'Precios y descuentos'); await shot(tutorial, '45-aviso-precios-tutorial', 'Precios con el tutorial de primera vez'); });
+  await tutorial.context().close();
+
+  // -- Imágenes y dibujos, con acercamiento (la pantalla a 3x).
+  const near = await open(phone, false, { scale: 3 });
+  await attempt('46', () => zoom(near, '46-imagen-cotizar-desde-un-ramo', 'Acercamiento: tarjeta «Desde un ramo» de Cotizar', near.getByRole('button', { name: /^Desde un ramo/ })));
+  await attempt('47', () => zoom(near, '47-imagen-cotizar-por-presupuesto', 'Acercamiento: tarjeta «Por presupuesto» de Cotizar', near.getByRole('button', { name: /^Por presupuesto/ })));
+  await attempt('48', () => zoom(near, '48-imagen-cotizar-ramo-especial', 'Acercamiento: tarjeta «Ramo especial» de Cotizar', near.getByRole('button', { name: /^Ramo especial/ })));
+  await attempt('49', () => zoom(near, '49-imagen-cotizar-encabezado-mono', 'Acercamiento: encabezado de Cotizar con su moño separador', { x: 0, y: 40, width: 360, height: 130 }));
+  await attempt('50', async () => { await tab(near, 'Pedidos'); await near.getByRole('button', { name: /^Ver pedido D1-0002, / }).click(); await zoom(near, '50-imagen-pedido-ilustracion', 'Acercamiento: ilustración del ramo en el detalle de un pedido', { x: 264, y: 70, width: 90, height: 80 }); });
+  await attempt('51', async () => { await near.evaluate(() => globalThis.backFixture()); await tab(near, 'Catálogo'); await zoom(near, '51-imagen-catalogo-lista', 'Acercamiento: filas del catálogo con su ilustración', { x: 0, y: 100, width: 360, height: 220 }); });
+  await attempt('52', async () => { await tab(near, 'Ajustes'); await press(near, 'Ayuda', true); await zoom(near, '52-imagen-mono-separador', 'Acercamiento: moño que separa el título (Ayuda)', { x: 0, y: 115, width: 360, height: 40 }); });
+  // Dock: cada pestaña activa y un acercamiento.
+  for (const [number, name] of [['53', 'Cotizar'], ['54', 'Pedidos'], ['55', 'Clientes'], ['56', 'Catálogo'], ['57', 'Ajustes']]) {
+    await attempt(number, async () => {
+      await tab(near, name);
+      await zoom(near, `${number}-dock-${name.toLowerCase().replace('á', 'a')}-activa`, `Barra inferior con «${name}» activa`, { x: 0, y: 730, width: 360, height: 70 });
+    });
+  }
+  await attempt('58', () => zoom(near, '58-dock-acercamiento-ajustes', 'Acercamiento: la pestaña activa «Ajustes» (ícono, subrayado y texto)', near.getByRole('tab', { name: 'Ajustes', exact: true })));
+  await near.context().close();
+  // Logo de la bienvenida (app real).
+  await attempt('59', async () => {
+    const context = await browser.newContext({ viewport: phone, colorScheme: 'light', reducedMotion: 'reduce', deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${emptyServer.address().port}/`);
+    await page.getByText('Bienvenida a MACA').waitFor({ timeout: 40_000 });
+    await zoom(page, '59-imagen-logo-bienvenida', 'Acercamiento: logo de la bienvenida', { x: 0, y: 0, width: 360, height: 200 });
+    await context.close();
+  });
+
+  // -- Movimiento: tres cuadros (inicio, mitad, final) de las tres interacciones más importantes.
+  const motion = async (name, label, trigger, page) => {
+    await trigger();
+    await frame(page, `${name}-1-inicio`, `${label}: cuadro al inicio`);
+    await page.waitForTimeout(140);
+    await frame(page, `${name}-2-mitad`, `${label}: cuadro a la mitad`);
+    await page.waitForTimeout(1300);
+    await frame(page, `${name}-3-final`, `${label}: cuadro al final`);
+  };
+  const live = await open(phone, false, { motion: true });
+  await attempt('60', async () => { await tab(live, 'Clientes'); await settle(live); await motion('60-mov-abrir-hoja', 'Abrir la hoja «Agregar clienta»', () => press(live, 'Agregar clienta'), live); await live.keyboard.press('Escape'); });
+  await attempt('63', async () => { await tab(live, 'Pedidos'); await live.getByRole('button', { name: /^Ver pedido D1-0002, / }).click(); await settle(live); await motion('63-mov-marcar-entregado', 'Marcar entregado', () => press(live, 'Marcar entregado', true), live); });
+  await live.context().close();
+  const party = await open(phone, false, { query: '?tutorial', motion: true });
+  await attempt('66', async () => { await tab(party, 'Ajustes'); await press(party, 'Precios y descuentos'); await settle(party); await motion('66-mov-celebracion', 'Celebración al terminar el tutorial de Precios', () => press(party, 'Entendido', true), party); });
+  await party.context().close();
+
+  // -- Modo Oscuro.
+  await attempt('69', async () => {
+    const context = await browser.newContext({ viewport: phone, colorScheme: 'dark', reducedMotion: 'reduce', hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.route(/^https?:/, (route) => route.request().url().startsWith(`http://127.0.0.1:${server.address().port}/`) ? route.continue() : route.abort());
+    await page.goto(`http://127.0.0.1:${server.address().port}/?presupuesto`);
+    await page.getByRole('tab', { name: 'Cotizar', exact: true }).waitFor({ timeout: 40_000 });
+    await shot(page, '69-oscuro-inicio-con-preferencia-del-sistema-oscura', 'Inicio con el navegador en modo oscuro: la app sigue en Día');
+    await tab(page, 'Ajustes');
+    await press(page, 'Preferencias');
+    await shot(page, '70-oscuro-preferencias-sin-modo', 'Ajustes › Preferencias: no hay selector de modo Oscuro');
+    await context.close();
+  });
+  missing.push('- Modo Oscuro: no existe en la versión 0.6.2 (no hay ningún selector ni paleta oscura en `src/`); la app ignora la preferencia oscura del sistema. Se muestran 2 capturas que lo prueban.');
+  emptyServer.close();
+
   index.sort();
   await writeFile(join(out, 'indice.md'), ['# Capturas del aspecto general', '',
     'Datos de fixture (D-031), modo Día, Edge. Se generan con `node product/app/scripts/capturar-aspecto.mjs`. Teléfono 360 × 800 salvo que se diga otra cosa.', '',
-    ...index, ''].join('\n'));
+    ...index, '', '## Estados que no existen', '', ...missing, '', '## Capturas fallidas en la última ejecución', '', ...(failures.length ? failures.map((line) => `- ${line}`) : ['- Ninguna.']), ''].join('\n'));
   console.log(`${index.length} capturas en ${out}`);
 } catch (error) {
   console.error(error);
