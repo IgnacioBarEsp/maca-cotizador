@@ -1,0 +1,106 @@
+// Purchase presentations of a material (issue #176, minimal cut): a package of N units at a price.
+// The recipe consumes units; the cost is per unit. A material without presentations keeps its base purchase.
+
+import { Rational } from './rational';
+
+export interface MaterialPresentation {
+  /** Stable id: renaming the label never changes it, so saved recipes keep their reference. */
+  id: string;
+  label: string;
+  /** Units the package contains, in the material's recipe unit. */
+  unitsPerPackage: number;
+  packagePriceCents: number;
+  seasonPriceCents?: number | null;
+  /** An inactive presentation is not offered for new choices but still prices the recipes that use it. */
+  active: boolean;
+}
+
+/** The purchase a recipe line is priced with: the base one or a presentation. */
+export interface Purchase {
+  presentationId: string | null;
+  packagePriceCents: number;
+  unitsPerPackage: number;
+  seasonApplied: boolean;
+}
+
+interface PricedMaterial {
+  id: string;
+  packagePriceCents: number;
+  unitsPerPackage: number;
+  seasonPriceCents?: number | null;
+  presentations?: MaterialPresentation[];
+}
+
+export class InvalidPresentationError extends RangeError {
+  constructor(readonly materialId: string, readonly presentationId: string) {
+    super(`Presentación inválida: ${presentationId}`);
+    this.name = 'InvalidPresentationError';
+  }
+}
+
+export class MissingPresentationError extends RangeError {
+  constructor(readonly materialId: string, readonly presentationId: string) {
+    super(`Presentación inexistente: ${presentationId}`);
+    this.name = 'MissingPresentationError';
+  }
+}
+
+function validCents(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** A package of at least one whole unit, with a price in whole non-negative cents. Zero is a valid price. */
+export function isValidPresentation(presentation: Pick<MaterialPresentation, 'unitsPerPackage' | 'packagePriceCents' | 'seasonPriceCents'>): boolean {
+  return Number.isSafeInteger(presentation.unitsPerPackage) && presentation.unitsPerPackage >= 1
+    && validCents(presentation.packagePriceCents)
+    && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents));
+}
+
+/** Presentations that can be chosen for a new recipe line. */
+export function selectablePresentations(material: Pick<PricedMaterial, 'presentations'>): MaterialPresentation[] {
+  return (material.presentations ?? []).filter((presentation) => presentation.active && isValidPresentation(presentation));
+}
+
+/**
+ * The purchase that prices a line. Without a presentation id the base purchase is returned exactly as before
+ * presentations existed; with one, its own price and units are used, even if it was deactivated later.
+ */
+export function purchaseFor(material: PricedMaterial, presentationId?: string | null, useSeasonPrices = false): Purchase {
+  if (presentationId == null) {
+    const seasonal = useSeasonPrices && typeof material.seasonPriceCents === 'number';
+    return {
+      presentationId: null,
+      packagePriceCents: seasonal ? (material.seasonPriceCents as number) : material.packagePriceCents,
+      unitsPerPackage: material.unitsPerPackage,
+      seasonApplied: seasonal,
+    };
+  }
+  const presentation = material.presentations?.find((entry) => entry.id === presentationId);
+  if (!presentation) throw new MissingPresentationError(material.id, presentationId);
+  if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
+  const seasonal = useSeasonPrices && typeof presentation.seasonPriceCents === 'number';
+  return {
+    presentationId,
+    packagePriceCents: seasonal ? (presentation.seasonPriceCents as number) : presentation.packagePriceCents,
+    unitsPerPackage: presentation.unitsPerPackage,
+    seasonApplied: seasonal,
+  };
+}
+
+/** Exact cost of one unit: package price divided by its units. */
+export function unitCost(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>): Rational {
+  if (!Number.isSafeInteger(purchase.unitsPerPackage) || purchase.unitsPerPackage < 1) {
+    throw new RangeError('unitsPerPackage debe ser un entero mayor o igual a 1');
+  }
+  return Rational.of(purchase.packagePriceCents, purchase.unitsPerPackage);
+}
+
+/** Cost of one unit in whole cents, rounded half up (for display only; totals use the exact value). */
+export function unitCostCents(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>): number {
+  return Number(unitCost(purchase).roundHalfUp());
+}
+
+/** Cost of consuming `qty` units (decimal string), rounded half up to whole cents once, at the end. */
+export function consumedCostCents(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>, qty: string): number {
+  return Number(unitCost(purchase).mul(Rational.fromDecimal(qty)).roundHalfUp());
+}

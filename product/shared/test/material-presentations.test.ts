@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { modelTotals, recipeLines, type Material, type Model } from '../src/domain/catalog';
+import {
+  consumedCostCents, InvalidPresentationError, isValidPresentation, MissingPresentationError, purchaseFor,
+  selectablePresentations, unitCost, unitCostCents, type MaterialPresentation,
+} from '../src/domain/material-presentations';
+import type { Factor } from '../src/domain/pricing';
+
+// Fictitious catalog: names and prices are invented, never MACA's.
+const factors: Factor[] = [{ id: 'f100', label: '100 %', multiplier: '2', isBase: true }];
+const paquete10: MaterialPresentation = { id: 'p-10', label: 'Paquete de 10', unitsPerPackage: 10, packagePriceCents: 10000, active: true };
+const pieza: MaterialPresentation = { id: 'p-1', label: 'Pieza suelta', unitsPerPackage: 1, packagePriceCents: 1200, seasonPriceCents: 1500, active: true };
+const viejo: MaterialPresentation = { id: 'p-old', label: 'Caja anterior', unitsPerPackage: 20, packagePriceCents: 16000, active: false };
+const base: Omit<Material, 'presentations'> = {
+  id: 'm-flor', name: 'Flor ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo',
+  packagePriceCents: 25000, unitsPerPackage: 10, seasonPriceCents: 30000, applyFactor: true, active: true,
+};
+const conPresentaciones: Material = { ...base, presentations: [paquete10, pieza, viejo] };
+
+function model(presentationId?: string | null, qty = '2'): Model {
+  const line = { materialId: 'm-flor', measure: 'unidad' as const, qty, alternatives: [] };
+  return { id: 'mod', name: 'Ramo ficticio', recipe: [presentationId === undefined ? line : { ...line, presentationId }], variants: [{ id: 'g', label: 'Grande', multiplier: '1.5' }], active: true };
+}
+const mapOf = (material: Material) => new Map([[material.id, material]]);
+
+describe('presentaciones de insumo (#176)', () => {
+  it('consumir 2 de un paquete de 10 a $100 cuesta $20', () => {
+    expect(unitCostCents(paquete10)).toBe(1000);
+    expect(consumedCostCents(paquete10, '2')).toBe(2000);
+    expect(modelTotals(model('p-10'), mapOf(conPresentaciones), factors).costCents).toBe(2000);
+  });
+
+  it('un insumo sin presentaciones cuesta exactamente lo mismo que hoy', () => {
+    const sin: Material = { ...base };
+    const vacio: Material = { ...base, presentations: [] };
+    const hoy = { type: 'material', measure: 'unidad', qty: '2', packagePriceCents: 25000, unitsPerPackage: 10, applyFactor: true };
+    for (const material of [sin, vacio, conPresentaciones]) {
+      expect(recipeLines(model(), mapOf(material))).toEqual([hoy]);
+      expect(recipeLines(model(null), mapOf(material))).toEqual([hoy]);
+      expect(modelTotals(model(), mapOf(material), factors).costCents).toBe(5000);
+      expect(recipeLines(model(), mapOf(material), 'g', true)).toEqual([{ ...hoy, qty: '3', packagePriceCents: 30000 }]);
+    }
+    expect(purchaseFor(sin)).toEqual({ presentationId: null, packagePriceCents: 25000, unitsPerPackage: 10, seasonApplied: false });
+  });
+
+  it('la presentación se aplica con el tamaño del ramo y su propio precio de temporada', () => {
+    expect(recipeLines(model('p-1'), mapOf(conPresentaciones), 'g', true)).toEqual([
+      { type: 'material', measure: 'unidad', qty: '3', packagePriceCents: 1500, unitsPerPackage: 1, applyFactor: true },
+    ]);
+    expect(purchaseFor(conPresentaciones, 'p-10', true).seasonApplied).toBe(false);
+  });
+
+  it('redondea a centavos la mitad hacia arriba, una sola vez al final', () => {
+    const tres = { packagePriceCents: 1000, unitsPerPackage: 3 };
+    expect(unitCost(tres).toFixed(4)).toBe('333.3333');
+    expect(unitCostCents(tres)).toBe(333);
+    expect(consumedCostCents(tres, '2')).toBe(667);
+    expect(unitCostCents({ packagePriceCents: 5, unitsPerPackage: 2 })).toBe(3);
+    expect(consumedCostCents(paquete10, '0.25')).toBe(250);
+  });
+
+  it('una presentación sin unidades válidas no se ofrece ni calcula', () => {
+    for (const unitsPerPackage of [0, -1, 2.5, Number.NaN]) {
+      const mala = { ...paquete10, id: 'p-mala', unitsPerPackage };
+      expect(isValidPresentation(mala)).toBe(false);
+      const material: Material = { ...base, presentations: [mala] };
+      expect(selectablePresentations(material)).toEqual([]);
+      expect(() => purchaseFor(material, 'p-mala')).toThrow(InvalidPresentationError);
+      expect(() => unitCost(mala)).toThrow(RangeError);
+    }
+    expect(isValidPresentation({ ...paquete10, packagePriceCents: -1 })).toBe(false);
+    expect(isValidPresentation({ ...paquete10, packagePriceCents: 10.5 })).toBe(false);
+  });
+
+  it('un precio cero es un costo válido de cero', () => {
+    const regalo = { ...paquete10, packagePriceCents: 0 };
+    expect(isValidPresentation(regalo)).toBe(true);
+    expect(consumedCostCents(regalo, '2')).toBe(0);
+  });
+
+  it('una referencia inexistente falla en lugar de caer en la compra base', () => {
+    expect(() => recipeLines(model('p-nada'), mapOf(conPresentaciones))).toThrow(MissingPresentationError);
+  });
+
+  it('desactivar o renombrar conserva el costo de las recetas que la usan', () => {
+    expect(selectablePresentations(conPresentaciones).map((entry) => entry.id)).toEqual(['p-10', 'p-1']);
+    expect(modelTotals(model('p-old'), mapOf(conPresentaciones), factors).costCents).toBe(1600);
+    const renombrado: Material = { ...base, presentations: [{ ...paquete10, label: 'Bonche de 10' }] };
+    expect(modelTotals(model('p-10'), mapOf(renombrado), factors).costCents).toBe(2000);
+  });
+});
