@@ -781,7 +781,7 @@ Sirve para meter muchos insumos de una vez. Puedes elegir un archivo de Excel (*
    - `tipo`: flor, surtido, follaje, insumo o adicional.
    - `unidad`: tallo, pieza, varita, manojo, pliego, cuadro, metro o paquete.
 4. Pueden venir además: unidades por paquete, si aplica el factor (sí o no), sinónimos, precio de temporada y nota.
-5. Máximo 1000 filas y 2 MB por carga.
+5. Máximo 1000 filas por importación y 2 MB por carga (un Excel .xlsx puede tener hasta 5000 filas, pero solo entran 1000 por vez; las demás salen con «pasa del máximo de 1000 filas por importación»: divídelo en tandas).
 6. Si tu Excel tiene contraseña o es antiguo (.xls), o está guardado como «Libro binario» (.xlsb), guárdalo de nuevo como **«Libro de Excel»** (.xlsx) sin contraseña.
 
 **Carga:**
@@ -815,7 +815,7 @@ Si la carga falló o no hay nada que cargar, sale sin preguntar.
 **Si algo falla:**
 - «Corrige el archivo en Excel» → ninguna fila sirve. Lee el motivo de cada fila, corrige y vuelve a cargar.
 - «No encontré una fila de encabezados en las primeras 10 filas…» → pon arriba de cada columna qué dato es, por ejemplo nombre, tipo, unidad y precio.
-- «No encontré la columna de …» → falta uno de los cuatro datos obligatorios, o su título no se reconoce. Cámbiale el título en tu hoja y vuelve a cargar.
+- «No encontré la columna de …» → falta uno de los cuatro datos obligatorios, o su título no se reconoce. La app te deja decirle cuál columna es o elegir un valor para toda la lista; si prefieres, cámbiale el título en tu hoja y vuelve a cargar.
 - «Fila 7: falta el precio.» → esa fila no entra. Corrígela en tu hoja, o usa «Agregar» después de cargar.
 - «Ese Excel tiene contraseña o es antiguo. Guárdalo de nuevo sin contraseña.» → quítale la contraseña y guárdalo como «Libro de Excel».
 - «Ese Excel está guardado en otro formato. Guárdalo como «Libro de Excel» y elígelo otra vez.» → guárdalo como .xlsx.
