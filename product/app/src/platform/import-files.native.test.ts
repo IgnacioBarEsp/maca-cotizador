@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { XLSB_MIME, XLSX_MIME } from '../catalog/xlsx';
 import { pickNativeSheet } from './import-files.native';
 
 const pick = vi.hoisted(() => vi.fn());
@@ -19,5 +20,22 @@ describe('selector de listas en el teléfono', () => {
     pick.mockRejectedValueOnce({ code: 'ERR_PICKER_CANCELLED' }).mockRejectedValueOnce(new Error('no disponible'));
     await expect(pickNativeSheet()).resolves.toBeNull();
     await expect(pickNativeSheet()).rejects.toThrow('no disponible');
+  });
+
+  it('ofrece Excel en el selector y lee bytes solo al solicitarlos', async () => {
+    const payload = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+    const bytes = vi.fn(async () => payload);
+    const text = vi.fn();
+    pick.mockResolvedValue({ name: 'Insumos ficticios.xlsx', size: payload.length, type: XLSX_MIME, bytes, text });
+    const file = await pickNativeSheet();
+
+    expect(pick).toHaveBeenCalledWith({
+      mimeTypes: expect.arrayContaining([XLSX_MIME, XLSB_MIME]),
+      multipleFiles: false,
+    });
+    expect(file).toMatchObject({ name: 'Insumos ficticios.xlsx', type: XLSX_MIME });
+    expect(bytes).not.toHaveBeenCalled();
+    expect(await file?.bytes()).toEqual(payload);
+    expect(text).not.toHaveBeenCalled();
   });
 });

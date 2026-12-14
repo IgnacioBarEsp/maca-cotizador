@@ -1,11 +1,14 @@
 import { requireNativeModule } from 'expo';
+import { XLSB_MIME, XLSX_MIME } from '../catalog/xlsx';
 import type { PickedSheetFile } from './import-files';
 
 interface PickedNativeFile {
   name?: string | null;
   uri?: string | null;
   size: number | null;
+  type?: string;
   text(): Promise<string>;
+  bytes(): Promise<Uint8Array>;
 }
 
 interface FileSystem {
@@ -37,10 +40,10 @@ export async function pickNativeSheet(): Promise<PickedSheetFile | null> {
   const files = requireNativeModule<FileSystem>('FileSystem');
   try {
     const file = await files.pickFileAsync({
-      mimeTypes: ['text/csv', 'text/comma-separated-values', 'text/tab-separated-values', 'text/plain'],
+      mimeTypes: ['text/csv', 'text/comma-separated-values', 'text/tab-separated-values', 'text/plain', XLSX_MIME, XLSB_MIME],
       multipleFiles: false,
     });
-    return { name: nativeSheetFileName(file), size: file.size, text: () => file.text() };
+    return { name: nativeSheetFileName(file), size: file.size, type: file.type, text: () => file.text(), bytes: () => file.bytes() };
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'code' in error && /CANCEL(?:LED|ED)/i.test(String(error.code))) return null;
     throw error;
