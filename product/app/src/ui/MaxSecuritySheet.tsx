@@ -22,7 +22,7 @@ export function MaxSecuritySheet({ turningOn, onSubmit, onClose }: {
   const [saving, setSaving] = useState(false);
   const first = useRef<TextInput>(null);
   const second = useRef<TextInput>(null);
-  const title = turningOn ? 'Activar máxima seguridad' : 'Quitar la clave';
+  const title = turningOn ? 'Activar máxima seguridad' : 'MACA abrirá sin clave';
   const weakness = turningOn && secret !== '' ? passphraseProblem(secret) : null;
   const mismatch = turningOn && repeat !== '' && repeat !== secret ? 'Las dos no son iguales.' : null;
   const ready = secret !== '' && (!turningOn || (weakness === null && repeat === secret));
@@ -51,7 +51,7 @@ export function MaxSecuritySheet({ turningOn, onSubmit, onClose }: {
             </View>
             <Text style={styles.body}>{turningOn
               ? 'MACA pedirá esta clave al abrir y tras 5 minutos sin uso. Si la olvidas, se borra lo de este navegador.'
-              : 'MACA abrirá sin clave. Quien use esta computadora podrá ver tus precios.'}</Text>
+              : 'Quien abra MACA aquí ve todo lo que guardas.'}</Text>
             <SheetField label={turningOn ? 'Tu clave nueva' : 'Tu clave actual'} inputRef={first} textStyle={styles.written} value={secret}
               secureTextEntry autoCapitalize="none" autoFocus editable={!saving} enterKeyHint={turningOn ? 'next' : 'done'}
               onSubmitEditing={() => (turningOn ? second.current?.focus() : void submit())}
