@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 92,
+  "change": "add-reference-photo-rules",
+  "surfaces": [
+    "data-migration-sync",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate add-reference-photo-rules --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/shared/test/reference-photos.test.ts · límite, nota, purga (incluye rechazada y pedido cancelado), fotos traspasadas y lo compartible. Vitest de shared: 284/284.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": "Pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": "Pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": "Pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": "Pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin datos persistidos ni migración: el change solo agrega reglas puras en shared.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin datos persistidos ni migración: el change solo agrega reglas puras en shared. Revertir el PR basta.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Las reglas son funciones puras sin estado compartido.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/92",
+      "justification": "Issue #92 con bloque pre-propose; sdd:ready:propose en PASS el 14 dic.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "revisión de superficies en la tarea de cierre",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente de la revisión adversarial.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente: la contradicción con D-022 y los plazos del Worker la decide Ignacio o MACA.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "revisión de superficies en la tarea de cierre",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/add-reference-photo-rules/design.md",
+      "justification": "Pendiente: la retención de 30 días es un supuesto y el Worker usa otros plazos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; el dominio no tiene datos ni esquema.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se verifica al cerrar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
