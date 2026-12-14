@@ -10,6 +10,7 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { CatalogRamoCard, catalogColumns } from './CatalogScreen';
 import { authorLabel, basePriceOf, recipeSummary, unreadableText } from './labels';
+import { Icon } from './art';
 import { BackBar, Body, BouquetGrid, displayTitle, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack, useGridWidth } from './kit';
 import { TitleFilter } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
@@ -163,6 +164,8 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter 
                     <Text style={type.small}>{detail}</Text>
                   </View>
                   <Text style={styles.rowPrice}>{price}</Text>
+                  {/* P-41 (#353): opened from «Apartar un pedido», each row leads on to reserve its order. */}
+                  {withoutOrder && <View style={styles.rowChevron}><Icon name="chevron" size={15} tint={color.muted} /></View>}
                 </Tap>
               );
             })}
@@ -187,5 +190,6 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
   rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  rowChevron: { alignSelf: 'center' },
   emptyWrap: { paddingVertical: space.lg },
 });
