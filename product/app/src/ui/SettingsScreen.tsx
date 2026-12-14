@@ -163,6 +163,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   }, [calculatorOpen, reveal, scrollToReveal]);
 
   function select(id: string | null, focusName = false) {
+    discardedAt.current = 0;
     setSelectedId(id);
     if (id) {
       setFlashId(null);
@@ -272,6 +273,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   function changePrice(id: string, fields: Pick<WorkshopPrice, 'label'> | Pick<WorkshopPrice, 'multiplier'>) {
     const row = (edit?.pricing ?? savedPrices).prices.find((price) => price.id === id);
     if (!row || ('label' in fields ? row.label === fields.label : row.multiplier === fields.multiplier)) return;
+    // A real edit in between: the next press is hers, not the second half of a double tap (#358), so it is never dropped.
+    settledAt.current = 0;
+    discardedAt.current = 0;
     if (!expanded) revealPrice(ordered, id);
     patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
       prices: draft.pricing.prices.map((row) => row.id === id ? { ...row, ...fields } : row),
@@ -285,6 +289,8 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     const last = draft.pricing.prices.at(-1);
     if (!last) return;
     settledAt.current = Date.now();
+    // Another action in between means the next press on «Deshacer» is no longer the second half of a double tap. #352
+    discardedAt.current = 0;
     const price: WorkshopPrice = { id: randomUUID(), label: '', multiplier: last.multiplier, percent: '100', isBase: false, isPromo: false };
     const prices = [...draft.pricing.prices, price];
     setEdit({ ...draft, newIds: [...draft.newIds, price.id], pricing: { ...draft.pricing, prices } });
@@ -353,11 +359,15 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     setRemoved(discarded.removed);
     setNotice(discarded.notice);
     setDiscarded(null);
+    // «Descartar cambios» comes back under the same pointer: a double tap on «Deshacer» must not discard again (#358).
+    settledAt.current = Date.now();
     focus('discard');
   }
 
   function undo() {
     if (!removed || !pricing || pricing.prices.length >= MAX_PRICES) return;
+    // «Deshacer» is her own press: the guard of «Quitar» no longer covers the next one.
+    settledAt.current = 0;
     patch((draft) => ({ ...draft, pricing: { ...draft.pricing, prices: withPriceBack(draft.pricing.prices, removed).prices } }));
     revealPrice(withPriceBack(pricing.prices, removed).prices, removed.price.id);
     setRemoved(null);
@@ -393,7 +403,8 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     spoken={`volver a poner ${priceName(removed.price)}`} controlRef={control('removed')} onUndo={undo} /></View>;
   const base = pricing.prices.find((row) => row.isBase);
   if (calculatorOpen && base) return <PriceCalculator base={base} prices={pricing.prices} totals={example?.totals}
-    editable={editable} vibration={api.preferences.vibration} onBack={back} onAdd={addCalculatedPrice} />;
+    editable={editable} vibration={api.preferences.vibration} tutorialBase={tutorialOn ? priceName(base) : undefined}
+    onBack={back} onAdd={addCalculatedPrice} />;
 
   return <View style={styles.flex}>
     <BackBar label="Ajustes" onPress={onDone} />

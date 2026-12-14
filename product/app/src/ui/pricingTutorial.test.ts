@@ -1,6 +1,6 @@
 // #352 (P-39): the words of the line in Precios y descuentos, with fictitious figures.
 import { describe, expect, it } from 'vitest';
-import { tutorialReleaseLine, tutorialTapLine } from './pricingTutorial';
+import { tutorialCalculatorLine, tutorialReleaseLine, tutorialTapLine } from './pricingTutorial';
 
 const normal = { name: 'Normal', isBase: true, multiplier: '2.60', priceCents: 78000 };
 const mayoreo = { name: 'Mayoreo', isBase: false, multiplier: '1.80', priceCents: 54000 };
@@ -28,5 +28,12 @@ describe('línea del tutorial de precios', () => {
 
   it('al soltar dice en cuánto queda y cuánto le queda, sin guardar', () => {
     expect(tutorialReleaseLine(58500, 30000)).toBe('Queda en $585 y te quedan $285.');
+  });
+
+  it('en Calcular porcentaje dice en cuánto lo da, cuánto menos que Normal y cuánto le queda', () => {
+    expect(tutorialCalculatorLine({ baseName: 'Normal', percent: 80, saleCents: 62400, costCents: 30000 }))
+      .toBe('Lo das en $624: es Normal con 20 % menos y te quedan $324.');
+    expect(tutorialCalculatorLine({ baseName: 'Normal', percent: 100, saleCents: 78000, costCents: 30000 })).toContain('es Normal tal cual');
+    expect(tutorialCalculatorLine({ baseName: 'Normal', percent: 50, saleCents: 25000, costCents: 30000 })).toContain('y pierdes $50.');
   });
 });

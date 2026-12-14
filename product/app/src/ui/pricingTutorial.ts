@@ -63,3 +63,12 @@ export function tutorialTapLine({ row, base, costCents, editable }: {
 export function tutorialReleaseLine(priceCents: number, costCents: number): string {
   return `Queda en ${pricingMoney(priceCents)} ${keep(priceCents, costCents)}.`;
 }
+
+/** Calcular porcentaje while the tutorial of Precios is on (same mark, no step of its own): the live result in her words. */
+export function tutorialCalculatorLine({ baseName, percent, saleCents, costCents }: {
+  baseName: string; percent: number; saleCents: number; costCents: number;
+}): string {
+  const less = 100 - percent;
+  const what = less > 0 ? `es ${baseName} con ${less} % menos` : less < 0 ? `es ${baseName} con ${-less} % más` : `es ${baseName} tal cual`;
+  return `Lo das en ${pricingMoney(saleCents)}: ${what} ${keep(saleCents, costCents)}.`;
+}

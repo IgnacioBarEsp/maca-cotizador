@@ -67,6 +67,19 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         assert.equal(await live.count(), 0, 'no hay aviso al entrar');
         await capture('entrar');
 
+        // Calcular porcentaje carries the same line inside its result, live and under the same mark (ronda1 §4).
+        await button('Calcular porcentaje').click();
+        const calculated = page.locator('[aria-live="polite"]').filter({ hasText: /^Lo das en / });
+        await calculated.waitFor();
+        assert.match(await calculated.innerText(), /^Lo das en \$[\d,]+: es .+ con 20 % menos y (te quedan|pierdes) \$[\d,]+\.$/);
+        await page.getByRole('slider').filter({ visible: true }).press('ArrowLeft');
+        await calculated.filter({ hasText: / con 21 % menos / }).waitFor();
+        assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute('role')), null, 'el foco no se pierde');
+        await capture('calcular');
+        assert.equal(await marks(), 0, 'Calcular porcentaje no marca el tutorial');
+        await button('Regresar a Precios y descuentos').click();
+        await page.getByRole('heading', { name: 'Precios y descuentos', exact: true }).waitFor();
+
         // Touch the full price (first row): where its price comes from, without moving the focus.
         const base = button(/^Seleccionar /).first();
         const baseName = (await base.getAttribute('aria-label')).replace(/^Seleccionar /, '');

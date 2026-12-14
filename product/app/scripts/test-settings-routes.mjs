@@ -348,7 +348,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.deepEqual((await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute('aria-label')))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 69 %', 'Seleccionar Al 67 %']);
       await page.waitForFunction(() => {
-        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
         return row && getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)';
       });
       await button('Guardar precios').click();
@@ -393,7 +393,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.deepEqual(await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute('aria-label'))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 67 %', 'Seleccionar Al 69 %']);
       await page.waitForFunction(() => {
-        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
         if (!row) return false;
         const faded = getComputedStyle(row).backgroundColor.match(/^rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)$/);
         return !!faded && Number(faded[1]) > 0 && Number(faded[1]) < 1;
@@ -579,12 +579,12 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         assert.equal(await rows().count(), 10);
         assert.equal(await rows().nth(5).getAttribute('aria-label'), 'Seleccionar Al 80 %');
         await page.waitForFunction(() => {
-          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
           const background = row && getComputedStyle(row).backgroundColor;
           return background && background !== 'transparent' && !/^rgba\([^)]*, 0\)$/.test(background);
         }, undefined, { timeout: 1200 });
         await page.waitForFunction(() => {
-          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
           return row && /^rgba\([^)]*, 0\)$/.test(getComputedStyle(row).backgroundColor);
         }, undefined, { timeout: 3500 });
       }
@@ -615,7 +615,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         await button(/^Preferencias/).click();
         await text('Preferencias').waitFor();
         assert.deepEqual(await page.getByRole('switch').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
-          ['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento', 'Fechas especiales']); // P-21: «Fechas especiales» vive dentro de Preferencias
+          ['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento', 'Máxima seguridad', 'Fechas especiales']); // P-21: «Fechas especiales» vive dentro de Preferencias; P-30 suma «Máxima seguridad»
         const sounds = page.getByRole('switch', { name: 'Sonidos' });
         assert.equal(await sounds.getAttribute('aria-checked'), 'false');
         assert.equal(await sounds.getAttribute('aria-disabled'), 'true');
