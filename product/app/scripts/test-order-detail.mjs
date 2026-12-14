@@ -369,7 +369,8 @@ try {
   await text('Recoge Lucía Romero').waitFor();
   await text('$625.00').waitFor();
   assert.equal(await text('$625.00').count(), 1);
-  await page.getByRole('img', { name: /Armar: paso actual/ }).waitFor();
+  // P-41: a confirmed order fills «Apartado»; «Armar» waits until the bouquet is being made.
+  await page.getByRole('img', { name: /^Apartado: paso actual\. Armar: pendiente/ }).waitFor();
   const firstAction = await button('Empezar a armar').boundingBox();
   assert(firstAction && firstAction.height >= 48);
   await capture('01-por-armar');

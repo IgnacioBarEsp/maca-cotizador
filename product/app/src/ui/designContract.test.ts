@@ -1043,7 +1043,10 @@ describe('contrato visual', () => {
     expect(hasHistoryListFilterContract(history)).toBe(true);
     expect(hasAgendaListFilterContract(agenda)).toBe(true);
     expect(source('QuoteLists.tsx')).not.toMatch(/\bcolor\.gold(?:Text)?\b/);
-    expect(source('OrdersScreen.tsx').split('export function AgendaResults')[1] ?? '').not.toMatch(/\bcolor\.gold(?:Text)?\b/);
+    // P-41 (rule 5): gold in the agenda only says «Pagado», through the `paid` style.
+    const agendaRows = source('OrdersScreen.tsx').split('export function AgendaResults')[1] ?? '';
+    expect(agendaRows.replace("  paid: { color: color.goldText },", '')).not.toMatch(/\bcolor\.gold(?:Text)?\b/);
+    expect(agendaRows).toContain('style={[styles.rowPrice, paid && styles.paid]}');
     for (const forbidden of ['<PaperSegments', '<Eyebrow', '<OrderDisclosure', '<Chips', '<Card', '<AmountPanel']) {
       expect(hasHistoryListFilterContract(history + `${forbidden} />`)).toBe(false);
     }
