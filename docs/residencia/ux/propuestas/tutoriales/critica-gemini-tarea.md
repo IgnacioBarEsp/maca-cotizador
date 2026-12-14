@@ -1,4 +1,4 @@
-# Tarea para Gemini: crítica externa de P-37, tutoriales cortos por pantalla (#352)
+# Tarea para Gemini: crítica externa de P-39, tutoriales cortos por pantalla (#352)
 
 ## Prohibido
 
