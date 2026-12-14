@@ -37,7 +37,8 @@ export function parseQuoteQuantity(text: string): string | null {
 /** Exact rational increment/decrement for stepper controls without losing up to 7 decimal places. */
 export function stepQuantity(value: string, step: number, direction: 1 | -1): string | null {
   if (!Number.isFinite(step) || step <= 0) return null;
-  const clean = parseQuoteQuantity(value);
+  // What is still being typed counts as it reads: «.5» is 0.5 and «5.» is 5 (revisión nube #49, M1).
+  const clean = parseQuoteQuantity(value.trim().replace(/^\./, '0.').replace(/\.$/, ''));
   const current = clean !== null ? Rational.fromDecimal(clean) : Rational.of(0);
   const delta = Rational.fromDecimal(String(step));
   const next = direction === 1 ? current.add(delta) : current.sub(delta);

@@ -11,7 +11,7 @@ import {
   QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, trackRemoval, untrackRemoval, type RemovedQuoteLine,
 } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, scratchCardList, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -39,8 +39,19 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
+/**
+ * The list of flowers the florist wrote for the card of a «Ramo especial», by quote, while the app is open: leaving the
+ * editor for the list behind it and coming back keeps it (revisión nube #49, m3). Once sent, the quote stores it.
+ */
+const writtenLists = new Map<string, { key: string; text: string }>();
+
+/** The draft the editor left saved: enough for the list behind it to reopen the same one (#49). */
+export type SavedDraft = Pick<QuoteRecord, 'id' | 'lines'>;
+
 export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = backLabel, onSentBack = onBack, onConvert, onCounter, onOrder }: {
-  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string; onBack: () => void;
+  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string;
+  /** With the draft left saved, so the list behind can reopen it and not start another (#49); null if discarded. */
+  onBack: (saved?: SavedDraft | null) => void;
   /** Once the quote was sent, choosing a bouquet is over: going back leads to where the quote is followed up (P-06). */
   sentBackLabel?: string; onSentBack?: () => void;
   /** Both carry the quote, so coming back opens this card and not the draft it started from (P-06). */
@@ -50,12 +61,23 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     ? { kind: 'draft', quote: initial }
     : { kind: 'preview', quote: initial });
   const [wasSent, setWasSent] = useState(initial.status !== 'borrador');
+  const [, setListWritten] = useState(0);
   const exit = wasSent ? { label: sentBackLabel, go: onSentBack } : { label: backLabel, go: onBack };
   const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
   if (screen.kind === 'draft') {
     return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={exit.label} onBack={exit.go} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
   }
   const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
+  // A «Ramo especial» has no bouquet to describe it: its card carries the list of flowers, which the florist can change
+  // before sending (#49). A change to the flowers in the editor writes the list again.
+  const scratch = current.entry === 'cero' && !model;
+  const listKey = JSON.stringify(current.lines);
+  const writtenList = writtenLists.get(current.id);
+  const cardList = scratch ? (writtenList?.key === listKey ? writtenList.text : scratchCardList(current.lines)) : null;
+  const writeList = (text: string) => {
+    writtenLists.set(current.id, { key: listKey, text });
+    setListWritten((count) => count + 1);
+  };
   const edit = () => {
     if (current.status === 'borrador') setScreen({ kind: 'draft', quote: draftFromRecord(current) });
     else exit.go();
@@ -64,7 +86,8 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     <QuoteShareScreen
       api={api}
       quote={current}
-      description={model?.description}
+      description={scratch ? cardList : model?.description}
+      onChangeDescription={scratch ? writeList : undefined}
       photoKey={model?.photoKey}
       backLabel={current.status === 'borrador' ? 'Ajustar la cotización' : exit.label}
       onBack={edit}
@@ -80,7 +103,7 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
 }
 
 function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCounter }: {
-  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: () => void; onPreview: (quote: QuoteRecord) => void;
+  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: (saved?: SavedDraft | null) => void; onPreview: (quote: QuoteRecord) => void;
   onCounter: (draft: QuoteDraft) => void;
 }) {
   const [draft, setDraft] = useState(initial);
@@ -182,13 +205,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     return true;
   };
 
+  // A draft that already had its record and was not written again in this visit.
+  const leftAsItWas = (): SavedDraft | undefined => initial.id ? { id: initial.id, lines: draftRef.current.lines } : undefined;
   const exit = async () => {
     if (busyRef.current || invalidQty) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      await autosave.flush();
-      onBack();
+      const saved = await autosave.flush();
+      onBack(saved ?? leftAsItWas());
     } catch {
       setCanLeave(true);
     } finally {
@@ -206,7 +231,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
         const discarded = await change.current((deps) => discardDraft(deps, latest ?? initial), dataScope);
         if (!discarded) throw new Error('No pude descartar este borrador.');
       });
-      onBack();
+      onBack(null);
     } catch (error) {
       if (error instanceof LocalWriteScopeError) {
         setCanLeave(true);
@@ -256,7 +281,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (confirmOpen.current) { keepEditing(); return; }
     if (invalidQty) { revealInvalidQuantity(); return; }
     if (draftRef.current === initial && title === initial.title) {
-      onBack();
+      onBack(leftAsItWas());
       return;
     }
     closePanel(null);
@@ -429,7 +454,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               <Text style={styles.confirmText}>Seguir editando</Text>
             </Tap>
           </View>
-          {canLeave && <Button variant="quiet" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
+          {canLeave && <Button variant="quiet" label="Salir sin guardar los últimos cambios" onPress={() => onBack()} />}
         </View>
       )}
       <Screen contentStyle={styles.editorContent} footer={<View style={styles.footer}>
@@ -680,7 +705,7 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
           <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(PRICE_FIELD_MOST + 20, amountWidth + 2) }]} />
           <Icon name="pencil" size={14} />
         </View>
-        {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
+        {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.gainAmount}>{formatMoney(gain)}</Text></Text>}
         {draft.budgetCents !== null && <BudgetLine budgetCents={draft.budgetCents} finalPriceCents={draft.finalPriceCents} />}
       </View>
     </View>
@@ -850,6 +875,8 @@ const styles = StyleSheet.create({
   priceMeasure: { position: 'absolute', opacity: 0, left: 0, top: 0, pointerEvents: 'none' },
   priceUnderline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   gain: { marginTop: space.xs },
+  // The gain grows no more than the price (1.2×), so at 200 % the price stays the main figure (Orquestador, #49).
+  gainAmount: { ...type.title, fontSize: cappedSize(type.title.fontSize, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.title.lineHeight, ONE_LINE_MAX_SCALE) },
   over: { fontFamily: fontAssets.sansSemibold },
   error: { ...type.small, color: color.danger },
 });

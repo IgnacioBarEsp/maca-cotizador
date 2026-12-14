@@ -15,9 +15,10 @@ import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
+import { stepperLabel, stepperUnitText, stepperUnreadable } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
-import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
+import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -599,18 +600,25 @@ export function StateText({ tone = 'neutral', children }: { tone?: StateTone; ch
  * Quantity with − and +: the frequent action answers at once, without animation (motion rule 1). The number can also
  * be typed, for amounts like 0.3 of a package.
  */
-export function Stepper({ value, onChange, step, unit, name, invalid, disabled, inputRef }: {
+export function Stepper({ value, onChange, step, unit, name, invalid, disabled, inputRef, allowZero }: {
   value: string; onChange: (value: string) => void; step: number; unit: string; name: string;
   invalid?: boolean; disabled?: boolean; inputRef?: Ref<TextInput>;
+  /** «Ramo especial» (#49): − goes down to 0, which leaves the flower out; a recipe line keeps at least one. */
+  allowZero?: boolean;
 }) {
+  const down = (current: string) => stepQuantity(current, step, -1) ?? (allowZero && Number(current) > 0 ? '0' : null);
   const bump = (direction: 1 | -1) => {
-    const next = stepQuantity(value, step, direction);
+    const next = direction === 1 ? stepQuantity(value, step, 1) : down(value);
     if (next !== null && next !== value) {
       onChange(next);
       selectionTick();
     }
   };
-  const canDecrease = stepQuantity(value, step, -1) !== null;
+  const canDecrease = down(value) !== null;
+  const unreadable = stepperUnreadable(value, invalid === true);
+  // From 150 % text the unit leaves its fixed spot under the number: the number would cover it and a long unit
+  // («pliego») would be cut. Both then sit in the flow, as wide as they need (Orquestador, Edge review of #49).
+  const large = useTextScale() >= LARGE_TEXT;
   // Light circles inside full 48 px targets and the unit under the number, as in direction B (screen 3). The whole
   // control stays 144 px wide so the name of the flower keeps the rest of the row.
   return (
@@ -618,21 +626,24 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
       <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled || !canDecrease}>
         <View style={styles.stepButton}><Icon name="minus" size={15} weight={2.2} /></View>
       </Tap>
-      <View style={styles.stepMiddle}>
+      <View style={[styles.stepMiddle, large && styles.stepMiddleLarge]}>
         <TextInput
           ref={inputRef}
           editable={!disabled}
           tabIndex={disabled ? -1 : undefined}
-          accessibilityLabel={`Cantidad de ${name} en ${unit}`}
+          accessibilityLabel={stepperLabel(name, unit, unreadable)}
+          aria-invalid={unreadable}
           value={value === '0.5' ? '½' : value}
           onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
           keyboardType="decimal-pad"
           inputMode="decimal"
           enterKeyHint="done"
           selectTextOnFocus
-          style={[styles.stepValue, invalid && styles.stepInvalid]}
+          style={[styles.stepValue, large && styles.stepValueLarge, invalid && styles.stepInvalid]}
         />
-        <View pointerEvents="none" style={styles.stepUnitWrap}><Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text></View>
+        <View pointerEvents="none" style={large ? styles.stepUnitFlow : styles.stepUnitWrap}>
+          <Text style={[styles.stepUnit, invalid && styles.stepInvalid]} numberOfLines={large ? undefined : 1}>{stepperUnitText(unit, unreadable)}</Text>
+        </View>
       </View>
       <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled}>
         <View style={[styles.stepButton, styles.stepPlus]}><Icon name="plus" size={15} weight={2.2} /></View>
@@ -651,10 +662,14 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
   /** P-03: «Quitar» beside the editable name, so removing a line is one tap on the line itself. */
   remove?: { label: string; accessibilityLabel: string; onPress: () => void; disabled?: boolean; controlRef?: Ref<View> };
 }) {
+  // From 150 % text − amount + goes under the name and its price, so no name or unit is cut or broken
+  // (Orquestador, Edge review of #49: «Eucalip/to» at 320 px, «el tal/lo» at 360 px).
+  const large = useTextScale() >= LARGE_TEXT;
+  const lines = large ? undefined : 2;
   if (inline && remove) {
     const nameText = (
       <View style={styles.recipeEditableName}>
-        <Text style={[type.heading, styles.recipeUnderlined]} numberOfLines={1}>{name}</Text>
+        <Text style={[type.heading, styles.recipeUnderlined]} numberOfLines={large ? undefined : 1}>{name}</Text>
         <Icon name="pencil" size={14} />
       </View>
     );
@@ -668,10 +683,10 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
           <TextAction tone="danger" label={remove.label} accessibilityLabel={remove.accessibilityLabel} disabled={remove.disabled}
             controlRef={remove.controlRef} onPress={remove.onPress} />
         </View>
-        <View style={styles.recipeRow}>
-          <View style={[styles.flex, styles.recipeText]}>
-            {detail ? <Text style={styles.recipeDetail} numberOfLines={2}>{detail}</Text> : null}
-            {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
+        <View style={[styles.recipeRow, large && styles.recipeRowStacked]}>
+          <View style={[!large && styles.flex, styles.recipeText]}>
+            {detail ? <Text style={styles.recipeDetail} numberOfLines={lines}>{detail}</Text> : null}
+            {note ? <Text style={styles.recipeNote} numberOfLines={lines}>{note}</Text> : null}
           </View>
           {stepper}
         </View>
@@ -682,23 +697,23 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
   const text = (
     <View style={styles.recipeText}>
       <View style={inline ? styles.recipeEditableName : undefined}>
-        <Text style={inline ? [type.heading, styles.recipeUnderlined] : styles.recipeName} numberOfLines={inline ? 1 : 2}>{name}</Text>
+        <Text style={inline ? [type.heading, styles.recipeUnderlined] : styles.recipeName} numberOfLines={large ? undefined : inline ? 1 : 2}>{name}</Text>
         {inline && <Icon name="pencil" size={14} />}
       </View>
       {detail || (action && !inline) ? (
-        <Text style={styles.recipeDetail} numberOfLines={2}>
+        <Text style={styles.recipeDetail} numberOfLines={lines}>
           {detail}
           {detail && action && !inline ? '  ·  ' : ''}
           {action && !inline ? <Text style={styles.recipeAction}>{action.label}</Text> : null}
         </Text>
       ) : null}
-      {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
+      {note ? <Text style={styles.recipeNote} numberOfLines={lines}>{note}</Text> : null}
     </View>
   );
   return (
     <View style={[styles.recipeLine, inline && styles.recipeInlineLine, plain && styles.recipePlainLine, !first && styles.recipeLineBorder]}>
-      <View style={styles.recipeRow}>
-        <View style={styles.flex}>
+      <View style={[styles.recipeRow, large && styles.recipeRowStacked]}>
+        <View style={large ? styles.recipeStackedText : styles.flex}>
           {action ? <Tap ref={action.controlRef} disabled={action.disabled} instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} expanded={action.expanded} style={styles.recipeTap}>{text}</Tap> : text}
         </View>
         {stepper}
@@ -1229,10 +1244,15 @@ export const styles = StyleSheet.create({
   stepInvalid: { color: color.danger },
   stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
   stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
+  stepMiddleLarge: { width: undefined, minWidth: 48, alignItems: 'stretch' },
+  stepValueLarge: { width: '100%', paddingBottom: 0 },
+  stepUnitFlow: { alignItems: 'center', paddingBottom: 2 },
   // The order recipe sits on the cream (#204): each line keeps its thin line above and the group closes with one below.
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  recipeRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: space.xs },
+  recipeStackedText: { alignSelf: 'stretch' },
   recipeNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
   recipePlainLine: { paddingLeft: 0, paddingRight: 0 },

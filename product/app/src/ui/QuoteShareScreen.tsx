@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { AppState, Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, isExpired, localDate, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
+import { NOTE_MAX } from '../../../shared/src/domain/dictionary';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { formatShopDate, keepTogether } from '../catalog/format';
 import { quoteOrder } from '../order/repository';
@@ -27,6 +28,8 @@ interface Props {
   api: SessionApi;
   quote: QuoteRecord;
   description?: string | null;
+  /** «Ramo especial» (#49): the list of flowers on the card can be changed before sending. */
+  onChangeDescription?: (text: string) => void;
   photoKey?: string | null;
   backLabel: string;
   onBack: () => void;
@@ -56,9 +59,13 @@ function onDay(instant: string | null, now: Date): string {
   return localDate(new Date(instant)) === localDate(now) ? ' hoy' : ` el ${formatShopDate(new Date(instant), now)}`;
 }
 
-export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
+export function QuoteShareScreen({ api, quote, description, onChangeDescription, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [copyName, setCopyName] = useState<string | null>(null);
+  // The list of flowers being changed, while its box is open (#49).
+  const [listText, setListText] = useState<string | null>(null);
+  const listAction = useRef<View>(null);
+  const restoreListFocus = useRef(false);
   const [copyFocused, setCopyFocused] = useState(false);
   const copyAction = useRef<View>(null);
   const restoreCopyFocus = useRef(false);
@@ -94,6 +101,18 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       copyAction.current?.focus();
     }
   }, [copyName, busy]);
+
+  useLayoutEffect(() => {
+    if (listText === null && restoreListFocus.current) {
+      restoreListFocus.current = false;
+      listAction.current?.focus();
+    }
+  }, [listText]);
+
+  const closeList = () => {
+    restoreListFocus.current = true;
+    setListText(null);
+  };
 
   useLayoutEffect(() => {
     if (cancelling) {
@@ -267,6 +286,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       expected,
       at,
       restore,
+      // A «Ramo especial» has no bouquet: what is stored is the list the card showed (revisión nube #49, B1).
+      description: sharedDescription,
       checkPreview: status === 'enviada' && shared && !restore ? (candidate) => {
         const { title, finalPriceCents, validUntil, references } = candidate;
         const candidatePromo = activeQuotePromo({ references, finalPriceCents });
@@ -457,6 +478,33 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       ),
     });
   };
+  if (draft && onChangeDescription) {
+    if (listText === null) {
+      addRow('card-list', 'Cambiar la lista de flores', () => setListText(description ?? ''), { ref: listAction });
+    } else {
+      const closeOnEscape = (event: { key: string }) => { if (event.key === 'Escape') closeList(); };
+      secondaryRows.push({
+        key: 'card-list-inline',
+        node: (
+          <View style={styles.inlinePanel}>
+            <TextInput autoFocus multiline maxLength={NOTE_MAX} accessibilityLabel="Lista de flores de la tarjeta" value={listText}
+              onChangeText={setListText} editable={!busy} onAccessibilityEscape={closeList}
+              onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === 'Escape') closeList(); }}
+              style={[styles.listInput, Platform.OS === 'web' && webWriteStyle]} />
+            <Row style={styles.inlineButtons}>
+              <Tap instant style={styles.inlineBtn} disabled={busy} accessibilityLabel="Listo" onKeyDown={closeOnEscape}
+                onPress={() => { onChangeDescription(listText.trim()); closeList(); }}>
+                <Text style={styles.inlineBtnPrimary}>Listo</Text>
+              </Tap>
+              <Tap instant style={styles.inlineBtn} disabled={busy} accessibilityLabel="Cancelar" onKeyDown={closeOnEscape} onPress={closeList}>
+                <Text style={styles.inlineBtnMuted}>Cancelar</Text>
+              </Tap>
+            </Row>
+          </View>
+        ),
+      });
+    }
+  }
   if (draft) {
     if (shareable && askingSent) addQuestion('confirm-sent', sentAfterAllAction, askSentButton, sentAfterAll, closeAskSent);
     else if (shareable) addRow('sent', sentAfterAllAction.label, unsent ? step(() => setAskingSent(true)) : sentElsewhere, { ref: sentAction });
@@ -633,6 +681,7 @@ const styles = StyleSheet.create({
   copyNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   copyInput: { ...type.heading, flex: 1, minHeight: TARGET, padding: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   copyInputFocused: { borderBottomWidth: 2, borderBottomColor: color.blue },
+  listInput: { ...type.body, minHeight: TARGET * 2, padding: space.xs, borderBottomWidth: 1, borderBottomColor: color.clientEditable, textAlignVertical: 'top' },
   inlineButtons: { columnGap: space.lg + space.sm, rowGap: 0 },
   inlineBtn: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
   inlineBtnPrimary: { ...type.button, color: color.blue },
