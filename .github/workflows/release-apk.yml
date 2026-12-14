@@ -172,9 +172,25 @@ jobs:
           if (/^\s*signingConfig\s+/m.test(unsignedRelease)) throw new Error('No se pudo retirar la configuración de firma de release.');
           writeFileSync(file, source.slice(0, start) + block.slice(0, releaseStart) + unsignedRelease + block.slice(releaseEnd) + source.slice(end));
           NODE
+          # v0.6.0 (14 dic): el portal de plugins de Gradle no resolvió foojay-resolver-convention desde el runner.
+          # Ese plugin solo descarga JDK ausentes y setup-java ya instaló el 17: se retira de la compilación incluida.
+          rn_settings=node_modules/@react-native/gradle-plugin/settings.gradle.kts
+          sed -i '/org\.gradle\.toolchains\.foojay-resolver-convention/d' "$rn_settings"
+          if grep -q 'foojay-resolver' "$rn_settings"; then
+            echo "::error::No se pudo retirar foojay-resolver de $rn_settings."
+            exit 1
+          fi
+          # Diagnóstico sin secretos: estado HTTP del portal de plugins visto desde el runner.
+          echo "Portal de plugins: $(curl -sSL -o /dev/null -w '%{http_code}' https://plugins.gradle.org/m2/com/ncorti/ktfmt/gradle/com.ncorti.ktfmt.gradle.gradle.plugin/maven-metadata.xml || echo sin-conexion)"
           chmod +x android/gradlew
           cd android
-          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          # Un corte breve del portal no debe tumbar la Release: hasta tres intentos.
+          for intento in 1 2 3; do
+            if ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a; then break; fi
+            if (( intento == 3 )); then exit 1; fi
+            echo "::warning::Gradle falló en el intento $intento; se reintenta en 60 s."
+            sleep 60
+          done
       - name: Comprobar APK sin firmar y arquitectura
         shell: bash
         run: |
