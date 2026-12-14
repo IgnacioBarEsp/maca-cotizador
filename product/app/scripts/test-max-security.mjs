@@ -94,6 +94,7 @@ test('Máxima seguridad: apagada por defecto, se activa y se quita sin perder da
     await openPreferences();
     assert.equal(await toggle().getAttribute('aria-checked'), 'false');
     await toggle().scrollIntoViewIfNeeded();
+    await page.getByText('Quien abra MACA aquí ve todo lo que guardas', { exact: true }).waitFor();
     await capture('2-preferencias-apagada');
     await toggle().click();
     await page.getByTestId('max-security-sheet').waitFor();
@@ -133,6 +134,9 @@ test('Máxima seguridad: apagada por defecto, se activa y se quita sin perder da
     await openPreferences();
     await toggle().click();
     await page.getByTestId('max-security-sheet').waitFor();
+    const sheet = page.getByTestId('max-security-sheet');
+    await sheet.getByRole('heading', { name: 'MACA abrirá sin clave', exact: true }).waitFor();
+    await sheet.getByText('Quien abra MACA aquí ve todo lo que guardas.', { exact: true }).waitFor();
     await field('Tu clave actual').fill('otra clave ficticia');
     await button('Quitar la clave').click();
     await page.getByText('Esa clave no es la correcta.').waitFor();

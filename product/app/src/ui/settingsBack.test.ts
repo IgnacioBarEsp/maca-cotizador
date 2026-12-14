@@ -11,6 +11,7 @@ const harness = vi.hoisted(() => ({
   cleanups: [] as Array<() => void>,
   state: vi.fn(),
   soundsSupported: false,
+  usesPassphrase: true,
 }));
 
 vi.mock('react', async (original) => ({
@@ -48,7 +49,7 @@ vi.mock('./HelpScreen', () => ({}));
 vi.mock('./SettingsScreen', () => ({}));
 vi.mock('./SpecialDates', () => ({ SpecialDates: 'special-dates' }));
 vi.mock('./MaxSecuritySheet', () => ({ MaxSecuritySheet: 'max-security-sheet' }));
-vi.mock('../platform/store', () => ({ usesPassphrase: true }));
+vi.mock('../platform/store', () => ({ get usesPassphrase() { return harness.usesPassphrase; } }));
 vi.mock('./QuoteRulesScreen', () => ({}));
 vi.mock('../shell/useSession', () => ({ LOCAL_AUTHOR: 'local' }));
 vi.mock('./useImage', () => ({}));
@@ -75,6 +76,7 @@ beforeEach(() => {
   harness.cleanups = [];
   harness.state.mockReset();
   harness.soundsSupported = false;
+  harness.usesPassphrase = true;
 });
 
 describe('listeners de Atrás en Android', () => {
@@ -121,6 +123,19 @@ describe('listeners de Atrás en Android', () => {
     const view = PreferencesScreen({ api, onDone() {} });
     const toggle = elements(view).find((element) => element.props.label === 'Sonidos');
     expect(toggle?.props).toMatchObject({ disabled: true, value: false, hint: 'Solo en la app del teléfono' });
+  });
+
+  it.each([
+    { platform: 'web', usesPassphrase: true, activeHint: 'Clave al abrir y tras 5 minutos sin uso' },
+    { platform: 'teléfono', usesPassphrase: false, activeHint: 'Huella o PIN al abrir y tras 5 minutos fuera' },
+  ])('explica qué protege «Máxima seguridad» en $platform', ({ usesPassphrase, activeHint }) => {
+    harness.usesPassphrase = usesPassphrase;
+    const securityToggle = (maxSecurity: boolean) => elements(PreferencesScreen({ api: { ...api, maxSecurity }, onDone() {} }))
+      .find((element) => element.props.label === 'Máxima seguridad');
+    expect(securityToggle(false)?.props).toMatchObject({
+      value: false, hint: 'Quien abra MACA aquí ve todo lo que guardas',
+    });
+    expect(securityToggle(true)?.props).toMatchObject({ value: true, hint: activeHint });
   });
 
   it.each([[false, 'Solo en la app del teléfono'], [true, 'Entra con tu cuenta para recibirlos']])(
