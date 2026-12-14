@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { projectReceipt, receiptPhotoKey, receiptText, type PublicReceipt } from '../order/receipt';
+import { projectReceipt, receiptBreakdownLines, receiptPhotoKey, receiptText, type PublicReceipt } from '../order/receipt';
 import type { OrderRecord } from '../order/repository';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
@@ -179,6 +179,19 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
             />
           )}
           <Body center>{receipt.delivery}</Body>
+          {receiptBreakdownLines(receipt).length > 0 && (
+            <View testID="receipt-breakdown">
+              {receiptBreakdownLines(receipt).map((line) => {
+                const [label, amount] = line.split(' · ');
+                return (
+                  <View key={line} accessible style={styles.sumRow}>
+                    <Body muted>{label}</Body>
+                    <View style={styles.sumAmount}><Body>{amount}</Body></View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
           <AmountPanel plain label="Total" amount={receipt.total} />
           <View style={styles.paymentRow}>
             <Body>{receipt.paid}</Body>
@@ -220,6 +233,11 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: space.md },
   brand: { ...type.heading, textAlign: 'center', color: color.ink, fontFamily: fontAssets.serif },
   photo: { width: '100%', height: 126, borderRadius: radius.md },
+  // The amounts line up with the total below, so the card reads as a sum (P-15). The labels take the size of
+  // «Total» and share its baseline, so the parts never look stronger than the result (review of #281).
+  sumRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: space.sm },
+  // A long amount that drops to its own line stays at the right edge, under the total (review of #281, Q).
+  sumAmount: { marginLeft: 'auto' },
   paymentRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
   checkboxRow: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md,

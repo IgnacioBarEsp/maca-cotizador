@@ -66,6 +66,12 @@ export interface SyncReport {
   pulled: number;
   pending: number;
   epochChanged: boolean;
+  /**
+   * With state 'revoked': 'device' when the device was revoked, so everything on the phone went, aside included (D-053);
+   * 'account' when its account left the allowlist, so only that account's data went and other accounts' work stays
+   * aside (D-054).
+   */
+  revoked?: 'device' | 'account';
 }
 
 export type PaymentReconcileWrite =
@@ -102,6 +108,11 @@ export const META = {
   syncState: 'syncState',
   lastPullAt: 'lastPullAt',
   recovered: 'recovered',
+  /**
+   * '1' from a change of copy until a pull reaches its last page (re-revisión 2 nube 262a, m3): until then this phone
+   * does not know which of the recovered records the account still has.
+   */
+  restorePull: 'restorePull',
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
@@ -147,6 +158,7 @@ export function erasingNotices({ records, ...traces }: {
 export class SyncEngine {
   private serialWork: Promise<unknown> = Promise.resolve();
   private closed: 'retired' | 'revoking' | 'revoked' | null = null;
+  private revokedScope: 'device' | 'account' = 'device';
 
   constructor(
     private readonly store: RecordStore,
@@ -357,7 +369,10 @@ export class SyncEngine {
       epochChanged: afterEpochChange,
     };
     if (this.closed === 'retired' || this.identity.deviceCode === 'L0') return this.finish(report, 'offline');
-    if (this.closed === 'revoked') return this.finish(report, 'revoked');
+    if (this.closed === 'revoked') {
+      report.revoked = this.revokedScope;
+      return this.finish(report, 'revoked');
+    }
     if (this.closed === 'revoking' || (await this.store.getMeta(META.syncState)) === 'revoked') {
       return this.wipeRevokedStore(report);
     }
@@ -404,7 +419,7 @@ export class SyncEngine {
         [META.cursor]: String(body.nextCursor),
         [META.folioServerHigh]: String(serverHigh),
         [META.ordersCapability]: Array.isArray(body.capabilities) && body.capabilities.includes(ORDERS_CAPABILITY) ? ORDERS_CAPABILITY : null,
-        ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString() }),
+        ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString(), [META.restorePull]: null }),
       };
       // A deletion also removes the copy kept in "recuperados" (D-019), in the same transaction.
       const deleted = tombstoneKeys(records);
@@ -532,7 +547,7 @@ export class SyncEngine {
         await this.store.setMeta({ [META.syncState]: 'needs_password' });
         return this.finish(report, 'needs_password');
       case 'device_revoked':
-        return this.wipeRevokedStore(report);
+        return this.wipeRevokedStore(report, body.revoked === 'account' ? 'account' : 'device');
       case 'epoch_changed':
         if (afterEpochChange || !body.epoch) return this.finish(report, 'backoff');
         await this.changeEpoch(body.epoch, body.restoredAtSeq ?? 0);
@@ -544,11 +559,21 @@ export class SyncEngine {
     }
   }
 
-  private async wipeRevokedStore(report: SyncReport): Promise<SyncReport> {
+  private async wipeRevokedStore(report: SyncReport, scope: 'device' | 'account' = this.revokedScope): Promise<SyncReport> {
+    // A wipe that failed halfway is retried with the same scope, never widened nor narrowed.
+    this.revokedScope = scope;
     this.closed = 'revoking';
-    await this.store.wipe();
-    await this.store.setMeta({ [META.syncState]: 'revoked' });
+    if (scope === 'account') {
+      // Only this account left: its data go, other accounts' work kept aside on this phone stays (D-054). The mark
+      // travels with the wipe, so a cut never leaves a store without both.
+      await this.store.wipe({ keepAside: true, meta: { [META.syncState]: 'revoked' } });
+    } else {
+      // A revoked device may be lost or in other hands: everything goes, aside included (D-053).
+      await this.store.wipe();
+      await this.store.setMeta({ [META.syncState]: 'revoked' });
+    }
     this.closed = 'revoked';
+    report.revoked = scope;
     return this.finish(report, 'revoked');
   }
 
@@ -590,6 +615,7 @@ export class SyncEngine {
         [META.epoch]: epoch,
         [META.cursor]: '0',
         [META.recovered]: JSON.stringify(recovered),
+        [META.restorePull]: '1',
         [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,

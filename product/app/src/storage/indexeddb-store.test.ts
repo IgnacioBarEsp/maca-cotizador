@@ -26,6 +26,46 @@ describe('contrato de RecordStore: adaptador IndexedDB', () => {
     expect(results).toHaveLength(contractCases.length);
   });
 
+  it('#262: una base de la versión 1 sube a la 2 con sus datos, y una app vieja ya no puede abrirla', async () => {
+    const factory = new IDBFactory();
+    const name = `version-${crypto.randomUUID()}`;
+    // The database as the app before #262 part B created it: five stores, version 1.
+    await new Promise<void>((resolve, reject) => {
+      const open = factory.open(name, 1);
+      open.onupgradeneeded = () => {
+        const db = open.result;
+        db.createObjectStore('records', { keyPath: 'key' });
+        const outbox = db.createObjectStore('outbox', { keyPath: 'localSeq', autoIncrement: true });
+        outbox.createIndex('opId', 'opId', { unique: true });
+        db.createObjectStore('failed', { keyPath: 'opId' });
+        db.createObjectStore('conflicts', { keyPath: 'opId' });
+        db.createObjectStore('meta', { keyPath: 'key' }).put({ key: 'deviceId', value: 'D-vieja' });
+      };
+      open.onsuccess = () => {
+        open.result.close();
+        resolve();
+      };
+      open.onerror = () => reject(open.error);
+    });
+    const store = await IndexedDbRecordStore.open(name, factory);
+    expect(await store.getMeta('deviceId')).toBe('D-vieja');
+    await store.setAside('apartado');
+    store.close();
+    // An older app opens with version 1: the browser refuses, so it cannot reach a sign-in that wipes.
+    const old = factory.open(name, 1);
+    const refused = await new Promise<string>((resolve) => {
+      old.onsuccess = () => {
+        old.result.close();
+        resolve('abrió');
+      };
+      old.onerror = () => resolve(old.error?.name ?? 'error');
+    });
+    expect(refused).toBe('VersionError');
+    const again = await IndexedDbRecordStore.open(name, factory);
+    expect(await again.getAside()).toBe('apartado');
+    again.close();
+  });
+
   it('los datos sobreviven a cerrar y volver a abrir la base (recarga de la página)', async () => {
     const factory = new IDBFactory();
     const name = `recarga-${crypto.randomUUID()}`;

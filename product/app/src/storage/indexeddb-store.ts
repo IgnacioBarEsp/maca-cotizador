@@ -10,12 +10,17 @@ import {
   type PendingOp,
   type PushResultsCommit,
   type RecordStore,
+  type WipeOptions,
 } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields, Operation, RemoteRecord } from '../../../shared/src/protocol/types';
 
-const VERSION = 1;
-type StoreName = 'records' | 'outbox' | 'failed' | 'conflicts' | 'meta';
-const ALL: StoreName[] = ['records', 'outbox', 'failed', 'conflicts', 'meta'];
+// Version 2 adds the aside store (#262, P-13). An older app asks for version 1 and the browser refuses to open
+// the newer database, so it never reaches a sign-in that would wipe the work kept aside.
+const VERSION = 2;
+type StoreName = 'records' | 'outbox' | 'failed' | 'conflicts' | 'meta' | 'aside';
+const DATA: StoreName[] = ['records', 'outbox', 'failed', 'conflicts', 'meta'];
+const ALL: StoreName[] = [...DATA, 'aside'];
+const ASIDE_KEY = 'aside';
 
 /**
  * Turns the personal part of each stored value (`fields` objects and meta values) into what is
@@ -70,14 +75,17 @@ export class IndexedDbRecordStore implements RecordStore {
 
   static async open(name: string, factory: IDBFactory = indexedDB, codec: ValueCodec = plainCodec): Promise<IndexedDbRecordStore> {
     const openRequest = factory.open(name, VERSION);
-    openRequest.onupgradeneeded = () => {
+    openRequest.onupgradeneeded = (event) => {
       const db = openRequest.result;
-      db.createObjectStore('records', { keyPath: 'key' });
-      const outbox = db.createObjectStore('outbox', { keyPath: 'localSeq', autoIncrement: true });
-      outbox.createIndex('opId', 'opId', { unique: true });
-      db.createObjectStore('failed', { keyPath: 'opId' });
-      db.createObjectStore('conflicts', { keyPath: 'opId' });
-      db.createObjectStore('meta', { keyPath: 'key' });
+      if (event.oldVersion < 1) {
+        db.createObjectStore('records', { keyPath: 'key' });
+        const outbox = db.createObjectStore('outbox', { keyPath: 'localSeq', autoIncrement: true });
+        outbox.createIndex('opId', 'opId', { unique: true });
+        db.createObjectStore('failed', { keyPath: 'opId' });
+        db.createObjectStore('conflicts', { keyPath: 'opId' });
+        db.createObjectStore('meta', { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains('aside')) db.createObjectStore('aside', { keyPath: 'key' });
     };
     const db = await request(openRequest);
     // A deletion or an upgrade from this or another tab must not wait forever behind this connection (review M3).
@@ -296,9 +304,24 @@ export class IndexedDbRecordStore implements RecordStore {
     });
   }
 
-  async wipe(): Promise<void> {
+  async wipe(options: WipeOptions = {}): Promise<void> {
+    const sealed = await this.sealMeta(options.meta ?? {});
     await this.run(ALL, 'readwrite', async (tx) => {
-      for (const name of ALL) tx.objectStore(name).clear();
+      for (const name of options.keepAside ? DATA : ALL) tx.objectStore(name).clear();
+      writeMeta(tx, sealed);
+    });
+  }
+
+  async getAside(): Promise<string | null> {
+    const entry = await this.run(['aside'], 'readonly', async (tx) => (await request(tx.objectStore('aside').get(ASIDE_KEY))) as { value: unknown } | undefined);
+    return entry ? ((await this.codec.open(entry.value)) as string) : null;
+  }
+
+  async setAside(value: string | null): Promise<void> {
+    const sealed = value === null ? null : await this.codec.seal(value);
+    await this.run(['aside'], 'readwrite', async (tx) => {
+      if (sealed === null) tx.objectStore('aside').delete(ASIDE_KEY);
+      else tx.objectStore('aside').put({ key: ASIDE_KEY, value: sealed });
     });
   }
 }

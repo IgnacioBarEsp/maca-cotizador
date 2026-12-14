@@ -61,6 +61,10 @@ async function count(table: string): Promise<number> {
   return (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0;
 }
 
+async function receivedOf(entity: string, id: string): Promise<string | null | undefined> {
+  return (await env.DB.prepare('SELECT received FROM records WHERE entity = ? AND id = ?').bind(entity, id).first<{ received: string | null }>())?.received;
+}
+
 describe('respaldo cifrado y ensayo de restauración (#64)', () => {
   it('restaura una base perdida con dos dispositivos sin revivir borrados ni perder ediciones en silencio', async () => {
     const a = await newClient();
@@ -119,6 +123,9 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const erased = await serverRecord('client', client);
     expect(erased?.deleted_at).not.toBeNull();
     expect(erased?.fields).toBe('{}');
+    expect(await receivedOf('client', client)).toBeNull();
+    // #268: the restore keeps a tracking mark, so what the backup brings is read as written before it when it lacks one.
+    expect(await env.DB.prepare("SELECT value FROM meta WHERE key = 'received_since_seq'").first()).not.toBeNull();
     expect(await serverRecord('material', confirmedAfter)).toBeNull();
 
     const reportA = await a.engine.sync();
@@ -147,23 +154,26 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const client = `cli-${crypto.randomUUID()}`;
     await a.engine.create('client', client, clientFields(a, { name: CLIENT_NAME, phone: CLIENT_PHONE }));
     await a.engine.sync();
-    const before = await env.DB.prepare('SELECT revision, seq, fields FROM records WHERE entity = ? AND id = ?')
+    const before = await env.DB.prepare('SELECT revision, seq, fields, received FROM records WHERE entity = ? AND id = ?')
       .bind('client', client)
-      .first<{ revision: number; seq: number; fields: string }>();
+      .first<{ revision: number; seq: number; fields: string; received: string | null }>();
+    expect(before?.received).not.toBeNull();
     const cut = (await env.DB.prepare('SELECT MAX(seq) AS cut FROM change_log').first<{ cut: number }>())?.cut ?? 0;
     await a.engine.remove('client', client);
     await a.engine.sync();
 
     // Time Travel goes back in place: the row as it was and no change_log after the cut, with the same epoch.
     await env.DB.batch([
-      env.DB.prepare('UPDATE records SET deleted_at = NULL, fields = ?, revision = ?, seq = ? WHERE entity = ? AND id = ?')
-        .bind(before?.fields, before?.revision, before?.seq, 'client', client),
+      env.DB.prepare('UPDATE records SET deleted_at = NULL, fields = ?, received = ?, revision = ?, seq = ? WHERE entity = ? AND id = ?')
+        .bind(before?.fields, before?.received, before?.revision, before?.seq, 'client', client),
       env.DB.prepare('DELETE FROM change_log WHERE seq > ?').bind(cut),
     ]);
     const newEpoch = 'b'.repeat(32);
     await runSql(timeTravelStatements(await readErasures(), newEpoch, '2026-12-13T10:00:00.000Z'));
 
     expect((await serverRecord('client', client))?.deleted_at).not.toBeNull();
+    // #268: the erasure also drops the arrival instants of the deleted client.
+    expect(await receivedOf('client', client)).toBeNull();
     const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('epoch', 'restored_at_seq')").all<{ key: string; value: string }>();
     expect(Object.fromEntries(meta.results.map(({ key, value }) => [key, value]))).toEqual({ epoch: newEpoch, restored_at_seq: String(cut) });
     expect((await a.engine.sync()).epochChanged).toBe(true);

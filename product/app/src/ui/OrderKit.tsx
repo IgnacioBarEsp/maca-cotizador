@@ -8,6 +8,7 @@ import { PAYMENT_NAMES } from '../order/payments';
 import { Icon } from './art';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
 import { pathLength } from './pathLength';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 import { color, fontAssets, motion, radius, space, TARGET, textInputTarget, type } from './theme';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -98,8 +99,10 @@ export function PaymentRing({ paid, total }: { paid: bigint; total: number }) {
 }
 
 export function EditorialFolio({ value }: { value: string }) {
+  // The folio stays on one line: it grows at most to 1.2× with the text, like a price (#190, #281).
   const size = value.length > 14 ? 30 : value.length > 10 ? 39 : 55;
-  return <Text accessibilityRole="header" style={[styles.folio, { fontSize: size, lineHeight: Math.round(size * 1.13) }]}>{value}</Text>;
+  return <Text accessibilityRole="header" maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}
+    style={[styles.folio, { fontSize: cappedSize(size, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(Math.round(size * 1.13), ONE_LINE_MAX_SCALE) }]}>{value}</Text>;
 }
 
 export function PaperSegments<T extends string>({ options, value, names, onChange }: {
