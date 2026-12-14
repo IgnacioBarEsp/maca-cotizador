@@ -61,7 +61,7 @@ export default {
         requireProtocol(body.protocolVersion);
         const { epoch, restoredAtSeq } = await currentEpoch(env);
         if (body.epoch !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
-        if (!Array.isArray(body.ops) || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
+        if (!Array.isArray(body.ops) || body.ops.length === 0 || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
           throw new HttpError('bad_request', { message: `Se esperan de 1 a ${PUSH_BATCH_LIMIT} operaciones con opId.` });
         }
         const outcome = await push(env, device, body.ops, budget);
@@ -116,12 +116,11 @@ export default {
 
 /** One token per request from the Workers Rate Limiting binding; 429 rate_limited when the key ran out. */
 async function limit(env: Env, key: string): Promise<void> {
-  if (!env.RATE_LIMITER) return;
-  let success = true;
+  let success = env.DIAGNOSTICS === '1';
   try {
-    ({ success } = await env.RATE_LIMITER.limit({ key }));
+    if (env.RATE_LIMITER) ({ success } = await env.RATE_LIMITER.limit({ key }));
   } catch {
-    // The limiter is a guard, not a dependency: if it fails, the request goes on (fail open).
+    // Preserve the fallback only for local runs and tests with diagnostics enabled.
   }
   if (!success) throw new HttpError('rate_limited', { message: 'Demasiadas solicitudes; se reintenta en un minuto.' });
 }

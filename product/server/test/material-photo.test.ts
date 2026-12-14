@@ -29,6 +29,7 @@ describe('foto de una flor o insumo (#120)', () => {
     const material = `mat-${crypto.randomUUID()}`;
     const key = imageKey();
     const photo = new Uint8Array(2048).fill(9);
+    photo.set([0xff, 0xd8, 0xff]);
     expect((await image(a, key, photo)).status).toBe(201);
     expect(await pushOne(a, operation(a, material, 'create', materialFields({ name: 'Rosa ficticia', photoKey: key })))).toMatchObject({ status: 'applied' });
 
