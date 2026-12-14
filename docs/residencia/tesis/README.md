@@ -16,6 +16,8 @@ El 11 de diciembre de 2026 (#266) Ignacio canceló el cronometraje ([D-052](../0
 
 La tarde del 11 de diciembre de 2026 (#71) la tesis pasó al corte de ese día (versión 1bd5eb6 de la rama principal): el capítulo V suma los rediseños de Cotizar y Enviar (E-057), las confirmaciones con «Deshacer» (E-059), el teléfono de quien recibe (E-067), la pregunta al cambiar de pestaña (E-066) y el esqueleto de carga (E-068), además de la protección del servicio integrada la noche del 10 (E-054) y la app web más ligera (E-065); el capítulo VI actualiza el conteo de pruebas a 1125, los toques de cotizar y enviar, y la verificación en QA; las conclusiones, la Tabla E.1, la introducción y el resumen nombran el mismo corte. El resumen quedó en 247 palabras. Las cuatro marcas «[pendiente: …]» siguen.
 
+El 14 de diciembre de 2026 la tesis pasó al corte de ese día (versión 0b75a94 de la rama principal): el capítulo V suma lo integrado del 12 al 14 (E-064, E-069 a E-077, la auditoría de seguridad #232 y las rondas P-24 a P-27); el capítulo VI actualiza el conteo de pruebas a 1740 y describe la auditoría de dependencias con hallazgos en atención; las conclusiones dan por cumplidas las tres formas de cotizar en los entornos de prueba; el Anexo B sintetiza el manual técnico, el borrador del manual de usuario y las guías 06 a 10; y el capítulo I, el VI y las conclusiones dicen igual que la hipótesis queda sin contrastar (D-052). Las cuatro marcas «[pendiente: …]» siguen.
+
 ## Qué se entrega
 
 El reporte final de residencia del TecNM (Anexo XXVIII), redactado como tesis profesional. Se entrega en PDF por Classroom a más tardar el 18 de diciembre de 2026. Lo califican los asesores interno y externo con el Anexo XXX.
