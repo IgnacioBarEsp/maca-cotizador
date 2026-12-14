@@ -26,9 +26,13 @@ export function readStdin() {
   try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { return {}; }
 }
 
+// Los turnos automáticos (fin de una tarea de fondo, aviso de otra sesión o de la CI) no son pedidos de Ignacio:
+// citan texto ajeno y disparaban el aviso sin que nadie pidiera diseño (auditoría del flujo, 14 dic).
+export const AUTOMATED = /^\s*(\[SYSTEM NOTIFICATION|<task-notification>|<side-sessions-event>|<ci-monitor-event>)/;
+
 export function onPrompt(input) {
   const prompt = String(input.prompt ?? '');
-  if (!DESIGN_WORDS.test(prompt)) return null;
+  if (AUTOMATED.test(prompt) || !DESIGN_WORDS.test(prompt)) return null;
   return { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: GATE } };
 }
 

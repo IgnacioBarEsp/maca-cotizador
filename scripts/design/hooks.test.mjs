@@ -61,3 +61,9 @@ test('ningún modo bloquea el turno: el modo stop se retiró (#216)', () => {
   assert.equal(hooks.onStop, undefined);
   assert.doesNotMatch(fs.readFileSync(new URL('./hooks.mjs', import.meta.url), 'utf8'), /decision:\s*'block'/);
 });
+
+test('un turno automático no dispara el aviso aunque cite palabras de diseño (auditoría del flujo)', () => {
+  assert.equal(onPrompt({ prompt: '[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>la pantalla y el botón</task-notification>' }), null);
+  assert.equal(onPrompt({ prompt: '<task-notification>rediseño de la pantalla</task-notification>' }), null);
+  assert.ok(onPrompt({ prompt: 'rediseña la pantalla que citó la tarea de fondo' }));
+});
