@@ -3,8 +3,10 @@ import {
   CLUB_FLORECE_CARD_SIZE,
   cardHolder,
   clubCard,
+  deliveredGiftOrderIds,
   flowerVerdict,
   giftOrderIdFor,
+  groupOfClients,
   isGiftOrderId,
   mergeRedemptions,
   planRedemption,
@@ -161,12 +163,12 @@ describe('Club Florece: redeeming a full card once', () => {
     // The stray record says it was redeemed earlier: a phone clock never decides the winner, the group's own id does.
     const stray: ClubRedemption = { ...a.redemption, id: 'cf-a-importada-1', redeemedAt: '2026-12-14T15:00:00.000Z', giftOrderId: 'cf-a-importada-1-r1' };
     for (const order of [[stray, a.redemption], [a.redemption, stray]]) {
-      expect(mergeRedemptions(order)).toEqual({ kept: [a.redemption], merged: [stray] });
+      expect(mergeRedemptions(order)).toEqual({ kept: [a.redemption], merged: [stray], extra: [] });
     }
     expect(clubCard(garden(8, [stray, a.redemption]))).toMatchObject({ redeemed: 1, cardNumber: 2 });
     // An active record beats an undone one, whatever its id.
     const undone = { ...a.redemption, undoneAt: '2026-12-14T16:30:00.000Z' };
-    expect(mergeRedemptions([undone, stray])).toEqual({ kept: [stray], merged: [undone] });
+    expect(mergeRedemptions([undone, stray])).toEqual({ kept: [stray], merged: [undone], extra: [] });
     // Two foreign ids: the smallest stays, in any order.
     const z = { ...stray, id: 'cf-z-1' };
     expect(mergeRedemptions([z, stray]).kept).toEqual([stray]);
@@ -230,7 +232,7 @@ describe('Club Florece: one person with two merged client cards', () => {
     // Without the group they would be two cards; with it, one card 1 and the other reported to cancel its gift.
     expect(mergeRedemptions(both).kept).toHaveLength(2);
     expect(mergeRedemptions(both, (clientId) => (group.includes(clientId) ? cardHolder(group) : clientId)))
-      .toEqual({ kept: [a.redemption], merged: [b.redemption] });
+      .toEqual({ kept: [a.redemption], merged: [b.redemption], extra: [] });
     const card = clubCard({ ...input, redemptions: both });
     expect(card).toMatchObject({ earned: 16, redeemed: 1, flowersOnCard: 8, owed: 0, cardNumber: 2, canRedeem: true });
   });
@@ -245,6 +247,93 @@ describe('Club Florece: one person with two merged client cards', () => {
     const both = [one.redemption, two.redemption];
     expect(undo(both, one.redemption.id, 'listo', group)).toEqual({ ok: false, reason: 'no_es_la_ultima' });
     expect(undo(both, two.redemption.id, 'listo', [OTHER, CLIENT])).toMatchObject({ ok: true });
+  });
+});
+
+describe('Club Florece: merged records whose gift was already delivered (199C)', () => {
+  const OTHER = 'cli-ficticia-00';
+  const group = [CLIENT, OTHER];
+
+  /** 16 flowers, 8 on each card of the same person. */
+  function twoCards(): ClubCardInput {
+    const orders = Array.from({ length: 16 }, (_, index) => order(index + 1, { clientId: index < 8 ? CLIENT : OTHER }));
+    return { clientIds: group, orders, payments: orders.map(paid), redemptions: [], window: WINDOW, today: TODAY };
+  }
+
+  /** Card 1 written twice: under the group's id (phone A) and under CLIENT's own id (phone B, before the merge). */
+  function twoRecords(input: ClubCardInput) {
+    const a = planRedemption({ ...input, cardNumber: 1, now: '2026-12-14T16:00:00.000Z', by: 'florista-a' });
+    const b = planRedemption({ ...input, clientIds: [CLIENT], orders: input.orders.slice(0, 8), cardNumber: 1, now: '2026-12-14T15:00:00.000Z', by: 'florista-b' });
+    if (!a.ok || !b.ok) throw new Error('plans');
+    return { a: a.redemption, b: b.redemption };
+  }
+
+  const giftOrder = (id: string, state: ClubOrder['state'] = 'entregado', clientId = CLIENT): ClubOrder =>
+    order(0, { id, clientId, state, itemsCents: 0, totalCents: 0 });
+
+  it('m1: the merge keeps the record whose gift was delivered, so 16 flowers give 2 gifts, not 3', () => {
+    const input = twoCards();
+    const { a, b } = twoRecords(input);
+    // B's gift (CLIENT's own id) was already taken home; A's (the group's id) is still being prepared.
+    const orders = [...input.orders, giftOrder(b.giftOrderId), giftOrder(a.giftOrderId, 'listo', OTHER)];
+    const delivered = deliveredGiftOrderIds(orders);
+    for (const arrival of [[a, b], [b, a]]) {
+      expect(mergeRedemptions(arrival, groupOfClients(group), delivered)).toEqual({ kept: [b], merged: [a], extra: [] });
+    }
+    // Card 1 is B's delivered gift; A's gift is cancelled; the other 8 flowers are card 2. Two gifts in total.
+    const card = clubCard({ ...input, orders, redemptions: [a, b] });
+    expect(card).toMatchObject({ earned: 16, redeemed: 1, extraGifts: 0, flowersOnCard: 8, owed: 0, cardNumber: 2, canRedeem: true });
+    // Card 1 is still taken from either card of the group.
+    expect(planRedemption({ ...input, orders, redemptions: [a, b], cardNumber: 1, now: 't', by: 'c' })).toMatchObject({ ok: false, reason: 'ya_canjeada', existing: b });
+    // The undo sees the same winner when it gets the orders: B cannot be undone (delivered), A is no longer a card.
+    expect(planUndoRedemption({ clientIds: group, redemptions: [a, b], id: a.id, now: 't', giftState: 'listo', orders })).toEqual({ ok: false, reason: 'no_existe' });
+    expect(planUndoRedemption({ clientIds: group, redemptions: [a, b], id: b.id, now: 't', giftState: 'entregado', orders })).toEqual({ ok: false, reason: 'regalo_entregado' });
+  });
+
+  it('m1: with both gifts delivered, one is reported as a gift given twice and its 8 flowers never count again', () => {
+    const input = twoCards();
+    const { a, b } = twoRecords(input);
+    const orders = [...input.orders, giftOrder(b.giftOrderId), giftOrder(a.giftOrderId, 'entregado', OTHER)];
+    const merged = mergeRedemptions([b, a], groupOfClients(group), deliveredGiftOrderIds(orders));
+    // Both delivered: the group's own id stays, the other is the extra gift, and nothing is left to cancel.
+    expect(merged).toEqual({ kept: [a], merged: [], extra: [b] });
+    const card = clubCard({ ...input, orders, redemptions: [a, b] });
+    expect(card).toMatchObject({ earned: 16, redeemed: 1, extraGifts: 1, flowersOnCard: 0, owed: 0, cardNumber: 2, canRedeem: false });
+    expect(planRedemption({ ...input, orders, redemptions: [a, b], cardNumber: 2, now: 't', by: 'c' })).toMatchObject({ ok: false, reason: 'jardin_incompleto' });
+    // 8 more flowers make card 2 redeemable again: the extra gift spent 8, never 16.
+    const more = Array.from({ length: 8 }, (_, index) => order(100 + index));
+    const later = clubCard({ ...input, orders: [...orders, ...more], payments: [...input.payments, ...more.map(paid)], redemptions: [a, b] });
+    expect(later).toMatchObject({ earned: 24, flowersOnCard: 8, canRedeem: true, cardNumber: 2 });
+  });
+
+  it('m1: a cancelled or deleted gift is not delivered', () => {
+    const { a, b } = twoRecords(twoCards());
+    expect(deliveredGiftOrderIds([giftOrder(b.giftOrderId, 'cancelado'), { ...giftOrder(a.giftOrderId), deleted: true }]).size).toBe(0);
+  });
+
+  it('m2: a card with a smaller id that joins later never cancels the gift already delivered', () => {
+    // CLIENT redeemed card 1 alone and took the gift home. Later OTHER (a smaller id) is merged into the group, and a
+    // phone that had not pulled the old redemption yet writes card 1 again under the new group id.
+    const input = twoCards();
+    const old = planRedemption({ ...input, clientIds: [CLIENT], orders: input.orders.slice(0, 8), cardNumber: 1, now: '2026-12-01T16:00:00.000Z', by: 'florista-a' });
+    const fresh = planRedemption({ ...input, cardNumber: 1, now: '2026-12-14T16:00:00.000Z', by: 'florista-b' });
+    if (!old.ok || !fresh.ok) throw new Error('plans');
+    expect(fresh.redemption.id).toBe(redemptionId(OTHER, 1));
+    const orders = [...input.orders, giftOrder(old.redemption.giftOrderId)];
+    const both = [fresh.redemption, old.redemption];
+    // Without the delivery the group's own id wins (199B rule); with it the old record stays and the new gift is cancelled.
+    expect(mergeRedemptions(both, groupOfClients(group)).kept).toEqual([fresh.redemption]);
+    expect(mergeRedemptions(both, groupOfClients(group), deliveredGiftOrderIds(orders)))
+      .toEqual({ kept: [old.redemption], merged: [fresh.redemption], extra: [] });
+    expect(clubCard({ ...input, orders, redemptions: both })).toMatchObject({ redeemed: 1, extraGifts: 0, flowersOnCard: 8, cardNumber: 2 });
+  });
+
+  it('an undone record still loses to an active one, even if it says its gift was delivered', () => {
+    const input = twoCards();
+    const { a, b } = twoRecords(input);
+    const undoneB = { ...b, undoneAt: '2026-12-14T15:30:00.000Z' };
+    const delivered = deliveredGiftOrderIds([giftOrder(b.giftOrderId)]);
+    expect(mergeRedemptions([undoneB, a], groupOfClients(group), delivered).kept).toEqual([a]);
   });
 });
 

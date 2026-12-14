@@ -137,13 +137,18 @@ export function flowerVerdict(
  * - the same record twice (a pull that repeats it) keeps its newest state: the higher attempt, and at the same attempt
  *   the undone copy (undo is the only later change of one attempt);
  * - two records for the same card (two cards of one person, an import, a phone that did not know the merge yet) keep
- *   one: the active one, then the one with the group's own id, then the smallest id. The others are reported in
- *   `merged` so the app cancels their gifts (never a delivered one: that is the app's check, see design.md).
+ *   one: the active one, then the one whose gift was delivered (`deliveredGiftOrderIds`), then the one with the
+ *   group's own id, then the smallest id. A delivered gift always wins, so the merge never cancels the gift the client
+ *   already took home, even when a card with a smaller id joins the group later (199C m1, m2).
+ * - the others are reported in `merged` so the app cancels their gifts. A loser whose gift was delivered too cannot be
+ *   cancelled: it goes to `extra`, a gift given twice for one card. Its 8 flowers stay spent (`clubCard` subtracts
+ *   them), so they never count again.
  */
 export function mergeRedemptions(
   redemptions: readonly ClubRedemption[],
   groupOf: (clientId: string) => string = (clientId) => clientId,
-): { kept: ClubRedemption[]; merged: ClubRedemption[] } {
+  deliveredGiftOrderIds: ReadonlySet<string> = new Set(),
+): { kept: ClubRedemption[]; merged: ClubRedemption[]; extra: ClubRedemption[] } {
   // 1. The same record twice (a pull that repeats it) keeps its newest state.
   const byId = new Map<string, ClubRedemption>();
   for (const redemption of redemptions) {
@@ -160,16 +165,24 @@ export function mergeRedemptions(
   }
   const kept: ClubRedemption[] = [];
   const merged: ClubRedemption[] = [];
+  const extra: ClubRedemption[] = [];
+  const delivered = (r: ClubRedemption) => deliveredGiftOrderIds.has(r.giftOrderId);
   for (const records of byCard.values()) {
     const first = records[0]!;
     const own = `cf-${groupOf(first.clientId)}-${first.cardNumber}`;
-    const rank = (r: ClubRedemption) => `${r.undoneAt === null ? 0 : 1}${r.id === own ? 0 : 1}${r.id}`;
+    const rank = (r: ClubRedemption) =>
+      `${r.undoneAt === null ? 0 : 1}${delivered(r) ? 0 : 1}${r.id === own ? 0 : 1}${r.id}`;
     const [winner, ...losers] = [...records].sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
     kept.push(winner!);
-    merged.push(...losers);
+    for (const loser of losers) (delivered(loser) ? extra : merged).push(loser);
   }
   kept.sort((a, b) => a.cardNumber - b.cardNumber);
-  return { kept, merged };
+  return { kept, merged, extra };
+}
+
+/** Gift orders the client already took home: delivered and not deleted. A cancelled gift is not delivered. */
+export function deliveredGiftOrderIds(orders: readonly ClubOrder[]): Set<string> {
+  return new Set(orders.filter((order) => !order.deleted && order.state === 'entregado').map((order) => order.id));
 }
 
 /** The group of merged client cards as `groupOf` for `mergeRedemptions`; clients outside it keep their own group. */
@@ -179,9 +192,14 @@ export function groupOfClients(clientIds: readonly string[]): (clientId: string)
   return (clientId) => (clients.has(clientId) ? holder : clientId);
 }
 
-function ownRedemptions(clientIds: readonly string[], redemptions: readonly ClubRedemption[]): ClubRedemption[] {
+function ownRedemptions(
+  clientIds: readonly string[],
+  redemptions: readonly ClubRedemption[],
+  orders: readonly ClubOrder[] = [],
+): { kept: ClubRedemption[]; extra: ClubRedemption[] } {
   const clients = new Set(clientIds);
-  return mergeRedemptions(redemptions.filter((redemption) => clients.has(redemption.clientId)), groupOfClients(clientIds)).kept;
+  const own = redemptions.filter((redemption) => clients.has(redemption.clientId));
+  return mergeRedemptions(own, groupOfClients(clientIds), deliveredGiftOrderIds(orders));
 }
 
 export interface ClubCard {
@@ -193,6 +211,11 @@ export interface ClubCard {
   flowersOnCard: number;
   /** Flowers taken back after a redemption (an order that counted was cancelled or unpaid). */
   owed: number;
+  /**
+   * Gifts given twice for one card: two records of the same card met after both gifts were delivered. Each one keeps
+   * its 8 flowers spent; the app shows it to the shop and never takes the gift back.
+   */
+  extraGifts: number;
   /**
    * The card in hand; a redemption must carry this number. It is the lowest card with no active redemption, so a hole
    * left by two phones (one undid card 1 while another, offline, redeemed card 2) is filled first instead of blocking.
@@ -215,7 +238,9 @@ export interface ClubCardInput {
 
 export function clubCard(input: ClubCardInput): ClubCard {
   const clients = new Set(input.clientIds);
-  const active = ownRedemptions(input.clientIds, input.redemptions).filter((redemption) => redemption.undoneAt === null);
+  const own = ownRedemptions(input.clientIds, input.redemptions, input.orders);
+  const active = own.kept.filter((redemption) => redemption.undoneAt === null);
+  const extraGifts = own.extra.length;
   const giftOrderIds = new Set(input.redemptions.map((redemption) => redemption.giftOrderId));
   const countingOrderIds = input.orders
     .filter((order) => order.clientId !== null && clients.has(order.clientId))
@@ -226,12 +251,13 @@ export function clubCard(input: ClubCardInput): ClubCard {
   const taken = new Set(active.map((redemption) => redemption.cardNumber));
   let cardNumber = 1;
   while (taken.has(cardNumber)) cardNumber += 1;
-  const balance = earned - redeemed * CLUB_FLORECE_CARD_SIZE;
+  const balance = earned - (redeemed + extraGifts) * CLUB_FLORECE_CARD_SIZE;
   return {
     earned,
     redeemed,
     flowersOnCard: Math.min(Math.max(balance, 0), CLUB_FLORECE_CARD_SIZE),
     owed: Math.max(-balance, 0),
+    extraGifts,
     cardNumber,
     canRedeem: balance >= CLUB_FLORECE_CARD_SIZE && insideWindow(input.today, input.window),
     countingOrderIds,
@@ -252,7 +278,8 @@ export type RedeemPlan =
 export function planRedemption(input: ClubCardInput & { cardNumber: number; now: string; by: string }): RedeemPlan {
   const holder = cardHolder(input.clientIds);
   const id = redemptionId(holder, input.cardNumber);
-  const existing = ownRedemptions(input.clientIds, input.redemptions).find((redemption) => redemption.cardNumber === input.cardNumber);
+  const existing = ownRedemptions(input.clientIds, input.redemptions, input.orders).kept
+    .find((redemption) => redemption.cardNumber === input.cardNumber);
   if (existing && existing.undoneAt === null) return { ok: false, reason: 'ya_canjeada', existing };
   const card = clubCard(input);
   if (!insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
@@ -295,8 +322,10 @@ export function planUndoRedemption(input: {
   id: string;
   now: string;
   giftState: GiftState;
+  /** The group's orders, gift orders included, so the undo sees the same winner as `clubCard`. */
+  orders?: readonly ClubOrder[];
 }): { ok: true; redemption: ClubRedemption; cancelGiftOrderId: string } | { ok: false; reason: UndoProblem } {
-  const kept = ownRedemptions(input.clientIds, input.redemptions);
+  const { kept } = ownRedemptions(input.clientIds, input.redemptions, input.orders);
   const current = kept.find((redemption) => redemption.id === input.id);
   if (!current) return { ok: false, reason: 'no_existe' };
   if (current.undoneAt !== null) return { ok: false, reason: 'ya_deshecha' };
