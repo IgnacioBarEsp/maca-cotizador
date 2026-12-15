@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readVitrinaState, vitrinaAllowed, vitrinaRequested, writeVitrinaState } from './vitrinaGate';
+import { qaScheme, readVitrinaState, vitrinaAllowed, vitrinaRequested, writeVitrinaState } from './vitrinaGate';
 
 describe('puerta de la vitrina', () => {
   it('abre en desarrollo o con EXPO_PUBLIC_VITRINA=1, nunca en producción', () => {
@@ -42,5 +42,21 @@ describe('puerta de la vitrina', () => {
     // El require vive dentro del if en línea: así la exportación de producción no lo empaqueta (medido en la web).
     expect(app).toMatch(/if \(__DEV__ \|\| process\.env\.EXPO_PUBLIC_VITRINA === '1'\) \{\s*Showcase = \(require\('\.\/src\/ui\/system\/Vitrina'\)/);
     expect(app.match(/require\(/g)).toHaveLength(1);
+  });
+});
+
+describe('tema de QA de las pantallas montadas antes del lote 7', () => {
+  // Lote 4 (orquestador, 15 dic): el editor queda en Día hasta que el lote 7 encienda Noche en toda la app de una vez.
+  // Las capturas de Noche usan `?tema=noche` solo en desarrollo o en una exportación de QA; la florista nunca llega ahí.
+  it('pinta Día en producción aunque el enlace pida Noche', () => {
+    expect(qaScheme(false, undefined, '?tema=noche')).toBe('dia');
+    expect(qaScheme(false, 'true', '?tema=noche')).toBe('dia');
+  });
+
+  it('en desarrollo o QA, `?tema=noche` pinta Noche y cualquier otra cosa Día', () => {
+    expect(qaScheme(true, undefined, '?tema=noche')).toBe('noche');
+    expect(qaScheme(false, '1', '?lines=4&tema=noche')).toBe('noche');
+    expect(qaScheme(false, '1', '')).toBe('dia');
+    expect(qaScheme(false, '1', '?tema=sistema')).toBe('dia');
   });
 });

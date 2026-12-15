@@ -82,7 +82,7 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
           if (broken.length > 0) layoutFindings.push(`${name}: palabras partidas/desborde: ${broken.join(', ')} (${size})`);
         };
       const priceWhole = async (name) => {
-        const price = page.getByLabel('Tu precio final, lo que vas a cobrar');
+        const price = page.getByLabel('Precio de la cotización, en pesos');
         assert.ok(await price.evaluate((input) => input.scrollWidth <= input.clientWidth + 1), `${name}: el precio final se corta (${size})`);
       };
 
@@ -205,7 +205,7 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
       // 4. «Seguir»: the editor at 100 %, and ‹ Regresar a Ramo especial keeps the picks in their order.
       await tap(button(/^Seguir/));
       await text('Ajustar la cotización').waitFor();
-      assert.equal(await page.getByLabel('Tu precio final, lo que vas a cobrar').inputValue(), '384.80');
+      assert.equal(await page.getByLabel('Precio de la cotización, en pesos').inputValue(), '384.80');
       await priceWhole('Editor de Ramo especial');
       await fits('Editor de Ramo especial');
       await capture('especial-editor');
@@ -216,7 +216,7 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
       taps -= 1;
       await text('Ajustar la cotización').waitFor();
       // Back with a written price and «Seguir» again reopens the same draft, unchanged or with changed flowers keeping the price.
-      const finalPrice = page.getByLabel('Tu precio final, lo que vas a cobrar');
+      const finalPrice = page.getByLabel('Precio de la cotización, en pesos');
       await finalPrice.fill('400');
       await finalPrice.press('Tab');
       await button('Regresar a Ramo especial').click();
@@ -238,7 +238,7 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
       assert.equal((await quotes()).filter((quote) => quote.entry === 'cero').length, 1, `sigue siendo el mismo borrador (${size})`);
 
       // 5. «Ver la cotización para enviar» with flowers, foliage AND paper in the recipe: the card lists no price, no cost and no paper.
-      await tap(button('Ver la cotización para enviar'));
+      await tap(button('Ver para enviar'));
       await tap(page.getByRole('button', { name: /Florista ficticia/ }).filter({ visible: true }).first());
       await text('Lista para enviar').waitFor();
       const list = 'Lisianthus ficticio, 2 tallos\nRosa ficticia, 1 tallo\nEucalipto ficticio, 1 varita';
@@ -297,7 +297,7 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
       await button(/^Seguir/).click();
       await text('Ajustar la cotización').waitFor();
       assert.deepEqual(await editorRoseInputs(), ['6'], `+ deja 6 rosas en una sola línea (${size})`);
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').click();
       await page.getByRole('button', { name: /Florista ficticia/ }).filter({ visible: true }).first().click();
       await text('Lista para enviar').waitFor();
       const generatedTwoLine = 'Rosa ficticia, 6 tallos\nEucalipto ficticio, 1 varita';
