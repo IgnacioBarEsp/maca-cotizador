@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 413,
+  "change": "redesign-catalog-and-materials",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Se llena al cerrar la evidencia del PR A del lote 5.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; el catálogo vuelve al kit viejo.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-order-reserve/proposal.md",
+    "justification": "La entrada limpia y el guardado de P-37 no cambian; sin datos que migrar.",
+    "trigger": "Un ramo o insumo no se guarda, no se puede archivar o restaurar, o se pierde un campo del insumo.",
+    "recovery": "git revert del merge; ninguna migración de datos."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": null,
+    "majors": null
+  },
+  "exceptions": []
+}
