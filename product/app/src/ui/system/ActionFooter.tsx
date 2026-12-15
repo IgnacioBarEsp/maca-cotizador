@@ -1,6 +1,6 @@
 // Pie de acción de las pantallas hijas (E5): franja fija de 72 más el área segura, superficie con línea superior.
-// Izquierda, la etiqueta de 13 y la cifra serif de 22 en el color del dinero («Falta» ocre, «Pagado» salvia, como la
-// hoja); derecha, el único botón lleno. Si la etiqueta del botón no cabe en un renglón junto a la cifra, o al 200 %
+// Izquierda, la etiqueta de 13 y la cifra serif de 22; desde P-53 (ronda 9, 1A) el color va en la palabra («Falta» en
+// ocre 600, «Pagado» en salvia) y la cifra en `figure`; derecha, el único botón lleno. Si la etiqueta del botón no cabe en un renglón junto a la cifra, o al 200 %
 // (texto ≥ 1.5×), el pie se apila: la cifra arriba y el botón a todo el ancho, para que nada se parta ni se corte (E13).
 import { useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -34,10 +34,16 @@ export function footerMoney(label: string | undefined, money?: FooterMoney): Foo
   return 'total';
 }
 
-export function footerFigureColor(c: Palette, money: FooterMoney): string {
+/** La cifra siempre en `figure` (P-53, 1A): el color va en la palabra, nunca en la cifra. */
+export function footerFigureColor(c: Palette, _money: FooterMoney): string {
+  return c.figure;
+}
+
+/** La palabra del pie lleva el color del dinero: «Falta» en ocre, «Pagado» en salvia y «Total» en meta. */
+export function footerWordColor(c: Palette, money: FooterMoney): string {
   if (money === 'falta') return toneColors(c, 'ocre').text;
   if (money === 'pagado') return toneColors(c, 'salvia').text;
-  return c.ink;
+  return c.meta;
 }
 
 /** Anchos naturales medidos: el pie, la etiqueta del botón en un renglón y el resumen. */
@@ -67,11 +73,13 @@ export function ActionFooter({ label, figure, money, action, inline = false }: A
   const reserve = useReserveToastSpace('pie');
   const reserveToast = inline ? () => undefined : reserve;
   const stacked = footerStacks(scale, widths);
-  const figureColor = footerFigureColor(c, footerMoney(label, money));
+  const kind = footerMoney(label, money);
+  const figureColor = footerFigureColor(c, kind);
+  const wordColor = footerWordColor(c, kind);
   const hasSummary = Boolean(label || figure);
   const summaryBody = (
     <>
-      {label ? <Text style={[t.label, { color: c.meta }]}>{label}</Text> : null}
+      {label ? <Text style={[kind === 'total' ? t.label : t.metaStrong, { color: wordColor }]}>{label}</Text> : null}
       {figure ? <Text style={[t.footerFigure, { color: figureColor }]} numberOfLines={1}>{figure}</Text> : null}
     </>
   );

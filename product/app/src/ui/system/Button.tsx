@@ -1,11 +1,12 @@
-// Botón del sistema base (E5, E6): tres niveles más destructivo, 52 de alto, ancho completo, texto 16 en 600.
-// - primario: lleno tinta, texto marfil; uno por pantalla u hoja.
-// - secundario: contorno de 1.5 px en tinta (no el gris de 1 px del campo, para que no parezca un campo vacío), mismo
-//   tamaño; máximo uno junto al primario.
-// - terciario: texto seminegrita con zona de 48, para «Cancelar» y «Volver».
-// - destructivo: texto terracota (terciario) en menús; lleno terracota solo dentro de su confirmación.
-// Deshabilitado: la misma variante al 38 %, con la causa escrita debajo. Ocupado: «Registrando…» con indicador, y un
-// segundo toque no hace nada. Presión: escala 0.97 en 90 ms y 8 % más oscuro.
+// Botón del sistema base (E5, E6), con la forma editorial de P-53 (B3, elegida por Ignacio el 15 dic). Radio 4.
+// - primario: lleno tinta, texto marfil, etiqueta en Libre Caslon 17/22; 52 de alto; uno a la vista.
+// - secundario: sin relleno ni contorno; texto en tinta, Libre Franklin 500 de 16, con una raya de 1 px en tinta a 3 px
+//   bajo el texto y del ancho del texto. Conserva la zona táctil del botón. La raya fina solo significa «secundario».
+// - terciario: texto en tinta sin raya, zona de 48, para «Cancelar» y «Volver».
+// - destructivo: texto terracota en menús; lleno terracota solo dentro de su confirmación.
+// Apagado: relleno tonal con la etiqueta en `offLabel`, opacidad 1 y su causa escrita debajo (sustituye al 38 %); el
+// secundario y el terciario apagados quedan en `offLabel`. Ocupado: como el principal, con el círculo que gira y
+// «Registrando…»; un segundo toque no hace nada. Presión: escala 0.97 en 90 ms y 8 % más oscuro.
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -14,7 +15,7 @@ import { pressScale } from './motion';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import type { Palette } from './tokens';
-import { borders, DISABLED_OPACITY, heights, motionTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
+import { heights, motionTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
 
 export type ButtonLevel = 'primario' | 'secundario' | 'terciario';
 
@@ -36,13 +37,25 @@ export interface ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export interface ButtonLook { background: string; text: string; border: string | null; height: number; }
+export interface ButtonLook {
+  background: string;
+  text: string;
+  /** Contorno: ninguno desde P-53 (el contorno ya no se usa en botones). */
+  border: string | null;
+  /** La raya de 1 px bajo el texto del secundario. */
+  rule: string | null;
+  height: number;
+}
 
-/** Colores y alto por nivel; puro, para probarlo en Día y en Noche. */
-export function buttonLook(c: Palette, level: ButtonLevel, destructive: boolean): ButtonLook {
-  if (level === 'primario') return { background: destructive ? c.danger : c.primary, text: destructive ? c.onDanger : c.onPrimary, border: null, height: heights.button };
-  if (level === 'secundario') return { background: 'transparent', text: destructive ? c.terracota : c.ink, border: destructive ? c.terracota : c.ink, height: heights.button };
-  return { background: 'transparent', text: destructive ? c.terracota : c.ink, border: null, height: heights.touch };
+/** Colores y alto por nivel; puro, para probarlo en Día y en Noche. `disabled` no cuenta el ocupado, que se ve lleno. */
+export function buttonLook(c: Palette, level: ButtonLevel, destructive: boolean, disabled = false): ButtonLook {
+  if (level === 'primario') {
+    if (disabled) return { background: c.tonal, text: c.offLabel, border: null, rule: null, height: heights.button };
+    return { background: destructive ? c.danger : c.primary, text: destructive ? c.onDanger : c.onPrimary, border: null, rule: null, height: heights.button };
+  }
+  const text = disabled ? c.offLabel : destructive ? c.terracota : c.ink;
+  if (level === 'secundario') return { background: 'transparent', text, border: null, rule: text, height: heights.button };
+  return { background: 'transparent', text, border: null, rule: null, height: heights.touch };
 }
 
 export type PressResult = void | Promise<unknown>;
@@ -157,7 +170,7 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
   const { press, pending, onKeyDown, onKeyUp } = useSingleFlight(onPress, busy);
   const working = busy || pending;
   const [pressed, setPressed] = useState(false);
-  const look = buttonLook(c, level, destructive);
+  const look = buttonLook(c, level, destructive, disabled && !working);
   // Los números se calculan aquí, en JS: el worklet solo recibe valores, nunca una función común (en Android no existiría
   // en el hilo de la UI; lo prueba worklets.test.ts).
   const scaleTarget = pressScale(pressed, reduced);
@@ -170,7 +183,7 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
   const off = disabled || working;
   return (
     <View style={[inline ? styles.inline : styles.block, style]}>
-      <Animated.View style={[scaleStyle, { opacity: disabled ? DISABLED_OPACITY : 1 }]}>
+      <Animated.View style={scaleStyle}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={working ? busyLabel : accessibilityLabel ?? label}
@@ -184,13 +197,18 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
           onPressOut={() => setPressed(false)}
           style={[styles.base, {
             minHeight: look.height, backgroundColor: look.background,
-            borderColor: look.border ?? 'transparent', borderWidth: look.border ? borders.secondary : 0,
-            paddingHorizontal: level === 'terciario' ? spacing.s12 : spacing.page,
+            paddingHorizontal: level === 'primario' ? spacing.page : spacing.s12,
           }]}
         >
           {pressed && !off ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null}
           {working ? <ActivityIndicator size="small" color={look.text} /> : icon ? <SystemIcon icon={icon} color={look.text} size={20} /> : null}
-          <Text style={[level === 'primario' ? t.button : t.action, styles.label, { color: look.text }]}>{shown}</Text>
+          {look.rule
+            ? (
+              <View style={[styles.ruled, { borderBottomColor: look.rule }]}>
+                <Text style={[t.action, styles.label, { color: look.text }]}>{shown}</Text>
+              </View>
+            )
+            : <Text style={[level === 'primario' ? t.button : t.action, styles.label, { color: look.text }]}>{shown}</Text>}
         </Pressable>
       </Animated.View>
       {disabled && reason ? <Text style={[t.meta, styles.reason, { color: c.meta }]}>{reason}</Text> : null}
@@ -205,5 +223,7 @@ const styles = StyleSheet.create({
   overlay: { backgroundColor: PRESSED_OVERLAY },
   // Sin límite de líneas: al 200 % el importe del botón se envuelve, nunca se corta (E5, E13).
   label: { textAlign: 'center', flexShrink: 1 },
+  // La raya del secundario: 1 px a 3 px bajo el texto, del ancho del texto (P-53, B3).
+  ruled: { flexShrink: 1, borderBottomWidth: 1, paddingBottom: 3 },
   reason: { marginTop: spacing.s4, textAlign: 'center' },
 });

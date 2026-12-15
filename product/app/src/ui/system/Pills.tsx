@@ -1,39 +1,49 @@
-// Estado y dinero (E4, E8; veredicto §3, regla 1). El color es dinero o excepción: ocre falta, salvia pagado, terracota
-// problema. El estado va en una píldora pizarra, siempre igual, Cancelado incluido (veredicto §3; Astra #401, Minor 11). El dinero va como
-// texto a la derecha de la fila («Falta $480.00» en ocre, «Pagado» en salvia); «Sin anticipo» es la única píldora ocre.
-// Nada de píldoras para todo (§2.1).
+// Estado y dinero (E4, E8; veredicto §3, regla 1), con la forma «sin slop» de P-53 (elegida por Ignacio el 15 dic).
+// - Estado (E1): sin píldora; un círculo de 16 que se llena por cuartos (`StateGlyph`) y la palabra en tinta 600, los seis
+//   en tinta, Cancelado con trazo punteado. El glifo es decorativo: la palabra lleva el significado.
+// - Dinero (ronda 9, 1A): el color va en la palabra, nunca en la cifra. «Falta» en ocre 600 y la cifra en `figure`, en
+//   Caslon tabular («un dato, una letra»); «Pagado» en salvia. «Sin anticipo» es texto ocre 500, sin caja ni glifo.
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { formatMoney } from '../../catalog/format';
 import { useTextScale } from '../textScale';
 import { SystemIcon } from './Icon';
+import { StateGlyph, stateGlyphSize } from './StateGlyph';
 import { useSystem } from './SystemProvider';
-import { heights, radii, spacing, type Palette } from './tokens';
+import { heights, spacing, type Palette } from './tokens';
+
+/** Alto mínimo del estado: 28, como la píldora que reemplaza, para que la fila no cambie de alto. */
+export const PILL_MIN_HEIGHT = 28;
 
 export const ORDER_STATES = ['Apartado', 'En preparación', 'Listo', 'En camino', 'Entregado', 'Cancelado'] as const;
 export type OrderState = (typeof ORDER_STATES)[number];
-export type Tone = 'pizarra' | 'salvia' | 'ocre' | 'terracota' | 'neutro';
+export type Tone = 'tinta' | 'pizarra' | 'salvia' | 'ocre' | 'terracota' | 'neutro';
 
 /**
- * Pizarra siempre, Cancelado incluido: el estado nunca lleva color (veredicto §3). Lo que distingue a un cancelado es su
- * texto, «Cancelado · Acuerdo: Reembolso», y que no ofrece cobrar ni entregar (E4); el color queda para dinero y problemas.
+ * Tinta siempre, Cancelado incluido: el estado nunca lleva color (veredicto §3; P-53, E1). Lo que distingue a un cancelado
+ * es su glifo punteado, su texto «Acuerdo: …» y que no ofrece cobrar ni entregar (E4); el color queda para dinero y problemas.
  */
 export function statusTone(_state: OrderState): Tone {
-  return 'pizarra';
+  return 'tinta';
 }
 
 export type Money = { kind: 'falta'; cents: number } | { kind: 'sin-anticipo' } | { kind: 'pagado' };
 
-/** Cómo se dice el dinero: texto con color, salvo «Sin anticipo», que es la única píldora. */
-export function moneyLook(money: Money): { text: string; tone: Tone; pill: boolean } {
-  if (money.kind === 'pagado') return { text: 'Pagado', tone: 'salvia', pill: false };
-  if (money.kind === 'sin-anticipo') return { text: 'Sin anticipo', tone: 'ocre', pill: true };
-  return { text: `Falta ${formatMoney(money.cents)}`, tone: 'ocre', pill: false };
+/**
+ * Cómo se dice el dinero (P-53): la palabra lleva el color y la cifra va aparte, en `figure`. Ninguno es píldora.
+ * `word` y `figure` separan lo que se dibuja en dos letras; `text` es lo que se oye, igual que antes.
+ */
+export function moneyLook(money: Money): { text: string; tone: Tone; word: string; figure: string | null } {
+  if (money.kind === 'pagado') return { text: 'Pagado', tone: 'salvia', word: 'Pagado', figure: null };
+  if (money.kind === 'sin-anticipo') return { text: 'Sin anticipo', tone: 'ocre', word: 'Sin anticipo', figure: null };
+  const figure = formatMoney(money.cents);
+  return { text: `Falta ${figure}`, tone: 'ocre', word: 'Falta', figure };
 }
 
 export function toneColors(c: Palette, tone: Tone): { text: string; back: string } {
   switch (tone) {
+    case 'tinta': return { text: c.ink, back: 'transparent' };
     case 'pizarra': return { text: c.pizarra, back: c.pizarraSoft };
     case 'salvia': return { text: c.salvia, back: c.salviaSoft };
     case 'ocre': return { text: c.ocre, back: c.ocreSoft };
@@ -42,26 +52,53 @@ export function toneColors(c: Palette, tone: Tone): { text: string; back: string
   }
 }
 
-function Pill({ text, tone, spoken }: { text: string; tone: Tone; spoken: string }) {
+/**
+ * El estado del pedido (P-53, E1): glifo de 16 y la palabra en tinta 600 de 13, separados 6 (26 y 8 a `× 2`). Sin caja. El
+ * nombre se conserva por compatibilidad con quien ya la usa (lote 4).
+ */
+export function StatusPill({ state }: { state: OrderState }) {
   const { c, t } = useSystem();
-  const look = toneColors(c, tone);
+  const glyph = stateGlyphSize(useTextScale());
+  const color = toneColors(c, statusTone(state)).text;
   return (
-    <View accessible accessibilityLabel={spoken} style={[styles.pill, { backgroundColor: look.back }]}>
-      <Text style={[t.metaStrong, { color: look.text }]} numberOfLines={1}>{text}</Text>
+    <View accessible accessibilityLabel={`Estado: ${state}`} style={[styles.state, { gap: glyph.gap }]}>
+      <StateGlyph state={state} color={color} size={glyph.size} />
+      <Text style={[t.state, styles.stateWord, { color }]} numberOfLines={1}>{state}</Text>
     </View>
   );
 }
 
-export function StatusPill({ state }: { state: OrderState }) {
-  return <Pill text={state} tone={statusTone(state)} spoken={`Estado: ${state}`} />;
-}
-
-/** El dinero de una fila: texto 16/600 con cifras tabulares, o la píldora ocre «Sin anticipo». */
+/**
+ * El dinero de una fila (P-53, 1A): «Falta» en ocre 600 y la cifra en Caslon tabular de 16, en `figure`; «Pagado» en
+ * salvia 600; «Sin anticipo» en ocre 500 de 13, sin caja. Se oye como antes: «Falta $480.00».
+ */
 export function MoneyLabel({ money }: { money: Money }) {
   const { c, t } = useSystem();
   const look = moneyLook(money);
-  if (look.pill) return <Pill text={look.text} tone={look.tone} spoken={look.text} />;
-  return <Text accessibilityLabel={look.text} style={[t.rowTitle, t.money, styles.money, { color: toneColors(c, look.tone).text }]}>{look.text}</Text>;
+  const word = toneColors(c, look.tone).text;
+  if (money.kind === 'sin-anticipo') {
+    return <Text accessibilityLabel={look.text} style={[t.label, styles.money, { color: word }]} numberOfLines={1}>{look.word}</Text>;
+  }
+  return (
+    <Text accessibilityLabel={look.text} style={[t.rowTitle, styles.money, { color: word }]}>
+      {look.word}
+      {look.figure ? <Text style={[t.rowFigure, { color: c.figure }]}>{` ${look.figure}`}</Text> : null}
+    </Text>
+  );
+}
+
+/**
+ * La hora de la agenda (ronda 9, ajuste 1 de Fable): sus cifras van en Caslon tabular, para que la columna alinee, y
+ * «a. m.» o «Sin hora» siguen en la sans. Devuelve los tramos [texto, ¿cifras?].
+ */
+export function hourParts(hour: string): Array<[string, boolean]> {
+  const parts: Array<[string, boolean]> = [];
+  for (const match of hour.matchAll(/([\d:.,]+)|([^\d]+)/g)) {
+    const [text, digits] = [match[0], match[1]];
+    // Un punto suelto («a. m.») no es cifra.
+    parts.push([text, Boolean(digits) && /\d/.test(text)]);
+  }
+  return parts;
 }
 
 /**
@@ -181,7 +218,11 @@ export function AgendaRow(props: AgendaRowProps) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} disabled={!onPress}
       style={[styles.agenda, large && styles.agendaLarge, { borderBottomColor: c.line }]}>
-      <Text style={[t.metaStrong, t.money, styles.hour, large && styles.hourLarge, { color: c.ink }]}>{hour}</Text>
+      <Text style={[t.metaStrong, styles.hour, large && styles.hourLarge, { color: c.ink }]}>
+        {hourParts(hour).map(([text, digits], index) => (digits
+          ? <Text key={index} style={[styles.hourDigits, { fontFamily: t.rowFigure.fontFamily }]}>{text}</Text>
+          : <Text key={index}>{text}</Text>))}
+      </Text>
       <View style={[styles.agendaText, large && styles.agendaTextLarge]}>
         <View style={[styles.agendaLine, large && styles.wrapLine]}>
           <Text style={[t.rowTitle, styles.grow, { color: c.ink }]} numberOfLines={lines}>{name}</Text>
@@ -228,10 +269,12 @@ const styles = StyleSheet.create({
   grow: { flexShrink: 1, minWidth: 0 },
   // El dinero nunca se corta: el nombre cede antes.
   money: { flexShrink: 0 },
-  // Informativa, no es control: 28 de alto; la fila que la contiene ya mide 48 o más.
-  pill: { alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center', paddingHorizontal: spacing.s12 - 2, borderRadius: radii.pill, maxWidth: '100%', flexShrink: 0 },
+  // Informativa, no es control; sin caja (P-53). La fila que la contiene ya mide 48 o más.
+  state: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: PILL_MIN_HEIGHT, maxWidth: '100%', flexShrink: 0 },
+  stateWord: { flexShrink: 1 },
+  hourDigits: { fontVariant: ['tabular-nums'] },
   row: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, gap: spacing.s12 },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.s4 },
 });
 
-export const PILL_MIN_HEIGHT = 28;
+

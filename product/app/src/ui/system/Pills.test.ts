@@ -5,14 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 const textScale = vi.hoisted(() => ({ value: 1 }));
 vi.mock('react-native', async () => (await import('./testDoubles')).reactNativeDouble);
+vi.mock('react-native-svg', async () => (await import('./testDoubles')).svgDouble);
 vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).reanimatedDouble);
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }) }));
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
-import { ActionFooter, footerFigureColor, footerMoney, footerStacks } from './ActionFooter';
-import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
+import { ActionFooter, footerFigureColor, footerMoney, footerStacks, footerWordColor } from './ActionFooter';
+import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, hourParts, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -28,24 +29,47 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(draw(createElement(StatusPill, { state: 'En camino' }))).toContain('aria-label="Estado: En camino"');
   });
 
-  it('el estado va siempre en pizarra, Cancelado incluido: el color queda para dinero y problemas', () => {
-    for (const state of ORDER_STATES) expect(statusTone(state), state).toBe('pizarra');
+  it('P-53 (E1): el estado va siempre en tinta, sin caja, Cancelado incluido: el color queda para dinero y problemas', () => {
+    for (const state of ORDER_STATES) expect(statusTone(state), state).toBe('tinta');
     expect(statusTone('Cancelado')).not.toBe('terracota');
     const listo = draw(createElement(StatusPill, { state: 'Listo' }));
-    expect(listo).toContain('"backgroundColor":"#E6EDF3"');
-    expect(listo).not.toContain('#E3EFE6');
+    expect(listo).not.toContain('backgroundColor');
+    expect(listo).not.toContain('borderRadius');
+    expect(listo).toContain('"fontFamily":"LibreFranklin_600SemiBold","fontSize":13');
+    expect(listo).toContain('"color":"#2E4A63"');
   });
 
-  it('el dinero es texto con color, con formato $1,040.00; «Sin anticipo» es la única píldora', () => {
-    expect(moneyLook({ kind: 'falta', cents: 48000 })).toEqual({ text: 'Falta $480.00', tone: 'ocre', pill: false });
+  it('P-53 (E1): el círculo se llena por cuartos, lleno en Entregado y punteado en Cancelado; oculto al lector', () => {
+    const fills = ORDER_STATES.map((state) => draw(createElement(StatusPill, { state })));
+    // Apartado vacío; En preparación, Listo y En camino con su cuarto, medio y tres cuartos.
+    expect(fills[0]).not.toContain('<path');
+    expect(fills[1]).toContain('d="M8,8 L8,2 A6,6 0 0,1 14,8 Z"');
+    expect(fills[2]).toContain('d="M8,8 L8,2 A6,6 0 0,1 8,14 Z"');
+    expect(fills[3]).toContain('d="M8,8 L8,2 A6,6 0 1,1 2,8 Z"');
+    expect(fills[4]).toMatch(/<circle r="6.5" fill="#2E4A63"/);
+    expect(fills[5]).toContain('stroke-dasharray="2.4 2.2"');
+    for (const markup of fills) expect(markup).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+
+  it('P-53 (ronda 9, 1A): el color va en la palabra, nunca en la cifra; «Sin anticipo» es texto ocre sin caja', () => {
+    expect(moneyLook({ kind: 'falta', cents: 48000 })).toEqual({ text: 'Falta $480.00', tone: 'ocre', word: 'Falta', figure: '$480.00' });
     expect(moneyLook({ kind: 'falta', cents: 104000 }).text).toBe('Falta $1,040.00');
-    expect(moneyLook({ kind: 'pagado' })).toEqual({ text: 'Pagado', tone: 'salvia', pill: false });
-    expect(moneyLook({ kind: 'sin-anticipo' })).toEqual({ text: 'Sin anticipo', tone: 'ocre', pill: true });
+    expect(moneyLook({ kind: 'pagado' })).toEqual({ text: 'Pagado', tone: 'salvia', word: 'Pagado', figure: null });
+    expect(moneyLook({ kind: 'sin-anticipo' })).toEqual({ text: 'Sin anticipo', tone: 'ocre', word: 'Sin anticipo', figure: null });
     const falta = draw(createElement(MoneyLabel, { money: { kind: 'falta', cents: 48000 } }));
-    expect(falta).toContain('>Falta $480.00</span>');
-    expect(falta).toContain('"color":"#755B00"');
+    expect(falta).toContain('aria-label="Falta $480.00"');
+    expect(falta).toMatch(/"color":"#755B00"[^>]*>Falta<span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"fontVariant":\["tabular-nums"\][^>]*"color":"#1C2630"[^>]*> \$480.00<\/span>/);
     expect(falta).not.toContain('backgroundColor');
-    expect(draw(createElement(MoneyLabel, { money: { kind: 'sin-anticipo' } }))).toContain('"backgroundColor":"#FBF0D0"');
+    const sinAnticipo = draw(createElement(MoneyLabel, { money: { kind: 'sin-anticipo' } }));
+    expect(sinAnticipo).not.toContain('backgroundColor');
+    expect(sinAnticipo).toContain('"fontFamily":"LibreFranklin_500Medium"');
+    expect(sinAnticipo).toContain('"color":"#755B00"');
+  });
+
+  it('ronda 9, ajuste 1: las cifras de la hora van en Caslon tabular y «a. m.» o «Sin hora» en la sans', () => {
+    expect(hourParts('11:20 a. m.')).toEqual([['11:20', true], [' a. m.', false]]);
+    expect(hourParts('9:00 p. m.')).toEqual([['9:00', true], [' p. m.', false]]);
+    expect(hourParts('Sin hora')).toEqual([['Sin hora', false]]);
   });
 
   it('ningún estado es dinero: «Falta anticipo» y «Pagado» no son estados', () => {
@@ -62,8 +86,14 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     }
   });
 
-  it('en Noche usa los semánticos de Noche', () => {
-    expect(draw(createElement(StatusPill, { state: 'En camino' }), 'noche')).toContain('"backgroundColor":"#22364A"');
+  it('en Noche el estado va en la tinta de Noche, y cada palabra de dinero y estado lee a 4.5:1 sobre el fondo', () => {
+    expect(draw(createElement(StatusPill, { state: 'En camino' }), 'noche')).toContain('"color":"#F2ECE1"');
+    for (const scheme of ['dia', 'noche'] as const) {
+      const c = palettes[scheme];
+      for (const tone of ['tinta', 'salvia', 'ocre', 'terracota'] as const) {
+        for (const back of [c.bg, c.surface]) expect(contrast(toneColors(c, tone).text, back), `${scheme} ${tone}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it('la fila de estado sustituye al riel: «Estado», la píldora y un chevrón, 56 de alto con línea inferior', () => {
@@ -165,23 +195,28 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
 });
 
 describe('indicador de guardado (veredicto §3, regla 3)', () => {
-  it('cuatro estados, cada uno con su tono', () => {
-    expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia', filled: false });
-    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 2 })).toMatchObject({ text: 'Sin conexión · 2 solo aquí', tone: 'ocre', filled: true });
-    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3 })).toMatchObject({ text: '3 por resolver', tone: 'terracota', filled: true });
+  it('P-53 (D1): cada estado con su tono, su peso y su glifo de trazo, ninguno con fondo', () => {
+    expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia', weight: 400, icon: 'check' });
+    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 2 })).toMatchObject({ text: 'Sin conexión · 2 solo aquí', tone: 'ocre', weight: 500, icon: 'sin-red' });
+    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3 })).toMatchObject({ text: '3 por resolver', tone: 'terracota', weight: 600, icon: 'resolver' });
+    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3, offline: true })).toMatchObject({ tone: 'terracota', weight: 600, icon: 'sin-red' });
   });
 
   it('con red y registros sin enviar: «Por guardar · N solo aquí» en ocre, nunca «Guardado»', () => {
-    expect(saveIndicatorLook({ kind: 'por-guardar', local: 2 })).toMatchObject({ text: 'Por guardar · 2 solo aquí', tone: 'ocre', filled: true });
+    expect(saveIndicatorLook({ kind: 'por-guardar', local: 2 })).toMatchObject({ text: 'Por guardar · 2 solo aquí', tone: 'ocre', weight: 500, icon: 'subir' });
     const markup = draw(createElement(SaveIndicator, { state: { kind: 'por-guardar', local: 2 }, onPress: () => undefined }));
-    expect(markup).toContain('"backgroundColor":"#FBF0D0"');
+    expect(markup).toContain('data-icon="ArrowUp"');
+    expect(markup).toContain('"fontFamily":"LibreFranklin_500Medium","fontSize":13,"lineHeight":18,"flexShrink":1,"minWidth":0,"color":"#755B00"');
+    expect(markup).not.toContain('backgroundColor');
     expect(markup).not.toContain('>Guardado<');
   });
 
-  it('píldora de 32 con zona táctil de 48 × 48; el texto puede partir en dos renglones', () => {
+  it('P-53 (D1): sin cápsula ni punto; glifo y texto a 7, zona táctil de 48 × 48; el texto puede partir en dos renglones', () => {
     const markup = draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }));
     expect(markup).toContain('"minHeight":48,"minWidth":48');
-    expect(markup).toContain('"minHeight":32');
+    expect(markup).not.toContain('"minHeight":32');
+    expect(markup).not.toContain('borderRadius');
+    expect(markup).toContain('"gap":7');
     expect(markup).toContain('"flexShrink":1,"minWidth":0');
   });
 
@@ -223,7 +258,7 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
 
   it('sin red y sin pendientes: nube tachada, sin palomita, y su detalle; al primer cambio, «Sin conexión · 1 solo aquí» (Fable, J)', () => {
     const empty = saveIndicatorLook({ kind: 'sin-conexion', local: 0 });
-    expect(empty).toMatchObject({ text: 'Sin conexión', icon: 'sin-red', filled: false });
+    expect(empty).toMatchObject({ text: 'Sin conexión', icon: 'sin-red', tone: 'neutro', weight: 400 });
     expect(empty.detail).toBe('Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.');
     const markup = draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 0 }, onPress: () => undefined }));
     expect(markup).toContain('data-icon="CloudOff"');
@@ -251,12 +286,24 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(ok).not.toContain('backgroundColor');
   });
 
-  it('ocre y terracota llevan relleno; es un botón de 48 que dice a dónde lleva', () => {
+  it('P-53 (D1): «N por resolver» es triángulo y texto terracota 600, sin relleno; es un botón de 48 que dice a dónde lleva', () => {
     const bad = draw(createElement(SaveIndicator, { state: { kind: 'por-resolver', count: 3 }, onPress: () => undefined }));
     expect(bad).toContain('aria-label="3 por resolver. Abrir Guardado y avisos"');
     expect(bad).toContain('"minHeight":48');
-    expect(bad).toContain('"backgroundColor":"#F6E3E0"');
-    expect(draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }))).toContain('"backgroundColor":"#FBF0D0"');
+    expect(bad).toContain('data-icon="TriangleAlert"');
+    expect(bad).toContain('"fontFamily":"LibreFranklin_600SemiBold"');
+    expect(bad).toContain('"color":"#9B2C2C"');
+    expect(bad).not.toContain('backgroundColor');
+    expect(draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }))).not.toContain('backgroundColor');
+  });
+
+  it('P-53 (D1): ningún glifo del indicador es un círculo (los círculos son del estado del pedido)', () => {
+    const states: SaveState[] = [{ kind: 'guardado' }, { kind: 'por-guardar', local: 1 }, { kind: 'sin-conexion', local: 0 }, { kind: 'sin-conexion', local: 1 },
+      { kind: 'por-resolver', count: 1 }, { kind: 'por-resolver', count: 1, offline: true }, { kind: 'comprobando' }, { kind: 'sin-cuenta' }];
+    for (const state of states) {
+      const markup = draw(createElement(SaveIndicator, { state, onPress: () => undefined }));
+      expect(markup, state.kind).not.toMatch(/data-icon="Circle/);
+    }
   });
 });
 
@@ -283,20 +330,22 @@ describe('pie de acción', () => {
     textScale.value = 1;
   });
 
-  it('la cifra toma el color del dinero: «Falta» ocre, «Pagado» salvia, «Total» en tinta', () => {
+  it('P-53 (ronda 9, 1A): la palabra toma el color del dinero («Falta» ocre, «Pagado» salvia) y la cifra va en `figure`', () => {
     textScale.value = 1;
     expect(footerMoney('Falta')).toBe('falta');
     expect(footerMoney('Pagado')).toBe('pagado');
     expect(footerMoney('Total')).toBe('total');
     expect(footerMoney('Total', 'falta')).toBe('falta');
-    expect(draw(footer())).toContain('"color":"#755B00"');
+    expect(draw(footer())).toMatch(/"color":"#755B00"\}">Falta</);
+    expect(draw(footer())).toMatch(/"color":"#1C2630"\}"[^>]*>\$480.00</);
     const pagado = draw(createElement(ActionFooter, { label: 'Pagado', figure: '$520.00', action: { label: 'Marcar entregado', onPress: () => undefined } }));
-    expect(pagado).toContain('"color":"#2F6B4F"');
+    expect(pagado).toMatch(/"color":"#2F6B4F"\}">Pagado</);
     for (const scheme of ['dia', 'noche'] as const) {
       const c = palettes[scheme];
-      expect(contrast(footerFigureColor(c, 'falta'), c.surface), scheme).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(footerFigureColor(c, 'pagado'), c.surface), scheme).toBeGreaterThanOrEqual(4.5);
-      expect(footerFigureColor(c, 'total')).toBe(c.ink);
+      for (const kind of ['falta', 'pagado', 'total'] as const) {
+        expect(footerFigureColor(c, kind)).toBe(c.figure);
+        expect(contrast(footerWordColor(c, kind), c.surface), `${scheme} ${kind}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
