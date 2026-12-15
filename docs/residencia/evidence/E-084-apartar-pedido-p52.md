@@ -49,4 +49,13 @@ Correcciones, sobre la rama con las puntas nuevas del #404 y del #406:
 - **Fable 5 · dos formatos de hora.** Los turnos dicen «11:30 – 14:30» en 24 horas, como pide el campo «Hora acordada».
 - **Menor de Fable.** El ejemplo del motivo dice «Por ejemplo: clienta frecuente» y ya no se corta.
 - **n3.** Los textos del segmento y del resumen quedan anotados en `design.md` y P-52. **n4.** El conteo de pruebas, abajo.
-- **Capturas nuevas:** `sin-anticipo-motivo` (motivo escrito, botón activo) y, en el editor, `p50-rebajado` (el motivo fuera de mostrador).
+- **Capturas nuevas:** `sin-anticipo-motivo` (motivo escrito, botón activo) y, en el editor, `p50-rebajado` (el motivo fuera de mostrador). Apartar: 20 de 20 sin hallazgos en Día y Noche, a 100 % y 200 %; editor: 32 de 32.
+
+### Ronda 2 (QA PR, `d7bf0ad9`): fusionable; pedidos del orquestador antes de fusionar
+
+- **m1 de QA R3 del #404 · foco viejo tras «Seguir editando».** `closeSheet` recordaba su destino aunque no hubiera hoja abierta. `sheetFocusMemory` (con prueba) lo recuerda solo con una hoja abierta, y «Seguir editando» lo olvida.
+- **Fable · turnos en 12 horas.** Los turnos dicen «11:30 a. m. – 2:30 p. m.», como Reglas (§2.8, `p7-turnos.html`). La ayuda del campo, «24 horas, por ejemplo 15:30», se queda. Reemplaza el punto 5 de la ronda 1.
+- **Fable · «Faltará».** La captura espera `document.fonts.ready` antes de tomarse; con CDP la cifra ya era Libre Caslon Text. Sin cambio de código.
+- **m1 · pruebas de lo nuevo.** `OrderWizard.save.test.ts` suma el aviso de error junto al pie, el foco al chip de fecha, la palomita de la fecha escrita, las opciones en renglones, los turnos en 12 h, el 100 % sin preguntar al salir, «En tienda» y el foco a «‹» al cancelar la salida.
+- **m5 · recorrido de Edge de apartar.** `test-order-conversion.mjs` se reescribe sobre P-52.
+- **n5.** Con 0 % y nada elegido, el botón dice «Apartar».

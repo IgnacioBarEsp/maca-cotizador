@@ -45,3 +45,13 @@ Fable aceptó el diseño y pidió alinear la barra. Correcciones, sobre la rama 
 - **Capturas nuevas:** `aceptada` y `cancelada`, en Día y Noche, a 100 % y 200 %: 24 de 24 sin hallazgos.
 
 Pruebas: vitest de la app 1728 de 1728; `tsc --noEmit` sin errores.
+
+### Ronda 2 (QA PR, `d332bcaf`): fusionable; el #406 se fusionó como `9503c2a3`
+
+Los Minor de R2 se corrigen en el #408 (`claude/lote4-apartar`), que también archiva este change:
+
+- **m2 · el foco no volvía a «⋮».** La corrección de la ronda 1 no bastaba en la web: la hoja retiene el foco mientras sale y lo suelta en la página al desmontarse (la misma causa que R-07 del editor). Las cuatro hojas y `ConfirmSheet` piden el foco otra vez desde `onClosed`; `ConfirmSheet` acepta `onClosed`. Cancelar la cotización devuelve el foco a «‹», porque «⋮» ya no existe. La afirmación de la ronda 1 era incompleta.
+- **m6 · «Deshacer» vivo en una cotización cancelada.** Cancelar quita el aviso flotante y el «Deshacer» de la banda (`dropUndo`).
+- **m1 · pruebas.** `QuoteShareScreen.mounted.test.ts` monta la tarjeta: compartir sin hoja deja «Deshacer» en la banda y lo deshace, caduca a los 5 s, y cancelar lo quita.
+- **m7 · recorrido del editor.** El paso «clienta nueva…» de `test-quote-editor.mjs` afirma la tarjeta P-51 («Para: …», «Compartir», «⋮ › Guardar como ramo nuevo»). Al correrlo apareció un defecto solo de la web: al pasar de «⋮» a «Guardar como ramo nuevo», la hoja del menú, al irse, le quitaba el foco al campo y lo dejaba en «Cancelar». `SystemField` acepta `inputRef` y el campo pide el foco otra vez cuando la hoja anterior termina de irse. El recorrido queda en 14 de 14; ya no busca el lápiz del campo de la casa.
+- **n3.** `TopBar`, `Notice` y `Surface` entran a la vitrina. **n4.** El comentario de `splitQuestion` vuelve a su función. **n5.** `TopBar`: la acción que baja de renglón al 200 % se queda a la derecha (`marginLeft: 'auto'`).

@@ -16,7 +16,11 @@ The app SHALL render quote conversion and counter sale on one screen each. Quote
 
 #### Scenario: Keep the date and the deposit in view
 - **WHEN** the florist chooses the date and the deposit at 360 × 800 with text at 100 %
-- **THEN** the date, delivery and deposit chips stay above the fold, the footer shows «Faltará $X» or «Quedará pagado $total», and rows that do not fit slide sideways instead of wrapping.
+- **THEN** the date, delivery and deposit choices wrap into rows so none is hidden, and the footer shows «Faltará $X» or «Quedará pagado $total».
+
+#### Scenario: Collapse delivery summary while editing deposit
+- **WHEN** the florist enters a deposit amount or chooses a payment method
+- **THEN** the chosen date and delivery stay in the in-place «Resumen del pedido» and the footer figure, without losing the deposit or the delivery inputs.
 
 #### Scenario: Clear hidden fields and enforce validations on save
 - **WHEN** the florist switches from «A domicilio» after entering an address or recipient phone, or leaves the card message empty, and reserves the order

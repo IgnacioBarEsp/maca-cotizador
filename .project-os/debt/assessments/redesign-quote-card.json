@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-quote-card",
+  "date": "2026-12-15",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Tarjeta P-51 del lote 4 (#405). QA PR R1 y R2 fusionables, 0 Blocker y 0 Major. Los Minor de R2 se corrigen en el #408 (pruebas montadas de la banda, foco a «⋮» al cerrar las hojas, «Deshacer» que se va al cancelar, recorrido del editor); sin deuda pendiente."
+}

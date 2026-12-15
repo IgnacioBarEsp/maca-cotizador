@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**148 de 753 escenarios con cobertura** y 3 con cobertura parcial en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**158 de 763 escenarios con cobertura** y 3 con cobertura parcial en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -570,6 +570,15 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Quote editor on the base system with a counter view | Remove a flower with undo | Vitest `product/app/src/ui/QuoteFlow.test.ts` “el − de cada flor la puede quitar con «Deshacer»; con una sola línea se detiene en uno”<br>Vitest `product/app/src/ui/QuoteFlow.test.ts` “«Deshacer» del aviso devuelve la línea a su lugar (m3)” |
 | Quote editor on the base system with a counter view | Day until lote 7 | Vitest `product/app/src/ui/system/vitrinaGate.test.ts` “pinta Día en producción aunque el enlace pida Noche” |
 | Quote editor on the base system with a counter view | Large text | Edge `docs/residencia/evidence/E-082-editor-cotizacion-p50.md` “tras la ronda 1 de QA, 28 de 28” |
+| Quote card on the base system | Ready to send | Vitest `product/app/src/ui/QuoteShareScreen.test.ts` “lista para enviar: el documento lleva foto opcional, nombre, «Para», precio, anticipo, vigencia y la marca; el pie dice el precio y «Compartir»” |
+| Quote card on the base system | Shared | Vitest `product/app/src/ui/QuoteShareScreen.test.ts` “por responder: «Ya aceptó» en el pie; la otra respuesta, compartir otra vez, otra versión, «No la mandé» y cancelar en «⋮»” |
+| Quote card on the base system | Without a photo | Vitest `product/app/src/ui/QuoteShareScreen.test.ts` “sin foto, el documento no guarda hueco ni pide «Agrega una foto»” |
+| Quote card on the base system | Day paper in Night | Vitest `product/app/src/ui/QuoteShareScreen.test.ts` “en Noche la banda dice que la imagen sale en papel claro; en Día no hace falta” |
+| Quote card on the base system | Large text | Edge `docs/residencia/evidence/E-083-tarjeta-cotizacion-p51.md` “24 de 24 sin hallazgos” |
+| Reserve an order on the base system | With the suggested deposit | Vitest `product/app/src/ui/OrderWizard.test.ts` “pie estándar: «Faltará $520.00» y «Apartar con $520.00», apagado sin fecha y diciendo por qué”<br>Vitest `product/app/src/ui/OrderWizard.save.test.ts` “con el anticipo sugerido guarda el 50 % en efectivo, la fecha elegida y sin motivo” |
+| Reserve an order on the base system | Without a date | Vitest `product/app/src/ui/orderReserveView.test.ts` “sin fecha el botón dice por qué está apagado, antes que cualquier otra causa” |
+| Reserve an order on the base system | Without a deposit | Vitest `product/app/src/ui/orderReserveView.test.ts` “sin anticipo el botón lo dice y pide el motivo”<br>Vitest `product/app/src/ui/OrderWizard.save.test.ts` “«Sin anticipo» sin motivo queda apagado; con motivo guarda el motivo y ningún pago; «Forma de pago» se va” |
+| Reserve an order on the base system | Large text | Edge `docs/residencia/evidence/E-084-apartar-pedido-p52.md` “Apartar: 20 de 20 sin hallazgos” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -698,6 +707,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | In-place order detail and actions | Reach existing order tools | sin cobertura |
 | Single-screen in-place order conversion and counter sale | Reserve an accepted quote with an explicit date | sin cobertura |
 | Single-screen in-place order conversion and counter sale | Convert an accepted quote or record a counter sale on one screen | Vitest `product/app/src/ui/OrderWizard.test.ts` “una sola pantalla: cotización aceptada, fechas rápidas, entrega y anticipo con su cifra”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra la venta en tienda en una sola pantalla sin pasos ni segmentos” |
+| Single-screen in-place order conversion and counter sale | Keep the date and the deposit in view | Vitest `product/app/src/ui/OrderWizard.test.ts` “una sola pantalla: cotización aceptada, fechas rápidas, entrega y anticipo con su cifra” |
 | Single-screen in-place order conversion and counter sale | Collapse delivery summary while editing deposit | sin cobertura |
 | Single-screen in-place order conversion and counter sale | Clear hidden fields and enforce validations on save | Vitest `product/app/src/ui/OrdersComponents.test.ts` “valida fechas reales de calendario y sanea campos ocultos al preparar la conversión” |
 | Single-screen in-place order conversion and counter sale | Protect against double submission and Back during save | sin cobertura |

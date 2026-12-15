@@ -23,8 +23,8 @@
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": "docs/residencia/ux/11-galeria.md · P-51 enlaza el change, el issue, las capturas y E-082; lo confirma la CI del PR.",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-51 enlaza el change, el issue, las capturas y E-083; CI en verde en d332bcaf, fusionado en main como 9503c2a3.",
       "justification": null,
       "profileCondition": null
     },
@@ -89,9 +89,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-quote-card/tasks.md",
-      "justification": "QA PR revisa el PR con sus dos mitades, código y diseño; el change se archiva después.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-083-tarjeta-cotizacion-p51.md",
+      "justification": "QA PR con sus dos mitades: R1 sobre 9908d355 (fusionable tras el #404, 5 Minor, 2 Nit) y R2 sobre d332bcaf (fusionable). Minor corregidos en d332bcaf y, los de R2 (m1 pruebas montadas, m2 foco a «⋮» con onClosed, m6 «Deshacer» tras cancelar, m7 recorrido del editor, n3 a n5), en el #408; E-083.",
       "profileCondition": null
     },
     {
@@ -113,9 +113,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-quote-card/tasks.md",
-      "justification": "La da QA PR.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-083-tarjeta-cotizacion-p51.md",
+      "justification": "QA PR R1 y R2 revisan claridad y dueños: E-083 responde punto por punto; las desviaciones de P-06 quedan en design.md y P-51.",
       "profileCondition": null
     },
     {
@@ -158,8 +158,8 @@
     "justification": "La prop multilínea de SystemField es opcional; la lógica de envío no cambia; sin datos que migrar."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/redesign-quote-card/tasks.md",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-083-tarjeta-cotizacion-p51.md",
     "blockers": 0,
     "majors": 0
   },

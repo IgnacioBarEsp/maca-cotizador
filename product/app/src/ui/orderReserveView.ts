@@ -65,7 +65,8 @@ export interface ReserveGaps {
 
 /** The single exit changes its name with the money (Fable): «Apartar con $520.00» or «Apartar sin anticipo». */
 export function reserveAction(summary: ReserveSummary, gaps: ReserveGaps): { label: string; reason: string | null } {
-  const label = summary.advance > 0 ? 'Apartar con ' + formatMoney(summary.advance) : 'Apartar sin anticipo';
+  // Con 0 % y nada elegido dice solo «Apartar»: «sin anticipo» nombraría una opción que nadie eligió (QA, n5 del #408).
+  const label = summary.advance > 0 ? 'Apartar con ' + formatMoney(summary.advance) : gaps.noAdvanceChoice ? 'Apartar' : 'Apartar sin anticipo';
   const reason = gaps.noPrice ? 'La cotización no tiene precio.'
     : gaps.paused ? 'Los pedidos están en pausa.'
     : gaps.noDate ? 'Elige la fecha de entrega para apartar el pedido.'

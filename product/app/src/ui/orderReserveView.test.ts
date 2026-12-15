@@ -50,7 +50,7 @@ describe('P-52: apartar el pedido', () => {
   it('con anticipo sugerido de 0 % no hay nada elegido: el botón pide elegir el anticipo (QA, m2 del #408)', () => {
     const summary = reserveSummary({ ...base, depositPercent: 0, mode: 'sugerido' });
     expect(summary.suggested).toBe(0);
-    expect(reserveAction(summary, { ...none, noAdvanceChoice: true }).reason).toBe('Elige el anticipo para apartar.');
+    expect(reserveAction(summary, { ...none, noAdvanceChoice: true })).toEqual({ label: 'Apartar', reason: 'Elige el anticipo para apartar.' });
   });
 
   it('sin fecha el botón dice por qué está apagado, antes que cualquier otra causa', () => {

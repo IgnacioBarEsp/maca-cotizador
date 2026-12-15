@@ -12,6 +12,11 @@ const ui = vi.hoisted(() => {
     buttons: new Map<string, Record<string, any>>(),
     sheets: new Map<string, Record<string, any>>(),
     segmented: new Map<string, Record<string, any>>(),
+    /** Los grupos de opciones (`accessibilityRole="radiogroup"`): qué componente los dibuja y con qué estilo. */
+    groups: new Map<string, { component: string; style: Record<string, unknown> }>(),
+    topBar: null as Record<string, any> | null,
+    /** Dónde se dibuja cada cosa: dentro del ScrollView o no, y bajo qué testID. Lo crea el doble de react-native. */
+    place: null as unknown as import('react').Context<{ scroll: boolean; ids: string[] }>,
     notices: [] as Record<string, any>[],
     texts: [] as string[],
     footer: null as Record<string, any> | null,
@@ -19,8 +24,8 @@ const ui = vi.hoisted(() => {
     back: null as (() => void) | null,
     // useBack corre una vez en el cuerpo de la pantalla, antes que sus hijos: cada render empieza con el registro limpio.
     reset() {
-      state.chips.clear(); state.fields.clear(); state.buttons.clear(); state.sheets.clear(); state.segmented.clear();
-      state.notices = []; state.texts = []; state.footer = null; state.confirm = null;
+      state.chips.clear(); state.fields.clear(); state.buttons.clear(); state.sheets.clear(); state.segmented.clear(); state.groups.clear();
+      state.topBar = null; state.notices = []; state.texts = []; state.footer = null; state.confirm = null;
     },
   };
   return state;
@@ -32,18 +37,31 @@ const { textOf, pass } = vi.hoisted(() => {
   return { textOf, pass };
 });
 
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => {
+  const { createContext, createElement: h, useContext } = await import('react');
+  ui.place = createContext({ scroll: false as boolean, ids: [] as string[] });
+  const flat = (style: unknown): Record<string, unknown> => Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : style && typeof style === 'object' ? style as Record<string, unknown> : {};
+  const box = (component: string) => (props: Props) => {
+    const where = useContext(ui.place);
+    if (props.accessibilityRole === 'radiogroup') {
+      ui.groups.set(props.accessibilityLabel, { component: props.horizontal ? component + ' horizontal' : component, style: flat(props.contentContainerStyle ?? props.style) });
+    }
+    const next = { scroll: where.scroll || component === 'ScrollView', ids: props.testID ? [...where.ids, props.testID] : where.ids };
+    return h(ui.place.Provider, { value: next }, props.children);
+  };
+  return {
   StyleSheet: { create: <T,>(styles: T) => styles },
-  View: pass,
-  ScrollView: pass,
+  View: box('View'),
+  ScrollView: box('ScrollView'),
   Text: ({ children }: { children?: ReactNode }) => { ui.texts.push(textOf(children)); return null; },
-}));
+  };
+});
 vi.mock('lucide-react-native', () => ({ Calendar: () => null }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'id-ficticio' }));
 vi.mock('../platform/haptics', () => ({ successHaptic() {} }));
 vi.mock('../platform/sounds', () => ({ playSound() {} }));
 vi.mock('./kit', () => ({ useBack: (fn: () => void) => { ui.reset(); ui.back = fn; } }));
-vi.mock('./quoteCardParts', () => ({ CardTopBar: () => null }));
+vi.mock('./quoteCardParts', () => ({ CardTopBar: (props: Props) => { ui.topBar = props; return null; } }));
 vi.mock('./quoteScheme', () => ({ EDITOR_SCHEME: 'claro' }));
 vi.mock('./StaleViewNotice', () => ({ StaleViewNotice: () => null, screenMessage: (message: string) => message }));
 vi.mock('./system/tokens', () => ({ spacing: new Proxy({}, { get: () => 8 }) }));
@@ -63,7 +81,10 @@ vi.mock('./system/BottomSheet', async () => {
   return { SystemSheet: (props: Props) => { ui.sheets.set(props.title, props); return h(Fragment, null, props.children, props.footer); } };
 });
 vi.mock('./system/ConfirmSheet', () => ({ ConfirmSheet: (props: Props) => { ui.confirm = props; return null; } }));
-vi.mock('./system/Notice', () => ({ Notice: (props: Props) => { ui.notices.push(props); return null; } }));
+vi.mock('./system/Notice', async () => {
+  const { useContext } = await import('react');
+  return { Notice: (props: Props) => { ui.notices.push({ ...props, where: useContext(ui.place) }); return null; } };
+});
 vi.mock('./system/Surface', () => ({ Surface: pass }));
 vi.mock('./system/Switch', () => ({ SystemSwitch: () => null }));
 vi.mock('../order/repository', async (importOriginal) => ({
@@ -80,7 +101,7 @@ const convert = vi.mocked(convertOrder);
 // Martes 15 de diciembre de 2026, mediodía en la tienda.
 const NOW = new Date('2026-12-15T18:00:00Z');
 const quote = { id: 'cot-aceptada', status: 'aceptada', clientId: 'cli-1', modelId: null, title: 'Ramo Primaveral', finalPriceCents: 104000, lines: [] };
-const shift = { id: 'turno-tarde', label: 'Tarde', start: '15:00', end: '19:00', weekdays: [0, 1, 2, 3, 4, 5, 6] };
+const shift = { id: 'turno-tarde', label: 'Tarde', start: '11:30', end: '14:30', weekdays: [0, 1, 2, 3, 4, 5, 6] };
 const zone = { id: 'zona-centro', name: 'Centro', suggestedCents: 8000 };
 
 // ── DOM falso mínimo, como OrdersComponents.test.ts: los dobles no dibujan nodos, solo hace falta que react-dom monte.
@@ -145,10 +166,13 @@ async function mount({ depositPercent = 50, change }: { depositPercent?: number;
   } as unknown as SessionApi;
   const container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
   root = createRoot(container);
-  await act(async () => {
-    root?.render(createElement(OrderWizard, { api, source: { kind: 'quote', id: quote.id }, orderId: 'pedido-nuevo', onBack, onSaved }));
+  const draw = (current: SessionApi) => act(async () => {
+    root?.render(createElement(OrderWizard, { api: current, source: { kind: 'quote', id: quote.id }, orderId: 'pedido-nuevo', onBack, onSaved }));
   });
-  return { api, onBack, onSaved };
+  await draw(api);
+  /** La sesión cambia (por ejemplo, su mensaje) y la pantalla se vuelve a dibujar con ella. */
+  const rerender = (patch: Partial<SessionApi>) => draw({ ...api, ...patch } as SessionApi);
+  return { api, onBack, onSaved, rerender };
 }
 function chip(label: string) {
   const found = ui.chips.get(label);
@@ -352,6 +376,7 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     expect(selected()).toEqual(['Hoy 15 dic']);
     expect(ui.chips.has('Efectivo')).toBe(false);
     expect(reason()).toBe('Elige el anticipo para apartar.');
+    expect(ui.footer!.action.label).toBe('Apartar');
     await save();
     expect(convert).not.toHaveBeenCalled();
     await tap('Todo · $1,040.00');
@@ -385,5 +410,87 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     await act(async () => { ui.confirm!.onConfirm(); });
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(convert).not.toHaveBeenCalled();
+  });
+  it('si apartar falla, el aviso terracota queda junto al pie, fuera del ScrollView (M1 del #408)', async () => {
+    const failure = 'No pudimos apartar el pedido. Revisa la conexión e inténtalo otra vez.';
+    const change = vi.fn(async () => null);
+    const { onSaved, rerender } = await mount({ change: change as unknown as SessionApi['change'] });
+    const saveError = () => ui.notices.find((notice) => notice.where.ids.includes('error-apartar'));
+    expect(saveError()).toBeUndefined();
+    await tap('Hoy 15 dic');
+    await save();
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    await rerender({ message: failure });
+    expect(saveError()).toMatchObject({ tone: 'terracota', text: failure });
+    expect(saveError()!.where.scroll).toBe(false);
+    expect(ui.footer!.action.disabled).toBe(false);
+  });
+
+  it('al cerrar la hoja de fecha, el foco vuelve al chip «Otra fecha…» (m3)', async () => {
+    await mount();
+    const focus = vi.fn();
+    chip('Otra fecha…').controlRef.current = { focus };
+    await tap('Otra fecha…');
+    await act(async () => { ui.buttons.get('Cancelar')!.onPress(); });
+    expect(ui.sheets.get('Otra fecha de entrega')!.open).toBe(false);
+    await act(async () => { ui.sheets.get('Otra fecha de entrega')!.onClosed(); });
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('la fecha escrita y elegida lleva la palomita, sin el calendario; sin elegir, el calendario (m4)', async () => {
+    await mount();
+    expect(chip('Otra fecha…').icon).toBeDefined();
+    await tap('Otra fecha…');
+    await write('Fecha de entrega', '20 de diciembre');
+    await act(async () => { ui.buttons.get('Listo')!.onPress(); });
+    expect(chip('20 de diciembre').selected).toBe(true);
+    expect(chip('20 de diciembre').icon).toBeUndefined();
+    await tap('Mañana 16 dic');
+    expect(chip('Otra fecha…').icon).toBeDefined();
+  });
+
+  it('cada grupo de opciones se envuelve en renglones: un View con flexWrap, nunca una fila que se desliza (Fable 1)', async () => {
+    await mount();
+    await tap('Mañana 16 dic');
+    await deliver();
+    expect([...ui.groups.keys()].sort()).toEqual(['Anticipo para apartar', 'Fecha de entrega', 'Forma de pago', 'Turno de envío', 'Zona de envío']);
+    for (const [label, group] of ui.groups) {
+      expect({ label, component: group.component, flexWrap: group.style.flexWrap, flexDirection: group.style.flexDirection })
+        .toEqual({ label, component: 'View', flexWrap: 'wrap', flexDirection: 'row' });
+    }
+  });
+
+  it('el turno dice sus horas con a. m. y p. m. (Fable 5)', async () => {
+    await mount();
+    await tap('Mañana 16 dic');
+    await deliver();
+    expect(chip('Tarde').detail).toBe('11:30\u00a0a.\u00a0m. – 2:30\u00a0p.\u00a0m.');
+  });
+
+  it('con 100 %, salir sin tocar nada vuelve sin preguntar', async () => {
+    const { onBack } = await mount({ depositPercent: 100 });
+    await act(async () => { ui.back!(); });
+    expect(ui.confirm!.open).toBe(false);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('la entrega se elige entre «En tienda» y «A domicilio» (Fable 3)', async () => {
+    await mount();
+    expect(ui.segmented.get('Entrega')!.options).toEqual([{ value: 'recoleccion', label: 'En tienda' }, { value: 'envio', label: 'A domicilio' }]);
+    expect(ui.segmented.get('Entrega')!.value).toBe('recoleccion');
+  });
+
+  it('«Cancelar» en «¿Salir sin guardar este pedido?» devuelve el foco a «‹ Cotización» (W9)', async () => {
+    const { onBack } = await mount();
+    expect(ui.topBar).toMatchObject({ backLabel: 'Cotización', title: 'Apartar pedido' });
+    const focus = vi.fn();
+    ui.topBar!.backRef.current = { focus };
+    await tap('Mañana 16 dic');
+    await act(async () => { ui.topBar!.onBack(); });
+    expect(ui.confirm!.open).toBe(true);
+    await act(async () => { ui.confirm!.onCancel(); });
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(onBack).not.toHaveBeenCalled();
   });
 });

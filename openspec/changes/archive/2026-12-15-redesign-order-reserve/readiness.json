@@ -23,8 +23,8 @@
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": "docs/residencia/ux/11-galeria.md · P-52 enlaza el change, el issue, las capturas y E-082; lo confirma la CI del PR.",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-52 enlaza el change, el issue, las capturas y E-084; CI del #408 en verde.",
       "justification": null,
       "profileCondition": null
     },
@@ -89,9 +89,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-order-reserve/tasks.md",
-      "justification": "QA PR revisa el PR con sus dos mitades, código y diseño; el change se archiva después.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-084-apartar-pedido-p52.md",
+      "justification": "QA PR con sus dos mitades: R1 sobre 4cd8afd0 (1 Major, 4 Minor, 4 Nit; Fable: no, cuatro defectos visibles) y R2 sobre d7bf0ad9 (fusionable). M1, los Minor y los puntos de Fable corregidos; los Minor de R2 (pruebas montadas de lo nuevo, recorrido de Edge) también; E-084.",
       "profileCondition": null
     },
     {
@@ -113,9 +113,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-order-reserve/tasks.md",
-      "justification": "La da QA PR.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-084-apartar-pedido-p52.md",
+      "justification": "QA PR R1 y R2 y el visto bueno de Fable revisan claridad y dueños: E-084 responde punto por punto; las desviaciones quedan en design.md y P-52.",
       "profileCondition": null
     },
     {
@@ -158,8 +158,8 @@
     "justification": "La entrada limpia y el guardado de P-37 no cambian; sin datos que migrar."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/redesign-order-reserve/tasks.md",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-084-apartar-pedido-p52.md",
     "blockers": 0,
     "majors": 0
   },

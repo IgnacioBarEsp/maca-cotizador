@@ -148,6 +148,8 @@ try {
         if (size !== 100) await setTextSize(page, size);
         await act(page);
         await page.waitForTimeout(500);
+        // Fable (R2 del #408): la cifra del pie se captura con las fuentes de la casa ya cargadas.
+        await page.evaluate(() => document.fonts.ready.then(() => document.fonts.status));
         const name = `p52-${state}-${scheme}${size === 100 ? '' : '-200'}`;
         await page.screenshot({ path: join(out, name + '.png') });
         const problems = [...await boxProblems(page), ...await brokenWords(page, 'body', { slides: true })];

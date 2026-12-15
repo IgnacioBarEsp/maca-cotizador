@@ -18,4 +18,4 @@ Reserving an order from an accepted quote SHALL happen in one screen built from 
 
 #### Scenario: Large text
 - **WHEN** the screen is captured at 360 × 800 with text at 200 %
-- **THEN** no word is split, no box leaves the screen outside a row that slides, and every control measures at least 48.
+- **THEN** no word is split, no box leaves the screen, every choice wraps into rows and every control measures at least 48.
