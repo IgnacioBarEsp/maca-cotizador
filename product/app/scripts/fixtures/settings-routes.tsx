@@ -580,7 +580,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     }),
   } as unknown as SessionApi;
   // ?presupuesto (#416): los pedidos guardados de verdad se suman a los de ejemplo, que solo viven en la pantalla.
-  if (flags.has('presupuesto')) {
+  if (new URLSearchParams(location.search).has('presupuesto')) {
     const plain = api.change;
     api.change = (async (action: (deps: CatalogDeps) => Promise<unknown>) => {
       const result = await plain(action as never);
