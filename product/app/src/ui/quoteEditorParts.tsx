@@ -50,15 +50,20 @@ export function CounterBanner({ onShow }: { onShow: () => void }) {
   );
 }
 
-/** La foto 4:5, el nombre del ramo y «Para: …» en una fila del sistema; abre la hoja de nombre y clienta. */
+/**
+ * La foto 4:5, el nombre del ramo y «Para: …» en una fila del sistema; abre la hoja de nombre y clienta. P-53, ronda 9
+ * (4B, M1 de la revisión de QA del PR 3): sin caja, entre dos filetes en `rule` y sin el divisor fino; la foto lleva la sombra baja en Día.
+ */
 export function IdentityCard({ title, clientName, photo, onPress, disabled = false, controlRef }: {
   title: string; clientName: string | null; photo: ReactNode; onPress: () => void; disabled?: boolean; controlRef?: Ref<View>;
 }) {
   const name = title || 'Nombre del ramo en la tarjeta';
   const who = clientName ? `Para: ${clientName}` : 'Para: elige a la clienta';
   return (
-    <ListRow testID="identidad" controlRef={controlRef} title={name} meta={who} leading={photo} onPress={onPress} disabled={disabled}
-      accessibilityLabel={`${name}, ${who}`} accessibilityHint="Cambia el nombre del ramo o la clienta" />
+    <Surface testID="identidad-filetes">
+      <ListRow testID="identidad" controlRef={controlRef} title={name} meta={who} leading={photo} liftLeading onPress={onPress} disabled={disabled}
+        divider={false} accessibilityLabel={`${name}, ${who}`} accessibilityHint="Cambia el nombre del ramo o la clienta" />
+    </Surface>
   );
 }
 
@@ -172,7 +177,7 @@ export function RecipeHeader({ cost, counter }: { cost: string; counter: boolean
   return (
     <View style={styles.recipeHeader}>
       <Text accessibilityRole="header" style={[t.label, { color: c.meta }]}>Receta</Text>
-      {counter ? null : <Text style={[t.meta, { color: c.meta }]}>{`Te cuesta ${cost}`}</Text>}
+      {counter ? null : <Text style={[t.meta, { color: c.meta }]}><AmountText text={`Te cuesta ${cost}`} /></Text>}
     </View>
   );
 }

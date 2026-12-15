@@ -35,6 +35,8 @@ function attributes(props: Props, extra: Record<string, unknown> = {}): Record<s
     // Que el botón escucha la tecla (Reemplazo Astra R3, X: sin esto, Enter mantenido vuelve a repetir).
     'data-keys': typeof props.onKeyDown === 'function' && typeof props.onKeyUp === 'function' ? 'true' : undefined,
     'data-max-font-scale': typeof props.maxFontSizeMultiplier === 'number' ? String(props.maxFontSizeMultiplier) : undefined,
+    // Que una capa no atrapa los toques (QA #412, m5, P4).
+    'data-pointer-events': typeof props.pointerEvents === 'string' ? props.pointerEvents : undefined,
     ...extra,
   };
 }

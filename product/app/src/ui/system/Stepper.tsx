@@ -71,6 +71,15 @@ export function quantityFieldWidth(text: string, textScale: number): number {
   return Math.min(QUANTITY_MOST, Math.max(heights.touch, Math.ceil(spacing.s16 + text.length * DIGIT_WIDTH * textScale)));
 }
 
+/**
+ * P-53 (Fable por delegación, §2.9 corregido): la cantidad va en Libre Franklin 600, centrada en un hueco de ancho fijo
+ * para que los pasos no se muevan al escribir; el hueco cabe tres cifras y solo crece con una cantidad más larga.
+ */
+export function quantitySlotWidth(text: string, textScale: number): number {
+  return quantityFieldWidth(text.length < QUANTITY_SLOT.length ? QUANTITY_SLOT : text, textScale);
+}
+
+const QUANTITY_SLOT = '000';
 const DIGIT_WIDTH = 10;
 const QUANTITY_MOST = 96;
 
@@ -94,13 +103,14 @@ function QuantityInput({ label, unit, input, disabled }: { label: string; unit?:
       selectTextOnFocus
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={[t.rowTitle, t.money, styles.input, { width: quantityFieldWidth(input.text, scale), color: c.ink, borderColor: ring }, halo]}
+      style={[t.rowTitle, styles.input, { width: quantitySlotWidth(input.text, scale), color: c.ink, borderColor: ring }, halo]}
     />
   );
 }
 
 export function Stepper({ value, onChange, min = 0, max = Number.POSITIVE_INFINITY, step = 1, label, unit, labelHidden = false, input, disabled = false }: StepperProps) {
   const { c, t } = useSystem();
+  const scale = useTextScale();
   const atMin = disabled || value <= min;
   const atMax = disabled || value >= max;
   const figure = unit ? `${value} ${unit}` : String(value);
@@ -111,7 +121,7 @@ export function Stepper({ value, onChange, min = 0, max = Number.POSITIVE_INFINI
         <StepButton icon={Minus} spoken={`Quitar uno, ${label}`} disabled={atMin} onPress={() => onChange(stepValue(value, -1, min, max, step))} />
         {input ? <QuantityInput label={label} unit={unit} input={input} disabled={disabled} /> : (
           <Text accessibilityLabel={`${label}: ${figure}`} accessibilityLiveRegion="polite"
-            style={[t.rowTitle, t.money, styles.figure, { color: c.ink }]}>{figure}</Text>
+            style={[t.rowTitle, styles.figure, { minWidth: quantitySlotWidth('', scale), color: c.ink }]}>{figure}</Text>
         )}
         <StepButton icon={Plus} spoken={`Agregar uno, ${label}`} disabled={atMax} onPress={() => onChange(stepValue(value, 1, min, max, step))} />
       </View>

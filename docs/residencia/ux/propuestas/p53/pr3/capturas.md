@@ -17,6 +17,24 @@ Revisión de estas tomas:
   `p52-con-anticipo-noche.png`, con `scripts/capturar-apartar-pedido.mjs`): sus 20 estados en Día, Noche y 200 % pasan
   y el script termina sin hallazgos.
 
+## Tras la revisión R1 de QA y el visto bueno de Fable
+
+[Hoja de las correcciones](r1-correcciones.png), a 360 × 800 sobre el papel. Las tomas anteriores de este PR salían de
+la vitrina sin el papel y algunas eran idénticas a las del PR 2; estas se rehicieron con los tres scripts después de los
+cambios (vitrina, editor y «Apartar pedido», los tres sin hallazgos):
+
+- `p50-mediano-dia.png`, `p50-mediano-noche.png` y `p50-mediano-dia-200.png`: la ficha del ramo entre filetes, con su
+  foto levantada en Día; «Te cuesta», «$9.00 el tallo» y «18 tallos · $162.02» con la cifra en Caslon; la cantidad en
+  Franklin 600 en su hueco fijo.
+- `p52-con-anticipo-dia.png` y `p52-con-anticipo-noche.png` (la de Noche ahora sí sale en Noche): «Anticipo 50 % ·
+  $244.12» y «Todo · $488.23» con la cifra en Caslon.
+- `pildoras-dia.png` y `pildoras-noche.png`: la agenda en «modalidad · nombre» («Envío · Florista ficticia»), también en
+  el tercer renglón («Recoge en tienda · Destinataria ficticia»).
+- `campo-dia.png` y `campo-noche.png`: «Quedará saldo» en salvia y su cifra en Caslon.
+- `aviso-sobre-pie-dia.png` y `aviso-sobre-pie-noche.png`: el aviso con la sombra media en Día y sin sombra en Noche.
+- `guardado-*`, `tokens-*`, `botones-*`, `pie-*`, `lista-*` y `hoja-abierta-*`: rehechas sobre el `meta` nuevo de Día
+  (`#525C66`).
+
 ## Informe del script
 
 Edge con Playwright, 360 × 800, «Reducir movimiento» del navegador encendido para que las tomas sean estables. Cada

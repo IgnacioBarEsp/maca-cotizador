@@ -55,3 +55,10 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
   vitrina 0 FAIL, editor y tarjeta sin hallazgos. Android exportado con Hermes.
   [Comparación con la ronda 9](../ux/propuestas/p53/pr3/comparacion-pr3.png). Pendiente: ver la sombra en un teléfono.
   Integrado con el lote 4 completo: «Apartar pedido» (#408) también va sobre el papel; su script, sin hallazgos.
+  Tras la revisión R1 de QA del #412 (`REVISION-P53-3-R1.md`, fuera del repositorio; 1 Major, 5 Minor y 4 Nit) y el visto
+  bueno de Fable (tarea 4.9): la ficha del ramo entre filetes y su foto con la sombra baja; el aviso flotante con la sombra
+  media teñida (ninguna en Noche); `meta` de Día en `#525C66`; los importes chicos en Caslon y `figure`; la cantidad en
+  Franklin 600 con hueco fijo; «modalidad · nombre» en la agenda. **El grano queda solo en la web:** en Android, React
+  Native arma un mapa de bits del tamaño de la vista para el mosaico y lo repite en píxeles físicos; mientras no se mida
+  en un teléfono, Android lleva solo el degradado, la salida que prevé ESPECIFICACION §2.10. Pendiente: medir la sombra
+  y el grano en un teléfono real.

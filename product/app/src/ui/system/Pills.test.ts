@@ -132,15 +132,19 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
   const row = { hour: 'Sin hora', name: 'Ramo Atardecer', state: 'Apartado' as const, money: { kind: 'falta' as const, cents: 52000 },
     client: 'Destinataria ficticia', mode: 'Recoge en tienda', noDeposit: true };
 
-  it('la clienta va antes que la modalidad, y la modalidad no lleva «…»: si no cabe se quita entera', () => {
+  // Fable por delegación (15 dic, noche): «modalidad · nombre», el orden de la especificación y del prototipo.
+  it('la modalidad va antes que la clienta, sin «…»: si las dos no caben, la modalidad se quita entera y el nombre se queda', () => {
     textScale.value = 1;
     const markup = draw(createElement(AgendaRow, row));
     const who = markup.slice(markup.indexOf('data-testid="agenda-quien"'));
-    expect(who.indexOf('Destinataria ficticia')).toBeLessThan(who.indexOf('· Recoge en tienda'));
-    // El renglón mide uno de alto y oculta lo que pasa al segundo: ahí cae la modalidad.
+    expect(who).toMatch(/data-testid="agenda-modalidad"[^>]*>Recoge en tienda · <\/span><span data-testid="agenda-clienta"[^>]*>Destinataria ficticia</);
     expect(markup).toMatch(/"flexWrap":"wrap"[^}]*"overflow":"hidden"[^}]*"height":18/);
-    expect(markup).toMatch(/data-testid="agenda-modalidad"[^>]*"flexShrink":0/);
     expect(markup).toContain('>Sin anticipo<');
+    // Caso negativo: medido, «Recoge en tienda · Destinataria ficticia» no cabe y la clienta sí: sale sin modalidad.
+    const tight = draw(createElement(AgendaRow, { ...row, measured: { name: 60, room: 100, said: 180 } }));
+    expect(tight).not.toContain('data-testid="agenda-modalidad"');
+    expect(tight).toContain('>Destinataria ficticia<');
+    expect(tight).not.toContain('…');
   });
 
   it('si el nombre completo de la clienta no cabe, la persona baja; nunca «Destinataria…» (P-53, §2.2; QA #411, M1)', () => {
@@ -326,7 +330,7 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     const ok = draw(createElement(SaveIndicator, { state: { kind: 'guardado' }, onPress: () => undefined }));
     expect(ok).toContain('data-icon="Check"');
     expect(ok).toContain('data-color="#2F6B4F"');
-    expect(ok).toContain('"color":"#5E6873"');
+    expect(ok).toContain('"color":"#525C66"');
     expect(ok).not.toContain('backgroundColor');
   });
 

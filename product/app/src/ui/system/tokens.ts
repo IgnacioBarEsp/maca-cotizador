@@ -48,7 +48,8 @@ export interface Palette {
 export const palettes: Record<Scheme, Palette> = {
   dia: {
     bg: '#F5F1EA', surface: '#FFFDF9', surfaceRaised: '#FFFDF9', ink: '#2E4A63', primary: '#2E4A63', onPrimary: '#FFFDF9',
-    meta: '#5E6873', link: '#4A6D8C', line: '#E3DCD0', fieldBorder: '#8E8474', skeleton: '#EAE4D8',
+    // P-53 (§2.10, Fable): #525C66; #5E6873 daba 4.74:1 en el extremo oscuro del papel y 4.51:1 sobre su grano.
+    meta: '#525C66', link: '#4A6D8C', line: '#E3DCD0', fieldBorder: '#8E8474', skeleton: '#EAE4D8',
     selected: '#E6EDF3', selectedBorder: '#2E4A63', brand: '#C9A227', veil: 'rgba(46, 74, 99, 0.45)',
     danger: '#9B2C2C', onDanger: '#FFFDF9',
     ocre: '#755B00', ocreSoft: '#FBF0D0', salvia: '#2F6B4F', salviaSoft: '#E3EFE6',

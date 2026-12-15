@@ -12,7 +12,7 @@ vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.
 
 import { ListRow, rowStacks } from './ListRow';
 import { Surface } from './Surface';
-import { quantityFieldWidth, Stepper, stepValue } from './Stepper';
+import { quantityFieldWidth, quantitySlotWidth, Stepper, stepValue } from './Stepper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, DISABLED_OPACITY, palettes } from './tokens';
@@ -58,8 +58,11 @@ describe('ListRow', () => {
   it('lote 4 (P-50): miniatura antes del texto, varias líneas de meta y el nombre que se oye', () => {
     const markup = draw(row({ leading: createElement('span', null, 'foto'), meta: ['$9.00 el tallo', '12 tallos · $108.00'], value: undefined, accessibilityLabel: 'Cambiar Rosa' }));
     expect(markup.indexOf('foto')).toBeLessThan(markup.indexOf('Ana López'));
-    expect(markup).toContain('>$9.00 el tallo</span>');
-    expect(markup).toContain('>12 tallos · $108.00</span>');
+    // §2.10 (QA del PR 3, m3): el importe de cada renglón en Caslon y `figure`; el resto del renglón en meta, en la sans.
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$9\.00<\/span> el tallo<\/span>/);
+    expect(markup).toMatch(/>12 tallos · <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$108\.00<\/span><\/span>/);
+    // Caso negativo: el renglón entero no pasa a Caslon.
+    expect(markup).not.toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*>12 tallos/);
     expect(markup).toContain('aria-label="Cambiar Rosa"');
   });
 
@@ -119,10 +122,12 @@ describe('Stepper', () => {
     expect(markup).not.toMatch(/"border(Width|Color)"/);
   });
 
-  it('cifra tabular al centro, anunciada al cambiar', () => {
+  // P-53 (Fable por delegación, §2.9 corregido): la cantidad va en Libre Franklin 600 en un hueco fijo, no en Caslon.
+  it('cantidad en Franklin 600 al centro de un hueco fijo, anunciada al cambiar', () => {
     const markup = draw(stepper());
     expect(markup).toContain('>3 tallos</span>');
-    expect(markup).toContain('"fontVariant":["tabular-nums"]');
+    expect(markup).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*"minWidth":48[^>]*>3 tallos</);
+    expect(markup).not.toContain('LibreCaslonText');
     expect(markup).toContain('aria-live="polite"');
     expect(markup).toContain('aria-label="Tallos: 3 tallos"');
   });
@@ -170,6 +175,9 @@ describe('Stepper', () => {
     expect(quantityFieldWidth('12.5', 1)).toBeGreaterThan(48);
     expect(quantityFieldWidth('18', 2)).toBeGreaterThan(48);
     expect(quantityFieldWidth('0.1234567', 2)).toBe(96);
+    // P-53 (Fable): el hueco es fijo hasta tres cifras, así «1» y «185» no mueven los pasos, tampoco al 200 %.
+    for (const scale of [1, 2]) expect(quantitySlotWidth('1', scale)).toBe(quantitySlotWidth('185', scale));
+    expect(quantitySlotWidth('12.5', 2)).toBeGreaterThan(quantitySlotWidth('185', 2));
     const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '18', onChangeText: () => undefined } }));
     // P-53: el campo de la cantidad lleva el radio de control (4), como los pasos; nunca 0 (QA #411, m4, St1).
     expect(markup).toContain('"borderWidth":2,"borderRadius":4');

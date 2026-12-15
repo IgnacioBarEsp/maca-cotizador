@@ -5,6 +5,7 @@
 import { useState, type Ref } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { cappedSize, TITLE_MAX_SCALE } from '../textScale';
+import { AmountText } from './AmountText';
 import { useSystem } from './SystemProvider';
 import { fieldLook } from './TextField';
 import { radii, spacing } from './tokens';
@@ -60,7 +61,7 @@ export function AmountField({ label, value, onChangeText, hint, error, onBlur, i
         </View>
       </View>
       {error ? <Text accessibilityLiveRegion="polite" style={[t.meta, { color: c.terracota }]}>{error}</Text>
-        : hint ? <Text style={[t.meta, { color: c.meta }]}>{hint}</Text> : null}
+        : hint ? <Text style={[t.meta, { color: c.meta }]}><AmountText text={hint} /></Text> : null}
     </View>
   );
 }

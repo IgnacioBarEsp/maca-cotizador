@@ -1,5 +1,7 @@
 // P-53, ronda 9 (5A + 5B): el papel con luz y la profundidad solo en lo que flota (Día con sombras teñidas de tinta;
 // Noche sin sombras, con su superficie y filete). Lo dibujado se lee como HTML con su estilo aplanado.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,13 +19,20 @@ import { Inbox } from 'lucide-react-native';
 import { ActionFooter } from './ActionFooter';
 import { SystemButton } from './Button';
 import { NavBar } from './NavBar';
-import { Paper } from './Paper';
+import { grainOn, Paper } from './Paper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { buttonShadow, contrast, floatShadow, palettes, SHADOWS, shadowTransition } from './tokens';
 
 function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia', reduced = false) {
   return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: reduced }, node)));
+}
+
+/** El papel con el píxel más oscuro del grano encima: gris #808080 con alfa 13/255. */
+function overGrain(hex: string): string {
+  const alpha = 13 / 255;
+  const mix = (at: number) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - alpha) + 128 * alpha);
+  return '#' + [1, 3, 5].map((at) => mix(at).toString(16).padStart(2, '0')).join('');
 }
 
 describe('Paper (5A)', () => {
@@ -36,7 +45,15 @@ describe('Paper (5A)', () => {
     // Caso negativo medido en Edge: sin ancho y alto explícitos, react-native-web dejaba el grano en un solo cuadro de 128.
     expect(markup).toMatch(/data-testid="papel-grano" data-style="\{[^>]*"width":"100%","height":"100%"\}"/);
     expect(markup).toMatch(/aria-hidden="true"[^>]*>[\s\S]*papel-grano/);
+    // QA #412, m5 (P4): la capa del papel no atrapa los toques.
+    expect(markup).toMatch(/<div aria-hidden="true"[^>]*data-pointer-events="none"/);
     expect(markup).toContain('contenido');
+  });
+
+  it('el grano solo en la web: Android lleva el degradado hasta medirlo en un teléfono (QA #412, m4)', () => {
+    expect(grainOn('web')).toBe(true);
+    expect(grainOn('android')).toBe(false);
+    expect(grainOn('ios')).toBe(false);
   });
 
   it('en Noche, el mismo papel en sus tonos oscuros', () => {
@@ -55,7 +72,12 @@ describe('Paper (5A)', () => {
         // El filete con significado (4B) se ve a 3:1.
         expect(contrast(c.rule, paper), `${scheme} filete`).toBeGreaterThanOrEqual(3);
       }
+      // QA #412, m2: meta también sobre el relleno tonal y sobre el píxel más oscuro del grano (gris 128 al 13/255).
+      expect(contrast(c.meta, c.tonal), `${scheme} meta sobre tonal`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.meta, overGrain(c.paperBottom)), `${scheme} meta sobre el grano`).toBeGreaterThanOrEqual(4.5);
     }
+    // Caso negativo: el meta anterior no llegaba sobre el tonal.
+    expect(contrast('#5E6873', palettes.dia.tonal)).toBeLessThan(4.5);
   });
 });
 
@@ -99,5 +121,49 @@ describe('Profundidad (5B): solo en lo que flota, solo de Día', () => {
     // El pie dibujado en línea (vitrina) no flota: sin sombra.
     const inline = draw(createElement(ActionFooter, { figure: '$1.00', inline: true, action: { label: 'Ver', onPress: () => undefined } }));
     expect(inline).not.toContain(SHADOWS.media);
+  });
+});
+
+/**
+ * QA #412, m5: lo que la vista estática no alcanza (el estado presionado vive en `useState`) se fija en la fuente, con un
+ * caso negativo por regla. Q1 y C1: el editor, la tarjeta y «Apartar» van sobre el papel. B1 y B3: el botón presionado
+ * pasa su estado a la sombra, y la caja de la sombra lleva el radio del botón. A2: el flotante también.
+ */
+describe('Papel y profundidad en su uso (QA #412, m5)', () => {
+  const source = (name: string) => readFileSync(join(__dirname, name), 'utf8');
+  function depthViolations(read: (name: string) => string): string[] {
+    const found: string[] = [];
+    for (const file of ['../QuoteFlow.tsx', '../QuoteShareScreen.tsx', '../OrderWizard.tsx']) {
+      if (!/<Paper style=\{styles\.page\}>/.test(read(file))) found.push(`sin papel en ${file}`);
+    }
+    const button = read('Button.tsx');
+    if (!button.includes('buttonShadow(scheme, level, disabled, pressed && !off)')) found.push('botón presionado sin su sombra');
+    if (!/shadowBox: \{ borderRadius: radii\.button \}/.test(button)) found.push('sombra del botón sin radio');
+    const fab = read('Fab.tsx');
+    if (!fab.includes('fabShadow(scheme, pressed)') || !fab.includes('onPressIn={() => setPressed(true)}')) found.push('flotante sin presionado');
+    return found;
+  }
+
+  it('el editor, la tarjeta y «Apartar» van sobre el papel; botón y flotante pasan su presionado a la sombra', () => {
+    expect(depthViolations(source)).toEqual([]);
+  });
+
+  it('casos negativos: cada regla ve su regresión', () => {
+    const mutated = (file: string, before: string, after: string) => (name: string) => {
+      const text = source(name);
+      if (name !== file) return text;
+      expect(text).toContain(before);
+      return text.replace(before, after);
+    };
+    for (const [file, before, after, rule] of [
+      ['../QuoteFlow.tsx', '<Paper style={styles.page}>', '<View style={styles.page}>', 'sin papel en ../QuoteFlow.tsx'],
+      ['../QuoteShareScreen.tsx', '<Paper style={styles.page}>', '<View style={styles.page}>', 'sin papel en ../QuoteShareScreen.tsx'],
+      ['../OrderWizard.tsx', '<Paper style={styles.page}>', '<View style={styles.page}>', 'sin papel en ../OrderWizard.tsx'],
+      ['Button.tsx', 'pressed && !off)', 'false)', 'botón presionado sin su sombra'],
+      ['Button.tsx', 'shadowBox: { borderRadius: radii.button }', 'shadowBox: {}', 'sombra del botón sin radio'],
+      ['Fab.tsx', 'fabShadow(scheme, pressed)', 'fabShadow(scheme)', 'flotante sin presionado'],
+    ] as const) {
+      expect(depthViolations(mutated(file, before, after))).toContain(rule);
+    }
   });
 });
