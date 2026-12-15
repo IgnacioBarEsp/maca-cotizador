@@ -8,7 +8,6 @@ import type { Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
-import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments, overpayment, PaymentReview, paymentGuard } from './OrderPayments';
@@ -868,16 +867,12 @@ describe('Pedidos en el árbol renderizado', () => {
     ] } } as unknown as SessionApi;
     const receipt = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: privacyApi,
       order: { ...order, fields: privateFields }, onBack() {} }));
-    const card = renderToStaticMarkup(createElement(QuoteShareScreen, { api: privacyApi, quote, backLabel: 'Cotizar',
-      onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {} }));
-    for (const [markup, action] of [[receipt, />Compartir<\/button>/g], [card, />Enviar<\/button>/g]] as const) {
-      expect(markup.match(action)).toHaveLength(1);
-      expect(markup).not.toContain('CENTINELA');
-    }
+    // La tarjeta de cotización tiene su propia prueba de privacidad en QuoteShareScreen.test.ts (P-51).
+    expect(receipt.match(/>Compartir<\/button>/g)).toHaveLength(1);
+    expect(receipt).not.toContain('CENTINELA');
     expect(receipt).toContain('D4-0142-B');
     expect(receipt).not.toContain('Folio del pedido');
     expect(receipt).not.toContain('Incluir la foto del ramo');
-    expect(card).toContain('Ramo ficticio');
   });
 
   it('P-15 A′: la tarjeta del comprobante, que es también el PNG, suma Ramo y Envío antes del Total', () => {
@@ -1255,90 +1250,5 @@ describe('Pedidos en el árbol renderizado', () => {
     }
   });
 
-  it('muestra título de estado, botón primario y filas secundarias correctas en los 6 estados de cotización (#172)', () => {
-    const future = '2099-12-31';
-    const past = '2026-01-01';
-    const baseQuote = {
-      id: 'cot-estado', clientId: 'cli-1', title: 'Ramo Primaveral',
-      finalPriceCents: 145000, costCents: 65432, shareDescription: 'Rosas y eucalipto',
-      shareDepositPercent: 50, shareImage: false, sharePhotoKey: null,
-      references: [{ label: 'Ref secreta', priceCents: 99999 }],
-    } as unknown as QuoteRecord;
-    const baseApi = {
-      ...api,
-      quoteData: { ...api.quoteData, validDays: 3, quotes: [], clients: [{ id: 'cli-1', name: 'Valeria Ficticia', phone: '5550001111', notes: 'NOTA_SECRETA' }] },
-      orderData: { ...api.orderData, orders: [] },
-    } as unknown as SessionApi;
-
-    const renderQuote = (patch: Record<string, unknown>, extraApi?: Partial<SessionApi>) => {
-      const q = { ...baseQuote, ...patch } as unknown as QuoteRecord;
-      const scopedApi = { ...baseApi, ...extraApi, quoteData: { ...baseApi.quoteData, quotes: [q] } } as unknown as SessionApi;
-      return renderToStaticMarkup(createElement(QuoteShareScreen, {
-        api: scopedApi, quote: q, backLabel: 'Cotizar',
-        onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {},
-      }));
-    };
-
-    const draftHtml = renderQuote({ status: 'borrador', validUntil: future });
-    expect(draftHtml).toContain('Lista para enviar');
-    expect(draftHtml).toContain('Para Valeria Ficticia');
-    expect(draftHtml).toContain('Enviar</button>');
-    expect(draftHtml).toContain('Ya la mandé');
-    expect(draftHtml).not.toMatch(/Ya aceptó|No la mandé|Compartir/);
-    expect(draftHtml).toContain('Guardar como ramo nuevo');
-    expect(draftHtml).not.toMatch(/654\.32|999\.99|NOTA_SECRETA|5550001111/);
-
-    const sentHtml = renderQuote({ status: 'enviada', validUntil: future });
-    expect(sentHtml).toContain('Por responder');
-    expect(sentHtml).toContain('Ya aceptó</button>');
-    expect(sentHtml).toContain('Enviar otra vez');
-    // P-37 (AG-370): opened later, «No la mandé» and «Cancelar cotización» wait in ⋮; «No le interesó» is the one way out in sight.
-    expect(sentHtml).not.toContain('No la mandé');
-    expect(sentHtml).not.toContain('Cancelar cotización');
-    expect(sentHtml).toContain('No le interesó');
-    const sentToday = renderQuote({ status: 'enviada', sentAt: new Date().toISOString(), validUntil: future });
-    expect(sentToday.replace(/\u00a0/g, ' ')).toContain('Valeria Ficticia · desde hoy');
-    // The app cannot know that the message went out, so it never says so.
-    for (const html of [sentHtml, sentToday]) expect(html).not.toMatch(/enviada|enviad[ao]|mandaste|se envió/i);
-    expect(sentHtml).toContain('Hacer otra versión');
-    expect(sentHtml).toContain('Ya aceptó');
-    expect(sentHtml).toContain('No le interesó');
-    // «Cancelar cotización» waits in ⋮ (P-37, AG-370).
-
-    const expiredHtml = renderQuote({ status: 'enviada', validUntil: past });
-    expect(expiredHtml).toContain('Vencida');
-    expect(expiredHtml).toContain('Hacer otra versión</button>');
-    expect(expiredHtml).not.toContain('Enviar');
-    expect(expiredHtml).toContain('Ya aceptó');
-    expect(expiredHtml).not.toContain('No la mandé'); // in ⋮ (P-37)
-
-    const acceptedConvertHtml = renderQuote({ status: 'aceptada', validUntil: future });
-    expect(acceptedConvertHtml).toContain('Aceptada');
-    expect(acceptedConvertHtml).toContain('Apartar el pedido</button>');
-    expect(acceptedConvertHtml).not.toMatch(/Deshacer|No la mandé/);
-    expect(acceptedConvertHtml).toContain('Hacer otra versión');
-
-    const acceptedOrderHtml = renderQuote(
-      { id: 'cotizacion-ficticia', status: 'aceptada', validUntil: future },
-      { orderData: api.orderData },
-    );
-    expect(acceptedOrderHtml).toContain('Ver pedido D4-0142-B</button>');
-
-    const rejectedHtml = renderQuote({ status: 'rechazada', validUntil: future });
-    expect(rejectedHtml).toContain('Rechazada');
-    expect(rejectedHtml).toContain('Hacer otra versión');
-    expect(rejectedHtml).not.toContain('Enviar');
-
-    const canceledHtml = renderQuote({ status: 'cancelada', validUntil: future });
-    expect(canceledHtml).toContain('Cancelada');
-    expect(canceledHtml).toContain('Hacer otra versión');
-    expect(canceledHtml).not.toContain('Enviar');
-
-    const blockedHtml = renderQuote(
-      { id: 'cot-bloqueada', status: 'aceptada', validUntil: future },
-      { failed: [{ opId: 'op-1', op: { entity: 'order', entityId: 'ord-1', kind: 'create', fields: { quoteId: 'cot-bloqueada' } } }] as unknown as SessionApi['failed'] },
-    );
-    expect(blockedHtml).toContain('data-tone="info"');
-    expect(blockedHtml).not.toContain('data-tone="warn"');
-  });
+  // Los seis estados de la tarjeta de cotización (#172) se prueban en QuoteShareScreen.test.ts, sobre el sistema (P-51).
 });

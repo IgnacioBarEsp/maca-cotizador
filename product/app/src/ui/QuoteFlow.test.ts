@@ -150,7 +150,7 @@ describe('tarjeta de un Ramo especial (#49)', () => {
   // Revisión nube #49, B1: al enviar, la lista que vio la clienta llega a lo que se guarda.
   it('al enviar, la pantalla de la tarjeta pasa la lista que mostró', () => {
     const source = readFileSync(join(__dirname, 'QuoteShareScreen.tsx'), 'utf8');
-    expect(source).toMatch(/transitionQuote\(deps, current\.id, status, \{[^}]*description: sharedDescription/);
+    expect(source).toMatch(/transitionQuote\(deps, current\.id, \w+, \{[^}]*description: sharedDescription/);
   });
 });
 
