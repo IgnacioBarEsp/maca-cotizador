@@ -160,7 +160,7 @@ export function discoverScreens(files: SourceFile[]): Found[] {
 /** Los comienzos de etiqueta que borran o mueven dinero. Una etiqueta nueva con otro verbo se agrega aquí (design.md de #219). */
 export const GUARDED_VERBS = [
   'Borrar', 'Quitar', 'Eliminar', 'Anular', 'Descartar', 'Restaurar', 'Salir sin guardar', 'Cancelar pedido',
-  'Cancelar cotización', 'Liquidar', 'Pagó todo', 'Guardar pago', 'Guardar venta', 'Registrar venta', 'Confirmar pedido', 'Olvidé mi clave',
+  'Cancelar cotización', 'Liquidar', 'Pagó todo', 'Guardar pago', 'Guardar venta', 'Registrar venta', 'Confirmar pedido', 'Apartar con', 'Apartar sin anticipo', 'Olvidé mi clave',
   'Deshacer la carga', 'Canjear',
 ];
 const STARTS = new RegExp(`^(?:${GUARDED_VERBS.join('|')})`);

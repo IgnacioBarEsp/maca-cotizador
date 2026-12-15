@@ -44,8 +44,10 @@ export async function setTextSize(page, percent) {
 // Every visible word under the root that the browser drew on more than one line, or whose box crosses the right edge
 // of the window. Returns «word (reason)» strings; an empty list means no word broke.
 // `silent` also reads what the screen draws and TalkBack skips, such as the figures of a ruler.
-export async function brokenWords(page, selector = 'body', { silent = false } = {}) {
-  return page.evaluate(([rootSelector, all]) => {
+export async function brokenWords(page, selector = 'body', { silent = false, slides = false } = {}) {
+  return page.evaluate(([rootSelector, all, sliding]) => {
+    // With `slides`, a word inside a row that slides sideways (overflow-x) may sit past the edge: it is reached by sliding.
+    const inSlider = (el) => { for (let up = el; up; up = up.parentElement) { const o = getComputedStyle(up).overflowX; if (o === 'auto' || o === 'scroll') return true; } return false; };
     const root = document.querySelector(rootSelector);
     if (!root) throw new Error(`Falta ${rootSelector}`);
     const found = [];
@@ -63,11 +65,11 @@ export async function brokenWords(page, selector = 'body', { silent = false } = 
         if (rects.length === 0) continue;
         const lines = new Set(rects.map((rect) => Math.round(rect.top)));
         if (lines.size > 1) found.push(`${match[0]} (partida en ${lines.size} líneas)`);
-        else if (Math.max(...rects.map((rect) => rect.right)) > innerWidth + 1) found.push(`${match[0]} (se sale de la pantalla)`);
+        else if (Math.max(...rects.map((rect) => rect.right)) > innerWidth + 1 && !(sliding && inSlider(element))) found.push(`${match[0]} (se sale de la pantalla)`);
       }
     }
     return found;
-  }, [selector, silent]);
+  }, [selector, silent, slides]);
 }
 
 // The box of the first visible element whose own text is exactly `text`.

@@ -92,6 +92,13 @@ const STATES = {
     await page.getByRole('button', { name: 'Ver para enviar' }).click();
     await page.getByText('Elige un motivo para continuar.').waitFor();
   },
+  // Fable (visto bueno del lote 4): el motivo del precio fuera de mostrador, con el costo y la ganancia a la vista.
+  rebajado: async (page) => {
+    await page.getByLabel('Precio de la cotización, en pesos').fill('100');
+    await page.getByRole('button', { name: 'Ver para enviar' }).click();
+    await page.getByText('Elige un motivo para continuar.').waitFor();
+    await page.getByText('Elige un motivo para continuar.').scrollIntoViewIfNeeded();
+  },
   'nombre-y-clienta': async (page) => {
     await page.getByTestId('identidad').click();
     await page.getByRole('dialog').or(page.getByText('Nombre y clienta')).first().waitFor();

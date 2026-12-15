@@ -40,6 +40,7 @@ const styles = StyleSheet.create({
   // El botón en línea se pega arriba (`alignSelf: flex-start`); en la barra va al centro, como el título y la acción.
   back: { flexShrink: 1, minWidth: 0, alignSelf: 'center' },
   title: { flexGrow: 1, flexShrink: 1, minWidth: 0, textAlign: 'center' },
-  side: { flexShrink: 0, alignSelf: 'center' },
+  // `marginLeft: auto`: al 200 % la acción que baja de renglón se queda a la derecha (QA R2 del #406, n5).
+  side: { flexShrink: 0, alignSelf: 'center', marginLeft: 'auto' },
   room: { width: heights.touch },
 });

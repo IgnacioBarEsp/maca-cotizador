@@ -3,7 +3,7 @@
 // de 13 debajo. Importe: «$» fijo y formato al salir; sin «MXN» (veredicto §2.6). `suffix` es para unidades como «c/tallo». Sin subrayados ni lápices.
 // Solo lectura (un folio) no es un campo apagado: es un dato, etiqueta en meta y valor en tinta, sin caja. El 38 % queda
 // para lo que aún no se puede usar (`editable={false}`).
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 import { useSystem } from './SystemProvider';
 import type { Palette } from './tokens';
@@ -54,9 +54,11 @@ export interface SystemFieldProps {
   /** Enfoca al abrir la hoja que lo contiene. */
   autoFocus?: boolean;
   selectTextOnFocus?: boolean;
+  /** Para devolverle el foco al campo, por ejemplo cuando una hoja anterior termina de irse en la web. */
+  inputRef?: Ref<TextInput>;
 }
 
-export function SystemField({ label, value, onChangeText, error, hint, placeholder, prefix, suffix, keyboardType, inputMode, editable = true, readOnly = false, onBlur, format, showFocus = false, multiline = false, maxLength, autoFocus, selectTextOnFocus }: SystemFieldProps) {
+export function SystemField({ label, value, onChangeText, error, hint, placeholder, prefix, suffix, keyboardType, inputMode, editable = true, readOnly = false, onBlur, format, showFocus = false, multiline = false, maxLength, autoFocus, selectTextOnFocus, inputRef }: SystemFieldProps) {
   const { c, t } = useSystem();
   const [focused, setFocused] = useState(false);
   if (readOnly) {
@@ -86,6 +88,7 @@ export function SystemField({ label, value, onChangeText, error, hint, placehold
         <View style={[styles.box, multiline && styles.boxMultiline, { backgroundColor: look.background, borderColor: look.border, borderWidth: look.borderWidth }]}>
           {prefix ? <Text style={[t.value, styles.money, { color: c.ink }]}>{prefix}</Text> : null}
           <TextInput
+            ref={inputRef}
             accessibilityLabel={error ? `${label}. ${error}` : label}
             aria-invalid={error ? true : undefined}
             value={value}
