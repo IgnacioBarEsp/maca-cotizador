@@ -12,6 +12,7 @@ vi.mock('react-native', async () => ({
   findNodeHandle: () => null,
 }));
 vi.mock('react-native-reanimated', async () => (await import('./system/testDoubles')).reanimatedDouble);
+vi.mock('./system/paperGrain', () => ({ PAPER_GRAIN: 1 }));
 vi.mock('react-native-svg', async () => (await import('./system/testDoubles')).svgDouble);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 vi.mock('lucide-react-native', async () => {

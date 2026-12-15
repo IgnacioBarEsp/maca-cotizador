@@ -7,15 +7,18 @@
 // Apagado: relleno tonal con la etiqueta en `offLabel`, opacidad 1 y su causa escrita debajo (sustituye al 38 %); el
 // secundario y el terciario apagados quedan en `offLabel`. Ocupado: como el principal, con el círculo que gira y
 // «Registrando…»; un segundo toque no hace nada. Presión: escala 0.97 en 90 ms y 8 % más oscuro.
+// Profundidad (ronda 9, 5B): el botón lleno de Día lleva brillo interior de 1 px y la sombra baja teñida de tinta; al
+// presionar se queda solo con el brillo (en la web, en 120 ms; sin transición con «Reducir movimiento»). Apagado, sin
+// sombra; en Noche, nunca.
 import { useRef, useState, type Ref } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
 import { pressScale } from './motion';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import type { Palette } from './tokens';
-import { heights, motionTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
+import { buttonShadow, heights, motionTokens, PRESSED_OVERLAY, radii, shadowTransition, spacing } from './tokens';
 
 export type ButtonLevel = 'primario' | 'secundario' | 'terciario';
 
@@ -168,7 +171,7 @@ export function useSingleFlight(onPress: ButtonProps['onPress'], busy: boolean) 
 }
 
 export function SystemButton({ label, onPress, level = 'primario', destructive = false, disabled = false, reason, busyLabel = 'Registrando…', busy = false, icon, accessibilityLabel, inline, style, controlRef }: ButtonProps) {
-  const { c, t, reduced } = useSystem();
+  const { c, t, reduced, scheme } = useSystem();
   const { press, pending, onKeyDown, onKeyUp } = useSingleFlight(onPress, busy);
   const working = busy || pending;
   const [pressed, setPressed] = useState(false);
@@ -185,7 +188,7 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
   const off = disabled || working;
   return (
     <View style={[inline ? styles.inline : styles.block, style]}>
-      <Animated.View style={scaleStyle}>
+      <Animated.View style={[scaleStyle, styles.shadowBox, buttonShadow(scheme, level, disabled, pressed && !off), shadowTransition(reduced, Platform.OS === 'web')]}>
         <Pressable
           ref={controlRef}
           accessibilityRole="button"
@@ -223,6 +226,8 @@ const styles = StyleSheet.create({
   block: { alignSelf: 'stretch' },
   inline: { alignSelf: 'flex-start' },
   base: { borderRadius: radii.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.s8, paddingVertical: spacing.s8, overflow: 'hidden' },
+  // La sombra va en la caja que escala, con el mismo radio, para que `overflow: hidden` del botón no la corte.
+  shadowBox: { borderRadius: radii.button },
   overlay: { backgroundColor: PRESSED_OVERLAY },
   // Sin límite de líneas: al 200 % el importe del botón se envuelve, nunca se corta (E5, E13).
   label: { textAlign: 'center', flexShrink: 1 },

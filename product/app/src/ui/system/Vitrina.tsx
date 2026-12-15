@@ -24,6 +24,7 @@ import { SystemIcon } from './Icon';
 import { IconButton } from './IconButton';
 import { ListRow } from './ListRow';
 import { NavBar } from './NavBar';
+import { Paper } from './Paper';
 import { AgendaRow, MoneyLabel, ORDER_STATES, StatusPill, StatusRow, type OrderState } from './Pills';
 import { SaveIndicator, saveIndicatorLook } from './SaveIndicator';
 import { SearchCreateRow, SystemSearch } from './SearchField';
@@ -70,11 +71,12 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
   // En la web el fondo de la página también toma el tema: sin esto, bajo el contenido quedaba una franja crema en Noche.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    document.documentElement.style.backgroundColor = c.bg;
-    document.body.style.backgroundColor = c.bg;
-  }, [c.bg]);
+    document.documentElement.style.backgroundColor = c.paperBottom;
+    document.body.style.backgroundColor = c.paperBottom;
+  }, [c.paperBottom]);
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]} edges={['top', 'left', 'right']}>
+    <Paper style={styles.root}>
+    <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.page} testID="vitrina">
         {state.controls ? (
           <>
@@ -96,6 +98,7 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
       </ScrollView>
       {footerSection ? <ActionFooter label="Falta" figure="$480.00" action={{ label: 'Cobrar', onPress: () => undefined }} /> : null}
     </SafeAreaView>
+    </Paper>
   );
 }
 

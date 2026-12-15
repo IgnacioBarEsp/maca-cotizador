@@ -27,6 +27,7 @@ import { ActionFooter } from './system/ActionFooter';
 import { AmountField } from './system/AmountField';
 import { SystemSheet } from './system/BottomSheet';
 import { SystemButton } from './system/Button';
+import { Paper } from './system/Paper';
 import { SystemProvider, useSystem } from './system/SystemProvider';
 import { EDITOR_SCHEME } from './quoteScheme';
 import { ToastProvider, toastCopyFits, useToast } from './system/Toast';
@@ -134,8 +135,7 @@ function DraftEditorPage(props: EditorProps) {
 }
 
 function EditorPage({ children }: { children: ReactNode }) {
-  const { c } = useSystem();
-  return <View style={[styles.page, { backgroundColor: c.bg }]}><ToastProvider>{children}</ToastProvider></View>;
+  return <Paper style={styles.page}><ToastProvider>{children}</ToastProvider></Paper>;
 }
 
 function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCounter }: EditorProps) {

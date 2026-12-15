@@ -22,9 +22,9 @@
 
 ## 4. PR 3 · superficies y profundidad
 
-- [ ] 4.1 Papel con luz (5A): degradado y grano fijo.
-- [ ] 4.2 Sombras de lo que flota (5B), Noche con filete, sin animar con movimiento reducido.
-- [ ] 4.3 Capturas y comparación con el prototipo; Android exportado.
+- [x] 4.1 Papel con luz (5A): `Paper` con degradado `paperTop` → `paperBottom` y grano fijo de 128 px repetido (`assets/brand/papel-grano.png`), en las páginas del editor, la tarjeta y la vitrina. Contrastes de texto sobre los dos extremos en `Paper.test.ts`.
+- [x] 4.2 Sombras de lo que flota (5B) con `boxShadow` teñido de tinta: baja con brillo en el botón lleno y el flotante (solo brillo al presionar, 120 ms en la web), media en la barra y el pie, alta en la hoja. Noche sin sombras, con su superficie y filete; sin transición con «Reducir movimiento». `Surface` pasa a 4B (entre filetes) y el apagado de `Stepper` e `IconButton` deja la opacidad por `offLabel`.
+- [x] 4.3 Capturas en Edge a 360 × 800 (vitrina 0 FAIL; editor y tarjeta sin hallazgos) y `comparacion-pr3.png`; `expo export --platform android` compila con el grano dentro. Vitest 1748/1748, `tsc` sin errores, `src/flows` 9/9.
 
 ## 5. Cierre
 

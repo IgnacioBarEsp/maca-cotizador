@@ -2,6 +2,7 @@
 // Izquierda, la etiqueta de 13 y la cifra serif de 22; desde P-53 (ronda 9, 1A) el color va en la palabra («Falta» en
 // ocre 600, «Pagado» en salvia) y la cifra en `figure`; derecha, el único botón lleno. Si la etiqueta del botón no cabe en un renglón junto a la cifra, o al 200 %
 // (texto ≥ 1.5×), el pie se apila: la cifra arriba y el botón a todo el ancho, para que nada se parta ni se corte (E13).
+// Flota (P-53, 5B): en Día, la sombra media teñida de tinta hacia arriba; en Noche, su superficie y el filete superior.
 import { useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +11,7 @@ import { SystemButton, type ButtonProps } from './Button';
 import { toneColors } from './Pills';
 import { useReserveToastSpace } from './Toast';
 import { useSystem } from './SystemProvider';
-import { heights, spacing, type Palette } from './tokens';
+import { floatShadow, heights, spacing, type Palette } from './tokens';
 
 /** Qué dice la cifra: lo que falta (ocre), lo pagado (salvia) o un total sin juicio (tinta). */
 export type FooterMoney = 'falta' | 'pagado' | 'total';
@@ -86,7 +87,7 @@ export function footerStacks(textScale: number, widths?: FooterWidths | null): b
 }
 
 export function ActionFooter({ label, figure, money, detail, detailTone = 'meta', action, inline = false }: ActionFooterProps) {
-  const { c, t } = useSystem();
+  const { c, t, scheme } = useSystem();
   const insets = useSafeAreaInsets();
   const scale = useTextScale();
   const [widths, setWidths] = useState<FooterWidths>({ bar: 0, button: 0, summary: 0 });
@@ -118,7 +119,7 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
     <View
       testID="pie-de-accion"
       onLayout={(event) => { measure('bar')(event); reserveToast(event); }}
-      style={[styles.bar, { backgroundColor: c.surface, borderTopColor: c.line, paddingBottom: spacing.s12 + insets.bottom },
+      style={[styles.bar, inline ? null : floatShadow(scheme, 'media'), { backgroundColor: c.surface, borderTopColor: c.line, paddingBottom: spacing.s12 + insets.bottom },
         stacked ? styles.barStacked : styles.barRow]}
     >
       {/* Medidas en un renglón, invisibles y fuera del árbol de accesibilidad. */}

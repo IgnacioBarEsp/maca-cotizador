@@ -2,7 +2,7 @@
 
 Issue: [#409](https://github.com/IgnacioBarEsp/maca-cotizador/issues/409). Change: `restyle-base-system-sin-slop` (tareas y
 readiness en su carpeta de OpenSpec). Galería: P-53 en [11-galeria.md](../ux/11-galeria.md). Capturas por PR:
-[PR 1](../ux/propuestas/p53/pr1/capturas.md) · [PR 2](../ux/propuestas/p53/pr2/capturas.md).
+[PR 1](../ux/propuestas/p53/pr1/capturas.md) · [PR 2](../ux/propuestas/p53/pr2/capturas.md) · [PR 3](../ux/propuestas/p53/pr3/capturas.md).
 
 ## Qué se entrega
 
@@ -34,3 +34,8 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
   de la app 1739/1739 y `tsc` sin errores. Edge a 360 × 800, Día, Noche y 200 %: 0 FAIL.
   [Comparación con la ronda 9](../ux/propuestas/p53/pr2/comparacion-pr2.png). Nota: al 100 % la agenda corta el final
   de una clienta larga en lugar de crecer a tres renglones (regla de Fable R2, ajuste 1).
+- **PR 3 (superficies y profundidad).** Papel con luz (`Paper`: degradado y grano fijo) en el editor, la tarjeta y la
+  vitrina; sombras de dos capas teñidas de tinta solo en lo que flota, en Día; Noche con superficie y filete; `Surface`
+  entre filetes (4B); apagado de `Stepper` e `IconButton` en `offLabel`. Vitest 1748/1748, `tsc` sin errores. Edge:
+  vitrina 0 FAIL, editor y tarjeta sin hallazgos. Android exportado con Hermes.
+  [Comparación con la ronda 9](../ux/propuestas/p53/pr3/comparacion-pr3.png). Pendiente: ver la sombra en un teléfono.

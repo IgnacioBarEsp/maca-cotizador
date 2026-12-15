@@ -12,7 +12,7 @@ import { useSystem } from './SystemProvider';
 import { useTextScale } from '../textScale';
 import { haloOf } from './TextField';
 import { tonalOf } from './tonal';
-import { DISABLED_OPACITY, heights, iconTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
+import { heights, iconTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
 
 export interface StepperInput {
   /** Lo escrito, tal cual: «4», «0.5». */
@@ -51,11 +51,12 @@ function StepButton({ icon, spoken, disabled, onPress }: { icon: LucideIcon; spo
   const { c } = useSystem();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      style={[styles.step, { backgroundColor: tonalOf(c), opacity: disabled ? DISABLED_OPACITY : 1 }]}>
+      // P-53: apagado como el botón lleno: el relleno tonal se queda, sin opacidad, y el ícono pasa a `offLabel`.
+      style={[styles.step, { backgroundColor: tonalOf(c) }]}>
       {({ pressed }) => (
         <>
           {pressed && !disabled ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null}
-          <SystemIcon icon={icon} color={c.ink} size={iconTokens.size} />
+          <SystemIcon icon={icon} color={disabled ? c.offLabel : c.ink} size={iconTokens.size} />
         </>
       )}
     </Pressable>

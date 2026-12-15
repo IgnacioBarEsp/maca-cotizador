@@ -117,11 +117,14 @@ describe('Stepper', () => {
     expect(markup).toContain('aria-label="Tallos: 3 tallos"');
   });
 
-  it('en el mínimo el − queda al 38 % y deshabilitado; caso negativo: el + no', () => {
+  it('en el mínimo el − queda apagado (P-53: ícono en offLabel, sin opacidad); caso negativo: el + no', () => {
     const markup = draw(stepper({ value: 0 }));
     expect(markup).toMatch(/aria-label="Quitar uno, Tallos" aria-disabled="true"/);
     expect(markup).not.toMatch(/aria-label="Agregar uno, Tallos" aria-disabled="true"/);
-    expect(markup).toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).toMatch(/aria-label="Quitar uno, Tallos" aria-disabled="true"[^>]*><svg data-icon="Minus"[^>]*data-color="#525C66"/);
+    expect(markup).toMatch(/aria-label="Agregar uno, Tallos"[^>]*><svg data-icon="Plus"[^>]*data-color="#2E4A63"/);
+    for (const scheme of ['dia', 'noche'] as const) expect(contrast(palettes[scheme].offLabel, palettes[scheme].tonal)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('nunca sale de [min, max]', () => {
@@ -171,14 +174,16 @@ describe('Stepper', () => {
   });
 });
 
-describe('Surface (lote 4, P-50)', () => {
-  it('superficie con radio de tarjeta y 16 a los lados, sin borde; en Noche cambia con el tema', () => {
+describe('Surface (lote 4, P-50; P-53, 4B)', () => {
+  it('sin caja: sin relleno ni radio, entre dos filetes de 1 px en `rule`; en Noche cambia con el tema', () => {
     const dia = draw(createElement(Surface, { testID: 'receta', children: 'x' }));
-    expect(dia).toContain(`"backgroundColor":"${palettes.dia.surface}"`);
-    expect(dia).toContain('"borderRadius":16');
-    expect(dia).toContain('"paddingHorizontal":16');
+    expect(dia).not.toContain('"backgroundColor"');
+    expect(dia).not.toContain('"borderRadius"');
+    expect(dia).toContain('"borderTopWidth":1,"borderBottomWidth":1');
+    expect(dia).toContain(`"borderColor":"${palettes.dia.rule}"`);
+    // Caso negativo: no vuelve a ser tarjeta con contorno.
     expect(dia).not.toMatch(/"borderWidth"/);
-    expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"backgroundColor":"${palettes.noche.surface}"`);
+    expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"borderColor":"${palettes.noche.rule}"`);
   });
 });
 
