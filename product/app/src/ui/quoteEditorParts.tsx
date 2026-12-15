@@ -4,7 +4,7 @@
 // aquí solo se dibuja lo que esta recibe, así cada pieza se prueba sola en Día, Noche y al 200 %.
 import { type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { lineFromMaterial } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
@@ -16,7 +16,8 @@ import {
   counterDeposit, gainLine, lineQuantity, lineSubtotal, lineUnitPrice, manualPriceNote, quantityStep, type MaterialLine, type TariffChip,
 } from './quoteEditorView';
 import { SystemButton } from './system/Button';
-import { Chip, chipLook, Segmented, type SegmentOption } from './system/Chips';
+import { Chip, Segmented, type SegmentOption } from './system/Chips';
+import { Notice } from './system/Notice';
 import { SystemIcon } from './system/Icon';
 import { ListRow } from './system/ListRow';
 import { SearchCreateRow, SystemSearch } from './system/SearchField';
@@ -25,7 +26,7 @@ import { SystemSwitch } from './system/Switch';
 import { useSystem } from './system/SystemProvider';
 import { SystemField } from './system/TextField';
 import { tonalOf } from './system/tonal';
-import { DISABLED_OPACITY, families, heights, PRESSED_OVERLAY, radii, spacing } from './system/tokens';
+import { DISABLED_OPACITY, heights, PRESSED_OVERLAY, radii, spacing } from './system/tokens';
 
 function Pressed({ on }: { on: boolean }) {
   return on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null;
@@ -35,41 +36,23 @@ function Pressed({ on }: { on: boolean }) {
 export function EditorTopBar({ backLabel, onBack, backRef, counter, onToggleCounter, disabled = false }: {
   backLabel: string; onBack: () => void; backRef?: Ref<View>; counter: boolean; onToggleCounter: () => void; disabled?: boolean;
 }) {
-  const { c, t } = useSystem();
-  const look = chipLook(c, counter);
+  // Solo componentes del sistema (lote 4): el aspecto del botón y del chip llega desde ellos, sin estilos propios.
   return (
     <View style={styles.topBar}>
-      <Pressable ref={backRef} accessibilityRole="button" accessibilityLabel={`Regresar a ${backLabel}`} onPress={onBack}
-        style={({ pressed }) => [styles.back, { backgroundColor: pressed ? tonalOf(c) : 'transparent' }]}>
-        <SystemIcon icon={ChevronLeft} color={c.ink} />
-        <Text style={[t.rowTitle, styles.shrink, { color: c.ink }]}>{backLabel}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="switch" accessibilityState={{ checked: counter, disabled }} disabled={disabled}
-        accessibilityHint="Oculta el costo y la ganancia para mostrar la pantalla a la clienta" onPress={onToggleCounter}
-        style={[styles.counterPill, { backgroundColor: look.background, opacity: disabled ? DISABLED_OPACITY : 1 }]}>
-        {({ pressed }) => (
-          <>
-            <Pressed on={pressed && !disabled} />
-            <SystemIcon icon={counter ? EyeOff : Eye} color={look.text} size={18} />
-            <Text style={[t.metaStrong, { color: look.text }]}>{counter ? 'Mostrador activo' : 'Mostrador'}</Text>
-          </>
-        )}
-      </Pressable>
+      <SystemButton level="terciario" inline icon={ChevronLeft} label={backLabel} accessibilityLabel={`Regresar a ${backLabel}`}
+        onPress={onBack} controlRef={backRef} style={styles.shrink} />
+      <Chip role="switch" selected={counter} icon={counter ? EyeOff : Eye} disabled={disabled} onPress={onToggleCounter}
+        label={counter ? 'Mostrador activo' : 'Mostrador'}
+        accessibilityHint="Oculta el costo y la ganancia para mostrar la pantalla a la clienta" style={styles.counterChip} />
     </View>
   );
 }
 
 /** Arriba del título mientras la vista de mostrador oculta los números del taller, con la salida a la mano. */
 export function CounterBanner({ onShow }: { onShow: () => void }) {
-  const { c, t } = useSystem();
   return (
-    <View testID="barra-mostrador" style={[styles.counterBanner, { backgroundColor: c.pizarraSoft }]}>
-      <Text style={[t.metaStrong, styles.shrink, { color: c.pizarra }]}>Vista de mostrador · costo y ganancia ocultos</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Mostrar costo y ganancia" onPress={onShow}
-        style={({ pressed }) => [styles.counterShow, { backgroundColor: pressed ? tonalOf(c) : 'transparent' }]}>
-        <Text style={[t.label, { color: c.pizarra }]}>Mostrar</Text>
-      </Pressable>
-    </View>
+    <Notice testID="barra-mostrador" strong text="Vista de mostrador · costo y ganancia ocultos"
+      action={{ label: 'Mostrar', accessibilityLabel: 'Mostrar costo y ganancia', onPress: onShow }} />
   );
 }
 
@@ -114,17 +97,17 @@ export function PriceSummary({ draft, counter, depositPercent }: {
     <View style={styles.summary}>
       {counter ? (deposit ? (
         <Text testID="linea-anticipo" accessibilityLiveRegion="polite" style={[t.body, t.money, { color: c.meta }]}>
-          {`Anticipo para apartar (${deposit.percent} %): `}<Text style={[styles.strong, { color: c.ink }]}>{deposit.amount}</Text>
+          {`Anticipo para apartar (${deposit.percent} %): `}<Text style={[t.metaStrong, { color: c.ink }]}>{deposit.amount}</Text>
         </Text>
       ) : null) : gain ? (
         <Text testID="linea-ganancia" accessibilityLiveRegion="polite" style={[t.body, t.money, { color: c.meta }]}>
-          {`Te cuesta ${gain.cost} · ${gain.verb} `}<Text style={[styles.strong, { color: gain.loss ? c.terracota : c.salvia }]}>{gain.amount}</Text>
+          {`Te cuesta ${gain.cost} · ${gain.verb} `}<Text style={[t.metaStrong, { color: gain.loss ? c.terracota : c.salvia }]}>{gain.amount}</Text>
         </Text>
       ) : null}
       {draft.budgetCents !== null ? (
         <Text testID="quote-budget" style={[t.meta, t.money, { color: c.meta }]}>
           {`Presupuesto ${formatMoney(draft.budgetCents)}`}
-          {over > 0 ? <Text style={[styles.strong, { color: c.terracota }]}>{` · te pasas ${formatMoney(over)}`}</Text> : null}
+          {over > 0 ? <Text style={[t.metaStrong, { color: c.terracota }]}>{` · te pasas ${formatMoney(over)}`}</Text> : null}
         </Text>
       ) : null}
     </View>
@@ -144,26 +127,11 @@ export function TariffChips({ chips, note, onChoose, disabled = false }: {
     <View style={styles.tariffs}>
       {note ? <Text testID="nota-precio-manual" style={[t.meta, t.money, { color: c.meta }]}>{note}</Text> : null}
       <View accessibilityRole="radiogroup" accessibilityLabel="Precios de tu regla" style={[styles.chipGrid, stacked && styles.chipGridStacked]}>
-        {chips.map((chip) => {
-          const look = chipLook(c, chip.selected);
-          return (
-            <Pressable key={chip.key} accessibilityRole="radio" accessibilityLabel={`${chip.name}, ${chip.price}`}
-              accessibilityState={{ checked: chip.selected, disabled }} disabled={disabled}
-              onPress={() => { if (!chip.selected) onChoose(chip.factorId); }}
-              style={[styles.tariff, stacked ? styles.tariffStacked : styles.tariffRow, { backgroundColor: look.background, opacity: disabled ? DISABLED_OPACITY : 1 }]}>
-              {({ pressed }) => (
-                <>
-                  <Pressed on={pressed && !disabled} />
-                  <View style={styles.tariffName}>
-                    {look.check ? <SystemIcon icon={Check} color={look.text} size={16} /> : null}
-                    <Text style={[t.metaStrong, t.money, styles.center, { color: look.text }]}>{chip.name}</Text>
-                  </View>
-                  <Text style={[t.metaStrong, t.money, styles.center, styles.bold, { color: look.text }]}>{chip.price}</Text>
-                </>
-              )}
-            </Pressable>
-          );
-        })}
+        {chips.map((chip) => (
+          <Chip key={chip.key} role="radio" label={chip.name} detail={chip.price} selected={chip.selected} disabled={disabled}
+            onPress={() => { if (!chip.selected) onChoose(chip.factorId); }}
+            style={stacked ? styles.tariffStacked : styles.tariffRow} />
+        ))}
       </View>
     </View>
   );
@@ -307,13 +275,7 @@ export function RecipeCard({ children }: { children: ReactNode }) {
 
 /** Un aviso del editor con su arreglo a la mano: «El precio al 100 % cambió…» · «Usar $1,040.00». */
 export function EditorNotice({ text, action }: { text: string; action?: { label: string; onPress: () => void; disabled?: boolean } }) {
-  const { c, t } = useSystem();
-  return (
-    <View accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: c.pizarraSoft }]}>
-      <Text style={[t.meta, styles.shrink, { color: c.pizarra }]}>{text}</Text>
-      {action ? <SystemButton level="terciario" inline label={action.label} onPress={action.onPress} disabled={action.disabled} /> : null}
-    </View>
-  );
+  return <Notice text={text} action={action} />;
 }
 
 /** Un problema que detiene el paso: en terracota, anunciado. */
@@ -383,41 +345,24 @@ const styles = StyleSheet.create({
   overlay: { backgroundColor: PRESSED_OVERLAY },
   shrink: { flexShrink: 1, minWidth: 0 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
-  strong: { fontFamily: families.sansSemibold },
-  bold: { fontFamily: families.sansBold },
-  center: { textAlign: 'center' },
   topBar: {
     minHeight: heights.bar, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
     columnGap: spacing.s8, paddingHorizontal: spacing.s12,
   },
-  back: { minHeight: heights.touch, flexDirection: 'row', alignItems: 'center', gap: spacing.s4, paddingRight: spacing.s12, borderRadius: radii.pill, flexShrink: 1 },
-  counterPill: {
-    minHeight: heights.touch, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.s12,
-    borderRadius: radii.pill, overflow: 'hidden', flexShrink: 0,
-  },
-  counterBanner: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: spacing.s4,
-    paddingLeft: 14, paddingRight: spacing.s4, borderRadius: radii.field,
-  },
-  counterShow: { minHeight: heights.touch, justifyContent: 'center', paddingHorizontal: spacing.s8, borderRadius: radii.pill },
+  counterChip: { flexShrink: 0 },
   identity: {
     minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.s12, paddingVertical: 10, paddingHorizontal: spacing.s12,
     borderRadius: radii.card, overflow: 'hidden',
   },
-  photo: { width: 44, height: 55, borderRadius: 10, overflow: 'hidden' },
+  photo: { width: 44, height: 55, borderRadius: radii.thumb, overflow: 'hidden' },
   summary: { gap: spacing.s4 },
   tariffs: { gap: 6 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
   chipGridStacked: { flexDirection: 'column' },
-  tariff: {
-    minHeight: heights.field, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 6,
-    borderRadius: radii.field, overflow: 'hidden',
-  },
   // Tres por renglón: el ancho menos los dos huecos de 8, entre tres.
   tariffRow: { flexGrow: 1, flexBasis: '30%', minWidth: 0 },
   tariffStacked: { alignSelf: 'stretch' },
-  tariffName: { flexDirection: 'row', alignItems: 'center', gap: spacing.s4 },
-  season: { minHeight: heights.row, justifyContent: 'center', paddingVertical: spacing.s4, paddingHorizontal: 14, borderRadius: radii.card },
+  season: { minHeight: heights.row, justifyContent: 'center', paddingVertical: spacing.s4, paddingHorizontal: spacing.s16, borderRadius: radii.card },
   recipeHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.s12 },
   recipe: { borderRadius: radii.card, paddingVertical: spacing.s4, paddingHorizontal: spacing.s16 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: spacing.s12 },
@@ -426,10 +371,6 @@ const styles = StyleSheet.create({
   lineInfoStacked: { alignSelf: 'stretch', flex: 0 },
   adjustment: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s12 },
   add: { minHeight: heights.field, flexDirection: 'row', alignItems: 'center', gap: spacing.s8, paddingHorizontal: spacing.s4, borderTopWidth: 1, borderRadius: radii.field - spacing.s4 },
-  notice: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s8,
-    paddingVertical: spacing.s4, paddingLeft: 14, paddingRight: spacing.s4, borderRadius: radii.field,
-  },
   choice: { gap: spacing.s4 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
   sheetBody: { gap: spacing.s12 },

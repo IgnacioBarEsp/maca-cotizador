@@ -46,3 +46,12 @@ export function writeVitrinaState(state: VitrinaState): string {
   if (!state.controls) q.set('controles', '0');
   return '?' + q.toString().replace('vitrina=', 'vitrina');
 }
+
+/**
+ * Tema de una pantalla ya montada sobre el sistema base antes del lote 7 (lote 4, orquestador, 15 dic): Día siempre, para
+ * que no haya una sola pantalla en Noche entre pantallas en Día. Solo en desarrollo o en una exportación de QA
+ * (EXPO_PUBLIC_VITRINA=1), `?tema=noche` en la web la pinta en Noche para capturar la especificación de Fable.
+ */
+export function qaScheme(dev: boolean, flag: string | undefined, search: string): Scheme {
+  return vitrinaAllowed(dev, flag) && new URLSearchParams(search).get('tema') === 'noche' ? 'noche' : 'dia';
+}

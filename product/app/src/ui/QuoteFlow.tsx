@@ -27,8 +27,9 @@ import { AmountField } from './system/AmountField';
 import { SystemSheet } from './system/BottomSheet';
 import { SystemButton } from './system/Button';
 import { SystemProvider, useSystem, type SchemeChoice } from './system/SystemProvider';
+import { qaScheme } from './system/vitrinaGate';
 import { ToastProvider, toastCopyFits, useToast } from './system/Toast';
-import { spacing } from './system/tokens';
+import { radii, spacing } from './system/tokens';
 import { TITLE_MAX_SCALE } from './textScale';
 import { useImageSource } from './useImage';
 
@@ -48,10 +49,16 @@ const REASON_NAMES: Record<Reason, string> = {
 };
 
 /**
- * El editor sigue al tema del teléfono (Día o Noche, Fable): es la primera pantalla del lote 4 montada sobre el sistema
- * base. Si el equipo decide fijar Día hasta el lote 7, se cambia aquí.
+ * Día fijo hasta el lote 7 (orquestador, 15 dic): Noche se enciende para toda la app de una vez cuando el lote 7 monte
+ * SystemProvider arriba. El editor ya está hecho solo con tokens, así que está listo para Noche; las capturas de Noche
+ * usan `?tema=noche` en una exportación de QA (`qaScheme`), y la florista no llega a ese modo.
  */
-export const EDITOR_SCHEME: SchemeChoice = 'sistema';
+export const EDITOR_SCHEME: SchemeChoice = qaScheme(
+  typeof __DEV__ !== 'undefined' && __DEV__,
+  process.env.EXPO_PUBLIC_VITRINA,
+  Platform.OS === 'web' && typeof window !== 'undefined' && window.location ? window.location.search : '',
+);
+
 
 /**
  * The list of flowers the florist wrote for the card of a «Ramo especial», by quote, while the app is open: leaving the
@@ -606,7 +613,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingTop: spacing.s4, paddingHorizontal: spacing.page, paddingBottom: 28 },
   body: { gap: 14 },
-  photo: { width: 44, borderRadius: 10 },
+  photo: { width: 44, borderRadius: radii.thumb },
   price: { gap: spacing.s8 },
   recipe: { gap: 6 },
   sheetActions: { gap: spacing.s8 },

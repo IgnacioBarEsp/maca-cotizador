@@ -766,6 +766,22 @@ describe('contrato visual', () => {
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
   });
 
+  // Lote 4 (orquestador, 15 dic): Fable rediseña el aspecto de píldoras, fondos de color y botones en el sistema base. Para
+  // que llegue solo al editor, el editor no escribe a mano colores, radios ni fuentes, y no dibuja chips, botones ni bandas
+  // de color propios: usa Chip, SystemButton y Notice, y pide una variante como prop cuando le falta.
+  it('P-50: el editor no dibuja estilos propios: colores, radios y fuentes salen del sistema', () => {
+    const handWritten = /#[0-9a-fA-F]{3,8}\b|rgba?\(|borderRadius:\s*\d|fontFamily\s*:|fontSize\s*:\s*\d|fontWeight\s*:|families\.|chipLook\(|toneColors\(|c\.pizarraSoft/;
+    for (const file of ['QuoteFlow.tsx', 'quoteEditorParts.tsx']) expect(source(file)).not.toMatch(handWritten);
+    const parts = source('quoteEditorParts.tsx');
+    expect(parts).toMatch(/<Chip role="switch"/);
+    expect(parts).toMatch(/<Chip key=\{chip\.key\} role="radio"/);
+    expect(parts.match(/<Notice /g)?.length).toBe(2);
+    expect(parts).not.toMatch(/accessibilityRole="(?:radio|switch)"/);
+    for (const literal of ['borderRadius: 10', 'fontFamily: families.sansBold', "backgroundColor: '#E6EDF3'"]) {
+      withMutatedCopy('quoteEditorParts.tsx', '  summary: {', `  summary: { ${literal},`, (read) => expect(read('quoteEditorParts.tsx')).toMatch(handWritten));
+    }
+  });
+
   it('P-50: el precio es el campo héroe y la línea «Te cuesta · ganas» va sin recuadro', () => {
     const file = 'QuoteFlow.tsx';
     const check = (read: (name: string) => string) => {
