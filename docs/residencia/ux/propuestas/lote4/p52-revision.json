@@ -20,6 +20,11 @@
     "errors": []
   },
   {
+    "name": "p52-sin-anticipo-motivo-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
     "name": "p52-sin-fecha-dia-200",
     "problems": [],
     "errors": []
@@ -36,6 +41,11 @@
   },
   {
     "name": "p52-sin-anticipo-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-anticipo-motivo-dia-200",
     "problems": [],
     "errors": []
   },
@@ -60,6 +70,11 @@
     "errors": []
   },
   {
+    "name": "p52-sin-anticipo-motivo-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
     "name": "p52-sin-fecha-noche-200",
     "problems": [],
     "errors": []
@@ -76,6 +91,11 @@
   },
   {
     "name": "p52-sin-anticipo-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-anticipo-motivo-noche-200",
     "problems": [],
     "errors": []
   }

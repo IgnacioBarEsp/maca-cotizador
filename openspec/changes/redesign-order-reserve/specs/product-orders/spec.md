@@ -12,7 +12,7 @@ The app SHALL render quote conversion and counter sale on one screen each. Quote
 #### Scenario: Convert an accepted quote or record a counter sale on one screen
 - **WHEN** the florist opens «Apartar pedido» on an accepted quote or «Venta en tienda»
 - **THEN** all applicable fields and the confirmation action («Apartar con $X», «Apartar sin anticipo» or «Registrar venta pagada y entregada») appear on one screen without step navigation or «Continuar»
-- **AND** when the florist chooses «Recoger en tienda», the address, shift, zone, shipping cost and recipient phone are hidden for pickup.
+- **AND** when the florist chooses «En tienda», the address, shift, zone, shipping cost and recipient phone are hidden for pickup.
 
 #### Scenario: Keep the date and the deposit in view
 - **WHEN** the florist chooses the date and the deposit at 360 × 800 with text at 100 %

@@ -108,6 +108,13 @@ const STATES = {
     await pick(page, 'Sin anticipo');
     await page.getByText('Motivo para apartar sin anticipo · obligatorio').scrollIntoViewIfNeeded();
   } },
+  // Fable: con el motivo escrito el botón queda activo y dice «Apartar sin anticipo».
+  'sin-anticipo-motivo': { act: async (page) => {
+    await pick(page, 'Mañana');
+    await pick(page, 'Sin anticipo');
+    await page.getByLabel(/^Motivo para apartar sin anticipo/).fill('Clienta frecuente, paga al recoger');
+    await page.getByText(/^Quedará apartado con saldo pendiente/).scrollIntoViewIfNeeded();
+  } },
 };
 
 const report = [];

@@ -57,6 +57,8 @@ export interface ReserveGaps {
   noAddress: boolean;
   badShipping: boolean;
   badAmount: boolean;
+  /** Con anticipo sugerido de 0 % no hay opción elegida de inicio: la florista elige (QA, m2 del #408). */
+  noAdvanceChoice: boolean;
   confirmExtra: boolean;
   noReason: boolean;
 }
@@ -72,6 +74,7 @@ export function reserveAction(summary: ReserveSummary, gaps: ReserveGaps): { lab
     : gaps.noShift ? 'Elige el turno de envío.'
     : gaps.noAddress ? 'Escribe el domicilio de entrega.'
     : gaps.badShipping ? 'Revisa el costo del envío.'
+    : gaps.noAdvanceChoice ? 'Elige el anticipo para apartar.'
     : gaps.badAmount ? 'Escribe el importe del anticipo.'
     : gaps.confirmExtra ? 'Confirma el importe de más.'
     : gaps.noReason ? 'Escribe el motivo para apartar sin anticipo.'

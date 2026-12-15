@@ -69,10 +69,14 @@ export function agendaDateTime(at: string, now: Date = new Date()): string {
   return formatShopDateTime(at, now);
 }
 
+/**
+ * Las horas de un turno en 24 horas («11:30 – 14:30»), el mismo formato que pide el campo «Hora acordada»: en apartar
+ * convivían «3 – 6» sin a. m. ni p. m. y «15:30» (Fable, lote 4).
+ */
 export function shiftHours(start: string, end: string): string {
   const hour = (value: string) => {
     const [hours, minutes] = value.split(':').map(Number);
-    return String((hours ?? 0) % 12 || 12) + (minutes ? ':' + String(minutes).padStart(2, '0') : '');
+    return String(hours ?? 0) + ':' + String(minutes ?? 0).padStart(2, '0');
   };
   return hour(start) + ' – ' + hour(end);
 }

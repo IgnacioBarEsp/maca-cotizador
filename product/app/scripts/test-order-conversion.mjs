@@ -349,7 +349,7 @@ try {
     await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
     await box('Mensaje de la tarjeta').fill('Texto descartado');
     await button(/^Entrega:/).click();
-    await radio('Recoger en tienda').click();
+    await radio('En tienda').click();
     assert.equal(await button(/^Dirección:/).count(), 0);
     assert.equal(await button(/^Turno:/).count(), 0);
     await button(/^Tarjeta:/).click();

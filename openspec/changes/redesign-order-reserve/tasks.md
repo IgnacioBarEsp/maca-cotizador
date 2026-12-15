@@ -13,7 +13,7 @@
 
 ## 3. Evidencia
 
-- [x] 3.1 Vitest app en verde (1714); `tsc --noEmit` sin errores.
+- [x] 3.1 Vitest app en verde (1752 tras la ronda 1 de QA); `tsc --noEmit` sin errores.
 - [x] 3.2 Edge a 360 × 800 con `scripts/capturar-apartar-pedido.mjs`: 16 tomas, 0 hallazgos (E-084), tras quitar «Entrega» repetido.
 - [ ] 3.3 `npm run project-os:check` y CI del PR en verde.
 - [ ] 3.4 Revisión adversarial de QA PR con sus dos mitades, 0 Blocker y 0 Major.

@@ -26,11 +26,27 @@ Lo que se ve: a 100 % el anticipo con su cifra está arriba del doblez y el pie 
 
 Sobre la rama `claude/lote4-apartar` (15 de diciembre de 2026):
 
-- vitest de la app: 1714 de 1714; `tsc --noEmit` sin errores; `src/flows` 9 de 9.
+- vitest de la app: 1752 de 1752 tras la ronda 1 (antes 1714, y 1727 en `4cd8afd0`: n4 de QA); `tsc --noEmit` sin errores; `src/flows` 9 de 9.
 - `orderReserveView.test.ts` (6) y `OrderWizard.test.ts` (7, que no corren con la pantalla vieja): fechas rápidas desde el día de la tienda y su cambio de año, «Faltará $520.00» con «Apartar con $520.00», envío que suma, «Quedará pagado» sin saldo negativo, «Apartar sin anticipo» con su motivo y el orden de las causas; lo elegido como radio, una sola salida, el resumen, la pausa y la vista vieja.
 - Contrato de diseño: las formas de P-02 y del punto 6 del lote 1 en Apartar se reemplazan por las de P-52, con «sin estilos propios» y su mutación.
 - SKIP: teléfono físico y TalkBack (lote de APK); guardar de verdad desde la captura.
 
 ## Revisión adversarial
 
-Pendiente: QA PR, con sus dos mitades.
+### Ronda 1 (QA PR, `4cd8afd0`): no fusionable, 0 Blocker, 1 Major, 4 Minor y 4 Nit; Fable: no, cuatro defectos visibles
+
+Correcciones, sobre la rama con las puntas nuevas del #404 y del #406:
+
+- **M1 · error al guardar fuera de la vista.** El aviso va justo arriba del pie fijo (`error-apartar`), a la vista del botón, como en P-37.
+- **m1 · lo que la pantalla manda a guardar.** `OrderWizard.save.test.ts` (13 pruebas) monta la pantalla con `createRoot`, la maneja tocando chips, campos y el pie, y lee lo que recibe `convertOrder`: el anticipo elegido (sugerido, otro importe, todo), el envío y la zona sumados, el motivo, la forma de pago, el turno que se borra al cambiar la fecha, la fecha pasada rechazada, el doble toque y la salida con confirmación. Las 17 alteraciones de QA la hacen fallar (cada una, de 1 a 4 pruebas).
+- **m2 · anticipo de 0 %.** Nada queda elegido y el botón dice «Elige el anticipo para apartar.» hasta que ella elija; con 100 % llega elegido «Todo» y no hay dos chips con la misma cifra (n2). Decisión 3 de `design.md`.
+- **m3 · foco tras «Otra fecha…».** `Chip` gana `controlRef` y la hoja devuelve el foco al chip con `SystemSheet.onClosed` (del #404).
+- **m4 · fecha escrita.** Elegida lleva la palomita; el calendario solo mientras no lo está. Ya no se corta: las filas se envuelven.
+- **Fable 1 · filas que se deslizaban.** Fechas, turnos, zonas, anticipo y forma de pago se envuelven en renglones, como el prototipo y P3.
+- **Fable 2 · «Faltará» en otra serif.** En el build actual, CDP (`CSS.getPlatformFontsForNode`) dice que «$244.11» se pinta con Libre Caslon Text, la serif de la casa, la misma pieza (`ActionFooter`, `t.footerFigure`) del #404 y el #406. Las capturas nuevas lo confirman.
+- **Fable 3 · «Recoger en tienda» en dos renglones.** El segmento dice «En tienda» y «A domicilio».
+- **Fable 4 · barra 9 px.** `CardTopBar` usa `TopBar` del sistema (#406).
+- **Fable 5 · dos formatos de hora.** Los turnos dicen «11:30 – 14:30» en 24 horas, como pide el campo «Hora acordada».
+- **Menor de Fable.** El ejemplo del motivo dice «Por ejemplo: clienta frecuente» y ya no se corta.
+- **n3.** Los textos del segmento y del resumen quedan anotados en `design.md` y P-52. **n4.** El conteo de pruebas, abajo.
+- **Capturas nuevas:** `sin-anticipo-motivo` (motivo escrito, botón activo) y, en el editor, `p50-rebajado` (el motivo fuera de mostrador).

@@ -3,7 +3,7 @@ import { quickDates, reserveAction, reserveFooter, reserveSummary, type ReserveG
 
 const none: ReserveGaps = {
   noPrice: false, paused: false, noDate: false, badDate: false, pastDate: false, noShift: false,
-  noAddress: false, badShipping: false, badAmount: false, confirmExtra: false, noReason: false,
+  noAddress: false, badShipping: false, badAmount: false, noAdvanceChoice: false, confirmExtra: false, noReason: false,
 };
 const base = { priceCents: 104000, shippingCents: 0, depositPercent: 50, otherCents: null };
 
@@ -45,6 +45,12 @@ describe('P-52: apartar el pedido', () => {
     expect(reserveAction(summary, { ...none, noReason: true })).toEqual({
       label: 'Apartar sin anticipo', reason: 'Escribe el motivo para apartar sin anticipo.',
     });
+  });
+
+  it('con anticipo sugerido de 0 % no hay nada elegido: el botón pide elegir el anticipo (QA, m2 del #408)', () => {
+    const summary = reserveSummary({ ...base, depositPercent: 0, mode: 'sugerido' });
+    expect(summary.suggested).toBe(0);
+    expect(reserveAction(summary, { ...none, noAdvanceChoice: true }).reason).toBe('Elige el anticipo para apartar.');
   });
 
   it('sin fecha el botón dice por qué está apagado, antes que cualquier otra causa', () => {

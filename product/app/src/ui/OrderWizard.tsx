@@ -33,7 +33,8 @@ import { SystemProvider, useSystem } from './system/SystemProvider';
 import { SystemField } from './system/TextField';
 import { spacing } from './system/tokens';
 
-const MODES = [{ value: 'recoleccion', label: 'Recoger en tienda' }, { value: 'envio', label: 'A domicilio' }] as const;
+// «En tienda» y «A domicilio»: con la palomita del elegido, «Recoger en tienda» bajaba a dos renglones a 100 % (Fable 3).
+const MODES = [{ value: 'recoleccion', label: 'En tienda' }, { value: 'envio', label: 'A domicilio' }] as const;
 
 export { buildCleanDeliveryInput, isValidCalendarDate } from './orderReserveView';
 
@@ -67,13 +68,15 @@ function Section({ label, missing, children }: { label: string; missing?: string
   );
 }
 
-/** Hours, dates and zones go in one row that slides, so the deposit stays above the fold (Fable, point 3). */
+/**
+ * Las opciones se envuelven en renglones, como el prototipo y «Anotar pago» (P3): una fila que se deslizaba escondía
+ * «Otro importe», «Sin anticipo» y la cuarta forma de pago (Fable 1, lote 4), y cortaba la fecha escrita (QA m4).
+ */
 function ChipRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel={label}
-      style={styles.chipScroll} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chipRow}>
       {children}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -93,7 +96,10 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const [initialInput] = useState(() => ({ ...defaultDelivery(today), deliveryDate: '' }));
   const [input, setInput] = useState<DeliveryInput>(initialInput);
   const [shipping, setShipping] = useState('');
-  const [mode, setMode] = useState<AdvanceMode>('sugerido');
+  // Con 100 % el sugerido es «Todo»: se elige «Todo» y no hay dos chips iguales (QA n2). Con 0 % no hay sugerido: nada
+  // queda elegido hasta que ella elija (QA m2; design.md, decisión 3).
+  const [initialMode] = useState<AdvanceMode>(() => ((api.quoteData?.depositPercent ?? 0) >= 100 ? 'todo' : 'sugerido'));
+  const [mode, setMode] = useState<AdvanceMode>(initialMode);
   const [other, setOther] = useState('');
   const [extraConfirmed, setExtraConfirmed] = useState<{ cents: number; balance: bigint } | null>(null);
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
@@ -104,6 +110,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const backRef = useRef<View>(null);
+  const otherDateRef = useRef<View>(null);
 
   const quote = api.quoteData?.quotes.find((entry) => entry.id === source.id);
   const title = quote?.title ?? 'Pedido';
@@ -124,6 +131,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const { excess, needsConfirm } = mode === 'otro' ? overpayment(otherCents, BigInt(summary.total), extraConfirmed) : { excess: 0n, needsConfirm: false };
   const withoutAdvance = mode === 'ninguno';
   const missingReason = withoutAdvance && !input.advanceReason?.trim();
+  const noAdvanceChoice = mode === 'sugerido' && summary.suggested <= 0;
   const gaps = {
     noPrice: !quote || quote.finalPriceCents === null || !Number.isSafeInteger(summary.total),
     paused: !api.ordersEnabled,
@@ -133,6 +141,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
     noShift: shippingOrder && !selectedShift,
     noAddress: shippingOrder && !input.address?.trim(),
     badShipping: shippingOrder && shippingAmount === null,
+    noAdvanceChoice,
     badAmount: mode === 'otro' && (otherCents === null || otherCents <= 0),
     confirmExtra: needsConfirm,
     noReason: missingReason,
@@ -146,7 +155,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const dirty = input.modality !== initialInput.modality || input.deliveryDate !== ''
     || Boolean(input.deliveryTime?.trim() || input.shiftId || input.zoneId || input.address?.trim() || input.addressRefs?.trim()
       || shipping.trim() || input.recipientName?.trim() || input.recipientPhone?.trim() || input.pickupByOther || input.cardMessage?.trim()
-      || other.trim() || mode !== 'sugerido' || input.advanceReason?.trim());
+      || other.trim() || mode !== initialMode || input.advanceReason?.trim());
 
   const set = <K extends keyof DeliveryInput>(key: K, value: DeliveryInput[K]) => setInput((old) => ({ ...old, [key]: value }));
   const setDate = (date: string) => setInput((old) => date === old.deliveryDate ? old : { ...old, deliveryDate: date, shiftId: undefined });
@@ -201,7 +210,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const zones = api.orderData?.zones ?? [];
   const message = screenMessage(api.message);
   const advanceChips: { value: AdvanceMode; label: string }[] = [
-    ...(summary.suggested > 0 ? [{ value: 'sugerido' as const, label: `Anticipo ${depositPercent} % · ${formatMoney(summary.suggested)}` }] : []),
+    ...(summary.suggested > 0 && depositPercent < 100 ? [{ value: 'sugerido' as const, label: `Anticipo ${depositPercent} % · ${formatMoney(summary.suggested)}` }] : []),
     { value: 'todo', label: 'Todo · ' + formatMoney(summary.total) },
     { value: 'otro', label: 'Otro importe' },
     { value: 'ninguno', label: 'Sin anticipo' },
@@ -223,7 +232,9 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
             {quick.map(({ date, label }) => (
               <Chip key={date} role="radio" label={label} selected={input.deliveryDate === date} disabled={busy} onPress={() => setDate(date)} />
             ))}
-            <Chip role="radio" icon={Calendar} label={otherDateLabel} selected={validDate && !quickDate} disabled={busy}
+            {/* Elegida, la fecha escrita lleva la palomita como las demás; el calendario solo mientras no lo está (QA m4). */}
+            <Chip role="radio" icon={validDate && !quickDate ? undefined : Calendar} label={otherDateLabel} selected={validDate && !quickDate}
+              disabled={busy} controlRef={otherDateRef}
               accessibilityHint="Abre una hoja para escribir la fecha" onPress={openDateSheet} />
           </ChipRow>
         </Section>
@@ -286,7 +297,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
           )}
           {withoutAdvance && (
             <>
-              <SystemField label="Motivo para apartar sin anticipo · obligatorio" placeholder="Por ejemplo: clienta frecuente, paga al recoger"
+              <SystemField label="Motivo para apartar sin anticipo · obligatorio" placeholder="Por ejemplo: clienta frecuente"
                 editable={!busy} value={input.advanceReason ?? ''} onChangeText={(text) => set('advanceReason', text)} onBlur={() => setReasonTouched(true)}
                 error={reasonTouched && missingReason ? 'Escribe el motivo para apartar sin anticipo.' : null} />
               {!missingReason && (
@@ -323,13 +334,16 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
           <SummaryLine label="Se anota hoy" value={formatMoney(summary.advance)} tone={summary.advance > 0 ? 'salvia' : 'meta'} />
         </View>
         </Surface>
-        {message !== '' && <Notice tone="terracota" text={message} />}
       </ScrollView>
+
+      {/* Si apartar falla, el aviso va justo arriba del botón, a la vista (QA M1 del #408; así estaba en P-37). */}
+      {message !== '' && <View style={styles.saveError} testID="error-apartar"><Notice tone="terracota" text={message} /></View>}
 
       <ActionFooter label={footer.label} figure={footer.figure} money={footer.money}
         action={{ label: action.label, onPress: save, disabled: busy || action.reason !== null, reason: action.reason ?? undefined, busy, busyLabel: 'Apartando…' }} />
 
-      <SystemSheet open={sheet === 'date'} title="Otra fecha de entrega" onClose={() => setSheet(null)}
+      {/* Al cerrar, el foco vuelve al chip que abrió la hoja (QA m3). */}
+      <SystemSheet open={sheet === 'date'} title="Otra fecha de entrega" onClose={() => setSheet(null)} onClosed={() => otherDateRef.current?.focus()}
         footer={(
           <>
             <SystemButton label="Listo" onPress={takeDate} disabled={!dateText.trim()} reason={dateText.trim() ? undefined : 'Falta la fecha'} />
@@ -356,8 +370,8 @@ const styles = StyleSheet.create({
   section: { gap: spacing.s8 },
   sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.s8 },
   grow: { flexGrow: 1, flexShrink: 1 },
-  chipScroll: { marginHorizontal: -spacing.page },
-  chipRow: { flexDirection: 'row', gap: spacing.s8, paddingHorizontal: spacing.page },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
+  saveError: { paddingHorizontal: spacing.page, paddingTop: spacing.s8 },
   summary: { gap: spacing.s8, paddingVertical: spacing.s12 },
   summaryLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s12 },
   money: { fontVariant: ['tabular-nums'] },
