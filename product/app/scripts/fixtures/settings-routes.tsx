@@ -566,10 +566,6 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         const quoteData = await loadQuotes(store);
         setData((current) => current && { ...current, catalog, quoteData });
         setPending(1);
-        // Los pedidos guardados de verdad se suman a los de ejemplo, que solo viven en la pantalla.
-        const real = readOrders(await store.listRecords());
-        setData((current) => current && { ...current, orderData: { ...real,
-          orders: [...current.orderData.orders.filter(({ id }) => !real.orders.some((order) => order.id === id)), ...real.orders] } });
         return result;
       } catch (error) {
         setMessage(String(error));
@@ -583,6 +579,17 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       dismissConflict: (opId: string, from?: string) => removeNotice(from, () => store.clearConflict(opId)),
     }),
   } as unknown as SessionApi;
+  // ?presupuesto (#416): los pedidos guardados de verdad se suman a los de ejemplo, que solo viven en la pantalla.
+  if (flags.has('presupuesto')) {
+    const plain = api.change;
+    api.change = (async (action: (deps: CatalogDeps) => Promise<unknown>) => {
+      const result = await plain(action as never);
+      const real = readOrders(await store.listRecords());
+      setData((current) => current && { ...current, orderData: { ...real,
+        orders: [...current.orderData.orders.filter(({ id }) => !real.orders.some((order) => order.id === id)), ...real.orders] } });
+      return result;
+    }) as SessionApi['change'];
+  }
   // P-11 (?turnos), apart from the change() other walkthroughs replace: after each write the delivery rules and their
   // questions are read again, and an error shows its own words, as the app's session does.
   if (deliveryFlag) {
