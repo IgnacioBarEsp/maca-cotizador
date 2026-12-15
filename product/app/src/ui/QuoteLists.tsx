@@ -9,7 +9,7 @@ import { quoteOrder } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { CatalogRamoCard, catalogColumns } from './CatalogScreen';
-import { authorLabel, basePriceOf, recipeSummary, unreadableText } from './labels';
+import { authorLabel, unreadableText } from './labels';
 import { Icon } from './art';
 import { BackBar, Body, BouquetGrid, displayTitle, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack, useGridWidth } from './kit';
 import { TitleFilter } from './OrderKit';
@@ -41,8 +41,8 @@ function stateOf(state: keyof typeof STATUS_LABELS) {
   return { label: STATUS_LABELS[state], tone: state === 'vencida' ? 'gold' as const : 'neutral' as const };
 }
 
-/** «Desde un ramo» shows the Catálogo B photo card, sized by the grid column (#204, alternative B). */
-function PickerCard(props: { api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void }) {
+/** «Desde un ramo» shows the Catálogo photo card (P-54), sized by the grid column (#204, alternative B). */
+function PickerCard(props: { api: SessionApi; model: ModelRecord; onPress: () => void }) {
   return <CatalogRamoCard {...props} width={useGridWidth()} />;
 }
 
@@ -76,7 +76,7 @@ export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', ba
         ) : (
           <BouquetGrid columnsFor={(width) => catalogColumns(width, fontScale)}>
             {ramos.map((model) => (
-              <PickerCard key={model.id} api={api} model={model} price={basePriceOf(model, catalog.materials, catalog.factors)} detail={recipeSummary(model, catalog.materials)} onPress={() => onPick(model)} />
+              <PickerCard key={model.id} api={api} model={model} onPress={() => onPick(model)} />
             ))}
           </BouquetGrid>
         )}

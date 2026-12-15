@@ -91,6 +91,8 @@ try {
   const tab = (name) => page.getByRole('tab', { name, exact: true });
   const button = (name) => page.getByRole('button', { name, exact: true });
   const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
+  const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? null);
+  const gone = (name) => page.getByText(name, { exact: true }).waitFor({ state: 'hidden' });
   const capture = async (name) => {
     if (captureDir) await page.screenshot({ path: join(captureDir, name + '.png') });
   };
@@ -105,7 +107,6 @@ try {
   const ramosPanel = page.getByTestId('catalog-panel-ramos');
   const insumosPanel = page.getByTestId('catalog-panel-insumos');
   const search = page.getByLabel('Buscar ramo, flor o insumo', { exact: true });
-  const dotWidth = (index) => page.getByTestId('catalog-dots').locator(':scope > div').nth(index).evaluate((dot) => dot.offsetWidth);
   assert.equal(await page.getByText('Guardado solo aquí', { exact: false }).filter({ visible: true }).count(), 0);
   assert.equal(await ramosTab.getAttribute('aria-selected'), 'true');
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'false');
@@ -156,15 +157,13 @@ try {
   const insumosAfterBack = await readScrollTop(page, 'catalog-panel-insumos');
   assert(Math.abs(insumosAfterBack - insumosMetrics.scrollTop) <= 4, `Insumos perdió scroll: antes=${insumosMetrics.scrollTop}, después=${insumosAfterBack}`);
 
-  // Real touch input drives the browser scroll, snap, selected tab, dots and direct add.
+  // Real touch input drives the browser scroll, snap, selected tab and direct add (P-54: the dots left with the pager's tabs).
   await swipe(page, insumosPanel, 'right');
   await page.waitForFunction(() => document.querySelector('[role="tab"][aria-label="Ramos"]')?.getAttribute('aria-selected') === 'true');
   await button('Agregar un ramo').waitFor();
-  assert(await dotWidth(0) > await dotWidth(1));
   await swipe(page, ramosPanel, 'left');
   await page.waitForFunction(() => document.querySelector('[role="tab"][aria-label="Insumos"]')?.getAttribute('aria-selected') === 'true');
   await button('Agregar flor o insumo').waitFor();
-  assert(await dotWidth(1) > await dotWidth(0));
 
   for (const [active, inactive, panelId] of [
     [ramosTab, insumosPanel, 'catalog-panel-ramos'],
@@ -180,51 +179,37 @@ try {
     assert.equal(await search.evaluate((node) => node === document.activeElement), true);
   }
 
-  // Direct "+" opens a clean supply sheet in place (round 3, fin-A8): the name and price to write, Por pieza, Tallos,
-  // Flor and profit on. Its photo is the button, with a camera in the corner (#120, photo round 2, alternative A).
+  // P-54: «+ Insumo» abre la hoja «Nuevo insumo» sobre Catálogo: el nombre con el foco, «Se mide por», piezas y precio
+  // del paquete, el precio por pieza calculado, la temporada y «Disponible ahora». Todo control mide 48 px o más.
   await button('Agregar flor o insumo').click();
-  await page.getByRole('textbox', { name: 'Nombre', exact: true }).waitFor();
-  for (const name of ['Compra, Por pieza', 'Unidad en la receta, Tallos', 'Tipo, Flor', 'Precio de temporada, Opcional', 'Más detalles']) {
-    const box = await button(name).boundingBox();
+  const supplyName = page.getByRole('textbox', { name: 'Nombre del insumo', exact: true });
+  await supplyName.waitFor();
+  await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT');
+  assert.equal(await supplyName.evaluate((node) => node === document.activeElement), true, 'el nombre recibe el foco');
+  for (const name of ['Tallo', 'Pieza', 'Paquete']) {
+    const box = await page.getByRole('radio', { name, exact: true }).boundingBox();
     assert(box && box.height >= 48, `«${name}» mide menos de 48 px`);
   }
-  assert.equal(await button('Guardar insumo').count(), 1);
+  assert.equal(await page.getByRole('radio', { name: 'Tallo', exact: true }).getAttribute('aria-checked'), 'true');
+  for (const name of ['Piezas por paquete', 'Precio del paquete', 'Precio en temporada (opcional)']) {
+    await page.getByRole('textbox', { name, exact: true }).waitFor();
+  }
+  const saveSupply = button('Guardar insumo');
+  assert.equal(await saveSupply.count(), 1);
+  assert((await saveSupply.boundingBox())?.height >= 48);
+  await text('Escribe el nombre del insumo para guardarlo.').waitFor();
   if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-alta-360.png') });
-  assert.equal(await button('Elegir de tus fotos').count(), 0);
-  const photo = button('Agregar una foto');
-  const photoBox = await photo.boundingBox();
-  assert(photoBox && photoBox.height >= 172, 'la foto que se toca mide menos de 172 px');
-  // Tapping the photo veils the screen and the house window grows from the camera, anchored just under it.
-  await photo.click();
-  await button('Elegir de tus fotos').waitFor();
-  await page.waitForTimeout(300);
-  for (const name of ['Tomar foto', 'Elegir de tus fotos']) {
-    const box = await button(name).boundingBox();
-    assert(box && box.height >= 48, `«${name}» mide menos de 48 px`);
-  }
-  assert.equal(await button('Quitar la foto').count(), 0);
-  const take = await button('Tomar foto').boundingBox();
-  const photoBottom = photoBox.y + photoBox.height;
-  const cameraRight = photoBox.x + photoBox.width - 10;
-  assert(Math.abs(take.y - photoBottom) <= 8, `la ventana no sale debajo de la cámara (${take.y} frente a ${photoBottom})`);
-  assert(Math.abs(take.x + take.width - (cameraRight - 16)) <= 4, 'la ventana no se alinea con la cámara');
-  if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-foto-opciones-360.png') });
-  // Tapping outside closes it and gives the focus back to the photo.
-  await page.mouse.click(20, 760);
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Agregar una foto');
-  assert.equal(await button('Elegir de tus fotos').count(), 0);
-  // «Compra» opens its two options under the row; «Por paquete» adds «Cuántos trae» with 10 and keeps Tallos (fin-A9).
-  await button('Compra, Por pieza').click();
-  await page.getByRole('radio', { name: 'Por paquete', exact: true }).click();
-  await button('Cuántos trae, 10').waitFor();
-  await button('Unidad en la receta, Tallos').waitFor();
-  if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-alta-paquete-360.png') });
-  // Leaving with changes asks first, and discarding goes back to Insumos (fin-A7).
-  await button('Regresar a Catálogo').click();
-  await page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?' }).waitFor();
+  // Leaving with changes asks first in its confirmation sheet, and discarding goes back to Insumos (fin-A7).
+  await supplyName.fill('Prueba ficticia');
+  await page.keyboard.press('Escape');
+  await text('¿Salir sin guardar los cambios?').waitFor();
+  for (const name of ['Descartar cambios', 'Cancelar']) assert((await button(name).boundingBox())?.height >= 48);
   await button('Descartar cambios').click();
+  await gone('¿Salir sin guardar los cambios?');
+  await supplyName.waitFor({ state: 'detached' });
   await page.getByRole('heading', { name: 'Catálogo', exact: true }).waitFor();
-  // Past the pager's 100 ms settle: the hidden pager's reset to offset 0 must not have switched to Ramos.
+  // The focus goes back to the opener, and past the pager's 100 ms settle Insumos is still the side.
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Agregar flor o insumo');
   await page.waitForTimeout(250);
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');
 
@@ -248,60 +233,45 @@ try {
   await text('Eucalipto').waitFor();
   await search.fill('');
 
-  // #204: the supply sheet confirms deleting and leaving with the house window of the bouquet sheet.
+  // #204, P-54: the supply sheet confirms deleting and leaving in the system's confirmation sheet.
   await page.getByRole('button', { name: /^Eucalipto,/ }).first().click();
+  await text('Editar insumo').waitFor();
   await button('Más detalles').click();
   const deleteSupply = button('Borrar');
   await deleteSupply.waitFor();
-  const deleteSupplyBox = await deleteSupply.boundingBox();
   await deleteSupply.click();
-  const deleteSupplyWindow = page.getByRole('dialog', { name: '¿Borrar «Eucalipto»?' });
-  await deleteSupplyWindow.waitFor();
-  await button('Sí, borrar «Eucalipto»').waitFor();
-  await button('Dejar de ofrecer').waitFor();
-  const deleteSupplyWindowBox = await deleteSupplyWindow.boundingBox();
-  assert(deleteSupplyWindowBox.y + deleteSupplyWindowBox.height <= deleteSupplyBox.y + 1, 'la ventana abre arriba de «Borrar»');
-  for (const row of await deleteSupplyWindow.getByRole('button').all()) assert((await row.boundingBox())?.height >= 48);
+  await text('¿Borrar «Eucalipto»?').waitFor();
+  for (const name of ['Sí, borrar «Eucalipto»', 'Cancelar']) assert((await button(name).boundingBox())?.height >= 48, `«${name}» mide menos de 48 px`);
   await page.waitForTimeout(300);
   await capture('insumo-borrar-360');
-  await page.keyboard.press('Escape');
-  await deleteSupplyWindow.waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Borrar');
+  await button('Cancelar').click();
+  await gone('¿Borrar «Eucalipto»?');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Borrar');
+  // A bouquet carries it: confirming does not delete, the sheet says which bouquet and offers «Dejar de ofrecer».
   await deleteSupply.click();
-  await deleteSupplyWindow.waitFor();
-  await page.mouse.click(180, deleteSupplyWindowBox.y > 80 ? 12 : 788);
-  await deleteSupplyWindow.waitFor({ state: 'detached' });
-  await text('Eucalipto').waitFor();
+  await button('Sí, borrar «Eucalipto»').click();
+  await page.getByText(/^No se puede borrar porque lo llevan estos ramos: Silvestres de la casa/).waitFor();
   const profit = page.getByRole('switch', { name: 'Se cobra con ganancia', exact: true });
   await profit.click();
   // D1 (#204, revisión m10): con cambios sin guardar, «Dejar de ofrecer» solo apaga el interruptor y no se pierde nada.
   const profitEdited = await profit.getAttribute('aria-checked');
-  await deleteSupply.click();
-  await deleteSupplyWindow.waitFor();
   await button('Dejar de ofrecer').click();
-  await deleteSupplyWindow.waitFor({ state: 'detached' });
-  assert.equal(await page.getByRole('switch', { name: 'Disponible para ramos nuevos', exact: true }).getAttribute('aria-checked'), 'false');
+  assert.equal(await page.getByRole('switch', { name: 'Disponible ahora', exact: true }).getAttribute('aria-checked'), 'false');
   assert.equal(await profit.getAttribute('aria-checked'), profitEdited);
-  await text('Eucalipto').waitFor();
-  const backToCatalog = button('Regresar a Catálogo');
-  const backToCatalogBox = await backToCatalog.boundingBox();
-  await backToCatalog.click();
-  const leaveSupplyWindow = page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?' });
-  await leaveSupplyWindow.waitFor();
-  const leaveSupplyBox = await leaveSupplyWindow.boundingBox();
-  assert(leaveSupplyBox.y >= backToCatalogBox.y + backToCatalogBox.height - 1, 'la ventana abre bajo «‹ Catálogo»');
-  assert(Math.abs(leaveSupplyBox.x - backToCatalogBox.x) <= 1, 'la ventana se alinea con «‹ Catálogo»');
+  await page.getByRole('textbox', { name: 'Nombre del insumo', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await text('¿Salir sin guardar los cambios?').waitFor();
   await page.waitForTimeout(300);
   await capture('insumo-salir-360');
+  await button('Cancelar').click();
+  await gone('¿Salir sin guardar los cambios?');
+  await page.getByRole('textbox', { name: 'Nombre del insumo', exact: true }).waitFor();
   await page.keyboard.press('Escape');
-  await leaveSupplyWindow.waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Regresar a Catálogo');
-  await backToCatalog.click();
-  await button('Seguir editando').click();
-  await leaveSupplyWindow.waitFor({ state: 'detached' });
-  await backToCatalog.click();
   await button('Descartar cambios').click();
+  await page.getByRole('textbox', { name: 'Nombre del insumo', exact: true }).waitFor({ state: 'detached' });
   await page.getByRole('heading', { name: 'Catálogo', exact: true }).waitFor();
+  // Discarded: Eucalipto is still offered.
+  assert.equal(await page.getByRole('button', { name: /^Eucalipto, No disponible/ }).count(), 0);
 
   // Unavailable toggle reveals inactive supply ("Papel mate")
   await scrollList(page, 'catalog-panel-insumos', 9999);
@@ -320,15 +290,19 @@ try {
   await text('Cargar desde Excel').waitFor();
   await button('Regresar a Catálogo').click();
 
-  // Return from a supply file at a nonzero offset, on the same tab. Zero is a real price.
-  const pellon = button('Pellón, $0.00');
+  // Return from a supply sheet at a nonzero offset, on the same tab. Zero is a real price.
+  const pellon = page.getByRole('button', { name: /^Pellón, \$0\.00 cada pieza/ });
   await scrollList(page, 'catalog-panel-insumos', 400);
   await pellon.scrollIntoViewIfNeeded();
   const beforeFile = await readScrollTop(page, 'catalog-panel-insumos');
   assert(beforeFile >= 200, `La ficha debe abrirse desde una posición desplazada: ${beforeFile}`);
   await pellon.click();
-  await text('Pellón').waitFor();
-  await button('Regresar a Catálogo').click();
+  const pellonName = page.getByRole('textbox', { name: 'Nombre del insumo', exact: true });
+  await pellonName.waitFor();
+  assert.equal(await pellonName.inputValue(), 'Pellón');
+  // Without changes the sheet just closes.
+  await page.keyboard.press('Escape');
+  await pellonName.waitFor({ state: 'detached' });
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');
   await waitForScroll(page, 'catalog-panel-insumos', beforeFile);
 
@@ -391,36 +365,42 @@ try {
       const labelBox = await tab(label).getByText(label, { exact: true }).boundingBox();
       const barBox = await page.getByTestId(`catalog-tab-bar-${id}`).boundingBox();
       const panel = page.getByTestId(`catalog-panel-${id}`);
+      // One card per row on Ramos; on Insumos the row spans its surface, which keeps the system's 16 px inset (P-54).
       await page.waitForFunction(({ id, name, width }) => {
         const panel = document.querySelector(`[data-testid="catalog-panel-${id}"]`);
         const card = [...panel.querySelectorAll('[role="button"]')].find((node) => node.getAttribute('aria-label')?.startsWith(name));
-        return card?.getBoundingClientRect().width >= width - 42;
+        return card?.getBoundingClientRect().width >= width - 42 - (id === 'insumos' ? 32 : 0);
       }, { id, name: card, width: viewport.width });
       if (captureDir && id === 'ramos') {
         await scrollList(page, 'catalog-panel-ramos', 0);
         await page.waitForTimeout(200);
         await page.screenshot({ path: join(captureDir, `catalogo-200-${viewport.width}.png`) });
       }
-      // The title grows at most to 1.3× (36.4 px), so it stays on one line beside «+» even at 320 px (#190, #256).
-      assert.equal(await title.evaluate((node) => getComputedStyle(node).fontSize), '36.4px');
+      // The title grows at most to 1.3× (36.4 px), so it stays on one line even at 320 px (#190, #256). P-54: the system
+      // writes px sizes, which the browser preference leaves as they are; the phone's scale is simulated in capturar-catalogo.
+      assert(parseFloat(await title.evaluate((node) => getComputedStyle(node).fontSize)) <= 36.4);
       assert(titleBox.height <= 50, `«Catálogo» debe quedar en una línea: ${titleBox.height}px`);
       assert.deepEqual(await brokenWords(page, '[role="heading"]'), []);
-      assert.equal(await tab(label).getByText(label, { exact: true }).evaluate((node) => getComputedStyle(node).fontSize), '28px');
-      assert.equal(await search.evaluate((node) => getComputedStyle(node).fontSize), '30px');
-      assert(titleBox.x + titleBox.width <= addBox.x && addBox.x + addBox.width <= viewport.width && addBox.width >= 48);
+      // P-54: las pestañas y el buscador son del sistema y crecen con el texto, sin partir palabras ni salirse.
+      assert.deepEqual(await brokenWords(page, '[role="tab"]'), []);
+      assert(labelBox.height <= parseFloat(await tab(label).getByText(label, { exact: true }).evaluate((node) => getComputedStyle(node).lineHeight)) * 1.5, `«${label}» en una línea`);
+      assert((await search.boundingBox())?.height >= 48, 'el buscador mide 48 px o más');
+      assert(addBox.x >= 0 && addBox.x + addBox.width <= viewport.width && addBox.y + addBox.height <= viewport.height && addBox.width >= 48 && addBox.height >= 48);
       assert(labelBox.y + labelBox.height <= barBox.y, `El subrayado pisa ${label}`);
       const gridShare = (await panel.boundingBox()).height / viewport.height;
       console.log(`Cuadrícula de ${label} en ${viewport.width}×${viewport.height} al 200 %: ${Math.round(gridShare * 100)} %.`);
       assert(gridShare >= 0.45, `La cuadrícula de ${label} perdió su área útil en ${viewport.width}×${viewport.height}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      await scrollList(page, `catalog-panel-${id}`, 9999);
-      await button('Cargar desde Excel').click();
-      await button('Regresar a Catálogo').click();
+      if (id === 'insumos') {
+        await scrollList(page, 'catalog-panel-insumos', 9999);
+        await button('Cargar desde Excel').click();
+        await button('Regresar a Catálogo').click();
+      }
     }
   }
 
   assert.deepEqual(errors, []);
-  console.log('PASS Catálogo B en Edge: gesto táctil, foco, vuelta de ficha, cambio de columnas, altas, búsqueda, Excel y texto al 200 % en 360×800 y 320×560.');
+  console.log('PASS Catálogo P-54 en Edge: gesto táctil, foco, vuelta de ficha, cambio de columnas, altas, búsqueda, Excel y texto al 200 % en 360×800 y 320×560.');
 } finally {
   try {
     await browser?.close();

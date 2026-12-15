@@ -7,7 +7,8 @@ import { promisify } from 'node:util';
 const app = resolve(import.meta.dirname, '..');
 const run = promisify(execFile);
 
-export async function buildRouteFixture(folder, { fixture, wrapper, photo, customize }) {
+// `clear`: sin la caché de Metro, para que una variable EXPO_PUBLIC_ (la vitrina de Noche) no salga de una compilación vieja.
+export async function buildRouteFixture(folder, { fixture, wrapper, photo, customize, clear = false }) {
   const project = join(folder, 'product', 'app');
   await mkdir(project, { recursive: true });
   for (const file of ['src', 'assets', 'scripts/fixtures', 'public', 'index.ts', 'package.json', 'app.json', 'metro.config.js', 'tsconfig.json']) {
@@ -24,7 +25,7 @@ export async function buildRouteFixture(folder, { fixture, wrapper, photo, custo
     'export default function App() { return <' + wrapper + ' Gate={Gate} />; }',
   ].join('\n'));
   const web = join(folder, 'web');
-  await run(process.execPath, [join(project, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', web],
+  await run(process.execPath, [join(project, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', web, ...(clear ? ['--clear'] : [])],
     { cwd: project, windowsHide: true, env: { ...process.env, EXPO_NO_TELEMETRY: '1' } });
   return web;
 }

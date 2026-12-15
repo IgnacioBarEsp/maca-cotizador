@@ -51,6 +51,7 @@ export const reactNativeDouble = {
   View: block('div'),
   Text: block('span'),
   ScrollView: block('div'),
+  Image: (props: Props) => createElement('img', attributes(props, { src: (props.source as { uri?: string } | undefined)?.uri })),
   ActivityIndicator: (props: Props) => createElement('progress', attributes(props, { 'data-color': props.color })),
   Pressable: (props: Props) => createElement('button', attributes(props, { disabled: props.disabled ? true : undefined, type: 'button' }), children(props)),
   TextInput: (props: Props) => createElement('input', attributes(props, {

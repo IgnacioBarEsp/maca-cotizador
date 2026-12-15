@@ -50,7 +50,9 @@ describe('cargar desde Excel', () => {
     expect(catalog).toContain("addLabel: 'Agregar un ramo'");
     expect(catalog).toContain("addLabel: 'Agregar flor o insumo'");
     expect(catalog).toContain('accessibilityLabel="Cargar desde Excel"');
-    expect(catalog.match(/ListFooterComponent=\{renderTools\}/g)).toHaveLength(2);
+    // P-54: «Cargar desde Excel» y el interruptor viven al final de Insumos (y en su vacío); Ramos termina en «Archivados».
+    expect(catalog.match(/ListFooterComponent=\{renderTools\}/g)).toHaveLength(1);
+    expect(catalog).toContain("secondary={{ label: 'Cargar desde Excel', onPress: openImport }}");
     expect(catalog).toMatch(/openSheet\(\{ kind: 'importar', start: /);
     expect(source('AjustesScreen.tsx') + source('settingsRows.ts')).not.toMatch(/Excel|ImportScreen/);
   });
@@ -105,18 +107,18 @@ describe('cargar desde Excel', () => {
     const catalog = source('CatalogScreen.tsx');
     expect(catalog).toMatch(/const finish = \(text: string, load\?: SheetLoad\) => \{/);
     expect(catalog).toContain("setTab('insumos');");
-    expect(catalog).toContain('accessibilityLiveRegion="polite">{notice}</Text>');
+    expect(catalog).toContain('<Notice text={notice} />');
     expect(catalog).toContain("ListHeaderComponent={noticeFor('ramos')}");
     expect(catalog).toContain("ListHeaderComponent={loadFor('insumos')}");
-    expect(catalog).toContain("{fresh && <Text style={styles.cardNew}>{'Nuevo · '}</Text>}");
-    expect(catalog).toContain("openSheet({ kind: 'insumo', material: null, name: entry.name ?? '' })");
+    expect(catalog).toContain('const row = insumoRow(item, newSet.has(item.id));');
+    expect(catalog).toContain("openInsumo(null, entry.name ?? '');");
     expect(catalog).toContain('undoImport(deps, lastLoad.created)');
     // A load stopped half way still marks what entered and says why (review Minor 1).
     expect(catalog).toContain("setNotice(load.stopped ?? '');");
     // A picker closed without any event frees «Cargar desde Excel» when the page gets focus back (review Minor 2).
     expect(catalog).toContain('pickerRelease.current = releaseOnReturn(() => { picking.current = false; });');
-    // «Nuevo» is one word in ink, regular weight: no bold in the content (rule 3, review Minor 5).
-    expect(catalog).toContain('cardNew: { fontFamily: fontAssets.sans, color: color.ink }');
+    // «Nuevo» is one word of state in ink, no box (P-54, §2.9): the row's `status`, drawn by ListRow.
+    expect(catalog).toMatch(/<ListRow title=\{row\.title\} status=\{row\.status\}/);
     expect(newFirst([{ id: 'a' }, { id: 'b' }, { id: 'c' }], ['c', 'b']).map((item) => item.id)).toEqual(['c', 'b', 'a']);
     expect(newFirst([{ id: 'a' }], []).map((item) => item.id)).toEqual(['a']);
     // The file name never splits at its hyphen and stays with «de» (review Minor 4).

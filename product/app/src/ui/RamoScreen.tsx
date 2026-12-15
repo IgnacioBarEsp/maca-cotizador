@@ -185,9 +185,11 @@ function MaterialSearchInline({
   );
 }
 
-export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
+export function RamoScreen({ api, model, initialName = '', onDone, onQuote, onGuardChange }: {
   api: SessionApi;
   model: ModelRecord | null;
+  /** P-54: «+ Crear «…»» de la búsqueda de Catálogo abre el ramo nuevo con ese nombre ya escrito. */
+  initialName?: string;
   onDone: (notice: string) => void;
   onQuote: (model: ModelRecord) => void;
   onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
@@ -199,7 +201,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   );
   const initialBase = useMemo(() => (model ? normalizedModelBase(liveModel ?? model) : undefined), [model, liveModel]);
   const [base, setBase] = useState<ModelInput | undefined>(initialBase);
-  const [name, setName] = useState(initialBase?.name ?? '');
+  const [name, setName] = useState(initialBase?.name ?? initialName);
   const [description, setDescription] = useState(initialBase?.description ?? '');
   const [active, setActiveState] = useState(initialBase?.active ?? true);
   const [photoKey, setPhotoKey] = useState<string | null>(initialBase?.photoKey ?? null);

@@ -13,6 +13,7 @@ import {
   importMaterialsWithIds,
   loadCatalog,
   materialInputOf,
+  materialPriceImpact,
   modelInputOf,
   modelCost,
   readCatalog,
@@ -220,6 +221,11 @@ describe('catálogo de la app', () => {
     };
     const pricesBefore = await priceAt100();
     const regular = material({ packagePriceCents: 30000 });
+    // P-54: the sheet says the same count before saving, and a new material or an untouched one changes none.
+    const loaded = await loadCatalog(d.store);
+    expect(materialPriceImpact(loaded, rose, material(), regular)).toEqual({ priceChanges: 3, seasonalPriceChanges: 0, needsReview: 0 });
+    expect(materialPriceImpact(loaded, rose, material(), material())).toEqual({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 });
+    expect(materialPriceImpact(loaded, null, undefined, regular)).toEqual({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 });
     expect((await saveMaterial(d, rose, regular)).impact).toEqual({ priceChanges: 3, seasonalPriceChanges: 0, needsReview: 0 });
     const pricesAfter = await priceAt100();
     expect(pricesAfter.filter((value, index) => value !== pricesBefore[index])).toHaveLength(3);

@@ -11,7 +11,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ListRow, rowStacks } from './ListRow';
-import { Surface } from './Surface';
+import { Surface, surfaceRadii } from './Surface';
 import { quantityFieldWidth, Stepper, stepValue } from './Stepper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -179,6 +179,27 @@ describe('Surface (lote 4, P-50)', () => {
     expect(dia).toContain('"paddingHorizontal":16');
     expect(dia).not.toMatch(/"borderWidth"/);
     expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"backgroundColor":"${palettes.noche.surface}"`);
+  });
+});
+
+describe('Surface partida y fila de dos renglones (lote 5, P-54)', () => {
+  it('cada pedazo lleva solo sus radios: arriba los de arriba, en medio ninguno, abajo los de abajo', () => {
+    expect(surfaceRadii('whole')).toEqual({ borderRadius: 16 });
+    expect(surfaceRadii('top')).toMatchObject({ borderTopLeftRadius: 16, borderBottomLeftRadius: 0 });
+    expect(surfaceRadii('middle')).toMatchObject({ borderTopLeftRadius: 0, borderBottomRightRadius: 0 });
+    expect(surfaceRadii('bottom')).toMatchObject({ borderTopRightRadius: 0, borderBottomRightRadius: 16 });
+    const middle = draw(createElement(Surface, { part: 'middle', children: 'x' }));
+    expect(middle).not.toMatch(/"borderRadius":16|"paddingTop"|"paddingBottom"/);
+  });
+
+  it('el estado va en tinta seminegrita sin caja ni opacidad, y «c/tallo» bajo el precio', () => {
+    const markup = draw(createElement(ListRow, { title: 'Tulipán ficticio', status: 'No disponible', meta: 'Paquete de 6 · $360.00', value: '$60.00', valueMeta: 'c/tallo', onPress: () => undefined }));
+    expect(markup).toMatch(new RegExp('"fontFamily":"[^"]*Semi[^"]*"[^>]*"color":"' + palettes.dia.ink + '"[^>]*>No disponible<', 'i'));
+    expect(markup).not.toMatch(/"opacity"|"borderRadius"/);
+    expect(markup.indexOf('>$60.00<')).toBeLessThan(markup.indexOf('>c/tallo<'));
+    expect(markup).toContain('Tulipán ficticio, No disponible, Paquete de 6 · $360.00, $60.00, c/tallo');
+    // Sin valor no hay línea suelta bajo él.
+    expect(draw(createElement(ListRow, { title: 'x', valueMeta: 'c/tallo' }))).not.toContain('c/tallo<');
   });
 });
 

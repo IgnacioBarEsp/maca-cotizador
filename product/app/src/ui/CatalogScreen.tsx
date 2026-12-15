@@ -1,74 +1,58 @@
-// «Catálogo» (alternativa B, ronda 4, #120): pestañas accesibles «Ramos» e «Insumos» arriba, buscador compartido,
-// cuadrícula fotográfica de columnas parejas en ambos lados con desplazamiento vertical independiente, «+» directo
-// para el lado activo, «Cargar desde Excel» y disponibilidad al final, y dos puntos indicadores al pie.
+// «Catálogo» (lote 5, P-54; prototipos p6-catalogo y p6-insumos con el veredicto de los lotes 5 y 6): Ramos e Insumos
+// sobre el sistema base. Pestañas accesibles arriba, el buscador compartido y un pager que se desliza entre los dos lados
+// con desplazamiento vertical propio (#120, R-01 a R-15). Ramos es una rejilla de tarjetas con foto 4:5 y «Desde $X»
+// cuando hay varios tamaños, «Archivados (N)» al final con su hoja y «Restaurar», y el aviso «Deshacer» de 5 s al
+// archivar. Insumos son filas de dos renglones con el precio por pieza a la derecha; el alta y la edición abren su hoja.
+// «+ Ramo» o «+ Insumo» flota abajo y la lista deja aire para que no tape la última fila.
 // P-04 A (#245): «Cargar desde Excel» abre el selector del sistema; lo que entra vuelve primero en Insumos, marcado
-// «Nuevo», con «Deshacer» y «Agregar» para cada fila que quedó fuera. Ambos viven hasta salir de Catálogo o la
-// siguiente carga.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+// «Nuevo», con «Deshacer» y «Agregar» para cada fila que quedó fuera, hasta salir de Catálogo o la siguiente carga.
+// Día queda fijo hasta el lote 7 (`EDITOR_SCHEME`): Noche solo existe con `?tema=noche` en una exportación de QA.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   FlatList, Platform, ScrollView, StyleSheet, Text, View,
   type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle,
 } from 'react-native';
+import { Plus } from 'lucide-react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
-import { formatMoney, keepTogether } from '../catalog/format';
-import { undoImport, type MaterialRecord, type ModelRecord } from '../catalog/repository';
+import { setActive, undoImport, type MaterialRecord, type ModelRecord } from '../catalog/repository';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { Icon, bouquetFor } from './art';
 import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
+import { archivedLabel, archivedModels, catalogCardWidth, catalogColumns, catalogPageForOffset, nextCatalogTab, type CatalogTab, archiveToast, insumoRow, ramoPriceLine, ramoPrices, ramoSpoken, restoreToast, searchEmptyLine, surfacePart } from './catalogView';
 import { ImportScreen, pickSheetFile, releaseOnReturn, type ImportStart, type SheetLoad } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
-import { Button, displayTitle, Empty, Photo, SearchBox, Tap, TextAction, Toggle, scalableSize, useReducedMotion } from './kit';
-import { basePriceOf, recipeSummary, unitWord } from './labels';
+import { EDITOR_SCHEME } from './quoteScheme';
 import { RamoScreen } from './RamoScreen';
-import { LARGE_TEXT, TITLE_MAX_SCALE, useTextScale } from './textScale';
-import { TARGET, color, fontAssets, radius, space, type } from './theme';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { EmptyState } from './system/EmptyState';
+import { Fab } from './system/Fab';
+import { ListRow } from './system/ListRow';
+import { Notice } from './system/Notice';
+import { PhotoCard } from './system/PhotoCard';
+import { SearchCreateRow, SystemSearch } from './system/SearchField';
+import { SkeletonRows } from './system/Skeleton';
+import { Surface } from './system/Surface';
+import { SystemSwitch } from './system/Switch';
+import { SystemProvider, useSystem } from './system/SystemProvider';
+import { Tabs } from './system/Tabs';
+import { ToastProvider, useToast } from './system/Toast';
+import { heights, spacing } from './system/tokens';
+import { TITLE_MAX_SCALE, useTextScale } from './textScale';
 import { useImageSource } from './useImage';
 
-export type CatalogTab = 'ramos' | 'insumos';
+export { catalogCardWidth, catalogColumns, catalogPageForOffset, hasPackagePrice, insumoDetail, nextCatalogTab, type CatalogTab } from './catalogView';
+
 const HIDDEN_SIDE_DELAY_MS = 400;
-type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null; name?: string }
-  | { kind: 'importar'; start: ImportStart };
+/** Tiempo para que el catálogo refleje lo que la ficha del ramo acaba de escribir antes de dejar de mirarlo. */
+const ARCHIVE_WATCH_MS = 1500;
+type View_ = null | { kind: 'ramo'; model: ModelRecord | null; name?: string } | { kind: 'importar'; start: ImportStart };
+type InsumoOpen = { material: MaterialRecord | null; name: string; key: number };
 
-const TABS: readonly { id: CatalogTab; label: string; addLabel: string }[] = [
-  { id: 'ramos', label: 'Ramos', addLabel: 'Agregar un ramo' },
-  { id: 'insumos', label: 'Insumos', addLabel: 'Agregar flor o insumo' },
+const TABS: readonly { id: CatalogTab; label: string; addLabel: string; fab: string }[] = [
+  { id: 'ramos', label: 'Ramos', addLabel: 'Agregar un ramo', fab: 'Ramo' },
+  { id: 'insumos', label: 'Insumos', addLabel: 'Agregar flor o insumo', fab: 'Insumo' },
 ];
-
-export function catalogColumns(width: number, fontScale = 1): number {
-  const effectiveWidth = width / Math.max(fontScale, 1);
-  if (effectiveWidth >= 900) return 4;
-  if (effectiveWidth >= 600) return 3;
-  if (fontScale > 1 && effectiveWidth < 340) return 1;
-  return 2;
-}
-
-export function catalogCardWidth(innerWidth: number, columns: number): number {
-  return innerWidth > 0 ? Math.floor((innerWidth - space.md * (columns - 1)) / columns) : 0;
-}
-
-export function catalogPageForOffset(offsetX: number, pageWidth: number): CatalogTab {
-  if (pageWidth <= 0) return 'ramos';
-  return offsetX >= pageWidth / 2 ? 'insumos' : 'ramos';
-}
-
-export function nextCatalogTab(current: CatalogTab, key: string): CatalogTab | null {
-  if (key === 'Home') return 'ramos';
-  if (key === 'End') return 'insumos';
-  if (key === 'ArrowLeft' || key === 'ArrowRight') return current === 'ramos' ? 'insumos' : 'ramos';
-  return null;
-}
-
-export function insumoDetail(material: MaterialRecord): string {
-  return material.unitsPerPackage === 1
-    ? `por ${material.recipeUnit}`
-    : `paquete de ${material.unitsPerPackage} ${unitWord(material.recipeUnit, material.unitsPerPackage)}`;
-}
-
-/** A stored package price of 0 is valid (a gift, a leftover): only a missing or broken number lacks a price (R-03). */
-export function hasPackagePrice(material: Pick<MaterialRecord, 'packagePriceCents'>): boolean {
-  return Number.isFinite(material.packagePriceCents) && material.packagePriceCents >= 0;
-}
 
 const pagerWebStyle = Platform.OS === 'web'
   ? ({ scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain', scrollbarWidth: 'none' } as unknown as ViewStyle)
@@ -83,14 +67,39 @@ const listWebStyle = Platform.OS === 'web'
 /** P-31 B: the empty Ramos tab of a phone without an account. */
 export const NO_ACCOUNT_TITLE = 'Tu catálogo del taller está en tu cuenta';
 
-export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
+type Props = {
   api: SessionApi; onQuote: (model: ModelRecord) => void; onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
   /** P-31 B: without an account the empty catalog says where the workshop's one lives and opens Ajustes › Cuenta. */
   onOpenAccount?: () => void;
-}) {
+};
+
+/** El control con el foco al abrir una hoja, para devolvérselo cuando la hoja se va (web). */
+function activeControl(): { focus?: () => void } | null {
+  return Platform.OS === 'web' && typeof document !== 'undefined' ? (document.activeElement as { focus?: () => void } | null) : null;
+}
+
+export function CatalogScreen(props: Props) {
+  return (
+    <SystemProvider scheme={EDITOR_SCHEME}>
+      <CatalogPage><Catalog {...props} /></CatalogPage>
+    </SystemProvider>
+  );
+}
+
+function CatalogPage({ children }: { children: ReactNode }) {
+  const { c } = useSystem();
+  return <View style={[styles.flex, { backgroundColor: c.bg }]}><ToastProvider>{children}</ToastProvider></View>;
+}
+
+function Catalog({ api, onQuote, onGuardChange, onOpenAccount }: Props) {
+  const { c, t, reduced } = useSystem();
+  const toast = useToast();
   const withoutAccount = api.session !== null && !api.session.linkedCode;
   const [tab, setTab] = useState<CatalogTab>('ramos');
   const [open, setOpen] = useState<View_>(null);
+  const [insumo, setInsumo] = useState<InsumoOpen | null>(null);
+  const [insumoShown, setInsumoShown] = useState(false);
+  const [archivedShown, setArchivedShown] = useState(false);
   const [query, setQuery] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState('');
@@ -98,16 +107,20 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
   // lives while Catálogo is open (leaving the tab unmounts it) and the next load replaces it (P-04, #245).
   const [lastLoad, setLastLoad] = useState<SheetLoad | null>(null);
   const [undoing, setUndoing] = useState(false);
+  // El ramo que la ficha acaba de cerrar: si quedó archivado, el aviso con «Deshacer» de 5 s (E7).
+  const [archiveWatch, setArchiveWatch] = useState<{ id: string; name: string } | null>(null);
+  const insumoKey = useRef(0);
+  const opener = useRef<{ focus?: () => void } | null>(null);
+  const refocus = useRef<{ focus?: () => void } | null>(null);
   const picking = useRef(false);
   const pickerRelease = useRef<(() => void) | null>(null);
   const addingSkipped = useRef<number | null>(null);
   const [pagerWidth, setPagerWidth] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
-  // Opening Catálogo prepares only the visible side's photos; the hidden side's grid mounts a moment later, or as soon
+  // Opening Catálogo prepares only the visible side's photos; the hidden side's list mounts a moment later, or as soon
   // as the person swipes or picks it (R-06: both grids at once cost an ~80 ms frame on the Galaxy S21).
   const [bothSides, setBothSides] = useState(false);
   const fontScale = useTextScale();
-  const reduced = useReducedMotion();
 
   const pagerRef = useRef<ScrollView>(null);
   const ramosListRef = useRef<FlatList<ModelRecord>>(null);
@@ -127,7 +140,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
 
   const activeIndex = tab === 'ramos' ? 0 : 1;
   const columns = catalogColumns(pagerWidth, fontScale);
-  const innerWidth = Math.max(0, pagerWidth - space.xl * 2);
+  const innerWidth = Math.max(0, pagerWidth - spacing.page * 2);
   const cardWidth = catalogCardWidth(innerWidth, columns);
 
   useEffect(() => () => {
@@ -149,13 +162,29 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
     pagerRef.current?.scrollTo({ x: activeIndex * pagerWidth, animated: false });
   }, [pagerWidth, open]);
 
+  // Un ramo archivado desde su ficha avisa al volver, con «Deshacer» 5 s (E7). La ficha solo devuelve un texto, así que
+  // Catálogo mira el ramo un momento: si ya no se ofrece, el aviso reemplaza la línea de la ficha.
+  useEffect(() => {
+    if (!archiveWatch) return;
+    const model = models.find((entry) => entry.id === archiveWatch.id);
+    if (model && !model.active) {
+      const { id } = archiveWatch;
+      setArchiveWatch(null);
+      setNotice('');
+      toast.show({ text: archiveToast(archiveWatch.name), onUndo: () => { void api.change((deps) => setActive(deps, 'model', id, true)); } });
+      return;
+    }
+    const timer = setTimeout(() => setArchiveWatch(null), ARCHIVE_WATCH_MS);
+    return () => clearTimeout(timer);
+  }, [archiveWatch, models]);
+
   function restoreScroll(side: CatalogTab) {
     const list = side === 'ramos' ? ramosListRef.current : insumosListRef.current;
     list?.scrollToOffset({ offset: scrollOffsets.current[side], animated: false });
   }
 
-  // Returning from an item, or crossing 600/900 px (which remounts both grids with new columns), restores each side's
-  // own vertical position. A grid that has not measured its cards by the next frame clamps the offset, so for a second
+  // Returning from an item, or crossing 600/900 px (which remounts the grid with new columns), restores each side's
+  // own vertical position. A list that has not measured its rows by the next frame clamps the offset, so for a second
   // each side retries whenever its content grows (R-10).
   useEffect(() => {
     if (open !== null) return;
@@ -169,8 +198,8 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
     return () => cancelAnimationFrame(frame);
   }, [open, columns]);
 
-  // A hidden grid, or one still measuring its cards, clamps the offset: that scroll is not the person moving the list,
-  // so it never overwrites the saved position. Any other movement is the person's and ends the retries.
+  // A hidden list, or one still measuring, clamps the offset: that scroll is not the person moving the list, so it
+  // never overwrites the saved position. Any other movement is the person's and ends the retries.
   function handleListScroll(side: CatalogTab, event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     const maxY = contentSize.height - layoutMeasurement.height;
@@ -192,11 +221,25 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
     }
   }, [tab, catalog !== null]);
 
-  if (!catalog) return null;
+  const header = (
+    <View style={styles.header}>
+      <Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.screenTitle, styles.title, { color: c.ink }]} accessibilityRole="header">Catálogo</Text>
+    </View>
+  );
+
+  if (!catalog) {
+    return (
+      <View style={styles.flex}>
+        {header}
+        <View style={styles.loading}><SkeletonRows count={4} kind="tarjeta" active /></View>
+      </View>
+    );
+  }
 
   const finish = (text: string, load?: SheetLoad) => {
     const skippedLineAdded = addingSkipped.current;
     addingSkipped.current = null;
+    if (open?.kind === 'ramo' && open.model?.active) setArchiveWatch({ id: open.model.id, name: open.model.name });
     if (load) {
       // The load shows itself in Insumos, first and marked, so the text notice would only repeat it; a load stopped
       // half way says why above what entered (review Minor 1).
@@ -214,6 +257,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
     }
     setNotice(text);
     setOpen(null);
+    setInsumoShown(false);
   };
 
   // The picker opens inside the tap (a browser blocks it otherwise) and the plan arrives already read. A cancelled
@@ -266,12 +310,47 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
     }
   };
 
-  // Opening a sheet settles the side it belongs to, so a swipe still settling never changes the side under it (D-11).
+  // Opening a screen settles the side it belongs to, so a swipe still settling never changes the side under it (D-11).
   const openSheet = (next: Exclude<View_, null>) => {
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
-    if (next.kind !== 'importar') setTab(next.kind === 'ramo' ? 'ramos' : 'insumos');
+    if (next.kind === 'ramo') setTab('ramos');
     setNotice('');
     setOpen(next);
+  };
+
+  // El insumo es una hoja sobre Catálogo: se recuerda quién la abrió para devolverle el foco cuando se va.
+  const openInsumo = (material: MaterialRecord | null, name = '') => {
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
+    opener.current = activeControl();
+    setTab('insumos');
+    setNotice('');
+    insumoKey.current += 1;
+    setInsumo({ material, name, key: insumoKey.current });
+    setInsumoShown(true);
+  };
+  // La hoja del insumo puede cerrar con su confirmación todavía saliendo: el foco vuelve a quien la abrió después de que
+  // las dos ventanas se desmontaron y devolvieron el suyo (ver el efecto de `refocus`).
+  const insumoGone = () => {
+    refocus.current = opener.current;
+    opener.current = null;
+    setInsumo(null);
+  };
+  useEffect(() => {
+    if (insumo !== null || !refocus.current) return;
+    const target = refocus.current;
+    refocus.current = null;
+    target.focus?.();
+  }, [insumo]);
+
+  const openArchived = () => {
+    opener.current = activeControl();
+    setArchivedShown(true);
+  };
+  const restore = async (model: ModelRecord) => {
+    const ok = await api.change((deps) => setActive(deps, 'model', model.id, true).then(() => true));
+    if (!ok) return;
+    toast.show({ text: restoreToast(model.name) });
+    if (archived.length <= 1) setArchivedShown(false);
   };
 
   const handleTabKeyDown = (current: CatalogTab, event: KeyboardEvent) => {
@@ -283,7 +362,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
 
   // Any platform: while the finger or the momentum moves the pager, the side follows it once it settles, so an
   // interrupted momentum never leaves the visible side inert (R-01).
-  // While an item sheet covers the catalog, the hidden pager may report offset 0 (web resets it under display: none).
+  // While an item screen covers the catalog, the hidden pager may report offset 0 (web resets it under display: none).
   // That is not the florist moving it, so it never changes the side; the return puts the pager back on the active side.
   const handlePagerScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (open !== null || pagerWidth <= 0 || programmaticTarget.current !== null) return;
@@ -318,78 +397,90 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
     insumosListRef.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
-  const ramos = searchMaterials(models.filter((model) => showHidden || model.active).map((model) => ({ ...model, synonyms: [] })), query)
+  const trimmedQuery = query.trim();
+  const archived = archivedModels(models);
+  const ramos = searchMaterials(models.filter((model) => model.active).map((model) => ({ ...model, synonyms: [] })), query)
     .map((entry) => models.find((model) => model.id === entry.id))
     .filter((model): model is ModelRecord => model !== undefined);
   const liveIds = new Set(materials.map((material) => material.id));
   const newIds = (lastLoad?.created ?? []).map((entry) => entry.id).filter((id) => liveIds.has(id));
   const newSet = new Set(newIds);
   const insumos = newFirst(searchMaterials(materials.filter((material) => showHidden || material.active), query), newIds);
-
+  const ramosEmpty = models.length === 0 && trimmedQuery === '';
+  const insumosEmpty = materials.length === 0 && trimmedQuery === '';
   const activeMeta = TABS[activeIndex]!;
-  const trimmedQuery = query.trim();
+  const fabShown = tab === 'ramos' ? !ramosEmpty : !insumosEmpty;
 
-  const renderTools = () => (
-    <View style={styles.tools}>
-      <Tap
-        wide
-        instant
-        style={styles.toolRow}
-        accessibilityLabel="Cargar desde Excel"
-        onPress={openImport}
-      >
-        <Text style={styles.excelText}>Cargar desde Excel</Text>
-        <Icon name="chevron" size={16} tint={color.blue} />
-      </Tap>
-      <View style={styles.toggleWrap}>
-        <Toggle compact label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} />
-      </View>
-    </View>
-  );
-
-  // The message an item screen leaves on return scrolls with the grid, as plain text, so it never shortens the pager
-  // with a fixed box (D-07).
-  // Only the active side carries it, so the painted, inert side never repeats the message.
+  // The message an item screen leaves on return scrolls with the list, so it never shortens the pager with a fixed
+  // box (D-07). Only the active side carries it, so the painted, inert side never repeats the message.
   const noticeFor = (side: CatalogTab) => (notice !== '' && side === tab ? (
-    <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>
+    <View style={styles.headerNotice}><Notice text={notice} /></View>
   ) : null);
 
   // Over what entered: how many and from where, «Deshacer» beside it, and each row that stayed out with «Agregar».
-  // With large text the action goes right under its line, so the line keeps the width (rule 4).
-  const stacked = fontScale >= LARGE_TEXT;
   const loadFor = (side: CatalogTab) => {
     if (side !== 'insumos' || side !== tab || !lastLoad || (newIds.length === 0 && lastLoad.skipped.length === 0)) return noticeFor(side);
     return (
       <View style={styles.load}>
         {noticeFor(side)}
         {newIds.length > 0 && (
-          <View style={[styles.loadRow, stacked && styles.loadRowStacked]}>
-            <Text style={[styles.loadText, stacked && styles.loadTextStacked]} accessibilityLiveRegion="polite">{loadHeadline(newIds.length, lastLoad.sourceLabel)}</Text>
-            <TextAction label={undoing ? 'Deshaciendo…' : 'Deshacer'} disabled={undoing}
-              accessibilityLabel={`Deshacer la carga de ${lastLoad.sourceLabel}`} onPress={() => void undoLoad()} />
-          </View>
+          <Notice text={loadHeadline(newIds.length, lastLoad.sourceLabel)}
+            action={{ label: undoing ? 'Deshaciendo…' : 'Deshacer', disabled: undoing, accessibilityLabel: `Deshacer la carga de ${lastLoad.sourceLabel}`, onPress: () => void undoLoad() }} />
         )}
         {lastLoad.skipped.map((entry) => (
-          <View key={entry.line} style={[styles.loadRow, stacked && styles.loadRowStacked]}>
-            <Text style={[styles.skippedText, stacked && styles.loadTextStacked]}>{skippedLine(entry)}</Text>
-            <TextAction label="Agregar" accessibilityLabel={entry.name ? `Agregar ${entry.name}` : `Agregar la fila ${entry.line}`}
-              onPress={() => {
-                addingSkipped.current = entry.line;
-                openSheet({ kind: 'insumo', material: null, name: entry.name ?? '' });
-              }} />
-          </View>
+          <Notice key={entry.line} tone="ocre" text={skippedLine(entry)}
+            action={{ label: 'Agregar', accessibilityLabel: entry.name ? `Agregar ${entry.name}` : `Agregar la fila ${entry.line}`, onPress: () => {
+              addingSkipped.current = entry.line;
+              openInsumo(null, entry.name ?? '');
+            } }} />
         ))}
       </View>
     );
   };
 
+  // Sin resultados: una sola forma, «+ Crear «…»» pegada al buscador (R3 4), la línea de por qué y «Limpiar búsqueda».
+  const searchEmpty = (side: CatalogTab) => (
+    <View style={styles.searchEmpty}>
+      <SearchCreateRow query={trimmedQuery} onPress={() => (side === 'ramos' ? openSheet({ kind: 'ramo', model: null, name: trimmedQuery }) : openInsumo(null, trimmedQuery))} />
+      <Text style={[t.meta, { color: c.meta }]}>{searchEmptyLine(side, trimmedQuery)}</Text>
+      <SystemButton level="terciario" inline label="Limpiar búsqueda" onPress={() => handleQueryChange('')} />
+    </View>
+  );
+
+  const ramosEmptyState = withoutAccount && onOpenAccount ? (
+    <EmptyState kind="primer-uso" title={NO_ACCOUNT_TITLE} body="Entra con tu cuenta para ver los ramos del taller, o empieza uno en este teléfono."
+      action={{ label: 'Entrar con mi cuenta', onPress: onOpenAccount }} secondary={{ label: 'Empezar uno aquí', onPress: () => openSheet({ kind: 'ramo', model: null }) }} />
+  ) : (
+    <EmptyState kind="primer-uso" title="Aún no tienes ramos" body="Guarda tus ramos con su receta para cotizar desde el mostrador."
+      action={{ label: 'Agregar mi primer ramo', onPress: () => openSheet({ kind: 'ramo', model: null }) }} />
+  );
+
+  const ramosFooter = () => (
+    <View style={styles.footer}>
+      {ramos.length === 0 && trimmedQuery === '' && archived.length > 0 ? (
+        <Text style={[t.meta, { color: c.meta }]}>Todos tus ramos están archivados.</Text>
+      ) : null}
+      {archived.length > 0 && trimmedQuery === '' ? (
+        <Surface><ListRow title={archivedLabel(archived.length)} onPress={openArchived} accessibilityHint="Abre los ramos que ya no se ofrecen al cotizar" /></Surface>
+      ) : null}
+    </View>
+  );
+
+  const renderTools = () => (insumosEmpty ? null : (
+    <View style={styles.footer}>
+      {insumos.length === 0 && trimmedQuery === '' ? <Text style={[t.meta, { color: c.meta }]}>Todo lo que tienes está como no disponible.</Text> : null}
+      <Surface>
+        <SystemSwitch label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} />
+        <ListRow title="Cargar desde Excel" accessibilityLabel="Cargar desde Excel" onPress={openImport} />
+      </Surface>
+    </View>
+  ));
+
   const subScreen = open?.kind === 'ramo'
-    ? <RamoScreen key={open.model?.id ?? 'nuevo'} api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
-    : open?.kind === 'insumo'
-      ? <InsumoScreen api={api} material={open.material} initialName={open.name} onDone={finish} onGuardChange={onGuardChange} />
-      : open?.kind === 'importar'
-        ? <ImportScreen api={api} start={open.start} onDone={finish} onGuardChange={onGuardChange} />
-        : null;
+    ? <RamoScreen key={open.model?.id ?? 'nuevo'} api={api} model={open.model} initialName={open.name} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
+    : open?.kind === 'importar'
+      ? <ImportScreen api={api} start={open.start} onDone={finish} onGuardChange={onGuardChange} />
+      : null;
 
   return (
     <View style={styles.flex}>
@@ -399,49 +490,11 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
         aria-hidden={subScreen !== null}
         importantForAccessibility={subScreen !== null ? 'no-hide-descendants' : 'auto'}
       >
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title} accessibilityRole="header">Catálogo</Text>
-            <Tap
-              instant
-              style={styles.add}
-              accessibilityLabel={activeMeta.addLabel}
-              onPress={() => openSheet(tab === 'ramos' ? { kind: 'ramo', model: null } : { kind: 'insumo', material: null })}
-            >
-              <Icon name="plus" size={22} tint={color.ink} />
-            </Tap>
-          </View>
-          <View style={styles.views} accessibilityRole="tablist" accessibilityLabel="Vistas del catálogo">
-            {TABS.map((entry) => {
-              const selected = tab === entry.id;
-              return (
-                <View key={entry.id} style={styles.viewTabSlot}>
-                  <Tap
-                    ref={(node) => { tabRefs.current[entry.id] = node; }}
-                    instant
-                    accessibilityRole="tab"
-                    selected={selected}
-                    tabIndex={selected ? 0 : -1}
-                    accessibilityLabel={entry.label}
-                    onPress={() => selectTab(entry.id)}
-                    onKeyDown={(event) => handleTabKeyDown(entry.id, event)}
-                    style={styles.viewTab}
-                  >
-                    <Text style={[styles.viewTabText, selected && styles.viewTabTextActive]}>{entry.label}</Text>
-                    <View testID={`catalog-tab-bar-${entry.id}`} style={[styles.viewTabBar, !selected && styles.viewTabBarOff]} aria-hidden />
-                  </Tap>
-                </View>
-              );
-            })}
-          </View>
-          <SearchBox
-            compact
-            focusFrame
-            value={query}
-            onChangeText={handleQueryChange}
-            placeholder="Ramo, flor o insumo"
-            accessibilityLabel="Buscar ramo, flor o insumo"
-          />
+        {header}
+        <Tabs items={TABS} value={tab} label="Vistas del catálogo" barTestID="catalog-tab-bar"
+          onChange={(id) => selectTab(id)} onKeyDown={handleTabKeyDown} tabRef={(id, node) => { tabRefs.current[id] = node; }} />
+        <View style={styles.search}>
+          <SystemSearch value={query} onChangeText={handleQueryChange} placeholder="Ramo, flor o insumo" accessibilityLabel="Buscar ramo, flor o insumo" />
         </View>
 
         <View
@@ -450,7 +503,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
             const width = Math.round(event.nativeEvent.layout.width);
             const height = Math.round(event.nativeEvent.layout.height);
             if (width > 0 && width !== pagerWidth) setPagerWidth(width);
-            // Each side keeps the pager's height, so its grid scrolls on its own instead of growing with its cards.
+            // Each side keeps the pager's height, so its list scrolls on its own instead of growing with its rows.
             if (height > 0 && height !== pagerHeight) setPagerHeight(height);
           }}
         >
@@ -496,33 +549,11 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
                   onScroll={(event) => handleListScroll('ramos', event)}
                   onContentSizeChange={() => { if (restoring.current.ramos) restoreScroll('ramos'); }}
                   renderItem={({ item }) => (
-                    <View style={{ width: cardWidth }}>
-                      <CatalogRamoCard
-                        api={api}
-                        model={item}
-                        width={cardWidth}
-                        price={basePriceOf(item, materials, catalog.factors)}
-                        detail={recipeSummary(item, materials)}
-                        onPress={() => openSheet({ kind: 'ramo', model: item })}
-                      />
-                    </View>
+                    <CatalogRamoCard api={api} model={item} width={cardWidth} onPress={() => openSheet({ kind: 'ramo', model: item })} />
                   )}
-                  ListEmptyComponent={
-                    trimmedQuery !== ''
-                      ? <Text style={styles.empty}>Sin coincidencias en Ramos.</Text>
-                      : withoutAccount && onOpenAccount
-                        ? (
-                          <Empty title={NO_ACCOUNT_TITLE} art="rose">
-                            <View style={styles.noAccountActions}>
-                              <Button label="Entrar con mi cuenta" variant="outline" onPress={onOpenAccount} />
-                              <TextAction label="Empezar uno aquí" onPress={() => openSheet({ kind: 'ramo', model: null })} />
-                            </View>
-                          </Empty>
-                        )
-                        : <Empty title="Aún no hay ramos" art="rose" />
-                  }
+                  ListEmptyComponent={trimmedQuery !== '' ? searchEmpty('ramos') : ramosEmpty ? ramosEmptyState : null}
                   ListHeaderComponent={noticeFor('ramos')}
-                  ListFooterComponent={renderTools}
+                  ListFooterComponent={ramosFooter}
                 />
               )}
             </View>
@@ -535,160 +566,105 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
               aria-hidden={Platform.OS === 'web' ? tab !== 'insumos' : undefined}
               importantForAccessibility={tab === 'insumos' ? 'auto' : 'no-hide-descendants'}
             >
-              {cardWidth > 0 && (bothSides || tab === 'insumos') && (
+              {pagerWidth > 0 && (bothSides || tab === 'insumos') && (
                 <FlatList
                   ref={insumosListRef}
-                  key={`insumos-${columns}`}
                   data={insumos}
-                  numColumns={columns}
                   keyExtractor={(item) => item.id}
                   style={[styles.panelList, listWebStyle]}
-                  contentContainerStyle={styles.panelContent}
-                  columnWrapperStyle={columns > 1 ? styles.gridRow : undefined}
-                  initialNumToRender={8}
-                  maxToRenderPerBatch={6}
-                  windowSize={5}
-                  removeClippedSubviews={Platform.OS !== 'web'}
+                  contentContainerStyle={styles.insumosContent}
+                  initialNumToRender={14}
+                  maxToRenderPerBatch={10}
+                  windowSize={7}
                   keyboardShouldPersistTaps="handled"
                   scrollEventThrottle={32}
                   onScroll={(event) => handleListScroll('insumos', event)}
                   onContentSizeChange={() => { if (restoring.current.insumos) restoreScroll('insumos'); }}
-                  renderItem={({ item }) => (
-                    <View style={{ width: cardWidth }}>
-                      <InsumoCard
-                        api={api}
-                        material={item}
-                        fresh={newSet.has(item.id)}
-                        width={cardWidth}
-                        onPress={() => openSheet({ kind: 'insumo', material: item })}
-                      />
-                    </View>
-                  )}
-                  ListEmptyComponent={
-                    trimmedQuery !== ''
-                      ? <Text style={styles.empty}>Sin coincidencias en Insumos.</Text>
-                      : <Empty title="Tu catálogo está vacío" art="cream" />
-                  }
+                  renderItem={({ item, index }) => {
+                    const row = insumoRow(item, newSet.has(item.id));
+                    return (
+                      <Surface part={surfacePart(index, insumos.length)}>
+                        <ListRow title={row.title} status={row.status} meta={row.meta} value={row.value} valueMeta={row.valueMeta}
+                          accessibilityLabel={row.spoken} onPress={() => openInsumo(item)} />
+                      </Surface>
+                    );
+                  }}
+                  ListEmptyComponent={trimmedQuery !== '' ? searchEmpty('insumos') : insumosEmpty ? (
+                    <EmptyState kind="primer-uso" title="Aún no tienes insumos" body="Anota flores, follajes y envolturas por paquete; MACA calcula el precio por tallo o vara."
+                      action={{ label: 'Agregar mi primer insumo', onPress: () => openInsumo(null) }} secondary={{ label: 'Cargar desde Excel', onPress: openImport }} />
+                  ) : null}
                   ListHeaderComponent={loadFor('insumos')}
                   ListFooterComponent={renderTools}
                 />
               )}
             </View>
           </ScrollView>
-        </View>
-
-        <View testID="catalog-dots" style={styles.dots} aria-hidden importantForAccessibility="no-hide-descendants">
-          <View style={[styles.dot, tab === 'ramos' && styles.dotActive]} />
-          <View style={[styles.dot, tab === 'insumos' && styles.dotActive]} />
+          {fabShown ? (
+            <Fab icon={Plus} label={activeMeta.fab} accessibilityLabel={activeMeta.addLabel} style={styles.fab}
+              onPress={() => (tab === 'ramos' ? openSheet({ kind: 'ramo', model: null }) : openInsumo(null))} />
+          ) : null}
         </View>
       </View>
+
+      {insumo ? (
+        <InsumoScreen key={insumo.key} api={api} material={insumo.material} initialName={insumo.name} open={insumoShown}
+          onDone={finish} onClosed={insumoGone} onGuardChange={onGuardChange} />
+      ) : null}
+      <SystemSheet open={archivedShown} title="Archivados" onClose={() => setArchivedShown(false)}
+        onClosed={() => { opener.current?.focus?.(); opener.current = null; }}>
+        {archived.map((model) => (
+          <ArchivedRow key={model.id} api={api} model={model} onOpen={() => { setArchivedShown(false); openSheet({ kind: 'ramo', model }); }}
+            onRestore={() => restore(model)} />
+        ))}
+      </SystemSheet>
     </View>
   );
 }
 
-/** The Catálogo B bouquet card; the «Desde un ramo» picker of Cotizar uses it too (#204, alternative B). */
-export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
-  api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void; width: number;
-}) {
-  const { uri, pending } = useImageSource(api, model.photoKey);
-  const photoHeight = Math.round(width * 1.1);
-  const spoken = `${model.name}${price !== null ? `, ${formatMoney(price)}` : ', Revisa la receta'}${!model.active ? ', No se ofrece' : ''}`;
+function ArchivedRow({ api, model, onOpen, onRestore }: { api: SessionApi; model: ModelRecord; onOpen: () => void; onRestore: () => Promise<void> }) {
+  const catalog = api.catalog;
+  const line = catalog ? ramoPriceLine(ramoPrices(model, catalog.materials, catalog.factors)) : null;
   return (
-    <Tap onPress={() => { playSound('petalo'); onPress(); }} accessibilityLabel={spoken} style={styles.card}>
-      <Photo uri={uri} pending={pending} fallback={bouquetFor(model.id)} height={photoHeight} style={styles.cardPhoto} />
-      <Text style={styles.cardName}>{keepTogether(model.name)}</Text>
-      <Text style={styles.cardNote}>
-        {price !== null ? (
-          <>
-            <Text style={styles.cardPrice}>{formatMoney(price)}</Text>
-            {detail !== '' ? ` · ${detail}` : ''}
-          </>
-        ) : (
-          <Text style={styles.cardWarning}>Revisa la receta</Text>
-        )}
-        {!model.active ? ' · No se ofrece' : ''}
-      </Text>
-    </Tap>
+    <ListRow title={model.name} meta={line ?? 'Revisa la receta'} onPress={onOpen} chevron={false}
+      trailing={<SystemButton level="secundario" inline label="Restaurar" accessibilityLabel={`Restaurar ${model.name}`} busyLabel="Restaurando…" onPress={onRestore} />} />
   );
 }
 
-function InsumoCard({ api, material, onPress, width, fresh = false }: {
-  api: SessionApi; material: MaterialRecord; onPress: () => void; width: number; fresh?: boolean;
-}) {
-  const { uri, pending } = useImageSource(api, material.photoKey);
-  const photoHeight = Math.round(width * 1.1);
-  const hasPrice = hasPackagePrice(material);
-  const detail = insumoDetail(material);
-  const spoken = `${material.name}${fresh ? ', Nuevo' : ''}${hasPrice ? `, ${formatMoney(material.packagePriceCents)}` : ', Falta precio'}${!material.active ? ', No disponible' : ''}`;
+/** La tarjeta del ramo (P-54): la rejilla de Catálogo y «Desde un ramo» de Cotizar la comparten (#204). */
+export function CatalogRamoCard({ api, model, onPress, width }: { api: SessionApi; model: ModelRecord; onPress: () => void; width?: number }) {
+  const { uri, pending } = useImageSource(api, model.photoKey);
+  const catalog = api.catalog;
+  const line = catalog ? ramoPriceLine(ramoPrices(model, catalog.materials, catalog.factors)) : null;
   return (
-    <Tap onPress={onPress} accessibilityLabel={spoken} style={styles.card}>
-      <Photo uri={uri} pending={pending} fallback={{ material: material.kind }} height={photoHeight} style={styles.cardPhoto} />
-      <Text style={styles.cardName}>{material.name}</Text>
-      <Text style={styles.cardNote}>
-        {fresh && <Text style={styles.cardNew}>{'Nuevo · '}</Text>}
-        {hasPrice ? (
-          <>
-            <Text style={styles.cardPrice}>{formatMoney(material.packagePriceCents)}</Text>
-            {keepTogether(` · ${detail}`)}
-          </>
-        ) : (
-          <Text style={styles.cardWarning}>Falta precio</Text>
-        )}
-        {!material.active ? ' · No disponible' : ''}
-      </Text>
-    </Tap>
+    <View style={width ? { width } : styles.fill}>
+      <PhotoCard title={model.name} figure={line} warning="Revisa la receta" uri={uri} pending={pending}
+        accessibilityLabel={ramoSpoken(model.name, line)} onPress={() => { playSound('petalo'); onPress(); }} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.cream },
+  flex: { flex: 1 },
+  fill: { alignSelf: 'stretch' },
   hidden: { display: 'none' },
-  header: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: 14 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginBottom: 2 },
-  // The title grows at most to 1.3×, like every screen title, so at 200 % text it stays on one line beside «+» even at
-  // 320 px (#190, #256); it still wraps inside its own space and never pushes «+» out (D-04).
-  title: { ...displayTitle, flex: 1, flexShrink: 1, minWidth: 0, minHeight: TARGET, textAlignVertical: 'center' },
-  add: { width: TARGET, height: TARGET, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  views: { flexDirection: 'row', marginBottom: space.sm },
-  viewTabSlot: { flex: 1 },
-  // The bar sits in the flow under the label (same 5 px gap and 7 px bottom as the approved tab), so a larger text
-  // grows the tab instead of drawing the bar over the word (D-04).
-  viewTab: { minHeight: TARGET, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 7 },
-  viewTabText: { fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.muted, textAlign: 'center' },
-  viewTabTextActive: { fontFamily: fontAssets.sansBold, color: color.ink },
-  viewTabBar: { marginTop: 5, width: 28, height: 2, borderRadius: 1, backgroundColor: color.ink },
-  viewTabBarOff: { opacity: 0 },
-  notice: { marginBottom: space.sm, fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.sageText },
+  header: { paddingHorizontal: spacing.page, paddingTop: spacing.s8 },
+  // El título crece hasta 1.3× como todo título de pantalla, así al 200 % queda en un renglón (#190, #256).
+  title: { minHeight: heights.touch, textAlignVertical: 'center' },
+  search: { paddingHorizontal: spacing.page, paddingTop: spacing.s12, paddingBottom: spacing.s8 },
+  loading: { paddingHorizontal: spacing.page, paddingTop: spacing.s16 },
+  headerNotice: { marginBottom: spacing.s12 },
   pagerWrap: { flex: 1 },
   pager: { flex: 1 },
   pagerContent: { flexGrow: 1 },
   panel: { flexGrow: 0, flexShrink: 0 },
   panelFallback: { width: '100%' },
   panelList: { flex: 1 },
-  panelContent: { paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.lg },
-  gridRow: { gap: space.md, alignItems: 'flex-start' },
-  card: { alignSelf: 'stretch' },
-  cardPhoto: { borderRadius: radius.lg },
-  cardName: { marginTop: 5, fontFamily: fontAssets.serif, fontSize: scalableSize(17), lineHeight: scalableSize(21), color: color.ink },
-  cardNote: { marginTop: 2, fontFamily: fontAssets.sans, fontSize: scalableSize(12), lineHeight: scalableSize(17), color: color.muted },
-  cardPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(16), lineHeight: scalableSize(20), color: color.ink },
-  cardWarning: { fontFamily: fontAssets.sansSemibold, color: color.danger },
-  cardNew: { fontFamily: fontAssets.sans, color: color.ink },
-  load: { marginBottom: space.sm, gap: space.xs },
-  // The action stays beside its line, at the right; with large text the line keeps the width and the action goes
-  // right under it, still next to what it moves (rule 4).
-  loadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  loadRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
-  loadText: { flex: 1, minWidth: 0, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.ink },
-  loadTextStacked: { flex: 0, alignSelf: 'stretch' },
-  skippedText: { flex: 1, minWidth: 0, fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.text },
-  noAccountActions: { alignItems: 'center', gap: space.sm, marginTop: space.sm },
-  empty: { marginVertical: space.xl, fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.muted },
-  tools: { marginTop: space.lg, borderTopWidth: 1, borderTopColor: color.line },
-  toolRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: TARGET, gap: space.sm },
-  excelText: { fontFamily: fontAssets.sansSemibold, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.blue },
-  toggleWrap: { paddingTop: space.xs, paddingBottom: 2 },
-  dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 21 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: color.muted },
-  dotActive: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.ink },
+  // `heights.listBottom` libre al final: el botón flotante nunca tapa la última fila, tampoco al 200 %.
+  panelContent: { paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: heights.listBottom, gap: spacing.s12 },
+  insumosContent: { paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: heights.listBottom },
+  gridRow: { gap: spacing.s12, alignItems: 'flex-start' },
+  load: { marginBottom: spacing.s12, gap: spacing.s8 },
+  searchEmpty: { gap: spacing.s8 },
+  footer: { marginTop: spacing.s16, gap: spacing.s12 },
+  fab: { position: 'absolute', right: spacing.s16, bottom: spacing.s16 },
 });

@@ -24,9 +24,9 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
     expect(insumo).toContain('onGuardChange?.(requestTabLeave);');
     expect(insumo).toContain('return () => onGuardChange?.(null);');
     expect(insumo).toMatch(/const requestTabLeave = useCallback\([\s\S]*tabLeave\(guardRef\.current\.saving, guardRef\.current\.dirty\)/);
-    // «Descartar cambios» closes the sheet and then goes where the florist touched; «Seguir editando» forgets it.
-    expect(insumo).toMatch(/label: 'Descartar cambios', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
-    expect(insumo).toMatch(/label: 'Seguir editando', onPress: \(\) => \{ leaveTo\.current = null; \}/);
+    // «Descartar cambios» closes the sheet and then goes where the florist touched; «Cancelar» forgets it (P-54: ConfirmSheet).
+    expect(insumo).toMatch(/confirmLabel="Descartar cambios"[\s\S]*?onConfirm=\{\(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
+    expect(insumo).toMatch(/onCancel=\{\(\) => \{ leaveTo\.current = null; setStep\('form'\); \}\}/);
   });
 
   it('la carga desde Excel se registra como guarda y pregunta con la ventana de la casa antes de perder el avance', () => {
