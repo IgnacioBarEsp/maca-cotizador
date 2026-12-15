@@ -46,6 +46,9 @@ interface Props {
   photoKey?: string | null;
   backLabel: string;
   onBack: () => void;
+  /** A la receta y el precio, o a elegir a la clienta que falta. */
+  onAdjust: () => void;
+  onClient: () => void;
   onUpdated: (quote: QuoteRecord) => void;
   onVersion: (quote: QuoteRecord) => void;
   onConvert: (id: string) => void;
@@ -53,8 +56,8 @@ interface Props {
 }
 
 export const STATUS_TITLES: Record<QuoteStatus | 'vencida', string> = {
-  borrador: 'Lista para enviar',
-  enviada: 'Por responder',
+  borrador: 'Revisa y envía',
+  enviada: 'Esperando respuesta',
   vencida: 'Vencida',
   aceptada: 'Aceptada',
   rechazada: 'Rechazada',
@@ -103,7 +106,7 @@ function CardPage({ children }: { children: React.ReactNode }) {
   return <Paper style={styles.page}><ToastProvider>{children}</ToastProvider></Paper>;
 }
 
-function QuoteCard({ api, quote, description, onChangeDescription, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
+function QuoteCard({ api, quote, description, onChangeDescription, photoKey, backLabel, onBack, onAdjust, onClient, onUpdated, onVersion, onConvert, onOrder }: Props) {
   const { scheme, c, t } = useSystem();
   const toast = useToast();
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -463,7 +466,8 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
   };
   const openSheet = (next: CardSheet) => () => { setSheet(next); };
 
-  const displayTitle = toReview ? 'Por revisar' : STATUS_TITLES[expired ? 'vencida' : status];
+  const displayTitle = toReview ? 'Por revisar'
+    : waiting && !expired && clientName ? `Esperando respuesta de ${clientName.trim().split(/\s+/)[0]}` : STATUS_TITLES[expired ? 'vencida' : status];
   // «desde hoy» or «del 6 de diciembre»: how long it has waited, without saying that the message went out.
   const happened = waiting ? (current.sentAt ? `${expired ? 'de' : 'desde'}${onDay(current.sentAt, now)}`.replace(/^de el /, 'del ') : '')
     : status === 'aceptada' ? `aceptó${onDay(answer ? now.toISOString() : current.acceptedAt, now)}`
@@ -473,11 +477,11 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
   const convert = () => perform(async () => { if (await writeAnswer()) onConvert(current.id); });
 
   const anotherVersionAction: ButtonProps = { label: 'Hacer otra versión', onPress: step(copyForEditing), disabled: busy };
-  const shareLabel = imageProblem ? 'Compartir texto' : 'Compartir';
   // El único botón lleno, en el pie (E5). Lo demás vive en «⋮».
   const footerAction: ButtonProps = draft
-    ? (toReview || !shareable ? { label: 'Ajustar la cotización', onPress: onBack, disabled: busy }
-      : { label: shareLabel, icon: Share2, onPress: step(send), disabled: busy || !prepared })
+    ? (!toReview && shared && !current.clientId ? { label: 'Elegir clienta', onPress: onClient, disabled: busy }
+      : toReview || !shareable ? { label: 'Ajustar la cotización', onPress: onAdjust, disabled: busy }
+        : { label: imageProblem ? 'Enviar texto' : 'Enviar', icon: Share2, haptic: true, onPress: step(send), disabled: busy || !prepared })
     : waiting ? (expired ? anotherVersionAction : { label: quoteAnswers.aceptada.label, onPress: step(() => give('aceptada')), disabled: busy })
       : status !== 'aceptada' ? anotherVersionAction
         : linkedOrder ? { label: `Ver pedido ${linkedOrder.folio}`, onPress: step(() => onOrder(linkedOrder.id)), disabled: busy }
@@ -499,7 +503,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
     if (expired) options.push({ key: 'accepted', label: quoteAnswers.aceptada.label, onPress: choose(() => give('aceptada')) });
     options.push({ key: 'rejected', label: quoteAnswers.rechazada.label, onPress: choose(() => give('rechazada')) });
     if (!expired) {
-      if (shareable) options.push({ key: 'again', label: imageProblem ? 'Compartir texto otra vez' : 'Compartir otra vez', onPress: choose(send) });
+      if (shareable) options.push({ key: 'again', label: imageProblem ? 'Enviar texto otra vez' : 'Enviar otra vez', onPress: choose(send) });
       options.push({ key: 'another-version', label: 'Hacer otra versión', onPress: choose(copyForEditing) });
       options.push({ key: 'unsend', label: 'No la mandé', onPress: choose(step(unsend)) });
     }
@@ -510,11 +514,10 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
 
   const notices: Array<{ key: string; text: string; tone: Feedback['tone'] | 'ocre'; onUndo?: () => void }> = [];
   if (scheme === 'noche') notices.push({ key: 'papel', text: NOCHE_PREVIEW_NOTE, tone: 'pizarra' });
-  if (context) notices.push({ key: 'estado', text: context, tone: 'pizarra' });
   if (toReview && staleNotice) notices.push({ key: 'revisar', text: staleNotice, tone: 'ocre' });
   if (draft && unchecked) notices.push({ key: 'sin-revisar', text: UNCHECKED_NOTICE, tone: 'pizarra' });
-  if (draft && !current.clientId) notices.push({ key: 'sin-clienta', text: 'Falta elegir a la clienta. Ajusta la cotización para compartirla.', tone: 'ocre' });
-  if (draft && imageProblem && !toReview) notices.push({ key: 'imagen', text: 'No pude preparar la imagen. Puedes compartir el texto.', tone: 'terracota' });
+  if (draft && !current.clientId) notices.push({ key: 'sin-clienta', text: 'Para enviarla, elige a la clienta. Ya quedó guardada.', tone: 'ocre' });
+  if (draft && imageProblem && !toReview) notices.push({ key: 'imagen', text: 'No pude preparar la imagen. Puedes enviar el texto.', tone: 'terracota' });
   if (footerNotice) notices.push({ key: 'pedido', text: footerNotice, tone: 'pizarra' });
   if (feedback) notices.push({ key: 'aviso', text: feedback.message, tone: feedback.tone, onUndo: feedback.onUndo });
   if (api.message !== '') notices.push({ key: 'mensaje', text: api.message, tone: 'terracota' });
@@ -524,10 +527,14 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
 
   return (
     <View style={styles.root}>
-      <CardTopBar backLabel={backLabel} onBack={back} backRef={backControlRef} title={displayTitle}
+      <CardTopBar backLabel={backLabel} onBack={back} backRef={backControlRef}
         menuLabel={options.length > 0 ? 'Acciones de la cotización' : undefined}
         onMenu={options.length > 0 ? openSheet('menu') : undefined} menuRef={menuRef} disabled={busy} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[t.screenTitle, { color: c.ink }]}>{displayTitle}</Text>
+          {context ? <Text testID="estado" style={[t.body, { color: c.meta }]}>{context}</Text> : null}
+        </View>
         {notices.length > 0 ? (
           <View style={styles.notices}>
             {notices.map((notice) => <Notice key={notice.key} testID={`aviso-${notice.key}`} text={notice.text} tone={notice.tone}
@@ -544,7 +551,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
                 onError={() => setPhotoLoad({ uri: cardPhoto, failed: true })} />
             ) : null} />
         ) : (
-          <Notice testID="aviso-sin-precio" text={`${title || 'Esta cotización'} todavía no tiene precio. Ajústala para compartirla.`} tone="ocre" />
+          <Notice testID="aviso-sin-precio" text={`${title || 'Esta cotización'} todavía no tiene precio. Ajústala para enviarla.`} tone="ocre" />
         )}
       </ScrollView>
       <ActionFooter figure={shared?.finalPrice} money="total" detail={shared && shared.deposit !== '' ? `Anticipo ${shared.deposit}` : undefined}
@@ -599,6 +606,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1 },
   content: { paddingBottom: spacing.s24 },
+  heading: { paddingHorizontal: spacing.page, paddingBottom: spacing.s16, gap: spacing.s4 },
   notices: { gap: spacing.s8, paddingHorizontal: spacing.page, paddingBottom: spacing.s12 },
   photo: { width: '100%', height: '100%' },
 });

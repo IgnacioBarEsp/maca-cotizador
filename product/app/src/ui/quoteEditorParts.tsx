@@ -1,27 +1,21 @@
-// Lote 4 · P4 «Ajustar la cotización», variante A de Fable (P-50). Las piezas que se ven, con el sistema base del lote 2:
-// barra con «Mostrador», tarjeta de identidad, línea «Te cuesta · ganas», tarifas en chips, temporada, receta con
-// subtotal por renglón y las hojas de insumos, de nombre y clienta, y de descartar. La lógica vive en QuoteFlow.tsx;
-// aquí solo se dibuja lo que esta recibe, así cada pieza se prueba sola en Día, Noche y al 200 %.
+// Las piezas del editor de la cotización (#416, paso 3): receta, hoja del precio, tamaño y hojas de insumos. La lógica
+// vive en QuoteFlow.tsx; aquí solo se dibuja lo que esta recibe.
 import { type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, View, type TextInput } from 'react-native';
-import { Eye, EyeOff, Plus } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
-import { lineFromMaterial } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
 import type { MaterialRecord } from '../catalog/repository';
-import { newClientName, searchClients, type ClientRecord, type QuoteDraft } from '../quote/repository';
+import type { QuoteDraft } from '../quote/repository';
 import { unitWord } from './labels';
 import { LARGE_TEXT, useTextScale } from './textScale';
-import {
-  counterDeposit, gainLine, lineQuantity, lineSubtotal, lineUnitPrice, quantityStep, type MaterialLine, type TariffChip,
-} from './quoteEditorView';
+import { gainLine, lineQuantity, quantityStep, type MaterialLine, type TariffChip } from './quoteEditorView';
 import { Amount, AmountText, MoneyWord } from './system/AmountText';
 import { SystemButton } from './system/Button';
-import { TopBar } from './system/TopBar';
 import { Chip, Segmented, type SegmentOption } from './system/Chips';
 import { Notice } from './system/Notice';
 import { ListRow } from './system/ListRow';
-import { SearchCreateRow, SystemSearch } from './system/SearchField';
+import { SystemSearch } from './system/SearchField';
 import { Stepper } from './system/Stepper';
 import { SystemSwitch } from './system/Switch';
 import { useSystem } from './system/SystemProvider';
@@ -29,75 +23,28 @@ import { SystemField } from './system/TextField';
 import { Surface } from './system/Surface';
 import { spacing } from './system/tokens';
 
-/** «‹ Cotizar» a la izquierda y la cápsula «Mostrador» a la derecha: con nombre escrito, nunca un ojo solo (Fable). */
-export function EditorTopBar({ backLabel, onBack, backRef, counter, onToggleCounter, disabled = false }: {
-  backLabel: string; onBack: () => void; backRef?: Ref<View>; counter: boolean; onToggleCounter: () => void; disabled?: boolean;
-}) {
-  // La barra del sistema (lote 4): a 100 % la cápsula se queda a la derecha y el nombre de «‹» se encoge.
-  return (
-    <TopBar backLabel={backLabel} onBack={onBack} backRef={backRef}
-      trailing={<Chip role="switch" selected={counter} icon={counter ? EyeOff : Eye} disabled={disabled} onPress={onToggleCounter}
-        label={counter ? 'Mostrador activo' : 'Mostrador'}
-        accessibilityHint="Oculta el costo y la ganancia para mostrar la pantalla a la clienta" />} />
-  );
-}
-
-/** Arriba del título mientras la vista de mostrador oculta los números del taller, con la salida a la mano. */
-export function CounterBanner({ onShow }: { onShow: () => void }) {
-  return (
-    <Notice testID="barra-mostrador" strong text="Vista de mostrador · costo y ganancia ocultos"
-      action={{ label: 'Mostrar', accessibilityLabel: 'Mostrar costo y ganancia', onPress: onShow }} />
-  );
-}
-
-/**
- * La foto 4:5, el nombre del ramo y «Para: …» en una fila del sistema; abre la hoja de nombre y clienta. P-53, ronda 9
- * (4B, M1 de la revisión de QA del PR 3): sin caja, entre dos filetes en `rule` y sin el divisor fino; la foto lleva la sombra baja en Día.
- */
-export function IdentityCard({ title, clientName, photo, onPress, disabled = false, controlRef }: {
-  title: string; clientName: string | null; photo: ReactNode; onPress: () => void; disabled?: boolean; controlRef?: Ref<View>;
-}) {
-  const name = title || 'Nombre del ramo en la tarjeta';
-  const who = clientName ? `Para: ${clientName}` : 'Para: elige a la clienta';
-  return (
-    <Surface testID="identidad-filetes">
-      <ListRow testID="identidad" controlRef={controlRef} title={name} meta={who} leading={photo} liftLeading onPress={onPress} disabled={disabled}
-        divider={false} accessibilityLabel={`${name}, ${who}`} accessibilityHint="Cambia el nombre del ramo o la clienta" />
-    </Surface>
-  );
-}
-
-/**
- * Bajo el precio: «Te cuesta $400.00 · ganas $640.00» (la ganancia en salvia, la pérdida en terracota y con su palabra),
- * o en mostrador «Anticipo para apartar (50 %): $520.00». El presupuesto de la clienta va debajo, si lo hay.
- */
-export function PriceSummary({ draft, counter, depositPercent }: {
-  draft: Pick<QuoteDraft, 'costCents' | 'finalPriceCents' | 'budgetCents'>; counter: boolean; depositPercent: number;
-}) {
+/** En la hoja del precio: «Te cuesta $400.00 · ganas $640.00»; la pérdida, en rojo y con su palabra. */
+export function PriceSummary({ draft }: { draft: Pick<QuoteDraft, 'costCents' | 'finalPriceCents'> }) {
   const { c, t } = useSystem();
   const gain = gainLine(draft);
-  const deposit = counterDeposit(draft.finalPriceCents, depositPercent);
-  const over = draft.budgetCents !== null && draft.finalPriceCents !== null ? draft.finalPriceCents - draft.budgetCents : 0;
+  return gain ? (
+    <Text testID="linea-ganancia" accessibilityLiveRegion="polite" style={[t.body, { color: c.meta }]}>
+      {'Te cuesta '}<Amount>{gain.cost}</Amount>{' · '}
+      {gain.loss ? <MoneyWord color={c.terracota}>{gain.verb}</MoneyWord> : gain.verb}{' '}<Amount>{gain.amount}</Amount>
+    </Text>
+  ) : null;
+}
+
+/** «Presupuesto $900.00», lo que dijo la clienta, y cuánto se pasa. */
+export function BudgetLine({ draft }: { draft: Pick<QuoteDraft, 'finalPriceCents' | 'budgetCents'> }) {
+  const { c, t } = useSystem();
+  if (draft.budgetCents === null) return null;
+  const over = draft.finalPriceCents === null ? 0 : draft.finalPriceCents - draft.budgetCents;
   return (
-    <View style={styles.summary}>
-      {counter ? (deposit ? (
-        <Text testID="linea-anticipo" accessibilityLiveRegion="polite" style={[t.body, { color: c.meta }]}>
-          {`Anticipo para apartar (${deposit.percent} %): `}<Amount>{deposit.amount}</Amount>
-        </Text>
-      ) : null) : gain ? (
-        <Text testID="linea-ganancia" accessibilityLiveRegion="polite" style={[t.body, { color: c.meta }]}>
-          {/* P-53 (§2.10): «ganas» en salvia y «pierdes» en terracota; las dos cifras en Caslon y `figure`, nunca pintadas. */}
-          {'Te cuesta '}<Amount>{gain.cost}</Amount>{' · '}
-          <MoneyWord color={gain.loss ? c.terracota : c.salvia}>{gain.verb}</MoneyWord>{' '}<Amount>{gain.amount}</Amount>
-        </Text>
-      ) : null}
-      {draft.budgetCents !== null ? (
-        <Text testID="quote-budget" style={[t.meta, { color: c.meta }]}>
-          {'Presupuesto '}<Amount>{formatMoney(draft.budgetCents)}</Amount>
-          {over > 0 ? <><MoneyWord color={c.terracota}>{' · te pasas '}</MoneyWord><Amount>{formatMoney(over)}</Amount></> : null}
-        </Text>
-      ) : null}
-    </View>
+    <Text testID="quote-budget" style={[t.body, { color: c.meta }]}>
+      {'Presupuesto '}<Amount>{formatMoney(draft.budgetCents)}</Amount>
+      {over > 0 ? <><MoneyWord color={c.terracota}>{' · te pasas '}</MoneyWord><Amount>{formatMoney(over)}</Amount></> : null}
+    </Text>
   );
 }
 
@@ -105,14 +52,13 @@ export function PriceSummary({ draft, counter, depositPercent }: {
  * Las tarifas de la regla en chips de un toque, de tres en fondo y en una columna al 200 %. La elegida, en pizarra
  * tenue con palomita; con un precio escrito a mano ninguna, y arriba la nota con el precio al 100 %.
  */
-export function TariffChips({ chips, note, onChoose, disabled = false }: {
-  chips: TariffChip[]; note: string | null; onChoose: (factorId: string) => void; disabled?: boolean;
+export function TariffChips({ chips, onChoose, disabled = false }: {
+  chips: TariffChip[]; onChoose: (factorId: string) => void; disabled?: boolean;
 }) {
   const { c, t } = useSystem();
   const stacked = useTextScale() >= LARGE_TEXT;
   return (
     <View style={styles.tariffs}>
-      {note ? <Text testID="nota-precio-manual" style={[t.meta, { color: c.meta }]}><AmountText text={note} /></Text> : null}
       <View accessibilityRole="radiogroup" accessibilityLabel="Precios de tu regla" style={[styles.chipGrid, stacked && styles.chipGridStacked]}>
         {chips.map((chip) => (
           <Chip key={chip.key} role="radio" label={chip.name} detail={chip.price} selected={chip.selected} disabled={disabled}
@@ -171,22 +117,13 @@ export function ReasonChoice<T extends string>({ options, names, value, onChange
   );
 }
 
-/** «Receta» y, fuera de mostrador, lo que cuesta toda a la derecha. */
-export function RecipeHeader({ cost, counter }: { cost: string; counter: boolean }) {
+export function RecipeHeader() {
   const { c, t } = useSystem();
-  return (
-    <View style={styles.recipeHeader}>
-      <Text accessibilityRole="header" style={[t.label, { color: c.meta }]}>Receta</Text>
-      {counter ? null : <Text style={[t.meta, { color: c.meta }]}><AmountText text={`Te cuesta ${cost}`} /></Text>}
-    </View>
-  );
+  return <Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>Receta</Text>;
 }
 
 export interface RecipeLineProps {
   line: MaterialLine;
-  /** Los centavos del subtotal a la vista (`recipeSubtotalCents`), para que los renglones sumen «Te cuesta». */
-  cents: number | null;
-  counter: boolean;
   /** Lo escrito en la cifra mientras no se lee como cantidad; si no, la cantidad de la línea. */
   text: string;
   invalid: boolean;
@@ -201,15 +138,14 @@ export interface RecipeLineProps {
 }
 
 /**
- * Un renglón de la receta en una fila del sistema: el nombre (que abre «Cambiar»), lo que cuesta cada unidad y el
- * subtotal; en mostrador solo la cantidad. A la derecha el − y + de 48 con la cifra escrita; el − desde un paso quita la
- * línea con «Deshacer».
+ * Un renglón de la receta: el nombre, que abre «Cambiar», la cantidad y el − y + de 48 con la cifra escrita. Sin costos:
+ * la clienta puede estar viendo (#416, paso 3). El − desde un paso quita la línea con «Deshacer».
  */
-export function RecipeLine({ line, cents, counter, text, invalid, canRemove, disabled, onStep, onType, onChange, inputRef, changeRef }: RecipeLineProps) {
+export function RecipeLine({ line, text, invalid, canRemove, disabled, onStep, onType, onChange, inputRef, changeRef }: RecipeLineProps) {
   const step = quantityStep(line);
   const qty = Number(line.qty);
   const unit = unitWord(line.measure === 'paquete' ? 'paquete' : line.recipeUnit, Number.isFinite(qty) ? qty : 1);
-  const figures = counter ? [lineQuantity(line)] : [lineUnitPrice(line), lineSubtotal(line, cents)];
+  const figures = [lineQuantity(line)];
   return (
     <ListRow testID="renglon-receta" controlRef={changeRef} title={line.name} meta={line.note ? [...figures, line.note] : figures}
       chevron={false} onPress={onChange} disabled={disabled} accessibilityLabel={['Cambiar ' + line.name, ...figures].join(', ')}
@@ -231,11 +167,6 @@ export function AddLineButton({ onPress, disabled, reason, controlRef }: { onPre
   return <SystemButton level="terciario" icon={Plus} label="Agregar flor o insumo" onPress={onPress} disabled={disabled} reason={reason} controlRef={controlRef} />;
 }
 
-/** La superficie del sistema que agrupa la receta. */
-export function RecipeCard({ children }: { children: ReactNode }) {
-  return <Surface testID="receta">{children}</Surface>;
-}
-
 /** Un aviso del editor con su arreglo a la mano: «El precio al 100 % cambió…» · «Usar $1,040.00». */
 export function EditorNotice({ text, action }: { text: string; action?: { label: string; onPress: () => void; disabled?: boolean } }) {
   return <Notice text={text} action={action} />;
@@ -247,13 +178,9 @@ export function EditorProblem({ children }: { children: string }) {
   return <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[t.meta, { color: c.terracota }]}>{children}</Text>;
 }
 
-/**
- * La lista de flores e insumos de la hoja «Agregar» y «Cambiar»: buscador arriba; al cambiar, las alternativas del ramo
- * primero. Cada fila dice lo que cuesta la unidad, salvo en mostrador, que nunca enseña costos; al agregar, la que ya está
- * en la receta dice «+ 1».
- */
-export function MaterialList({ materials, query, onQuery, useSeasonPrices, counter, replacing, alternatives = [], inRecipe, onPick }: {
-  materials: MaterialRecord[]; counter: boolean; query: string; onQuery: (query: string) => void; useSeasonPrices: boolean;
+/** La lista de la hoja «Agregar» y «Cambiar»: buscador y, al cambiar, las alternativas del ramo primero. Sin costos. */
+export function MaterialList({ materials, query, onQuery, replacing, alternatives = [], inRecipe, onPick }: {
+  materials: MaterialRecord[]; query: string; onQuery: (query: string) => void;
   replacing?: MaterialLine; alternatives?: readonly string[]; inRecipe: ReadonlySet<string>; onPick: (item: MaterialRecord) => void;
 }) {
   const { c, t } = useSystem();
@@ -265,7 +192,6 @@ export function MaterialList({ materials, query, onQuery, useSeasonPrices, count
       <View>
         {options.map((item) => (
           <ListRow key={item.id} title={item.name} chevron={false}
-            meta={counter ? undefined : lineUnitPrice(lineFromMaterial(item, replacing?.measure ?? 'unidad', '1', useSeasonPrices) as MaterialLine)}
             value={replacing ? 'Cambiar' : inRecipe.has(item.id) ? '+ 1' : 'Agregar'} onPress={() => onPick(item)} />
         ))}
       </View>
@@ -274,48 +200,14 @@ export function MaterialList({ materials, query, onQuery, useSeasonPrices, count
   );
 }
 
-/**
- * El cuerpo de la hoja «Nombre y clienta»: el nombre que sale en la tarjeta y la clienta, buscada o creada ahí mismo.
- * «Venta en tienda» sigue a la mano para cobrar sin clienta.
- */
-export function IdentityForm({ title, titleError, onTitle, clients, clientId, query, onQuery, onPick, onCreate, creating, createError, counterSale }: {
-  title: string; titleError: string | null; onTitle: (text: string) => void;
-  clients: ClientRecord[]; clientId: string | null; query: string; onQuery: (query: string) => void;
-  onPick: (id: string) => void; onCreate: (name: string) => void; creating: boolean; createError: string | null;
-  counterSale: { onPress: () => void; disabled: boolean; reason?: string } | null;
-}) {
-  const { c, t } = useSystem();
-  const found = searchClients(clients, query);
-  const suggestion = newClientName(clients, query);
-  return (
-    <View style={styles.sheetBody}>
-      <SystemField label="Nombre del ramo en la tarjeta" value={title} onChangeText={onTitle} error={titleError} />
-      <Text accessibilityRole="header" style={[t.label, styles.clientsLabel, { color: c.meta }]}>Para</Text>
-      <SystemSearch value={query} onChangeText={onQuery} placeholder="Buscar o crear clienta" />
-      {createError ? <EditorProblem>{createError}</EditorProblem> : null}
-      {suggestion && !creating ? <SearchCreateRow query={suggestion} onPress={() => onCreate(suggestion)} /> : null}
-      <View>
-        {found.map((client) => (
-          <ListRow key={client.id} title={client.name} meta={client.phone ?? undefined} chevron={false}
-            value={client.id === clientId ? 'Elegida' : undefined} onPress={() => onPick(client.id)} />
-        ))}
-      </View>
-      {counterSale ? <SystemButton level="terciario" label="Venta en tienda" onPress={counterSale.onPress} disabled={counterSale.disabled} reason={counterSale.reason} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  summary: { gap: spacing.s4 },
   tariffs: { gap: spacing.s8 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
   chipGridStacked: { flexDirection: 'column' },
   // Tres por renglón: el ancho menos los dos huecos de 8, entre tres.
   tariffRow: { flexGrow: 1, flexBasis: '30%', minWidth: 0 },
   tariffStacked: { alignSelf: 'stretch' },
-  recipeHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.s12 },
   choice: { gap: spacing.s4 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
   sheetBody: { gap: spacing.s12 },
-  clientsLabel: { marginTop: spacing.s8 },
 });

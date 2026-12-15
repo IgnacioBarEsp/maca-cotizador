@@ -17,20 +17,20 @@ import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
 import { isPendingQuote } from '../quote/history';
-import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteRecord, type ScratchPick } from '../quote/repository';
+import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { BackScope } from '../ui/back';
-import { BudgetScreen } from '../ui/BudgetScreen';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
-import { HomeScreen } from '../ui/HomeScreen';
+import { ClientStep } from '../ui/ClientStep';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
 import { OrderDetail } from '../ui/OrderDetail';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import { OrderWizard } from '../ui/OrderWizard';
-import { QuoteFlow, type SavedDraft } from '../ui/QuoteFlow';
+import { PickBouquetScreen } from '../ui/PickBouquetScreen';
+import { QuoteEditor, QuoteReview, type SavedDraft } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { saveStatus } from '../ui/saveStatus';
 import { SpecialScreen } from '../ui/SpecialScreen';
@@ -53,12 +53,12 @@ const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background, c
 
 /** Lo que viaja entre pantallas y no es de una sola: presupuesto y ramo especial siguen como se dejaron. */
 interface Flow {
-  budget: { amount: string; drafts?: Record<string, string> };
+  budget: { amount: string | null; drafts?: Record<string, string> };
   setBudget: (next: Flow['budget']) => void;
-  special: { picks: ScratchPick[]; query: string; budgetCents: number | null; draftId?: string };
+  special: { picks: ScratchPick[]; query: string; budgetCents: number | null; clientId?: string | null; draftId?: string };
   setSpecial: (next: Flow['special']) => void;
 }
-const NO_BUDGET: Flow['budget'] = { amount: '' };
+const NO_BUDGET: Flow['budget'] = { amount: null };
 const NO_SPECIAL: Flow['special'] = { picks: [], query: '', budgetCents: null };
 
 const ShellContext = createContext<(Flow & { api: SessionApi }) | null>(null);
@@ -79,20 +79,20 @@ function useActions() {
     nav,
     openQuote: (record: QuoteRecord) => {
       api.setMessage('');
-      nav.navigate('Cotizacion', { quote: record.status === 'borrador' ? draftFromRecord(record) : record });
+      if (record.status === 'borrador') nav.navigate('Ajustar', { quote: draftFromRecord(record) });
+      else nav.navigate('Cotizacion', { quote: record });
     },
     openOrder: (id: string) => nav.navigate('Pedido', { id }),
     newQuote: (clientId: string | null = null) => {
       api.setMessage('');
-      if (clientId) nav.navigate('ElegirRamo', { clientId });
-      else nav.navigate('NuevaCotizacion');
+      nav.navigate('NuevaCotizacion', { clientId });
     },
     beginQuote: (model: ModelRecord, clientId: string | null = null) => {
       if (!api.catalog) return;
       try {
         const draft = openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode);
         api.setMessage('');
-        nav.navigate('Cotizacion', { quote: clientId ? editDraft(draft, { clientId }) : draft });
+        nav.navigate('Ajustar', { quote: clientId ? editDraft(draft, { clientId }) : draft });
       } catch {
         api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
       }
@@ -101,7 +101,7 @@ function useActions() {
       if (!api.catalog) return;
       const clientId = api.quoteData?.clients.some((client) => client.id === order.clientId) ? order.clientId : null;
       try {
-        nav.navigate('Cotizacion', { quote: recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
+        nav.navigate('Ajustar', { quote: recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
           modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
           lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors, api.catalog.pricing.mode) });
       } catch (error) {
@@ -217,52 +217,33 @@ function HomeTabs() {
 }
 
 function NewQuoteRoute({ navigation, route }: Props<'NuevaCotizacion'>) {
-  const { api, setBudget, setSpecial } = useShell();
-  const { openQuote } = useActions();
-  return (
-    <HomeScreen api={api} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
-      onBouquets={() => { api.setMessage(''); navigation.navigate('ElegirRamo', { clientId: null }); }}
-      availableWays={{
-        presupuesto: () => { api.setMessage(''); setBudget(NO_BUDGET); navigation.navigate('Presupuesto'); },
-        especial: () => { api.setMessage(''); setSpecial(NO_SPECIAL); navigation.navigate('Especial'); },
-      }}
-      onOpenQuote={openQuote} onHistory={() => navigation.navigate('Cotizaciones', {})} onCatalog={() => navigation.popTo('Inicio', { screen: 'Catalogo' })} />
-  );
-}
-
-function PickBouquetRoute({ navigation, route }: Props<'ElegirRamo'>) {
-  const { api } = useShell();
-  const { beginQuote } = useActions();
-  return <BouquetPicker api={api} backLabel={useBackLabel(route.key)} onPick={(model) => beginQuote(model, route.params.clientId)}
-    onBack={() => { api.setMessage(''); navigation.goBack(); }} />;
-}
-
-const budgetKey = (modelId: string | null, variantId: string | null, budgetCents: number | null) => `${modelId}|${variantId ?? ''}|${budgetCents}`;
-
-/** El borrador que dejó el editor, si sigue abierto: uno enviado o borrado no se reabre. */
-function savedDraft(api: SessionApi, id: string | undefined) {
-  const record = id ? api.quoteData?.quotes.find((item) => item.id === id) : undefined;
-  return record?.status === 'borrador' ? record : undefined;
-}
-
-function BudgetRoute({ navigation }: Props<'Presupuesto'>) {
   const { api, budget, setBudget, setSpecial } = useShell();
-  return <BudgetScreen api={api} amount={budget.amount} onChangeAmount={(amount) => setBudget({ ...budget, amount })}
-    onScratch={(budgetCents) => { api.setMessage(''); setSpecial({ ...NO_SPECIAL, budgetCents }); navigation.navigate('Especial'); }}
-    onBack={() => { api.setMessage(''); navigation.goBack(); }}
-    onPick={(option, budgetCents) => {
+  const { beginQuote } = useActions();
+  const { clientId } = route.params;
+  const [query, setQuery] = useState('');
+  const adjust = (quote: QuoteDraft) => { api.setMessage(''); navigation.navigate('Ajustar', { quote: clientId ? editDraft(quote, { clientId }) : quote }); };
+  return <PickBouquetScreen api={api} backLabel={useBackLabel(route.key)} onBack={() => { api.setMessage(''); navigation.goBack(); }}
+    query={query} onQuery={setQuery} budget={budget.amount} onBudget={(amount) => setBudget({ ...budget, amount })}
+    onPick={(model) => beginQuote(model, clientId)} onCatalog={() => navigation.popTo('Inicio', { screen: 'Catalogo' })}
+    onScratch={(budgetCents) => { api.setMessage(''); setSpecial({ ...NO_SPECIAL, budgetCents, clientId }); navigation.navigate('Especial'); }}
+    onPickBudget={(option, budgetCents) => {
       const model = api.catalog?.models.find(({ id }) => id === option.modelId);
       if (!api.catalog || !model) return;
       try {
         const reopened = savedDraft(api, budget.drafts?.[budgetKey(model.id, option.variantId, budgetCents)]);
-        const quote = reopened ? draftFromRecord(reopened)
-          : openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode);
-        api.setMessage('');
-        navigation.navigate('Cotizacion', { quote });
+        adjust(reopened ? draftFromRecord(reopened)
+          : openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode));
       } catch {
         api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
       }
     }} />;
+}
+
+const budgetKey = (modelId: string | null, variantId: string | null, budgetCents: number | null) => `${modelId}|${variantId ?? ''}|${budgetCents}`;
+
+function savedDraft(api: SessionApi, id: string | undefined) {
+  const record = id ? api.quoteData?.quotes.find((item) => item.id === id) : undefined;
+  return record?.status === 'borrador' ? record : undefined;
 }
 
 function SpecialRoute({ navigation, route }: Props<'Especial'>) {
@@ -278,7 +259,7 @@ function SpecialRoute({ navigation, route }: Props<'Especial'>) {
         const quote = reopened ? reopenScratchQuote(reopened, api.catalog.materials, special.picks)
           : openScratchQuote(api.catalog.materials, api.catalog.factors, special.picks, special.budgetCents, api.catalog.pricing.mode);
         api.setMessage('');
-        navigation.navigate('Cotizacion', { quote });
+        navigation.navigate('Ajustar', { quote: special.clientId ? editDraft(quote, { clientId: special.clientId }) : quote });
       } catch {
         api.setMessage('No pude calcular este ramo. Revisa las cantidades de sus flores e insumos.');
       }
@@ -293,17 +274,23 @@ function QuotesRoute({ navigation, route }: Props<'Cotizaciones'>) {
     initialFilter={withoutOrder ? 'aceptada' : (api.quoteData?.quotes ?? []).some(isPendingQuote) ? 'pendientes' : 'todas'} />;
 }
 
-function QuoteRoute({ navigation, route }: Props<'Cotizacion'>) {
+/** Paso 3. Al volver de los pasos siguientes se monta otra vez con lo guardado, que ya trae a la clienta. */
+function AdjustRoute({ navigation, route }: Props<'Ajustar'>) {
   const { api, budget, setBudget, special, setSpecial } = useShell();
-  const { startOrder } = useActions();
   const { quote, version = 0 } = route.params;
   const routes = useNavigationState<StackParams, readonly { name: string }[]>((state) => state.routes);
-  const fromList = routes.some(({ name }) => name === 'Cotizaciones');
-  const replace = (next: StackParams['Cotizacion']['quote']) => navigation.setParams({ quote: next, version: version + 1 });
+  const focused = useIsFocused();
+  const left = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focused || !left.current) return;
+    const saved = savedDraft(api, left.current);
+    left.current = null;
+    if (saved) navigation.setParams({ quote: draftFromRecord(saved), version: version + 1 });
+  }, [focused, api, navigation, version]);
   const back = (saved: SavedDraft | null | undefined) => {
     api.setMessage('');
-    // La lista de atrás conserva el borrador que abrió, y «Ramo especial» muestra lo que ese borrador tiene (#49).
-    if (saved !== undefined && quote.status === 'borrador') {
+    // La lista de atrás conserva el borrador que abrió, y «Desde cero» muestra lo que ese borrador tiene (#49).
+    if (saved !== undefined) {
       if (quote.entry === 'cero' && routes.some(({ name }) => name === 'Especial')) {
         setSpecial(saved ? { ...special, picks: scratchPicks(saved.lines), draftId: saved.id } : { ...special, draftId: undefined });
       } else if (quote.entry === 'presupuesto') {
@@ -316,12 +303,41 @@ function QuoteRoute({ navigation, route }: Props<'Cotizacion'>) {
     }
     navigation.goBack();
   };
-  return <QuoteFlow key={`${quote.id ?? 'new'}:${version}`} api={api} initial={quote} backLabel={useBackLabel(route.key)} onBack={back}
-    sentBackLabel={fromList ? 'Cotizaciones' : 'Hoy'}
-    onSentBack={() => { api.setMessage(''); if (fromList) navigation.popTo('Cotizaciones', {}); else navigation.popToTop(); }}
-    onConvert={(record) => { replace(record); startOrder({ kind: 'quote', id: record.id }); }}
-    onCounter={(draft) => { replace(draft); startOrder({ kind: 'counter', id: randomUUID(), draft }); }}
-    onOrder={(id, record) => { replace(record); navigation.navigate('Pedido', { id }); }} />;
+  return <QuoteEditor key={`${quote.id ?? 'new'}:${version}`} api={api} initial={quote} backLabel={useBackLabel(route.key)} onBack={back}
+    onNext={(record) => {
+      api.setMessage('');
+      left.current = record.id;
+      if (record.clientId) navigation.navigate('Cotizacion', { quote: record });
+      else navigation.navigate('ParaQuien', { quote: record });
+    }} />;
+}
+
+/** Paso 4. */
+function ClientRoute({ navigation, route }: Props<'ParaQuien'>) {
+  const { api } = useShell();
+  const { startOrder } = useActions();
+  const { quote } = route.params;
+  return <ClientStep api={api} quote={quote} backLabel={useBackLabel(route.key)} onBack={() => { api.setMessage(''); navigation.goBack(); }}
+    onNext={(record) => { api.setMessage(''); navigation.navigate('Cotizacion', { quote: record }); }}
+    onStoreSale={api.ordersEnabled ? () => startOrder({ kind: 'counter', id: randomUUID(), draft: draftFromRecord(savedDraft(api, quote.id) ?? quote) }) : undefined} />;
+}
+
+/** Los pasos para armar la cotización se van al enviarla: «‹» ya regresa a Hoy o a la lista. */
+const QUOTE_STEPS = ['NuevaCotizacion', 'Especial', 'Ajustar', 'ParaQuien'];
+
+/** Pasos 5 y 6. */
+function QuoteRoute({ navigation, route }: Props<'Cotizacion'>) {
+  const { api } = useShell();
+  const { startOrder } = useActions();
+  const adjust = (record: QuoteRecord) => { api.setMessage(''); navigation.popTo('Ajustar', { quote: draftFromRecord(record), version: Date.now() }); };
+  return <QuoteReview api={api} quote={route.params.quote} backLabel={useBackLabel(route.key)} onBack={() => { api.setMessage(''); navigation.goBack(); }}
+    onAdjust={adjust} onVersion={adjust} onClient={(record) => navigation.popTo('ParaQuien', { quote: record })}
+    onSent={() => navigation.dispatch((state) => {
+      const left = state.routes.filter(({ name }) => !QUOTE_STEPS.includes(name));
+      return CommonActions.reset({ ...state, routes: left, index: left.length - 1 } as Parameters<typeof CommonActions.reset>[0]);
+    })}
+    onConvert={(record) => startOrder({ kind: 'quote', id: record.id })}
+    onOrder={(id) => navigation.navigate('Pedido', { id })} />;
 }
 
 function ReserveRoute({ navigation, route }: Props<'Apartar'>) {
@@ -397,11 +413,11 @@ function Routes() {
       screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background }, animation: reduced ? 'fade' : Platform.OS === 'android' ? 'slide_from_right' : 'default' }}>
       <Stack.Screen name="Inicio" component={HomeTabs} />
       <Stack.Screen name="NuevaCotizacion" component={NewQuoteRoute} />
-      <Stack.Screen name="ElegirRamo" component={PickBouquetRoute} />
-      <Stack.Screen name="Presupuesto" component={BudgetRoute} />
       <Stack.Screen name="Especial" component={SpecialRoute} />
+      <Stack.Screen name="ParaQuien" component={ClientRoute} />
       <Stack.Screen name="Cotizaciones" component={QuotesRoute} />
-      {/* Estas tres guardan o preguntan antes de salir: en iPhone el gesto del borde se saltaría esa pregunta. */}
+      {/* Estas guardan o preguntan antes de salir: en iPhone el gesto del borde se saltaría esa pregunta. */}
+      <Stack.Screen name="Ajustar" component={AdjustRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Cotizacion" component={QuoteRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Apartar" component={ReserveRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Ajustes" component={SettingsRoute} options={{ gestureEnabled: false }} />
