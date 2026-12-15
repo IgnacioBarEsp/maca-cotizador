@@ -296,7 +296,7 @@ try {
 
   // Fable R2, ajuste 1: con «Sin anticipo» la fila conserva el nombre de la clienta; la modalidad se quita entera. También
   // en los tamaños intermedios (Astra R2, I y Minor 9): al 140 % la clienta quedaba en 9 px.
-  for (const percent of [100, 110, 140, 145, 200]) {
+  for (const percent of [100, 110, 120, 130, 140, 145, 150, 160, 170, 180, 190, 200]) {
     const { context, page } = await openPage({ section: 'pildoras' });
     if (percent !== 100) await setTextSize(page, percent);
     await page.waitForTimeout(300);
@@ -305,12 +305,22 @@ try {
       const [client, mode] = who.children;
       const shown = (el) => { if (!el) return 'sin'; const r = el.getBoundingClientRect(); return r.top < box.bottom - 1 ? 'visible' : 'quitada'; };
       const r = client.getBoundingClientRect();
-      return { client: client.textContent, clientCut: client.scrollWidth > client.clientWidth + 1 || client.scrollHeight > client.clientHeight + 1 || r.bottom > box.bottom + 1, clientWidth: Math.round(r.width), mode: shown(mode) };
+      // Astra R2, I: la primera palabra se ve entera (dentro de la caja de la clienta, sin «…» encima y sin perder la parte
+      // de abajo), nunca menos de una palabra legible.
+      const text = client.firstChild;
+      const word = client.textContent.trim().split(/\s+/)[0];
+      const range = document.createRange();
+      range.setStart(text, 0);
+      range.setEnd(text, word.length);
+      const w = range.getBoundingClientRect();
+      const ellipsis = getComputedStyle(client).textOverflow === 'ellipsis' && client.scrollWidth > client.clientWidth + 1;
+      const wordWhole = w.width > 0 && w.right <= r.right + 0.5 - (ellipsis ? 8 : 0) && w.bottom <= Math.min(r.bottom, box.bottom) + 1;
+      return { client: client.textContent, wordWhole, clientCut: client.scrollWidth > client.clientWidth + 1 || client.scrollHeight > client.clientHeight + 1 || r.bottom > box.bottom + 1, clientWidth: Math.round(r.width), mode: shown(mode) };
     }));
     // La regla: la modalidad se quita antes de cortar el nombre; el nombre, si se corta, es lo último y conserva su ancho.
-    const ok = rows.length === 3 && rows.every((r) => !r.clientCut || (r.mode !== 'visible' && r.clientWidth >= 40));
+    const ok = rows.length === 3 && rows.every((r) => r.wordWhole && (!r.clientCut || r.mode !== 'visible'));
     check(`Agenda al ${percent} %: la modalidad se quita antes que el nombre`, ok,
-      rows.map((r) => `«${r.client}» ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}, modalidad ${r.mode}`).join('; '));
+      rows.map((r) => `«${r.client}» ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}${r.wordWhole ? '' : ', primera palabra incompleta'}, modalidad ${r.mode}`).join('; '));
     await context.close();
   }
 

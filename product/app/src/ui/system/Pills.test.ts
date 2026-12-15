@@ -12,7 +12,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ActionFooter, footerFigureColor, footerMoney, footerStacks } from './ActionFooter';
-import { AGENDA_STACK_TEXT, AgendaRow, agendaLineHeight, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
+import { AGENDA_STACK_TEXT, AgendaRow, agendaLineHeight, agendaNeedsWrap, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -89,6 +89,22 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(markup).toMatch(/"flexWrap":"wrap"[^}]*"overflow":"hidden"[^}]*"height":18/);
     expect(markup).toMatch(/data-testid="agenda-modalidad"[^>]*"flexShrink":0/);
     expect(markup).toContain('>Sin anticipo<');
+  });
+
+  it('si la primera palabra de la clienta no cabe, el renglón parte en lugar de dejarla en menos de una palabra (Astra R2, I)', () => {
+    // «Destinataria» mide unos 80 px y al 100 % le quedaban 63.
+    expect(agendaNeedsWrap(80, 63)).toBe(true);
+    expect(agendaNeedsWrap(80, 9)).toBe(true);
+    expect(agendaNeedsWrap(48, 63)).toBe(false);
+    // Sin medir todavía no cambia nada.
+    expect(agendaNeedsWrap(0, 63)).toBe(false);
+    expect(agendaNeedsWrap(80, 0)).toBe(false);
+  });
+
+  it('mide la primera palabra de la clienta en un texto oculto al lector', () => {
+    textScale.value = 1;
+    const markup = draw(createElement(AgendaRow, row));
+    expect(markup).toMatch(/<span[^>]*aria-hidden="true"[^>]*>Destinataria<\/span>/);
   });
 
   it('el lector dice todo, también lo que la pantalla quitó', () => {

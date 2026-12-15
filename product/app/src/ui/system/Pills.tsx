@@ -2,6 +2,7 @@
 // problema. El estado va en una píldora pizarra, siempre igual, Cancelado incluido (veredicto §3; Astra #401, Minor 11). El dinero va como
 // texto a la derecha de la fila («Falta $480.00» en ocre, «Pagado» en salvia); «Sin anticipo» es la única píldora ocre.
 // Nada de píldoras para todo (§2.1).
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { formatMoney } from '../../catalog/format';
@@ -92,6 +93,11 @@ export function StatusRow({ state, onPress }: { state: OrderState; onPress: () =
  */
 export const AGENDA_STACK_TEXT = 1.15;
 
+/** ¿La primera palabra de la clienta no cabe en el lugar que le deja el renglón? Sin medir todavía, no. */
+export function agendaNeedsWrap(wordWidth: number, roomWidth: number): boolean {
+  return wordWidth > 0 && roomWidth > 0 && wordWidth > roomWidth;
+}
+
 /** Alto del renglón de clienta y modalidad: el renglón de 18 crece con el texto, así no se come la parte de abajo. */
 export function agendaLineHeight(scale: number): number {
   return Math.ceil(18 * Math.max(1, scale));
@@ -120,7 +126,17 @@ export function AgendaRow(props: AgendaRowProps) {
   const { c, t } = useSystem();
   const scale = useTextScale();
   const large = scale >= AGENDA_STACK_TEXT;
-  const lines = large ? undefined : 1;
+  // El nombre nunca queda en menos de una palabra legible (Astra R2, I): se mide su primera palabra y el lugar que le
+  // deja el renglón; si no cabe, el segundo renglón parte y la clienta baja entera. Se fija por clienta y tamaño de texto,
+  // así el cambio de forma no la hace volver y oscilar.
+  const firstWord = client.trim().split(/\s+/)[0] ?? client;
+  const [wordWidth, setWordWidth] = useState(0);
+  const [roomWidth, setRoomWidth] = useState(0);
+  const [wrappedFor, setWrappedFor] = useState('');
+  const key = `${client}|${scale}`;
+  if (!large && wrappedFor !== key && agendaNeedsWrap(wordWidth, roomWidth)) setWrappedFor(key);
+  const wrap = large || wrappedFor === key;
+  const lines = wrap ? undefined : 1;
   const spoken = agendaSpoken(props);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} disabled={!onPress}
@@ -132,11 +148,12 @@ export function AgendaRow(props: AgendaRowProps) {
           <MoneyLabel money={money} />
         </View>
         <View style={[styles.agendaLine, large && styles.wrapLine]}>
-          <View style={[styles.agendaLeft, styles.grow, large && styles.wrapLine]}>
+          <View style={[styles.agendaLeft, styles.grow, wrap && styles.wrapLine]}>
             <StatusPill state={state} />
             {/* Un renglón de alto con lo que sobra oculto: si clienta y modalidad no caben, la modalidad pasa al segundo
                 renglón, que no se ve, y la clienta se queda; si ni la clienta cabe, solo ella se corta con «…». */}
-            <View testID="agenda-quien" style={[styles.who, { height: agendaLineHeight(scale) }, large && styles.whoLarge]}>
+            <View testID="agenda-quien" onLayout={(event) => { if (!wrap) setRoomWidth(event.nativeEvent.layout.width); }}
+              style={[styles.who, { height: agendaLineHeight(scale) }, wrap && styles.whoLarge, wrap && wordWidth > 0 && { minWidth: wordWidth }]}>
               <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{client}</Text>
               {mode ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
             </View>
@@ -144,6 +161,8 @@ export function AgendaRow(props: AgendaRowProps) {
           {noDeposit ? <MoneyLabel money={{ kind: 'sin-anticipo' }} /> : null}
         </View>
       </View>
+      <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[t.meta, styles.measure]}
+        onLayout={(event) => setWordWidth(Math.ceil(event.nativeEvent.layout.width))}>{firstWord}</Text>
     </Pressable>
   );
 }
@@ -162,6 +181,8 @@ const styles = StyleSheet.create({
   who: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s4, overflow: 'hidden' },
   whoLarge: { height: 'auto', overflow: 'visible' },
   mode: { flexShrink: 0 },
+  // Mide la primera palabra de la clienta sin ocupar lugar ni leerse.
+  measure: { position: 'absolute', left: 0, top: 0, opacity: 0 },
   grow: { flexShrink: 1, minWidth: 0 },
   // El dinero nunca se corta: el nombre cede antes.
   money: { flexShrink: 0 },
