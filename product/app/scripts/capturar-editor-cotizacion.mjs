@@ -77,6 +77,21 @@ const STATES = {
     await page.getByRole('switch', { name: /^Mostrador/ }).click();
     await page.getByText('Vista de mostrador · costo y ganancia ocultos').waitFor();
   },
+  // Revisión de QA del PR A: en mostrador la hoja de insumos no enseña costos (M1) y un precio rebajado pide el motivo
+  // ahí mismo, sin quedarse callado (M2).
+  'mostrador-agregar': async (page) => {
+    await page.getByRole('switch', { name: /^Mostrador/ }).click();
+    await page.getByText('Vista de mostrador · costo y ganancia ocultos').waitFor();
+    await page.getByRole('button', { name: 'Agregar flor o insumo' }).click();
+    await page.getByPlaceholder('Buscar flor o insumo').waitFor();
+  },
+  'mostrador-rebajado': async (page) => {
+    await page.getByRole('switch', { name: /^Mostrador/ }).click();
+    await page.getByText('Vista de mostrador · costo y ganancia ocultos').waitFor();
+    await page.getByLabel('Precio de la cotización, en pesos').fill('100');
+    await page.getByRole('button', { name: 'Ver para enviar' }).click();
+    await page.getByText('Elige un motivo para continuar.').waitFor();
+  },
   'nombre-y-clienta': async (page) => {
     await page.getByTestId('identidad').click();
     await page.getByRole('dialog').or(page.getByText('Nombre y clienta')).first().waitFor();

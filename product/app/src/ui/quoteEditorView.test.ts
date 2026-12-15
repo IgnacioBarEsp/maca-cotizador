@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { recoverQuoteDraft } from '../quote/repository';
 import {
-  chosenReference, counterDeposit, editorFooter, gainLine, lineQuantity, lineSubtotal, lineUnitPrice, manualPriceNote, seasonAvailable,
+  chosenReference, counterDeposit, counterSaleReason, editorFooter, gainLine, lineQuantity, lineSubtotal, recipeSubtotalCents, lineUnitPrice, manualPriceNote, seasonAvailable,
   tariffChips, tariffName, type MaterialLine,
 } from './quoteEditorView';
 
@@ -80,11 +80,32 @@ describe('receta', () => {
     expect(lineSubtotal(paquete)).toBe('0.5 paquete · $60.00');
   });
 
+  it('los subtotales a la vista suman «Te cuesta»: el centavo del redondeo va al renglón que más se acerca (m1)', () => {
+    // 3 renglones de $0.333… cada uno: redondeados por separado darían $0.99, y el costo es $1.00.
+    const tercio: MaterialLine = { ...ROSA, qty: '1', unitsPerPackage: 3, packagePriceCents: 100, measure: 'unidad' };
+    const cents = recipeSubtotalCents([tercio, tercio, tercio]);
+    expect(cents.reduce((sum: number, value) => sum + (value ?? 0), 0)).toBe(100);
+    expect(cents).toEqual([34, 33, 33]);
+    expect(lineSubtotal(tercio, 34)).toBe('1 tallo · $0.34');
+    // Sin residuo, cada renglón queda en su redondeo.
+    expect(recipeSubtotalCents([ROSA, ROSA])).toEqual([40000, 40000]);
+  });
+
   it('el interruptor de temporada solo aparece si algún insumo activo tiene precio de temporada', () => {
     expect(seasonAvailable(false, [{ active: true, seasonPriceCents: null }])).toBe(false);
     expect(seasonAvailable(false, [{ active: false, seasonPriceCents: 900 }])).toBe(false);
     expect(seasonAvailable(false, [{ active: true, seasonPriceCents: 900 }])).toBe(true);
     // Encendido, se queda para poder apagarlo aunque el insumo ya no tenga precio de temporada.
     expect(seasonAvailable(true, [])).toBe(true);
+  });
+});
+
+describe('venta en tienda', () => {
+  it('dice por qué está apagada, en el orden en que se arregla; caso negativo: sin falta no dice nada (m2)', () => {
+    const none = { title: false, price: false, quantity: false, reason: false };
+    expect(counterSaleReason(none)).toBeUndefined();
+    expect(counterSaleReason({ ...none, reason: true, price: true })).toBe('Escribe el precio.');
+    expect(counterSaleReason({ ...none, reason: true })).toBe('Elige el motivo del precio.');
+    expect(counterSaleReason({ ...none, title: true, quantity: true })).toBe('Escribe el nombre del ramo.');
   });
 });

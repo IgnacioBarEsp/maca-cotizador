@@ -11,6 +11,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ListRow, rowStacks } from './ListRow';
+import { Surface } from './Surface';
 import { quantityFieldWidth, Stepper, stepValue } from './Stepper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -42,6 +43,31 @@ describe('ListRow', () => {
     expect(markup).toContain('data-icon="ChevronRight"');
     expect(markup).toContain('role="button"');
     expect(markup).toContain('aria-label="Ana López, Entrega hoy 16:00, $480.00"');
+  });
+
+  it('lote 4 (P-50): miniatura antes del texto, varias líneas de meta y el nombre que se oye', () => {
+    const markup = draw(row({ leading: createElement('span', null, 'foto'), meta: ['$9.00 el tallo', '12 tallos · $108.00'], value: undefined, accessibilityLabel: 'Cambiar Rosa' }));
+    expect(markup.indexOf('foto')).toBeLessThan(markup.indexOf('Ana López'));
+    expect(markup).toContain('>$9.00 el tallo</span>');
+    expect(markup).toContain('>12 tallos · $108.00</span>');
+    expect(markup).toContain('aria-label="Cambiar Rosa"');
+  });
+
+  it('lote 4 (P-50): el control de la derecha queda fuera del botón (nunca un botón dentro de otro) y baja al 200 %', () => {
+    const control = createElement('button', { 'aria-label': 'Sumar uno' });
+    const markup = draw(row({ trailing: control }));
+    const press = markup.indexOf('role="button" aria-label="Ana López');
+    const pressEnd = markup.indexOf('</div>', markup.indexOf('$480.00'));
+    expect(press).toBeGreaterThan(-1);
+    expect(markup.indexOf('aria-label="Sumar uno"')).toBeGreaterThan(pressEnd);
+    expect(markup).toContain('"minHeight":48');
+    textScale.value = 2;
+    expect(draw(row({ trailing: control }))).toContain('"flexDirection":"column"');
+  });
+
+  it('lote 4 (P-50): apagada no responde ni se tiñe; caso negativo: encendida sí es botón activo', () => {
+    expect(draw(row({ disabled: true }))).toMatch(/aria-disabled="true"/);
+    expect(draw(row())).not.toMatch(/aria-disabled="true"/);
   });
 
   it('caso negativo: sin onPress no es botón ni lleva chevrón', () => {
@@ -142,5 +168,16 @@ describe('Stepper', () => {
       expect(contrast(c.ink, c.skeleton), `${scheme} ícono sobre tonal`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(c.ink, c.surface), `${scheme} cifra`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('Surface (lote 4, P-50)', () => {
+  it('superficie con radio de tarjeta y 16 a los lados, sin borde; en Noche cambia con el tema', () => {
+    const dia = draw(createElement(Surface, { testID: 'receta', children: 'x' }));
+    expect(dia).toContain(`"backgroundColor":"${palettes.dia.surface}"`);
+    expect(dia).toContain('"borderRadius":16');
+    expect(dia).toContain('"paddingHorizontal":16');
+    expect(dia).not.toMatch(/"borderWidth"/);
+    expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"backgroundColor":"${palettes.noche.surface}"`);
   });
 });

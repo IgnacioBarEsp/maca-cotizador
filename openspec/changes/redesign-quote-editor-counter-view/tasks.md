@@ -13,6 +13,8 @@
 - [x] 2.5 Día fijo: `qaScheme` en `vitrinaGate.ts`; `?tema=noche` solo en desarrollo o QA (prueba con caso negativo de producción).
 - [x] 2.6 Contrato de diseño: las formas de P-37 A y P-03 del editor se reemplazan por las de P-50 y se agrega «el editor no dibuja estilos propios», con mutaciones que fallan.
 - [x] 2.7 Integra `main` (#402) sin perder sus cambios: formato al salir del campo, temporada condicional y porcentaje real.
+- [x] 2.8 Ronda 1 de QA PR (M1, M2, M3, m1, m2, m3): mostrador sin costos en las hojas y con motivo, piezas del sistema (`ListRow` con `leading`/`trailing`, `Surface`, `SystemButton`), medidas de la escala, subtotales que suman y botones apagados con causa (E-082).
+- [ ] 2.9 Recorridos de Edge `test-quote-editor.mjs` y `test-price-flow.mjs` sobre P-50 (m4), antes de archivar.
 
 ## 3. Evidencia
 

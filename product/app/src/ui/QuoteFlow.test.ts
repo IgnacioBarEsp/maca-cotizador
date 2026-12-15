@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async () => ({
   ...(await import('./system/testDoubles')).reactNativeDouble,
@@ -29,6 +29,9 @@ const shareProps = vi.hoisted(() => ({ last: null as null | { description?: stri
 vi.mock('./QuoteShareScreen', () => ({ QuoteShareScreen: (props: typeof shareProps.last) => { shareProps.last = props; return null; } }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('./kit', () => ({ useReducedMotion: () => false, useBack: () => undefined, Photo: () => null }));
+// Monta el editor ya en mostrador sin un atajo en la pantalla (revisión de QA del PR A, m3).
+const counterView = vi.hoisted(() => ({ on: false }));
+vi.mock('./counterView', () => ({ useCounterView: () => [counterView.on, () => undefined] }));
 
 import { recoverQuoteDraft, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -63,6 +66,37 @@ function renderEditor(count: number, finalPriceCents: number | null = 2603, opti
 }
 
 describe('P-50 · editor de cotización', () => {
+  afterEach(() => { counterView.on = false; });
+
+  it('montado en mostrador no enseña costos ni tarifas: la receta dice cantidades y el pie el anticipo (M1)', () => {
+    counterView.on = true;
+    const markup = renderEditor(3);
+    expect(markup).toContain('Mostrador activo');
+    expect(markup).not.toMatch(/Te cuesta|ganas|el tallo|\$3\.3/);
+    expect(markup).not.toContain('role="radio"');
+    expect(markup).toContain('>1 tallo<');
+    expect(markup).toContain('Anticipo para apartar (50' + P + '): ');
+    // Caso negativo: fuera de mostrador sí se ven.
+    counterView.on = false;
+    expect(renderEditor(3)).toContain('Te cuesta $10.01');
+  });
+
+  it('montado en mostrador con un precio rebajado pide el motivo ahí mismo, sin enseñar costos (M2)', () => {
+    counterView.on = true;
+    const low = renderEditor(3, 100);
+    expect(low).toMatch(/aria-label="Cliente recurrente"/);
+    expect(low).not.toMatch(/Te cuesta|role="radio" aria-label="Al /);
+    // Caso negativo: al precio de la regla no hay nada que explicar y el selector no aparece.
+    expect(renderEditor(3)).not.toContain('Cliente recurrente');
+  });
+
+  it('«Deshacer» del aviso devuelve la línea a su lugar (m3)', () => {
+    const flow = readFileSync(join(__dirname, 'QuoteFlow.tsx'), 'utf8');
+    expect(flow).toMatch(/onUndo: \(\) => undoRemoval\(removed\)/);
+    expect(flow).toMatch(/const undoRemoval = [\s\S]*?restoreQuoteLine\(current\.lines, entry\)[\s\S]*?update\(/);
+    expect(flow).toMatch(/<MaterialList [^>]*counter=\{counter\}/);
+  });
+
   // Three lines of 1 tallo at $10.01 the package of 3 cost $10.01; al 100 % is ×2.6 = $26.03 (fictitious).
   it('título, identidad, precio héroe, «Te cuesta · ganas» y las tres tarifas con su porcentaje real', () => {
     const markup = renderEditor(3);
