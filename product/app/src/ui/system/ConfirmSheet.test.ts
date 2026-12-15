@@ -13,7 +13,7 @@ vi.mock('../sheet', () => ({
   KeyboardRoom: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { ConfirmPanel, ConfirmSheet, useConfirmLock, type ConfirmProps } from './ConfirmSheet';
+import { ConfirmPanel, ConfirmSheet, createConfirmLock, useConfirmLock, type ConfirmProps } from './ConfirmSheet';
 import { SystemProvider } from './SystemProvider';
 import { readable, styleOf } from './testDoubles';
 
@@ -81,6 +81,49 @@ describe('ConfirmSheet', () => {
     };
     expect(renderToStaticMarkup(createElement(Probe, { open: false }))).toContain('bloqueada');
     expect(renderToStaticMarkup(createElement(Probe, { open: true }))).toContain('libre');
+  });
+
+  describe('el bloqueo, sin React (Reemplazo Astra R3, F y X)', () => {
+    const settle = () => new Promise((done) => setTimeout(done, 0));
+
+    it('un borrado que salió bien no se repite mientras la hoja sale ni después, hasta reabrirla (F1, F4)', async () => {
+      const lock = createConfirmLock(() => undefined);
+      lock.openChanged(true);
+      const onConfirm = vi.fn(() => Promise.resolve({ ok: true }));
+      await expect(lock.confirm(true, onConfirm, false)).resolves.toBe(true);
+      expect(lock.confirm(true, onConfirm, false)).toBeNull();
+      lock.openChanged(false);
+      expect(lock.confirm(false, onConfirm, false)).toBeNull();
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+      // Al abrirse otra vez acepta de nuevo.
+      lock.openChanged(true);
+      await expect(lock.confirm(true, onConfirm, false)).resolves.toBe(true);
+      expect(onConfirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('con la hoja cerrándose no acepta nada y queda bloqueada (F3)', () => {
+      const lock = createConfirmLock(() => undefined);
+      const onConfirm = vi.fn(() => Promise.resolve(true));
+      expect(lock.confirm(false, onConfirm, false)).toBeNull();
+      expect(onConfirm).not.toHaveBeenCalled();
+      expect(lock.locked(false, false, false)).toBe(true);
+      expect(lock.locked(false, false, true)).toBe(false);
+    });
+
+    it.each([['null', null], ['false', false], ['rechazo', 'rechazo']])('si falla con %s se libera: la hoja no queda sin salida', async (_name, outcome) => {
+      const states: boolean[] = [];
+      const lock = createConfirmLock((pending) => states.push(pending));
+      lock.openChanged(true);
+      const onConfirm = vi.fn(() => (outcome === 'rechazo' ? Promise.reject(new Error('sin red')) : Promise.resolve(outcome)));
+      await expect(lock.confirm(true, onConfirm, false)).resolves.toBe(false);
+      await settle();
+      // «Borrando…» y luego libre: Cancelar, ×, velo, Escape y atrás vuelven.
+      expect(states).toEqual([true, false]);
+      expect(lock.locked(false, false, true)).toBe(false);
+      // Y se puede reintentar.
+      expect(lock.confirm(true, onConfirm, false)).not.toBeNull();
+      expect(onConfirm).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('cerrada no dibuja nada', () => {

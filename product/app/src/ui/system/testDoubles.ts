@@ -32,6 +32,8 @@ function attributes(props: Props, extra: Record<string, unknown> = {}): Record<s
     'data-style': Object.keys(style).length ? JSON.stringify(style) : undefined,
     // Visible en el marcado para que una prueba vea un límite de líneas (Astra R2, M).
     'data-number-of-lines': typeof props.numberOfLines === 'number' ? String(props.numberOfLines) : undefined,
+    // Que el botón escucha la tecla (Reemplazo Astra R3, X: sin esto, Enter mantenido vuelve a repetir).
+    'data-keys': typeof props.onKeyDown === 'function' && typeof props.onKeyUp === 'function' ? 'true' : undefined,
     'data-max-font-scale': typeof props.maxFontSizeMultiplier === 'number' ? String(props.maxFontSizeMultiplier) : undefined,
     ...extra,
   };

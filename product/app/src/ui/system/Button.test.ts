@@ -8,7 +8,7 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
-import { buttonLook, createKeyGate, createSingleFlight, SystemButton, type ButtonProps } from './Button';
+import { actionSucceeded, buttonLook, createButtonPress, createKeyGate, createSingleFlight, SystemButton, type ButtonProps } from './Button';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, DISABLED_OPACITY, palettes } from './tokens';
@@ -177,6 +177,42 @@ describe('confirmación que sale y tecla mantenida (Astra R2, F y H)', () => {
     await expect(failing.press(broken, false)).resolves.toBe(false);
     await failing.press(broken, false);
     expect(broken).toHaveBeenCalledTimes(2);
+  });
+
+  it('una promesa cumplida con null o false es un fallo: se libera aunque pida holdOnSuccess (Reemplazo Astra R3, F)', async () => {
+    expect([actionSucceeded(null), actionSucceeded(false), actionSucceeded(undefined), actionSucceeded({ id: 1 }), actionSucceeded(true)]).toEqual([false, false, true, true, true]);
+    for (const value of [null, false]) {
+      const states: boolean[] = [];
+      const flight = createSingleFlight((pending) => states.push(pending), { holdOnSuccess: true });
+      await expect(flight.press(() => Promise.resolve(value), false)).resolves.toBe(false);
+      expect(flight.running).toBe(false);
+      expect(states).toEqual([true, false]);
+    }
+  });
+
+  it('el botón junta el bloqueo y el filtro de la tecla: la secuencia de Edge con Enter mantenido escribe una vez (H1)', () => {
+    const write = vi.fn();
+    const button = createButtonPress(() => undefined);
+    // Enter abajo: un keydown y su click sin tecla; luego cinco repeticiones, cada una con su click.
+    button.onKeyDown({ key: 'Enter', repeat: false }, 0);
+    button.press(write, false, undefined, 1);
+    for (let i = 1; i <= 5; i += 1) {
+      button.onKeyDown({ key: 'Enter', repeat: true }, i * 40);
+      button.press(write, false, undefined, i * 40 + 1);
+    }
+    button.onKeyUp({ key: 'Enter' });
+    expect(write).toHaveBeenCalledTimes(1);
+    // Soltar y volver a pulsar sí escribe otra vez; un toque con el dedo, también.
+    button.onKeyDown({ key: 'Enter', repeat: false }, 1000);
+    button.press(write, false, { key: 'Enter' }, 1001);
+    button.onKeyUp({ key: 'Enter' });
+    button.press(write, false, undefined, 5000);
+    expect(write).toHaveBeenCalledTimes(3);
+  });
+
+  it('el botón escucha la tecla: sin onKeyDown y onKeyUp no hay filtro (H2)', () => {
+    const markup = draw({ label: 'Registrar' });
+    expect(markup).toMatch(/role="button"[^>]*data-keys="true"|data-keys="true"[^>]*role="button"/);
   });
 
   it('Enter mantenido: las repeticiones no cuentan hasta soltar la tecla, también con acción síncrona', () => {

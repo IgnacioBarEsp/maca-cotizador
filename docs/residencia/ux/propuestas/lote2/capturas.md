@@ -141,8 +141,8 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Hoja con poco alto (G), 360 × 400 al 200 %: «Registrar $480.00 en efectivo» de y=252 a 388
 - PASS · Hoja con poco alto (G), 360 × 800 al 200 %: «Registrar $480.00 en efectivo» de y=652 a 788
 - PASS · Enter mantenido en una acción síncrona (H): tecla mantenida → «Ramos sumados: 1»; cuatro pares con repeat → «Ramos sumados: 1»; otra pulsación → «Ramos sumados: 2»
-- PASS · Fundido reducido (sistema): 26 cuadros intermedios; opaca a los 130 ms (5:0.00 18:0.07 34:0.21 51:0.35 68:0.49 84:0.63 101:0.77 118:0.91 134:1.00 151:1.00 168:1.00 184:1.00 201:1.00 218:1.00 234:1.00 251:1.00 268:1.00 284:1.00 301:1.00 318:1.00)
-- PASS · Fundido reducido (URL): 26 cuadros intermedios; opaca a los 131 ms (5:0.00 18:0.08 35:0.21 52:0.35 68:0.49 85:0.63 102:0.77 118:0.91 135:1.00 152:1.00 168:1.00 185:1.00 201:1.00 218:1.00 235:1.00 252:1.00 268:1.00 285:1.00 301:1.00 318:1.00)
+- PASS · Fundido reducido (sistema): 26 cuadros intermedios; opaca a los 129 ms (6:0.00 17:0.06 34:0.20 50:0.34 67:0.48 84:0.62 100:0.76 117:0.89 134:1.00 150:1.00 167:1.00 183:1.00 200:1.00 217:1.00 233:1.00 250:1.00 267:1.00 284:1.00 300:1.00 317:1.00)
+- PASS · Fundido reducido (URL): 26 cuadros intermedios; opaca a los 131 ms (5:0.00 14:0.04 31:0.18 48:0.32 64:0.46 81:0.60 98:0.74 114:0.88 131:1.00 148:1.00 164:1.00 181:1.00 198:1.00 214:1.00 231:1.00 248:1.00 264:1.00 281:1.00 298:1.00 314:1.00)
 - PASS · Foco dentro de la hoja (hoja): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Importe, Registrar $480.00 en efectivo
 - PASS · Foco dentro de la hoja (confirmacion): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Borrar Ramo Luna, Cancelar
 

@@ -47,9 +47,16 @@ export function buttonLook(c: Palette, level: ButtonLevel, destructive: boolean)
 
 export type PressResult = void | Promise<unknown>;
 
+/** Lo que cumple la promesa de una acción: `null` y `false` dicen que no se hizo (`api.change` falla así). */
+export function actionSucceeded(value: unknown): boolean {
+  return value !== null && value !== false;
+}
+
 /**
  * El bloqueo del segundo toque (E5), sin React: dos toques antes del repintado llaman una sola vez a `onPress`. Si
  * `onPress` devuelve una promesa, queda bloqueado hasta que se cumpla o falle; al fallar se desbloquea para reintentar.
+ * Una promesa que se cumple con `null` o `false` también es un fallo: así falla `api.change` en la app (Reemplazo
+ * Astra R3, F).
  * El error es de quien llamó, que lo muestra (E9): el botón solo se libera y no deja una promesa rechazada sin atender.
  * Devuelve la promesa del toque aceptado, o `null` si lo ignoró.
  */
@@ -66,7 +73,11 @@ export function createSingleFlight(onChange: (pending: boolean) => void, { holdO
       onChange(true);
       const release = () => { running = false; onChange(false); };
       // Con `holdOnSuccess` (la confirmación que se va), lo que salió bien no se repite: sigue bloqueado hasta `reset()`.
-      return (result as Promise<unknown>).then(() => { if (!holdOnSuccess) release(); return true; }, () => { release(); return false; });
+      return (result as Promise<unknown>).then((value) => {
+        const ok = actionSucceeded(value);
+        if (!ok || !holdOnSuccess) release();
+        return ok;
+      }, () => { release(); return false; });
     },
     /** Vuelve a aceptar toques: la confirmación se abrió otra vez. */
     reset() { if (running) { running = false; onChange(false); } },
@@ -113,19 +124,31 @@ const keyOf = (event: KeyEventish) => (event as KeyFields | undefined)?.key ?? (
 const repeatOf = (event: KeyEventish) => Boolean((event as KeyFields | undefined)?.repeat ?? (event as KeyFields | undefined)?.nativeEvent?.repeat);
 const isActivationKey = (key?: string) => key === 'Enter' || key === ' ' || key === 'Spacebar';
 
+/**
+ * Lo que hace el botón con cada evento, sin React, para probarlo con la secuencia real de Edge (Reemplazo Astra R3, X): el
+ * bloqueo del segundo toque y el filtro de la tecla mantenida juntos.
+ */
+export function createButtonPress(onChange: (pending: boolean) => void, holdMs?: number) {
+  const flight = createSingleFlight(onChange);
+  const keys = createKeyGate(holdMs);
+  return {
+    press(onPress: () => PressResult, busy: boolean, event?: KeyEventish, now = Date.now()) {
+      const fromKeyboard = isActivationKey(keyOf(event)) || keys.fromKeyboard(now);
+      if (fromKeyboard && !keys.allow()) return null;
+      return flight.press(onPress, busy);
+    },
+    onKeyDown(event: KeyEventish, now = Date.now()) { if (isActivationKey(keyOf(event))) keys.down(repeatOf(event), now); },
+    onKeyUp(event: KeyEventish) { if (isActivationKey(keyOf(event))) keys.up(); },
+  };
+}
+
 export function useSingleFlight(onPress: ButtonProps['onPress'], busy: boolean) {
   const [pending, setPending] = useState(false);
-  const flight = useRef<ReturnType<typeof createSingleFlight> | null>(null);
-  flight.current ??= createSingleFlight(setPending);
-  const keys = useRef<ReturnType<typeof createKeyGate> | null>(null);
-  keys.current ??= createKeyGate();
-  const press = (event?: KeyEventish) => {
-    const fromKeyboard = isActivationKey(keyOf(event)) || Boolean(keys.current?.fromKeyboard());
-    if (fromKeyboard && !keys.current?.allow()) return;
-    void flight.current?.press(onPress, busy);
-  };
-  const onKeyDown = (event: KeyEventish) => { if (isActivationKey(keyOf(event))) keys.current?.down(repeatOf(event)); };
-  const onKeyUp = (event: KeyEventish) => { if (isActivationKey(keyOf(event))) keys.current?.up(); };
+  const button = useRef<ReturnType<typeof createButtonPress> | null>(null);
+  button.current ??= createButtonPress(setPending);
+  const press = (event?: KeyEventish) => { void button.current?.press(onPress, busy, event); };
+  const onKeyDown = (event: KeyEventish) => button.current?.onKeyDown(event);
+  const onKeyUp = (event: KeyEventish) => button.current?.onKeyUp(event);
   return { press, pending, onKeyDown, onKeyUp };
 }
 

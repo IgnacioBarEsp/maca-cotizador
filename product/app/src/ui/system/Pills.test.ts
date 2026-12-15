@@ -118,6 +118,17 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(agendaModeFits(270, 0)).toBe(true);
   });
 
+  it('con la primera palabra más ancha que su lugar, la fila dibuja el tercer renglón con la modalidad y el segundo sin la persona (I1)', () => {
+    textScale.value = 1;
+    const dropped = draw(createElement(AgendaRow, { ...row, measured: { word: 80, room: 63 } }));
+    expect(dropped).toContain('data-testid="agenda-quien-abajo"');
+    expect(dropped).not.toContain('data-testid="agenda-quien"');
+    // Si cabe, todo sigue en dos renglones.
+    const kept = draw(createElement(AgendaRow, { ...row, measured: { word: 48, room: 63 } }));
+    expect(kept).toContain('data-testid="agenda-quien"');
+    expect(kept).not.toContain('agenda-quien-abajo');
+  });
+
   it('mide la primera palabra de la clienta en un texto oculto al lector', () => {
     textScale.value = 1;
     const markup = draw(createElement(AgendaRow, row));

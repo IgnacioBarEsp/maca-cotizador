@@ -155,6 +155,8 @@ export interface AgendaRowProps {
   mode?: string;
   noDeposit?: boolean;
   onPress?: () => void;
+  /** Anchos ya medidos (primera palabra de la clienta y lugar del renglón), para abrir ya acomodada; también en pruebas. */
+  measured?: { word: number; room: number };
 }
 
 export function AgendaRow(props: AgendaRowProps) {
@@ -168,8 +170,8 @@ export function AgendaRow(props: AgendaRowProps) {
   // píldoras. Nunca queda en menos de una palabra legible. La decisión se fija por clienta y tamaño de texto, así el
   // cambio de forma no la hace volver y oscilar.
   const firstWord = client.trim().split(/\s+/)[0] ?? client;
-  const [wordWidth, setWordWidth] = useState(0);
-  const [roomWidth, setRoomWidth] = useState(0);
+  const [wordWidth, setWordWidth] = useState(props.measured?.word ?? 0);
+  const [roomWidth, setRoomWidth] = useState(props.measured?.room ?? 0);
   const [wrappedFor, setWrappedFor] = useState('');
   const key = `${client}|${scale}`;
   if (!large && wrappedFor !== key && agendaNeedsWrap(wordWidth, roomWidth)) setWrappedFor(key);

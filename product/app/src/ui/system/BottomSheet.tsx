@@ -35,6 +35,8 @@ export interface SheetPanelProps {
   dismissible?: boolean;
   /** Alto del espacio donde vive la hoja (sin el teclado). Si el pie no deja lugar al contenido, el pie se desplaza con él. */
   roomHeight?: number;
+  /** Alto del pie ya medido (sin el margen inferior), para abrir con el pie en su lugar; también lo usan las pruebas. */
+  initialFooterHeight?: number;
   /** En la ventana, Tab no sale de la hoja; dibujada en línea (vitrina) no encierra el foco. */
   trapFocus?: boolean;
 }
@@ -66,12 +68,36 @@ export function footerScrolls(footerHeight: number, roomHeight: number | undefin
   return Boolean(roomHeight) && footerHeight > (roomHeight ?? 0) * 0.45;
 }
 
+/**
+ * El alto del pie con que se decide, igual dentro y fuera (Reemplazo Astra R3, G): fuera lleva debajo el margen inferior
+ * del teléfono (`insets.bottom`, 34 en un iPhone), dentro no. Medido con ese margen, entraba con 195, salía con 161 y
+ * alternaba sin fin.
+ */
+export function footerDecisionHeight(measured: number, outside: boolean, insetBottom: number): number {
+  return Math.max(0, measured - (outside ? insetBottom : 0));
+}
+
+/**
+ * Con histéresis, además: una vez dentro, solo vuelve a quedar fijo si baja del 40 % del espacio, así un cambio de un
+ * píxel en la medida no lo hace saltar.
+ */
+export function nextFooterInside(inside: boolean, footerHeight: number, roomHeight: number | undefined): boolean {
+  if (!roomHeight || footerHeight <= 0) return inside && Boolean(roomHeight);
+  return inside ? footerHeight >= roomHeight * 0.4 : footerScrolls(footerHeight, roomHeight);
+}
+
 /** La hoja sin ventana: se dibuja en línea en la vitrina y dentro de `SystemSheet`. */
-export function SheetPanel({ title, onClose, children, footer, accessibilityLabel, onDrag, dismissible = true, roomHeight, trapFocus = false }: SheetPanelProps) {
-  const [footerHeight, setFooterHeight] = useState(0);
-  const footerInside = footerScrolls(footerHeight, roomHeight);
+export function SheetPanel({ title, onClose, children, footer, accessibilityLabel, onDrag, dismissible = true, roomHeight, trapFocus = false, initialFooterHeight = 0 }: SheetPanelProps) {
   const { c, t } = useSystem();
   const insets = useSafeAreaInsets();
+  const [footerInside, setFooterInside] = useState(() => footerScrolls(initialFooterHeight, roomHeight));
+  const footerHeight = useRef(initialFooterHeight);
+  const measureFooter = (measured: number, outside: boolean) => {
+    footerHeight.current = footerDecisionHeight(measured, outside, insets.bottom);
+    setFooterInside((inside) => nextFooterInside(inside, footerHeight.current, roomHeight));
+  };
+  // El espacio cambia (se abre el teclado, gira el teléfono): se decide otra vez con el último alto medido.
+  useEffect(() => { setFooterInside((inside) => nextFooterInside(inside, footerHeight.current, roomHeight)); }, [roomHeight]);
   const height = useRef(600);
   // El gesto se crea una vez: lee los valores de hoy por ref, para no quedarse con el primer `onClose` ni el primer bloqueo.
   const latest = useRef({ onClose, onDrag, dismissible });
@@ -104,12 +130,12 @@ export function SheetPanel({ title, onClose, children, footer, accessibilityLabe
           <SystemIcon icon={X} color={c.ink} />
         </Pressable>
       </View>
-      <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
+      <ScrollView testID="contenido-de-hoja" style={styles.content} contentContainerStyle={styles.contentInner}>
         {children}
-        {footer && footerInside ? <View testID="pie-de-hoja" onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} style={[styles.footerInside, { borderTopColor: c.line }]}>{footer}</View> : null}
+        {footer && footerInside ? <View testID="pie-de-hoja" onLayout={(event) => measureFooter(event.nativeEvent.layout.height, false)} style={[styles.footerInside, { borderTopColor: c.line }]}>{footer}</View> : null}
       </ScrollView>
       {footer && !footerInside ? (
-        <View testID="pie-de-hoja" onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+        <View testID="pie-de-hoja" onLayout={(event) => measureFooter(event.nativeEvent.layout.height, true)}
           style={[styles.footer, { borderTopColor: c.line, paddingBottom: spacing.s12 + insets.bottom }]}>{footer}</View>
       ) : null}
     </View>

@@ -43,4 +43,8 @@
   - M: el doble de `Text` muestra `numberOfLines`; la prueba falla si vuelve el límite (mutación comprobada); Edge mide el aviso largo al 100 % y al 200 % sin recorte.
   - Minor 9: el detector marca cajas de 0 con texto y texto truncado (la clienta, anotada). Minor 10: Reanimated ya no salta el fundido; Edge mide 26 cuadros intermedios con la preferencia del sistema y con la de la URL.
   - Fable: `textRules.test.ts` (tope bajo 2 solo en la barra y en el importe héroe, que sin tope mediría 326 de 320 px; sin `wordBreak`); Tab no sale de la hoja (`keepTabInside`, velo fuera del orden de Tab), Edge: 16 Tab y Shift+Tab, 0 fuera.
-- [ ] 3.9 Revisión adversarial de otro asiento sobre esta ronda, con sus dos mitades (código y diseño).
+- [x] 3.9 Tercera revisión (Reemplazo Astra, `REVISION-R3.md`, sobre `9e9b8025`), cada punto con su prueba:
+  - F: una promesa cumplida con `null` o `false` es un fallo (`actionSucceeded`; así falla `api.change`) y libera la hoja; el bloqueo de la confirmación es `createConfirmLock`, sin React. Prueba con `null`, `false` y rechazo.
+  - G: el pie decide con su alto sin el margen inferior (`footerDecisionHeight`) y con histéresis 45 % / 40 % (`nextFooterInside`); con el espacio que cambia se decide otra vez. Prueba con el caso de la sonda (161 dentro, 195 fuera, inset 34, espacio 400): sin alternar.
+  - X: el botón junta bloqueo y tecla en `createButtonPress`, la fila de agenda y la hoja aceptan medidas iniciales, y el doble muestra si el botón escucha la tecla. Las ocho alteraciones de la revisión, más `null` como éxito y el margen dentro de la decisión, hacen fallar las pruebas unitarias (12 de 12).
+- [ ] 3.10 Revisión adversarial de otro asiento sobre esta ronda, con sus dos mitades (código y diseño).

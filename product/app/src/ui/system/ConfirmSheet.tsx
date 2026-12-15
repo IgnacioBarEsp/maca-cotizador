@@ -2,7 +2,8 @@
 // una línea de consecuencia con folio o importe, el botón terracota lleno con verbo y objeto («Borrar Ramo Luna») y
 // «Cancelar». Exactamente dos salidas. Las pantallas aún no la usan: la migración es de lotes posteriores.
 // Mientras borra («Borrando…»), un solo bloqueo apaga las dos salidas y todas las de la hoja: «Cancelar», ×, velo, atrás y
-// arrastre. Se libera cuando la promesa de `onConfirm` se cumple o falla.
+// arrastre. Si el borrado falla (la promesa se rechaza o se cumple con `null` o `false`, como `api.change`), se libera
+// para reintentar o salir. Si sale bien, sigue bloqueada mientras la hoja se va y hasta que se abra otra vez.
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { SheetPanel, SystemSheet } from './BottomSheet';
@@ -23,21 +24,34 @@ export interface ConfirmProps {
 }
 
 /**
- * Un solo bloqueo para toda la confirmación: el borrado en curso (propio o el que dice `busy`), y después. Un borrado que
- * salió bien no se repite: la hoja sigue bloqueada mientras sale y hasta que se abra otra vez (Astra R2, F). Si falla, se
- * libera para reintentar. Con la hoja cerrándose (`open` falso) tampoco acepta nada.
+ * El bloqueo de la confirmación, sin React, para probarlo entero (Reemplazo Astra R3, X). Un borrado que salió bien no se
+ * repite: queda bloqueado mientras la hoja sale y hasta que se abra otra vez (Astra R2, F). Si falla, se libera para
+ * reintentar. Con la hoja cerrándose (`open` falso) tampoco acepta nada.
  */
+export function createConfirmLock(onChange: (pending: boolean) => void) {
+  const flight = createSingleFlight(onChange, { holdOnSuccess: true });
+  let wasOpen: boolean | null = null;
+  return {
+    /** La hoja se abrió otra vez: vuelve a aceptar. */
+    openChanged(open: boolean) {
+      if (open && wasOpen === false) flight.reset();
+      wasOpen = open;
+    },
+    locked(busy: boolean, pending: boolean, open: boolean) { return busy || pending || !open; },
+    confirm(open: boolean, onConfirm: ConfirmProps['onConfirm'], busy: boolean) {
+      return open ? flight.press(onConfirm, busy) : null;
+    },
+  };
+}
+
+/** El bloqueo de `createConfirmLock` dentro de React. */
 export function useConfirmLock(onConfirm: ConfirmProps['onConfirm'], busy = false, open = true) {
   const [pending, setPending] = useState(false);
-  const flight = useRef<ReturnType<typeof createSingleFlight> | null>(null);
-  flight.current ??= createSingleFlight(setPending, { holdOnSuccess: true });
-  const wasOpen = useRef(open);
-  useEffect(() => {
-    if (open && !wasOpen.current) flight.current?.reset();
-    wasOpen.current = open;
-  }, [open]);
-  const locked = busy || pending || !open;
-  const confirm = () => { if (open) void flight.current?.press(onConfirm, busy); };
+  const lock = useRef<ReturnType<typeof createConfirmLock> | null>(null);
+  lock.current ??= createConfirmLock(setPending);
+  useEffect(() => { lock.current?.openChanged(open); }, [open]);
+  const locked = lock.current.locked(busy, pending, open);
+  const confirm = () => { void lock.current?.confirm(open, onConfirm, busy); };
   return { locked, confirm };
 }
 

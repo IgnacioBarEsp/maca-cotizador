@@ -13,7 +13,7 @@ vi.mock('../sheet', () => ({
   KeyboardRoom: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { footerScrolls, keepTabInside, OURS, SheetPanel, SystemSheet } from './BottomSheet';
+import { footerDecisionHeight, footerScrolls, keepTabInside, nextFooterInside, OURS, SheetPanel, SystemSheet } from './BottomSheet';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 
@@ -98,6 +98,58 @@ describe('poco alto: teclado abierto y texto al 200 % (Astra R2, G y Minor 10)',
 
   it('el contenido se encoge y se desplaza dentro de la hoja; la hoja no pasa de su espacio', () => {
     const markup = draw(createElement(SheetPanel, { title: 'Anotar pago', onClose: () => undefined, footer: createElement('b', null, 'pie') }));
+    expect(markup).toMatch(/"maxHeight":"100%","flexShrink":1/);
+    expect(markup).toMatch(/"flexGrow":0,"flexShrink":1/);
+  });
+
+  it('con el margen inferior de un iPhone (34) el pie no alterna: decide con el alto sin margen (Reemplazo Astra R3, G)', () => {
+    // El caso de la sonda: dentro mide 161; fuera, 161 + 34 = 195; espacio de 400 (el límite es 180).
+    const inset = 34;
+    const measure = (inside: boolean) => (inside ? 161 : 161 + inset);
+    let inside = false;
+    const seen: boolean[] = [];
+    for (let pass = 0; pass < 6; pass += 1) {
+      inside = nextFooterInside(inside, footerDecisionHeight(measure(inside), !inside, inset), 400);
+      seen.push(inside);
+    }
+    expect(seen).toEqual([false, false, false, false, false, false]);
+    // Lo mismo si empieza dentro: se queda donde está, sin ir y venir.
+    inside = true;
+    const fromInside: boolean[] = [];
+    for (let pass = 0; pass < 6; pass += 1) {
+      inside = nextFooterInside(inside, footerDecisionHeight(measure(inside), !inside, inset), 400);
+      fromInside.push(inside);
+    }
+    expect(new Set(fromInside).size).toBe(1);
+    // El caso negativo, la medida de antes con el margen dentro de la decisión, sí alternaba.
+    let old = false;
+    const before: boolean[] = [];
+    for (let pass = 0; pass < 4; pass += 1) { old = footerScrolls(measure(old), 400); before.push(old); }
+    expect(before).toEqual([true, false, true, false]);
+  });
+
+  it('histéresis: dentro, solo vuelve a fijarse bajo el 40 %; un pie que de verdad no cabe va dentro (G1)', () => {
+    expect(nextFooterInside(false, 190, 400)).toBe(true);
+    expect(nextFooterInside(true, 170, 400)).toBe(true);
+    expect(nextFooterInside(true, 150, 400)).toBe(false);
+    expect(nextFooterInside(false, 170, 400)).toBe(false);
+    expect(footerDecisionHeight(195, true, 34)).toBe(161);
+    expect(footerDecisionHeight(161, false, 34)).toBe(161);
+  });
+
+  it('un pie medido de 190 en 400 se dibuja dentro del contenido desplazable; uno de 96, fijo debajo (G1)', () => {
+    const panel = (initialFooterHeight: number) => draw(createElement(SheetPanel, { title: 'Anotar pago', onClose: () => undefined, roomHeight: 400, initialFooterHeight, footer: createElement('b', null, 'pie') }));
+    const inside = panel(190);
+    const scroll = inside.indexOf('data-testid="contenido-de-hoja"');
+    expect(scroll).toBeGreaterThan(-1);
+    expect(inside.indexOf('data-testid="pie-de-hoja"')).toBeGreaterThan(scroll);
+    expect(inside).toMatch(/data-testid="pie-de-hoja"[^>]*"marginHorizontal":-/);
+    expect(panel(96)).not.toMatch(/data-testid="pie-de-hoja"[^>]*"marginHorizontal":-/);
+  });
+
+  it('la ventana de la hoja tampoco pasa de su espacio: hueco al 92 % que se encoge (G2)', () => {
+    const markup = draw(createElement(SystemSheet, { open: true, title: 'Anotar pago', onClose: () => undefined, footer: createElement('b', null, 'pie') }));
+    expect(markup).toMatch(/"maxHeight":"92%","flexShrink":1/);
     expect(markup).toMatch(/"maxHeight":"100%","flexShrink":1/);
     expect(markup).toMatch(/"flexGrow":0,"flexShrink":1/);
   });
