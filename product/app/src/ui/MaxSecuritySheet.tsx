@@ -66,7 +66,8 @@ export function MaxSecuritySheet({ turningOn, onSubmit, onClose }: {
             <View accessibilityLiveRegion="polite">{problem && <Notice tone="error">{problem}</Notice>}</View>
           </ScrollView>
           <View style={styles.action}>
-            <Button variant="filled" label={saving ? 'Guardando…' : turningOn ? 'Activar' : 'Quitar la clave'} disabled={!ready || saving} onPress={() => void submit()} />
+            <Button variant="filled" label={saving ? 'Guardando…' : turningOn ? 'Activar' : 'Quitar la clave'} disabled={!ready || saving} onPress={() => void submit()}
+              reason={ready || saving ? undefined : !turningOn ? 'Escribe tu clave.' : weakness ?? mismatch ?? 'Escribe tu clave las dos veces.'} />
           </View>
         </SafeAreaView>
       </KeyboardRoom>

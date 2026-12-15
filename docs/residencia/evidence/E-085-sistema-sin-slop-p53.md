@@ -66,3 +66,7 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
   Native arma un mapa de bits del tamaño de la vista para el mosaico y lo repite en píxeles físicos; mientras no se mida
   en un teléfono, Android lleva solo el degradado, la salida que prevé ESPECIFICACION §2.10. Pendiente: medir la sombra
   y el grano en un teléfono real.
+- **Remate de §2.7** (tarea 4.10, Fable por delegación): causa escrita bajo los cinco botones apagados que no la tenían,
+  con la condición real del código; «Marcar entregado» en el lleno B3; el flotante en Noche sin filete ni sombra;
+  «Empezar uno aquí» como secundario con raya; la muestra «Ganas» de la vitrina con la regla del pie real.
+  [Capturas](../ux/propuestas/p53/remate/README.md).

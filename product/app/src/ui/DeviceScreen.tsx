@@ -20,7 +20,7 @@ import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Hea
 import { ChangePasswordScreen } from './ChangePasswordScreen';
 import { useSavingSummary } from './useSavingSummary';
 import { privacyUrl } from './passwordForm';
-import { ACCESS_HELP, LOCAL_COPY, limitsLine, rightsLine } from './accountCopy';
+import { ACCESS_HELP, LOCAL_COPY, limitsLine, rightsLine, signUpCause } from './accountCopy';
 import { PEOPLE_COPY, PeopleScreen } from './PeopleSection';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
@@ -275,7 +275,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
               <Field label="Correo de tu cuenta" value={email} onChangeText={(value) => { setEmail(value); clearError(); }} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={(value) => { setPassword(value); clearError(); }} secureTextEntry onSubmitEditing={() => void link()} />
               <View ref={enterButton} collapsable={false}>
-              <Button variant="filled" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              <Button variant="filled" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''}
+                reason={!api.busy && (email.trim() === '' || password === '') ? 'Escribe tu correo y tu contraseña.' : undefined} />
               </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
@@ -295,7 +296,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
               <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
                 error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
               <View ref={signUpButton} collapsable={false}>
-              <Button variant="filled" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />
+              <Button variant="filled" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady}
+                reason={api.busy || signUpReady ? undefined : signUpCause(name, email, password, repeat)} />
               </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
@@ -609,3 +611,4 @@ const styles = StyleSheet.create({
   link: { color: color.blue },
   warn: { color: color.danger },
 });
+

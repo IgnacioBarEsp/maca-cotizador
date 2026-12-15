@@ -45,3 +45,12 @@ export const LOCAL_COPY = {
   carry: 'Llevarlo a mi cuenta',
   erase: 'Borrar de este teléfono y entrar',
 } as const;
+
+/**
+ * P-53, remate de §2.7 (Fable): la causa escrita bajo «Crear cuenta y pedir acceso» apagado dice la condición real.
+ * Con un campo vacío, los cuatro; con los cuatro llenos y la contraseña distinta, lo mismo que dice su campo.
+ */
+export function signUpCause(name: string, email: string, password: string, repeat: string): string {
+  if (name.trim() === '' || email.trim() === '' || password === '' || repeat === '') return 'Llena los cuatro campos.';
+  return 'No es igual a la contraseña.';
+}

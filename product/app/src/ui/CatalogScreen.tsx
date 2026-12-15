@@ -515,7 +515,8 @@ export function CatalogScreen({ api, onQuote, onGuardChange, onOpenAccount }: {
                           <Empty title={NO_ACCOUNT_TITLE} art="rose">
                             <View style={styles.noAccountActions}>
                               <Button label="Entrar con mi cuenta" variant="filled" onPress={onOpenAccount} />
-                              <TextAction label="Empezar uno aquí" onPress={() => openSheet({ kind: 'ramo', model: null })} />
+                              {/* P-53, remate de §2.7 (Fable): segunda acción junto a un lleno, secundario con raya. */}
+                              <Button label="Empezar uno aquí" variant="ruled" onPress={() => openSheet({ kind: 'ramo', model: null })} />
                             </View>
                           </Empty>
                         )

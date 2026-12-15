@@ -11,7 +11,9 @@ describe('modo sin cuenta', () => {
     expect(catalog).toContain("export const NO_ACCOUNT_TITLE = 'Tu catálogo del taller está en tu cuenta';");
     expect(catalog).toContain('const withoutAccount = api.session !== null && !api.session.linkedCode;');
     expect(catalog).toContain('<Button label="Entrar con mi cuenta" variant="filled" onPress={onOpenAccount} />');
-    expect(catalog).toContain('<TextAction label="Empezar uno aquí" onPress={() => openSheet({ kind: \'ramo\', model: null })} />');
+    // P-53, remate de §2.7 (Fable): segunda acción junto al lleno, secundario con raya; nunca otro lleno.
+    expect(catalog).toContain('<Button label="Empezar uno aquí" variant="ruled" onPress={() => openSheet({ kind: \'ramo\', model: null })} />');
+    expect(catalog).not.toMatch(/label="Empezar uno aquí" variant="filled"/);
     const root = source('../shell/Root.tsx');
     expect(root).toContain("initialOpen={accountPending ? 'cuenta' : null}");
     // Only once: the next visit to Ajustes opens its board, not Cuenta again.

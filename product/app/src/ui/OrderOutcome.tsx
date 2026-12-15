@@ -86,15 +86,16 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
               onBlur={() => { if (time24) setTime(formatShopClockTime(time24)); }} /></View>
           </View>
         </View>
-        <View accessibilityLiveRegion="polite" role="status">
-          {!locked && missing && <Text nativeID={DELIVERY_HINT} style={type.small}>{hints[missing]}</Text>}
-        </View>
         {stale
           // P-53 (B3): apagado, tonal y con su causa escrita debajo.
           ? <Button wrapLabel variant="filled" label="Confirmar entrega" disabled reason="Se activa al volver a leer el pedido." onPress={confirmDelivery} />
           : amountDue
           ? <Button wrapLabel variant="quiet" label="Entregar con saldo pendiente" disabled={locked || missing !== null} onPress={confirmDelivery} />
           : <Button wrapLabel variant="filled" label="Confirmar entrega" disabled={locked || missing !== null} onPress={confirmDelivery} />}
+        {/* P-53, remate de §2.7 (Fable): la causa va debajo del botón apagado, no arriba. */}
+        <View accessibilityLiveRegion="polite" role="status">
+          {!locked && missing && <Text nativeID={DELIVERY_HINT} style={type.small}>{hints[missing]}</Text>}
+        </View>
       </> : <>
         <View>
           {/* Lote 1, punto 2: the sheet names what is being cancelled and what was already paid. */}

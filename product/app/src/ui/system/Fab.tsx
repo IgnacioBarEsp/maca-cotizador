@@ -26,11 +26,10 @@ export function fabCompacts(textScale: number): boolean {
   return textScale >= LARGE_TEXT;
 }
 
-/** Profundidad del flotante (P-53, 5B): en Día, brillo y sombra baja (solo brillo al presionar); en Noche, filete claro. */
+/** Profundidad del flotante (P-53, 5B): en Día, brillo y sombra baja (solo brillo al presionar); en Noche, nada. */
 export function fabShadow(scheme: Scheme, pressed = false): object {
-  return scheme === 'noche'
-    ? { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.14)' }
-    : floatShadow(scheme, pressed ? 'boton-presionado' : 'boton');
+  // P-53, remate de §2.7 (Fable): en Noche, lleno en crema sobre fondo oscuro, sin filete ni sombra.
+  return scheme === 'noche' ? {} : floatShadow(scheme, pressed ? 'boton-presionado' : 'boton');
 }
 
 export function Fab({ icon, label, onPress, compact, style }: FabProps) {

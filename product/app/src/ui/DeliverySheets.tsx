@@ -197,7 +197,8 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
     return (
       <RuleSheet testID="delivery-copy-day" title={Day} busy={writes.busy} onClose={() => { setChosen([]); setMode('day'); }}
         actions={<Button variant="filled" label={writes.busy ? 'Guardando…' : equalizeLabel(chosen.length)}
-          disabled={writes.busy || chosen.length === 0} onPress={() => void equalize()} />}>
+          disabled={writes.busy || chosen.length === 0} reason={!writes.busy && chosen.length === 0 ? 'Elige al menos un día.' : undefined}
+          onPress={() => void equalize()} />}>
         <Body>{dayContents(rules.shifts, day)}</Body>
         <Text style={styles.strong}>Dejar igual que el {dayName(day)}</Text>
         <View style={styles.days} accessibilityRole="none">

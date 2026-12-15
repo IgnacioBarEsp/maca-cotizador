@@ -165,7 +165,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const footer = state !== 'cancelado' && <View style={styles.footer}>
     {state === 'entregado'
       ? <Button label="Ver comprobante" disabled={busy || stale} onPress={() => select('receipt')} />
-      : nextLabel && <Button wrapLabel label={nextLabel} disabled={locked} onPress={goNext} />}
+      // P-53, remate de §2.7 (Fable): la acción principal del detalle es el lleno B3 (radio 4, Caslon 17/22).
+      : nextLabel && <Button wrapLabel variant="filled" label={nextLabel} disabled={locked} onPress={goNext} />}
     {/* R3 (S): a button turned off says why, under it. */}
     {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
   </View>;

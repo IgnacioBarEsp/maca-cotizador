@@ -147,7 +147,8 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
           <View style={styles.action}>
             {owner
               ? <Button variant="filled" label="Usar esa ficha" onPress={() => onOpen(owner.id)} />
-              : <Button variant="filled" label={saving ? 'Guardando…' : 'Guardar clienta'} disabled={saving || !draft.name.trim()} onPress={() => void save()} />}
+              : <Button variant="filled" label={saving ? 'Guardando…' : 'Guardar clienta'} disabled={saving || !draft.name.trim()} onPress={() => void save()}
+                reason={!saving && !draft.name.trim() ? 'Escribe el nombre de la clienta.' : undefined} />}
           </View>
         </SafeAreaView>
       </KeyboardRoom>

@@ -245,7 +245,8 @@ function Footers() {
       </View>
       <Caption>Editor de cotización</Caption>
       <View style={styles.frame}>
-        <ActionFooter inline label="ganas $640.00" figure="$1,040.00" action={{ label: 'Ver para enviar', onPress: noop }} />
+        {/* Como el pie real del editor: la cifra arriba y «Ganas» en salvia con su importe en Caslon (1A, §2.10). */}
+        <ActionFooter inline figure="$1,040.00" detail="Ganas $640.00" detailTone="salvia" action={{ label: 'Ver para enviar', onPress: noop }} />
       </View>
       <Caption>Deshabilitado con causa</Caption>
       <View style={styles.frame}>

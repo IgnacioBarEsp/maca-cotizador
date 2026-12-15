@@ -99,11 +99,15 @@ describe('Fab', () => {
     expect(draw(fab())).toContain('>Nuevo pedido</span>');
   });
 
-  it('en Noche se invierte (marfil con texto oscuro), sin sombra y con un filete claro de 1 px', () => {
+  // P-53, remate de §2.7 (Fable): el lleno en crema se separa solo del fondo oscuro; el filete es de lo que flota con el
+  // color de lo que tiene debajo (hoja, barra, pie).
+  it('en Noche se invierte (marfil con texto oscuro), sin sombra ni filete', () => {
     const markup = draw(fab(), 'noche');
     expect(markup).toContain('"backgroundColor":"#F2ECE1"');
     expect(markup).not.toContain('boxShadow');
-    expect(fabShadow('noche')).toEqual({ borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.14)' });
+    expect(markup).not.toMatch(/"borderWidth":1[^}]*"borderColor":"rgba\(255, 255, 255, 0\.14\)"/);
+    expect(fabShadow('noche')).toEqual({});
+    expect(fabShadow('noche', true)).toEqual({});
   });
 
   it('el texto contrasta 4.5:1 en Día y Noche', () => {
