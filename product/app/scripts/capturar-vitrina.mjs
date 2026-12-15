@@ -300,21 +300,26 @@ try {
     const { context, page } = await openPage({ section: 'pildoras' });
     if (percent !== 100) await setTextSize(page, percent);
     await page.waitForTimeout(300);
-    const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="agenda-quien"]')].map((who) => {
+    const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="agenda-quien"], [data-testid="agenda-quien-abajo"]')].map((who) => {
       const box = who.getBoundingClientRect();
-      const [client, mode] = who.children;
+      const below = who.dataset.testid === 'agenda-quien-abajo';
+      const client = who.querySelector('[data-testid="agenda-clienta"]');
+      const mode = who.querySelector('[data-testid="agenda-modalidad"]');
+      const line = below ? who.firstElementChild : client;
       const shown = (el) => { if (!el) return 'sin'; const r = el.getBoundingClientRect(); return r.top < box.bottom - 1 ? 'visible' : 'quitada'; };
       const r = client.getBoundingClientRect();
       // Astra R2, I: la primera palabra se ve entera (dentro de la caja de la clienta, sin «…» encima y sin perder la parte
       // de abajo), nunca menos de una palabra legible.
-      const text = client.firstChild;
+      const text = [...client.childNodes].find((n) => n.nodeType === 3);
       const word = client.textContent.trim().split(/\s+/)[0];
       const range = document.createRange();
       range.setStart(text, 0);
       range.setEnd(text, word.length);
       const w = range.getBoundingClientRect();
-      const ellipsis = getComputedStyle(client).textOverflow === 'ellipsis' && client.scrollWidth > client.clientWidth + 1;
-      const wordWhole = w.width > 0 && w.right <= r.right + 0.5 - (ellipsis ? 8 : 0) && w.bottom <= Math.min(r.bottom, box.bottom) + 1;
+      const cut = line.scrollWidth > line.clientWidth + 1;
+      const ellipsis = getComputedStyle(line).textOverflow === 'ellipsis' && cut;
+      const lineBox = line.getBoundingClientRect();
+      const wordWhole = w.width > 0 && w.right <= lineBox.right + 0.5 - (ellipsis ? 8 : 0) && w.bottom <= Math.min(lineBox.bottom, box.bottom) + 1;
       // Renglones visibles de la fila (Fable, VEREDICTO R2: dos), contados por el centro de cada renglón de texto.
       const row = who.closest('[role="button"]');
       const centers = [];
@@ -333,15 +338,15 @@ try {
       }
       const lines = [...new Set(centers)]
         .sort((a, b) => a - b).reduce((acc, c) => (acc.length && c - acc[acc.length - 1] < 12 ? acc : [...acc, c]), []).length;
-      return { client: client.textContent, wordWhole, lines, clientCut: client.scrollWidth > client.clientWidth + 1 || client.scrollHeight > client.clientHeight + 1 || r.bottom > box.bottom + 1, clientWidth: Math.round(r.width), mode: shown(mode) };
+      return { client: client.textContent, below, said: line.textContent, wordWhole, lines, clientCut: below ? cut : (cut || line.scrollHeight > line.clientHeight + 1 || r.bottom > box.bottom + 1), clientWidth: Math.round(r.width), mode: shown(mode) };
     }));
     // La regla: la modalidad se quita antes de cortar el nombre; el nombre, si se corta, es lo último y conserva su ancho.
     // Al 100 % la fila tiene dos renglones (Fable). Si algo no cabe, primero se va la modalidad; solo si la primera palabra
-    // de la clienta tampoco cabe, la clienta baja a un tercero, entera, y la modalidad sigue fuera.
+    // de la clienta tampoco cabe, la persona baja a un tercero con su modalidad («Envío · Clienta»).
     const ok = rows.length === 3 && rows.every((r) => r.wordWhole && (!r.clientCut || r.mode !== 'visible')
-      && (percent !== 100 || r.lines === 2 || (r.lines === 3 && r.mode !== 'visible')));
+      && (percent !== 100 || (r.below ? r.lines === 3 && r.mode === 'visible' && / · /.test(r.said) : r.lines === 2)));
     check(`Agenda al ${percent} %: la modalidad se quita antes que el nombre`, ok,
-      rows.map((r) => `«${r.client}» ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}${r.wordWhole ? '' : ', primera palabra incompleta'}, modalidad ${r.mode}, ${r.lines} renglones`).join('; '));
+      rows.map((r) => `«${r.below ? r.said : r.client}»${r.below ? ' en el tercer renglón' : ''} ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}${r.wordWhole ? '' : ', primera palabra incompleta'}, modalidad ${r.mode}, ${r.lines} renglones`).join('; '));
     await context.close();
   }
 

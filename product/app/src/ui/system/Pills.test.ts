@@ -12,7 +12,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ActionFooter, footerFigureColor, footerMoney, footerStacks } from './ActionFooter';
-import { AGENDA_STACK_TEXT, AgendaRow, agendaLineHeight, agendaNeedsWrap, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
+import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -101,10 +101,27 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(agendaNeedsWrap(80, 0)).toBe(false);
   });
 
+  it('si la primera palabra no cabe, la persona baja a un tercer renglón con su modalidad, un renglón y «…» al final (Fable)', () => {
+    const markup = draw(createElement(AgendaPersonLine, { client: 'Destinataria ficticia', mode: 'Envío' }));
+    expect(markup).toContain('data-testid="agenda-quien-abajo"');
+    // La modalidad vuelve, delante del nombre, en el mismo renglón de estilo meta.
+    expect(markup).toMatch(/data-number-of-lines="1"[^>]*>.*Envío · .*Destinataria ficticia/);
+    expect(markup.indexOf('Envío · ')).toBeLessThan(markup.indexOf('Destinataria'));
+    // Sin modalidad, solo la persona.
+    expect(draw(createElement(AgendaPersonLine, { client: 'Destinataria ficticia' }))).not.toContain(' · ');
+  });
+
+  it('en el tercer renglón la modalidad cede otra vez antes que el nombre (110 %: «Recoge en tienda · Destinataria ficticia»)', () => {
+    expect(agendaModeFits(240, 250)).toBe(true);
+    expect(agendaModeFits(270, 250)).toBe(false);
+    expect(agendaModeFits(0, 250)).toBe(true);
+    expect(agendaModeFits(270, 0)).toBe(true);
+  });
+
   it('mide la primera palabra de la clienta en un texto oculto al lector', () => {
     textScale.value = 1;
     const markup = draw(createElement(AgendaRow, row));
-    expect(markup).toMatch(/<span[^>]*aria-hidden="true"[^>]*>Destinataria<\/span>/);
+    expect(markup).toMatch(/<div[^>]*aria-hidden="true"[^>]*><span[^>]*>Destinataria<\/span>/);
   });
 
   it('el lector dice todo, también lo que la pantalla quitó', () => {

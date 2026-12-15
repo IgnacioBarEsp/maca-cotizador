@@ -121,8 +121,8 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Escala real al 200 % (botón de 16): 16 px → 32 px, ×2.00
 - PASS · Barra de navegación: Cotizar, Pedidos, Clientas, Catálogo, Ajustes; separación mínima 8.8 px; 1 renglón
 - PASS · Barra de navegación al 200 %: Cotizar, Pedidos, Clientas, Catálogo, Ajustes; separación mínima 8.8 px; 1 renglón
-- PASS · Agenda al 100 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» entera, modalidad sin, 3 renglones
-- PASS · Agenda al 110 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» entera, modalidad sin, 5 renglones
+- PASS · Agenda al 100 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Recoge en tienda · Destinataria ficticia» en el tercer renglón entera, modalidad visible, 3 renglones
+- PASS · Agenda al 110 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» en el tercer renglón entera, modalidad sin, 3 renglones
 - PASS · Agenda al 120 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» entera, modalidad visible, 4 renglones
 - PASS · Agenda al 130 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» entera, modalidad visible, 4 renglones
 - PASS · Agenda al 140 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» entera, modalidad visible, 5 renglones
@@ -141,8 +141,8 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Hoja con poco alto (G), 360 × 400 al 200 %: «Registrar $480.00 en efectivo» de y=252 a 388
 - PASS · Hoja con poco alto (G), 360 × 800 al 200 %: «Registrar $480.00 en efectivo» de y=652 a 788
 - PASS · Enter mantenido en una acción síncrona (H): tecla mantenida → «Ramos sumados: 1»; cuatro pares con repeat → «Ramos sumados: 1»; otra pulsación → «Ramos sumados: 2»
-- PASS · Fundido reducido (sistema): 26 cuadros intermedios; opaca a los 130 ms (7:0.00 17:0.05 34:0.19 50:0.33 67:0.47 84:0.61 100:0.75 117:0.89 134:1.00 150:1.00 168:1.00 184:1.00 201:1.00 217:1.00 234:1.00 250:1.00 267:1.00 284:1.00 300:1.00 317:1.00)
-- PASS · Fundido reducido (URL): 26 cuadros intermedios; opaca a los 131 ms (7:0.00 19:0.07 36:0.21 52:0.35 69:0.49 86:0.63 102:0.76 119:0.90 135:1.00 152:1.00 170:1.00 186:1.00 202:1.00 219:1.00 236:1.00 252:1.00 269:1.00 286:1.00 302:1.00 319:1.00)
+- PASS · Fundido reducido (sistema): 26 cuadros intermedios; opaca a los 130 ms (5:0.00 18:0.07 34:0.21 51:0.35 68:0.49 84:0.63 101:0.77 118:0.91 134:1.00 151:1.00 168:1.00 184:1.00 201:1.00 218:1.00 234:1.00 251:1.00 268:1.00 284:1.00 301:1.00 318:1.00)
+- PASS · Fundido reducido (URL): 26 cuadros intermedios; opaca a los 131 ms (5:0.00 18:0.08 35:0.21 52:0.35 68:0.49 85:0.63 102:0.77 118:0.91 135:1.00 152:1.00 168:1.00 185:1.00 201:1.00 218:1.00 235:1.00 252:1.00 268:1.00 285:1.00 301:1.00 318:1.00)
 - PASS · Foco dentro de la hoja (hoja): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Importe, Registrar $480.00 en efectivo
 - PASS · Foco dentro de la hoja (confirmacion): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Borrar Ramo Luna, Cancelar
 

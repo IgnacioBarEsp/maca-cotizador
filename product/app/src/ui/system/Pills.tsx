@@ -93,6 +93,42 @@ export function StatusRow({ state, onPress }: { state: OrderState; onPress: () =
  */
 export const AGENDA_STACK_TEXT = 1.15;
 
+/**
+ * El tercer renglón de la agenda (decisión de Fable): la persona con su modalidad, «Envío · Clienta», en estilo meta. Si
+ * los dos no caben en el renglón, la modalidad vuelve a ceder primero (al 110 %, «Recoge en tienda · Destinataria
+ * ficticia» no cabe); solo si el nombre no cabe ni en el renglón entero se corta con «…» al final.
+ */
+export function AgendaPersonLine({ client, mode }: { client: string; mode?: string }) {
+  const { c, t } = useSystem();
+  const said = mode ? `${mode} · ${client}` : client;
+  const [saidWidth, setSaidWidth] = useState(0);
+  const [lineWidth, setLineWidth] = useState(0);
+  const withMode = Boolean(mode) && agendaModeFits(saidWidth, lineWidth);
+  return (
+    <View testID="agenda-quien-abajo" onLayout={(event) => setLineWidth(event.nativeEvent.layout.width)}>
+      <Text style={[t.meta, { color: c.meta }]} numberOfLines={1}>
+        {withMode ? <Text testID="agenda-modalidad">{`${mode} · `}</Text> : null}
+        <Text testID="agenda-clienta">{client}</Text>
+      </Text>
+      <MeasureText style={t.meta} text={said} onWidth={setSaidWidth} />
+    </View>
+  );
+}
+
+/** ¿Cabe la modalidad con la persona en el tercer renglón? Sin medir todavía, sí: se dice completo y luego se ajusta. */
+export function agendaModeFits(saidWidth: number, lineWidth: number): boolean {
+  return saidWidth === 0 || lineWidth === 0 || saidWidth <= lineWidth;
+}
+
+/** Mide un texto en un solo renglón, sin límite de ancho, sin ocupar lugar y sin leerse. */
+function MeasureText({ style, text, onWidth }: { style: object; text: string; onWidth: (width: number) => void }) {
+  return (
+    <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.measureRoom}>
+      <Text style={style} onLayout={(event) => onWidth(Math.ceil(event.nativeEvent.layout.width))}>{text}</Text>
+    </View>
+  );
+}
+
 /** ¿La primera palabra de la clienta no cabe en el lugar que le deja el renglón? Sin medir todavía, no. */
 export function agendaNeedsWrap(wordWidth: number, roomWidth: number): boolean {
   return wordWidth > 0 && roomWidth > 0 && wordWidth > roomWidth;
@@ -126,10 +162,11 @@ export function AgendaRow(props: AgendaRowProps) {
   const { c, t } = useSystem();
   const scale = useTextScale();
   const large = scale >= AGENDA_STACK_TEXT;
-  // El orden de Fable (VEREDICTO R2, ajuste 1) y de Astra (R2, I): la fila tiene dos renglones; si no cabe, primero se
-  // quita la modalidad; si aun así no cabe la primera palabra de la clienta, la clienta baja a su propio renglón, entera,
-  // y la modalidad sigue fuera. Nunca queda en menos de una palabra legible. La decisión se fija por clienta y tamaño de
-  // texto, así el cambio de forma no la hace volver y oscilar.
+  // El orden de Fable (VEREDICTO R2, ajuste 1; decisión sobre «Ramo Atardecer») y de Astra (R2, I): la fila tiene dos
+  // renglones; si no cabe, primero se quita la modalidad; si aun así no cabe la primera palabra de la clienta, todo el dato
+  // de la persona baja a un tercer renglón y recupera su modalidad («Envío · Clienta»), y el segundo queda con las
+  // píldoras. Nunca queda en menos de una palabra legible. La decisión se fija por clienta y tamaño de texto, así el
+  // cambio de forma no la hace volver y oscilar.
   const firstWord = client.trim().split(/\s+/)[0] ?? client;
   const [wordWidth, setWordWidth] = useState(0);
   const [roomWidth, setRoomWidth] = useState(0);
@@ -137,8 +174,7 @@ export function AgendaRow(props: AgendaRowProps) {
   const key = `${client}|${scale}`;
   if (!large && wrappedFor !== key && agendaNeedsWrap(wordWidth, roomWidth)) setWrappedFor(key);
   const dropped = !large && wrappedFor === key;
-  const wrap = large || dropped;
-  const lines = wrap ? undefined : 1;
+  const lines = large ? undefined : 1;
   const spoken = agendaSpoken(props);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} disabled={!onPress}
@@ -150,21 +186,23 @@ export function AgendaRow(props: AgendaRowProps) {
           <MoneyLabel money={money} />
         </View>
         <View style={[styles.agendaLine, large && styles.wrapLine]}>
-          <View style={[styles.agendaLeft, styles.grow, wrap && styles.wrapLine]}>
+          <View style={[styles.agendaLeft, styles.grow, large && styles.wrapLine]}>
             <StatusPill state={state} />
+            {dropped ? null : (<>
             {/* Un renglón de alto con lo que sobra oculto: si clienta y modalidad no caben, la modalidad pasa al segundo
                 renglón, que no se ve, y la clienta se queda; si ni la clienta cabe, solo ella se corta con «…». */}
-            <View testID="agenda-quien" onLayout={(event) => { if (!wrap) setRoomWidth(event.nativeEvent.layout.width); }}
-              style={[styles.who, { height: agendaLineHeight(scale) }, wrap && styles.whoLarge, wrap && wordWidth > 0 && { minWidth: wordWidth }]}>
-              <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{client}</Text>
-              {mode && !dropped ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
+            <View testID="agenda-quien" onLayout={(event) => { if (!large) setRoomWidth(event.nativeEvent.layout.width); }}
+              style={[styles.who, { height: agendaLineHeight(scale) }, large && styles.whoLarge]}>
+              <Text testID="agenda-clienta" style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{client}</Text>
+              {mode ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
             </View>
+            </>)}
           </View>
           {noDeposit ? <MoneyLabel money={{ kind: 'sin-anticipo' }} /> : null}
         </View>
+        {dropped ? <AgendaPersonLine client={client} mode={mode} /> : null}
       </View>
-      <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={[t.meta, styles.measure]}
-        onLayout={(event) => setWordWidth(Math.ceil(event.nativeEvent.layout.width))}>{firstWord}</Text>
+      <MeasureText style={t.meta} text={firstWord} onWidth={setWordWidth} />
     </Pressable>
   );
 }
@@ -183,8 +221,8 @@ const styles = StyleSheet.create({
   who: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s4, overflow: 'hidden' },
   whoLarge: { height: 'auto', overflow: 'visible' },
   mode: { flexShrink: 0 },
-  // Mide la primera palabra de la clienta sin ocupar lugar ni leerse.
-  measure: { position: 'absolute', left: 0, top: 0, opacity: 0 },
+  // Lugar sin límite para medir un texto en un renglón, sin ocupar lugar ni verse.
+  measureRoom: { position: 'absolute', left: 0, top: 0, width: 9999, alignItems: 'flex-start', opacity: 0 },
   grow: { flexShrink: 1, minWidth: 0 },
   // El dinero nunca se corta: el nombre cede antes.
   money: { flexShrink: 0 },
