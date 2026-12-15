@@ -101,7 +101,7 @@ export function SystemField({ label, value, onChangeText, error, hint, placehold
             maxLength={maxLength}
             autoFocus={autoFocus}
             selectTextOnFocus={selectTextOnFocus}
-            style={[t.value, styles.input, multiline && styles.inputMultiline,prefix === '$' && styles.money, { color: c.ink }]}
+            style={[t.value, styles.input, multiline && styles.inputMultiline, prefix === '$' && styles.money, { color: c.ink }]}
           />
           {suffix ? <Text style={[t.meta, { color: c.meta }]}>{suffix}</Text> : null}
         </View>

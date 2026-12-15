@@ -8,6 +8,9 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 const taps = vi.hoisted(() => new Map<string, () => void>());
+// El tema de la pantalla: Día fijo hasta el lote 7; las pruebas de la banda de Noche lo cambian.
+const scheme = vi.hoisted(() => ({ value: 'dia' as 'dia' | 'noche' }));
+vi.mock('./quoteScheme', () => ({ get EDITOR_SCHEME() { return scheme.value; } }));
 vi.mock('react-native', async () => {
   const d = (await import('./system/testDoubles')).reactNativeDouble;
   return {
@@ -43,7 +46,7 @@ vi.mock('../platform/share', () => ({ onShareSheetOpen() {}, prepareQuoteImage: 
 
 import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { QuoteShareScreen } from './QuoteShareScreen';
+import { NOCHE_PREVIEW_NOTE, QuoteShareScreen, routeNotice } from './QuoteShareScreen';
 import { readable } from './system/testDoubles';
 
 const FUTURE = '2099-12-31';
@@ -194,5 +197,55 @@ describe('P-51 · tarjeta de cotización', () => {
     expect(html).not.toContain('CENTINELA');
     expect(html.match(/aria-label="Compartir"/g)).toHaveLength(1);
     expect(html).toContain('Ramo ficticio');
+  });
+
+  describe('lo que el requisito exige y solo se veía en Edge (QA, m1 del #406)', () => {
+    it('«Cancelar cotización» en «⋮» abre su confirmación y no escribe nada', () => {
+      const change = vi.fn();
+      vi.stubGlobal('requestAnimationFrame', (task: () => void) => { task(); return 0; });
+      render({ status: 'enviada' }, { change } as never);
+      const cancel = taps.get('Cancelar cotización');
+      expect(cancel).toBeTypeOf('function');
+      cancel!();
+      expect(change).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
+    it('el aviso de lo que se hizo conserva «Deshacer» en el flotante y en la banda (m3)', () => {
+      const undo = () => undefined;
+      expect(routeNotice('Quedó por responder.', undo)).toEqual({ toast: { text: 'Quedó por responder.', onUndo: undo } });
+      const long = 'Guardamos la imagen. El texto quedó copiado; pégalo en el chat';
+      expect(routeNotice(long, undo)).toEqual({ band: { tone: 'pizarra', message: long, onUndo: undo } });
+      expect(routeNotice(long)).toEqual({ band: { tone: 'pizarra', message: long, onUndo: undefined } });
+    });
+
+    it('la banda con «Deshacer» lo dibuja como acción y lo quita a los 5 s, como el flotante', () => {
+      const source = readFileSync(join(__dirname, 'QuoteShareScreen.tsx'), 'utf8');
+      expect(source).toContain("action={notice.onUndo ? { label: 'Deshacer'");
+      expect(source).toMatch(/setTimeout\(\(\) => setFeedback\([\s\S]*?TOAST_LIFE_MS\)/);
+    });
+
+    it('en Noche la banda dice que la imagen sale en papel claro; en Día no hace falta', () => {
+      scheme.value = 'noche';
+      try {
+        expect(render()).toContain(NOCHE_PREVIEW_NOTE);
+      } finally {
+        scheme.value = 'dia';
+      }
+      expect(render()).not.toContain(NOCHE_PREVIEW_NOTE);
+    });
+
+    it('el foco vuelve a «⋮»: el botón recibe la referencia, no un View que lo envuelve (m2)', () => {
+      const parts = readFileSync(join(__dirname, 'quoteCardParts.tsx'), 'utf8');
+      expect(parts).toContain('controlRef={menuRef}');
+      expect(parts).not.toMatch(/<View ref=\{menuRef\}/);
+      const icon = readFileSync(join(__dirname, 'system/IconButton.tsx'), 'utf8');
+      expect(icon).toContain('ref={controlRef}');
+    });
+
+    it('la imagen preparada vale solo para la clienta con que se preparó (decisión 8)', () => {
+      const source = readFileSync(join(__dirname, 'QuoteShareScreen.tsx'), 'utf8');
+      expect(source).toContain('image.client === clientName');
+    });
   });
 });

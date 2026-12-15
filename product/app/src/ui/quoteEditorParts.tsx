@@ -4,7 +4,7 @@
 // aquí solo se dibuja lo que esta recibe, así cada pieza se prueba sola en Día, Noche y al 200 %.
 import { type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, View, type TextInput } from 'react-native';
-import { ChevronLeft, Eye, EyeOff, Plus } from 'lucide-react-native';
+import { Eye, EyeOff, Plus } from 'lucide-react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { lineFromMaterial } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
@@ -13,12 +13,12 @@ import { newClientName, searchClients, type ClientRecord, type QuoteDraft } from
 import { unitWord } from './labels';
 import { LARGE_TEXT, useTextScale } from './textScale';
 import {
-  counterDeposit, gainLine, lineQuantity, lineSubtotal, lineUnitPrice, manualPriceNote, quantityStep, type MaterialLine, type TariffChip,
+  counterDeposit, gainLine, lineQuantity, lineSubtotal, lineUnitPrice, quantityStep, type MaterialLine, type TariffChip,
 } from './quoteEditorView';
 import { SystemButton } from './system/Button';
+import { TopBar } from './system/TopBar';
 import { Chip, Segmented, type SegmentOption } from './system/Chips';
 import { Notice } from './system/Notice';
-import { SystemIcon } from './system/Icon';
 import { ListRow } from './system/ListRow';
 import { SearchCreateRow, SystemSearch } from './system/SearchField';
 import { Stepper } from './system/Stepper';
@@ -26,23 +26,18 @@ import { SystemSwitch } from './system/Switch';
 import { useSystem } from './system/SystemProvider';
 import { SystemField } from './system/TextField';
 import { Surface } from './system/Surface';
-import { heights, spacing } from './system/tokens';
+import { spacing } from './system/tokens';
 
 /** «‹ Cotizar» a la izquierda y la cápsula «Mostrador» a la derecha: con nombre escrito, nunca un ojo solo (Fable). */
 export function EditorTopBar({ backLabel, onBack, backRef, counter, onToggleCounter, disabled = false }: {
   backLabel: string; onBack: () => void; backRef?: Ref<View>; counter: boolean; onToggleCounter: () => void; disabled?: boolean;
 }) {
-  // A 100 % la cápsula se queda a la derecha y el nombre de «‹» se encoge; al 200 % la cápsula puede bajar de renglón.
-  const scale = useTextScale();
-  // Solo componentes del sistema (lote 4): el aspecto del botón y del chip llega desde ellos, sin estilos propios.
+  // La barra del sistema (lote 4): a 100 % la cápsula se queda a la derecha y el nombre de «‹» se encoge.
   return (
-    <View style={[styles.topBar, { flexWrap: scale >= LARGE_TEXT ? 'wrap' : 'nowrap' }]}>
-      <SystemButton level="terciario" inline icon={ChevronLeft} label={backLabel} accessibilityLabel={`Regresar a ${backLabel}`}
-        onPress={onBack} controlRef={backRef} style={styles.shrink} />
-      <Chip role="switch" selected={counter} icon={counter ? EyeOff : Eye} disabled={disabled} onPress={onToggleCounter}
+    <TopBar backLabel={backLabel} onBack={onBack} backRef={backRef}
+      trailing={<Chip role="switch" selected={counter} icon={counter ? EyeOff : Eye} disabled={disabled} onPress={onToggleCounter}
         label={counter ? 'Mostrador activo' : 'Mostrador'}
-        accessibilityHint="Oculta el costo y la ganancia para mostrar la pantalla a la clienta" style={styles.counterChip} />
-    </View>
+        accessibilityHint="Oculta el costo y la ganancia para mostrar la pantalla a la clienta" />} />
   );
 }
 
@@ -303,12 +298,6 @@ export function IdentityForm({ title, titleError, onTitle, clients, clientId, qu
 }
 
 const styles = StyleSheet.create({
-  shrink: { flexShrink: 1, minWidth: 0 },
-  topBar: {
-    minHeight: heights.bar, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    columnGap: spacing.s8, paddingHorizontal: spacing.s12,
-  },
-  counterChip: { flexShrink: 0 },
   summary: { gap: spacing.s4 },
   tariffs: { gap: spacing.s8 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },

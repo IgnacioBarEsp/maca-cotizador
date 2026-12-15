@@ -3,34 +3,24 @@
 // el aspecto llega de los componentes y los tokens (orquestador, 15 dic).
 import { type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { ChevronLeft, MoreVertical } from 'lucide-react-native';
+import { MoreVertical } from 'lucide-react-native';
 import type { SharedQuote } from '../quote/share';
-import { LARGE_TEXT, TITLE_MAX_SCALE, useTextScale } from './textScale';
+import { TITLE_MAX_SCALE } from './textScale';
 import { Bow } from './system/Bow';
-import { SystemButton } from './system/Button';
+import { TopBar } from './system/TopBar';
 import { IconButton } from './system/IconButton';
 import { ListRow } from './system/ListRow';
 import { SystemProvider, useSystem } from './system/SystemProvider';
-import { heights, spacing } from './system/tokens';
+import { spacing } from './system/tokens';
 
 /** «‹ Cotización», el estado en medio y «⋮» cuando hay opciones. Al 200 % el título puede bajar de renglón. */
 export function CardTopBar({ backLabel, onBack, backRef, title, menuLabel, onMenu, menuRef, disabled = false }: {
   backLabel: string; onBack: () => void; backRef?: Ref<View>; title: string;
   menuLabel?: string; onMenu?: () => void; menuRef?: Ref<View>; disabled?: boolean;
 }) {
-  const { c, t } = useSystem();
-  const large = useTextScale() >= LARGE_TEXT;
   return (
-    <View testID="barra-tarjeta" style={[styles.topBar, large ? styles.topBarWrap : styles.topBarRow]}>
-      <SystemButton level="terciario" inline icon={ChevronLeft} label={backLabel} accessibilityLabel={`Regresar a ${backLabel}`}
-        onPress={onBack} controlRef={backRef} style={styles.shrink} />
-      <Text accessibilityRole="header" style={[t.rowTitle, styles.title, { color: c.ink }]}>{title}</Text>
-      {onMenu && menuLabel ? (
-        <View ref={menuRef} collapsable={false}>
-          <IconButton icon={MoreVertical} label={menuLabel} onPress={onMenu} disabled={disabled} />
-        </View>
-      ) : <View style={styles.menuRoom} />}
-    </View>
+    <TopBar testID="barra-tarjeta" backLabel={backLabel} onBack={onBack} backRef={backRef} title={title}
+      trailing={onMenu && menuLabel ? <IconButton icon={MoreVertical} label={menuLabel} onPress={onMenu} disabled={disabled} controlRef={menuRef} /> : undefined} />
   );
 }
 
@@ -97,12 +87,6 @@ export function CardOptions({ options }: { options: CardOption[] }) {
 }
 
 const styles = StyleSheet.create({
-  shrink: { flexShrink: 1, minWidth: 0 },
-  topBar: { minHeight: heights.bar, alignItems: 'center', columnGap: spacing.s8, paddingHorizontal: spacing.s12 },
-  topBarRow: { flexDirection: 'row', flexWrap: 'nowrap' },
-  topBarWrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  title: { flexGrow: 1, flexShrink: 1, minWidth: 0, textAlign: 'center' },
-  menuRoom: { width: heights.touch },
   document: { alignSelf: 'stretch', paddingBottom: spacing.s24 },
   // Foto 4:5 de borde a borde (variante A): los ramos verticales no se recortan.
   photo: { width: '100%', aspectRatio: 4 / 5, overflow: 'hidden' },

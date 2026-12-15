@@ -16,7 +16,7 @@
 - [x] 3.1 Vitest app en verde (1704); `tsc --noEmit` sin errores.
 - [x] 3.2 Edge a 360 × 800 con `scripts/capturar-tarjeta-cotizacion.mjs`: 16 tomas, 0 hallazgos (E-083).
 - [ ] 3.3 `npm run project-os:check` y CI del PR en verde.
-- [ ] 3.4 Revisión adversarial de QA PR con sus dos mitades, 0 Blocker y 0 Major.
+- [x] 3.4 Revisión adversarial de QA PR con sus dos mitades, 0 Blocker y 0 Major (R1 en `9908d355`: fusionable tras el #404; Minor corregidos, E-083).
 - [ ] 3.5 Archivo del change y filas del mapa de aceptación.
 
 SKIP: teléfono físico, TalkBack y la hoja de compartir de Android (van con el lote de APK); la imagen exportada no se comparó píxel a píxel con el documento en pantalla.
