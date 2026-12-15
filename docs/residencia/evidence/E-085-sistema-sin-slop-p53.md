@@ -41,6 +41,9 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
   92 px), sin «…»; la etiqueta del lleno llega a 32/38 a × 2 (dos renglones y 92 px en lugar de tres y 148); el glifo
   del guardado crece hasta 24; «+ Pedido» tiene radio 4; nuevas pruebas matan las alteraciones que sobrevivían; el
   importe de `ListRow` va en Caslon y en `figure` (m1 de R2 del #410).
+  Tareas 3.6 y 3.7: lo editable del kit se lee por el lápiz, sin subrayado (regla 7), con las regresiones de
+  `designContract.test.ts` sustituidas; tres pruebas de forma nuevas (`shapeRules.test.ts`); el precio de la tarifa del
+  chip en Caslon y `figure`. El contorno de los botones del kit viejo espera la decisión de Fable.
 - **PR 3 (superficies y profundidad).** Papel con luz (`Paper`: degradado y grano fijo) en el editor, la tarjeta y la
   vitrina; sombras de dos capas teñidas de tinta solo en lo que flota, en Día; Noche con superficie y filete; `Surface`
   entre filetes (4B); apagado de `Stepper` e `IconButton` en `offLabel`. Vitest 1748/1748, `tsc` sin errores. Edge:

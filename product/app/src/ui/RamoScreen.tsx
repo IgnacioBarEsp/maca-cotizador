@@ -15,7 +15,7 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
-  BackBar, Body, Button, ConfirmWindow, displayTitle, EditableUnderline, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
+  BackBar, Body, Button, ConfirmWindow, displayTitle, EditableValue, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
   scalableSize, useBack, styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
@@ -665,7 +665,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
             ) : (
               <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre del ramo, ${name}`}
                 onPress={() => setPanel('name')} style={styles.nameRow}>
-                <EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>
+                <EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>
               </Tap>
             )}
           </View>

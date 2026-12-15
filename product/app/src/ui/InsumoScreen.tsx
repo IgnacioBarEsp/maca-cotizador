@@ -14,7 +14,7 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { tabLeave } from './tabLeave';
-import { BackBar, BackCopy, ConfirmWindow, displayTitle, EditableUnderline, editableInputLine, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack, styles as kit } from './kit';
+import { BackBar, BackCopy, ConfirmWindow, displayTitle, EditableValue, editableInputLine, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack, styles as kit } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { TITLE_MAX_SCALE } from './textScale';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
@@ -445,7 +445,7 @@ export function InsumoScreen({ api, material, initialName = '', onDone, onGuardC
           ) : (
             <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre, ${name}`}
               onPress={() => setPanel('name')} style={styles.nameRow}>
-              <EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>
+              <EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>
             </Tap>
           )}
           {nameError && <Text style={styles.error}>{nameError}</Text>}
