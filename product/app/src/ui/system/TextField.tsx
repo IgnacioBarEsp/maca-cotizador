@@ -1,0 +1,101 @@
+// Campo del sistema base (E6, E9): uno solo para todo. Etiqueta arriba de 13 en meta, caja de superficie con borde de
+// campo de 1 px, 52 de alto, valor de 16. Foco: borde 2 tinta y halo de 3 px al 15 %. Error: borde terracota y mensaje
+// de 13 debajo. Importe: «$» fijo, «MXN» en meta y formato al salir. Sin subrayados ni lápices.
+import { useState } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
+import { useSystem } from './SystemProvider';
+import type { Palette } from './tokens';
+import { DISABLED_OPACITY, heights, radii, spacing } from './tokens';
+
+export interface FieldLook { border: string; borderWidth: number; halo: string | null; background: string; opacity: number; }
+
+/** La tinta al 15 %, para el halo de foco. */
+export function haloOf(ink: string): string {
+  const n = Number.parseInt(ink.replace('#', ''), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 0.15)`;
+}
+
+/** Borde, grosor y halo según el estado; puro, para probarlo en Día y en Noche. El error manda sobre el foco. */
+export function fieldLook(c: Palette, { focused, error, disabled }: { focused: boolean; error: boolean; disabled: boolean }): FieldLook {
+  const border = error ? c.terracota : focused ? c.ink : c.fieldBorder;
+  return {
+    border,
+    borderWidth: focused || error ? 2 : 1,
+    halo: focused && !disabled ? haloOf(error ? c.terracota : c.ink) : null,
+    background: c.surface,
+    opacity: disabled ? DISABLED_OPACITY : 1,
+  };
+}
+
+export interface SystemFieldProps {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  error?: string | null;
+  hint?: string;
+  placeholder?: string;
+  prefix?: string;
+  suffix?: string;
+  keyboardType?: KeyboardTypeOptions;
+  inputMode?: TextInputProps['inputMode'];
+  editable?: boolean;
+  onBlur?: () => void;
+  /** Al perder el foco, el texto se reescribe con este formato (p. ej. `$1,040.00` sin el signo). */
+  format?: (value: string) => string;
+  /** Dibuja el foco sin foco real, para la vitrina. */
+  showFocus?: boolean;
+}
+
+export function SystemField({ label, value, onChangeText, error, hint, placeholder, prefix, suffix, keyboardType, inputMode, editable = true, onBlur, format, showFocus = false }: SystemFieldProps) {
+  const { c, t } = useSystem();
+  const [focused, setFocused] = useState(false);
+  const look = fieldLook(c, { focused: focused || showFocus, error: Boolean(error), disabled: !editable });
+  const haloStyle = look.halo
+    ? Platform.OS === 'web' ? { boxShadow: `0 0 0 3px ${look.halo}` } : { borderColor: look.halo }
+    : { borderColor: 'transparent' };
+  const blur = () => {
+    setFocused(false);
+    if (format && value !== '') {
+      const next = format(value);
+      if (next !== value) onChangeText(next);
+    }
+    onBlur?.();
+  };
+  return (
+    <View style={[styles.wrap, { opacity: look.opacity }]}>
+      <Text style={[t.label, { color: c.meta }]}>{label}</Text>
+      <View style={[styles.halo, Platform.OS === 'web' ? styles.haloWeb : styles.haloNative, haloStyle]}>
+        <View style={[styles.box, { backgroundColor: look.background, borderColor: look.border, borderWidth: look.borderWidth }]}>
+          {prefix ? <Text style={[t.value, styles.money, { color: c.ink }]}>{prefix}</Text> : null}
+          <TextInput
+            accessibilityLabel={error ? `${label}. ${error}` : label}
+            aria-invalid={error ? true : undefined}
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            placeholderTextColor={c.meta}
+            keyboardType={keyboardType ?? (prefix === '$' ? 'decimal-pad' : undefined)}
+            inputMode={inputMode ?? (prefix === '$' ? 'decimal' : undefined)}
+            editable={editable}
+            onFocus={() => setFocused(true)}
+            onBlur={blur}
+            style={[t.value, styles.input, prefix === '$' && styles.money, { color: c.ink }]}
+          />
+          {suffix ? <Text style={[t.meta, { color: c.meta }]}>{suffix}</Text> : null}
+        </View>
+      </View>
+      {error ? <Text accessibilityLiveRegion="polite" style={[t.meta, { color: c.terracota }]}>{error}</Text>
+        : hint ? <Text style={[t.meta, { color: c.meta }]}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { alignSelf: 'stretch', gap: spacing.s4 },
+  halo: { borderRadius: radii.field + 3 },
+  haloWeb: { padding: 0 },
+  haloNative: { borderWidth: 3, margin: -3 },
+  box: { minHeight: heights.field, borderRadius: radii.field, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.s16, gap: spacing.s8 },
+  input: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: heights.touch, paddingVertical: 0, outlineStyle: 'none' } as object,
+  money: { fontVariant: ['tabular-nums'] },
+});

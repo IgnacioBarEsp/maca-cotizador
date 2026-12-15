@@ -1,0 +1,82 @@
+// Botón del sistema base (lote 2, E5–E6): tres niveles más destructivo, deshabilitado con causa, ocupado y presión.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('react-native', async () => (await import('./testDoubles')).reactNativeDouble);
+vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).reanimatedDouble);
+vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
+vi.mock('../kit', () => ({ useReducedMotion: () => false }));
+
+import { buttonLook, SystemButton, type ButtonProps } from './Button';
+import { SystemProvider } from './SystemProvider';
+import { readable } from './testDoubles';
+import { contrast, DISABLED_OPACITY, palettes } from './tokens';
+
+function draw(props: Partial<ButtonProps>, scheme: 'dia' | 'noche' = 'dia') {
+  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: false },
+    createElement(SystemButton, { label: 'Registrar $480.00 en efectivo', onPress: () => undefined, ...props }))));
+}
+
+describe('SystemButton', () => {
+  it('primario: lleno tinta, texto marfil, 52 de alto', () => {
+    const look = buttonLook(palettes.dia, 'primario', false);
+    expect(look).toEqual({ background: '#2E4A63', text: '#FFFDF9', border: null, height: 52 });
+    expect(draw({})).toContain('"minHeight":52');
+  });
+
+  it('en Noche el primario se invierte: lleno marfil con texto oscuro', () => {
+    expect(buttonLook(palettes.noche, 'primario', false)).toMatchObject({ background: '#F2ECE1', text: '#141A21' });
+    expect(buttonLook(palettes.noche, 'primario', true)).toMatchObject({ background: '#F0988E', text: '#141A21' });
+  });
+
+  it('secundario lleva contorno de 1.5 con el borde de campo; terciario mide 48 y no tiene borde', () => {
+    const markup = draw({ level: 'secundario', label: 'Ver comprobante' });
+    expect(markup).toContain('"borderWidth":1.5');
+    expect(markup).toContain('"borderColor":"#8E8474"');
+    expect(buttonLook(palettes.dia, 'terciario', false)).toEqual({ background: 'transparent', text: '#2E4A63', border: null, height: 48 });
+  });
+
+  it('destructivo: texto terracota en menús y lleno terracota solo como primario', () => {
+    expect(buttonLook(palettes.dia, 'terciario', true).text).toBe('#9B2C2C');
+    expect(buttonLook(palettes.dia, 'primario', true)).toMatchObject({ background: '#9B2C2C', text: '#FFFDF9' });
+  });
+
+  it('cada texto de botón contrasta 4.5:1 o más en Día y en Noche', () => {
+    for (const scheme of ['dia', 'noche'] as const) {
+      const c = palettes[scheme];
+      for (const level of ['primario', 'secundario', 'terciario'] as const) {
+        for (const destructive of [false, true]) {
+          const look = buttonLook(c, level, destructive);
+          const behind = look.background === 'transparent' ? c.surface : look.background;
+          expect(contrast(look.text, behind), `${scheme} ${level} ${destructive}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('deshabilitado: la misma variante al 38 % y la causa escrita debajo', () => {
+    const markup = draw({ disabled: true, reason: 'Falta la fecha de entrega' });
+    expect(markup).toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).toContain('aria-disabled="true"');
+    expect(markup).toContain('>Falta la fecha de entrega</span>');
+    expect(markup).toContain('"backgroundColor":"#2E4A63"');
+  });
+
+  it('nunca corta su texto: sin límite de líneas', () => {
+    expect(draw({})).not.toMatch(/numberOfLines|text-overflow|-webkit-line-clamp/);
+    expect(draw({})).toContain('"flexShrink":1');
+  });
+
+  it('un botón activo no escribe causa aunque la tenga', () => {
+    expect(draw({ reason: 'Falta la fecha de entrega' })).not.toContain('Falta la fecha de entrega');
+  });
+
+  it('ocupado: dice «Registrando…», muestra indicador y queda bloqueado', () => {
+    const markup = draw({ busy: true });
+    expect(markup).toContain('aria-label="Registrando…"');
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).toContain('<progress');
+    expect(markup).not.toContain('>Registrar $480.00 en efectivo<');
+  });
+});

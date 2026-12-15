@@ -427,5 +427,8 @@ export const FLOWS: FlowRegistry = {
     { label: 'Quitar tamaño …', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'El nombre hablado de «Quitar» el tamaño' },
     { label: 'Descartar cambios', file: 'src/ui/SettingsScreen.tsx', kind: 'borra', guard: 'deshacer', how: '«Deshacer» recupera los precios sin guardar hasta salir de Precios o empezar otro cambio' },
     { label: "Canjear d'tallito sorpresa", file: 'src/ui/ClubFloreceCard.tsx', kind: 'dinero', guard: 'deshacer', how: '«Deshacer» de 48 px junto a «Tarjeta N canjeada», solo en la última tarjeta y mientras el regalo no se entregue ni sea desconocido (#199, P-28)' },
+    { label: 'Borrar búsqueda', file: 'src/ui/system/SearchField.tsx', kind: 'borra', guard: 'sin-guardar', how: 'La × del buscador del sistema base solo vacía el texto escrito; nada se guarda (lote 2, P-45)' },
+    { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
+    { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
   ],
 };

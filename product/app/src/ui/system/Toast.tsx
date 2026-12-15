@@ -1,0 +1,127 @@
+// Aviso flotante con «Deshacer» (E7): sobre la barra, 5 s, entra en 220 ms (fundido de 120 ms sin subida con
+// «Reducir movimiento»). Un aviso nuevo reemplaza al anterior. Variante A: tinta llena; B: superficie alta con línea.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { toastEnter } from './motion';
+import { useSystem, type Variants } from './SystemProvider';
+import type { Palette } from './tokens';
+import { heights, motionTokens, radii, spacing } from './tokens';
+
+export const TOAST_LIFE_MS = motionTokens.toastLife;
+
+export interface ToastLook { background: string; text: string; action: string; border: string | null; }
+
+export function toastLook(c: Palette, variant: Variants['toast']): ToastLook {
+  return variant === 'A'
+    ? { background: c.primary, text: c.onPrimary, action: c.onPrimary, border: null }
+    : { background: c.surfaceRaised, text: c.ink, action: c.link, border: c.line };
+}
+
+export interface UndoToastProps {
+  text: string;
+  onUndo?: () => void;
+  /** Se llama cuando el aviso termina por sí solo o por «Deshacer». */
+  onDone?: () => void;
+  variant?: Variants['toast'];
+}
+
+export function UndoToast({ text, onUndo, onDone, variant }: UndoToastProps) {
+  const { c, t, reduced, variants } = useSystem();
+  const chosen = variant ?? variants.toast;
+  const look = toastLook(c, chosen);
+  const enter = toastEnter(reduced);
+  const shown = useSharedValue(0);
+  useEffect(() => { shown.value = withTiming(1, { duration: enter.duration }); }, [shown, enter.duration]);
+  const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: enter.rise * (1 - shown.value) }] }));
+  return (
+    <Animated.View style={[styles.toast, style, { backgroundColor: look.background, borderColor: look.border ?? 'transparent', borderWidth: look.border ? 1 : 0 }]}>
+      <Text accessibilityLiveRegion="polite" style={[t.body, styles.text, { color: look.text }]}>{text}</Text>
+      {onUndo ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Deshacer: ${text}`} onPress={() => { onUndo(); onDone?.(); }} style={styles.action}>
+          <Text style={[t.button, { color: look.action }, chosen === 'A' ? styles.underline : null]}>Deshacer</Text>
+        </Pressable>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+export interface ToastRequest { text: string; onUndo?: () => void; }
+interface ShownToast extends ToastRequest { id: number; }
+
+/**
+ * El temporizador del aviso, sin React: `show` reemplaza al anterior y programa su salida a los 5 s; `undo` llama a
+ * `onUndo` una sola vez y lo quita. Se prueba con `vi.useFakeTimers`.
+ */
+export function toastQueue(onChange: (toast: ShownToast | null) => void, life: number = TOAST_LIFE_MS) {
+  let current: ShownToast | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let next = 0;
+  const clear = () => { if (timer) clearTimeout(timer); timer = null; };
+  const dismiss = (id?: number) => {
+    if (!current || (id !== undefined && current.id !== id)) return;
+    clear();
+    current = null;
+    onChange(null);
+  };
+  return {
+    show(request: ToastRequest) {
+      clear();
+      current = { ...request, id: ++next };
+      const id = current.id;
+      timer = setTimeout(() => dismiss(id), life);
+      onChange(current);
+      return id;
+    },
+    undo(id: number) {
+      if (!current || current.id !== id) return;
+      const undo = current.onUndo;
+      dismiss(id);
+      undo?.();
+    },
+    dismiss,
+    stop: clear,
+  };
+}
+
+const ToastContext = createContext<{ show: (request: ToastRequest) => void; dismiss: () => void } | null>(null);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const [toast, setToast] = useState<ShownToast | null>(null);
+  const queue = useRef<ReturnType<typeof toastQueue> | null>(null);
+  queue.current ??= toastQueue(setToast);
+  useEffect(() => () => queue.current?.stop(), []);
+  const show = useCallback((request: ToastRequest) => { queue.current?.show(request); }, []);
+  const dismiss = useCallback(() => queue.current?.dismiss(), []);
+  const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      {toast ? (
+        <View pointerEvents="box-none" style={[styles.host, { bottom: spacing.s16 + insets.bottom }]}>
+          <UndoToast key={toast.id} text={toast.text} onUndo={toast.onUndo ? () => queue.current?.undo(toast.id) : undefined} />
+        </View>
+      ) : null}
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  const value = useContext(ToastContext);
+  if (!value) throw new Error('useToast necesita un ToastProvider');
+  return value;
+}
+
+const styles = StyleSheet.create({
+  host: { position: 'absolute', left: spacing.s16, right: spacing.s16 },
+  toast: {
+    minHeight: heights.touch + spacing.s8, borderRadius: radii.field, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
+    justifyContent: 'space-between', paddingLeft: spacing.s16, paddingRight: spacing.s4, paddingVertical: spacing.s4, columnGap: spacing.s8,
+    shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
+  },
+  text: { flexShrink: 1, paddingVertical: spacing.s8 },
+  action: { minHeight: heights.touch, minWidth: heights.touch, paddingHorizontal: spacing.s12, alignItems: 'center', justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
+});
