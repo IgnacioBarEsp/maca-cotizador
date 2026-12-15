@@ -23,8 +23,8 @@
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": "docs/residencia/ux/11-galeria.md · P-50 enlaza el change, el issue, las capturas y E-082; lo confirma la CI del PR.",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-50 enlaza el change, el issue, las capturas y E-082; CI 12/12 en 30c12321.",
       "justification": null,
       "profileCondition": null
     },
@@ -59,7 +59,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "openspec/changes/redesign-quote-editor-counter-view/tasks.md · Vitest app con las pruebas del editor, sus partes y las props del sistema; cada una falló antes de su arreglo (tareas 2.x).",
+      "evidence": "openspec/changes/redesign-quote-editor-counter-view/tasks.md · Vitest app con las pruebas del editor, sus partes y las props del sistema; recorridos de Edge test-quote-editor.mjs (14 de 14) y test-price-flow.mjs sobre P-50 (tarea 2.9).",
       "justification": null,
       "profileCondition": null
     },
@@ -73,7 +73,7 @@
     {
       "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "docs/residencia/ux/propuestas/lote4/p50-revision.json · 20 tomas en Edge a 360 × 800 (5 estados × Día y Noche × 100 % y 200 %); 0 hallazgos.",
+      "evidence": "docs/residencia/ux/propuestas/lote4/p50-revision.json · 28 tomas en Edge a 360 × 800 (7 estados × Día y Noche × 100 % y 200 %); 0 hallazgos.",
       "justification": null,
       "profileCondition": null
     },
@@ -89,9 +89,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-quote-editor-counter-view/tasks.md",
-      "justification": "QA PR revisa el PR con sus dos mitades, código y diseño; el change se archiva después.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-082-editor-cotizacion-p50.md",
+      "justification": "QA PR con sus dos mitades: R1 sobre 865ea712 (3 Major, 5 Minor) y R2 sobre 30c12321 (fusionable: 0 Blocker, 0 Major, 2 Nit). Los Major y m1 a m4 corregidos; m5 y los Nit anotados en E-082.",
       "profileCondition": null
     },
     {
@@ -113,9 +113,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-quote-editor-counter-view/tasks.md",
-      "justification": "La da QA PR.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-082-editor-cotizacion-p50.md",
+      "justification": "QA PR R1 y R2 revisan claridad y dueños: E-082 responde punto por punto; la barra (m5) queda para su rediseño en el sistema.",
       "profileCondition": null
     },
     {
@@ -158,8 +158,8 @@
     "justification": "Las props nuevas del sistema son opcionales y ninguna otra pantalla las usa; sin datos que migrar."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/redesign-quote-editor-counter-view/tasks.md",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-082-editor-cotizacion-p50.md",
     "blockers": 0,
     "majors": 0
   },

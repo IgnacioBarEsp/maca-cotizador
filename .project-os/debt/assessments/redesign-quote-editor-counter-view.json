@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-quote-editor-counter-view",
+  "date": "2026-12-15",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Editor P-50 del lote 4 (#403). QA PR R1 (3 Major) y R2 (fusionable: 0 Blocker, 0 Major, 2 Nit). No son deuda: m5 («Desde un ramo» baja entero con «Mostrador activo») queda para la barra del sistema que piden P-50 y P-51; n1 (miniatura de 44 × 55) y n2 (dos alteraciones de cableado sin prueba) son Nit anotados en E-082."
+}
