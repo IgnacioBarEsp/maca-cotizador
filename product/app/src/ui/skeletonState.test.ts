@@ -66,7 +66,7 @@ describe('esqueleto de carga (P-14)', () => {
   it('las fotos que se leen del teléfono o del servidor pasan su espera a Photo', () => {
     const callers: Record<string, RegExp> = {
       'CatalogScreen.tsx': /<Photo uri=\{uri\} pending=\{pending\}/g,
-      'OrderDetail.tsx': /<Photo uri=\{photo\} pending=\{photoPending\}/,
+      'OrderDetail.tsx': /<PhotoFrame uri=\{photo\} pending=\{photoPending\}/,
       'QuoteFlow.tsx': /<PhotoFrame uri=\{image\} pending=\{imagePending\}/,
       'RamoScreen.tsx': /pending=\{!photoUri && storedPhotoPending\}/,
       'InsumoScreen.tsx': /pending=\{!photoUri && storedPhotoPending\}/,

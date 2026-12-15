@@ -25,10 +25,11 @@ const hasBouquetSheetInPlaceContract = (text: string) =>
 
 const orderScreens = {
   'StoreSale.tsx': ['<OrderWrite', '<OrderPaymentMethods', 'type.bigPrice'],
-  'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
+  // El pedido, sus pagos y la cancelación ya son del sistema nuevo (#416, F4).
+  'OrderDetail.tsx': ['<PhotoFrame', '<ListRow', '<SystemSheet', '<SystemButton'],
   'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
-  'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
-  'OrderOutcome.tsx': ['<OrderWrite', '<PaperRow'],
+  'OrderPayments.tsx': ['<SystemField', '<Chip', '<DayChips', '<SystemButton'],
+  'OrderOutcome.tsx': ['<SystemField', '<Chip', '<SystemButton'],
 };
 
 const reorganizedScreens = [
@@ -84,7 +85,7 @@ const hasOrderConversionSingleScreenContract = (text: string) =>
 function balanceAncestorStyles(text: string): string {
   const file = ts.createSourceFile('OrderDetail.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const styleDeclarations = new Map<string, string>();
-  let balance: ts.JsxElement | undefined;
+  let balance: ts.JsxSelfClosingElement | undefined;
   function read(node: ts.Node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'styles' && node.initializer && ts.isCallExpression(node.initializer)) {
       const object = node.initializer.arguments[0];
@@ -94,14 +95,11 @@ function balanceAncestorStyles(text: string): string {
         }
       }
     }
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'Text'
-      && node.openingElement.getText(file).includes('type.bigPrice')) {
-      balance = node;
-    }
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === 'Figure') balance = node;
     ts.forEachChild(node, read);
   }
   read(file);
-  if (!balance) throw new Error('Falta el saldo con type.bigPrice en OrderDetail.');
+  if (!balance) throw new Error('Falta el saldo con <Figure> en OrderDetail.');
 
   const ancestors: string[] = [];
   for (let node = balance.parent; node && !ts.isFunctionDeclaration(node); node = node.parent) {
@@ -110,9 +108,8 @@ function balanceAncestorStyles(text: string): string {
       if (!ts.isJsxAttribute(attr) || !['style', 'contentStyle'].includes(attr.name.getText(file))) continue;
       const initializer = attr.initializer?.getText(file) ?? '';
       let resolved = initializer.replace(/\bstyles\.(\w+)\b/g, (_, key: string) => styleDeclarations.get(key) ?? 'unresolvedStyle');
-      if (initializer === '{styles.root}' && ts.isReturnStatement(node.parent.parent)) {
-        resolved = resolved.replace(/\bbackgroundColor:\s*color\.cream\b/, '');
-      }
+      // El fondo de la pantalla entera no es un recuadro del saldo.
+      if (initializer.startsWith('{[styles.flex,')) resolved = resolved.replace(/\bbackgroundColor:\s*c\.bg\b/, '');
       ancestors.push(resolved);
     }
   }
@@ -191,7 +188,7 @@ function buttonRoleViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
   for (const file of [...ROLE_FILES, 'kit.tsx']) if (/variant="outline"|^\s*outline: \{/m.test(read(file))) violations.push(`contorno en ${file}`);
   // «Anotar pago» y «Volver a leer» conviven con el lleno del pie de su pantalla.
-  if (!read('OrderDetail.tsx').includes('<Button variant="ruled" label="Anotar pago"')) violations.push('dos llenos en el pedido');
+  if (!read('OrderDetail.tsx').includes('<SystemButton level="secundario" label="Anotar pago"')) violations.push('dos llenos en el pedido');
   if (!read('StaleViewNotice.tsx').includes('<Button variant="ruled" label={look.label}')) violations.push('dos llenos con el aviso de releer');
   const people = read('PeopleSection.tsx');
   if (!people.includes('const oneRequest = pending.length === 1 && editing === null;')
@@ -203,7 +200,7 @@ function buttonRoleViolations(read: (name: string) => string): string[] {
     violations.push('dos llenos en Cuenta');
   }
   // Apagado: tonal con su causa debajo, no un texto suelto bajo un botón apagado.
-  if (!read('OrderOutcome.tsx').includes('label="Confirmar entrega" disabled reason="Se activa al volver a leer el pedido."')) {
+  if (!read('DeliverScreen.tsx').includes("disabled: busy || reason !== null, reason: reason ?? undefined")) {
     violations.push('apagado sin causa en la entrega');
   }
   return violations;
@@ -284,13 +281,12 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
     if (!style || /background|border|shadow|elevation|padding/i.test(style)) violations.push(`sección sobre el crema en ${file}`);
   }
   const detail = read('OrderDetail.tsx');
-  if (!detail.includes('<RecipeRow key={index} plain')
+  if (!detail.includes('<ListRow key={index} title={line.name}')
     || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
   // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
-  if (!detail.includes(`<ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />`)
-    || !detail.includes('<ActionRow label="Cancelar pedido" tone="danger"')
-    || !detail.includes('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>')
-    || /^\s*cancelRow:\s*\{|<Button variant="quiet" label="(?:Comprobante del pedido|Volver a un estado anterior)"/m.test(detail)) violations.push('pie del pedido en filas');
+  if (!detail.includes('<ListRow title="Comprobante del pedido"') || !detail.includes('<SystemButton level="terciario" destructive label="Cancelar pedido"')) {
+    violations.push('pie del pedido en filas');
+  }
   if (!detail.includes("order.practice ? 'Práctica' : null") || !read('OrdersScreen.tsx').includes('if (order.practice) return null;')) {
     violations.push('Práctica en la línea');
   }
@@ -442,7 +438,7 @@ function waveOneViolations(read: (name: string) => string): string[] {
   if (!read('CatalogScreen.tsx').includes('{keepTogether(` · ${detail}`)}')) violations.push('unidad sola en Insumos');
   const orderKit = read('OrderKit.tsx');
   if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
-    || !/footer:\s*\{[^}]*paddingHorizontal:\s*space\.xl\b/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
+    || !/footer:\s*\{[^}]*paddingHorizontal:\s*spacing\.page\b/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
   if (!read('../shell/Root.tsx').includes("'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'")) violations.push('A-14 bienvenida');
   const ramo = read('RamoScreen.tsx');
   if (!ramo.includes('nameColumn: { minWidth: 0 }') || !/nameInput: \{[^}]*minWidth: 0/.test(ramo)) violations.push('A-15 nombre que no empuja');
@@ -702,7 +698,7 @@ describe('contrato visual', () => {
     ['cifra sola en PriceEditor.tsx', 'PriceEditor.tsx', "{keepTogether(gain < 0 ? 'pierdes '", "{(gain < 0 ? 'pierdes '"],
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
     ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
-    ['margen de 20', 'OrderDetail.tsx', 'paddingHorizontal: space.xl, paddingVertical: space.sm', 'paddingHorizontal: space.xs, paddingVertical: space.sm'],
+    ['margen de 20', 'OrderDetail.tsx', 'footer: { borderTopWidth: 1, paddingHorizontal: spacing.page', 'footer: { borderTopWidth: 1, paddingHorizontal: spacing.s4'],
     ['A-14 bienvenida', '../shell/Root.tsx', "'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'", "'Crea una clave de 10 letras o más.'"],
     ['A-15 nombre que no empuja', 'RamoScreen.tsx', 'nameColumn: { minWidth: 0 }', 'nameColumn: { minWidth: 160 }'],
     ['A-16 línea del precio', 'RamoScreen.tsx', 'titleRow: { gap: space.xs }', "titleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }"],
@@ -983,13 +979,13 @@ describe('contrato visual', () => {
     const read = (name: string) => readFileSync(join(__dirname, name), 'utf8');
     expect(buttonRoleViolations(read)).toEqual([]);
     for (const [file, before, after, rule] of [
-      ['OrderDetail.tsx', '<Button variant="ruled" label="Anotar pago"', '<Button variant="filled" label="Anotar pago"', 'dos llenos en el pedido'],
+      ['OrderDetail.tsx', '<SystemButton level="secundario" label="Anotar pago"', '<SystemButton label="Anotar pago"', 'dos llenos en el pedido'],
       ['StaleViewNotice.tsx', '<Button variant="ruled" label={look.label}', '<Button variant="filled" label={look.label}', 'dos llenos con el aviso de releer'],
       ['PeopleSection.tsx', 'const oneRequest = pending.length === 1 && editing === null;', 'const oneRequest = pending.length >= 1;', 'dos llenos en Personas'],
       ['PeopleSection.tsx', "variant={pending.length === 0 ? 'filled' : 'ruled'}", "variant=\"filled\"", 'dos llenos en Personas'],
       ['DeviceScreen.tsx', "variant={formAction ? 'ruled' : 'filled'}", 'variant="filled"', 'dos llenos en Cuenta'],
       ['ZonesScreen.tsx', 'variant="filled"', 'variant="outline"', 'contorno en ZonesScreen.tsx'],
-      ['OrderOutcome.tsx', ' disabled reason="Se activa al volver a leer el pedido."', ' disabled', 'apagado sin causa en la entrega'],
+      ['DeliverScreen.tsx', ', reason: reason ?? undefined', '', 'apagado sin causa en la entrega'],
     ] as const) {
       withMutatedCopy(file, before, after, (mutated) => expect(buttonRoleViolations(mutated)).toContain(rule));
     }
@@ -1000,7 +996,6 @@ describe('contrato visual', () => {
     expect(SCREENS).toContain('../shell/Root.tsx');
     for (const [file, before, after, rule] of [
       ['DeviceScreen.tsx', '<ActionRow icon="cloud" label="Guardar todo ahora"', '<Button variant="secondary" icon="cloud" label="Guardar todo ahora"', 'caja blanca en DeviceScreen.tsx'],
-      ['OrderOutcome.tsx', '<ActionRow label="Confirmar cancelación" tone="danger"', '<Button label="Confirmar cancelación" variant="danger"', 'caja blanca en OrderOutcome.tsx'],
       ['SettingsScreen.tsx', '{!selected?.isPromo && <Button label=', "{!selected?.isPromo && <Button variant={selected ? 'primary' : 'secondary'} label=", 'caja blanca en SettingsScreen.tsx'],
       ['QuoteShareScreen.tsx', '      <ActionFooter figure', '      <Button label="Compartir" onPress={send} />\n      <ActionFooter figure', 'contorno de la vista previa'],
       ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'filled' | 'ruled';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'filled' | 'ruled';", 'variante danger'],
@@ -1045,10 +1040,9 @@ describe('contrato visual', () => {
       ['DeviceScreen.tsx', '<View style={styles.section}>', '<Card>', 'tarjeta o píldora en DeviceScreen.tsx'],
       ['DeviceScreen.tsx', 'section: { gap: space.md },', 'section: { gap: space.md, backgroundColor: color.paper, padding: space.lg },', 'sección sobre el crema en DeviceScreen.tsx'],
       ['OrderPayments.tsx', 'return <View style={styles.section}>', 'return <Card>', 'tarjeta o píldora en OrderPayments.tsx'],
-      ['OrderDetail.tsx', '<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>', '<View>{receiptRow}{correctionRow}{cancelRow}</View>', 'pie del pedido en filas'],
-      ['OrderDetail.tsx', '<ActionRow label="Cancelar pedido" tone="danger"', '<ActionRow label="Cancelar pedido"', 'pie del pedido en filas'],
-      ['OrderDetail.tsx', `<ActionRow label="Comprobante del pedido"`, `<Button variant="quiet" label="Comprobante del pedido"`, 'pie del pedido en filas'],
-      ['OrderDetail.tsx', '<RecipeRow key={index} plain', '<RecipeRow key={index}', 'receta del pedido en renglones'],
+      ['OrderDetail.tsx', '<ListRow title="Comprobante del pedido"', '<SystemButton label="Comprobante del pedido"', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', 'destructive label="Cancelar pedido"', 'label="Cancelar pedido"', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', '<ListRow key={index} title={line.name}', '<Card key={index}', 'receta del pedido en renglones'],
       ['OrderDetail.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
       ['OrdersScreen.tsx', 'if (order.practice) return null;', 'if (order.practice) return <Tag tone="neutral">Práctica</Tag>;', 'tarjeta o píldora en OrdersScreen.tsx'],
       ['QuoteLists.tsx', '<PickerCard key={model.id}', '<RamoCard key={model.id}', 'tarjeta de Catálogo B en «Desde un ramo»'],
@@ -1126,8 +1120,8 @@ describe('contrato visual', () => {
   it('el saldo del detalle va directo sobre el fondo sin recuadro ni borde exterior', () => {
     const detail = source('OrderDetail.tsx');
     expect(balanceAncestorStyles(detail)).not.toMatch(/\b(?:backgroundColor|borderWidth|borderColor|borderRadius)\b/);
-    withMutatedCopy('OrderDetail.tsx', "<View style={styles.group}>\n          {state === 'cancelado' && stale ? <>",
-      "<View style={{ backgroundColor: color.softGold }}>\n          {state === 'cancelado' && stale ? <>", (read) => {
+    withMutatedCopy('OrderDetail.tsx', '<View>\n              <Text style={[t.label, { color: state',
+      "<View style={{ backgroundColor: c.tonal }}>\n              <Text style={[t.label, { color: state", (read) => {
         expect(balanceAncestorStyles(read('OrderDetail.tsx'))).toMatch(/\bbackgroundColor\b/);
       });
   });
@@ -1140,11 +1134,6 @@ describe('contrato visual', () => {
     const receipt = source('OrderReceiptScreen.tsx');
     expect(receipt).toContain('<Text style={[t.body, { color: c.meta }]}>{label}</Text>');
     expect(receipt).toContain('<Text style={[t.rowTitle, { color: c.ink }]}>Total</Text>');
-  });
-
-  it('la receta del pedido comparte sus filas con la cotización', () => {
-    expect(source('OrderDetail.tsx')).toContain('<RecipeRow key={index} plain');
-    expect(source('OrderDetail.tsx')).toContain('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>');
   });
 
   it('el PNG del comprobante se genera desde la tarjeta de la proyección pública', () => {

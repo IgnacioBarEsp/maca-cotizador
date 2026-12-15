@@ -1,117 +1,100 @@
-import { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { correctionStates, deliveriesOf, nextOrderState, orderLabel, type OrderState } from '../../../shared/src/domain/order';
+// El pedido (#416, paso 11): a dónde va, cuánto falta y qué lleva, con el paso siguiente siempre abajo. Lo que se hace
+// pocas veces (comprobante, corregir, cancelar) queda al final.
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { correctionStates, deliveriesOf, type OrderState } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopClockTime, formatShopDate } from '../catalog/format';
+import { startMaking, UNDONE } from '../order/advance';
 import { agendaDateTime, agendaDayLabel } from '../order/agenda';
 import { PAYMENT_NAMES, paymentSummary, type Payment } from '../order/payments';
+import { cancelAgreement } from '../order/receipt';
 import type { OrderRecord } from '../order/repository';
-import { moveOrder, NEXT_ACTION } from '../order/state';
+import { moveOrder } from '../order/state';
 import { openClientContact } from '../platform/clientContact';
 import { successHaptic } from '../platform/haptics';
-import { playSound } from '../platform/sounds';
+import { openMap } from '../platform/maps';
+import { shareQuoteText } from '../platform/share';
+import { shareFeedback } from '../platform/share-result';
 import { completePhone, looksLikePhone, visibleText } from '../quote/phone';
-import type { SessionApi } from '../shell/useSession';
-import { bouquetFor } from './art';
-import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, TextAction, Title, useBack } from './kit';
-import { phoneForDisplay } from './labels';
-import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
-import { OrderOutcome } from './OrderOutcome';
-import { cancelAgreement } from '../order/receipt';
+import { readPhotos } from '../quote/referencePhotos';
 import { REFRESH_FAILED } from '../shell/session-action';
+import type { SessionApi } from '../shell/useSession';
+import { useBack } from './kit';
+import { phoneForDisplay } from './labels';
+import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
-import { OrderReceiptScreen } from './OrderReceiptScreen';
-import { PendingOrder } from './OrdersScreen';
-import { KeyboardRoom, Modal } from './sheet';
+import { clientNews, correctionStages, NEXT_LABEL, newsLabel, nextStep, receiverLine, stageDetail, stageIndex, stageLabel, STAGES } from '../order/stage';
+import { StoredPhoto } from './QuotePhotos';
 import { screenMessage, StaleViewNotice } from './StaleViewNotice';
-import { color, fontAssets, radius, space, type } from './theme';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { Chip } from './system/Chips';
+import { ListRow } from './system/ListRow';
+import { Notice } from './system/Notice';
+import { PhotoFrame } from './system/PhotoCard';
+import { useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { TopBar } from './system/TopBar';
+import { spacing } from './system/tokens';
 import { useImageSource } from './useImage';
 
-type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'delivery-payment' | 'cancel' | 'payments' | 'payment-history' | 'receipt';
-// P-41 (#349, goal gradient): an order is born reserved, so «Apartado» is the first stretch and fills on «Confirmado»;
-// «Armar» fills only once the bouquet is being made. «Falta anticipo» has no stretch filled yet.
-const DELIVERY_STEPS = ['Apartado', 'Armar', 'Listo', 'Entregar'];
-const STEP_OF: Partial<Record<OrderState, number>> = { confirmado: 0, en_produccion: 1, listo: 2, en_camino: 3, entregado: 4 };
+type Panel = 'correction' | 'cancel' | 'payments' | 'payment-history';
+const REREAD = 'Se activa al volver a leer el pedido';
 
-/** Which stretch of the order's bar is the current one; -1 before the deposit, 4 once delivered. */
-export function orderStep(state: OrderState): number {
-  return STEP_OF[state] ?? -1;
-}
+const dialable = (number: string): string | null => (looksLikePhone(number) ? completePhone(number) : null);
+const shownPhone = (number: string): string => {
+  const phone = dialable(number);
+  return phone ? phoneForDisplay(phone).replace(/ /g, ' ') : number;
+};
 
-export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda, savedNotice }: {
-  api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; onAgenda: () => void; savedNotice?: string;
+export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', savedNotice, onDeliver, onReceipt }: {
+  api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; savedNotice?: string; onDeliver: () => void; onReceipt: () => void;
 }) {
+  const { c, t } = useSystem();
+  const insets = useSafeAreaInsets();
   const [now] = useState(() => new Date());
   const [mode, setMode] = useState<Panel | null>(null);
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
   const [paymentSaved, setPaymentSaved] = useState<number | null>(null);
-  const [showSavedNotice, setShowSavedNotice] = useState(Boolean(savedNotice));
+  // El estado de antes del último avance, para deshacerlo, y el que quedó: si cambia por otra vía, ya no se ofrece.
+  const [advanced, setAdvanced] = useState<{ from: OrderState; to: OrderState } | null>(null);
+  const [feedback, setFeedback] = useState('');
   const writing = useRef(false);
-  const sheet = useRef<View>(null);
   const state = order.state;
-  const next = nextOrderState(state, order.modality);
-  const earlier = correctionStates(state, order.modality);
+  const step = nextStep(state);
+  const earlier = correctionStages(correctionStates(state, order.modality), state);
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
   const client = api.quoteData?.clients.find(({ id }) => id === order.clientId);
   const model = api.catalog?.models.find(({ id }) => id === order.modelId);
   const { uri: photo, pending: photoPending } = useImageSource(api, model?.photoKey);
+  const clientPhotos = readPhotos(order.fields);
   const payments = (api.orderData?.payments ?? []).filter(({ orderId }) => orderId === order.id);
   const { paid, balance } = paymentSummary(order.totalCents, payments);
-  const needsAdvance = state === 'pendiente_anticipo' && paid <= 0n;
-  const nextLabel = next === 'entregado' ? 'Marcar entregado'
-    : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   // Lote 1 (Astra B2, R2): the write was saved but the view was not read again, so the balance on screen is old. Until a
-  // read works (the session's `viewStale`, never the notice: R2 A) no figure of that balance is shown and nothing that depends on it
-  // is offered: no payment, no delivery with «Cobrar ahora», no receipt to share (R2, A).
+  // read works no figure of that balance is shown and nothing that depends on it is offered.
   const stale = api.viewStale === true;
-  const locked = busy || !api.ordersEnabled || stale;
-  // Lote 1: the big figure is the balance, so at zero it reads «Saldo $0.00», never «Pagado $0.00» over a paid order.
-  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Saldo' : 'Falta cobrar';
+  const paused = !api.ordersEnabled;
+  const locked = busy || paused || stale;
+  const why = stale ? REREAD : paused ? 'Los pedidos están en pausa' : undefined;
   const shipping = order.modality === 'envio';
-  const timing = [agendaDayLabel(order, now), shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · ');
-  const recipient = typeof order.fields.recipientName === 'string' ? order.fields.recipientName.trim() : '';
-  const pickupName = order.fields.pickupByOther === true ? recipient : client?.name || recipient;
-  const pickup = order.fields.pickupByOther === true ? 'Recoge otra persona' : 'Recolección';
-  const handoff = shipping ? (recipient ? 'Recibe ' + recipient : 'Envío') : (pickupName ? 'Recoge ' + pickupName : pickup);
-  const address = shipping && typeof order.fields.address === 'string' && order.fields.address !== '' ? order.fields.address : null;
-  const recipientPhone = shipping && !order.fields.anonymizedAt && typeof order.fields.recipientPhone === 'string'
-    ? visibleText(order.fields.recipientPhone) : '';
-  const contactPhone = looksLikePhone(recipientPhone) ? completePhone(recipientPhone) : null;
-  const step = orderStep(state);
-  const correctable = api.ordersEnabled && earlier.length > 0;
-  const cancelable = api.ordersEnabled && state !== 'entregado' && state !== 'cancelado';
-  const paymentOpen = mode === 'payments' || mode === 'deposit' || mode === 'delivery-payment' || mode === 'payment-history';
-  const deliveryOpen = mode === 'delivery' && next === 'entregado';
-  const cancelOpen = mode === 'cancel' && state !== 'entregado' && state !== 'cancelado';
-  const sheetOpen = deliveryOpen || paymentOpen || cancelOpen;
-  const keepDeliveryDraft = (mode === 'delivery' || mode === 'delivery-payment') && next === 'entregado';
+  const text = (key: string) => (typeof order.fields[key] === 'string' ? String(order.fields[key]).trim() : '');
+  const when = [agendaDayLabel(order, now), shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · ');
+  const recipient = text('recipientName');
+  const address = shipping ? text('address') : '';
+  const recipientPhone = shipping && !order.fields.anonymizedAt ? visibleText(text('recipientPhone')) : '';
+  const pickupName = order.fields.pickupByOther === true ? recipient || 'otra persona' : client?.name || recipient;
 
-  const focusSheet = () => {
-    if (Platform.OS !== 'web') return;
-    const element = sheet.current as unknown as HTMLElement | null;
-    const heading = element?.querySelector<HTMLElement>('[data-testid="active-order-sheet"] [role="heading"]');
-    heading?.setAttribute('tabindex', '-1');
-    heading?.focus();
-  };
-  useEffect(() => {
-    if (!sheetOpen) return;
-    const frame = requestAnimationFrame(focusSheet);
-    return () => cancelAnimationFrame(frame);
-  }, [mode, sheetOpen]);
-
-  const setSaving = (value: boolean) => {
-    writing.current = value;
-    setBusy(value);
-  };
+  const setSaving = (value: boolean) => { writing.current = value; setBusy(value); };
   const showPanel = (panel: Panel | null) => {
     // REFRESH_FAILED stays until a read works: closing the sheet must not hide that the view is out of date.
     api.setMessage((message) => (message === REFRESH_FAILED ? message : ''));
     setMode(panel);
     setPaymentSaved(null);
-    setShowSavedNotice(false);
+    setFeedback('');
     setReason('');
     setTarget(null);
   };
@@ -119,258 +102,242 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const select = (panel: Panel) => { if (!writing.current) showPanel(panel); };
   const back = () => {
     if (writing.current) return;
-    if (mode === 'delivery-payment') showPanel(next === 'entregado' ? 'delivery' : null);
-    else if (mode) closePanel();
+    if (mode) closePanel();
     else onBack();
   };
-  useBack(back, api.phase === 'lista' && mode !== 'receipt');
-
-  const run = async (action: () => Promise<boolean | null>) => {
-    if (writing.current || !api.ordersEnabled) return;
+  useBack(back, api.phase === 'lista');
+  const run = async (action: () => Promise<boolean | null>): Promise<boolean> => {
+    if (writing.current || !api.ordersEnabled) return false;
     setSaving(true);
     try {
-      if (await action()) {
-        if (mode === 'delivery') {
-          successHaptic();
-          playSound('agua');
-        }
-        closePanel();
-      }
+      const done = Boolean(await action());
+      if (done) closePanel();
+      return done;
     } finally {
       setSaving(false);
     }
   };
-  const move = (to: OrderState, options: Parameters<typeof moveOrder>[3] = {}) => run(() => api.change((deps) => moveOrder(deps, order, to, options)));
+  const move = (to: OrderState, note?: string) => run(() => api.change((deps) => moveOrder(deps, order, to, note ? { reason: note } : {})));
+  const advance = async (to: OrderState) => {
+    const from = state;
+    const done = to === 'en_produccion' ? await run(() => api.change((deps) => startMaking(deps, order, paid > 0n))) : await move(to);
+    if (!done) return;
+    successHaptic();
+    setAdvanced({ from, to });
+  };
   const goNext = () => {
-    if (!next || writing.current) return;
-    if (next === 'entregado') select('delivery');
-    else if (needsAdvance) select('deposit');
-    else {
-      closePanel();
-      void move(next, { hasAdvance: paid > 0n });
-    }
+    if (locked || !step) return undefined;
+    if (step !== 'entregar') return advance(step === 'armar' ? 'en_produccion' : 'listo');
+    api.setMessage('');
+    onDeliver();
+    return undefined;
   };
-  const finishPayment = (cents: number) => {
-    showPanel(mode === 'delivery-payment' && next === 'entregado' ? 'delivery' : null);
-    setPaymentSaved(cents);
+  const undo = async () => { if (advanced && await move(advanced.from, UNDONE)) setAdvanced(null); };
+  const correct = async () => { if (target && await move(target, reason)) setAdvanced(null); };
+  const tell = newsLabel(client?.name ?? null);
+  const share = async () => setFeedback(shareFeedback(await shareQuoteText(clientNews(order, client?.name ?? null))));
+
+  const paymentNotice = mode ? null : paymentSavedNotice(paymentSaved, state, balance, stale);
+  const problem = mode ? '' : screenMessage(api.message);
+  const at = stageIndex(state);
+  const contact = (who: string, number: string) => {
+    const phone = dialable(number);
+    return phone ? (
+      <View style={styles.actions}>
+        <SystemButton level="terciario" inline label="Llamar" accessibilityLabel={`Llamar a ${who}`} disabled={busy} onPress={() => { void openClientContact('call', phone).catch(() => {}); }} />
+        <SystemButton level="terciario" inline label="Escribir" accessibilityLabel={`Escribir a ${who}`} disabled={busy} onPress={() => { void openClientContact('write', phone).catch(() => {}); }} />
+      </View>
+    ) : null;
   };
-  const paymentNotice = paymentSavedNotice(paymentSaved, state, balance, stale);
-  const receiptRow = state !== 'entregado' && <>
-    <ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />
-    {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
-  </>;
-  const correctionRow = correctable && <ActionRow label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />;
-  const cancelRow = cancelable && <ActionRow label="Cancelar pedido" tone="danger" disabled={busy} onPress={() => select('cancel')} />;
-  if (mode === 'receipt' && !stale) return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
-  const footer = state !== 'cancelado' && <View style={styles.footer}>
-    {state === 'entregado'
-      ? <Button label="Ver comprobante" disabled={busy || stale} onPress={() => select('receipt')} />
-      : nextLabel && <Button wrapLabel label={nextLabel} disabled={locked} onPress={goNext} />}
-    {/* R3 (S): a button turned off says why, under it. */}
-    {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
-  </View>;
-  const deliverySummary = (
-    <OrderDisclosure inkSign label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
-      {address && <Body muted>{address}</Body>}
-      {typeof order.fields.addressRefs === 'string' && order.fields.addressRefs !== '' && <Body muted>{order.fields.addressRefs}</Body>}
-      {/* #260, P-12 A: one column. The label goes above and the number gets its own line, so with large text it keeps
-          the whole width and never splits between two lines; the actions sit right under the number they dial. */}
-      {recipientPhone && <View>
-        <Body muted>Teléfono de quien recibe</Body>
-        <Text selectable style={type.body}>{contactPhone ? phoneForDisplay(contactPhone).replace(/ /g, ' ') : recipientPhone}</Text>
-        {contactPhone && <View style={styles.contactActions}>
-          <TextAction label="Llamar" accessibilityLabel="Llamar a quien recibe" disabled={busy}
-            onPress={() => { void openClientContact('call', contactPhone).catch(() => {}); }} />
-          <TextAction label="Escribir" accessibilityLabel="Escribir a quien recibe" disabled={busy}
-            onPress={() => { void openClientContact('write', contactPhone).catch(() => {}); }} />
-        </View>}
-      </View>}
-      {shipping && order.shippingCents > 0 && <Body>{`Costo de envío\u00a0·\u00a0${formatMoney(order.shippingCents)}`}</Body>}
-      {typeof order.fields.cardMessage === 'string' && order.fields.cardMessage !== '' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
-      <Button compact variant="quiet" label="Ver en agenda" disabled={busy} onPress={() => { if (!writing.current) onAgenda(); }} />
-    </OrderDisclosure>
-  );
-  const amountDue = balance > 0n ? formatMoney(balance) : undefined;
-  const sheetLabel = cancelOpen ? 'Cancelar pedido' : deliveryOpen ? 'Entrega del ramo'
-    : mode === 'deposit' ? 'Anotar anticipo' : mode === 'payment-history' ? 'Ver pagos' : 'Anotar pago';
-  const stepDescription = DELIVERY_STEPS.map((label, index) =>
-    label + ': ' + (index === step ? 'paso actual' : index < step ? 'completado' : 'pendiente')).join('. ');
 
   return (
-    <View style={styles.root}>
-      <BackBar label={mode && !sheetOpen ? 'Pedido' : backLabel} onPress={back} />
-      <Screen contentStyle={styles.content} footer={footer}>
-        <View style={styles.group}>
-          <View style={styles.titleRow}>
-            <View style={styles.titleCopy}><Title>{order.description}</Title></View>
-            <Photo uri={photo} pending={photoPending} fallback={bouquetFor(order.modelId ?? order.description)} height={64} style={styles.thumbnail} />
+    <View style={[styles.flex, { backgroundColor: c.bg }]}>
+      <TopBar backLabel={backLabel} onBack={back} />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.head}>
+          <PhotoFrame uri={photo} pending={photoPending} size="mini" style={styles.photo} />
+          <View style={styles.copy}>
+            <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>{order.description}</Text>
+            <Text style={[t.meta, { color: c.meta }]}>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={[t.rowTitle, { color: c.ink }]}>{when}</Text>
           </View>
-          {/* #204, alternative B: «Práctica» is one more word of the line, with no pill. */}
-          <Body muted>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Body>
-          <Text style={type.strong}>{timing}</Text>
-          <Heading>{handoff}</Heading>
         </View>
-        {state !== 'cancelado' && <View style={styles.steps} accessible accessibilityRole="image" accessibilityLabel={stepDescription}>
-          {DELIVERY_STEPS.map((label, index) => (
-            <View key={label} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.step}>
-              <View style={[styles.stepLine, index <= step && styles.reached, index === step && styles.current]} />
-              <Text style={index === step ? styles.currentStep : type.small}>{label}</Text>
-            </View>
-          ))}
-        </View>}
-        <View style={styles.status}>
-          <Heading>{orderLabel(state, order.modality)}</Heading>
-        </View>
-        {recovered && <Notice>Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
-        {showSavedNotice && savedNotice && (order.origin !== 'mostrador' || (state === 'entregado' && balance === 0n))
-          && <Notice tone="ok">{savedNotice}</Notice>}
-        {/* Lote 1 (veredicto de Fable): without an account the order lives only on this phone, as «Solo en este teléfono» says,
-            so there is no account to save it to and nothing to retry. */}
-        {api.session?.linkedCode && <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />}
-        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-        {order.folioReview && <Notice>Confirma el folio {order.folio} con tu cliente.</Notice>}
-        {/* R4 (Fable): the notice of a view not read again is a state, fixed until a read works. */}
+
+        {state === 'cancelado' ? <Text style={[t.sectionTitle, { color: c.terracota }]}>Cancelado</Text> : (
+          <View accessible accessibilityRole="image" accessibilityLabel={`Va en ${stageLabel(state)}${state === 'en_camino' ? ', ya salió' : ''}. Paso ${at + 1} de 4`} style={styles.stages}>
+            {STAGES.map((label, index) => (
+              <View key={label} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.stage}>
+                <View style={[styles.bar, { backgroundColor: index > at ? c.line : at === 3 ? c.salvia : c.ink }]} />
+                <Text style={[index === at ? t.metaStrong : t.meta, { color: index === at ? c.ink : c.meta }]}>{index === at ? stageDetail(state) : label}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {recovered ? <Notice text="Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta." /> : null}
+        {savedNotice && !mode && !advanced && (order.origin !== 'mostrador' || (state === 'entregado' && balance === 0n)) ? <Notice tone="salvia" text={savedNotice} /> : null}
+        {/* Lote 1: without an account the order lives only on this phone, so there is nothing to retry. */}
+        {api.session?.linkedCode && order.pending && !order.practice
+          ? <Notice text="Por guardar en tu cuenta" action={{ label: 'Volver a intentar', onPress: () => { if (!writing.current) void api.sync(); } }} /> : null}
+        {paused ? <Notice tone="ocre" text={ORDERS_PAUSED} /> : null}
+        {order.folioReview ? <Notice tone="ocre" text={`Confirma el folio ${order.folio} con tu cliente.`} /> : null}
         <StaleViewNotice api={api} label="Volver a leer el pedido" />
-        {!mode && screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
+        {advanced && advanced.to === state && !mode && !stale
+          ? <Notice tone="salvia" text={state === 'en_camino' ? 'Ya salió.' : `Pasó a ${stageLabel(state)}.`} action={{ label: 'Deshacer', disabled: busy, onPress: () => void undo() }} /> : null}
+        {paymentNotice ? <Notice tone="salvia" text={paymentNotice} /> : null}
+        {feedback ? <Notice text={feedback} /> : null}
+        {problem ? <Notice tone="terracota" text={problem} /> : null}
 
-        <View style={styles.group}>
-          {state === 'cancelado' && stale ? <>
-            {/* R3 (2): what was paid may have changed (a voided payment); that figure guides a refund, so it waits too. */}
-            <Body muted>Pagado</Body>
-            <Body>Lo pagado se ve al volver a leer el pedido.</Body>
-            <Body muted>{cancelAgreement(order)}</Body>
-          </> : state === 'cancelado' ? <>
-            {/* Lote 1, punto 2 (V2): a cancelled order owes nothing; it shows what was paid and what was agreed. */}
-            <Body muted>Pagado</Body>
-            <Text style={type.bigPrice}>{formatMoney(paid)}</Text>
-            <Body muted>{cancelAgreement(order)}</Body>
-          </> : stale ? <>
-            <Body muted>Saldo</Body>
-            <Body>El saldo se ve al volver a leer el pedido.</Body>
-          </> : <>
-            <Body muted>{balanceLabel}</Body>
-            <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
-            <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
-          </>}
-          {!mode && paymentNotice !== null && <Notice tone="ok">{paymentNotice}</Notice>}
-          {balance > 0n && state !== 'cancelado'
-            ? <><Button variant="ruled" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />{stale && <Body muted>Se activa al volver a leer el pedido.</Body>}</>
-            : (state !== 'cancelado' || payments.length > 0) && <>
-              <ActionRow label="Ver pagos" disabled={busy || stale} onPress={() => select('payment-history')} />
-              {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
-            </>}
-        </View>
-        {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
-          <Heading>Continuar sin anticipo</Heading>
-          <OrderWrite plainLabel inkControl label="¿Por qué confirmas sin anticipo?" multiline editable={!busy} value={reason} onChangeText={setReason} />
-          <Button variant="quiet" label="Confirmar pedido" disabled={busy || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
-          {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
-          <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
-        </View> : <Button variant="quiet" label="Continuar sin anticipo" disabled={busy} onPress={() => select('advance')} />)}
-
-        {deliverySummary}
-
-        {/* R3 (2): the history comes from the same old read; a voided payment would still show as paid. */}
-        <OrderMovements order={order} payments={payments} author={api.session?.author} stale={stale} />
-        <OrderDisclosure inkSign label="Receta del ramo">
-          {/* #204, alternative A: rows on the cream with a thin line above each one; the first footer row closes them. */}
-          <View>
-            {order.lines.map((line, index) => <RecipeRow key={index} plain
-              name={line.type === 'material' ? line.name : line.label}
-              detail={line.type === 'material' ? line.qty + ' · ' + (line.measure === 'paquete' ? 'paquete' : line.recipeUnit) : formatMoney(line.amountCents)}
-              stepper={null} note={line.type === 'material' ? line.note : undefined} />)}
-          </View>
-        </OrderDisclosure>
-
-        {/* #204, footer round (C, chosen by Ignacio on 9 Dec 2026): the footer actions are house rows, red for what
-            cancels, and each one opens its panel where it was. */}
-        {mode === 'correction' && correctable ? <>
-          <ActionRows>{receiptRow}</ActionRows>
-          <View style={styles.panel}>
-            <Heading>Volver a un estado anterior</Heading>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Estado anterior">
-              {earlier.map((item) => <PaperRow key={item} plain selected={target === item} label={orderLabel(item, order.modality)}
-                disabled={busy} onPress={() => setTarget(item)} />)}
+        <Section title={shipping ? 'A domicilio' : 'Recoge en tienda'}>
+          {address ? (
+            <View>
+              <Text selectable style={[t.body, { color: c.ink }]}>{address}</Text>
+              {text('addressRefs') ? <Text style={[t.meta, { color: c.meta }]}>{text('addressRefs')}</Text> : null}
+              <View style={styles.actions}>
+                <SystemButton level="terciario" inline label="Abrir mapa" disabled={busy} onPress={() => { void openMap(address).catch(() => {}); }} />
+              </View>
             </View>
-            <OrderWrite plainLabel inkControl label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
-            <Button variant="quiet" label="Guardar cambio" disabled={busy || !target || !reason.trim()}
-              onPress={() => { if (target) void move(target, { reason }); }} />
-            {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
-            <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
-          </View>
-          <ActionRows>{cancelRow}</ActionRows>
-        </> : <ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>}
-      </Screen>
-      {sheetOpen && (
-        <Modal transparent visible animationType="none" onRequestClose={back} onShow={focusSheet}
-          aria-label={Platform.OS === 'web' ? sheetLabel : undefined}>
-          <KeyboardRoom style={styles.veil}>
-            <SafeAreaView ref={sheet} edges={['bottom']} style={styles.sheet}
-              accessibilityViewIsModal={Platform.OS !== 'web'}>
-              {keepDeliveryDraft && (
-                <ScrollView style={!deliveryOpen && styles.hidden} aria-hidden={!deliveryOpen}
-                  importantForAccessibility={deliveryOpen ? 'auto' : 'no-hide-descendants'}
-                  keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-                  <View testID={deliveryOpen ? 'active-order-sheet' : undefined} style={styles.sheetFields}>
-                    <OrderOutcome api={api} order={order} mode="delivery" busy={busy}
-                      deliveryContext={[timing, handoff, address].filter(Boolean).join(' · ')}
-                      pickupName={shipping ? undefined : pickupName} amountDue={amountDue}
-                      onCollect={() => select('delivery-payment')}
-                      run={(action) => void run(action)} onBack={back} />
-                  </View>
-                </ScrollView>
+          ) : null}
+          {shipping && (recipient || recipientPhone) ? (
+            <View>
+              <Text style={[t.body, { color: c.ink }]}>{recipient ? `Recibe ${recipient}` : 'Teléfono de quien recibe'}</Text>
+              {recipientPhone ? <Text selectable style={[t.meta, { color: c.meta }]}>{shownPhone(recipientPhone)}</Text> : null}
+              {recipientPhone ? contact('quien recibe', recipientPhone) : null}
+            </View>
+          ) : null}
+          {shipping ? null : <Text style={[t.body, { color: c.ink }]}>{pickupName ? `Recoge ${pickupName}` : 'No se anotó quién recoge.'}</Text>}
+          {client?.phone && !order.fields.anonymizedAt ? (
+            <View>
+              <Text style={[t.body, { color: c.ink }]}>{`Clienta: ${client.name}`}</Text>
+              {contact('la clienta', client.phone)}
+            </View>
+          ) : null}
+          {text('cardMessage') ? (
+            <View>
+              <Text style={[t.label, { color: c.meta }]}>Mensaje para la tarjeta</Text>
+              <Text selectable style={[t.body, { color: c.ink }]}>{text('cardMessage')}</Text>
+            </View>
+          ) : null}
+        </Section>
+
+        <Section title="Pago">
+          {stale ? <Text style={[t.body, { color: c.meta }]}>{state === 'cancelado' ? 'Lo pagado se ve al volver a leer el pedido.' : 'El saldo se ve al volver a leer el pedido.'}</Text> : (
+            <View>
+              <Text style={[t.label, { color: state !== 'cancelado' && balance > 0n ? c.ocre : c.salvia }]}>
+                {state === 'cancelado' ? 'Pagado' : balance > 0n ? 'Falta cobrar' : balance < 0n ? 'Pagado de más' : 'Pagado completo'}
+              </Text>
+              <Figure figure={formatMoney(state === 'cancelado' ? paid : balance === 0n ? order.totalCents : balance < 0n ? -balance : balance)} />
+              {state === 'cancelado' ? null : (
+                <Text style={[t.meta, { color: c.meta }]}>
+                  {`Pagado ${formatMoney(paid)} de ${formatMoney(order.totalCents)}${shipping && order.shippingCents > 0 ? `, con envío de ${formatMoney(order.shippingCents)}` : ''}`}
+                </Text>
               )}
-              {paymentOpen && (
-                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-                  <View testID="active-order-sheet" style={styles.sheetFields}>
-                    <OrderPayments key={mode} api={api} order={order} payments={payments} advance={mode === 'deposit'}
-                      historyFirst={mode === 'payment-history'} saving={busy}
-                      settleBalance={mode === 'delivery-payment'}
-                      onBack={back} onPaymentSaved={finishPayment} onSavingChange={setSaving} />
-                  </View>
-                </ScrollView>
-              )}
-              {cancelOpen && (
-                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-                  <View testID="active-order-sheet" style={styles.sheetFields}>
-                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} paidLabel={stale ? undefined : 'Pagado ' + formatMoney(paid)} run={(action) => void run(action)} onBack={back} />
-                  </View>
-                </ScrollView>
-              )}
-            </SafeAreaView>
-          </KeyboardRoom>
-        </Modal>
-      )}
+            </View>
+          )}
+          {state === 'cancelado' ? <Text style={[t.body, { color: c.meta }]}>{cancelAgreement(order)}</Text> : null}
+          {state === 'pendiente_anticipo' && paid <= 0n && !stale ? <Text style={[t.body, { color: c.meta }]}>Todavía no da el anticipo.</Text> : null}
+          {balance > 0n && state !== 'cancelado' ? <SystemButton level="secundario" label="Anotar pago" disabled={locked} reason={why} onPress={() => select('payments')} /> : null}
+          {payments.length > 0 ? (
+            <ListRow title="Ver pagos" meta={stale ? `${REREAD}.` : payments.length === 1 ? '1 movimiento' : `${payments.length} movimientos`} disabled={busy || stale}
+              onPress={() => select('payment-history')} />
+          ) : null}
+        </Section>
+
+        <Section title="Qué lleva">
+          {order.lines.length === 0 ? <Text style={[t.body, { color: c.meta }]}>Este pedido no tiene receta guardada.</Text> : null}
+          {order.lines.map((line, index) => line.type === 'material'
+            ? <ListRow key={index} title={line.name} meta={line.note || undefined} value={`${line.qty} ${line.measure === 'paquete' ? 'paquete' : line.recipeUnit}`} />
+            : <ListRow key={index} title={line.label} value={formatMoney(line.amountCents)} />)}
+        </Section>
+
+        {clientPhotos.length > 0 ? (
+          <Section title="Fotos de la clienta">
+            <View style={styles.photos}>
+              {clientPhotos.map((item, index) => (
+                <View key={item.key} style={styles.clientPhoto}>
+                  <View accessible accessibilityRole="image" accessibilityLabel={item.note || `Foto de la clienta ${index + 1}`}><StoredPhoto api={api} photo={item} size="grande" /></View>
+                  {item.note ? <Text style={[t.meta, { color: c.meta }]}>{item.note}</Text> : null}
+                </View>
+              ))}
+            </View>
+          </Section>
+        ) : null}
+
+        <OrderMovements order={order} payments={payments} author={api.session?.author} stale={stale} />
+
+        <View>
+          <ListRow title="Comprobante del pedido" meta={stale ? `${REREAD}.` : undefined} disabled={busy || stale} onPress={() => { api.setMessage(''); onReceipt(); }} />
+          {!paused && earlier.length > 0 ? <ListRow title="Corregir la etapa" meta="Si la marcaste por error" disabled={busy} onPress={() => select('correction')} /> : null}
+          {!paused && state !== 'entregado' && state !== 'cancelado'
+            ? <View style={styles.cancel}><SystemButton level="terciario" destructive label="Cancelar pedido" disabled={busy} onPress={() => select('cancel')} /></View> : null}
+        </View>
+      </ScrollView>
+
+      {step ? (
+        <View style={[styles.footer, { borderTopColor: c.line, backgroundColor: c.surface, paddingBottom: spacing.s12 + insets.bottom }]}>
+          <SystemButton label={NEXT_LABEL[step]} haptic busy={busy && !mode} busyLabel="Guardando…" disabled={locked} reason={why} onPress={goNext} />
+          {state === 'listo' && shipping ? <SystemButton level="terciario" label="Ya salió" disabled={locked} onPress={() => advance('en_camino')} /> : null}
+          {state === 'listo' && !shipping && tell ? <SystemButton level="terciario" label={`${tell} que ya está listo`} disabled={busy} onPress={share} /> : null}
+        </View>
+      ) : null}
+
+      <SystemSheet open={mode === 'payments' || mode === 'payment-history'} title={mode === 'payment-history' ? 'Pagos' : 'Anotar pago'} dismissible={!busy} onClose={back}>
+        <OrderPayments key={mode ?? 'cerrada'} api={api} order={order} payments={payments} historyFirst={mode === 'payment-history'} saving={busy}
+          onPaymentSaved={(cents) => { closePanel(); setPaymentSaved(cents); }} onSavingChange={setSaving} />
+      </SystemSheet>
+      <SystemSheet open={mode === 'cancel' && state !== 'entregado' && state !== 'cancelado'} title="Cancelar pedido" dismissible={!busy} onClose={back}>
+        <OrderOutcome api={api} order={order} busy={busy} paidLabel={stale ? undefined : 'Pagado ' + formatMoney(paid)} run={(action) => void run(action)} onBack={back} />
+      </SystemSheet>
+      <SystemSheet open={mode === 'correction' && earlier.length > 0} title="Corregir la etapa" dismissible={!busy} onClose={back}
+        footer={<SystemButton label="Guardar cambio" busy={busy} busyLabel="Guardando…" disabled={busy || !target || !reason.trim()}
+          reason={!target ? 'Elige la etapa' : !reason.trim() ? 'Escribe qué pasó' : undefined} onPress={correct} />}>
+        <Text style={[t.body, { color: c.meta }]}>{`Ahora va en ${stageLabel(state)}. ¿En cuál va de verdad?`}</Text>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Etapa" style={styles.chips}>
+          {earlier.map((item) => <Chip key={item.state} role="radio" label={item.label} selected={target === item.state} disabled={busy} onPress={() => setTarget(item.state)} />)}
+        </View>
+        <SystemField label="Qué pasó" multiline editable={!busy} value={reason} onChangeText={setReason} />
+        {screenMessage(api.message) !== '' ? <Notice tone="terracota" text={api.message} /> : null}
+      </SystemSheet>
     </View>
   );
 }
 
-/** Lote 1, punto 1: the notice after a payment says how much and what is left, from the balance just recomputed. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const { c, t } = useSystem();
+  return <View style={styles.section}><Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>{title}</Text>{children}</View>;
+}
+
+function Figure({ figure }: { figure: string }) {
+  const { c, t } = useSystem();
+  return <Text style={[t.screenTitle, t.money, { color: c.figure }]}>{figure}</Text>;
+}
+
 /** R2 de Astra (E): the notice of a saved payment says a balance; once the order is cancelled it owes none, so it goes. */
 export function paymentSavedNotice(cents: number | null, state: OrderRecord['state'], balance: bigint, stale: boolean): string | null {
   return cents === null || state === 'cancelado' ? null : paymentSavedLine(cents, balance, stale);
 }
 
+/** Lote 1, punto 1: the notice after a payment says how much and what is left, from the balance just recomputed. */
 export function paymentSavedLine(cents: number, balance: bigint, stale = false): string {
   if (stale) return 'Pago de ' + formatMoney(cents) + ' anotado. El saldo se ve al volver a leer el pedido.';
-  const rest = balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : 'Saldo ' + formatMoney(balance);
+  const rest = balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : balance === 0n ? 'Ya está pagado' : 'Falta ' + formatMoney(balance);
   return 'Pago de ' + formatMoney(cents) + ' anotado · ' + rest;
 }
 
-/** Lote 1, punto 2: «Cancelado · Acuerdo: Crédito», the agreement she chose when cancelling. */
 function OrderMovements({ order, payments, author, stale = false }: { order: OrderRecord; payments: Payment[]; author?: string | null; stale?: boolean }) {
+  const { c, t } = useSystem();
   const [expanded, setExpanded] = useState(false);
   const [now] = useState(() => new Date());
   const movements = [
     { id: 'created', at: order.createdAt, title: 'Pedido guardado', detail: agendaDateTime(order.createdAt), note: null },
     ...order.stateHistory.map((change, index) => ({
-      id: 'state-' + index, at: change.at, title: orderLabel(change.to, order.modality),
+      id: 'state-' + index, at: change.at, title: change.to === 'en_camino' ? 'Ya salió' : change.to === 'confirmado' ? 'Confirmado' : stageLabel(change.to),
       detail: agendaDateTime(change.at) + (change.by === author ? ' · Lo cambiaste tú' : ' · Lo cambió tu socia'),
       note: change.reason,
     })),
     ...deliveriesOf(order.fields).map((delivery, index) => ({
       id: 'delivery-' + index, at: delivery.deliveryCapturedAt, title: 'Entrega · ' + agendaDateTime(delivery.deliveredAt),
-      detail: [delivery.receiverName, delivery.receiverRelation, delivery.deliveryCapturedBy === author ? 'La anotaste tú' : 'La anotó tu socia'].filter(Boolean).join(' · '),
+      detail: [receiverLine(delivery), delivery.deliveryCapturedBy === author ? 'La anotaste tú' : 'La anotó tu socia'].filter(Boolean).join(' · '),
       note: null,
     })),
     ...payments.map((payment) => ({
@@ -380,48 +347,42 @@ function OrderMovements({ order, payments, author, stale = false }: { order: Ord
       note: payment.note,
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const long = movements.length > 4;
-  const visible = long && !expanded ? movements.slice(0, 3) : movements;
+  const visible = expanded ? movements : movements.slice(0, 3);
   // R4 (Fable): the movements come from the same old read; the title stays and no figure is shown.
-  if (stale) return <View style={styles.group}>
-    <Heading>Historial del pedido</Heading>
-    <Body muted>El historial se ve al volver a leer el pedido.</Body>
-  </View>;
-  return <View style={styles.group}>
-    <Heading>Historial del pedido</Heading>
-    {visible.map((entry) => <View key={entry.id} style={styles.entry}>
-      <Body>{entry.title}</Body>
-      <Body muted>{entry.detail}</Body>
-      {entry.note && <Body muted>{entry.note}</Body>}
-    </View>)}
-    {order.state === 'cancelado' && typeof order.fields.cancelNote === 'string' && <Body muted>{order.fields.cancelNote}</Body>}
-    {long && <Button compact variant="quiet" label={expanded ? 'Ver menos' : 'Ver los ' + movements.length + ' movimientos'}
-      onPress={() => setExpanded(!expanded)} />}
-  </View>;
+  if (stale) return <Section title="Historial del pedido"><Text style={[t.body, { color: c.meta }]}>El historial se ve al volver a leer el pedido.</Text></Section>;
+  return (
+    <Section title="Historial del pedido">
+      {visible.map((entry) => (
+        <View key={entry.id}>
+          <Text style={[t.body, { color: c.ink }]}>{entry.title}</Text>
+          <Text style={[t.meta, { color: c.meta }]}>{entry.detail}</Text>
+          {entry.note ? <Text style={[t.meta, { color: c.meta }]}>{entry.note}</Text> : null}
+        </View>
+      ))}
+      {order.state === 'cancelado' && typeof order.fields.cancelNote === 'string' ? <Text style={[t.meta, { color: c.meta }]}>{order.fields.cancelNote}</Text> : null}
+      {movements.length > 3 ? (
+        <View style={styles.actions}>
+          <SystemButton level="terciario" inline label={expanded ? 'Ver menos' : `Ver los ${movements.length} movimientos`} onPress={() => setExpanded(!expanded)} />
+        </View>
+      ) : null}
+    </Section>
+  );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.cream },
-  content: { gap: space.sm, paddingBottom: space.xxl },
-  group: { gap: space.xs },
-  contactActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  titleCopy: { flex: 1, minWidth: 0 },
-  thumbnail: { width: 64 },
-  steps: { flexDirection: 'row', gap: space.sm },
-  step: { flex: 1, minWidth: 0 },
-  stepLine: { height: 3, marginBottom: space.xs + 3, backgroundColor: color.switchOff },
-  reached: { backgroundColor: color.ink },
-  current: { height: 6, marginBottom: space.xs },
-  currentStep: { ...type.small, fontFamily: fontAssets.sansBold, color: color.ink },
-  status: { backgroundColor: color.paper, borderLeftWidth: 3, borderLeftColor: color.ink, padding: space.md, gap: space.xs },
-  positiveBalance: { color: color.goldText },
-  footer: { backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line, paddingHorizontal: space.xl, paddingVertical: space.sm },
-  veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.ink + '99' },
-  sheet: { backgroundColor: color.cream, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, maxHeight: '90%' },
-  sheetContent: { padding: space.xl },
-  sheetFields: { gap: space.sm },
-  hidden: { display: 'none' },
-  panel: { gap: space.sm },
-  entry: { gap: space.xs },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.s32, gap: spacing.s24 },
+  head: { flexDirection: 'row', gap: spacing.s16 },
+  photo: { width: 88 },
+  copy: { flex: 1, minWidth: 0, gap: spacing.s4 },
+  stages: { flexDirection: 'row', gap: spacing.s8 },
+  stage: { flex: 1, minWidth: 0, gap: spacing.s4 },
+  bar: { height: 4, borderRadius: 2 },
+  section: { gap: spacing.s12 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s24 },
+  photos: { flexDirection: 'row', gap: spacing.s12 },
+  clientPhoto: { flex: 1, maxWidth: '50%', gap: spacing.s4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
+  cancel: { paddingTop: spacing.s12 },
+  footer: { borderTopWidth: 1, paddingHorizontal: spacing.page, paddingTop: spacing.s12, gap: spacing.s4 },
 });

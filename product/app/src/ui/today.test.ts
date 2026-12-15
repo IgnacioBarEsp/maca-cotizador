@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderRecord } from '../order/repository';
 import type { QuoteRecord } from '../quote/repository';
-import { deliveriesIn, overdueOrders, waitingQuotes } from './today';
+import type { Payment } from '../order/payments';
+import { deliveredOwing, deliveriesIn, overdueOrders, waitingQuotes } from './today';
 
 const now = new Date('2026-12-15T18:00:00Z');
 const order = (id: string, deliveryDate: string, over: Partial<OrderRecord> = {}) =>
@@ -18,6 +19,13 @@ describe('Hoy (#416)', () => {
     const orders = [order('a', '2026-12-15'), order('b', '2026-12-16'), order('c', '2026-12-15', { state: 'entregado' })];
     expect(deliveriesIn(orders, now, 0).map(({ id }) => id)).toEqual(['a']);
     expect(deliveriesIn(orders, now, 1).map(({ id }) => id)).toEqual(['b']);
+  });
+
+  it('por cobrar: entregado con saldo, también si se anuló su pago; nunca lo pagado ni lo cancelado', () => {
+    const owes = (id: string, state: OrderRecord['state']) => order(id, '2026-12-10', { state, totalCents: 1000 });
+    const paid = (orderId: string, amountCents: number) => ({ id: `${orderId}${amountCents}`, orderId, amountCents }) as Payment;
+    const orders = [owes('debe', 'entregado'), owes('pagado', 'entregado'), owes('anulado', 'entregado'), owes('cancelado', 'cancelado'), owes('abierto', 'listo')];
+    expect(deliveredOwing(orders, [paid('debe', 400), paid('pagado', 1000), paid('anulado', 1000), paid('anulado', -1000)]).map(({ id }) => id).sort()).toEqual(['anulado', 'debe']);
   });
 
   it('pone primero las aceptadas sin pedido y luego las enviadas; ni borradores ni las que ya tienen pedido', () => {

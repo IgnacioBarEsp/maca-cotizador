@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
-import { orderLabel, type PaymentMethod } from '../../../shared/src/domain/order';
+import { type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDateTime } from '../catalog/format';
@@ -10,6 +10,7 @@ import type { OrderRecord, OrderSource } from '../order/repository';
 import { canRegisterStoreSale, continueStoreSale, recoverableStoreSales, registerStoreSale } from '../order/storeSale';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
+import { stageDetail } from '../order/stage';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, BackBar, BackCopy, Body, Button, ConfirmWindow, Notice, Screen, Tap, Title, useBack } from './kit';
 import { OrderDisclosure, OrderPaymentMethods, OrderWrite } from './OrderKit';
@@ -92,7 +93,7 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
       {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
       {candidates.length > 0 ? <>
         {candidates.map(({ order, payment }) => <View key={order.id}>
-          <Body>{order.folio} · {orderLabel(order.state, order.modality)}</Body>
+          <Body>{order.folio} · {stageDetail(order.state)}</Body>
           <Body muted>{formatShopDateTime(order.createdAt, new Date())}</Body>
           {payment && <Body muted>{formatMoney(payment.amountCents)} · {PAYMENT_NAMES[payment.method]}</Body>}
           <ActionRow label={busy ? 'Guardando…' : 'Continuar la venta anterior'}

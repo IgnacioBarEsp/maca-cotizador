@@ -28,7 +28,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
 | F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
 | F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
-| F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 8 | Entregado |
+| F-09 Armar, entregar y avisar | Hoy | Detalle → Entregar y cobrar → Entregado | 6 · 10 | Entregado |
 | F-09b Cancelar un pedido | Pedidos | Detalle → Pedidos | 3 · 5 | Cancelado |
 | F-10 Clientas | Clientes | Clientes → Ficha | 4 · 13 | Ficha al día |
 | F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 3 · 9 | Lo cargado marcado «Nuevo», o ramo o insumo guardado |
@@ -123,27 +123,27 @@ El caso usual cuenta 6 toques desde la cotización aceptada: «Apartar pedido»,
 
 **F-07 Cobrar.** Ocurre dentro del detalle del pedido:
 1. «Anotar pago»;
-2. el importe, o «Liquidar restante»;
+2. «Todo», «Anticipo» o el importe escrito;
 3. «Guardar pago».
 
-Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El recorrido largo abre también «Fecha y nota del pago», cambia la fecha y escribe una nota. Un pago se anula desde «Historial de pagos», con «Confirmar anulación».
+La forma de pago se propone solo si ya hubo otro pago; en el primero se elige. Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El recorrido largo cambia además el día y escribe una nota. Un pago se anula desde «Ver pagos», con «Confirmar anulación».
 
 **F-08 Agenda y detalle.** En Pedidos, el título elige el día: Hoy, Mañana, Próximos días o Cancelados. También hay búsqueda. El detalle reúne:
-- la hora y quién recoge o recibe, arriba;
-- el estado en tres pasos y su acción siguiente en el pie fijo;
-- el saldo y los pagos;
-- los datos de la recolección o del envío; en un envío, el teléfono de quien recibe con «Llamar» y «Escribir» y el costo de envío (#260);
-- la receta;
+- la foto, el día y la hora, arriba;
+- la etapa, una de cuatro (Apartado, Armando, Listo, Entregado), y el paso siguiente en el pie fijo;
+- la calle con «Abrir mapa», quién recibe y la clienta, con «Llamar» y «Escribir»;
+- el saldo y los pagos, con el costo del envío;
+- la receta y las fotos de la clienta, sin abrir nada;
 - el historial;
-- el comprobante;
-- «Cancelar pedido».
+- el comprobante, «Corregir la etapa» y «Cancelar pedido».
 
-**F-09 Armar, entregar y comprobante.** La acción siguiente cambia con el estado:
+**F-09 Armar, entregar y avisar.** El botón de abajo siempre es el paso siguiente:
 1. «Empezar a armar»;
-2. «Marcar listo para recoger»;
-3. «Marcar entregado» abre la hoja. Con saldo ofrece «Cobrar ahora», «Entregar con saldo pendiente» y «Volver». Tras cobrar, se vuelve a la hoja de entrega.
+2. «Ya está listo». Cada avance ofrece «Deshacer»;
+3. «Entregado» abre su pantalla. Si falta cobrar, pregunta «Ya lo recibí» o «Todavía no» y cómo pagó. Quién lo recibió es opcional. Todo se guarda junto;
+4. «Avisarle a …» abre el mensaje para la clienta.
 
-El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar (4). El largo cobra el saldo propuesto antes de confirmar y abre y comparte el comprobante (8). Son conteos del código para una recolección con los datos de entrega ya puestos. «Volver a un estado anterior» permite corregir el estado con motivo.
+El caso usual desde el detalle son 6 toques y deja el pedido cobrado: armar, listo, entregado, «Ya lo recibí», la forma de pago y «Entregado». Si ya estaba pagado son 4. El largo (10) marca también «Ya salió», quién recibió, la hora y el aviso. Si queda a deber, el pedido sale en «Por cobrar» de Hoy. «Corregir la etapa» arregla una entrega anotada por error, con su motivo.
 
 **F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
 
@@ -186,13 +186,13 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 55. Cada una tiene una vuelta atrás:
+El registro declara 52. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 27 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
+| Confirmar en su lugar | 25 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
 | «Deshacer» | 15 | «Quitar» una foto de referencia (P-26), quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Cuenta, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
-| Sin guardar hasta otra acción | 7 | «Liquidar restante», los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
+| Sin guardar hasta otra acción | 6 | Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
 | Inversa a la vista | 6 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; «Guardar venta», que se anula en el detalle; y «Apartar con $X» y «Apartar sin anticipo» de Apartar (P-52), que se anulan o se cancelan en el detalle |
 | **Sin vuelta atrás** | 0 | — |
 
@@ -209,7 +209,7 @@ Fuente: el recorrido de la fase A de alma v2 (#127), hecho en la mañana del 9 d
 | F-06 | 6 | 2 | — | — | La fecha llega con el día de hoy y se confirma en dos toques | — |
 | F-06b | 7 + 4 | 4 | La venta queda abierta y en la agenda | Usa el asistente de Apartar | — | — |
 | F-07 | 3 · 6 | 1 | — | — | La hoja se cierra al guardar y muestra el saldo actualizado en el detalle | — |
-| F-08 y F-09 | 2 · 5 y 4 · 8 | 2 | — | — | El pie conserva su posición y la entrega con saldo pide una decisión en la hoja | — |
+| F-08 y F-09 | 2 · 5 y 6 · 10 | 2 | — | — | El pie conserva su posición y la entrega con saldo pregunta en su pantalla si ya pagó | — |
 | F-09b | 3 · 5 | 2 | — | — | — | — |
 | F-10 | 4 · 15 | 2 | Una ficha a medias se queda como duplicada | — | — | — |
 | F-11 | 8 · 21 | 4 | — | — | Cargar el Excel son tres pasos para una decisión, y el resultado no se ve | — |

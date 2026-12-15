@@ -26,6 +26,8 @@ import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { ClientStep } from '../ui/ClientStep';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
+import { DeliveredScreen } from '../ui/DeliveredScreen';
+import { DeliverScreen } from '../ui/DeliverScreen';
 import { OrderDetail } from '../ui/OrderDetail';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import { NEW_RESERVE, type ReserveDraft } from '../ui/orderReserveView';
@@ -123,7 +125,7 @@ function useActions() {
       else nav.navigate('Apartar', { source, orderId: randomUUID() });
     },
     /** Un pedido recién guardado queda sobre la pestaña de donde salió: «‹» ya no regresa al formulario. */
-    finishOrder: (order: OrderRecord, notice?: string, screen: 'Pedido' | 'Apartado' = 'Pedido') => {
+    finishOrder: (order: OrderRecord, notice?: string, screen: 'Pedido' | 'Apartado' | 'Entregado' = 'Pedido') => {
       nav.dispatch((state) => CommonActions.reset({ ...state, index: 1, routes: [
         // «Inicio» es la misma ruta, no una nueva: lo que quedó a medias en las pestañas sigue ahí.
         state.routes[0]!,
@@ -417,7 +419,6 @@ function MissingOrder({ backLabel = 'Atrás', onBack }: { backLabel?: string; on
 
 function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   const { api } = useShell();
-  const { showAgenda } = useActions();
   const backLabel = useBackLabel(route.key);
   const { id, notice } = route.params;
   // Si la cuenta ya tenía este pedido con otro id, se muestra el que quedó (#262).
@@ -426,7 +427,26 @@ function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   if (!order) {
     return <MissingOrder backLabel={backLabel} onBack={navigation.goBack} />;
   }
-  return <OrderDetail key={order.id} api={api} order={order} recovered={Boolean(conflict)} savedNotice={notice} backLabel={backLabel} onBack={navigation.goBack} onAgenda={showAgenda} />;
+  return <OrderDetail key={order.id} api={api} order={order} recovered={Boolean(conflict)} savedNotice={notice} backLabel={backLabel} onBack={navigation.goBack}
+    onDeliver={() => navigation.navigate('Entregar', { id: order.id })} onReceipt={() => navigation.navigate('Comprobante', { id: order.id })} />;
+}
+
+/** Paso 12. */
+function DeliverRoute({ navigation, route }: Props<'Entregar'>) {
+  const { api } = useShell();
+  const { finishOrder } = useActions();
+  const backLabel = useBackLabel(route.key);
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  return order ? <DeliverScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} onDelivered={() => finishOrder(order, undefined, 'Entregado')} />
+    : <MissingOrder onBack={navigation.goBack} />;
+}
+
+function DeliveredRoute({ navigation, route }: Props<'Entregado'>) {
+  const { api } = useShell();
+  const backLabel = useBackLabel(route.key);
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  return order ? <DeliveredScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} onOrder={() => navigation.replace('Pedido', { id: order.id })} />
+    : <MissingOrder onBack={navigation.goBack} />;
 }
 
 /** Precios a medio cambiar: salir de Ajustes los perdería, así que se pregunta, venga de donde venga la salida. */
@@ -472,6 +492,8 @@ function Routes() {
       <Stack.Screen name="VentaRamos" component={SalePickRoute} />
       <Stack.Screen name="Venta" component={SaleRoute} />
       <Stack.Screen name="Pedido" component={OrderRoute} />
+      <Stack.Screen name="Entregar" component={DeliverRoute} />
+      <Stack.Screen name="Entregado" component={DeliveredRoute} options={{ animation: 'fade' }} />
     </Stack.Navigator>
   );
 }
