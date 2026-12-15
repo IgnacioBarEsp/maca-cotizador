@@ -21,10 +21,10 @@ describe('navegación de la app (#416)', () => {
   it('«‹» dice la pantalla que está debajo, y en las pestañas, la que se ve', () => {
     const routes = [
       { key: 'a', name: 'Inicio', state: { index: 1, routes: [{ name: 'Hoy' }, { name: 'Pedidos' }] } },
-      { key: 'b', name: 'NuevaCotizacion' }, { key: 'c', name: 'ElegirRamo' },
+      { key: 'b', name: 'NuevaCotizacion' }, { key: 'c', name: 'Ajustar' },
     ];
     expect(previousLabel(routes, 'b')).toBe('Pedidos');
-    expect(previousLabel(routes, 'c')).toBe('Nueva cotización');
+    expect(previousLabel(routes, 'c')).toBe('Ramos');
     expect(routeLabel({ name: 'Inicio' })).toBe('Hoy');
     expect(routeLabel({ name: 'Inicio', params: { screen: 'Catalogo' } })).toBe('Catálogo');
   });

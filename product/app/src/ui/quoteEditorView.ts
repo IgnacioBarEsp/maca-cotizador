@@ -57,13 +57,6 @@ export function tariffChips(draft: Pick<QuoteDraft, 'references' | 'finalPriceCe
   }));
 }
 
-/** «Precio ajustado a mano (regla al 100 %: $1,040.00)» when the price is not one of the rule's. */
-export function manualPriceNote(draft: Pick<QuoteDraft, 'references' | 'finalPriceCents'>): string | null {
-  const base = draft.references[0];
-  if (draft.finalPriceCents === null || !base || chosenReference(draft) !== null) return null;
-  return `Precio ajustado a mano (regla al 100 %: ${formatMoney(base.priceCents)})`;
-}
-
 export interface GainLine {
   cost: string;
   /** «ganas $640.00» or «pierdes $40.00»: a loss is said with its word, never with a minus sign. */

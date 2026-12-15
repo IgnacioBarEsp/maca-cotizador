@@ -75,7 +75,7 @@ describe('enviar un Ramo especial desde la pantalla de la tarjeta (#49)', () => 
     taps.clear();
     renderToStaticMarkup(createElement(QuoteShareScreen, {
       api, quote: saved, description: written, onChangeDescription() {}, photoKey: null, backLabel: 'Ramo especial',
-      onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {},
+      onBack() {}, onAdjust() {}, onClient() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {},
     }));
     const sentElsewhere = taps.get('Ya la mandé');
     expect(sentElsewhere).toBeTypeOf('function');

@@ -120,42 +120,6 @@ function balanceAncestorStyles(text: string): string {
   return ancestors.join('\n');
 }
 
-function priceAncestorStyles(text: string): string {
-  const file = ts.createSourceFile('QuoteFlow.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const styleDeclarations = new Map<string, string>();
-  let price: ts.JsxSelfClosingElement | ts.JsxElement | undefined;
-  function read(node: ts.Node) {
-    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'styles' && node.initializer && ts.isCallExpression(node.initializer)) {
-      const object = node.initializer.arguments[0];
-      if (object && ts.isObjectLiteralExpression(object)) {
-        for (const entry of object.properties) {
-          if (ts.isPropertyAssignment(entry)) styleDeclarations.set(entry.name.getText(file), entry.initializer.getText(file));
-        }
-      }
-    }
-    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === 'PriceSummary') price = node;
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'PriceSummary') price = node;
-    ts.forEachChild(node, read);
-  }
-  read(file);
-  if (!price) throw new Error('Falta PriceSummary en el editor.');
-
-  const ancestors: string[] = [];
-  for (let node = price.parent; node && !ts.isFunctionDeclaration(node); node = node.parent) {
-    if (!ts.isJsxElement(node)) continue;
-    for (const attr of node.openingElement.attributes.properties) {
-      if (!ts.isJsxAttribute(attr) || !['style', 'contentStyle'].includes(attr.name.getText(file))) continue;
-      const initializer = attr.initializer?.getText(file) ?? '';
-      let resolved = initializer.replace(/\bstyles\.(\w+)\b/g, (_, key: string) => styleDeclarations.get(key) ?? 'unresolvedStyle');
-      if (initializer === '{styles.page}' && ts.isReturnStatement(node.parent.parent)) {
-        resolved = resolved.replace(/\bbackgroundColor:\s*color\.cream\b/, '');
-      }
-      ancestors.push(resolved);
-    }
-  }
-  return ancestors.join('\n');
-}
-
 function solidColorViolations(read: (file: string) => string): string[] {
   const kit = renderedKitSource('kit.tsx', read('kit.tsx'),
     ['Screen', 'BackBar', 'Tap', 'Title', 'Heading', 'Body', 'Button', 'Field', 'Toggle', 'Notice', 'NoticeMotion', 'BUTTON_COLORS', 'NOTICE_TONES', 'SwitchMark']);
@@ -348,11 +312,6 @@ function largeTextViolations(read: (name: string) => string): string[] {
   const nav = kit.split('export function BottomNav')[1]?.split('export function')[0] ?? '';
   if (!nav.includes('<Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.navText')
     || !styleIn(kit, 'navText').includes('fontSize: cappedSize(11, ONE_LINE_MAX_SCALE)')) violations.push('pestañas en una línea');
-  const home = read('HomeScreen.tsx');
-  if (!home.includes('const stacked = useTextScale() >= LARGE_TEXT;')
-    || !home.includes('style={[styles.heroWay, stacked && styles.stackedWay]}')
-    || !home.includes('style={[styles.soonWay, stacked && styles.stackedWay]}')
-    || !styleIn(home, 'stackedWay').includes("flexDirection: 'column'")) violations.push('modos apilados');
   // P-51: el total vive en el pie del sistema, que se apila solo al 200 %, y el precio del documento crece hasta 1.3×.
   const share = read('QuoteShareScreen.tsx');
   if (!share.includes('<ActionFooter figure={shared?.finalPrice}')) violations.push('total apilado');
@@ -361,10 +320,9 @@ function largeTextViolations(read: (name: string) => string): string[] {
   const catalog = read('CatalogScreen.tsx');
   if (!catalog.includes('<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}')
     || !styleIn(catalog, 'title').includes('...displayTitle')) violations.push('título de Catálogo en una línea');
-  const ways = home.split('{ways.map(')[1]?.split('{pending.length > 0')[0] ?? '';
   const total = card.split('testID="bloque-precio"')[1]?.split('<View style={styles.shop}>')[0] ?? '';
-  if (!ways || !total) violations.push('piezas de #190');
-  for (const [file, text] of [['HomeScreen.tsx', ways], ['quoteCardParts.tsx', total], ['kit.tsx', nav]] as const) {
+  if (!total) violations.push('piezas de #190');
+  for (const [file, text] of [['quoteCardParts.tsx', total], ['kit.tsx', nav]] as const) {
     if (/\b(?:numberOfLines|ellipsizeMode|adjustsFontSizeToFit)\s*=/.test(text)) violations.push(`texto cortado en ${file}`);
   }
   return violations;
@@ -470,7 +428,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
 
 /** Wave 1 of the app's soul (#208): one date form, whole figures and text that starts at x = 20. */
 const DATE_SCREENS = ['OrderDetail.tsx', 'OrderWizard.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderReceiptScreen.tsx', 'OrdersScreen.tsx',
-  'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'HomeScreen.tsx', 'ClientRelationships.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
+  'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'TodayScreen.tsx', 'ClientRelationships.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
   '../quote/clientRelationship.ts'];
 function waveOneViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
@@ -482,7 +440,6 @@ function waveOneViolations(read: (name: string) => string): string[] {
   for (const file of ['PriceEditor.tsx', 'PriceCalculator.tsx']) {
     if (!read(file).includes("keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))")) violations.push(`cifra sola en ${file}`);
   }
-  if (!read('HomeScreen.tsx').includes("<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>")) violations.push('título partido en Cotizar');
   if (!read('CatalogScreen.tsx').includes('{keepTogether(` · ${detail}`)}')) violations.push('unidad sola en Insumos');
   const orderKit = read('OrderKit.tsx');
   if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
@@ -744,7 +701,6 @@ describe('contrato visual', () => {
     ['fecha suelta en OrderPayments.tsx', 'OrderPayments.tsx', '{formatShopDate(String(entry.fields.effectiveDate), today)}', '{String(entry.fields.effectiveDate)}'],
     ['fecha suelta en OrderPayments.tsx', 'OrderPayments.tsx', '{formatShopDate(recoveredInfo.effectiveDate, today)}', '{recoveredInfo.effectiveDate}'],
     ['cifra sola en PriceEditor.tsx', 'PriceEditor.tsx', "{keepTogether(gain < 0 ? 'pierdes '", "{(gain < 0 ? 'pierdes '"],
-    ['título partido en Cotizar', 'HomeScreen.tsx', "<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>", '<Title>¿Qué cotizamos hoy?</Title>'],
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
     ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
     ['margen de 20', 'OrderDetail.tsx', 'paddingHorizontal: space.xl, paddingVertical: space.sm', 'paddingHorizontal: space.xs, paddingVertical: space.sm'],
@@ -778,17 +734,19 @@ describe('contrato visual', () => {
     for (const file of ['kit.tsx', 'QuoteShareScreen.tsx', 'OrderKit.tsx', 'DeviceScreen.tsx']) expect(source(file)).not.toMatch(/type\.label/);
   });
 
-  // P-50 (lote 4, variante A de Fable) reemplaza P-37 A en el editor: el editor vive sobre el sistema base, «Ver para
-  // enviar» es el primario del pie junto al precio y la ganancia, y la receta va en su tarjeta con el selector por renglón.
-  // P-53 (regla 7): los nombres editables de la casa se leen por su lápiz, sin subrayado.
-  it('el editor usa el sistema base: barra con «Mostrador», precio héroe, tarifas en chips, receta en tarjeta y pie de acción (P-50)', () => {
+  // #416, paso 3: la receta en la pantalla y el precio, con su costo, en una hoja que se abre desde el pie.
+  it('el editor usa el sistema base: barra, receta, pie con el precio que se toca y hoja del precio (#416)', () => {
     const editor = source('QuoteFlow.tsx');
     expect(editor).toMatch(/<SystemProvider scheme=\{EDITOR_SCHEME\}>/);
-    expect(editor).toContain('<EditorTopBar');
-    expect(editor).toMatch(/<AmountField[^>]+label="Precio de la cotización"/);
-    expect(editor).toContain('<TariffChips');
-    expect(editor).toMatch(/<RecipeCard>[\s\S]*<RecipeLine[\s\S]*<AddLineButton[\s\S]*<\/RecipeCard>/);
-    expect(editor).toMatch(/<ActionFooter[\s\S]*?label: 'Ver para enviar'/);
+    expect(editor).toContain('<TopBar backLabel={backLabel}');
+    expect(editor).toMatch(/<RecipeHeader \/>[\s\S]*<RecipeLine[\s\S]*<AddLineButton/);
+    expect(editor).toMatch(/<ActionFooter[\s\S]*?figureAction=\{\{[\s\S]*?label: 'Continuar'/);
+    const sheet = /open=\{sheet === 'price'\}[\s\S]*?<\/SystemSheet>/.exec(editor)?.[0] ?? '';
+    for (const piece of ['<TariffChips', '<AmountField label="Otro precio"', '<PriceSummary', '<ReasonChoice', '<SeasonRow']) {
+      expect(sheet).toContain(piece);
+      // El costo y la ganancia solo viven en la hoja: la clienta puede estar viendo la pantalla.
+      expect(editor.split(piece)).toHaveLength(2);
+    }
     for (const old of ['<BackBar', '<Title>', '<Tap ', '<Toggle', '<RecipeRow', '<FinalPrice', '<PriceChoices', "from './theme'"]) expect(editor).not.toContain(old);
     // P-53 (regla 7): el nombre editable de la receta se lee por su lápiz, sin subrayado.
     expect(source('kit.tsx')).toMatch(/recipeEditableText:\s*\{\s*flexShrink: 1\s*\}/);
@@ -802,12 +760,11 @@ describe('contrato visual', () => {
     const handWritten = /#[0-9a-fA-F]{3,8}\b|rgba?\(|borderRadius:\s*\d|fontFamily\s*:|fontSize\s*:\s*\d|fontWeight\s*:|families\.|chipLook\(|toneColors\(|c\.pizarraSoft/;
     for (const file of ['QuoteFlow.tsx', 'quoteEditorParts.tsx']) expect(source(file)).not.toMatch(handWritten);
     const parts = source('quoteEditorParts.tsx');
-    expect(parts).toMatch(/<Chip role="switch"/);
     expect(parts).toMatch(/<Chip key=\{chip\.key\} role="radio"/);
-    expect(parts.match(/<Notice /g)?.length).toBe(2);
+    expect(parts.match(/<Notice /g)?.length).toBe(1);
     expect(parts).not.toMatch(/accessibilityRole="(?:radio|switch)"/);
     for (const literal of ['borderRadius: 10', 'fontFamily: families.sansBold', "backgroundColor: '#E6EDF3'"]) {
-      withMutatedCopy('quoteEditorParts.tsx', '  summary: {', `  summary: { ${literal},`, (read) => expect(read('quoteEditorParts.tsx')).toMatch(handWritten));
+      withMutatedCopy('quoteEditorParts.tsx', '  tariffs: {', `  tariffs: { ${literal},`, (read) => expect(read('quoteEditorParts.tsx')).toMatch(handWritten));
     }
   });
 
@@ -846,39 +803,19 @@ describe('contrato visual', () => {
       expect(read('quoteEditorParts.tsx')).not.toMatch(ownPieces);
       for (const file of ['QuoteFlow.tsx', 'quoteEditorParts.tsx']) expect(read(file)).not.toMatch(offScale);
       const parts = read('quoteEditorParts.tsx');
-      expect(parts).toMatch(/<ListRow testID="identidad"[^>]*leading=\{photo\} liftLeading/);
       expect(parts).toMatch(/<ListRow testID="renglon-receta"[\s\S]*?trailing=/);
       expect(parts).toMatch(/<SystemButton level="terciario" icon=\{Plus\} label="Agregar flor o insumo"/);
-      // P-53 (4B): la receta, «Precios de temporada» y la ficha del ramo, entre filetes.
-      expect(parts.match(/<Surface\b/g)?.length).toBe(3);
+      expect(parts.match(/<Surface\b/g)?.length).toBe(1);
     };
     check(source);
     const mutations: [string, string, string][] = [
-      ['quoteEditorParts.tsx', '  summary: {', '  summary: { backgroundColor: c.surface,'],
-      ['quoteEditorParts.tsx', '  summary: {', '  summary: { borderTopWidth: 1,'],
-      ['quoteEditorParts.tsx', '  summary: {', '  summary: { paddingVertical: 10,'],
-      ['QuoteFlow.tsx', '  price: {', '  price: { marginTop: 6,'],
+      ['quoteEditorParts.tsx', '  tariffs: {', '  tariffs: { backgroundColor: c.surface,'],
+      ['quoteEditorParts.tsx', '  tariffs: {', '  tariffs: { borderTopWidth: 1,'],
+      ['quoteEditorParts.tsx', '  tariffs: {', '  tariffs: { paddingVertical: 10,'],
+      ['QuoteFlow.tsx', '  name: {', '  name: { marginTop: 6,'],
       ['quoteEditorParts.tsx', '<SystemButton level="terciario" icon={Plus}', '<Pressable onPress={onPress}><SystemButton level="terciario" icon={Plus}'],
     ];
     for (const [file, from, to] of mutations) withMutatedCopy(file, from, to, (read) => expect(() => check(read)).toThrow());
-  });
-
-  it('P-50: el precio es el campo héroe y la línea «Te cuesta · ganas» va sin recuadro', () => {
-    const file = 'QuoteFlow.tsx';
-    const check = (read: (name: string) => string) => {
-      const editor = read(file);
-      expect(editor).toMatch(/<AmountField[^>]+label="Precio de la cotización"/);
-      expect(priceAncestorStyles(editor)).not.toMatch(/unresolvedStyle|(?:background\w*|border\w*)\s*:/);
-    };
-    check(source);
-    expect(styleOf('quoteEditorParts.tsx', 'summary')).not.toMatch(/background|border/);
-    expect(styleOf('system/AmountField.tsx', 'input')).toBeTruthy();
-    const summary = /<PriceSummary[\s\S]*?\/>/.exec(source(file))?.[0];
-    expect(summary).toBeTruthy();
-    for (const panel of ['backgroundColor: c.surface', 'borderWidth: 1']) {
-      withMutatedCopy(file, '  price: {', '  price: { ' + panel + ',', (read) => expect(() => check(read)).toThrow());
-      withMutatedCopy(file, summary!, '<View style={{ ' + panel + ' }}>' + summary + '</View>', (read) => expect(() => check(read)).toThrow());
-    }
   });
 
   it('QuoteLists pone los ramos en BouquetGrid, en columnas parejas', () => {
@@ -1024,16 +961,13 @@ describe('contrato visual', () => {
     });
   });
 
-  it('con el texto al 200 % ninguna palabra se parte: pestañas en una línea, modos y total apilados (#190)', () => {
+  it('con el texto al 200 % ninguna palabra se parte: pestañas en una línea y total apilado (#190)', () => {
     expect(largeTextViolations(source)).toEqual([]);
     for (const [file, before, after, rule] of [
       ['textScale.ts', 'ONE_LINE_MAX_SCALE = 1.2;', 'ONE_LINE_MAX_SCALE = 2;', 'valores de la A'],
       ['kit.tsx', '<Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style', '<Text style', 'pestañas en una línea'],
       ['kit.tsx', 'fontSize: cappedSize(11, ONE_LINE_MAX_SCALE)', 'fontSize: scalableSize(11)', 'pestañas en una línea'],
       ['kit.tsx', '{item.label}</Text>', '{item.label}</Text><Text numberOfLines={1}>…</Text>', 'texto cortado en kit.tsx'],
-      ['HomeScreen.tsx', "stackedWay: { flexDirection: 'column'", "stackedWay: { flexDirection: 'row'", 'modos apilados'],
-      ['HomeScreen.tsx', 'style={[styles.soonWay, stacked && styles.stackedWay]}', 'style={styles.soonWay}', 'modos apilados'],
-      ['HomeScreen.tsx', '<Text style={styles.heroTitle}>', '<Text numberOfLines={1} style={styles.heroTitle}>', 'texto cortado en HomeScreen.tsx'],
       ['QuoteShareScreen.tsx', '<ActionFooter figure={shared?.finalPrice}', '<View figure={shared?.finalPrice}', 'total apilado'],
       ['quoteCardParts.tsx', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.hero', '<Text style={[t.hero', 'precio en una línea'],
       ['quoteCardParts.tsx', '{shared.finalPrice}</Text>', '{shared.finalPrice}</Text><Text numberOfLines={1}>…</Text>', 'texto cortado en quoteCardParts.tsx'],
@@ -1186,9 +1120,6 @@ describe('contrato visual', () => {
       expect(hasAgendaListFilterContract(agenda + `${forbidden} />`)).toBe(false);
     }
     expect(hasHistoryListFilterContract(history + 'Otros estados')).toBe(false);
-    expect(source('HomeScreen.tsx')).toContain("title: 'Ver cotizaciones'");
-    expect(source('HomeScreen.tsx')).not.toContain('Ver todas');
-    expect(source('HomeScreen.tsx')).not.toMatch(/<(?:Eyebrow|Tag|Card)\b/);
     expect(source('../shell/Root.tsx')).not.toContain('<BrandBar');
   });
 

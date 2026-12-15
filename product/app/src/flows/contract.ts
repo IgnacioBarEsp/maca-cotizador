@@ -118,9 +118,9 @@ function jsxTag(node: ts.Node): string | null {
   return null;
 }
 
-// Una pantalla es la que dibuja la vuelta «‹ …»: la del kit (Screen, BackBar) o la barra del editor de cotización sobre
-// el sistema base (lote 4: P-50 y la tarjeta P-51).
-const SCREEN_TAGS = new Set(['Screen', 'BackBar', 'EditorTopBar', 'CardTopBar']);
+// Una pantalla es la que dibuja la vuelta «‹ …»: la del kit (Screen, BackBar) o la del sistema base (TopBar y la
+// de la tarjeta de cotización).
+const SCREEN_TAGS = new Set(['Screen', 'BackBar', 'TopBar', 'CardTopBar']);
 
 /** La raíz de una pestaña: `function OrdersTab() { … return <OrdersScreen … />; }` en src/nav. */
 function tabRoot(node: ts.Node): string | null {
@@ -137,6 +137,8 @@ export function discoverScreens(files: SourceFile[]): Found[] {
     const source = parse(file);
     for (const { name, node } of components(source)) {
       owners.set(name, file.path);
+      // Las barras y la vitrina del sistema son piezas, no pantallas.
+      if (SCREEN_TAGS.has(name) || file.path.includes('/ui/system/')) continue;
       if (contains(node, (child) => SCREEN_TAGS.has(jsxTag(child) ?? ''))) found.set(name, { name, file: file.path });
     }
     visit(source, (node) => {

@@ -1,4 +1,4 @@
-// Las piezas del editor de la cotización (#416, paso 3): receta, hoja del precio, tamaño y hojas de insumos. La lógica
+// Las piezas del editor de la cotización (rehacer, paso 3): receta, hoja del precio, tamaño y hojas de insumos. La lógica
 // vive en QuoteFlow.tsx; aquí solo se dibuja lo que esta recibe.
 import { type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, View, type TextInput } from 'react-native';
@@ -139,7 +139,7 @@ export interface RecipeLineProps {
 
 /**
  * Un renglón de la receta: el nombre, que abre «Cambiar», la cantidad y el − y + de 48 con la cifra escrita. Sin costos:
- * la clienta puede estar viendo (#416, paso 3). El − desde un paso quita la línea con «Deshacer».
+ * la clienta puede estar viendo (rehacer, paso 3). El − desde un paso quita la línea con «Deshacer».
  */
 export function RecipeLine({ line, text, invalid, canRemove, disabled, onStep, onType, onChange, inputRef, changeRef }: RecipeLineProps) {
   const step = quantityStep(line);

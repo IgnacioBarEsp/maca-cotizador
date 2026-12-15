@@ -67,7 +67,7 @@ describe('esqueleto de carga (P-14)', () => {
     const callers: Record<string, RegExp> = {
       'CatalogScreen.tsx': /<Photo uri=\{uri\} pending=\{pending\}/g,
       'OrderDetail.tsx': /<Photo uri=\{photo\} pending=\{photoPending\}/,
-      'QuoteFlow.tsx': /<Photo uri=\{image\} pending=\{imagePending\}/,
+      'QuoteFlow.tsx': /<PhotoFrame uri=\{image\} pending=\{imagePending\}/,
       'RamoScreen.tsx': /pending=\{!photoUri && storedPhotoPending\}/,
       'InsumoScreen.tsx': /pending=\{!photoUri && storedPhotoPending\}/,
     };
