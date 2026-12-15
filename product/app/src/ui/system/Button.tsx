@@ -193,7 +193,7 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
         >
           {pressed && !off ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null}
           {working ? <ActivityIndicator size="small" color={look.text} /> : icon ? <SystemIcon icon={icon} color={look.text} size={20} /> : null}
-          <Text style={[t.button, styles.label, { color: look.text }]}>{shown}</Text>
+          <Text style={[level === 'primario' ? t.button : t.action, styles.label, { color: look.text }]}>{shown}</Text>
         </Pressable>
       </Animated.View>
       {disabled && reason ? <Text style={[t.meta, styles.reason, { color: c.meta }]}>{reason}</Text> : null}

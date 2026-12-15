@@ -26,7 +26,7 @@ describe('SystemField', () => {
     expect(markup).toContain('"color":"#5E6873"');
     expect(markup).toContain('"minHeight":52');
     expect(markup).toContain('"backgroundColor":"#FFFDF9","borderColor":"#8E8474","borderWidth":1');
-    expect(markup).toContain('"borderRadius":14');
+    expect(markup).toContain('"borderRadius":4');
   });
 
   it('foco: borde 2 tinta y halo de la tinta al 15 %, en Día y en Noche', () => {

@@ -162,7 +162,7 @@ function Tokens() {
           <View key={name} style={styles.swatch}>
             <View style={[styles.swatchColor, { backgroundColor: value, borderColor: c.line }]} />
             <Text style={[t.meta, styles.swatchName, { color: c.ink }]}>{name}</Text>
-            <Text style={[t.meta, t.money, { color: c.meta }]}>{value}</Text>
+            <Text style={[t.meta, { color: c.meta }]}>{value}</Text>
           </View>
         ))}
       </View>
@@ -175,9 +175,14 @@ function Tokens() {
       <Text style={[t.rowTitle, { color: c.ink }]}>Ramo Luna · título de fila 16</Text>
       <Text style={[t.body, { color: c.ink }]}>Cuerpo 15/21: 4 rosas rojas en papel kraft.</Text>
       <Text style={[t.meta, { color: c.meta }]}>Meta 13/18 · Lo anotó tu socia</Text>
+      <Text style={[t.button, { color: c.ink }]}>Botón lleno 17/22 · Registrar pago</Text>
+      <Text style={[t.action, { color: c.ink }]}>Acción 16/22 en 500 · Completar anticipo</Text>
+      <Text style={[t.state, { color: c.ink }]}>Estado 13/18 en 600 · En camino</Text>
+      <Text style={[t.label, { color: c.meta }]}>Etiqueta 13/16 en 500 · Importe</Text>
+      <Text style={[t.rowFigure, { color: c.figure }]}>$480.00 · cifra de fila en Caslon tabular</Text>
       <Caption>Radios y alturas</Caption>
       <View style={styles.row}>
-        {([['campo 14', radii.field], ['tarjeta 16', radii.card], ['hoja 24', radii.sheet]] as const).map(([name, r]) => (
+        {([['control 4', radii.control], ['tarjeta 16', radii.card], ['hoja 24', radii.sheet]] as const).map(([name, r]) => (
           <View key={name} style={[styles.radius, { borderRadius: r, backgroundColor: c.surface }]}>
             <Text style={[t.meta, { color: c.ink }]}>{name}</Text>
           </View>
@@ -288,7 +293,7 @@ function PaymentBody() {
   const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Text style={[t.body, { color: c.meta }]}>Falta <Text style={[t.rowTitle, t.money, { color: c.ocre }]}>$480.00</Text></Text>
+      <Text style={[t.body, { color: c.meta }]}>Falta <Text style={[t.rowTitle, { color: c.ocre }]}>$480.00</Text></Text>
       <SystemField label="Importe" value="480.00" onChangeText={noop} prefix="$" inputMode="decimal" hint="Quedará saldo $0.00" />
     </View>
   );

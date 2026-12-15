@@ -15,6 +15,7 @@ import { LARGE_TEXT, useTextScale } from './textScale';
 import {
   counterDeposit, gainLine, lineQuantity, lineSubtotal, lineUnitPrice, quantityStep, type MaterialLine, type TariffChip,
 } from './quoteEditorView';
+import { Amount, AmountText, MoneyWord } from './system/AmountText';
 import { SystemButton } from './system/Button';
 import { TopBar } from './system/TopBar';
 import { Chip, Segmented, type SegmentOption } from './system/Chips';
@@ -75,18 +76,20 @@ export function PriceSummary({ draft, counter, depositPercent }: {
   return (
     <View style={styles.summary}>
       {counter ? (deposit ? (
-        <Text testID="linea-anticipo" accessibilityLiveRegion="polite" style={[t.body, t.money, { color: c.meta }]}>
-          {`Anticipo para apartar (${deposit.percent} %): `}<Text style={[t.metaStrong, { color: c.ink }]}>{deposit.amount}</Text>
+        <Text testID="linea-anticipo" accessibilityLiveRegion="polite" style={[t.body, { color: c.meta }]}>
+          {`Anticipo para apartar (${deposit.percent} %): `}<Amount>{deposit.amount}</Amount>
         </Text>
       ) : null) : gain ? (
-        <Text testID="linea-ganancia" accessibilityLiveRegion="polite" style={[t.body, t.money, { color: c.meta }]}>
-          {`Te cuesta ${gain.cost} · ${gain.verb} `}<Text style={[t.metaStrong, { color: gain.loss ? c.terracota : c.salvia }]}>{gain.amount}</Text>
+        <Text testID="linea-ganancia" accessibilityLiveRegion="polite" style={[t.body, { color: c.meta }]}>
+          {/* P-53 (§2.10): «ganas» en salvia y «pierdes» en terracota; las dos cifras en Caslon y `figure`, nunca pintadas. */}
+          {'Te cuesta '}<Amount>{gain.cost}</Amount>{' · '}
+          <MoneyWord color={gain.loss ? c.terracota : c.salvia}>{gain.verb}</MoneyWord>{' '}<Amount>{gain.amount}</Amount>
         </Text>
       ) : null}
       {draft.budgetCents !== null ? (
-        <Text testID="quote-budget" style={[t.meta, t.money, { color: c.meta }]}>
-          {`Presupuesto ${formatMoney(draft.budgetCents)}`}
-          {over > 0 ? <Text style={[t.metaStrong, { color: c.terracota }]}>{` · te pasas ${formatMoney(over)}`}</Text> : null}
+        <Text testID="quote-budget" style={[t.meta, { color: c.meta }]}>
+          {'Presupuesto '}<Amount>{formatMoney(draft.budgetCents)}</Amount>
+          {over > 0 ? <><MoneyWord color={c.terracota}>{' · te pasas '}</MoneyWord><Amount>{formatMoney(over)}</Amount></> : null}
         </Text>
       ) : null}
     </View>
@@ -104,7 +107,7 @@ export function TariffChips({ chips, note, onChoose, disabled = false }: {
   const stacked = useTextScale() >= LARGE_TEXT;
   return (
     <View style={styles.tariffs}>
-      {note ? <Text testID="nota-precio-manual" style={[t.meta, t.money, { color: c.meta }]}>{note}</Text> : null}
+      {note ? <Text testID="nota-precio-manual" style={[t.meta, { color: c.meta }]}><AmountText text={note} /></Text> : null}
       <View accessibilityRole="radiogroup" accessibilityLabel="Precios de tu regla" style={[styles.chipGrid, stacked && styles.chipGridStacked]}>
         {chips.map((chip) => (
           <Chip key={chip.key} role="radio" label={chip.name} detail={chip.price} selected={chip.selected} disabled={disabled}
@@ -169,7 +172,7 @@ export function RecipeHeader({ cost, counter }: { cost: string; counter: boolean
   return (
     <View style={styles.recipeHeader}>
       <Text accessibilityRole="header" style={[t.label, { color: c.meta }]}>Receta</Text>
-      {counter ? null : <Text style={[t.meta, t.money, { color: c.meta }]}>{`Te cuesta ${cost}`}</Text>}
+      {counter ? null : <Text style={[t.meta, { color: c.meta }]}>{`Te cuesta ${cost}`}</Text>}
     </View>
   );
 }

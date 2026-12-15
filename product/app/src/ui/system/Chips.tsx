@@ -72,9 +72,10 @@ export function Chip({ label, selected, onPress, detail, role = 'button', icon, 
           <Overlay on={pressed && !disabled} />
           <View style={styles.chipName}>
             {mark ? <SystemIcon icon={mark} color={look.text} size={SMALL_ICON} /> : null}
-            <Text style={[t.metaStrong, styles.text, detail ? t.money : null, { color: look.text }]}>{label}</Text>
+            <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{label}</Text>
           </View>
-          {detail ? <Text style={[t.metaStrong, t.money, styles.text, { color: look.text }]}>{detail}</Text> : null}
+          {/* P-53 (3A): la tarifa es un dato en Libre Franklin, nombre y precio; sin cifras tabulares, que la sans no trae. */}
+          {detail ? <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{detail}</Text> : null}
         </>
       )}
     </Pressable>
@@ -127,7 +128,8 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
               onPress={() => { if (!selected) onChange(option.value); }}
               style={[styles.segment, stacked ? styles.segmentStacked : styles.segmentRow, { backgroundColor: look.background }]}>
               {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}
-              <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{option.label}</Text>
+              {/* F2: el segmento es una etiqueta, en 500 (QA #410, n4); el chip sigue en 600, como el prototipo. */}
+              <Text style={[t.meta, styles.text, { fontFamily: t.label.fontFamily, color: look.text }]}>{option.label}</Text>
             </Pressable>
           );
         })}
@@ -138,7 +140,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: heights.touch, borderRadius: radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    minHeight: heights.touch, borderRadius: radii.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 6, paddingHorizontal: spacing.s16, paddingVertical: spacing.s8, overflow: 'hidden', alignSelf: 'flex-start', maxWidth: '100%',
   },
   overlay: { backgroundColor: PRESSED_OVERLAY },
@@ -146,9 +148,9 @@ const styles = StyleSheet.create({
   chipName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: '100%' },
   text: { textAlign: 'center', flexShrink: 1 },
   group: { alignSelf: 'stretch', gap: spacing.s4 },
-  // Radio del grupo igual al de un campo; el del segmento, concéntrico (14 − 4).
+  // P-53: el grupo y el segmento llevan el mismo radio de control (4 px), como un campo.
   track: { borderRadius: radii.field, padding: spacing.s4, gap: spacing.s4 },
-  segment: { minHeight: heights.touch, borderRadius: radii.field - spacing.s4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: spacing.s8 },
+  segment: { minHeight: heights.touch, borderRadius: radii.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: spacing.s8 },
   segmentRow: { flex: 1, flexBasis: 0, minWidth: 0 },
   segmentStacked: { alignSelf: 'stretch' },
 });

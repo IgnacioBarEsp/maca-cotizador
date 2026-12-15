@@ -45,13 +45,21 @@ proponer un rol nuevo junto con su variante, con su valor en cada tema implement
 | Contenido / secundario | `text` `#4A4A4A` / `muted` `#5E6873` | Contenido / dato secundario |
 | Divisor | `line` `#D9DAD7` | Divisor fino y trazo de la cinta |
 | Campo | `fieldLine` `#7D8A96` | La línea bajo un campo |
-| Editable | `clientEditable` `#7D8A96` | El subrayado y el lápiz de lo editable (regla 7) |
+| Editable | `clientEditable` `#7D8A96` | El lápiz de lo editable (regla 7) |
 | Selección | `priceSelected` `#F1E5C3` | La fila elegida de Precios y descuentos; su texto y sus acciones van en `ink` |
 | Acento | `gold` `#C9A227` / `goldText` `#755B00` | Elegido, pagado o hecho (regla 5); `goldText` cuando es texto |
 | Foto | `photo` `#EFE5D8` | El marco de una foto mientras no está |
 | Carga | `skeleton` `#E3D6C4` | El bloque del skeleton sobre el marco (P-14) |
 | Interruptor apagado | `switchOff` `#6F7C89` | La pista de un interruptor apagado |
 | Peligro | `danger` `#9B2C2C` | Errores y cancelaciones |
+| Tonal | `tonal` `#EAE3D6` | El relleno de un botón apagado y de una opción sin elegir |
+| Hecho | `sage` `#2F6B4F` | La palomita de «Guardado» y las palabras «Pagado», «Quedará saldo» y «ganas» |
+| Cifra | `figure` `#1C2630` | Toda cifra de dinero. En Oscuro es la tinta |
+| Filete | `rule`, el de la línea del campo, `#8E8474` | Los dos filetes de la fila que lleva a otro lugar |
+
+En el sistema base (`src/ui/system/tokens.ts`) `sage` se llama `salvia`; la etiqueta del botón apagado es `offLabel`.
+
+La serif es Libre Caslon Text 400. La sans es Libre Franklin en 400, 500 y 600 (SIL OFL 1.1); sustituye a Plus Jakarta Sans en la app, y la landing conserva la suya.
 
 | Letra | Tamaño | Papel |
 |---|---|---|
@@ -62,17 +70,24 @@ proponer un rol nuevo junto con su variante, con su valor en cada tema implement
 | Sans `body` | 15/22 | Contenido, opciones y datos |
 | Sans `small` | 13/19 | Dato secundario bajo una fila |
 | Sans `strong` | 15, peso 600 | «‹ Atrás», las filas de acción y el nombre de un interruptor |
-| Sans `button` | 15.5, peso 700 | La etiqueta de un botón o de una acción de texto suelta |
+| Serif `button` | 17/22, peso 400 | La etiqueta de un botón lleno: principal, destructivo, apagado y ocupado |
+| Sans `action` | 16, peso 500 | El botón secundario, con su raya, y la acción de texto suelta |
+| Sans `state` | 13, peso 600 | La palabra del estado de un pedido, junto a su glifo |
+
+**Un dato, una letra.** La serif con cifras tabulares es para la cifra que va sola: el dinero, «× 2.60» y la columna de horas de la agenda. Toda cifra dentro de un texto va en la letra de ese texto: «Al 100 %», «D1-0002», «4 tallos», «hoy 11:20 a. m.». Libre Franklin no trae cifras tabulares: ninguna cifra en sans se alinea en columna ni cambia en vivo. El peso 700 deja de cargarse.
+
+**El color va en la palabra, nunca en la cifra.** La cifra de dinero usa `figure`. «Falta» y «por cobrar» van en `goldText`; «Pagado», «Quedará saldo» y «ganas», en `sage`.
 
 La escala es de partida: un papel nuevo se propone igual que un rol de color.
 
 **Mínimos** (se miden en cada variante, antes de elegir):
 - **Margen:** 20 en el contenido.
 - **Objetivo táctil:** 48.
+- **Radios:** hoja 24, tarjeta 16, control 4 (botón, campo, opción y buscador). La cápsula queda solo en la pestaña elegida de la barra.
 - **Contraste por par.** Cada par de primer plano y fondo se valida sobre su fondo real (superficie, papel, selección,
   foto) en cada tema implementado (hoy, Día): texto ≥4.5:1; indicador, borde de control o ícono que lleva un estado ≥3:1. Medidos en Día:
   `gold` sobre crema 2.15:1, nunca solo; `fieldLine` sobre crema 3.14:1; sobre `priceSelected`, `ink` 7.35:1, `muted`
-  4.52:1 y `blue` 4.34:1 (no pasa: ahí se usa `ink`). El dorado sobre la selección solo refuerza.
+  4.52:1 y `blue` 4.34:1 (no pasa: ahí se usa `ink`). El dorado sobre la selección solo refuerza. Del sistema base (P-53): etiqueta del botón lleno, `paper` sobre `ink`, 9.08:1, y sobre `danger`, 7.41:1; glifo de estado en `ink` 8.2:1; `goldText` 5.73:1, `danger` 6.68:1 y `sage` 5.59:1 sobre crema. Sobre `tonal`, `muted` da 4.44:1 y no pasa: la etiqueta del botón apagado usa `#525C66`, que da 5.34:1. `figure` da 13.62:1 sobre crema y 15.1:1 sobre papel; sobre el extremo oscuro del fondo (`#F0EADF`), el peor texto da 5.26:1; el filete da 3.27:1.
 - **Texto al 200 % efectivo** (escala del sistema o del navegador): nada se corta. La barra inferior y el riel también se
   prueban así: se permite reflujo, más altura o una navegación adaptada, siempre con los rótulos completos, el foco
   visible y objetivos de 48. **Incumplimiento conocido:** la barra y el riel limitan hoy sus rótulos a 1.2×
@@ -90,12 +105,12 @@ comillas «»; singular con 1; ninguna cifra sola en su línea.
 Son diez como máximo. Una regla nueva reemplaza a otra o se funde con ella.
 
 1. **Una tarea y un protagonista.** El título nombra lo que se ve. Lo más grande es el dato que responde «¿qué es?» o «¿cómo va?».
-2. **Crema plana.** Se agrupa con aire. Sin cajas, sombras ni fondos. Divisores solo entre 4 filas iguales o más.
-3. **Dos letras, dos papeles.** La serif nombra: títulos, ramos, clientas, cifras y el paso o la fila que lleva a otro lugar por su nombre. La sans dice todo lo demás: un verbo que actúa aquí y lo que la florista escribió. Sin negritas en el contenido.
-4. **La acción pesa menos que el dato y vive junto a lo que mueve.** Texto o contorno. Lleno solo en la única acción de una pantalla de utilidad, como la clave, o en «Entrar» (§6). Nunca sola al fondo, después de un hueco.
+2. **Papel con luz.** Se agrupa con aire. Sin cajas ni fondos tenues. El fondo es papel: un degradado vertical leve y un grano fijo, sin movimiento. La sombra es solo de lo que flota sobre el contenido (hoja, barra inferior, pie de acción, botón lleno y foto), teñida de tinta y con una sola luz desde arriba; en Oscuro no hay sombra ni cambio de tono, hay un filete. El contenido nunca lleva sombra. Divisores solo entre 4 filas iguales o más; la excepción es la fila que lleva a otro lugar, entre dos filetes (P-53).
+3. **Dos letras, dos papeles.** La serif nombra: títulos, ramos, clientas, cifras y el paso o la fila que lleva a otro lugar por su nombre. La sans dice todo lo demás: lo que la florista escribió, los datos y las acciones de texto. La etiqueta de un botón lleno va en serif (P-53, elegido por Ignacio). Sin negritas en el contenido.
+4. **La acción pesa menos que el dato y vive junto a lo que mueve.** Texto, o texto con una raya fina debajo. El contorno ya no se usa en botones. Lleno en la acción principal de una hoja o de una pantalla, una sola a la vista. Nunca sola al fondo, después de un hueco.
 5. **Un dorado, con significado:** elegido, pagado o hecho. El moño es la firma de la casa: corona Ajustes y marca un logro o una relación (tabla 3). Nunca adorna una pantalla de trabajo.
 6. **Un símbolo, un significado.** En una pantalla, cada forma dice una sola cosa (§7).
-7. **Editable es un subrayado fino con el lápiz al final,** solo en lo que se cambia seguido. Se edita ahí mismo, con su misma letra.
+7. **Editable es el lápiz al final, sin subrayado,** solo en lo que se cambia seguido. La raya fina bajo un texto significa botón secundario (P-53). Se edita ahí mismo, con su misma letra.
 8. **Palabras de florista, pocas.** Una idea por línea, ninguna línea de ayuda y nada repetido. Se explica con un dato.
 9. **Cada acción en su lugar, por complejidad, espacio y recuperación,** no por número de campos. Sobre el dato: un cambio corto y reversible, o expandir en contexto. En una hoja: una captura breve que cabe con el teclado abierto y el texto al 200 %. En otra pantalla: trabajo largo, que pide espacio o que cuesta rehacer. Deshacer antes que confirmar, con lo usual ya puesto: un borrado nuevo se revierte; se puede confirmar además lo grave y reversible (como cancelar un pedido), y lo irreversible por naturaleza se confirma sin Deshacer, anotado como deuda. Se verifica teclado, foco, cierre y retorno al control de origen.
 10. **Mostrar no mueve el esqueleto.** Lo que se abre va encima y se cierra de forma obvia: un globo anclado a su control para leer algo breve, una hoja para capturar y la ventana de la casa, nacida de su control, para confirmar. Solo expandir en contexto, a pedido de la florista, empuja lo de abajo.
@@ -109,14 +124,19 @@ fila de la galería dice alcance, motivo y evidencia. Parecerse a otra pantalla 
 |---|---|---|
 | Cinta de pie con etapas | El detalle de algo que avanza (pedido, cotización) | Listas y formularios |
 | Paso-acción (círculo de tinta y nombre en serif) | Avanzar una etapa dentro de la cinta | Confirmar una hoja o un formulario |
-| Punto lleno y aro vacío | Pagado y falta, hecho y pendiente, en la cinta | Elegir una opción |
+| Círculo que se llena (vacío, un cuarto, medio, tres cuartos, lleno; punteado si se canceló) con su palabra | El estado de un pedido: agenda, detalle, comprobante y escritorio | Pagado y falta (lo dice el texto), elegir una opción, o un punto suelto de adorno o de aviso |
 | Fila con check de tinta | Elegir una entre pocas opciones | Mostrar un estado |
 | Fila en selección (`priceSelected`, texto en `ink`) | La fila elegida de Precios y descuentos | Cualquier otra selección |
 | Fila de íconos Escribir, Llamar, Cotizar | La ficha de la clienta | Pedidos y cotizaciones |
 | Globo anclado | Leer algo breve, como la nota de la tarjeta | Capturar datos |
 | Hoja corta | Una captura breve sin salir, como un pago (regla 9) | Leer o navegar; nunca una sobre otra |
 | Ventana de la casa | Confirmar salir sin guardar o algo irreversible, nacida del control que la abrió | Capturar datos o leer |
-| Botón de contorno a lo ancho | La única acción de una hoja o de una pantalla de trabajo | Junto a otro botón |
+| Botón lleno a lo ancho (radio 4, etiqueta en serif) | La acción principal de una hoja o de una pantalla de trabajo, en su pie | Dos llenos a la vista |
+| Botón secundario: texto con raya fina de 1 px en tinta | La segunda acción, junto al lleno o sola en una fila; también el atajo «Completar anticipo» bajo el campo del importe | Enlaces, datos editables y títulos |
+| Botón apagado: relleno tonal, etiqueta secundaria y su causa escrita debajo | Una acción que todavía no se puede hacer | Datos de solo lectura; nunca sin su causa |
+| Indicador de guardado: glifo de trazo y texto, sin fondo | La cabecera de las raíces, el riel, Ajustes y «Guardado y avisos» | Cápsulas, puntos de color y fondos tenues |
+| Fila entre filetes: sin relleno, un filete arriba y otro abajo, flecha a la derecha | Una fila sola que lleva a otro lugar: la ficha del ramo en el editor y el aviso «N cotización aceptada por apartar» | Filas de una lista, datos sin destino; nunca con punto ni con franja de color a un lado |
+| Sombra de lo que flota | Hoja, barra inferior, pie de acción, botón lleno y foto de ramo | Tarjetas, filas, campos y cualquier contenido |
 | «+» al final de la lista | Agregar una fila igual a las demás | Otra acción |
 | Regla graduada | Elegir el porcentaje en Calcular porcentaje | Otros números |
 | Listón de conversión | La ficha de la clienta: cuántas cotizaciones se volvieron pedido | Otra cifra o adorno |
@@ -175,6 +195,8 @@ Todo lo que carga, se vacía o falla se diseña con su pantalla, no después.
 - **Error.** Dice qué pasó y qué hacer, junto a lo que falló, y conserva lo escrito.
 - **Avisos breves.** Un aviso que pide actuar va junto al dato que lo provoca. Los demás son de baja prioridad: no tapan la acción, no llevan lo único que importa y el lector de pantalla los anuncia.
 - **Deshacer.** Junto al dato, de preferencia, o en un snackbar con tiempo suficiente y alcanzable con teclado.
+- **Estado del pedido.** Glifo más palabra, sin caja: un círculo de 16 que se llena por cuartos y la palabra en tinta (P-53). «Cancelado» lleva el trazo punteado. La palabra lleva el significado; el glifo es decorativo para el lector de pantalla.
+- **Guardado y dinero.** El indicador usa una lista cerrada de textos, cada uno con su glifo y sin fondo: neutro si no hay nada pendiente, ocre si algo espera y `danger` si pide resolver. «Sin anticipo» es texto en ocre. Ningún glifo del indicador es un círculo.
 
 ## 6. Acceso
 
@@ -186,7 +208,7 @@ aunque la regla 8 pida pocas palabras.
 ## 7. Íconos, fotos e ilustraciones
 
 - **Íconos.** Con rótulo visible, salvo el ⋮ (P-33), que lleva nombre accesible, y los decorativos, que se ocultan
-  al lector de pantalla. Relleno o contorno solo si aclara la selección (relleno = elegido), no como adorno.
+  al lector de pantalla. Relleno o contorno solo si aclara la selección (relleno = elegido) o el avance de un pedido (el círculo de estado, P-53), no como adorno.
 - **Fotos e ilustraciones.** Cada una tiene un propósito, un texto alternativo (o se marca decorativa), un respaldo si no
   carga y cuidado de privacidad: sin datos de clientas ni caras sin permiso. En zonas de trabajo, fotos reales del
   taller antes que imágenes generadas por IA.

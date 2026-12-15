@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(join(__dirname, path), 'utf8');
 describe('fuentes de la marca por plataforma (#233)', () => {
   const names = Object.values(fontAssets);
 
-  it('la web carga las seis en WOFF2 válido, sin TTF', () => {
+  it('la web carga las cinco en WOFF2 válido, sin TTF', () => {
     const web = read('fontSources.ts');
     expect(web).not.toMatch(/\.ttf|@expo-google-fonts/);
     for (const name of names) {
@@ -29,7 +29,7 @@ describe('fuentes de la marca por plataforma (#233)', () => {
   });
 
   it('las fuentes web llevan su licencia', () => {
-    for (const licence of ['OFL-LibreCaslonText.txt', 'OFL-PlusJakartaSans.txt']) {
+    for (const licence of ['OFL-LibreCaslonText.txt', 'OFL-LibreFranklin.txt']) {
       expect(readFileSync(join(fontsDir, licence), 'utf8')).toContain('SIL OPEN FONT LICENSE Version 1.1');
     }
     expect(existsSync(join(fontsDir, 'README.md'))).toBe(true);

@@ -62,9 +62,9 @@ function DocumentBody({ shared, clientName, depositPercent, photo, documentRef, 
           <Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.hero, styles.center, { color: c.ink }]}>{shared.finalPrice}</Text>
           {shared.promo ? <Text style={[t.meta, styles.center, { color: c.ocre }]}>{shared.promo.label}</Text> : null}
           {shared.deposit !== '' ? (
-            <Text style={[t.rowTitle, t.money, styles.center, { color: c.ink }]}>{`Anticipo para apartar (${depositPercent} %): ${shared.deposit}`}</Text>
+            <Text style={[t.rowTitle, styles.center, { color: c.ink }]}>{`Anticipo para apartar (${depositPercent} %): ${shared.deposit}`}</Text>
           ) : null}
-          <Text style={[t.meta, t.money, styles.center, { color: c.meta }]}>{`Válida hasta el ${shared.validity}`}</Text>
+          <Text style={[t.meta, styles.center, { color: c.meta }]}>{`Válida hasta el ${shared.validity}`}</Text>
         </View>
         <View style={styles.shop}>
           <Bow size={32} />

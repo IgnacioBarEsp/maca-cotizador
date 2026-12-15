@@ -1,5 +1,7 @@
 import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
-import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
+import { LibreFranklin_400Regular } from '@expo-google-fonts/libre-franklin/400Regular';
+import { LibreFranklin_500Medium } from '@expo-google-fonts/libre-franklin/500Medium';
+import { LibreFranklin_600SemiBold } from '@expo-google-fonts/libre-franklin/600SemiBold';
 import { useFonts } from 'expo-font';
 import { useEffect, useState, type ComponentType } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -77,7 +79,7 @@ let failNextChange = false;
 browser.failNextQuoteEditorChange = () => { failNextChange = true; };
 
 export function QuoteEditorFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
-  const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
+  const [fonts] = useFonts({ LibreCaslonText_400Regular, LibreFranklin_400Regular, LibreFranklin_500Medium, LibreFranklin_600SemiBold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [phase, setPhase] = useState<Phase>('lista');
   const [message, setMessage] = useState('');

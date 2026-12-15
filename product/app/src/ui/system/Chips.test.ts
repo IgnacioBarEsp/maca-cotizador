@@ -28,11 +28,11 @@ const SIZES = [{ value: 'chico', label: 'Chico' }, { value: 'mediano', label: 'M
 const segmented = () => createElement(Segmented<'chico' | 'mediano' | 'grande'>, { options: SIZES, value: 'mediano', onChange: () => undefined, label: 'Tamaño' });
 
 describe('Chip', () => {
-  it('48 de alto, cápsula, relleno tonal con texto tinta de 13 y sin contorno', () => {
+  it('48 de alto, radio 4 de control (P-53, ya no cápsula), relleno tonal con texto tinta de 13 y sin contorno', () => {
     const markup = draw(createElement(Chip, { label: 'Hoy', selected: false, onPress: () => undefined }));
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"borderRadius":9999');
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"borderRadius":4');
+    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
     expect(markup).toContain('"color":"#2E4A63"');
     expect(markup).toContain('"fontSize":13');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
@@ -68,11 +68,13 @@ describe('Chip', () => {
 });
 
 describe('Chip · variantes del lote 4 (P-50)', () => {
-  it('«radio» con detalle: dos líneas en cifras tabulares, 52 de alto, el lector oye nombre y precio y «marcado»', () => {
+  it('«radio» con detalle: dos líneas en Libre Franklin (P-53, 3A), 52 de alto, el lector oye nombre y precio y «marcado»', () => {
     const markup = draw(createElement(Chip, { role: 'radio', label: 'Al 69 %', detail: '$720.00', selected: true, onPress: () => undefined }));
     expect(markup).toContain('role="radio" aria-label="Al 69 %, $720.00" aria-checked="true"');
     expect(markup).toContain('"minHeight":52');
-    expect(markup).toContain('"fontVariant":["tabular-nums"]');
+    // La sans no trae `tnum` (QA #410, m1): pedir cifras tabulares ahí no hace nada, y la tarifa no cambia de letra.
+    expect(markup).not.toContain('tabular-nums');
+    expect(markup).not.toContain('LibreCaslon');
     expect(markup).toContain('data-icon="Check"');
   });
 
@@ -93,7 +95,7 @@ describe('ActionChip', () => {
     expect(markup).toContain('aria-label="Llamar"');
     expect(markup).toContain('data-icon="Search"');
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
     expect(markup).not.toMatch(/"border(Width|Color)"|#755B00|#2F6B4F|#9B2C2C/);
   });
 });
@@ -104,8 +106,12 @@ describe('Segmented', () => {
     expect(markup).toContain('role="radiogroup" aria-label="Tamaño"');
     expect(markup.match(/role="radio"/g)).toHaveLength(3);
     expect(markup.match(/"minHeight":48/g)).toHaveLength(3);
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
+    // F2 (QA #410, n4): la etiqueta del segmento va en 500, no en 600.
+    // Tres segmentos y el nombre del grupo («Tamaño»), todos en 500.
+    expect(markup.match(/"fontFamily":"LibreFranklin_500Medium"/g)).toHaveLength(4);
+    expect(markup).not.toContain('LibreFranklin_600SemiBold');
   });
 
   it('la elegida va en superficie con palomita y texto pizarra; solo una marcada', () => {

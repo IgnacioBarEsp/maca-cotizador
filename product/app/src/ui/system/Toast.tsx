@@ -52,7 +52,7 @@ export function UndoToast({ text, onUndo, onDone }: UndoToastProps) {
       <Text accessibilityLiveRegion="polite" style={[t.body, large ? styles.textLarge : styles.text, { color: look.text }]}>{text}</Text>
       {onUndo ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Deshacer: ${text}`} onPress={() => { onUndo(); onDone?.(); }} style={[styles.action, large && styles.actionLarge]}>
-          <Text style={[t.button, styles.underline, { color: look.action }]}>Deshacer</Text>
+          <Text style={[t.action, styles.underline, { color: look.action }]}>Deshacer</Text>
         </Pressable>
       ) : null}
     </Animated.View>

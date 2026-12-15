@@ -32,6 +32,14 @@ export interface Palette {
   salvia: string; salviaSoft: string;
   terracota: string; terracotaSoft: string;
   pizarra: string; pizarraSoft: string;
+  /** P-53: relleno de un botón apagado y de una opción sin elegir (`--color-tonal` de Fable). */
+  tonal: string;
+  /** P-53: la etiqueta del botón apagado sobre `tonal` (meta da 4.44:1 ahí y no pasa). */
+  offLabel: string;
+  /** P-53, ronda 9: toda cifra de dinero. El color va en la palabra, nunca en la cifra. En Noche es la tinta. */
+  figure: string;
+  /** P-53, ronda 9: los dos filetes de la fila que lleva a otro lugar; el mismo gris que la línea del campo (3:1). */
+  rule: string;
 }
 
 export const palettes: Record<Scheme, Palette> = {
@@ -42,6 +50,7 @@ export const palettes: Record<Scheme, Palette> = {
     danger: '#9B2C2C', onDanger: '#FFFDF9',
     ocre: '#755B00', ocreSoft: '#FBF0D0', salvia: '#2F6B4F', salviaSoft: '#E3EFE6',
     terracota: '#9B2C2C', terracotaSoft: '#F6E3E0', pizarra: '#3B5B78', pizarraSoft: '#E6EDF3',
+    tonal: '#EAE3D6', offLabel: '#525C66', figure: '#1C2630', rule: '#8E8474',
   },
   noche: {
     bg: '#141A21', surface: '#1D2630', surfaceRaised: '#27323E', ink: '#F2ECE1', primary: '#F2ECE1', onPrimary: '#141A21',
@@ -50,6 +59,7 @@ export const palettes: Record<Scheme, Palette> = {
     danger: '#F0988E', onDanger: '#141A21',
     ocre: '#E7C873', ocreSoft: '#3A3112', salvia: '#8FCDA9', salviaSoft: '#1C3A2C',
     terracota: '#F0988E', terracotaSoft: '#45211E', pizarra: '#BBD0E2', pizarraSoft: '#22364A',
+    tonal: '#27323E', offLabel: '#A9B4BE', figure: '#F2ECE1', rule: '#6F7E8C',
   },
 };
 
@@ -59,16 +69,16 @@ export const DISABLED_OPACITY = 0.38;
 export const PRESSED_OVERLAY = 'rgba(0, 0, 0, 0.08)';
 
 /**
- * Familias que la app ya carga (Root, `fontSources`): Libre Caslon Text y Plus Jakarta Sans. Crimson Pro, Lato y
- * Recursive eran sustitutos de Stitch. Libre Caslon Text solo existe en 400, 400 itálica y 700: no tiene 600, así que el
- * «serif 600» de Fable se resuelve con 400 (cargada), que Fable eligió (A · 400) sobre 700. Plus Jakarta Sans sí
- * tiene 400, 500, 600 y 700, y las cuatro están cargadas. El respaldo de la serif es `serif`.
+ * Familias que la app carga (Root, `fontSources`). P-53 (F2, elegida por Ignacio el 15 dic): la sans es Libre Franklin
+ * en 400, 500 y 600 (SIL OFL 1.1) y sustituye a Plus Jakarta Sans; el 700 ya no se carga. La serif es Libre Caslon Text
+ * 400, para títulos, la etiqueta del botón lleno y la cifra que va sola. Libre Franklin no trae cifras tabulares: una
+ * cifra en sans no se alinea en columna ni cambia en vivo («un dato, una letra», ronda 9).
  */
 export const families = {
   serif: fontAssets.serif,
   sans: fontAssets.sans,
+  sansMedium: fontAssets.sansMedium,
   sansSemibold: fontAssets.sansSemibold,
-  sansBold: fontAssets.sansBold,
 } as const;
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
@@ -87,13 +97,26 @@ export function typeScale() {
     footerFigure: { fontFamily: serif, fontSize: 22, lineHeight: 28, ...tabular },
     sheetTitle: { fontFamily: serif, fontSize: 20, lineHeight: 26 },
     rowTitle: { fontFamily: families.sansSemibold, fontSize: 16, lineHeight: 22 },
-    button: { fontFamily: families.sansSemibold, fontSize: 16, lineHeight: 20 },
+    /** P-53 (B3): la etiqueta de un botón lleno (principal, destructivo, apagado y ocupado) va en serif 17/22. */
+    button: { fontFamily: serif, fontSize: 17, lineHeight: 22 },
+    /** P-53 (B3): el botón secundario, con su raya, y la acción de texto suelta: sans 500 de 16. */
+    action: { fontFamily: families.sansMedium, fontSize: 16, lineHeight: 22 },
+    /** P-53 (E1): la palabra del estado de un pedido, junto a su glifo. */
+    state: { fontFamily: families.sansSemibold, fontSize: 13, lineHeight: 18 },
     body: { fontFamily: families.sans, fontSize: 15, lineHeight: 21 },
     meta: { fontFamily: families.sans, fontSize: 13, lineHeight: 18 },
     metaStrong: { fontFamily: families.sansSemibold, fontSize: 13, lineHeight: 18 },
-    label: { fontFamily: families.sansSemibold, fontSize: 13, lineHeight: 16 },
+    /** F2: 500 en etiquetas (antes 600). */
+    label: { fontFamily: families.sansMedium, fontSize: 13, lineHeight: 16 },
+    /** P-53 (ronda 9): la cifra de dinero de una fila, en serif tabular; su palabra («Falta») sigue en sans. */
+    rowFigure: { fontFamily: serif, fontSize: 16, lineHeight: 22, ...tabular },
     value: { fontFamily: families.sans, fontSize: 16, lineHeight: 22 },
-    money: tabular,
+    /**
+     * Una cifra sola, en columna o que cambia en vivo (P-53, «Un dato, una letra»): Caslon tabular. Lleva la familia
+     * porque Libre Franklin no trae `tnum` y `tabular-nums` no hace nada en la sans (QA #410, m1). Una cifra dentro de un
+     * texto («Te cuesta $302.07») no lo usa: conserva la letra del texto.
+     */
+    money: { fontFamily: serif, ...tabular },
   } as const;
 }
 
@@ -102,7 +125,11 @@ export const MIN_TEXT = 13;
 /** Bordes (§6, «Forma»): campo 1 px y secundario 1.5 px; nada más lleva contorno. */
 export const borders = { field: 1, secondary: 1.5 } as const;
 
-export const radii = { field: 14, button: 14, thumb: 14, card: 16, sheet: 24, pill: 9999 } as const;
+/**
+ * P-53 (B3): hoja 24, tarjeta 16, control 4 (botón, campo, opción y buscador). La cápsula queda solo en la pestaña elegida
+ * de la barra inferior (y en el asa de la hoja, que no es control).
+ */
+export const radii = { control: 4, field: 4, button: 4, thumb: 14, card: 16, sheet: 24, pill: 9999 } as const;
 export const spacing = { s4: 4, s8: 8, s12: 12, s16: 16, page: 20, s24: 24, s32: 32 } as const;
 export const heights = {
   touch: 48, field: 52, button: 52, row: 56, bar: 64, orderRow: 72, footer: 72, fab: 56,

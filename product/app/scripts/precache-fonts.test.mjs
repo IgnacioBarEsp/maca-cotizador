@@ -16,10 +16,10 @@ const put = (path) => {
 describe('fuentes en la copia sin conexión (#233)', () => {
   it('encuentra las fuentes de la exportación, también las de node_modules', () => {
     put('index.html');
-    put('assets/assets/fonts/web/PlusJakartaSans_400Regular.abc.woff2');
+    put('assets/assets/fonts/web/LibreFranklin_400Regular.abc.woff2');
     put('assets/node_modules/@expo-google-fonts/x/X.def.ttf');
     assert.deepEqual(exportedFonts(dist), [
-      'assets/assets/fonts/web/PlusJakartaSans_400Regular.abc.woff2',
+      'assets/assets/fonts/web/LibreFranklin_400Regular.abc.woff2',
       'assets/node_modules/@expo-google-fonts/x/X.def.ttf',
     ]);
   });
@@ -39,7 +39,7 @@ describe('rutas que Cloudflare redirige (#231, #233)', () => {
   it('señala la ruta con @ que QA respondía con 307', () => {
     assert.deepEqual(pathsServedWithRedirect([
       'assets/node_modules/@expo-google-fonts/x/X.def.ttf',
-      '/assets/assets/fonts/web/PlusJakartaSans_400Regular.abc.woff2',
+      '/assets/assets/fonts/web/LibreFranklin_400Regular.abc.woff2',
       '_expo/static/js/web/index-0a1b.js',
       'index.html',
     ]), ['assets/node_modules/@expo-google-fonts/x/X.def.ttf']);
