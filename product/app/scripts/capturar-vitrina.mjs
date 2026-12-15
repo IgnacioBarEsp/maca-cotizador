@@ -21,7 +21,6 @@ const app = resolve(import.meta.dirname, '..');
 const out = resolve(process.argv[2] ?? join(app, '../../docs/residencia/ux/propuestas/lote2'));
 
 const SECTIONS = ['tokens', 'botones', 'pie', 'campo', 'buscador', 'hoja', 'confirmacion', 'aviso', 'vacio', 'esqueleto', 'pildoras', 'guardado', 'navegacion', 'iconos', 'chips', 'lista', 'importe'];
-// Variantes donde la especificación deja margen: cada una se captura con la B en Día al 100 %; la A sale en la serie base.
 
 /**
  * Lo que `brokenWords` no ve: cajas (íconos, botones, campos) que se salen de los 360 px, y texto de un campo que no
@@ -29,7 +28,8 @@ const SECTIONS = ['tokens', 'botones', 'pie', 'campo', 'buscador', 'hoja', 'conf
  */
 async function boxProblems(page) {
   return page.evaluate(() => {
-    const root = document.querySelector('[data-testid="vitrina"]');
+    // Toda la página, no solo la lista: también el pie fijo y lo que flota.
+    const root = document.body;
     const outside = [];
     const clipped = [];
     const hidden = (el) => el.closest('[aria-hidden="true"]') || Number(getComputedStyle(el).opacity) === 0;
@@ -39,6 +39,9 @@ async function boxProblems(page) {
       if (rect.width === 0 || rect.height === 0) continue;
       const name = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (el.textContent || '').trim().slice(0, 30) || el.tagName.toLowerCase();
       if (rect.right > innerWidth + 1 || rect.left < -1) outside.push(`${name} (se sale de la pantalla)`);
+      const role = el.getAttribute('role');
+      if ((role === 'button' || role === 'radio' || role === 'tab' || el.tagName === 'BUTTON') && !el.closest('[aria-disabled="true"]')
+        && (rect.width < 47.5 || rect.height < 47.5)) outside.push(`${name} (zona táctil ${Math.round(rect.width)} × ${Math.round(rect.height)})`);
       if (el.tagName === 'INPUT') {
         const shown = el.value || el.placeholder;
         if (shown && el.scrollWidth > el.clientWidth + 1) clipped.push(`«${shown}» (recortado dentro del campo)`);
@@ -51,6 +54,20 @@ async function boxProblems(page) {
 const index = [];
 const problems = [];
 const notes = [];
+const checks = [];
+
+/** Caja de un control por su nombre accesible (el último, si hay varios: el de la hoja abierta va encima). */
+async function boxOf(page, label, { exact = true } = {}) {
+  return page.evaluate(([wanted, whole]) => {
+    const all = [...document.querySelectorAll('[aria-label]')].filter((el) => (whole ? el.getAttribute('aria-label') === wanted : el.getAttribute('aria-label').startsWith(wanted)) && el.getClientRects().length);
+    const el = all.at(-1);
+    if (!el) return null;
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x, y, width, height };
+  }, [label, exact]);
+}
+const overlaps = (a, b) => a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const check = (name, ok, detail) => checks.push(`- ${ok ? 'PASS' : 'FAIL'} · ${name}: ${detail}`);
 let folder;
 let server;
 let browser;
@@ -112,19 +129,123 @@ try {
     }
   }
 
-  // Hojas abiertas de verdad, con velo: la hoja y la confirmación.
+  async function openPage({ scheme = 'dia', section, large = false, motion = 'reduce' }) {
+    const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: scheme === 'noche' ? 'dark' : 'light',
+      reducedMotion: motion, hasTouch: true, isMobile: true });
+    await scaleEveryText(context);
+    const page = await context.newPage();
+    page.setDefaultTimeout(20_000);
+    await page.goto(`${base}?vitrina&controles=0&tema=${scheme}&seccion=${section}`);
+    await page.getByTestId('vitrina').waitFor({ timeout: 60_000 });
+    if (large) await setTextSize(page, 200);
+    await page.waitForTimeout(500);
+    return { context, page };
+  }
+  const shot = async (page, name, meta) => {
+    await page.screenshot({ path: join(out, name + '.png') });
+    index.push({ name, ...meta });
+  };
+
+  // Hojas abiertas de verdad, con velo: la hoja y la confirmación, al 100 % y al 200 %.
   for (const [section, button, name] of [['hoja', 'Abrir la hoja con velo y resorte', 'hoja-abierta'], ['confirmacion', 'Abrir la confirmación', 'confirmacion-abierta']]) {
     for (const scheme of ['dia', 'noche']) {
-      const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce', hasTouch: true, isMobile: true });
-      const page = await context.newPage();
-      await page.goto(`${base}?vitrina&controles=0&tema=${scheme}&seccion=${section}`);
-      await page.getByTestId('vitrina').waitFor({ timeout: 60_000 });
-      await page.getByRole('button', { name: button }).click();
-      await page.waitForTimeout(800);
-      await page.screenshot({ path: join(out, `${name}-${scheme}.png`) });
-      index.push({ name: `${name}-${scheme}`, scheme, section, large: false, extra: 'abierta' });
+      for (const large of [false, true]) {
+        const { context, page } = await openPage({ scheme, section, large });
+        await page.getByRole('button', { name: button }).click();
+        await page.waitForTimeout(800);
+        const found = [...await brokenWords(page, 'body'), ...(await boxProblems(page)).outside];
+        const label = `${name}-${scheme}${large ? '-200' : ''}`;
+        if (found.length) problems.push(`${label}: ${found.slice(0, 6).join(', ')}`);
+        await shot(page, label, { scheme, section, large, extra: 'abierta' });
+        await context.close();
+      }
+    }
+  }
+
+  // Astra #401, Major 3: el aviso con «Deshacer» no tapa el botón del pie, al 100 % ni al 200 %.
+  for (const large of [false, true]) {
+    for (const scheme of ['dia', 'noche']) {
+      const { context, page } = await openPage({ scheme, section: 'pie', large });
+      await page.getByRole('button', { name: 'Mostrar el aviso sobre el pie' }).click();
+      await page.waitForTimeout(600);
+      const undo = await boxOf(page, 'Deshacer:', { exact: false });
+      const toast = await page.evaluate(() => {
+        const button = [...document.querySelectorAll('[aria-label^="Deshacer:"]')].at(-1);
+        const { x, y, width, height } = button.parentElement.getBoundingClientRect();
+        return { x, y, width, height };
+      });
+      const pay = await boxOf(page, 'Cobrar');
+      const label = `aviso-sobre-pie-${scheme}${large ? '-200' : ''}`;
+      check(`Aviso sobre el pie, ${scheme === 'dia' ? 'Día' : 'Noche'}${large ? ' al 200 %' : ''}`, Boolean(undo && pay) && !overlaps(toast, pay),
+        `aviso de y=${Math.round(toast.y)} a ${Math.round(toast.y + toast.height)}; «Cobrar» de y=${Math.round(pay?.y ?? 0)} a ${Math.round((pay?.y ?? 0) + (pay?.height ?? 0))}`);
+      await shot(page, label, { scheme, section: 'pie', large, extra: 'aviso abierto' });
       await context.close();
     }
+  }
+
+  // Astra #401, Major 2: mientras dice «Borrando…», ni «Cancelar», ni la ×, ni el velo, ni Escape cierran la hoja.
+  {
+    const { context, page } = await openPage({ section: 'confirmacion' });
+    await page.getByRole('button', { name: 'Abrir la confirmación' }).click();
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: 'Borrar Ramo Luna' }).last().click();
+    await page.waitForTimeout(300);
+    const busy = await boxOf(page, 'Borrando…');
+    await page.getByRole('button', { name: 'Cancelar' }).last().click({ force: true }).catch(() => undefined);
+    await page.getByRole('button', { name: 'Cerrar' }).last().click({ force: true }).catch(() => undefined);
+    await page.getByTestId('velo').click({ position: { x: 180, y: 60 }, force: true }).catch(() => undefined);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    const stillOpen = await page.getByText('¿Borrar Ramo Luna?').count();
+    await shot(page, 'confirmacion-borrando-dia', { scheme: 'dia', section: 'confirmacion', large: false, extra: 'borrando, tras intentar cerrar' });
+    check('Confirmación con el borrado en curso', Boolean(busy) && stillOpen >= 2,
+      `«Borrando…» ${busy ? 'visible' : 'ausente'}; tras «Cancelar», ×, velo y Escape la hoja ${stillOpen >= 2 ? 'sigue abierta' : 'se cerró'}`);
+    await page.waitForTimeout(4500);
+    const closed = (await page.getByText('¿Borrar Ramo Luna?').count()) === 1;
+    check('Confirmación al terminar el borrado', closed, closed ? 'la hoja se cierra sola al cumplirse la promesa' : 'la hoja sigue abierta');
+    await context.close();
+  }
+
+  // E14 y Astra #401, Minor 10: la hoja en tres cuadros, con movimiento normal y reducido (el de Edge, heredado).
+  for (const motion of ['no-preference', 'reduce']) {
+    const { context, page } = await openPage({ section: 'hoja', motion });
+    const started = Date.now();
+    await page.getByRole('button', { name: 'Abrir la hoja con velo y resorte' }).click();
+    for (const at of [30, 150, 1350]) {
+      await page.waitForTimeout(Math.max(0, at - (Date.now() - started)));
+      const label = `hoja-movimiento-${motion === 'reduce' ? 'reducido' : 'normal'}-${String(at).padStart(4, '0')}ms`;
+      await shot(page, label, { scheme: 'dia', section: 'hoja', large: false, extra: `${motion === 'reduce' ? 'movimiento reducido' : 'movimiento normal'}, ${at} ms después del toque` });
+    }
+    await context.close();
+  }
+
+  // Astra #401, Major 5: al 200 % la lupa conserva su ancho y la × queda dentro de los 360 px.
+  for (const scheme of ['dia', 'noche']) {
+    const { context, page } = await openPage({ scheme, section: 'buscador', large: true });
+    const parts = await page.evaluate(() => {
+      const clear = [...document.querySelectorAll('[aria-label="Borrar búsqueda"]')][0];
+      const box = clear?.parentElement;
+      const icon = box?.firstElementChild;
+      const input = box?.querySelector('input');
+      const r = (el) => el ? el.getBoundingClientRect() : null;
+      return { icon: r(icon)?.width ?? 0, input: r(input)?.width ?? 0, clearRight: r(clear)?.right ?? 999, clearWidth: r(clear)?.width ?? 0 };
+    });
+    check(`Buscador al 200 %, ${scheme === 'dia' ? 'Día' : 'Noche'}`, parts.icon > 0 && parts.input > 0 && parts.clearRight <= 360 && parts.clearWidth >= 47.5,
+      `lupa ${Math.round(parts.icon)} px, texto ${Math.round(parts.input)} px, × de ${Math.round(parts.clearWidth)} px que termina en x=${Math.round(parts.clearRight)}`);
+    await context.close();
+  }
+
+  // E12: límites táctiles visibles de la ×, «Deshacer», el indicador y la fila «Estado».
+  const touch = [];
+  for (const [section, labels] of [['buscador', ['Borrar búsqueda']], ['aviso', ['Deshacer: Pago de $480.00 anotado · Saldo $0.00']], ['guardado', ['Guardado. Abrir Guardado y avisos', 'Sin conexión · 2 solo aquí. Abrir Guardado y avisos']], ['pildoras', ['Estado: En camino. Cambiar estado']]]) {
+    const { context, page } = await openPage({ section });
+    await page.addStyleTag({ content: '[role="button"],button{outline:2px dashed #C0392B!important;outline-offset:-2px}' });
+    for (const label of labels) {
+      const box = await boxOf(page, label);
+      touch.push(`- ${label.split('.')[0]}: ${box ? `${Math.round(box.width)} × ${Math.round(box.height)}` : 'no encontrado'}${box && box.width >= 47.5 && box.height >= 47.5 ? ' (PASS)' : ' (FAIL)'}`);
+    }
+    await shot(page, `limites-${section}-dia`, { scheme: 'dia', section, large: false, extra: 'límites táctiles marcados' });
+    await context.close();
   }
 
   // Hoja de contactos: miniaturas de cada captura con su nombre, en una sola imagen.
@@ -155,9 +276,18 @@ try {
     '',
     '## Palabras partidas o fuera de la pantalla',
     '',
-    'Revisa cada palabra (`brokenWords`) y cada caja visible (ícono, botón, campo): ninguna puede salirse de los 360 px.',
+    'Revisa cada palabra (`brokenWords`) y cada caja visible de toda la página, con el pie fijo y lo que flota (ícono, botón,',
+    'campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48 o más.',
     '',
     ...(problems.length ? problems.map((line) => `- ${line}`) : ['- Ninguna.']),
+    '',
+    '## Comprobaciones de interacción (Edge)',
+    '',
+    ...checks,
+    '',
+    '## Límites táctiles (E12)',
+    '',
+    ...touch,
     '',
     '## Texto recortado dentro de un campo',
     '',
@@ -168,6 +298,7 @@ try {
   ];
   await writeFile(join(out, 'capturas.md'), lines.join('\n'));
   console.log(`${index.length} capturas en ${out}; problemas: ${problems.length}; recortes en campos: ${notes.length}`);
+  for (const line of [...checks, ...touch]) console.log('  ' + line);
   for (const line of problems) console.log('  ' + line);
   for (const line of notes) console.log('  nota: ' + line);
 } finally {

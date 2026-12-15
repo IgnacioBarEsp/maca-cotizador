@@ -11,7 +11,7 @@ import { KeyboardRoom, Modal } from '../sheet';
 import { SystemIcon } from './Icon';
 import { dragCloses, sheetEnter, sheetExit, veilDuration } from './motion';
 import { useSystem } from './SystemProvider';
-import { heights, radii, spacing } from './tokens';
+import { DISABLED_OPACITY, heights, radii, spacing } from './tokens';
 
 export interface SheetPanelProps {
   title: string;
@@ -22,21 +22,29 @@ export interface SheetPanelProps {
   accessibilityLabel?: string;
   /** Se llama mientras el asa se arrastra, con el desplazamiento hacia abajo en px. */
   onDrag?: (dy: number) => void;
+  /**
+   * false mientras algo no se puede interrumpir (un borrado en curso): ×, velo, atrás y arrastre no cierran, y la ×
+   * queda al 38 %. Se lee en cada gesto, no solo al montar.
+   */
+  dismissible?: boolean;
 }
 
 /** La hoja sin ventana: se dibuja en línea en la vitrina y dentro de `SystemSheet`. */
-export function SheetPanel({ title, onClose, children, footer, accessibilityLabel, onDrag }: SheetPanelProps) {
+export function SheetPanel({ title, onClose, children, footer, accessibilityLabel, onDrag, dismissible = true }: SheetPanelProps) {
   const { c, t } = useSystem();
   const insets = useSafeAreaInsets();
   const height = useRef(600);
+  // El gesto se crea una vez: lee los valores de hoy por ref, para no quedarse con el primer `onClose` ni el primer bloqueo.
+  const latest = useRef({ onClose, onDrag, dismissible });
+  latest.current = { onClose, onDrag, dismissible };
   const drag = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 4,
-    onPanResponderMove: (_, gesture) => onDrag?.(Math.max(0, gesture.dy)),
+    onMoveShouldSetPanResponder: (_, gesture) => latest.current.dismissible && gesture.dy > 4,
+    onPanResponderMove: (_, gesture) => latest.current.onDrag?.(Math.max(0, gesture.dy)),
     onPanResponderRelease: (_, gesture) => {
-      onDrag?.(0);
-      if (dragCloses(gesture.dy, height.current)) onClose();
+      latest.current.onDrag?.(0);
+      if (latest.current.dismissible && dragCloses(gesture.dy, height.current)) latest.current.onClose();
     },
-    onPanResponderTerminate: () => onDrag?.(0),
+    onPanResponderTerminate: () => latest.current.onDrag?.(0),
   })).current;
   return (
     <View
@@ -51,7 +59,8 @@ export function SheetPanel({ title, onClose, children, footer, accessibilityLabe
       </View>
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={[t.sheetTitle, styles.title, { color: c.ink }]}>{title}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onClose} style={styles.close} hitSlop={0}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" accessibilityState={{ disabled: !dismissible }} disabled={!dismissible}
+          onPress={onClose} style={[styles.close, !dismissible && styles.off]} hitSlop={0}>
           <SystemIcon icon={X} color={c.ink} />
         </Pressable>
       </View>
@@ -67,7 +76,8 @@ export interface SystemSheetProps extends Omit<SheetPanelProps, 'onDrag'> {
   open: boolean;
 }
 
-export function SystemSheet({ open, title, onClose, children, footer, accessibilityLabel }: SystemSheetProps) {
+export function SystemSheet({ open, title, onClose, children, footer, accessibilityLabel, dismissible = true }: SystemSheetProps) {
+  const close = () => { if (dismissible) onClose(); };
   const { c, reduced } = useSystem();
   const web = Platform.OS === 'web';
   // La ventana sigue montada mientras corre la salida.
@@ -89,19 +99,22 @@ export function SystemSheet({ open, title, onClose, children, footer, accessibil
     return () => clearTimeout(timer);
   }, [open, reduced, web, progress]);
   const slide = !reduced;
-  const veilStyle = useAnimatedStyle(() => ({ opacity: withTiming(open ? 1 : 0, { duration: veilDuration(reduced) }) }));
+  // Valores ya calculados en JS: el worklet no puede llamar a `veilDuration` en el hilo de la UI (worklets.test.ts).
+  const veilTarget = open ? 1 : 0;
+  const veilMs = veilDuration(reduced);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: withTiming(veilTarget, { duration: veilMs }) }));
   const panelStyle = useAnimatedStyle(() => (slide
     ? { opacity: 1, transform: [{ translateY: (1 - progress.value) * 640 + dragY.value }] }
     : { opacity: progress.value, transform: [{ translateY: dragY.value }] }));
   if (!shown && !open) return null;
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
       <KeyboardRoom style={styles.room}>
         <Animated.View style={[StyleSheet.absoluteFill, veilStyle]}>
-          <Pressable testID="velo" accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: c.veil }]} />
+          <Pressable testID="velo" accessibilityRole="button" accessibilityLabel="Cerrar" accessibilityState={{ disabled: !dismissible }} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: c.veil }]} />
         </Animated.View>
         <Animated.View style={[styles.sheetSlot, panelStyle]}>
-          <SheetPanel title={title} onClose={onClose} footer={footer} accessibilityLabel={accessibilityLabel}
+          <SheetPanel title={title} onClose={close} dismissible={dismissible} footer={footer} accessibilityLabel={accessibilityLabel}
             onDrag={(dy) => { dragY.value = dy; }}>
             {children}
           </SheetPanel>
@@ -121,6 +134,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.page, paddingRight: spacing.s8, gap: spacing.s8 },
   title: { flex: 1 },
   close: { width: heights.touch, height: heights.touch, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: DISABLED_OPACITY },
   content: { flexGrow: 0 },
   contentInner: { paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: spacing.s16, gap: spacing.s12 },
   footer: { borderTopWidth: 1, paddingHorizontal: spacing.page, paddingTop: spacing.s12, gap: spacing.s8 },

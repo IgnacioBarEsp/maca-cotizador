@@ -8,7 +8,7 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
-import { buttonLook, SystemButton, type ButtonProps } from './Button';
+import { buttonLook, createSingleFlight, SystemButton, type ButtonProps } from './Button';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, DISABLED_OPACITY, palettes } from './tokens';
@@ -79,5 +79,70 @@ describe('SystemButton', () => {
     expect(markup).toContain('aria-busy="true"');
     expect(markup).toContain('<progress');
     expect(markup).not.toContain('>Registrar $480.00 en efectivo<');
+  });
+});
+
+describe('bloqueo del segundo toque (E5; Astra #401, Major 4 y Minor 5)', () => {
+  const deferred = () => {
+    let resolve!: () => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<void>((ok, fail) => { resolve = ok; reject = fail; });
+    return { promise, resolve, reject };
+  };
+
+  it('dos toques antes del repintado escriben una sola vez', () => {
+    const states: boolean[] = [];
+    const flight = createSingleFlight((pending) => states.push(pending));
+    const save = deferred();
+    const write = vi.fn(() => save.promise);
+    expect(flight.press(write, false)).not.toBeNull();
+    expect(flight.press(write, false)).toBeNull();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(flight.running).toBe(true);
+    expect(states).toEqual([true]);
+  });
+
+  it('al cumplirse se desbloquea y el siguiente toque vuelve a escribir', async () => {
+    const flight = createSingleFlight(() => undefined);
+    const save = deferred();
+    const write = vi.fn(() => save.promise);
+    const first = flight.press(write, false);
+    save.resolve();
+    await first;
+    expect(flight.running).toBe(false);
+    flight.press(() => undefined, false);
+    flight.press(write, false);
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('al fallar se desbloquea para reintentar y no deja una promesa rechazada sin atender', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const states: boolean[] = [];
+      const flight = createSingleFlight((pending) => states.push(pending));
+      const save = deferred();
+      const first = flight.press(() => save.promise, false);
+      save.reject(new Error('sin red'));
+      await expect(first).resolves.toBeUndefined();
+      await new Promise((done) => setTimeout(done, 0));
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(states).toEqual([true, false]);
+      const retry = vi.fn();
+      flight.press(retry, false);
+      expect(retry).toHaveBeenCalledOnce();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it('con `busy` impuesto no escribe; una acción sin promesa no bloquea', () => {
+    const flight = createSingleFlight(() => undefined);
+    const write = vi.fn();
+    expect(flight.press(write, true)).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+    flight.press(write, false);
+    flight.press(write, false);
+    expect(write).toHaveBeenCalledTimes(2);
   });
 });

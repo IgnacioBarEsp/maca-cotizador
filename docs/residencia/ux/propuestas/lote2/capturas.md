@@ -75,15 +75,54 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `importe-noche.png`: importe, Noche
 - `importe-noche-200.png` y `importe-noche-200-completa.png`: importe, Noche, texto al 200 %
 - `hoja-abierta-dia.png`: hoja, Día, abierta
+- `hoja-abierta-dia-200.png`: hoja, Día, texto al 200 %, abierta
 - `hoja-abierta-noche.png`: hoja, Noche, abierta
+- `hoja-abierta-noche-200.png`: hoja, Noche, texto al 200 %, abierta
 - `confirmacion-abierta-dia.png`: confirmacion, Día, abierta
+- `confirmacion-abierta-dia-200.png`: confirmacion, Día, texto al 200 %, abierta
 - `confirmacion-abierta-noche.png`: confirmacion, Noche, abierta
+- `confirmacion-abierta-noche-200.png`: confirmacion, Noche, texto al 200 %, abierta
+- `aviso-sobre-pie-dia.png`: pie, Día, aviso abierto
+- `aviso-sobre-pie-noche.png`: pie, Noche, aviso abierto
+- `aviso-sobre-pie-dia-200.png`: pie, Día, texto al 200 %, aviso abierto
+- `aviso-sobre-pie-noche-200.png`: pie, Noche, texto al 200 %, aviso abierto
+- `confirmacion-borrando-dia.png`: confirmacion, Día, borrando, tras intentar cerrar
+- `hoja-movimiento-normal-0030ms.png`: hoja, Día, movimiento normal, 30 ms después del toque
+- `hoja-movimiento-normal-0150ms.png`: hoja, Día, movimiento normal, 150 ms después del toque
+- `hoja-movimiento-normal-1350ms.png`: hoja, Día, movimiento normal, 1350 ms después del toque
+- `hoja-movimiento-reducido-0030ms.png`: hoja, Día, movimiento reducido, 30 ms después del toque
+- `hoja-movimiento-reducido-0150ms.png`: hoja, Día, movimiento reducido, 150 ms después del toque
+- `hoja-movimiento-reducido-1350ms.png`: hoja, Día, movimiento reducido, 1350 ms después del toque
+- `limites-buscador-dia.png`: buscador, Día, límites táctiles marcados
+- `limites-aviso-dia.png`: aviso, Día, límites táctiles marcados
+- `limites-guardado-dia.png`: guardado, Día, límites táctiles marcados
+- `limites-pildoras-dia.png`: pildoras, Día, límites táctiles marcados
 
 ## Palabras partidas o fuera de la pantalla
 
-Revisa cada palabra (`brokenWords`) y cada caja visible (ícono, botón, campo): ninguna puede salirse de los 360 px.
+Revisa cada palabra (`brokenWords`) y cada caja visible de toda la página, con el pie fijo y lo que flota (ícono, botón,
+campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48 o más.
 
 - Ninguna.
+
+## Comprobaciones de interacción (Edge)
+
+- PASS · Aviso sobre el pie, Día: aviso de y=649 a 715; «Cobrar» de y=736 a 788
+- PASS · Aviso sobre el pie, Noche: aviso de y=649 a 715; «Cobrar» de y=736 a 788
+- PASS · Aviso sobre el pie, Día al 200 %: aviso de y=425 a 615; «Cobrar» de y=732 a 788
+- PASS · Aviso sobre el pie, Noche al 200 %: aviso de y=425 a 615; «Cobrar» de y=732 a 788
+- PASS · Confirmación con el borrado en curso: «Borrando…» visible; tras «Cancelar», ×, velo y Escape la hoja sigue abierta
+- PASS · Confirmación al terminar el borrado: la hoja se cierra sola al cumplirse la promesa
+- PASS · Buscador al 200 %, Día: lupa 20 px, texto 222 px, × de 48 px que termina en x=339
+- PASS · Buscador al 200 %, Noche: lupa 20 px, texto 222 px, × de 48 px que termina en x=339
+
+## Límites táctiles (E12)
+
+- Borrar búsqueda: 48 × 48 (PASS)
+- Deshacer: Pago de $480: 98 × 48 (PASS)
+- Guardado: 85 × 48 (PASS)
+- Sin conexión · 2 solo aquí: 194 × 48 (PASS)
+- Estado: En camino: 320 × 56 (PASS)
 
 ## Texto recortado dentro de un campo
 

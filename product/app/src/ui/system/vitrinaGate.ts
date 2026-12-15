@@ -21,7 +21,8 @@ export function vitrinaRequested(location: { pathname: string; search: string } 
 export interface VitrinaState {
   scheme: Scheme;
   section: Section;
-  reduced: boolean;
+  /** `undefined` hereda «Reducir movimiento» del sistema; `reducido=1` o `reducido=0` lo fijan. */
+  reduced: boolean | undefined;
   /** false con `controles=0`: solo el componente, para las capturas. */
   controls: boolean;
 }
@@ -34,14 +35,14 @@ export function readVitrinaState(search: string): VitrinaState {
   return {
     scheme: pick(q.get('tema'), ['dia', 'noche'] as const, 'dia'),
     section: pick(q.get('seccion'), SECTIONS, 'tokens'),
-    reduced: q.get('reducido') === '1',
+    reduced: q.get('reducido') === '1' ? true : q.get('reducido') === '0' ? false : undefined,
     controls: q.get('controles') !== '0',
   };
 }
 
 export function writeVitrinaState(state: VitrinaState): string {
   const q = new URLSearchParams({ vitrina: '', tema: state.scheme, seccion: state.section });
-  if (state.reduced) q.set('reducido', '1');
+  if (state.reduced !== undefined) q.set('reducido', state.reduced ? '1' : '0');
   if (!state.controls) q.set('controles', '0');
   return '?' + q.toString().replace('vitrina=', 'vitrina');
 }

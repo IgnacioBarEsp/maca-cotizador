@@ -65,6 +65,15 @@ describe('ConfirmSheet', () => {
     expect(markup).toMatch(/aria-label="Cancelar" aria-disabled="true"/);
   });
 
+  it('mientras borra, tampoco cierran la × ni el velo: un solo bloqueo para todas las salidas (Astra #401, Major 2)', () => {
+    const markup = draw(createElement(ConfirmPanel, { ...props, busy: true }));
+    const closes = markup.match(/aria-label="Cerrar"[^>]*/g) ?? [];
+    expect(closes.length).toBeGreaterThan(0);
+    for (const close of closes) expect(close).toContain('aria-disabled="true"');
+    const idle = draw(createElement(ConfirmPanel, props));
+    expect(idle.match(/aria-label="Cerrar"[^>]*/)?.[0]).not.toContain('aria-disabled="true"');
+  });
+
   it('cerrada no dibuja nada', () => {
     expect(draw(createElement(ConfirmSheet, { ...props, open: false }))).toBe('');
   });

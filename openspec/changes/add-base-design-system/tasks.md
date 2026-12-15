@@ -18,4 +18,13 @@
 - [x] 3.3 `npm run project-os:check`.
 - [x] 3.4 Fable eligió serif A · 400, aviso A · tinta y esqueleto B · pulso (`VEREDICTO-LOTES-1-2.md` §2); las otras variantes se quitaron.
 - [x] 3.5 Sus 8 correcciones aplicadas, con prueba cada una; buscador e indicador al 200 % y fondo de Noche corregidos; vitrina ampliada con barra de navegación, íconos, chips, segmentos, fila de lista, botón de ícono, flotante, selector − y + e importe grande.
-- [ ] 3.5 Revisión adversarial de otro asiento, con sus dos mitades (código y diseño).
+- [x] 3.6 Revisión de Astra (`REVISION-ASTRA-401-402.md`, #401: 5 Major, 6 Minor, 1 Pregunta) atendida:
+  - Major 1, montaje nativo: `worklets.test.ts` compila cada `.tsx` del sistema con la configuración real de Babel para Android y falla si un worklet captura una función JS común; reprodujo `pressScale` y `veilDuration` antes del arreglo y pasa después. `expo export --platform android --clear` compila a bytecode Hermes (7.6 MB). SKIP: arranque en un teléfono o emulador (esta PC no tiene SDK de Android ni adb).
+  - Major 2: un solo bloqueo (`useConfirmLock`) apaga «Cancelar», ×, velo, atrás y arrastre mientras borra; Edge: tras los cuatro intentos la hoja sigue abierta y se cierra sola al terminar.
+  - Major 3: pie y barra reservan su alto medido (`useReserveToastSpace`) y el aviso flota 8 px encima; Edge: sin solaparse con «Cobrar» al 100 % y al 200 %.
+  - Major 4 y Minor 5: `createSingleFlight` sin React; dos toques antes del repintado escriben una vez, se libera al cumplirse y al fallar, sin rechazo sin atender. La prueba falla si se quita el bloqueo (mutación comprobada).
+  - Major 5: Edge al 200 %: lupa de 20 px, texto de 222 px y × de 48 que termina en x=339.
+  - Minor 6: `scripts/check-no-vitrina.mjs` revisa el paquete en `export:web:local`; falla con la vitrina sin `EXPO_PUBLIC_VITRINA=1` (comprobado con un paquete de QA real).
+  - Minor 8: el indicador parte en renglones (194 × 48, dentro de 360). Minor 9: el detector revisa toda la página y zonas táctiles de 48; hojas abiertas al 200 %. Minor 10: la vitrina hereda «Reducir movimiento» si no hay `reducido`; tomas de la hoja a 30, 150 y 1350 ms en ambos modos. Minor 11: Cancelado en pizarra.
+  - Pregunta 12: se conserva el 38 % de la especificación (ver P-45).
+- [ ] 3.7 Revisión adversarial de otro asiento sobre esta ronda, con sus dos mitades (código y diseño).

@@ -81,7 +81,8 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
           <Text style={[t.screenTitle, { color: c.ink }]} accessibilityRole="header">Vitrina · sistema base</Text>
           <Text style={[t.meta, { color: c.meta }]}>Lote 2 · especificación de Fable · datos ficticios</Text>
           <Switch label="Tema" value={state.scheme} options={[['dia', 'Día'], ['noche', 'Noche']]} onChange={(scheme) => set({ scheme: scheme as VitrinaState['scheme'] })} />
-          <Switch label="Movimiento" value={state.reduced ? '1' : '0'} options={[['0', 'Normal'], ['1', 'Reducido']]} onChange={(v) => set({ reduced: v === '1' })} />
+          <Switch label="Movimiento" value={state.reduced === undefined ? 'sistema' : state.reduced ? '1' : '0'} options={[['sistema', 'Como el sistema'], ['0', 'Normal'], ['1', 'Reducido']]}
+            onChange={(v) => set({ reduced: v === 'sistema' ? undefined : v === '1' })} />
           <Switch label="Sección" value={state.section} options={SECTIONS.map((s) => [s, SECTION_NAMES[s]] as [string, string])} onChange={(section) => set({ section: section as Section })} />
           </>
         ) : (
@@ -215,21 +216,23 @@ function Buttons() {
 }
 
 function Footers() {
-  const { c } = useSystem();
+  const toast = useToast();
   return (
     <View style={styles.stack}>
+      <Caption>El aviso flota encima del pie fijo, nunca sobre «Cobrar»</Caption>
+      <SystemButton level="secundario" label="Mostrar el aviso sobre el pie" onPress={() => toast.show({ text: 'Pago de $480.00 anotado · Saldo $0.00', onUndo: noop })} />
       <Caption>Cobro (fijo abajo de la pantalla)</Caption>
       <Caption>Pagado · Marcar entregado</Caption>
       <View style={styles.frame}>
-        <ActionFooter label="Pagado" figure="$520.00" action={{ label: 'Marcar entregado', onPress: noop }} />
+        <ActionFooter inline label="Pagado" figure="$520.00" action={{ label: 'Marcar entregado', onPress: noop }} />
       </View>
       <Caption>Editor de cotización</Caption>
       <View style={styles.frame}>
-        <ActionFooter label="ganas $640.00" figure="$1,040.00" action={{ label: 'Ver para enviar', onPress: noop }} />
+        <ActionFooter inline label="ganas $640.00" figure="$1,040.00" action={{ label: 'Ver para enviar', onPress: noop }} />
       </View>
       <Caption>Deshabilitado con causa</Caption>
       <View style={styles.frame}>
-        <ActionFooter label="Total" figure="$520.00" action={{ label: 'Guardar pedido', disabled: true, reason: 'Falta la fecha de entrega', onPress: noop }} />
+        <ActionFooter inline label="Total" figure="$520.00" action={{ label: 'Guardar pedido', disabled: true, reason: 'Falta la fecha de entrega', onPress: noop }} />
       </View>
       <View style={{ height: 120 }} />
     </View>
@@ -302,12 +305,14 @@ function Sheets() {
 function Confirms() {
   const [open, setOpen] = useState(false);
   const props = { question: '¿Borrar Ramo Luna?', consequence: 'Se borra el ramo. Sus 2 cotizaciones enviadas conservan el precio.', confirmLabel: 'Borrar Ramo Luna' };
+  // Borrado de muestra que tarda 4 s, para ver que mientras dice «Borrando…» ninguna salida cierra la hoja.
+  const slowDelete = () => new Promise<void>((done) => setTimeout(() => { done(); setOpen(false); }, 4000));
   return (
     <View style={styles.stack}>
       <Caption>Confirmación en línea</Caption>
       <ConfirmPanel {...props} onConfirm={noop} onCancel={noop} />
       <SystemButton level="secundario" label="Abrir la confirmación" onPress={() => setOpen(true)} />
-      <ConfirmSheet open={open} {...props} onConfirm={() => setOpen(false)} onCancel={() => setOpen(false)} />
+      <ConfirmSheet open={open} {...props} onConfirm={slowDelete} onCancel={() => setOpen(false)} />
     </View>
   );
 }
@@ -352,7 +357,7 @@ function PillsShow() {
   const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Caption>Estado: una píldora pizarra, siempre igual (Cancelado es excepción)</Caption>
+      <Caption>Estado: una píldora pizarra, siempre igual, Cancelado incluido</Caption>
       <View style={styles.wrap}>{ORDER_STATES.map((s) => <StatusPill key={s} state={s} />)}</View>
       <Caption>Dinero: texto con color; «Sin anticipo» es la única píldora ocre</Caption>
       <View style={styles.wrap}>

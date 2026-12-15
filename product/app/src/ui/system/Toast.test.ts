@@ -11,7 +11,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
-import { TOAST_LIFE_MS, toastLook, toastQueue, UndoToast } from './Toast';
+import { TOAST_LIFE_MS, toastBottom, toastLook, toastQueue, UndoToast } from './Toast';
 import { contrast, palettes } from './tokens';
 
 const TEXT = 'Pago de $480.00 anotado · Saldo $0.00';
@@ -99,5 +99,23 @@ describe('toastQueue', () => {
     expect(seen).toEqual(['Ramo Luna archivado', TEXT]);
     vi.advanceTimersByTime(1000);
     expect(seen).toEqual(['Ramo Luna archivado', TEXT, null]);
+  });
+});
+
+describe('el aviso no tapa lo fijo abajo (Astra #401, Major 3)', () => {
+  it('sin pie ni barra flota 16 sobre el área segura', () => {
+    expect(toastBottom(24, {})).toBe(40);
+  });
+
+  it('con pie de acción flota 8 por encima de su alto medido, área segura incluida', () => {
+    // Pie de 72 + 24 de área segura = 96 → el aviso empieza en 104.
+    expect(toastBottom(24, { pie: 96 })).toBe(104);
+    // Al 200 % el pie apilado mide más y el aviso sube con él.
+    expect(toastBottom(24, { pie: 180 })).toBe(188);
+  });
+
+  it('con pie y barra a la vez manda el más alto; al liberar su lugar vuelve a bajar', () => {
+    expect(toastBottom(24, { pie: 96, barra: 88 })).toBe(104);
+    expect(toastBottom(0, { barra: 64 })).toBe(72);
   });
 });

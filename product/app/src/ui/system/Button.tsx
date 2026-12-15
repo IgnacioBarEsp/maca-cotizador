@@ -45,22 +45,35 @@ export function buttonLook(c: Palette, level: ButtonLevel, destructive: boolean)
   return { background: 'transparent', text: destructive ? c.terracota : c.ink, border: null, height: heights.touch };
 }
 
+export type PressResult = void | Promise<unknown>;
+
 /**
- * Un toque mientras otro sigue guardando no vuelve a llamar a `onPress` (E5: «bloqueo de segundo toque»). Si `onPress`
- * devuelve una promesa, el botón se bloquea solo hasta que termine.
+ * El bloqueo del segundo toque (E5), sin React: dos toques antes del repintado llaman una sola vez a `onPress`. Si
+ * `onPress` devuelve una promesa, queda bloqueado hasta que se cumpla o falle; al fallar se desbloquea para reintentar.
+ * El error es de quien llamó, que lo muestra (E9): el botón solo se libera y no deja una promesa rechazada sin atender.
+ * Devuelve la promesa del toque aceptado, o `null` si lo ignoró.
  */
-export function useSingleFlight(onPress: ButtonProps['onPress'], busy: boolean) {
-  const running = useRef(false);
-  const [pending, setPending] = useState(false);
-  const press = () => {
-    if (running.current || busy) return;
-    const result = onPress();
-    if (result && typeof (result as Promise<unknown>).then === 'function') {
-      running.current = true;
-      setPending(true);
-      void (result as Promise<unknown>).finally(() => { running.current = false; setPending(false); });
-    }
+export function createSingleFlight(onChange: (pending: boolean) => void) {
+  let running = false;
+  return {
+    get running() { return running; },
+    press(onPress: () => PressResult, busy: boolean): Promise<void> | null {
+      if (running || busy) return null;
+      const result = onPress();
+      if (!result || typeof (result as Promise<unknown>).then !== 'function') return Promise.resolve();
+      running = true;
+      onChange(true);
+      const release = () => { running = false; onChange(false); };
+      return (result as Promise<unknown>).then(release, release);
+    },
   };
+}
+
+export function useSingleFlight(onPress: ButtonProps['onPress'], busy: boolean) {
+  const [pending, setPending] = useState(false);
+  const flight = useRef<ReturnType<typeof createSingleFlight> | null>(null);
+  flight.current ??= createSingleFlight(setPending);
+  const press = () => { void flight.current?.press(onPress, busy); };
   return { press, pending };
 }
 
@@ -70,8 +83,12 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
   const working = busy || pending;
   const [pressed, setPressed] = useState(false);
   const look = buttonLook(c, level, destructive);
+  // Los números se calculan aquí, en JS: el worklet solo recibe valores, nunca una función común (en Android no existiría
+  // en el hilo de la UI; lo prueba worklets.test.ts).
+  const scaleTarget = pressScale(pressed, reduced);
+  const pressMs = motionTokens.press;
   const scaleStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: withTiming(pressScale(pressed, reduced), { duration: motionTokens.press, easing: Easing.out(Easing.ease) }) }],
+    transform: [{ scale: withTiming(scaleTarget, { duration: pressMs, easing: Easing.out(Easing.ease) }) }],
   }));
   const shown = working ? busyLabel : label;
   const off = disabled || working;

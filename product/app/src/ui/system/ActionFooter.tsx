@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LARGE_TEXT, useTextScale } from '../textScale';
 import { SystemButton, type ButtonProps } from './Button';
 import { toneColors } from './Pills';
+import { useReserveToastSpace } from './Toast';
 import { useSystem } from './SystemProvider';
 import { heights, spacing, type Palette } from './tokens';
 
@@ -22,6 +23,8 @@ export interface ActionFooterProps {
   /** El color de la cifra; por omisión se deduce de la etiqueta. */
   money?: FooterMoney;
   action: ButtonProps;
+  /** Muestra dibujada en línea (vitrina): no es el pie fijo de la pantalla y no reserva lugar al aviso. */
+  inline?: boolean;
 }
 
 export function footerMoney(label: string | undefined, money?: FooterMoney): FooterMoney {
@@ -52,7 +55,7 @@ export function footerStacks(textScale: number, widths?: FooterWidths | null): b
   return summary + widths.button + 2 * spacing.page > room;
 }
 
-export function ActionFooter({ label, figure, money, action }: ActionFooterProps) {
+export function ActionFooter({ label, figure, money, action, inline = false }: ActionFooterProps) {
   const { c, t } = useSystem();
   const insets = useSafeAreaInsets();
   const scale = useTextScale();
@@ -61,6 +64,8 @@ export function ActionFooter({ label, figure, money, action }: ActionFooterProps
     const width = Math.ceil(event.nativeEvent.layout.width);
     setWidths((prev) => (prev[key] === width ? prev : { ...prev, [key]: width }));
   };
+  const reserve = useReserveToastSpace('pie');
+  const reserveToast = inline ? () => undefined : reserve;
   const stacked = footerStacks(scale, widths);
   const figureColor = footerFigureColor(c, footerMoney(label, money));
   const hasSummary = Boolean(label || figure);
@@ -73,7 +78,7 @@ export function ActionFooter({ label, figure, money, action }: ActionFooterProps
   return (
     <View
       testID="pie-de-accion"
-      onLayout={measure('bar')}
+      onLayout={(event) => { measure('bar')(event); reserveToast(event); }}
       style={[styles.bar, { backgroundColor: c.surface, borderTopColor: c.line, paddingBottom: spacing.s12 + insets.bottom },
         stacked ? styles.barStacked : styles.barRow]}
     >

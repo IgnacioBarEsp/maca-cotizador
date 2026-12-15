@@ -25,7 +25,14 @@ describe('puerta de la vitrina', () => {
     expect(state).toEqual({ scheme: 'noche', section: 'hoja', reduced: true, controls: false });
     expect(readVitrinaState(writeVitrinaState(state))).toEqual(state);
     expect(writeVitrinaState(state)).not.toMatch(/serif|aviso|esqueleto/);
-    expect(readVitrinaState('?tema=rosa&seccion=nada&aviso=Z')).toEqual({ scheme: 'dia', section: 'tokens', reduced: false, controls: true });
+    expect(readVitrinaState('?tema=rosa&seccion=nada&aviso=Z')).toEqual({ scheme: 'dia', section: 'tokens', reduced: undefined, controls: true });
+  });
+
+  it('sin parámetro hereda «Reducir movimiento» del sistema; reducido=0 lo apaga a propósito (Astra #401, Minor 10)', () => {
+    expect(readVitrinaState('?vitrina').reduced).toBeUndefined();
+    expect(readVitrinaState('?vitrina&reducido=0').reduced).toBe(false);
+    expect(writeVitrinaState({ scheme: 'dia', section: 'tokens', reduced: undefined, controls: true })).not.toContain('reducido');
+    expect(readVitrinaState(writeVitrinaState({ scheme: 'dia', section: 'tokens', reduced: false, controls: true })).reduced).toBe(false);
   });
 
   it('App.tsx solo la monta detrás de la puerta, con la condición de compilación', () => {

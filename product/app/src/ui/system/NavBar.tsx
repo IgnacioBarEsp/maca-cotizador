@@ -3,13 +3,14 @@
 // pizarra tenue y la etiqueta en tinta seminegrita; las demás, etiqueta meta. El punto de aviso es opcional: ocre para
 // algo que falta, terracota para un problema (color solo para excepciones). Sin contorno en nada.
 // Al 200 % la etiqueta crece como los nombres de pestaña de la casa, hasta 1.2× (ONE_LINE_MAX_SCALE), y si aun así no
-// cabe en su quinto de 360 px, parte en renglones en lugar de salirse.
+// cabe en su quinto de 360 px, parte en renglones en lugar de salirse. Reserva su alto para que el aviso flote encima.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import { cappedSize, ONE_LINE_MAX_SCALE } from '../textScale';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
+import { useReserveToastSpace } from './Toast';
 import { heights, iconTokens, radii, spacing, type Palette } from './tokens';
 
 export type NavDot = 'ocre' | 'terracota';
@@ -49,9 +50,12 @@ export function navSpoken(item: NavItem): string {
 export function NavBar({ items, active, onSelect }: NavBarProps) {
   const { c, t } = useSystem();
   const insets = useSafeAreaInsets();
+  // El aviso con «Deshacer» flota encima de la barra, nunca sobre ella.
+  const reserveToast = useReserveToastSpace('barra');
   return (
     <View
       accessibilityRole="tablist"
+      onLayout={reserveToast}
       style={[styles.bar, { backgroundColor: c.surface, borderTopColor: c.line, minHeight: heights.bar + insets.bottom, paddingBottom: spacing.s4 + insets.bottom }]}
     >
       {items.map((item) => {

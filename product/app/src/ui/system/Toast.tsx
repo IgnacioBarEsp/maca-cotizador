@@ -2,7 +2,9 @@
 // «Reducir movimiento»). Un aviso nuevo reemplaza al anterior. Tinta llena (Fable eligió la A). Con mensaje largo el texto
 // parte en dos renglones y «Deshacer» se queda a la derecha, nunca baja a un renglón propio. Al 200 % el texto no se
 // corta: ocupa todo el ancho y «Deshacer» va debajo, a la derecha (E13).
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+// Flota siempre encima de lo que está fijo abajo: el pie de acción y la barra reservan su alto medido (área segura
+// incluida) con `useReserveToastSpace`, y el aviso se coloca 8 px por encima. Nunca tapa «Cobrar» (Astra #401, Major 3).
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,9 +89,39 @@ export function toastQueue(onChange: (toast: ShownToast | null) => void, life: n
 
 const ToastContext = createContext<{ show: (request: ToastRequest) => void; dismiss: () => void } | null>(null);
 
+type Reserve = (key: string, height: number) => void;
+const ReserveContext = createContext<Reserve | null>(null);
+
+/** Distancia del aviso al borde inferior: encima de lo reservado (pie o barra), o del área segura si no hay nada. */
+export function toastBottom(safeBottom: number, reserved: Record<string, number>): number {
+  const tallest = Math.max(0, ...Object.values(reserved));
+  return tallest > 0 ? tallest + spacing.s8 : safeBottom + spacing.s16;
+}
+
+/**
+ * Lo fijo abajo (pie de acción, barra) declara su alto para que el aviso no lo tape. Devuelve el `onLayout` que lo mide;
+ * al desmontarse libera su lugar. Fuera de un `ToastProvider` no hace nada.
+ */
+export function useReserveToastSpace(kind: string) {
+  const reserve = useContext(ReserveContext);
+  // Cada pie o barra tiene su lugar propio: dos pies montados a la vez no se pisan.
+  const key = `${kind}-${useId()}`;
+  useEffect(() => () => reserve?.(key, 0), [reserve, key]);
+  return useCallback((event: { nativeEvent: { layout: { height: number } } }) => reserve?.(key, Math.ceil(event.nativeEvent.layout.height)), [reserve, key]);
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ShownToast | null>(null);
+  const [reserved, setReserved] = useState<Record<string, number>>({});
+  const reserve = useCallback<Reserve>((key, height) => {
+    setReserved((prev) => {
+      if ((prev[key] ?? 0) === height) return prev;
+      const next = { ...prev };
+      if (height > 0) next[key] = height; else delete next[key];
+      return next;
+    });
+  }, []);
   const queue = useRef<ReturnType<typeof toastQueue> | null>(null);
   queue.current ??= toastQueue(setToast);
   useEffect(() => () => queue.current?.stop(), []);
@@ -98,9 +130,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
   return (
     <ToastContext.Provider value={value}>
-      {children}
+      <ReserveContext.Provider value={reserve}>{children}</ReserveContext.Provider>
       {toast ? (
-        <View pointerEvents="box-none" style={[styles.host, { bottom: spacing.s16 + insets.bottom }]}>
+        <View pointerEvents="box-none" style={[styles.host, { bottom: toastBottom(insets.bottom, reserved) }]}>
           <UndoToast key={toast.id} text={toast.text} onUndo={toast.onUndo ? () => queue.current?.undo(toast.id) : undefined} />
         </View>
       ) : null}

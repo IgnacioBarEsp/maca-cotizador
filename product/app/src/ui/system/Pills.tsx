@@ -1,5 +1,5 @@
 // Estado y dinero (E4, E8; veredicto §3, regla 1). El color es dinero o excepción: ocre falta, salvia pagado, terracota
-// problema. El estado va en una píldora pizarra, siempre igual; Cancelado es la excepción en terracota. El dinero va como
+// problema. El estado va en una píldora pizarra, siempre igual, Cancelado incluido (veredicto §3; Astra #401, Minor 11). El dinero va como
 // texto a la derecha de la fila («Falta $480.00» en ocre, «Pagado» en salvia); «Sin anticipo» es la única píldora ocre.
 // Nada de píldoras para todo (§2.1).
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,9 +14,12 @@ export const ORDER_STATES = ['Apartado', 'En preparación', 'Listo', 'En camino'
 export type OrderState = (typeof ORDER_STATES)[number];
 export type Tone = 'pizarra' | 'salvia' | 'ocre' | 'terracota' | 'neutro';
 
-/** Pizarra siempre; terracota solo para Cancelado, que es excepción. */
-export function statusTone(state: OrderState): Tone {
-  return state === 'Cancelado' ? 'terracota' : 'pizarra';
+/**
+ * Pizarra siempre, Cancelado incluido: el estado nunca lleva color (veredicto §3). Lo que distingue a un cancelado es su
+ * texto, «Cancelado · Acuerdo: Reembolso», y que no ofrece cobrar ni entregar (E4); el color queda para dinero y problemas.
+ */
+export function statusTone(_state: OrderState): Tone {
+  return 'pizarra';
 }
 
 export type Money = { kind: 'falta'; cents: number } | { kind: 'sin-anticipo' } | { kind: 'pagado' };

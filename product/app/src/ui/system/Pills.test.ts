@@ -28,9 +28,9 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(draw(createElement(StatusPill, { state: 'En camino' }))).toContain('aria-label="Estado: En camino"');
   });
 
-  it('el estado va siempre en pizarra; solo Cancelado, que es excepción, en terracota', () => {
-    for (const state of ORDER_STATES.filter((s) => s !== 'Cancelado')) expect(statusTone(state), state).toBe('pizarra');
-    expect(statusTone('Cancelado')).toBe('terracota');
+  it('el estado va siempre en pizarra, Cancelado incluido: el color queda para dinero y problemas', () => {
+    for (const state of ORDER_STATES) expect(statusTone(state), state).toBe('pizarra');
+    expect(statusTone('Cancelado')).not.toBe('terracota');
     const listo = draw(createElement(StatusPill, { state: 'Listo' }));
     expect(listo).toContain('"backgroundColor":"#E6EDF3"');
     expect(listo).not.toContain('#E3EFE6');
