@@ -118,6 +118,30 @@ const STATES = {
 };
 
 const report = [];
+const fonts = [];
+
+/** La cifra del pie y la fuente con que el navegador la dibuja de verdad (CDP), para compararla con P-50 (Fable, R3 del #408). */
+async function footerFigureFont(page, where) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const marked = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('div, span')].filter((n) => n.children.length === 0 && /^\$[\d.,]+$/.test(n.textContent ?? ''));
+    const figure = all.filter((n) => n.getBoundingClientRect().top > 600).at(-1);
+    if (!figure) return null;
+    figure.setAttribute('data-cifra-del-pie', '1');
+    const css = getComputedStyle(figure);
+    return { text: figure.textContent, family: css.fontFamily, size: css.fontSize, weight: css.fontWeight, color: css.color };
+  });
+  if (!marked) return { where, error: 'sin cifra en el pie' };
+  const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-cifra-del-pie]' });
+  const text = (await cdp.send('DOM.describeNode', { nodeId, depth: 1 })).node.children?.[0];
+  const target = text ? (await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds: [text.backendNodeId] })).nodeIds[0] : nodeId;
+  const { fonts: platform } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId: target === 0 ? nodeId : target });
+  await cdp.detach();
+  return { where, ...marked, platform };
+}
 let failed = false;
 await mkdir(out, { recursive: true });
 process.env.EXPO_PUBLIC_VITRINA = '1';
@@ -144,6 +168,8 @@ try {
         await page.getByRole('button', { name: /^Desde un ramo/ }).click();
         await page.getByRole('button', { name: /Ramo de rosas de muestra/ }).click();
         await page.getByRole('heading', { name: 'Ajustar la cotización' }).waitFor();
+        const probe = state === 'con-anticipo' && size === 100;
+        if (probe) fonts.push(await footerFigureFont(page, 'P-51 ' + scheme));
         await toReserve(page);
         if (size !== 100) await setTextSize(page, size);
         await act(page);
@@ -152,6 +178,7 @@ try {
         await page.evaluate(() => document.fonts.ready.then(() => document.fonts.status));
         const name = `p52-${state}-${scheme}${size === 100 ? '' : '-200'}`;
         await page.screenshot({ path: join(out, name + '.png') });
+        if (probe) fonts.push(await footerFigureFont(page, 'P-52 ' + scheme));
         const problems = [...await boxProblems(page), ...await brokenWords(page, 'body', { slides: true })];
         report.push({ name, problems, errors });
         if (problems.length || errors.length) failed = true;
@@ -165,4 +192,6 @@ try {
   server.close();
 }
 await writeFile(join(out, 'p52-revision.json'), JSON.stringify(report, null, 2) + '\n');
+await writeFile(join(out, 'p52-fuente-del-pie.json'), JSON.stringify(fonts, null, 2) + '\n');
+for (const f of fonts) console.log('FUENTE', f.where, f.text, f.family, f.size, f.weight, JSON.stringify(f.platform ?? f.error));
 console.log(failed ? 'Hay hallazgos: revisa p52-revision.json' : 'Sin hallazgos.');
