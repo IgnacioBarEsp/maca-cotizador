@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**131 de 736 escenarios con cobertura** y 3 con cobertura parcial en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**136 de 741 escenarios con cobertura** y 3 con cobertura parcial en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -553,6 +553,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Foto en espera con esqueleto | Descarga que se queda a medias | sin cobertura |
 | Foto en espera con esqueleto | Menos movimiento | Vitest `product/app/src/ui/skeletonState.test.ts` “sin pulso cuando la persona pidió menos movimiento; con pulso de opacidad, sin brillo, si no” |
 | Foto en espera con esqueleto | Lector de pantalla | Vitest `product/app/src/ui/skeletonState.test.ts` “el bloque es decorativo: queda fuera del lector, que no repite «Cargando» por cada foto” |
+| The saving indicator never claims what is not true | No network and nothing waiting | Vitest `product/app/src/ui/saveStatus.test.ts` “sin red y sin nada por enviar dice «Sin conexión», a secas, sin palomita (decisión de Fable, Major 6)” |
+| The saving indicator never claims what is not true | Copies to capture again | Vitest `product/app/src/ui/saveStatus.test.ts` “las copias por recapturar cuentan como por resolver, igual que las filas de «Guardado y avisos»” |
+| A cancelled order owes nothing and takes no new payment | Paying a cancelled order | Vitest `product/app/src/order/payments.test.ts` “no anota un pago nuevo en un pedido cancelado y sí deja anular el anterior (lote 1, V2)” |
+| A cancelled order owes nothing and takes no new payment | Reversing after cancelling | Vitest `product/app/src/order/payments.test.ts` “no anota un pago nuevo en un pedido cancelado y sí deja anular el anterior (lote 1, V2)” |
+| A saved payment says how much and what is left | Settling the balance | Vitest `product/app/src/ui/OrdersComponents.test.ts` “el aviso del pago no afirma un saldo que no se volvió a leer” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
