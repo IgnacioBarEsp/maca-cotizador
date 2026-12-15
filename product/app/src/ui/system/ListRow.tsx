@@ -34,6 +34,14 @@ export interface ListRowProps {
   controlRef?: Ref<View>;
 }
 
+/**
+ * Las cifras tabulares solo para dinero: en Plus Jakarta Sans el «1» tabular lleva pie y en «+ 1» o «Elegida» se lee como
+ * otra letra (Fable, lote 4).
+ */
+export function isMoney(value: string): boolean {
+  return value.includes('$');
+}
+
 export function rowStacks(textScale: number): boolean {
   return textScale >= LARGE_TEXT;
 }
@@ -52,7 +60,7 @@ export function ListRow({ title, meta, value, onPress, chevron, leading, trailin
           <Text style={[t.rowTitle, { color: c.ink }]}>{title}</Text>
           {metas.map((line, index) => <Text key={index} style={[t.meta, { color: c.meta }]}>{line}</Text>)}
         </View>
-        {value ? <Text style={[t.value, t.money, styles.value, { color: c.ink }]}>{value}</Text> : null}
+        {value ? <Text style={[t.value, isMoney(value) && t.money, styles.value, { color: c.ink }]}>{value}</Text> : null}
       </View>
       {showChevron ? <SystemIcon icon={ChevronRight} color={c.meta} size={20} /> : null}
     </>

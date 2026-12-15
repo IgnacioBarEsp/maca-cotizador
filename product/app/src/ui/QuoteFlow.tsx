@@ -290,10 +290,19 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (next === 'identity') { setClientQuery(''); setClientError(null); }
     setSheet(next);
   }
+  // El foco se pide al cerrar y otra vez cuando la hoja ya se fue: en la web la ventana devuelve el foco a quien la abrió
+  // al desmontarse, y el renglón cambiado ya es otro (R-07 de los recorridos de Edge).
+  const focusAfterSheet = useRef<EditorFocus | null>(null);
   const closeSheet = useCallback((target = sheetOpener.current) => {
     setSheet(null);
     continueAfterClient.current = false;
     sheetOpener.current = null;
+    focusAfterSheet.current = target;
+    if (target !== null) focus(target);
+  }, [focus]);
+  const sheetClosed = useCallback(() => {
+    const target = focusAfterSheet.current;
+    focusAfterSheet.current = null;
     if (target !== null) focus(target);
   }, [focus]);
 
@@ -567,7 +576,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
       <ActionFooter figure={footer.figure || undefined} detail={footer.detail ?? undefined} detailTone={footer.tone}
         action={{ label: 'Ver para enviar', busy, busyLabel: 'Guardando…', disabled: editorDisabled, onPress: () => beforePreview() }} />
 
-      <SystemSheet open={sheet === 'identity'} title="Nombre y clienta" dismissible={!creatingClient} onClose={() => closeSheet()}
+      <SystemSheet onClosed={sheetClosed} open={sheet === 'identity'} title="Nombre y clienta" dismissible={!creatingClient} onClose={() => closeSheet()}
         footer={<SystemButton label="Listo" disabled={invalidTitle || creatingClient} reason={invalidTitle ? 'Escribe el nombre del ramo' : undefined} onPress={() => closeSheet()} />}>
         <IdentityForm title={title} titleError={invalidTitle ? `Escribe un nombre de hasta ${SHORT_TEXT_MAX} caracteres.` : null}
           onTitle={(text) => {
@@ -584,14 +593,14 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           } : null} />
       </SystemSheet>
 
-      <SystemSheet open={sheet === 'add' || typeof sheet === 'number'} onClose={() => closeSheet()}
+      <SystemSheet onClosed={sheetClosed} open={sheet === 'add' || typeof sheet === 'number'} onClose={() => closeSheet()}
         title={replacingLine ? `Cambiar ${replacingLine.name}` : 'Agregar flor o insumo'}>
         <MaterialList materials={materials} query={materialQuery} onQuery={setMaterialQuery} useSeasonPrices={draft.useSeasonPrices} counter={counter}
           replacing={replacingLine} alternatives={model?.recipe.find((item) => item.materialId === replacingLine?.materialId)?.alternatives ?? []}
           inRecipe={inRecipe} onPick={pickMaterial} />
       </SystemSheet>
 
-      <SystemSheet open={sheet === 'discard'} title="¿Descartar este borrador?" dismissible={!busy} onClose={keepEditing}
+      <SystemSheet onClosed={sheetClosed} open={sheet === 'discard'} title="¿Descartar este borrador?" dismissible={!busy} onClose={keepEditing}
         footer={(
           <View style={styles.sheetActions}>
             {!invalidQty ? <SystemButton label="Guardar borrador" busy={busy} busyLabel="Guardando…" onPress={() => exit()} /> : null}
