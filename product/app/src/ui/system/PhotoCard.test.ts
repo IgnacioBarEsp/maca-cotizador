@@ -70,6 +70,13 @@ describe('Tabs', () => {
     expect(markup).toMatch(/aria-hidden="true" data-testid="barra-ramos" data-style="[^>]*"backgroundColor":"transparent"/);
   });
 
+  it('solo la elegida entra en el orden de Tab; las demás se alcanzan con las flechas (QA R1 del #414, m3)', () => {
+    const markup = draw(tabs('insumos'));
+    expect(markup).toMatch(/aria-label="Insumos" aria-selected="true"[^>]*tabindex="0"/i);
+    expect(markup).toMatch(/aria-label="Ramos"[^>]*tabindex="-1"/i);
+    expect(markup.match(/tabindex="0"/gi)).toHaveLength(1);
+  });
+
   it('la no elegida en meta contrasta 4.5:1 sobre el fondo en Día y Noche', () => {
     for (const scheme of ['dia', 'noche'] as const) {
       const c = palettes[scheme];

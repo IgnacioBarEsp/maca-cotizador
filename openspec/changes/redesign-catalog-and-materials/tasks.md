@@ -15,7 +15,7 @@
 ## 3. Evidencia
 
 - [x] 3.1 Vitest app en verde (1795); `tsc --noEmit` sin errores.
-- [x] 3.2 Edge a 360 × 800 con `scripts/capturar-catalogo.mjs` en Día, Noche y 200 %: 0 hallazgos (E-085).
+- [x] 3.2 Edge a 360 × 800 con `scripts/capturar-catalogo.mjs` en Día, Noche y 200 %: 0 hallazgos (E-086).
 - [ ] 3.3 `npm run project-os:check` y CI del PR en verde.
 - [ ] 3.4 Revisión adversarial de QA PR con sus dos mitades, 0 Blocker y 0 Major.
 - [ ] 3.5 Archivo del change con el OpenSpec local y filas del mapa de aceptación.
