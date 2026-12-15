@@ -20,11 +20,11 @@ export function haloOf(ink: string): string {
 
 /** Borde, grosor y halo según el estado; puro, para probarlo en Día y en Noche. El error manda sobre el foco. */
 export function fieldLook(c: Palette, { focused, error, disabled }: { focused: boolean; error: boolean; disabled: boolean }): FieldLook {
-  const border = error ? c.terracota : focused ? c.ink : c.fieldBorder;
+  const border = error ? c.terracota : focused ? c.link : c.fieldBorder;
   return {
     border,
     borderWidth: focused || error ? 2 : 1,
-    halo: focused && !disabled ? haloOf(error ? c.terracota : c.ink) : null,
+    halo: focused && !disabled ? haloOf(error ? c.terracota : c.link) : null,
     background: c.surface,
     opacity: disabled ? DISABLED_OPACITY : 1,
   };

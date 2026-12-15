@@ -1,0 +1,463 @@
+// Navegación de la app (#416, F1): pestañas Hoy, Pedidos, Catálogo y Clientas, y una pila nativa encima. Sustituye el
+// cambio de pantallas a mano que vivía en Root. El teléfono pone el deslizamiento y el gesto de regresar; las pantallas
+// que todavía no se rehacen siguen funcionando aquí dentro con sus mismas propiedades.
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import {
+  CommonActions, createNavigationContainerRef, DefaultTheme, NavigationContainer, StackActions, useIsFocused, useNavigation, useNavigationState,
+  usePreventRemove, type InitialState, type NavigationAction,
+} from '@react-navigation/native';
+import { createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack';
+import { randomUUID } from 'expo-crypto';
+import { ClipboardList, Flower2, House, UsersRound } from 'lucide-react-native';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { PricingRangeError } from '../../../shared/src/domain/pricing';
+import type { ModelRecord } from '../catalog/repository';
+import { reminderDestination } from '../order/notifications';
+import type { OrderRecord, OrderSource } from '../order/repository';
+import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
+import { isPendingQuote } from '../quote/history';
+import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteRecord, type ScratchPick } from '../quote/repository';
+import type { SessionApi } from '../shell/useSession';
+import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
+import { AjustesScreen } from '../ui/AjustesScreen';
+import { BackScope } from '../ui/back';
+import { BudgetScreen } from '../ui/BudgetScreen';
+import { CatalogScreen } from '../ui/CatalogScreen';
+import { ClientsScreen } from '../ui/ClientsScreen';
+import { HomeScreen } from '../ui/HomeScreen';
+import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
+import { OrderDetail } from '../ui/OrderDetail';
+import { OrdersScreen } from '../ui/OrdersScreen';
+import { OrderWizard } from '../ui/OrderWizard';
+import { QuoteFlow, type SavedDraft } from '../ui/QuoteFlow';
+import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
+import { saveStatus } from '../ui/saveStatus';
+import { SpecialScreen } from '../ui/SpecialScreen';
+import { StoreSale } from '../ui/StoreSale';
+import { ConfirmSheet } from '../ui/system/ConfirmSheet';
+import { NavBar, type NavItem } from '../ui/system/NavBar';
+import { SystemProvider } from '../ui/system/SystemProvider';
+import { palettes } from '../ui/system/tokens';
+import { overdueOrders } from '../ui/today';
+import { TodayScreen } from '../ui/TodayScreen';
+import { savingInput } from '../ui/useSavingSummary';
+import { TAB_MS, webEntrance, type Entrance } from './motion';
+import { previousLabel, TAB_LABELS, type StackParams, type TabParams } from './routes';
+
+const Stack = createNativeStackNavigator<StackParams>();
+const Tabs = createBottomTabNavigator<TabParams>();
+const navigationRef = createNavigationContainerRef<StackParams>();
+const background = palettes.dia.bg;
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background, card: palettes.dia.surface, text: palettes.dia.ink, primary: palettes.dia.ink } };
+
+/** Lo que viaja entre pantallas y no es de una sola: presupuesto y ramo especial siguen como se dejaron. */
+interface Flow {
+  budget: { amount: string; drafts?: Record<string, string> };
+  setBudget: (next: Flow['budget']) => void;
+  special: { picks: ScratchPick[]; query: string; budgetCents: number | null; draftId?: string };
+  setSpecial: (next: Flow['special']) => void;
+}
+const NO_BUDGET: Flow['budget'] = { amount: '' };
+const NO_SPECIAL: Flow['special'] = { picks: [], query: '', budgetCents: null };
+
+const ShellContext = createContext<(Flow & { api: SessionApi }) | null>(null);
+function useShell() {
+  const shell = useContext(ShellContext);
+  if (!shell) throw new Error('Falta ShellContext');
+  return shell;
+}
+
+type Nav = NativeStackNavigationProp<StackParams>;
+type Props<T extends keyof StackParams> = NativeStackScreenProps<StackParams, T>;
+
+/** Las acciones que varias pantallas comparten: abrir una cotización, un pedido, apartar. */
+function useActions() {
+  const { api } = useShell();
+  const nav = useNavigation<Nav>();
+  return {
+    nav,
+    openQuote: (record: QuoteRecord) => {
+      api.setMessage('');
+      nav.navigate('Cotizacion', { quote: record.status === 'borrador' ? draftFromRecord(record) : record });
+    },
+    openOrder: (id: string) => nav.navigate('Pedido', { id }),
+    newQuote: (clientId: string | null = null) => {
+      api.setMessage('');
+      if (clientId) nav.navigate('ElegirRamo', { clientId });
+      else nav.navigate('NuevaCotizacion');
+    },
+    beginQuote: (model: ModelRecord, clientId: string | null = null) => {
+      if (!api.catalog) return;
+      try {
+        const draft = openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode);
+        api.setMessage('');
+        nav.navigate('Cotizacion', { quote: clientId ? editDraft(draft, { clientId }) : draft });
+      } catch {
+        api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
+      }
+    },
+    recoverOrder: (order: OrderRecord) => {
+      if (!api.catalog) return;
+      const clientId = api.quoteData?.clients.some((client) => client.id === order.clientId) ? order.clientId : null;
+      try {
+        nav.navigate('Cotizacion', { quote: recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
+          modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
+          lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors, api.catalog.pricing.mode) });
+      } catch (error) {
+        if (!(error instanceof PricingRangeError)) throw error;
+        api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
+      }
+    },
+    startOrder: (source: OrderSource) => {
+      if (!api.ordersEnabled) return;
+      api.setMessage('');
+      if (source.kind === 'counter') nav.navigate('Venta', { source, orderId: randomUUID() });
+      else nav.navigate('Apartar', { source, orderId: randomUUID() });
+    },
+    /** Un pedido recién guardado se ve con la agenda debajo: «‹» ya no regresa al formulario. */
+    finishOrder: (order: OrderRecord, notice?: string) => {
+      nav.dispatch((state) => {
+        // «Inicio» es la misma ruta, no una nueva: lo que quedó a medias en otra pestaña sigue ahí.
+        const home = state.routes[0]!;
+        const tabs = home.state;
+        const index = tabs?.routes.findIndex(({ name }) => name === 'Pedidos') ?? -1;
+        return CommonActions.reset({ ...state, index: 1, routes: [
+          tabs && index >= 0 ? { ...home, state: { ...tabs, index } } : home,
+          { key: `Pedido-${order.id}`, name: 'Pedido', params: { id: order.id, notice } },
+        ] } as Parameters<typeof CommonActions.reset>[0]);
+      });
+    },
+    showAgenda: () => nav.popTo('Inicio', { screen: 'Pedidos' }),
+  };
+}
+
+function useBackLabel(key: string): string {
+  return useNavigationState<StackParams, string>((state) => previousLabel(state.routes, key));
+}
+
+/** Cada pantalla escucha «atrás» solo mientras se ve; en la web, además, entra deslizándose. */
+function ScreenFrame({ children }: { children: ReactNode }) {
+  const focused = useIsFocused();
+  const reduced = useReducedMotion();
+  const seen = useRef(false);
+  const entrance = useRef<Entrance>('adelante');
+  useEffect(() => {
+    if (focused) seen.current = true;
+    else if (seen.current) entrance.current = 'atras';
+  }, [focused]);
+  return (
+    <BackScope active={focused}>
+      <View style={[styles.flex, Platform.OS === 'web' && focused && webEntrance(entrance.current, reduced)]}>{children}</View>
+    </BackScope>
+  );
+}
+
+function TabFrame({ children }: { children: ReactNode }) {
+  return <BackScope active={useIsFocused()}>{children}</BackScope>;
+}
+
+const TAB_ICONS = { Hoy: House, Pedidos: ClipboardList, Catalogo: Flower2, Clientas: UsersRound } as const;
+const RAIL_ICONS = { Hoy: 'pedidos', Pedidos: 'cotizar', Catalogo: 'catalogo', Clientas: 'clientes' } as const;
+
+function TabBar({ state, navigation }: BottomTabBarProps) {
+  const { api } = useShell();
+  const rail = sideNavWidth(useWindowDimensions().width);
+  const names = state.routes.map(({ name }) => name as keyof TabParams);
+  const active = names[state.index] ?? 'Hoy';
+  const select = (name: keyof TabParams) => { api.setMessage(''); navigation.navigate(name); };
+  if (rail > 0) return <SideNav items={names.map((name) => ({ id: name, label: TAB_LABELS[name], icon: RAIL_ICONS[name] }))} active={active} width={rail} onChange={select} />;
+  const late = overdueOrders(api.orderData?.orders ?? [], new Date()).length > 0;
+  const items: NavItem[] = names.map((name) => ({ key: name, label: TAB_LABELS[name], icon: TAB_ICONS[name], ...(name === 'Hoy' && late ? { dot: 'terracota' as const } : {}) }));
+  return <NavBar items={items} active={active} onSelect={(name) => select(name as keyof TabParams)} />;
+}
+
+function TodayTab() {
+  const { api } = useShell();
+  const { nav, newQuote, openQuote, openOrder } = useActions();
+  return <TodayScreen api={api} onNewQuote={() => { if (api.firstTip) api.dismissFirstTip(); newQuote(); }} onOpenQuote={openQuote} onOpenOrder={openOrder}
+    onSettings={() => { api.setMessage(''); nav.navigate('Ajustes'); }} onQuotes={() => nav.navigate('Cotizaciones', {})} onOrders={() => nav.navigate('Inicio', { screen: 'Pedidos' })} />;
+}
+
+function OrdersTab() {
+  const { api } = useShell();
+  const { nav, newQuote, openOrder, recoverOrder } = useActions();
+  return <OrdersScreen api={api} onSale={() => { api.setMessage(''); nav.navigate('VentaRamos'); }} onOpen={openOrder} onRecover={recoverOrder} onQuote={() => newQuote()}
+    onReserve={(accepted) => { if (accepted > 0) nav.navigate('Cotizaciones', { sinPedido: true }); else newQuote(); }} />;
+}
+
+function CatalogTab() {
+  const { api } = useShell();
+  const { nav, beginQuote } = useActions();
+  return <CatalogScreen api={api} onQuote={beginQuote} onOpenAccount={() => { api.setMessage(''); nav.navigate('Ajustes', { open: 'cuenta' }); }} />;
+}
+
+function ClientsTab() {
+  const { api } = useShell();
+  const { newQuote, openOrder, openQuote } = useActions();
+  return <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={openOrder} onNewQuote={newQuote} />;
+}
+
+function HomeTabs() {
+  const rail = sideNavWidth(useWindowDimensions().width);
+  const reduced = useReducedMotion();
+  return (
+    <Tabs.Navigator initialRouteName="Hoy" backBehavior="firstRoute" tabBar={(props) => <TabBar {...props} />} screenLayout={({ children }) => <TabFrame>{children}</TabFrame>}
+      screenOptions={{ headerShown: false, tabBarPosition: rail > 0 ? 'left' : 'bottom', animation: reduced ? 'none' : 'fade', sceneStyle: { backgroundColor: background },
+        transitionSpec: { animation: 'timing', config: { duration: TAB_MS, easing: Easing.inOut(Easing.ease) } } }}>
+      <Tabs.Screen name="Hoy" component={TodayTab} />
+      <Tabs.Screen name="Pedidos" component={OrdersTab} />
+      <Tabs.Screen name="Catalogo" component={CatalogTab} />
+      <Tabs.Screen name="Clientas" component={ClientsTab} />
+    </Tabs.Navigator>
+  );
+}
+
+function NewQuoteRoute({ navigation, route }: Props<'NuevaCotizacion'>) {
+  const { api, setBudget, setSpecial } = useShell();
+  const { openQuote } = useActions();
+  return (
+    <View style={styles.flex}>
+      <BackBar label={useBackLabel(route.key)} onPress={navigation.goBack} />
+      <HomeScreen api={api} onBouquets={() => { api.setMessage(''); navigation.navigate('ElegirRamo', { clientId: null }); }}
+        availableWays={{
+          presupuesto: () => { api.setMessage(''); setBudget(NO_BUDGET); navigation.navigate('Presupuesto'); },
+          especial: () => { api.setMessage(''); setSpecial(NO_SPECIAL); navigation.navigate('Especial'); },
+        }}
+        onOpenQuote={openQuote} onHistory={() => navigation.navigate('Cotizaciones', {})} onCatalog={() => navigation.popTo('Inicio', { screen: 'Catalogo' })} />
+    </View>
+  );
+}
+
+function PickBouquetRoute({ navigation, route }: Props<'ElegirRamo'>) {
+  const { api } = useShell();
+  const { beginQuote } = useActions();
+  return <BouquetPicker api={api} backLabel={useBackLabel(route.key)} onPick={(model) => beginQuote(model, route.params.clientId)}
+    onBack={() => { api.setMessage(''); navigation.goBack(); }} />;
+}
+
+const budgetKey = (modelId: string | null, variantId: string | null, budgetCents: number | null) => `${modelId}|${variantId ?? ''}|${budgetCents}`;
+
+/** El borrador que dejó el editor, si sigue abierto: uno enviado o borrado no se reabre. */
+function savedDraft(api: SessionApi, id: string | undefined) {
+  const record = id ? api.quoteData?.quotes.find((item) => item.id === id) : undefined;
+  return record?.status === 'borrador' ? record : undefined;
+}
+
+function BudgetRoute({ navigation }: Props<'Presupuesto'>) {
+  const { api, budget, setBudget, setSpecial } = useShell();
+  return <BudgetScreen api={api} amount={budget.amount} onChangeAmount={(amount) => setBudget({ ...budget, amount })}
+    onScratch={(budgetCents) => { api.setMessage(''); setSpecial({ ...NO_SPECIAL, budgetCents }); navigation.navigate('Especial'); }}
+    onBack={() => { api.setMessage(''); navigation.goBack(); }}
+    onPick={(option, budgetCents) => {
+      const model = api.catalog?.models.find(({ id }) => id === option.modelId);
+      if (!api.catalog || !model) return;
+      try {
+        const reopened = savedDraft(api, budget.drafts?.[budgetKey(model.id, option.variantId, budgetCents)]);
+        const quote = reopened ? draftFromRecord(reopened)
+          : openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode);
+        api.setMessage('');
+        navigation.navigate('Cotizacion', { quote });
+      } catch {
+        api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
+      }
+    }} />;
+}
+
+function SpecialRoute({ navigation, route }: Props<'Especial'>) {
+  const { api, special, setSpecial } = useShell();
+  return <SpecialScreen api={api} picks={special.picks} query={special.query} budgetCents={special.budgetCents}
+    useSeasonPrices={savedDraft(api, special.draftId)?.useSeasonPrices ?? false} backLabel={useBackLabel(route.key)}
+    onChangePicks={(picks) => setSpecial({ ...special, picks })} onChangeQuery={(query) => setSpecial({ ...special, query })}
+    onBack={() => { api.setMessage(''); navigation.goBack(); }}
+    onNext={() => {
+      if (!api.catalog) return;
+      try {
+        const reopened = savedDraft(api, special.draftId);
+        const quote = reopened ? reopenScratchQuote(reopened, api.catalog.materials, special.picks)
+          : openScratchQuote(api.catalog.materials, api.catalog.factors, special.picks, special.budgetCents, api.catalog.pricing.mode);
+        api.setMessage('');
+        navigation.navigate('Cotizacion', { quote });
+      } catch {
+        api.setMessage('No pude calcular este ramo. Revisa las cantidades de sus flores e insumos.');
+      }
+    }} />;
+}
+
+function QuotesRoute({ navigation, route }: Props<'Cotizaciones'>) {
+  const { api } = useShell();
+  const { openQuote } = useActions();
+  const withoutOrder = route.params.sinPedido === true;
+  return <QuoteHistoryScreen api={api} active={useIsFocused()} onBack={navigation.goBack} onOpen={openQuote} backLabel={useBackLabel(route.key)} withoutOrder={withoutOrder}
+    initialFilter={withoutOrder ? 'aceptada' : (api.quoteData?.quotes ?? []).some(isPendingQuote) ? 'pendientes' : 'todas'} />;
+}
+
+function QuoteRoute({ navigation, route }: Props<'Cotizacion'>) {
+  const { api, budget, setBudget, special, setSpecial } = useShell();
+  const { startOrder } = useActions();
+  const { quote, version = 0 } = route.params;
+  const routes = useNavigationState<StackParams, readonly { name: string }[]>((state) => state.routes);
+  const fromList = routes.some(({ name }) => name === 'Cotizaciones');
+  const replace = (next: StackParams['Cotizacion']['quote']) => navigation.setParams({ quote: next, version: version + 1 });
+  const back = (saved: SavedDraft | null | undefined) => {
+    api.setMessage('');
+    // La lista de atrás conserva el borrador que abrió, y «Ramo especial» muestra lo que ese borrador tiene (#49).
+    if (saved !== undefined && quote.status === 'borrador') {
+      if (quote.entry === 'cero' && routes.some(({ name }) => name === 'Especial')) {
+        setSpecial(saved ? { ...special, picks: scratchPicks(saved.lines), draftId: saved.id } : { ...special, draftId: undefined });
+      } else if (quote.entry === 'presupuesto') {
+        const drafts = { ...budget.drafts };
+        const key = budgetKey(quote.modelId, quote.variantId, quote.budgetCents);
+        if (saved) drafts[key] = saved.id;
+        else delete drafts[key];
+        setBudget({ ...budget, drafts });
+      }
+    }
+    navigation.goBack();
+  };
+  return <QuoteFlow key={`${quote.id ?? 'new'}:${version}`} api={api} initial={quote} backLabel={useBackLabel(route.key)} onBack={back}
+    sentBackLabel={fromList ? 'Cotizaciones' : 'Hoy'}
+    onSentBack={() => { api.setMessage(''); if (fromList) navigation.popTo('Cotizaciones', {}); else navigation.popToTop(); }}
+    onConvert={(record) => { replace(record); startOrder({ kind: 'quote', id: record.id }); }}
+    onCounter={(draft) => { replace(draft); startOrder({ kind: 'counter', id: randomUUID(), draft }); }}
+    onOrder={(id, record) => { replace(record); navigation.navigate('Pedido', { id }); }} />;
+}
+
+function ReserveRoute({ navigation, route }: Props<'Apartar'>) {
+  const { api } = useShell();
+  const { finishOrder } = useActions();
+  return <OrderWizard api={api} orderId={route.params.orderId} source={route.params.source} onBack={navigation.goBack} onSaved={(order) => finishOrder(order, 'Pedido apartado.')} />;
+}
+
+function SalePickRoute({ navigation }: Props<'VentaRamos'>) {
+  const { api } = useShell();
+  const { startOrder } = useActions();
+  return <BouquetPicker api={api} title="Venta en tienda" backLabel="Pedidos" onBack={navigation.goBack} onPick={(model) => {
+    if (!api.catalog) return;
+    try {
+      startOrder({ kind: 'counter', id: randomUUID(), draft: openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode) });
+    } catch {
+      api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
+    }
+  }} />;
+}
+
+function SaleRoute({ navigation, route }: Props<'Venta'>) {
+  const { api } = useShell();
+  const { finishOrder } = useActions();
+  return <StoreSale api={api} orderId={route.params.orderId} source={route.params.source} backLabel={useBackLabel(route.key)}
+    onBack={navigation.goBack} onFinished={finishOrder} />;
+}
+
+function OrderRoute({ navigation, route }: Props<'Pedido'>) {
+  const { api } = useShell();
+  const { showAgenda } = useActions();
+  const backLabel = useBackLabel(route.key);
+  const { id, notice } = route.params;
+  // Si la cuenta ya tenía este pedido con otro id, se muestra el que quedó (#262).
+  const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.kind === 'create' && op.entityId !== current.id && (op.entityId === id || current.id === id));
+  const order = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? id));
+  if (!order) {
+    return (
+      <View style={styles.flex}>
+        <BackBar label={backLabel} onPress={navigation.goBack} />
+        <Screen><Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Ajustes.</Notice></Screen>
+      </View>
+    );
+  }
+  return <OrderDetail key={order.id} api={api} order={order} recovered={Boolean(conflict)} savedNotice={notice} backLabel={backLabel} onBack={navigation.goBack} onAgenda={showAgenda} />;
+}
+
+/** Precios a medio cambiar: salir de Ajustes los perdería, así que se pregunta, venga de donde venga la salida. */
+function SettingsRoute({ navigation, route }: Props<'Ajustes'>) {
+  const { api } = useShell();
+  const { openQuote, showAgenda } = useActions();
+  const focused = useIsFocused();
+  const open = route.params?.open ?? null;
+  const promo = route.params?.promo ?? null;
+  const [dirty, setDirty] = useState(false);
+  const [leaving, setLeaving] = useState<NavigationAction | null>(null);
+  usePreventRemove(dirty, ({ data }) => setLeaving(data.action));
+  return (
+    <>
+    <AjustesScreen api={api} initialOpen={open} status={saveStatus(savingInput(api))} onOpenQuote={openQuote} preparedPromo={promo}
+      onConsumePreparedPromo={() => navigation.setParams({ promo: undefined })} active={focused && api.phase === 'lista'} onOpenOrders={showAgenda}
+      backLabel={useBackLabel(route.key)} onBack={navigation.goBack} onDirtyChange={setDirty} />
+    <ConfirmSheet open={leaving !== null} question="¿Salir sin guardar los precios?" consequence="Se pierde lo que cambiaste en Precios." confirmLabel="Salir sin guardar"
+      onConfirm={() => { const action = leaving; setLeaving(null); if (action) navigation.dispatch(action); }} onCancel={() => setLeaving(null)} />
+    </>
+  );
+}
+
+function Routes() {
+  const reduced = useReducedMotion();
+  return (
+    <Stack.Navigator initialRouteName="Inicio" screenLayout={({ children, route }) => (route.name === 'Inicio' ? <>{children}</> : <ScreenFrame>{children}</ScreenFrame>)}
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background }, animation: reduced ? 'fade' : Platform.OS === 'android' ? 'slide_from_right' : 'default' }}>
+      <Stack.Screen name="Inicio" component={HomeTabs} />
+      <Stack.Screen name="NuevaCotizacion" component={NewQuoteRoute} />
+      <Stack.Screen name="ElegirRamo" component={PickBouquetRoute} />
+      <Stack.Screen name="Presupuesto" component={BudgetRoute} />
+      <Stack.Screen name="Especial" component={SpecialRoute} />
+      <Stack.Screen name="Cotizaciones" component={QuotesRoute} />
+      {/* Estas tres guardan o preguntan antes de salir: en iPhone el gesto del borde se saltaría esa pregunta. */}
+      <Stack.Screen name="Cotizacion" component={QuoteRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Apartar" component={ReserveRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Ajustes" component={SettingsRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="VentaRamos" component={SalePickRoute} />
+      <Stack.Screen name="Venta" component={SaleRoute} />
+      <Stack.Screen name="Pedido" component={OrderRoute} />
+    </Stack.Navigator>
+  );
+}
+
+export function Shell({ api }: { api: SessionApi }) {
+  // De quién son los datos abiertos. Al entrar o salir una cuenta, toda la navegación empieza de nuevo: nada de lo que se
+  // estaba viendo o escribiendo pasa a la otra (#250). Si se estaba en Ajustes, ahí se queda.
+  const dataScope = api.session ? (api.session.dataScope ?? 'default') : 'none';
+  const inSettings = useRef(false);
+  const initialState: InitialState | undefined = inSettings.current ? { index: 1, routes: [{ name: 'Inicio' }, { name: 'Ajustes' }] } : undefined;
+  return (
+    <SystemProvider scheme="dia">
+      <FlowProvider key={dataScope} api={api}>
+        <NavigationContainer ref={navigationRef} theme={theme} initialState={initialState} documentTitle={{ enabled: false }}
+          onStateChange={(state) => { inSettings.current = state?.routes[state.index ?? 0]?.name === 'Ajustes'; }}>
+          <Routes />
+          <Reminders api={api} />
+        </NavigationContainer>
+      </FlowProvider>
+    </SystemProvider>
+  );
+}
+
+function FlowProvider({ api, children }: { api: SessionApi; children: ReactNode }) {
+  const [budget, setBudget] = useState(NO_BUDGET);
+  const [special, setSpecial] = useState(NO_SPECIAL);
+  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial }}>{children}</ShellContext.Provider>;
+}
+
+/** Tocar un aviso del teléfono abre su pedido, o Precios con la promoción de la fecha. */
+function Reminders({ api }: { api: SessionApi }) {
+  const go = useRef<{ order: (ids: readonly string[]) => void; date: (payload: { dateId?: string; name?: string }) => void }>({ order: () => {}, date: () => {} });
+  go.current = {
+    order: (ids) => {
+      if (!api.orderData || !api.remindersAvailable || !api.preferences.reminders || !navigationRef.isReady()) return;
+      const id = reminderDestination(ids, api.orderData.orders);
+      navigationRef.dispatch(StackActions.popTo('Inicio', { screen: 'Pedidos' }));
+      if (id) navigationRef.navigate('Pedido', { id });
+    },
+    date: (payload) => {
+      const name = resolveSpecialDateOpenTarget(payload, api.specialDates.dates);
+      if (!name || !navigationRef.isReady()) return;
+      navigationRef.dispatch(StackActions.popToTop());
+      navigationRef.navigate('Ajustes', { promo: { key: randomUUID(), name } });
+    },
+  };
+  const ordersReady = api.phase === 'lista' && api.orderData !== null;
+  useEffect(() => (ordersReady ? listenForOrderReminder((ids) => go.current.order(ids)) : undefined), [ordersReady]);
+  const datesReady = api.phase === 'lista' && api.catalog !== null;
+  useEffect(() => (datesReady ? listenForSpecialDateReminder((payload) => go.current.date(payload)) : undefined), [datesReady]);
+  return null;
+}
+
+const styles = StyleSheet.create({ flex: { flex: 1, backgroundColor: background } });

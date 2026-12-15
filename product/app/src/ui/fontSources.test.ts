@@ -29,7 +29,7 @@ describe('fuentes de la marca por plataforma (#233)', () => {
   });
 
   it('las fuentes web llevan su licencia', () => {
-    for (const licence of ['OFL-LibreCaslonText.txt', 'OFL-LibreFranklin.txt']) {
+    for (const licence of ['OFL-LibreCaslonText.txt', 'OFL-PublicSans.txt']) {
       expect(readFileSync(join(fontsDir, licence), 'utf8')).toContain('SIL OPEN FONT LICENSE Version 1.1');
     }
     expect(existsSync(join(fontsDir, 'README.md'))).toBe(true);

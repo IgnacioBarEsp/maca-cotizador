@@ -5,7 +5,7 @@ import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { DeviceScreen } from './DeviceScreen';
 import { HelpScreen } from './HelpScreen';
-import { scalableSize, Screen, Tap, Title } from './kit';
+import { BackBar, scalableSize, Screen, Tap, Title } from './kit';
 import { BowRule } from './OrderKit';
 import { PreferencesScreen } from './PreferencesScreen';
 import { QuoteRulesScreen } from './QuoteRulesScreen';
@@ -25,6 +25,9 @@ export function AjustesScreen({
   onOpenPage,
   onOpenOrders,
   active = true,
+  backLabel = 'Hoy',
+  onBack,
+  onDirtyChange,
 }: {
   api: SessionApi;
   /** The brand bar's saving state; Ajustes words its own row from the same inputs (#174). */
@@ -37,6 +40,11 @@ export function AjustesScreen({
   /** «Ver pedidos» after a delivery rule changed with orders waiting (P-11). */
   onOpenOrders?: () => void;
   active?: boolean;
+  /** Ajustes se abre desde un icono (#416): su primera página regresa a donde estaba. */
+  backLabel?: string;
+  onBack?: () => void;
+  /** Hay precios cambiados sin guardar. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen ?? (preparedPromo ? 'precios' : null));
   const [pricesDirty, setPricesDirty] = useState(false);
@@ -53,6 +61,7 @@ export function AjustesScreen({
   useEffect(() => {
     onOpenPage?.(open === 'precios' || pricesDirty ? 'precios' : open);
   }, [open, pricesDirty, onOpenPage]);
+  useEffect(() => { onDirtyChange?.(pricesDirty); }, [pricesDirty, onDirtyChange]);
   useEffect(() => {
     if (preparedPromo) selectPage('precios');
   }, [preparedPromo?.key]);
@@ -72,6 +81,7 @@ export function AjustesScreen({
 
   const menu = (
     <View style={styles.flex}>
+      {onBack && <BackBar label={backLabel} onPress={onBack} />}
       <Screen>
         <View style={styles.header}>
           <Title>Ajustes</Title>

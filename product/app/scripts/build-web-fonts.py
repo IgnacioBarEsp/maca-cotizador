@@ -20,9 +20,9 @@ LATIN = (
 FONTS = [
     ('libre-caslon-text/400Regular/LibreCaslonText_400Regular.ttf', 'LibreCaslonText_400Regular'),
     ('libre-caslon-text/400Regular_Italic/LibreCaslonText_400Regular_Italic.ttf', 'LibreCaslonText_400Regular_Italic'),
-    ('libre-franklin/400Regular/LibreFranklin_400Regular.ttf', 'LibreFranklin_400Regular'),
-    ('libre-franklin/500Medium/LibreFranklin_500Medium.ttf', 'LibreFranklin_500Medium'),
-    ('libre-franklin/600SemiBold/LibreFranklin_600SemiBold.ttf', 'LibreFranklin_600SemiBold'),
+    ('public-sans/400Regular/PublicSans_400Regular.ttf', 'PublicSans_400Regular'),
+    ('public-sans/500Medium/PublicSans_500Medium.ttf', 'PublicSans_500Medium'),
+    ('public-sans/600SemiBold/PublicSans_600SemiBold.ttf', 'PublicSans_600SemiBold'),
 ]
 
 

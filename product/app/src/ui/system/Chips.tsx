@@ -100,8 +100,8 @@ export function ActionChip({ label, icon, onPress }: ActionChipProps) {
       {({ pressed }) => (
         <>
           <Overlay on={pressed} />
-          <SystemIcon icon={icon} color={c.ink} size={SMALL_ICON} />
-          <Text style={[t.metaStrong, styles.text, { color: c.ink }]}>{label}</Text>
+          <SystemIcon icon={icon} color={c.link} size={SMALL_ICON} />
+          <Text style={[t.metaStrong, styles.text, { color: c.link }]}>{label}</Text>
         </>
       )}
     </Pressable>

@@ -376,7 +376,7 @@ interface ButtonProps {
 
 type KitVariant = Exclude<ButtonVariant, 'filled' | 'ruled'>;
 const BUTTON_COLORS: Record<KitVariant, { bg: string; fg: string; border?: string }> = {
-  primary: { bg: color.ink, fg: color.paper },
+  primary: { bg: color.blue, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
   quiet: { bg: 'transparent', fg: color.blue },

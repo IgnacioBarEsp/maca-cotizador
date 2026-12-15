@@ -8,7 +8,7 @@ import type { fontAssets } from './theme';
 export const fontSources: Readonly<Record<(typeof fontAssets)[keyof typeof fontAssets], number>> = {
   LibreCaslonText_400Regular: require('../../assets/fonts/web/LibreCaslonText_400Regular.woff2') as number,
   LibreCaslonText_400Regular_Italic: require('../../assets/fonts/web/LibreCaslonText_400Regular_Italic.woff2') as number,
-  LibreFranklin_400Regular: require('../../assets/fonts/web/LibreFranklin_400Regular.woff2') as number,
-  LibreFranklin_500Medium: require('../../assets/fonts/web/LibreFranklin_500Medium.woff2') as number,
-  LibreFranklin_600SemiBold: require('../../assets/fonts/web/LibreFranklin_600SemiBold.woff2') as number,
+  PublicSans_400Regular: require('../../assets/fonts/web/PublicSans_400Regular.woff2') as number,
+  PublicSans_500Medium: require('../../assets/fonts/web/PublicSans_500Medium.woff2') as number,
+  PublicSans_600SemiBold: require('../../assets/fonts/web/PublicSans_600SemiBold.woff2') as number,
 };

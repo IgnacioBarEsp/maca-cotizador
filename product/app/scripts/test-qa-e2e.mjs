@@ -22,7 +22,7 @@ const origin = raw === '' ? '' : new URL(raw).origin;
 const captures = process.env.MACA_QA_CAPTURE_DIR ? resolve(process.env.MACA_QA_CAPTURE_DIR) : null;
 const defaultEdge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 // P-53 (F2): 400 para leer, 500 para etiquetas y acciones, 600 para el nombre de fila y el estado.
-const FONTS = ['LibreCaslonText_400Regular', 'LibreFranklin_400Regular', 'LibreFranklin_500Medium', 'LibreFranklin_600SemiBold'];
+const FONTS = ['LibreCaslonText_400Regular', 'PublicSans_400Regular', 'PublicSans_500Medium', 'PublicSans_600SemiBold'];
 
 async function get(path, init) {
   const response = await fetch(origin + path, { redirect: 'manual', ...init });
