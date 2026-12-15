@@ -7,7 +7,7 @@ import { isPendingQuote } from '../quote/history';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { HOME_DEMO_PHOTOS } from './homeDemoPhotos';
-import { Button, Notice, Screen, scalableSize, Tap, Title } from './kit';
+import { BackBar, Button, Notice, Screen, scalableSize, Tap, Title } from './kit';
 import { LARGE_TEXT, useTextScale } from './textScale';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 
@@ -23,6 +23,8 @@ export function HomeScreen({
   onOpenQuote,
   onHistory,
   availableWays = {},
+  backLabel,
+  onBack,
 }: {
   api: SessionApi;
   onCatalog: () => void;
@@ -30,6 +32,8 @@ export function HomeScreen({
   onOpenQuote: (quote: QuoteRecord) => void;
   onHistory: () => void;
   availableWays?: Partial<Record<QuoteEntryWay, () => void>>;
+  backLabel: string;
+  onBack: () => void;
 }) {
   const activeCount = api.catalog?.models.filter((model) => model.active).length ?? 0;
   const hasRamos = activeCount > 0;
@@ -53,6 +57,7 @@ export function HomeScreen({
 
   return (
     <View style={styles.flex}>
+      <BackBar label={backLabel} onPress={onBack} />
       <Screen>
         <Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>
         {api.lockNote !== '' && <Notice tone="warn">{api.lockNote}</Notice>}

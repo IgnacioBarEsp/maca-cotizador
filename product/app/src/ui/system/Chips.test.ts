@@ -31,9 +31,9 @@ describe('Chip', () => {
   it('48 de alto, radio 4 de control (P-53, ya no cápsula), relleno tonal con texto tinta de 13 y sin contorno', () => {
     const markup = draw(createElement(Chip, { label: 'Hoy', selected: false, onPress: () => undefined }));
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"borderRadius":4');
-    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
-    expect(markup).toContain('"color":"#2E4A63"');
+    expect(markup).toContain('"borderRadius":12');
+    expect(markup).toContain('"backgroundColor":"#EFEDE9"');
+    expect(markup).toContain('"color":"#1F2933"');
     expect(markup).toContain('"fontSize":13');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
   });
@@ -42,7 +42,7 @@ describe('Chip', () => {
     const markup = draw(createElement(Chip, { label: 'Hoy', selected: true, onPress: () => undefined }));
     expect(markup).toContain('data-icon="Check"');
     expect(markup).toContain('"backgroundColor":"#E6EDF3"');
-    expect(markup).toContain('"color":"#3B5B78"');
+    expect(markup).toContain('"color":"#31597D"');
     expect(markup).toContain('aria-selected="true"');
     expect(markup).toContain('role="button"');
   });
@@ -72,8 +72,8 @@ describe('Chip · variantes del lote 4 (P-50)', () => {
     const markup = draw(createElement(Chip, { role: 'radio', label: 'Al 69 %', detail: '$720.00', selected: true, onPress: () => undefined }));
     expect(markup).toContain('role="radio" aria-label="Al 69 %, $720.00" aria-checked="true"');
     expect(markup).toContain('"minHeight":52');
-    expect(markup).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*>Al 69 %</);
-    expect(markup).toMatch(new RegExp(`"fontFamily":"LibreCaslonText_400Regular"[^>]*"fontVariant":\\["tabular-nums"\\][^>]*"color":"${palettes.dia.figure}"\\}">\\$720\\.00<`));
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*>Al 69 %</);
+    expect(markup).toMatch(new RegExp(`"fontFamily":"PublicSans_600SemiBold"[^>]*"fontVariant":\\["tabular-nums"\\][^>]*"color":"${palettes.dia.figure}"\\}">\\$720\\.00<`));
     expect(markup).toContain('data-icon="Check"');
     // Un detalle que no es importe (las horas de un turno) sigue en la letra del chip.
     const shift = draw(createElement(Chip, { role: 'radio', label: 'Mañana', detail: '9:00 a 13:00', selected: false, onPress: () => undefined }));
@@ -103,7 +103,7 @@ describe('ActionChip', () => {
     expect(markup).toContain('aria-label="Llamar"');
     expect(markup).toContain('data-icon="Search"');
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
+    expect(markup).toContain('"backgroundColor":"#EFEDE9"');
     expect(markup).not.toMatch(/"border(Width|Color)"|#755B00|#2F6B4F|#9B2C2C/);
   });
 });
@@ -114,12 +114,12 @@ describe('Segmented', () => {
     expect(markup).toContain('role="radiogroup" aria-label="Tamaño"');
     expect(markup.match(/role="radio"/g)).toHaveLength(3);
     expect(markup.match(/"minHeight":48/g)).toHaveLength(3);
-    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
+    expect(markup).toContain('"backgroundColor":"#EFEDE9"');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
     // F2 (QA #410, n4): la etiqueta del segmento va en 500, no en 600.
     // Tres segmentos y el nombre del grupo («Tamaño»), todos en 500.
-    expect(markup.match(/"fontFamily":"LibreFranklin_500Medium"/g)).toHaveLength(4);
-    expect(markup).not.toContain('LibreFranklin_600SemiBold');
+    expect(markup.match(/"fontFamily":"PublicSans_500Medium"/g)).toHaveLength(4);
+    expect(markup).not.toContain('PublicSans_600SemiBold');
   });
 
   it('la elegida va en superficie con palomita y texto pizarra; solo una marcada', () => {
@@ -128,7 +128,7 @@ describe('Segmented', () => {
     expect(markup.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(markup.match(/aria-checked="false"/g)).toHaveLength(2);
     expect(markup.match(/data-icon="Check"/g)).toHaveLength(1);
-    expect(markup).toContain('"backgroundColor":"#FFFDF9"');
+    expect(markup).toContain('"backgroundColor":"#FFFFFF"');
   });
 
   it('texto a 4.5:1 elegido y sin elegir, en Día y Noche', () => {

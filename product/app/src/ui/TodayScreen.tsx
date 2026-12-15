@@ -59,8 +59,8 @@ export function TodayScreen({ api, onNewQuote, onOpenQuote, onOpenOrder, onSetti
           </View>
           <IconButton icon={Settings} label="Ajustes" onPress={onSettings} />
         </View>
-        {api.lockNote !== '' && <Notice tone="ocre" text={api.lockNote} />}
-        {api.message !== '' && <Notice text={api.message} />}
+        {api.lockNote ? <Notice tone="ocre" text={api.lockNote} /> : null}
+        {api.message ? <Notice text={api.message} /> : null}
         {api.firstTip && <Notice text="Empieza aquí: toca «Nueva cotización» y elige un ramo." action={{ label: 'Entendido', onPress: api.dismissFirstTip }} />}
         <StaleViewNotice api={api} />
         {late.length > 0 && <Section title={late.length === 1 ? '1 atrasado' : `${late.length} atrasados`} tone={c.terracota}>{late.map((order) => row(order, true))}</Section>}

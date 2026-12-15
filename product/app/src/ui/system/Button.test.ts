@@ -21,11 +21,11 @@ function draw(props: Partial<ButtonProps>, scheme: 'dia' | 'noche' = 'dia') {
 describe('SystemButton', () => {
   it('primario: lleno tinta, texto marfil, 52 de alto', () => {
     const look = buttonLook(palettes.dia, 'primario', false);
-    expect(look).toEqual({ background: '#2E4A63', text: '#FFFDF9', border: null, rule: null, height: 52 });
+    expect(look).toEqual({ background: '#31597D', text: '#FFFFFF', border: null, rule: null, height: 52 });
     expect(draw({})).toContain('"minHeight":52');
     // P-53 (B3): radio 4 y etiqueta en Libre Caslon 17/22.
-    expect(draw({})).toContain('"borderRadius":4');
-    expect(draw({})).toContain('"fontFamily":"LibreCaslonText_400Regular"');
+    expect(draw({})).toContain('"borderRadius":12');
+    expect(draw({})).toContain('"fontFamily":"PublicSans_600SemiBold"');
   });
 
   it('a × 2 la etiqueta del lleno llega a 32/38, no a 34/44 (§2.7; QA #411, m1); el secundario no lleva tope', () => {
@@ -46,17 +46,17 @@ describe('SystemButton', () => {
   it('P-53 (B3): el secundario es texto en tinta con raya de 1 px a 3 px, sin contorno; el terciario mide 48 y no tiene raya', () => {
     const markup = draw({ level: 'secundario', label: 'Ver comprobante' });
     expect(markup).not.toMatch(/"borderWidth":1\.5/);
-    expect(markup).toContain('"borderBottomWidth":1,"paddingBottom":3,"borderBottomColor":"#2E4A63"');
-    expect(markup).toContain('"fontFamily":"LibreFranklin_500Medium","fontSize":16');
-    expect(markup).not.toContain('"borderColor":"#8E8474"');
-    expect(buttonLook(palettes.noche, 'secundario', false)).toMatchObject({ border: null, rule: palettes.noche.ink });
-    expect(buttonLook(palettes.dia, 'terciario', false)).toEqual({ background: 'transparent', text: '#2E4A63', border: null, rule: null, height: 48 });
+    expect(markup).toContain('"borderBottomWidth":1,"paddingBottom":3,"borderBottomColor":"#31597D"');
+    expect(markup).toContain('"fontFamily":"PublicSans_600SemiBold","fontSize":15');
+    expect(markup).not.toContain('"borderColor":"#868B90"');
+    expect(buttonLook(palettes.noche, 'secundario', false)).toMatchObject({ border: null, rule: palettes.noche.link });
+    expect(buttonLook(palettes.dia, 'terciario', false)).toEqual({ background: 'transparent', text: '#1F2933', border: null, rule: null, height: 48 });
     expect(draw({ level: 'terciario', label: 'Cancelar' })).not.toContain('borderBottomWidth');
   });
 
   it('destructivo: texto terracota en menús y lleno terracota solo como primario', () => {
     expect(buttonLook(palettes.dia, 'terciario', true).text).toBe('#9B2C2C');
-    expect(buttonLook(palettes.dia, 'primario', true)).toMatchObject({ background: '#9B2C2C', text: '#FFFDF9' });
+    expect(buttonLook(palettes.dia, 'primario', true)).toMatchObject({ background: '#9B2C2C', text: '#FFFFFF' });
   });
 
   it('cada texto de botón contrasta 4.5:1 o más en Día y en Noche', () => {
@@ -72,14 +72,14 @@ describe('SystemButton', () => {
     }
   });
 
-  it('P-53 (B3): apagado con relleno tonal, etiqueta #525C66 a contraste pleno, sin opacidad, y la causa escrita debajo', () => {
+  it('P-53 (B3): apagado con relleno tonal, etiqueta #56616C a contraste pleno, sin opacidad, y la causa escrita debajo', () => {
     const markup = draw({ disabled: true, reason: 'Falta la fecha de entrega' });
     expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
     expect(markup).toContain('aria-disabled="true"');
     expect(markup).toContain('>Falta la fecha de entrega</span>');
-    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
-    expect(markup).not.toContain('"backgroundColor":"#2E4A63"');
-    expect(markup).toContain('"color":"#525C66"');
+    expect(markup).toContain('"backgroundColor":"#EFEDE9"');
+    expect(markup).not.toContain('"backgroundColor":"#31597D"');
+    expect(markup).toContain('"color":"#56616C"');
     for (const scheme of ['dia', 'noche'] as const) {
       const look = buttonLook(palettes[scheme], 'primario', false, true);
       expect(contrast(look.text, look.background), scheme).toBeGreaterThanOrEqual(4.5);
@@ -88,12 +88,12 @@ describe('SystemButton', () => {
 
   it('ocupado no es apagado: conserva el lleno de tinta mientras dice «Registrando…»', () => {
     const markup = draw({ busy: true });
-    expect(markup).toContain('"backgroundColor":"#2E4A63"');
+    expect(markup).toContain('"backgroundColor":"#31597D"');
     expect(markup).toContain('Registrando…');
     // Apagado y ocupado a la vez: manda el ocupado, sigue lleno y no tonal (QA #411, m4, B6).
     const both = draw({ busy: true, disabled: true, reason: 'Falta la fecha' });
-    expect(both).toContain('"backgroundColor":"#2E4A63"');
-    expect(both).not.toContain('"backgroundColor":"#EAE3D6"');
+    expect(both).toContain('"backgroundColor":"#31597D"');
+    expect(both).not.toContain('"backgroundColor":"#EFEDE9"');
   });
 
   it('el secundario y el terciario no llevan el relleno lateral del lleno (QA #411, m4, B9)', () => {

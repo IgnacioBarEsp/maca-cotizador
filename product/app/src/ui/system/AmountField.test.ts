@@ -22,7 +22,7 @@ function draw(props: Partial<AmountFieldProps> = {}, scheme: 'dia' | 'noche' = '
 describe('AmountField', () => {
   it('cifra serif de 34 en tinta, con «$» fijo y sin «MXN»', () => {
     const markup = draw();
-    expect(markup).toContain(`"fontFamily":"${families.serif}"`);
+    expect(markup).toContain(`"fontFamily":"${families.sansSemibold}"`);
     expect(markup).toContain('"fontSize":34');
     expect(markup).toContain('>$</span>');
     expect(markup).toContain('value="480.00"');
@@ -39,12 +39,12 @@ describe('AmountField', () => {
     const markup = draw();
     expect(AMOUNT_FIELD_HEIGHT).toBe(64);
     expect(markup).toContain('"minHeight":64');
-    expect(markup).toContain('"borderColor":"#8E8474","borderWidth":1');
+    expect(markup).toContain('"borderColor":"#868B90","borderWidth":1');
   });
 
   it('foco: 2 px en tinta con halo', () => {
     const markup = draw({ showFocus: true });
-    expect(markup).toContain('"borderColor":"#2E4A63","borderWidth":2');
+    expect(markup).toContain('"borderColor":"#31597D","borderWidth":2');
     expect(markup).toContain('boxShadow');
   });
 

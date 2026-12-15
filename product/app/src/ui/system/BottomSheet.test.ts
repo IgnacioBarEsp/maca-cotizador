@@ -30,7 +30,7 @@ describe('SystemSheet', () => {
     const markup = draw(sheet(true));
     expect(markup).toContain('<section role="dialog">');
     expect(markup).toContain('data-testid="velo"');
-    expect(markup).toContain('"backgroundColor":"rgba(46, 74, 99, 0.45)"');
+    expect(markup).toContain('"backgroundColor":"rgba(31, 41, 51, 0.45)"');
     expect(markup).toContain('data-testid="asa"');
     expect(markup).toContain('role="header"');
     expect(markup).toContain('>Anotar pago</span>');
@@ -62,7 +62,7 @@ describe('SystemSheet', () => {
 
   it('en Día (P-53, 5B): la hoja lleva la sombra alta de dos capas teñida de tinta, nunca la negra de antes', () => {
     const markup = draw(sheet(true), 'dia');
-    expect(markup).toContain('"boxShadow":"0 -2px 6px rgba(46, 74, 99, 0.08), 0 -12px 32px rgba(46, 74, 99, 0.12)"');
+    expect(markup).toContain('"boxShadow":"0 -2px 6px rgba(31, 41, 51, 0.08), 0 -12px 32px rgba(31, 41, 51, 0.12)"');
     expect(markup).not.toContain('shadowColor');
   });
 
@@ -75,7 +75,7 @@ describe('SystemSheet', () => {
 describe('SheetPanel', () => {
   it('radio 24 arriba, asa de 36 × 4 en una zona de 48 y × de 48', () => {
     const markup = draw(createElement(SheetPanel, { title: 'Acciones', onClose: () => undefined }));
-    expect(markup).toContain('"borderTopLeftRadius":24,"borderTopRightRadius":24');
+    expect(markup).toContain('"borderTopLeftRadius":12,"borderTopRightRadius":12');
     expect(markup).toContain('"width":36,"height":4');
     expect(markup).toContain('"minHeight":48');
     expect(markup).toContain('"width":48,"height":48');

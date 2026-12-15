@@ -22,6 +22,8 @@ export function textCaps(code: string): string[] {
 const ALLOWED: Record<string, string[]> = {
   'NavBar.tsx': ['NAV_LABEL_MAX_SCALE'],
   'AmountField.tsx': ['TITLE_MAX_SCALE'],
+  // El número del día y su cuenta: siete columnas de 48 no dan para más; el lector dice el día completo.
+  'CalendarPicker.tsx': ['1.3', '1'],
   'Vitrina.tsx': ['TITLE_MAX_SCALE'],
   'Button.tsx': ['BUTTON_LABEL_MAX_SCALE', 'BUTTON_LINE_MAX_SCALE'],
 };

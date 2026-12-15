@@ -2,7 +2,7 @@
 // con el registro. No importan pantallas ni cambian nada visible; la prueba las corre sobre src/ui y src/shell.
 import ts from 'typescript';
 
-export type Tab = 'cotizar' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes';
+export type Tab = 'hoy' | 'pedidos' | 'clientas' | 'catalogo' | 'ajustes';
 /** Dónde ocurre una acción, según la regla 9 de 08: sobre el dato, en una hoja corta o en otra pantalla. */
 export type Place = 'dato' | 'hoja' | 'pantalla';
 /**
@@ -122,19 +122,13 @@ function jsxTag(node: ts.Node): string | null {
 // el sistema base (lote 4: P-50 y la tarjeta P-51).
 const SCREEN_TAGS = new Set(['Screen', 'BackBar', 'EditorTopBar', 'CardTopBar']);
 
-/** La raíz de una pestaña en el shell: `tab === 'pedidos' && <OrdersScreen … />`. */
+/** La raíz de una pestaña: `function OrdersTab() { … return <OrdersScreen … />; }` en src/nav. */
 function tabRoot(node: ts.Node): string | null {
-  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) return null;
-  const left = unwrap(node.left);
-  if (!ts.isBinaryExpression(left) || left.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return null;
-  if (!ts.isIdentifier(left.left) || left.left.text !== 'tab' || !ts.isStringLiteral(left.right)) return null;
-  return jsxTag(unwrap(node.right));
+  if (!ts.isFunctionDeclaration(node) || !/Tab$/.test(node.name?.text ?? '')) return null;
+  const last = node.body?.statements.at(-1);
+  return last && ts.isReturnStatement(last) && last.expression ? jsxTag(unwrap(last.expression)) : null;
 }
 
-/**
- * Una pantalla es un componente del nivel superior que dibuja `<Screen>` o `<BackBar>`, o la raíz de una pestaña en
- * el shell. El parser ve funciones, funciones flecha y componentes envueltos; los comentarios no cuentan.
- */
 export function discoverScreens(files: SourceFile[]): Found[] {
   const found = new Map<string, Found>();
   const owners = new Map<string, string>();

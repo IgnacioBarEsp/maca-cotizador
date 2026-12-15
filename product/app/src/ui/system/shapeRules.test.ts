@@ -1,9 +1,8 @@
 // P-53 · pruebas de forma del delta §5 (ronda 9), sobre los componentes del sistema base:
 // 1. Ninguna tarjeta, fila ni campo lleva sombra: la sombra es solo de lo que flota (hoja, barra, pie, botón lleno y
 //    flotante, aviso). El anillo de foco de un campo (`0 0 0 3px`) no es sombra.
-// 2. Toda cifra de dinero que dibuja el sistema va en `figure`, en Día y en Noche (1A: el color va en la palabra).
-// 3. Una cifra dentro de un texto no cambia de familia: dentro de un texto en sans, solo un importe o las cifras de una
-//    hora pasan a Caslon; «Al 69 %», «4 tallos» o las horas de un turno siguen en la letra de su texto.
+// 2. Toda cifra de dinero que dibuja el sistema va en `figure` y en Public Sans 600 tabular, en Día y en Noche (#416).
+// 3. La serif no toca ninguna cifra: es del nombre del ramo, del título grande y de la marca.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
@@ -48,6 +47,7 @@ export function spans(markup: string): Array<{ style: Record<string, unknown>; t
 
 const AMOUNT = /\$\s?[\d,]+\.\d{2}/;
 const CASLON = 'LibreCaslonText_400Regular';
+const FIGURE = 'PublicSans_600SemiBold';
 
 // Lo que no flota: tarjetas, filas, campos, chips, selector, estado y dinero.
 const CONTENT = (scheme: Scheme) => [
@@ -99,40 +99,22 @@ describe('P-53 · pruebas de forma del delta §5', () => {
         for (const span of spans(shown).filter((s) => AMOUNT.test(s.text))) {
           seen += 1;
           expect(span.style.color, `${scheme}: ${span.text}`).toBe(figure);
-          expect(span.style.fontFamily, `${scheme}: ${span.text}`).toBe(CASLON);
+          expect(span.style.fontFamily, `${scheme}: ${span.text}`).toBe(FIGURE);
         }
       }
       expect(seen, scheme).toBeGreaterThanOrEqual(6);
     }
   });
 
-  it('una cifra dentro de un texto no cambia de familia: solo un importe o las cifras de una hora pasan a Caslon', () => {
+  it('#416: ninguna cifra va en serif', () => {
     const markups = [
       draw(createElement(MoneyLabel, { money: { kind: 'falta', cents: 48000 } })),
       draw(createElement(ActionFooter, { figure: '$1,040.00', detail: 'Ganas $640.00', detailTone: 'salvia', action: { label: 'Ver', onPress: noop } })),
       draw(createElement(AgendaRow, { hour: '11:20 a. m.', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' })),
-      draw(createElement(Chip, { role: 'radio', label: 'Mañana', detail: '9:00 a 13:00', selected: false, onPress: noop })),
       draw(createElement(Chip, { role: 'radio', label: 'Al 69 %', detail: '$720.00', selected: false, onPress: noop })),
       draw(createElement(ListRow, { title: 'Rosa', meta: ['$9.00 el tallo', '12 tallos · $108.00'] })),
     ];
-    let nested = 0;
-    for (const markup of markups) {
-      for (const span of spans(markup)) {
-        // Un texto con cifras que no es importe ni hora («Al 69 %», «9:00 a 13:00», «12 tallos · $108.00») sigue en la sans.
-        if (/\d/.test(span.text) && !onlyFigure(span.text)) expect(span.style.fontFamily, span.text).not.toBe(CASLON);
-        // Un texto entero en Caslon (un título, la etiqueta del lleno, la cifra sola) no es una cifra dentro de un texto.
-        if (span.style.fontFamily !== CASLON || !span.nested) continue;
-        nested += 1;
-        expect(onlyFigure(span.text), span.text).toBe(true);
-      }
-    }
-    // La palabra y su cifra («Falta $480.00», «Ganas $640.00», «11:20 a. m.») sí se ven juntas: tres casos anidados.
-    expect(nested).toBeGreaterThanOrEqual(3);
-    // Caso negativo: el detector rechaza un texto que mete «Al 69 %» o «12 tallos» en Caslon.
-    expect(onlyFigure('Al 69 %')).toBe(false);
-    expect(onlyFigure('12 tallos · $108.00')).toBe(false);
-    expect(onlyFigure(' $480.00')).toBe(true);
-    expect(onlyFigure('11:20')).toBe(true);
+    for (const markup of markups) for (const span of spans(markup)) expect(span.style.fontFamily, span.text).not.toBe(CASLON);
   });
 });
 
@@ -145,7 +127,3 @@ function shadowsIn(code: string): boolean {
   return false;
 }
 
-/** Un importe solo («$480.00») o las cifras de una hora («11:20»): lo único que va en Caslon dentro de un texto. */
-function onlyFigure(text: string): boolean {
-  return /^\s*-?\$\s?[\d,]+(\.\d+)?\s*$/.test(text) || /^\d{1,2}:\d{2}$/.test(text.trim()) || /^\s*[\d,.:]+\s*$/.test(text) && /\d/.test(text);
-}

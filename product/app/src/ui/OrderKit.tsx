@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   stitch: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 36, alignItems: 'center', justifyContent: 'center' },
   ring: { width: 88, height: 88, justifyContent: 'center', alignItems: 'center' },
   ringValue: { fontFamily: fontAssets.serif, fontSize: 22, color: color.ink },
-  folio: { fontFamily: fontAssets.serif, color: color.ink, letterSpacing: -1.6, fontVariant: ['lining-nums', 'tabular-nums'] },
+  folio: { fontFamily: fontAssets.sansSemibold, color: color.ink, letterSpacing: -1.6, fontVariant: ['lining-nums', 'tabular-nums'] },
   segments: { flexDirection: 'row', gap: space.sm },
   segmentColumn: { flex: 1 },
   segment: { minHeight: TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs, borderBottomWidth: 1, borderBottomColor: color.line },

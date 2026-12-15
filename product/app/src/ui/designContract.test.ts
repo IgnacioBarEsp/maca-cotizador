@@ -1130,10 +1130,7 @@ describe('contrato visual', () => {
     expect(styleOf('kit.tsx', 'stepButton')).toMatch(/width: 36, height: 36/);
   });
 
-  it('la barra conserva cinco pestañas y el puente abre la conversión', () => {
-    const root = source('../shell/Root.tsx');
-    const tabs = root.split('const TABS:')[1]?.split('];')[0] ?? '';
-    expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Clientes', 'Catálogo', 'Ajustes']);
+  it('el puente abre la conversión', () => {
     expect(source('QuoteShareScreen.tsx')).toContain("{ label: 'Apartar pedido', onPress: step(convert), disabled: busy }");
   });
 
@@ -1259,11 +1256,11 @@ describe('contrato visual', () => {
     expect(methods).toContain('accessibilityRole="radiogroup"');
   });
 
-  it('los protagonistas numéricos conservan la serif y el dibujo queda estático con movimiento reducido', () => {
-    for (const [file, style] of [['OrderKit.tsx', 'folio'], ['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue'], ['OrdersScreen.tsx', 'day']]) {
+  it('los importes van en la sans de cifras iguales (#416) y el dibujo queda estático con movimiento reducido', () => {
+    for (const [file, style] of [['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue'], ['OrdersScreen.tsx', 'day']]) {
       expect(styleOf(file!, style!)).toContain('fontAssets.serif');
     }
-    expect(source('theme.ts')).toMatch(/bigPrice:\s*\{\s*fontFamily: fontAssets.serif/);
+    expect(source('theme.ts')).toMatch(/bigPrice:\s*\{\s*fontFamily: fontAssets.sansSemibold/);
     expect(source('OrderKit.tsx')).toContain('reduced ? value : withTiming');
     expect(source('OrderKit.tsx')).toContain('cancelAnimation(completion)');
   });

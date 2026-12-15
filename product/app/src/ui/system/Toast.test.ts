@@ -34,8 +34,8 @@ describe('UndoToast', () => {
 
   it('tinta llena, sin contorno ni superficie blanca', () => {
     const markup = draw({});
-    expect(markup).toContain('"backgroundColor":"#2E4A63"');
-    expect(markup).not.toContain('"backgroundColor":"#FFFDF9"');
+    expect(markup).toContain('"backgroundColor":"#1F2933"');
+    expect(markup).not.toContain('"backgroundColor":"#FFFFFF"');
     expect(markup).not.toContain('"borderWidth":1');
   });
 

@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
   rowCopy: { flex: 1, minWidth: 0, flexShrink: 1, gap: 2 },
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
-  rowAmount: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  rowAmount: { flexShrink: 0, fontFamily: fontAssets.sansSemibold, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.ink + '99' },
   sheet: { backgroundColor: color.cream, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, maxHeight: '90%' },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },

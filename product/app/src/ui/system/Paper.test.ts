@@ -38,8 +38,8 @@ function overGrain(hex: string): string {
 describe('Paper (5A)', () => {
   it('degradado vertical de paperTop a paperBottom, grano fijo que se repite, todo oculto al lector', () => {
     const markup = draw(createElement(Paper, { testID: 'pagina' }, 'contenido'));
-    expect(markup).toContain('"backgroundColor":"#F0EADF"');
-    expect(markup).toMatch(/<stop offset="0" stop-color="#F9F6F0"><\/stop><stop offset="1" stop-color="#F0EADF">/);
+    expect(markup).toContain('"backgroundColor":"#FCFAF7"');
+    expect(markup).toMatch(/<stop offset="0" stop-color="#FCFAF7"><\/stop><stop offset="1" stop-color="#FCFAF7">/);
     expect(markup).toMatch(/<linearGradient id="(papel-[^"]+)" x1="0" y1="0" x2="0" y2="1">[\s\S]*fill="url\(#\1\)"/);
     expect(markup).toMatch(/<img[^>]*data-testid="papel-grano"[^>]*data-resize="repeat"/);
     // Caso negativo medido en Edge: sin ancho y alto explícitos, react-native-web dejaba el grano en un solo cuadro de 128.
@@ -77,14 +77,14 @@ describe('Paper (5A)', () => {
       expect(contrast(c.meta, overGrain(c.paperBottom)), `${scheme} meta sobre el grano`).toBeGreaterThanOrEqual(4.5);
     }
     // Caso negativo: el meta anterior no llegaba sobre el tonal.
-    expect(contrast('#5E6873', palettes.dia.tonal)).toBeLessThan(4.5);
+    expect(contrast('#5E6873', '#EAE3D6')).toBeLessThan(4.5);
   });
 });
 
 describe('Profundidad (5B): solo en lo que flota, solo de Día', () => {
   it('una sola luz desde arriba: sombras teñidas de tinta, nunca negras; en Noche, ninguna', () => {
     for (const shadow of Object.values(SHADOWS)) expect(shadow).not.toMatch(/rgba\(0, 0, 0/);
-    expect(floatShadow('dia', 'media')).toEqual({ boxShadow: '0 -4px 12px rgba(46, 74, 99, 0.06)' });
+    expect(floatShadow('dia', 'media')).toEqual({ boxShadow: '0 -4px 12px rgba(31, 41, 51, 0.06)' });
     expect(floatShadow('noche', 'alta')).toEqual({});
   });
 

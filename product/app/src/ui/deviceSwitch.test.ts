@@ -182,7 +182,7 @@ describe('#262 rerevisión 2 de 262b: textos que no mientan', () => {
     expect(screen).toContain('<Body muted>{saving.detail}</Body>');
     expect(readFileSync(join(__dirname, 'saveStatus.ts'), 'utf8')).toContain('Estado: ${syncStateName({ state: shown, revoked })}.');
     expect(screen).not.toContain('STATE_NAMES');
-    const root = readFileSync(join(__dirname, '../shell/Root.tsx'), 'utf8');
+    const root = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
     // #399: the bar reads the same input as «Guardado y avisos», which carries the revoked scope.
     expect(root).toContain('saveStatus(savingInput(api))');
     expect(readFileSync(join(__dirname, 'useSavingSummary.ts'), 'utf8')).toContain('state: api.report?.state ?? null, revoked: api.report?.revoked ?? null,');

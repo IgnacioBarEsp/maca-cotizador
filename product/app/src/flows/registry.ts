@@ -5,9 +5,10 @@ import type { FlowRegistry } from './contract';
 export const FLOWS: FlowRegistry = {
   screens: {
     Welcome: { file: 'src/shell/Root.tsx', name: 'Bienvenida, clave y «Hola de nuevo»' },
-    Shell: { file: 'src/shell/Root.tsx', name: 'Pedido que ya no está disponible' },
+    TodayScreen: { file: 'src/ui/TodayScreen.tsx', name: 'Hoy' },
+    OrderRoute: { file: 'src/nav/Navigator.tsx', name: 'Pedido que ya no está disponible' },
     FirstRunWelcome: { file: 'src/shell/FirstRunWelcome.tsx', name: 'Bienvenida del primer uso (P-32)' },
-    HomeScreen: { file: 'src/ui/HomeScreen.tsx', name: 'Cotizar' },
+    HomeScreen: { file: 'src/ui/HomeScreen.tsx', name: 'Nueva cotización' },
     BouquetPicker: { file: 'src/ui/QuoteLists.tsx', name: 'Desde un ramo y Venta en tienda' },
     BudgetScreen: { file: 'src/ui/BudgetScreen.tsx', name: 'Por presupuesto' },
     SpecialScreen: { file: 'src/ui/SpecialScreen.tsx', name: 'Ramo especial' },
@@ -41,21 +42,22 @@ export const FLOWS: FlowRegistry = {
   },
   flows: [
     {
-      id: 'F-01', name: 'Cotizar desde un ramo', tab: 'cotizar',
-      trigger: 'Cotizar › «Desde un ramo»; también «Cotizar a partir de este ramo» en la ficha del ramo y «Cotizar» en la ficha de la clienta',
+      id: 'F-01', name: 'Cotizar desde un ramo', tab: 'hoy',
+      trigger: 'Hoy › «Nueva cotización» › «Desde un ramo»; también «Cotizar a partir de este ramo» en la ficha del ramo y «Cotizar» en la ficha de la clienta',
       steps: [
+        { screen: 'TodayScreen', action: 'Nueva cotización', result: 'Las formas de cotizar', place: 'pantalla' },
         { screen: 'HomeScreen', action: 'Desde un ramo', result: 'La lista de ramos', place: 'pantalla' },
         { screen: 'BouquetPicker', action: 'Elegir el ramo', result: 'El editor con la receta y el precio', place: 'pantalla' },
         { screen: 'DraftEditor', action: 'Elegir la clienta en la tarjeta de identidad («Para: …») y «Ver para enviar»', result: 'La tarjeta lista para enviar', place: 'dato' },
         { screen: 'QuoteCard', action: '«Compartir» en el pie y, al volver de la app elegida, «Ya aceptó» en el mismo lugar (P-51)', result: 'La cotización aceptada, con «Deshacer»', place: 'dato' },
       ],
-      taps: { usual: 9, long: null, source: 'recorrido' },
+      taps: { usual: 10, long: null, source: 'recorrido' },
       remember: 'El ramo y la clienta elegidos viajan del editor a la tarjeta',
       exit: '‹ Atrás en cada paso y, ya enviada, a Cotizar; el borrador se guarda solo y «Descartar» pide confirmar',
       endState: 'Cotización aceptada, con «Apartar el pedido» como siguiente paso',
     },
     {
-      id: 'F-02', name: 'Ajustar la receta y fijar el precio', tab: 'cotizar',
+      id: 'F-02', name: 'Ajustar la receta y fijar el precio', tab: 'hoy',
       trigger: 'El editor de la cotización',
       steps: [
         { screen: 'DraftEditor', action: '− y + por flor (el − desde un paso la quita, con «Deshacer» en el aviso), la cantidad escrita y «Cambiar» al tocar el nombre (P-50)', result: 'La receta y el costo cambian en su lugar', place: 'dato' },
@@ -67,7 +69,7 @@ export const FLOWS: FlowRegistry = {
       endState: 'El precio final queda escrito en el borrador',
     },
     {
-      id: 'F-03', name: 'Cotizar un ramo especial', tab: 'cotizar',
+      id: 'F-03', name: 'Cotizar un ramo especial', tab: 'hoy',
       trigger: 'Cotizar › «Ramo especial», o «Armar uno desde cero» en Por presupuesto',
       steps: [
         { screen: 'HomeScreen', action: 'Ramo especial', result: 'Las flores e insumos del catálogo, con un buscador', place: 'pantalla' },
@@ -81,7 +83,7 @@ export const FLOWS: FlowRegistry = {
       endState: 'Un borrador sin ramo detrás, con la lista de flores en su tarjeta',
     },
     {
-      id: 'F-03b', name: 'Fotos de referencia de la clienta (integración pendiente)', tab: 'cotizar',
+      id: 'F-03b', name: 'Fotos de referencia de la clienta (integración pendiente)', tab: 'hoy',
       trigger: 'Entrada prevista en Ajustar la cotización (P-26 A2, #92); pendiente montar la sección en el editor y en el pedido (tarea 2.2)',
       // Pasos previstos; los toques se midieron con el componente aislado.
       steps: [
@@ -97,7 +99,7 @@ export const FLOWS: FlowRegistry = {
       endState: 'Previsto: hasta 3 fotos con nota en la cotización, que pasan al pedido. Persiste solo la clave en el contrato de sincronización actual.',
     },
     {
-      id: 'F-04', name: 'Cotizar por presupuesto', tab: 'cotizar',
+      id: 'F-04', name: 'Cotizar por presupuesto', tab: 'hoy',
       trigger: 'Cotizar › «Por presupuesto»',
       steps: [
         { screen: 'HomeScreen', action: 'Por presupuesto', result: 'El monto, vacío y con el teclado abierto', place: 'pantalla' },
@@ -111,7 +113,7 @@ export const FLOWS: FlowRegistry = {
       endState: 'Un borrador con su tarjeta y el presupuesto guardado',
     },
     {
-      id: 'F-05', name: 'Enviar y dar seguimiento', tab: 'cotizar',
+      id: 'F-05', name: 'Enviar y dar seguimiento', tab: 'hoy',
       trigger: '«Ver para enviar» en el editor (P-50); «Ver cotizaciones» en Cotizar (P-34)',
       steps: [
         { screen: 'QuoteCard', action: '«Compartir» y elegir la app; «Ya la mandé» en «⋮» si salió por otro medio (P-51)', result: '«Por responder», con «Deshacer» en el aviso y «No la mandé» en «⋮»; si la hoja no abrió, sigue lista', place: 'dato' },
@@ -125,7 +127,7 @@ export const FLOWS: FlowRegistry = {
       endState: 'Aceptada, rechazada, cancelada o en una versión nueva',
     },
     {
-      id: 'F-06', name: 'Apartar el pedido', tab: 'cotizar',
+      id: 'F-06', name: 'Apartar el pedido', tab: 'hoy',
       trigger: '«Apartar el pedido» en la cotización aceptada; desde Pedidos, «Apartar un pedido» abre las aceptadas sin pedido (P-37, 3 toques hasta el formulario)',
       steps: [
         { screen: 'ReserveOrder', action: 'Elegir la fecha en chips («Hoy», «Mañana», otro día u «Otra fecha…» en una hoja) y, según el pedido, entrega, turno, anticipo con su cifra y forma de pago', result: 'El pie dice «Faltará » y el botón se enciende o dice por qué está apagado', place: 'dato' },
@@ -201,7 +203,7 @@ export const FLOWS: FlowRegistry = {
       endState: 'Cancelado, fuera de la agenda',
     },
     {
-      id: 'F-10', name: 'Clientas', tab: 'clientes',
+      id: 'F-10', name: 'Clientas', tab: 'clientas',
       trigger: 'La pestaña Clientes',
       steps: [
         { screen: 'ClientsScreen', action: 'Buscar por nombre o teléfono y abrir a quien ya está; si no está, «+ «nombre»»', result: 'La ficha, o la hoja con lo buscado ya escrito', place: 'pantalla' },
@@ -321,7 +323,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'OrdersScreen', action: '«Recuperar en una cotización» o «Descartar captura»', result: 'La captura recuperada o descartada tras «Sí, descartar»', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Revisar el aviso y «Quitar aviso»; «Borrar …» en su lugar solo si la cuenta nunca lo tuvo, no tiene otro aviso ni cambio por enviar, nada lo usa y no es Precios ni reglas', result: 'El aviso resuelto, o el registro borrado de este teléfono', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Leer en «Se perdió al restaurar tu cuenta» lo que escribió de cada registro para recapturarlo y, ya capturado, «Borrar …» su copia; si la cuenta tiene otra versión, compararla donde la fila dice y «Quitar la copia de …»; sin acción hasta leer la cuenta tras restaurar', result: 'La copia borrada de este teléfono al salir de Guardado y avisos', place: 'dato' },
-        { screen: 'Shell', action: 'Abrir un pedido que ya no existe', result: 'El aviso y «Volver»', place: 'pantalla' },
+        { screen: 'OrderRoute', action: 'Abrir un pedido que ya no existe', result: 'El aviso y «Volver»', place: 'pantalla' },
       ],
       taps: { usual: 2, long: null, source: 'codigo' },
       remember: 'Lo capturado que no se guardó',
@@ -329,7 +331,7 @@ export const FLOWS: FlowRegistry = {
       endState: 'Nada queda a medias',
     },
     {
-      id: 'F-17', name: 'Guardar una cotización como ramo nuevo', tab: 'cotizar',
+      id: 'F-17', name: 'Guardar una cotización como ramo nuevo', tab: 'hoy',
       trigger: '«Guardar como ramo nuevo» en la tarjeta lista para enviar',
       steps: [
         { screen: 'QuoteCard', action: '«⋮», «Guardar como ramo nuevo», el nombre ya escrito, y «Guardar» (P-51)', result: 'El ramo en el Catálogo', place: 'hoja' },

@@ -27,8 +27,8 @@ describe('SystemSearch', () => {
   it('48 de alto, radio 4 (P-53), borde de campo y lupa', () => {
     const markup = draw('');
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"borderRadius":4');
-    expect(markup).toContain('"borderColor":"#8E8474"');
+    expect(markup).toContain('"borderRadius":12');
+    expect(markup).toContain('"borderColor":"#868B90"');
     expect(markup).toContain('data-icon="Search"');
     expect(markup).toContain('aria-label="Buscar ramo"');
   });
@@ -58,8 +58,8 @@ describe('SystemSearch', () => {
   it('showFocus dibuja borde 2 tinta', () => {
     const markup = readable(renderToStaticMarkup(createElement(SystemProvider, { scheme: 'dia', reducedMotion: false },
       createElement(SystemSearch, { value: '', onChangeText: () => undefined, placeholder: 'Buscar ramo', showFocus: true }))));
-    expect(markup).toContain('"borderColor":"#2E4A63","borderWidth":2');
-    expect(draw('')).not.toContain('"borderColor":"#2E4A63","borderWidth":2');
+    expect(markup).toContain('"borderColor":"#31597D","borderWidth":2');
+    expect(draw('')).not.toContain('"borderColor":"#31597D","borderWidth":2');
   });
 });
 

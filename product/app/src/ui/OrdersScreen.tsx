@@ -258,10 +258,10 @@ const styles = StyleSheet.create({
   agendaRow: { minHeight: TARGET + 8, flexDirection: 'row', alignItems: 'baseline', gap: space.sm, paddingVertical: space.sm },
   rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
   // P-53 (ronda 9, condición 1): las horas de la agenda van en Caslon tabular; Libre Franklin no trae `tnum` (QA #410, m1).
-  agendaTime: { width: 58, flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 13.5, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
+  agendaTime: { width: 58, flexShrink: 0, fontFamily: fontAssets.sansSemibold, fontSize: 13.5, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
-  rowPrice: { flexShrink: 1, maxWidth: '45%', textAlign: 'right', fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  rowPrice: { flexShrink: 1, maxWidth: '45%', textAlign: 'right', fontFamily: fontAssets.sansSemibold, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   paid: { color: color.goldText },
   emptyWrap: { paddingVertical: space.lg },
   // AG-370: air, not a divider, sets it apart from the order rows; the count is inside the target.

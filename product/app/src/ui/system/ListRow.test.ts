@@ -30,13 +30,13 @@ describe('ListRow', () => {
     const markup = draw(row());
     expect(markup).toContain('"minHeight":56');
     expect(markup).toContain('"borderBottomWidth":1');
-    expect(markup).toContain('"borderBottomColor":"#E3DCD0"');
+    expect(markup).toContain('"borderBottomColor":"#E8E4DD"');
     expect(markup).not.toMatch(/"borderWidth"|"borderRadius"/);
   });
 
   it('título rowTitle en tinta, meta debajo, valor a la derecha y chevrón cuando navega', () => {
     const markup = draw(row());
-    expect(markup).toContain('"fontSize":16');
+    expect(markup).toContain('"fontSize":15');
     expect(markup).toContain('>Ana López</span>');
     expect(markup).toContain('>Entrega hoy 16:00</span>');
     expect(markup).toContain('"textAlign":"right"');
@@ -48,7 +48,7 @@ describe('ListRow', () => {
   it('P-53 (§2.9, 1A): el importe de la fila va en Caslon tabular y en `figure`; un valor sin dinero sigue en la sans y en tinta', () => {
     for (const scheme of ['dia', 'noche'] as const) {
       const money = draw(row(), scheme);
-      expect(money, scheme).toMatch(new RegExp(`"fontFamily":"LibreCaslonText_400Regular"[^>]*"fontVariant":\\["tabular-nums"\\][^>]*"color":"${palettes[scheme].figure}"\\}">\\$480\\.00<`));
+      expect(money, scheme).toMatch(new RegExp(`"fontFamily":"PublicSans_600SemiBold"[^>]*"fontVariant":\\["tabular-nums"\\][^>]*"color":"${palettes[scheme].figure}"\\}">\\$480\\.00<`));
     }
     const plain = draw(row({ value: '3 tallos' }));
     expect(plain).not.toContain('LibreCaslonText');
@@ -59,8 +59,8 @@ describe('ListRow', () => {
     const markup = draw(row({ leading: createElement('span', null, 'foto'), meta: ['$9.00 el tallo', '12 tallos · $108.00'], value: undefined, accessibilityLabel: 'Cambiar Rosa' }));
     expect(markup.indexOf('foto')).toBeLessThan(markup.indexOf('Ana López'));
     // §2.10 (QA del PR 3, m3): el importe de cada renglón en Caslon y `figure`; el resto del renglón en meta, en la sans.
-    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$9\.00<\/span> el tallo<\/span>/);
-    expect(markup).toMatch(/>12 tallos · <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$108\.00<\/span><\/span>/);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}">\$9\.00<\/span> el tallo<\/span>/);
+    expect(markup).toMatch(/>12 tallos · <span[^>]*"fontFamily":"PublicSans_600SemiBold"[^>]*>\$108\.00<\/span><\/span>/);
     // Caso negativo: el renglón entero no pasa a Caslon.
     expect(markup).not.toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*>12 tallos/);
     expect(markup).toContain('aria-label="Cambiar Rosa"');
@@ -118,7 +118,7 @@ describe('Stepper', () => {
     expect(markup).toContain('data-icon="Minus"');
     expect(markup).toContain('data-icon="Plus"');
     expect(markup.match(/"width":48,"height":48/g)).toHaveLength(2);
-    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
+    expect(markup).toContain('"backgroundColor":"#EFEDE9"');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
   });
 
@@ -126,7 +126,7 @@ describe('Stepper', () => {
   it('cantidad en Franklin 600 al centro de un hueco fijo, anunciada al cambiar', () => {
     const markup = draw(stepper());
     expect(markup).toContain('>3 tallos</span>');
-    expect(markup).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*"minWidth":48[^>]*>3 tallos</);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"minWidth":48[^>]*>3 tallos</);
     expect(markup).not.toContain('LibreCaslonText');
     expect(markup).toContain('aria-live="polite"');
     expect(markup).toContain('aria-label="Tallos: 3 tallos"');
@@ -137,8 +137,8 @@ describe('Stepper', () => {
     expect(markup).toMatch(/aria-label="Quitar uno, Tallos" aria-disabled="true"/);
     expect(markup).not.toMatch(/aria-label="Agregar uno, Tallos" aria-disabled="true"/);
     expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
-    expect(markup).toMatch(/aria-label="Quitar uno, Tallos" aria-disabled="true"[^>]*><svg data-icon="Minus"[^>]*data-color="#525C66"/);
-    expect(markup).toMatch(/aria-label="Agregar uno, Tallos"[^>]*><svg data-icon="Plus"[^>]*data-color="#2E4A63"/);
+    expect(markup).toMatch(/aria-label="Quitar uno, Tallos" aria-disabled="true"[^>]*><svg data-icon="Minus"[^>]*data-color="#56616C"/);
+    expect(markup).toMatch(/aria-label="Agregar uno, Tallos"[^>]*><svg data-icon="Plus"[^>]*data-color="#31597D"/);
     for (const scheme of ['dia', 'noche'] as const) expect(contrast(palettes[scheme].offLabel, palettes[scheme].tonal)).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -180,7 +180,7 @@ describe('Stepper', () => {
     expect(quantitySlotWidth('12.5', 2)).toBeGreaterThan(quantitySlotWidth('185', 2));
     const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '18', onChangeText: () => undefined } }));
     // P-53: el campo de la cantidad lleva el radio de control (4), como los pasos; nunca 0 (QA #411, m4, St1).
-    expect(markup).toContain('"borderWidth":2,"borderRadius":4');
+    expect(markup).toContain('"borderWidth":2,"borderRadius":12');
     expect(markup).not.toContain('"borderRadius":0');
     expect(markup).toContain('"width":48');
     expect(markup).toMatch(/"flexDirection":"row","alignItems":"center","gap":4/);

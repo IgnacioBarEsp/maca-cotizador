@@ -1,65 +1,73 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { previousLabel, routeLabel, TAB_LABELS } from '../nav/routes';
 
 const root = readFileSync(join(__dirname, 'Root.tsx'), 'utf8');
+const nav = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
 const clients = readFileSync(join(__dirname, '../ui/ClientsScreen.tsx'), 'utf8');
+const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
 
-describe('rutas de las cinco pestañas', () => {
-  it.each([
-    ['cotizar', 'HomeScreen'], ['pedidos', 'OrdersScreen'], ['clientes', 'ClientsScreen'],
-    ['catalogo', 'CatalogScreen'], ['ajustes', 'AjustesScreen'],
-  ])('%s tiene una pantalla de entrada', (tab, screen) => {
-    expect(root).toMatch(new RegExp("tab === '" + tab + "'[\\s\\S]*?<" + screen + "\\b"));
+describe('navegación de la app (#416)', () => {
+  it('son cuatro pestañas, en el orden en que se usan', () => {
+    expect(Object.values(TAB_LABELS)).toEqual(['Hoy', 'Pedidos', 'Catálogo', 'Clientas']);
+    expect([...nav.matchAll(/<Tabs\.Screen name="(\w+)" component=\{(\w+)\}/g)].map((match) => match[1])).toEqual(Object.keys(TAB_LABELS));
   });
 
-  it('retira la barra de marca de las pestañas y conserva Cuenta y sus alertas en Ajustes acotadas al dataScope', () => {
-    expect(root).not.toContain('<BrandBar');
-    expect(root).toContain("<AjustesScreen key={`${settingsScope}:${accountKey}`} api={api} initialOpen={accountPending ? 'cuenta' : null} status={status}");
-    expect(root).toContain("setKeepPricesScope(page === 'precios' ? settingsScope : null)");
-    expect(root).toContain('setKeepPricesScope(null);');
-    const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
-    // #174 (B-R2): «Cuenta» and «Guardado y avisos» are two rows; the saving state lives in its row, not in a banner.
-    expect(ajustes).toContain("if (open === 'cuenta' || open === 'guardado') return <DeviceScreen view={open}");
-    expect(ajustes).toContain('const saving = useSavingSummary(api);');
-    expect(ajustes).not.toContain('Abrir Cuenta');
+  it.each([['TodayTab', 'TodayScreen'], ['OrdersTab', 'OrdersScreen'], ['CatalogTab', 'CatalogScreen'], ['ClientsTab', 'ClientsScreen']])('%s abre %s', (tab, screen) => {
+    expect(nav.split(`function ${tab}()`)[1]?.split('\n}\n')[0]).toContain(`return <${screen} `);
   });
 
-  it('la hora y los íconos del teléfono se leen sobre la crema de todas las pantallas, también el bloqueo (#256)', () => {
+  it('«‹» dice la pantalla que está debajo, y en las pestañas, la que se ve', () => {
+    const routes = [
+      { key: 'a', name: 'Inicio', state: { index: 1, routes: [{ name: 'Hoy' }, { name: 'Pedidos' }] } },
+      { key: 'b', name: 'NuevaCotizacion' }, { key: 'c', name: 'ElegirRamo' },
+    ];
+    expect(previousLabel(routes, 'b')).toBe('Pedidos');
+    expect(previousLabel(routes, 'c')).toBe('Nueva cotización');
+    expect(routeLabel({ name: 'Inicio' })).toBe('Hoy');
+    expect(routeLabel({ name: 'Inicio', params: { screen: 'Catalogo' } })).toBe('Catálogo');
+  });
+
+  it('la hora y los íconos del teléfono se leen sobre el fondo de todas las pantallas, también el bloqueo (#256)', () => {
     expect(root.match(/<StatusBar\b[^>]*>/g)).toEqual(['<StatusBar style="dark" />']);
     expect(root).toContain("root: { flex: 1, backgroundColor: color.cream }");
     expect(root).toContain("<SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>");
   });
 
-  it('lo escrito en una hoja no pasa a otra cuenta: cada pantalla con datos de personas va atada al dataScope (#250)', () => {
-    for (const bound of ['<ClientsScreen key={settingsScope} ', '<OrdersScreen key={`${settingsScope}:${agendaKey}`} ',
-      '<OrderDetail key={`${settingsScope}:${openOrder.id}`} ', '<QuoteHistoryScreen key={settingsScope} ',
-      'openedConversion?.dataScope === dataScope ? openedConversion : null', 'openedQuote?.dataScope === dataScope ? openedQuote?.value ?? null : null']) {
-      expect(root).toContain(bound);
-    }
+  it('nada de lo que se veía o escribía pasa a otra cuenta: toda la navegación empieza de nuevo con el dataScope (#250)', () => {
+    expect(nav).toContain("const dataScope = api.session ? (api.session.dataScope ?? 'default') : 'none';");
+    expect(nav).toMatch(/<FlowProvider key=\{dataScope\} api=\{api\}>\s*<NavigationContainer/);
   });
 
-  it('una cotización vuelve a la ficha sin sacar a la florista de Clientes', () => {
-    expect(root).toMatch(/tab === 'clientes'.*onOpenQuote=\{openQuote\}/);
-    expect(root).toMatch(/<BackScope active=\{!hideTabs\}>[\s\S]+?<ClientsScreen[\s\S]+?<\/BackScope>/);
-    expect(root).toMatch(/<QuoteFlow[\s\S]+?backLabel=\{history.*: tabLabel\}/);
-    // Back from the editor only closes it: the tab stays; the list behind keeps the draft it opened (#49).
-    expect(root).toContain('onBack={leaveEditor}');
-    expect(root.split('const leaveEditor')[1]?.split('const openQuote')[0]).toMatch(/api\.setMessage\(''\);[\s\S]+setQuote\(null\);\s*\};\s*$/);
-    expect(root.split('const leaveEditor')[1]?.split('const openQuote')[0]).not.toContain('setTab');
+  it('con el candado puesto, «atrás» sale de MACA y no mueve la navegación de abajo', () => {
+    expect(root).toContain("useBack(() => BackHandler.exitApp(), api.phase === 'frase' || api.phase === 'bloqueada');");
+  });
+
+  it('los precios sin guardar preguntan antes de perderse, venga de donde venga la salida', () => {
+    expect(nav).toContain('usePreventRemove(dirty, ({ data }) => setLeaving(data.action));');
+    expect(ajustes).toContain('useEffect(() => { onDirtyChange?.(pricesDirty); }, [pricesDirty, onDirtyChange]);');
+  });
+
+  it('Cuenta y Guardado y avisos siguen siendo dos renglones de Ajustes (#174)', () => {
+    expect(ajustes).toContain("if (open === 'cuenta' || open === 'guardado') return <DeviceScreen view={open}");
+    expect(ajustes).toContain('const saving = useSavingSummary(api);');
+  });
+
+  it('apartar o vender deja el pedido con la agenda debajo, sin perder lo que había en otra pestaña', () => {
+    const finish = nav.split('finishOrder: (')[1]?.split('showAgenda:')[0] ?? '';
+    expect(finish).toContain('const home = state.routes[0]!;');
+    expect(finish).toContain("name: 'Pedido', params: { id: order.id, notice }");
+  });
+
+  it('Atrás cierra la ficha de la clienta antes que la pestaña', () => {
+    expect(clients).toContain("api.phase === 'lista' && openId !== null && !client");
+    expect(clients).toContain("useBack(back, api.phase === 'lista')");
     expect(clients).toContain('if (quote) onOpenQuote(quote);');
   });
 
-  it('Atrás cierra la vista de la pestaña antes de volver a Cotizar', () => {
-    expect(root.indexOf('<TabRootBack tab=')).toBeLessThan(root.indexOf('<BackScope active='));
-    expect(root).toContain("active={api.phase === 'lista' && !hideTabs} onSelect={setTab}");
-    expect(clients).toContain("api.phase === 'lista' && openId !== null && !client");
-    expect(clients).toContain("useBack(back, api.phase === 'lista')");
-    expect(clients.split('export function ClientsScreen')[1]?.split('const styles')[0]).toMatch(/<Screen>\s*<ClientList title="Clientes"/);
-  });
-
-  it('la respuesta a un aviso abre Pedidos y carga el destino calculado', () => {
-    expect(root).toMatch(/setTab\('pedidos'\);[\s\S]*?setOpenOrderId\(reminderDestination\(ids, api.orderData.orders\)\);/);
-    expect(root).toContain('listenForOrderReminder((ids) => openReminder.current(ids))');
+  it('la respuesta a un aviso abre Pedidos y, encima, el pedido calculado', () => {
+    expect(nav).toMatch(/reminderDestination\(ids, api\.orderData\.orders\);\s*navigationRef\.dispatch\(StackActions\.popTo\('Inicio', \{ screen: 'Pedidos' \}\)\);\s*if \(id\) navigationRef\.navigate\('Pedido', \{ id \}\);/);
+    expect(nav).toContain('listenForOrderReminder((ids) => go.current.order(ids))');
   });
 });

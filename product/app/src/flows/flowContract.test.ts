@@ -21,7 +21,7 @@ function read(dirs: string[]): SourceFile[] {
   return files;
 }
 
-const views = read(['src/ui', 'src/shell']);
+const views = read(['src/ui', 'src/shell', 'src/nav']);
 // src/sync: «Borrar …» de lo perdido al restaurar borra la única copia (revisión nube 262a, M1).
 const labelSources = read(['src/ui', 'src/shell', 'src/quote', 'src/order', 'src/sync']);
 const screens = discoverScreens(views);

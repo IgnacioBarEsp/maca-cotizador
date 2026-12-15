@@ -57,12 +57,13 @@ export function CalendarPicker({ value, onChange, today, min, max, counts = {}, 
             const dim = noDelivery?.(date) ?? false;
             const count = counts[date] ?? 0;
             const selected = date === value;
+            const number = Number(date.slice(8));
             const look = dayLook(c, { selected, off, dim, today: date === today });
             return (
               <Pressable key={date} accessibilityRole="button" accessibilityLabel={daySpoken(date, { count, noDelivery: dim, today: date === today })}
                 accessibilityState={{ selected, disabled: off }} aria-selected={selected} disabled={off} onPress={() => { selectionTick(); onChange(date); }}
                 style={({ pressed }) => [styles.day, { backgroundColor: pressed && !selected ? c.selected : look.background, borderColor: look.border }]}>
-                <Text maxFontSizeMultiplier={1.3} style={[t.value, t.money, { color: look.text }]}>{Number(date.slice(8))}</Text>
+                <Text maxFontSizeMultiplier={1.3} style={[t.value, t.money, { color: look.text }]}>{number}</Text>
                 <Text maxFontSizeMultiplier={1} style={[t.meta, styles.count, { color: look.note }]}>{count > 0 ? count : ''}</Text>
               </Pressable>
             );

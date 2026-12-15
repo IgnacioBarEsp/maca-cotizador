@@ -23,15 +23,15 @@ describe('SystemField', () => {
     const markup = draw({});
     expect(markup).toContain('>Importe</span>');
     expect(markup).toContain('"fontSize":13');
-    expect(markup).toContain('"color":"#525C66"');
+    expect(markup).toContain('"color":"#56616C"');
     expect(markup).toContain('"minHeight":52');
-    expect(markup).toContain('"backgroundColor":"#FFFDF9","borderColor":"#8E8474","borderWidth":1');
-    expect(markup).toContain('"borderRadius":4');
+    expect(markup).toContain('"backgroundColor":"#FFFFFF","borderColor":"#868B90","borderWidth":1');
+    expect(markup).toContain('"borderRadius":12');
   });
 
   it('foco: borde 2 tinta y halo de la tinta al 15 %, en Día y en Noche', () => {
-    expect(fieldLook(palettes.dia, { focused: true, error: false, disabled: false })).toMatchObject({ border: '#2E4A63', borderWidth: 2, halo: 'rgba(46, 74, 99, 0.15)' });
-    expect(fieldLook(palettes.noche, { focused: true, error: false, disabled: false })).toMatchObject({ border: '#F2ECE1', borderWidth: 2, halo: haloOf('#F2ECE1') });
+    expect(fieldLook(palettes.dia, { focused: true, error: false, disabled: false })).toMatchObject({ border: '#31597D', borderWidth: 2, halo: 'rgba(49, 89, 125, 0.15)' });
+    expect(fieldLook(palettes.noche, { focused: true, error: false, disabled: false })).toMatchObject({ border: '#9DB8D0', borderWidth: 2, halo: haloOf('#9DB8D0') });
   });
 
   it('sin foco no hay halo', () => {
@@ -69,7 +69,7 @@ describe('SystemField', () => {
   it('solo lectura (un folio) es un dato en tinta, sin caja y sin el 38 %', () => {
     const markup = draw({ label: 'Folio', value: 'D1-0002', readOnly: true });
     expect(markup).toContain('aria-label="Folio: D1-0002"');
-    expect(markup).toContain('"color":"#2E4A63"');
+    expect(markup).toContain('"color":"#1F2933"');
     expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
     expect(markup).not.toContain('"borderWidth"');
     expect(markup).not.toContain('<input');
@@ -86,7 +86,7 @@ describe('SystemField', () => {
 
 describe('SystemField · showFocus', () => {
   it('dibuja el foco para la vitrina sin foco real', () => {
-    expect(draw({ showFocus: true })).toContain('"borderColor":"#2E4A63","borderWidth":2');
-    expect(draw({})).not.toContain('"borderColor":"#2E4A63","borderWidth":2');
+    expect(draw({ showFocus: true })).toContain('"borderColor":"#31597D","borderWidth":2');
+    expect(draw({})).not.toContain('"borderColor":"#31597D","borderWidth":2');
   });
 });

@@ -217,15 +217,13 @@ function NewQuoteRoute({ navigation, route }: Props<'NuevaCotizacion'>) {
   const { api, setBudget, setSpecial } = useShell();
   const { openQuote } = useActions();
   return (
-    <View style={styles.flex}>
-      <BackBar label={useBackLabel(route.key)} onPress={navigation.goBack} />
-      <HomeScreen api={api} onBouquets={() => { api.setMessage(''); navigation.navigate('ElegirRamo', { clientId: null }); }}
-        availableWays={{
-          presupuesto: () => { api.setMessage(''); setBudget(NO_BUDGET); navigation.navigate('Presupuesto'); },
-          especial: () => { api.setMessage(''); setSpecial(NO_SPECIAL); navigation.navigate('Especial'); },
-        }}
-        onOpenQuote={openQuote} onHistory={() => navigation.navigate('Cotizaciones', {})} onCatalog={() => navigation.popTo('Inicio', { screen: 'Catalogo' })} />
-    </View>
+    <HomeScreen api={api} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+      onBouquets={() => { api.setMessage(''); navigation.navigate('ElegirRamo', { clientId: null }); }}
+      availableWays={{
+        presupuesto: () => { api.setMessage(''); setBudget(NO_BUDGET); navigation.navigate('Presupuesto'); },
+        especial: () => { api.setMessage(''); setSpecial(NO_SPECIAL); navigation.navigate('Especial'); },
+      }}
+      onOpenQuote={openQuote} onHistory={() => navigation.navigate('Cotizaciones', {})} onCatalog={() => navigation.popTo('Inicio', { screen: 'Catalogo' })} />
   );
 }
 
