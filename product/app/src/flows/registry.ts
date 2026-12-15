@@ -430,5 +430,6 @@ export const FLOWS: FlowRegistry = {
     { label: 'Borrar búsqueda', file: 'src/ui/system/SearchField.tsx', kind: 'borra', guard: 'sin-guardar', how: 'La × del buscador del sistema base solo vacía el texto escrito; nada se guarda (lote 2, P-45)' },
     { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
+    { label: 'Quitar uno, …', file: 'src/ui/system/Stepper.tsx', kind: 'borra', guard: 'inverso', how: 'El − del selector del sistema base resta uno a la vista; el + lo devuelve, y en el mínimo queda al 38 % (lote 2, P-45)' },
   ],
 };

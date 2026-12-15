@@ -82,7 +82,7 @@ export function lucideDouble(names: readonly string[]) {
 }
 
 export const LUCIDE_NAMES = [
-  'Search', 'X', 'Check', 'ChevronRight', 'CloudOff', 'CircleAlert', 'CircleCheck', 'Inbox', 'SearchX', 'CalendarX', 'Plus', 'Trash2', 'Undo2', 'Flower2',
+  'Search', 'X', 'Check', 'ChevronRight', 'CloudOff', 'CircleAlert', 'CircleCheck', 'Inbox', 'SearchX', 'CalendarX', 'Plus', 'Trash2', 'Undo2', 'Flower2', 'Minus',
 ] as const;
 
 /** Lee el estilo aplanado del primer elemento con ese nombre accesible. */

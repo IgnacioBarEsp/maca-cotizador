@@ -1,5 +1,5 @@
 // Lote 2 · captura la vitrina del sistema base en Edge a 360 × 800: cada sección en Día y en Noche, al 100 % y al 200 % de
-// texto, más las variantes que Fable elige, y arma la hoja de contactos. Datos ficticios; no cambia código de producto.
+// texto, y arma la hoja de contactos. Datos ficticios; no cambia código de producto.
 // Patrón de capturar-aspecto*.mjs (rama docs/auditoria-aspecto). Uso: node scripts/capturar-vitrina.mjs [carpeta-de-salida]
 //   MACA_PLAYWRIGHT_MODULE  Playwright sin node_modules (ruta a index.mjs)
 //   MACA_EDGE_BINARY        Edge (por omisión, el de Program Files (x86))
@@ -20,17 +20,37 @@ const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/E
 const app = resolve(import.meta.dirname, '..');
 const out = resolve(process.argv[2] ?? join(app, '../../docs/residencia/ux/propuestas/lote2'));
 
-const SECTIONS = ['tokens', 'botones', 'pie', 'campo', 'buscador', 'hoja', 'confirmacion', 'aviso', 'vacio', 'esqueleto', 'pildoras', 'guardado'];
+const SECTIONS = ['tokens', 'botones', 'pie', 'campo', 'buscador', 'hoja', 'confirmacion', 'aviso', 'vacio', 'esqueleto', 'pildoras', 'guardado', 'navegacion', 'iconos', 'chips', 'lista', 'importe'];
 // Variantes donde la especificación deja margen: cada una se captura con la B en Día al 100 %; la A sale en la serie base.
-const VARIANTS = [
-  { query: 'serif=bold', section: 'tokens', name: 'serif-b' },
-  { query: 'serif=bold', section: 'confirmacion', name: 'serif-b' },
-  { query: 'aviso=B', section: 'aviso', name: 'aviso-b' },
-  { query: 'esqueleto=B', section: 'esqueleto', name: 'esqueleto-b' },
-];
+
+/**
+ * Lo que `brokenWords` no ve: cajas (íconos, botones, campos) que se salen de los 360 px, y texto de un campo que no
+ * cabe en él (se recorta dentro). Ignora lo oculto a propósito (`aria-hidden`, opacidad 0).
+ */
+async function boxProblems(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('[data-testid="vitrina"]');
+    const outside = [];
+    const clipped = [];
+    const hidden = (el) => el.closest('[aria-hidden="true"]') || Number(getComputedStyle(el).opacity) === 0;
+    for (const el of root.querySelectorAll('*')) {
+      if (hidden(el) || el.getClientRects().length === 0) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      const name = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (el.textContent || '').trim().slice(0, 30) || el.tagName.toLowerCase();
+      if (rect.right > innerWidth + 1 || rect.left < -1) outside.push(`${name} (se sale de la pantalla)`);
+      if (el.tagName === 'INPUT') {
+        const shown = el.value || el.placeholder;
+        if (shown && el.scrollWidth > el.clientWidth + 1) clipped.push(`«${shown}» (recortado dentro del campo)`);
+      }
+    }
+    return { outside: [...new Set(outside)], clipped: [...new Set(clipped)] };
+  });
+}
 
 const index = [];
 const problems = [];
+const notes = [];
 let folder;
 let server;
 let browser;
@@ -59,19 +79,27 @@ try {
     if (large) await setTextSize(page, 200);
     await page.waitForTimeout(900);
     const broken = await brokenWords(page, '[data-testid="vitrina"]');
-    if (broken.length) problems.push(`${name}: ${broken.slice(0, 6).join(', ')}`);
+    const boxes = await boxProblems(page);
+    const found = [...broken, ...boxes.outside];
+    if (found.length) problems.push(`${name}: ${found.slice(0, 6).join(', ')}`);
+    if (boxes.clipped.length) notes.push(`${name}: ${boxes.clipped.slice(0, 4).join(', ')}`);
     await page.screenshot({ path: join(out, name + '.png') });
-    // La vitrina desplaza por dentro: para ver el resto, se suelta el alto de la columna y se toma la página completa.
-    const tall = await page.evaluate(() => {
+    // La vitrina desplaza por dentro: para ver el resto se alarga la ventana, siempre a 360 de ancho, y se recorta a 360.
+    const extraHeight = await page.evaluate(() => {
       const scroller = document.querySelector('[data-testid="vitrina"]');
-      if (!scroller || scroller.scrollHeight <= scroller.clientHeight + 4) return false;
-      for (let node = scroller; node && node !== document.documentElement; node = node.parentElement) {
-        node.style.height = 'auto'; node.style.maxHeight = 'none'; node.style.overflow = 'visible'; node.style.flex = 'none';
-      }
-      document.documentElement.style.height = 'auto';
-      return true;
+      return scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : 0;
     });
-    if (tall) await page.screenshot({ path: join(out, name + '-completa.png'), fullPage: true });
+    const tall = extraHeight > 4;
+    if (tall) {
+      const height = 800 + extraHeight;
+      await page.setViewportSize({ width: 360, height });
+      await page.waitForTimeout(400);
+      const more = await brokenWords(page, '[data-testid="vitrina"]');
+      const moreBoxes = await boxProblems(page);
+      const extra = [...more, ...moreBoxes.outside].filter((line) => !found.includes(line));
+      if (extra.length) problems.push(`${name}-completa: ${extra.slice(0, 6).join(', ')}`);
+      await page.screenshot({ path: join(out, name + '-completa.png'), clip: { x: 0, y: 0, width: 360, height } });
+    }
     await context.close();
     index.push({ name, scheme, section, large, extra, tall });
   }
@@ -82,9 +110,6 @@ try {
         await capture({ scheme, section, large, name: `${section}-${scheme}${large ? '-200' : ''}` });
       }
     }
-  }
-  for (const variant of VARIANTS) {
-    await capture({ scheme: 'dia', section: variant.section, large: false, extra: variant.query, name: `${variant.section}-dia-${variant.name}` });
   }
 
   // Hojas abiertas de verdad, con velo: la hoja y la confirmación.
@@ -130,12 +155,21 @@ try {
     '',
     '## Palabras partidas o fuera de la pantalla',
     '',
+    'Revisa cada palabra (`brokenWords`) y cada caja visible (ícono, botón, campo): ninguna puede salirse de los 360 px.',
+    '',
     ...(problems.length ? problems.map((line) => `- ${line}`) : ['- Ninguna.']),
+    '',
+    '## Texto recortado dentro de un campo',
+    '',
+    'No se sale de la pantalla: el campo lo corta con «…». Se anota para que se vea.',
+    '',
+    ...(notes.length ? notes.map((line) => `- ${line}`) : ['- Ninguno.']),
     '',
   ];
   await writeFile(join(out, 'capturas.md'), lines.join('\n'));
-  console.log(`${index.length} capturas en ${out}; problemas de texto: ${problems.length}`);
+  console.log(`${index.length} capturas en ${out}; problemas: ${problems.length}; recortes en campos: ${notes.length}`);
   for (const line of problems) console.log('  ' + line);
+  for (const line of notes) console.log('  nota: ' + line);
 } finally {
   await browser?.close();
   server?.close();

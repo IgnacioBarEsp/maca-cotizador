@@ -34,19 +34,17 @@ describe('color', () => {
 
 describe('tipografía', () => {
   it('ningún estilo mide menos de 13', () => {
-    for (const weight of ['regular', 'bold'] as const) {
-      for (const [name, style] of Object.entries(typeScale(weight))) {
-        if ('fontSize' in style) expect(style.fontSize, name).toBeGreaterThanOrEqual(MIN_TEXT);
-      }
+    for (const [name, style] of Object.entries(typeScale())) {
+      if ('fontSize' in style) expect(style.fontSize, name).toBeGreaterThanOrEqual(MIN_TEXT);
     }
   });
   it('los importes llevan cifras tabulares', () => {
     const t = typeScale();
     for (const style of [t.hero, t.footerFigure]) expect(style.fontVariant).toEqual(['tabular-nums']);
   });
-  it('la serif usa solo pesos que Libre Caslon Text tiene: 400 o 700', () => {
-    expect(typeScale('regular').screenTitle.fontFamily).toBe('LibreCaslonText_400Regular');
-    expect(typeScale('bold').screenTitle.fontFamily).toBe('LibreCaslonText_700Bold');
+  it('la serif va en 400, la que Fable eligió (Libre Caslon Text no tiene 600)', () => {
+    const t = typeScale();
+    for (const style of [t.hero, t.screenTitle, t.cardTitle, t.footerFigure, t.sheetTitle]) expect(style.fontFamily).toBe('LibreCaslonText_400Regular');
   });
 });
 

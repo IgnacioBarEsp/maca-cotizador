@@ -19,32 +19,32 @@ function draw(kind: EmptyKind, scheme: 'dia' | 'noche' = 'dia', secondary = fals
   return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: false },
     createElement(EmptyState, {
       kind, title: 'Sin ramos todavía', body: 'Agrega el primero para cotizar.', action: { label: 'Agregar mi primer ramo', onPress: noop },
-      secondary: secondary ? { label: 'Limpiar búsqueda', onPress: noop } : undefined,
+      secondary: secondary ? { label: 'Cargar desde Excel', onPress: noop } : undefined,
     }))));
 }
 
 describe('EmptyState', () => {
-  it('cada tipo dibuja el moño de la marca como único dibujo, sin íconos de línea', () => {
-    for (const kind of ['primer-uso', 'sin-resultados', 'sin-entregas'] as const) {
-      const markup = draw(kind);
-      expect(markup, kind).toContain(`vacio-${kind}`);
-      expect(markup, kind).toContain('data-svg="moño"');
-      expect(markup, kind).not.toContain('data-icon=');
-    }
+  it('el moño de la marca va solo en el primer uso; ningún vacío lleva íconos de línea', () => {
+    const first = draw('primer-uso');
+    expect(first).toContain('vacio-primer-uso');
+    expect(first).toContain('data-svg="moño"');
+    const day = draw('sin-entregas');
+    expect(day).toContain('vacio-sin-entregas');
+    expect(day).not.toContain('data-svg="moño"');
+    for (const markup of [first, day]) expect(markup).not.toContain('data-icon=');
   });
 
   it('título serif de 20, frase de 15 en meta y botón directo', () => {
     const markup = draw('primer-uso');
     expect(markup).toContain('role="header"');
     expect(markup).toContain('"fontFamily":"LibreCaslonText_400Regular","fontSize":20');
-    expect(markup).toContain('"fontSize":15,"lineHeight":21},{"textAlign":"center"},{"color":"#5E6873"}'.slice(0, 0));
     expect(markup).toContain('>Agregar mi primer ramo</span>');
     expect(markup).toContain('role="button"');
   });
 
-  it('sin resultados ofrece «Limpiar búsqueda» como terciario', () => {
-    const markup = draw('sin-resultados', 'dia', true);
-    expect(markup).toContain('>Limpiar búsqueda</span>');
+  it('primer uso con segunda salida: «Cargar desde Excel» como terciario', () => {
+    const markup = draw('primer-uso', 'dia', true);
+    expect(markup).toContain('>Cargar desde Excel</span>');
     expect((markup.match(/role="button"/g) ?? []).length).toBe(2);
   });
 
@@ -53,8 +53,8 @@ describe('EmptyState', () => {
   });
 
   it('el moño toma el dorado de marca de cada tema', () => {
-    expect(draw('sin-entregas', 'dia')).toContain('stroke="#C9A227"');
-    const noche = draw('sin-entregas', 'noche');
+    expect(draw('primer-uso', 'dia')).toContain('stroke="#C9A227"');
+    const noche = draw('primer-uso', 'noche');
     expect(noche).toContain('stroke="#E7C873"');
     expect(noche).not.toContain('stroke="#C9A227"');
   });

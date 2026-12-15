@@ -18,7 +18,7 @@ The app SHALL provide a base design system under `src/ui/system/` with the final
 
 ### Requirement: Component showcase only in development and QA
 
-The app SHALL open a showcase of the base system at `/vitrina` or `?vitrina` only when built in development or with `EXPO_PUBLIC_VITRINA=1`. The showcase SHALL show every component in its states, in Day and Night, and SHALL offer a switch for each variant the design lead has to choose. A production build SHALL NOT include it.
+The app SHALL open a showcase of the base system at `/vitrina` or `?vitrina` only when built in development or with `EXPO_PUBLIC_VITRINA=1`. The showcase SHALL show every component in its states, in Day and Night, at 100 % and 200 % text without anything leaving a 360 px screen. A production build SHALL NOT include it.
 
 #### Scenario: Production build
 - **WHEN** the web export runs without `__DEV__` and without `EXPO_PUBLIC_VITRINA=1`

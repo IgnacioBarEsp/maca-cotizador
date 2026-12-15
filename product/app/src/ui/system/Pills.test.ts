@@ -11,15 +11,15 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
-import { ActionFooter, footerStacks } from './ActionFooter';
+import { ActionFooter, footerFigureColor, footerMoney, footerStacks } from './ActionFooter';
 import { MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { SaveIndicator, saveIndicatorLook } from './SaveIndicator';
-import { DEFAULT_VARIANTS, SystemProvider, type Variants } from './SystemProvider';
+import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, palettes } from './tokens';
 
-function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia', variants: Variants = DEFAULT_VARIANTS) {
-  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, variants, reducedMotion: false }, node)));
+function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia') {
+  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: false }, node)));
 }
 
 describe('estado y dinero (veredicto §3, regla 1)', () => {
@@ -77,10 +77,24 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
 });
 
 describe('indicador de guardado (veredicto §3, regla 3)', () => {
-  it('tres estados, cada uno con su tono', () => {
+  it('cuatro estados, cada uno con su tono', () => {
     expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia', filled: false });
     expect(saveIndicatorLook({ kind: 'sin-conexion', local: 2 })).toMatchObject({ text: 'Sin conexión · 2 solo aquí', tone: 'ocre', filled: true });
     expect(saveIndicatorLook({ kind: 'por-resolver', count: 3 })).toMatchObject({ text: '3 por resolver', tone: 'terracota', filled: true });
+  });
+
+  it('con red y registros sin enviar: «Por guardar · N solo aquí» en ocre, nunca «Guardado»', () => {
+    expect(saveIndicatorLook({ kind: 'por-guardar', local: 2 })).toMatchObject({ text: 'Por guardar · 2 solo aquí', tone: 'ocre', filled: true });
+    const markup = draw(createElement(SaveIndicator, { state: { kind: 'por-guardar', local: 2 }, onPress: () => undefined }));
+    expect(markup).toContain('"backgroundColor":"#FBF0D0"');
+    expect(markup).not.toContain('>Guardado<');
+  });
+
+  it('píldora de 32 con zona táctil de 48 × 48; el texto puede partir en dos renglones', () => {
+    const markup = draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }));
+    expect(markup).toContain('"minHeight":48,"minWidth":48');
+    expect(markup).toContain('"minHeight":32');
+    expect(markup).toContain('"flexShrink":1,"minWidth":0');
   });
 
   it('sin red nunca dice «Guardado»', () => {
@@ -125,6 +139,31 @@ describe('pie de acción', () => {
     const markup = draw(footer());
     expect(markup).toContain('"flexDirection":"column"');
     textScale.value = 1;
+  });
+
+  it('la cifra toma el color del dinero: «Falta» ocre, «Pagado» salvia, «Total» en tinta', () => {
+    textScale.value = 1;
+    expect(footerMoney('Falta')).toBe('falta');
+    expect(footerMoney('Pagado')).toBe('pagado');
+    expect(footerMoney('Total')).toBe('total');
+    expect(footerMoney('Total', 'falta')).toBe('falta');
+    expect(draw(footer())).toContain('"color":"#755B00"');
+    const pagado = draw(createElement(ActionFooter, { label: 'Pagado', figure: '$520.00', action: { label: 'Marcar entregado', onPress: () => undefined } }));
+    expect(pagado).toContain('"color":"#2F6B4F"');
+    for (const scheme of ['dia', 'noche'] as const) {
+      const c = palettes[scheme];
+      expect(contrast(footerFigureColor(c, 'falta'), c.surface), scheme).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(footerFigureColor(c, 'pagado'), c.surface), scheme).toBeGreaterThanOrEqual(4.5);
+      expect(footerFigureColor(c, 'total')).toBe(c.ink);
+    }
+  });
+
+  it('se apila si la etiqueta del botón no cabe en un renglón junto a la cifra', () => {
+    // 360 de pie: quedan 320; resumen 84 + 16 + botón 150 + 40 = 290 cabe; con botón de 190 ya no.
+    expect(footerStacks(1, { bar: 360, button: 150, summary: 84 })).toBe(false);
+    expect(footerStacks(1, { bar: 360, button: 190, summary: 84 })).toBe(true);
+    expect(footerStacks(1, { bar: 360, button: 260, summary: 0 })).toBe(false);
+    expect(footerStacks(1, null)).toBe(false);
   });
 
   it('el botón del pie siempre es primario, aunque se pida otro nivel', () => {

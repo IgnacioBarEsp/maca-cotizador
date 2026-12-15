@@ -1,4 +1,4 @@
-// Aviso con «Deshacer» del sistema base (lote 2, E7): 5 s de vida, un aviso a la vez y dos variantes.
+// Aviso con «Deshacer» del sistema base (lote 2, E7): 5 s de vida, un aviso a la vez, tinta llena (A).
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,15 +9,15 @@ vi.mock('lucide-react-native', async () => { const d = await import('./testDoubl
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
-import { DEFAULT_VARIANTS, SystemProvider } from './SystemProvider';
+import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { TOAST_LIFE_MS, toastLook, toastQueue, UndoToast } from './Toast';
 import { contrast, palettes } from './tokens';
 
 const TEXT = 'Pago de $480.00 anotado · Saldo $0.00';
 
-function draw(props: { variant?: 'A' | 'B'; onUndo?: () => void }, scheme: 'dia' | 'noche' = 'dia', reducedMotion = false) {
-  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion, variants: DEFAULT_VARIANTS,
+function draw(props: { text?: string; onUndo?: () => void }, scheme: 'dia' | 'noche' = 'dia', reducedMotion = false) {
+  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion,
     children: createElement(UndoToast, { text: TEXT, onUndo: () => undefined, ...props }) })));
 }
 
@@ -30,20 +30,25 @@ describe('UndoToast', () => {
     expect(markup).toMatch(/"minHeight":48,"minWidth":48/);
   });
 
-  it('variante A: tinta llena; variante B: superficie alta con sombra, sin contorno', () => {
-    expect(draw({ variant: 'A' })).toContain('"backgroundColor":"#2E4A63"');
-    const b = draw({ variant: 'B' });
-    expect(b).toContain('"backgroundColor":"#FFFDF9"');
-    expect(b).not.toContain('"borderWidth":1');
+  it('tinta llena, sin contorno ni superficie blanca', () => {
+    const markup = draw({});
+    expect(markup).toContain('"backgroundColor":"#2E4A63"');
+    expect(markup).not.toContain('"backgroundColor":"#FFFDF9"');
+    expect(markup).not.toContain('"borderWidth":1');
   });
 
-  it('en Día y en Noche, texto y «Deshacer» leen a 4.5:1 en ambas variantes', () => {
+  it('mensaje largo: el texto parte en dos renglones y «Deshacer» se queda a la derecha, sin renglón propio', () => {
+    const markup = draw({ text: 'Ramo Luna archivado con sus 2 cotizaciones enviadas y la nota de entrega' });
+    expect(markup).not.toContain('"flexWrap":"wrap"');
+    expect(markup).toMatch(/"flex":1,"minWidth":0/);
+    expect(markup).toMatch(/"flexShrink":0,"minHeight":48/);
+  });
+
+  it('en Día y en Noche, texto y «Deshacer» leen a 4.5:1', () => {
     for (const scheme of ['dia', 'noche'] as const) {
-      for (const variant of ['A', 'B'] as const) {
-        const look = toastLook(palettes[scheme], variant);
-        expect(contrast(look.text, look.background), `${scheme} ${variant}`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(look.action, look.background), `${scheme} ${variant} acción`).toBeGreaterThanOrEqual(4.5);
-      }
+      const look = toastLook(palettes[scheme]);
+      expect(contrast(look.text, look.background), scheme).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(look.action, look.background), `${scheme} acción`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

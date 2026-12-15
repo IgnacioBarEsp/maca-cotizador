@@ -2,9 +2,11 @@
 // En producción la condición es falsa al compilar, así que la vitrina ni siquiera entra al paquete. En la web se abre con
 // `/vitrina` o `?vitrina`; sus controles también se leen del enlace para capturarla sin tocar nada.
 import type { Scheme } from './tokens';
-import { DEFAULT_VARIANTS, type Variants } from './variants';
 
-export const SECTIONS = ['tokens', 'botones', 'pie', 'campo', 'buscador', 'hoja', 'confirmacion', 'aviso', 'vacio', 'esqueleto', 'pildoras', 'guardado'] as const;
+export const SECTIONS = [
+  'tokens', 'botones', 'pie', 'campo', 'buscador', 'hoja', 'confirmacion', 'aviso', 'vacio', 'esqueleto', 'pildoras', 'guardado',
+  'navegacion', 'iconos', 'chips', 'lista', 'importe',
+] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export function vitrinaAllowed(dev: boolean, flag: string | undefined): boolean {
@@ -19,7 +21,6 @@ export function vitrinaRequested(location: { pathname: string; search: string } 
 export interface VitrinaState {
   scheme: Scheme;
   section: Section;
-  variants: Variants;
   reduced: boolean;
   /** false con `controles=0`: solo el componente, para las capturas. */
   controls: boolean;
@@ -35,20 +36,11 @@ export function readVitrinaState(search: string): VitrinaState {
     section: pick(q.get('seccion'), SECTIONS, 'tokens'),
     reduced: q.get('reducido') === '1',
     controls: q.get('controles') !== '0',
-    variants: {
-      serif: pick(q.get('serif'), ['regular', 'bold'] as const, DEFAULT_VARIANTS.serif),
-      toast: pick(q.get('aviso'), ['A', 'B'] as const, DEFAULT_VARIANTS.toast),
-      skeleton: pick(q.get('esqueleto'), ['A', 'B'] as const, DEFAULT_VARIANTS.skeleton),
-    },
   };
 }
 
 export function writeVitrinaState(state: VitrinaState): string {
   const q = new URLSearchParams({ vitrina: '', tema: state.scheme, seccion: state.section });
-  const v = state.variants;
-  if (v.serif !== DEFAULT_VARIANTS.serif) q.set('serif', v.serif);
-  if (v.toast !== DEFAULT_VARIANTS.toast) q.set('aviso', v.toast);
-  if (v.skeleton !== DEFAULT_VARIANTS.skeleton) q.set('esqueleto', v.skeleton);
   if (state.reduced) q.set('reducido', '1');
   if (!state.controls) q.set('controles', '0');
   return '?' + q.toString().replace('vitrina=', 'vitrina');

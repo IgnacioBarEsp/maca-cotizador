@@ -30,10 +30,11 @@ describe('SystemButton', () => {
     expect(buttonLook(palettes.noche, 'primario', true)).toMatchObject({ background: '#F0988E', text: '#141A21' });
   });
 
-  it('secundario lleva contorno de 1.5 con el borde de campo; terciario mide 48 y no tiene borde', () => {
+  it('secundario lleva contorno de 1.5 en tinta, distinto del campo; terciario mide 48 y no tiene borde', () => {
     const markup = draw({ level: 'secundario', label: 'Ver comprobante' });
-    expect(markup).toContain('"borderWidth":1.5');
-    expect(markup).toContain('"borderColor":"#8E8474"');
+    expect(markup).toContain('"borderColor":"#2E4A63","borderWidth":1.5');
+    expect(markup).not.toContain('"borderColor":"#8E8474"');
+    expect(buttonLook(palettes.noche, 'secundario', false).border).toBe(palettes.noche.ink);
     expect(buttonLook(palettes.dia, 'terciario', false)).toEqual({ background: 'transparent', text: '#2E4A63', border: null, height: 48 });
   });
 

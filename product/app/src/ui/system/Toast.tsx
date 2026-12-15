@@ -1,22 +1,23 @@
 // Aviso flotante con «Deshacer» (E7): sobre la barra, 5 s, entra en 220 ms (fundido de 120 ms sin subida con
-// «Reducir movimiento»). Un aviso nuevo reemplaza al anterior. Variante A: tinta llena; B: superficie alta con línea.
+// «Reducir movimiento»). Un aviso nuevo reemplaza al anterior. Tinta llena (Fable eligió la A). Con mensaje largo el texto
+// parte en dos renglones y «Deshacer» se queda a la derecha, nunca baja a un renglón propio. Al 200 % el texto no se
+// corta: ocupa todo el ancho y «Deshacer» va debajo, a la derecha (E13).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LARGE_TEXT, useTextScale } from '../textScale';
 import { toastEnter } from './motion';
-import { useSystem, type Variants } from './SystemProvider';
+import { useSystem } from './SystemProvider';
 import type { Palette } from './tokens';
 import { heights, motionTokens, radii, spacing } from './tokens';
 
 export const TOAST_LIFE_MS = motionTokens.toastLife;
 
-export interface ToastLook { background: string; text: string; action: string; border: string | null; }
+export interface ToastLook { background: string; text: string; action: string; }
 
-export function toastLook(c: Palette, variant: Variants['toast']): ToastLook {
-  return variant === 'A'
-    ? { background: c.primary, text: c.onPrimary, action: c.onPrimary, border: null }
-    : { background: c.surfaceRaised, text: c.ink, action: c.link, border: null };
+export function toastLook(c: Palette): ToastLook {
+  return { background: c.primary, text: c.onPrimary, action: c.onPrimary };
 }
 
 export interface UndoToastProps {
@@ -24,23 +25,22 @@ export interface UndoToastProps {
   onUndo?: () => void;
   /** Se llama cuando el aviso termina por sí solo o por «Deshacer». */
   onDone?: () => void;
-  variant?: Variants['toast'];
 }
 
-export function UndoToast({ text, onUndo, onDone, variant }: UndoToastProps) {
-  const { c, t, reduced, variants } = useSystem();
-  const chosen = variant ?? variants.toast;
-  const look = toastLook(c, chosen);
+export function UndoToast({ text, onUndo, onDone }: UndoToastProps) {
+  const { c, t, reduced } = useSystem();
+  const look = toastLook(c);
+  const large = useTextScale() >= LARGE_TEXT;
   const enter = toastEnter(reduced);
   const shown = useSharedValue(0);
   useEffect(() => { shown.value = withTiming(1, { duration: enter.duration }); }, [shown, enter.duration]);
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: enter.rise * (1 - shown.value) }] }));
   return (
-    <Animated.View style={[styles.toast, style, { backgroundColor: look.background, borderColor: look.border ?? 'transparent', borderWidth: look.border ? 1 : 0 }]}>
-      <Text accessibilityLiveRegion="polite" style={[t.body, styles.text, { color: look.text }]}>{text}</Text>
+    <Animated.View style={[styles.toast, large && styles.toastLarge, style, { backgroundColor: look.background }]}>
+      <Text accessibilityLiveRegion="polite" numberOfLines={large ? undefined : 2} style={[t.body, large ? styles.textLarge : styles.text, { color: look.text }]}>{text}</Text>
       {onUndo ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Deshacer: ${text}`} onPress={() => { onUndo(); onDone?.(); }} style={styles.action}>
-          <Text style={[t.button, { color: look.action }, chosen === 'A' ? styles.underline : null]}>Deshacer</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Deshacer: ${text}`} onPress={() => { onUndo(); onDone?.(); }} style={[styles.action, large && styles.actionLarge]}>
+          <Text style={[t.button, styles.underline, { color: look.action }]}>Deshacer</Text>
         </Pressable>
       ) : null}
     </Animated.View>
@@ -117,11 +117,14 @@ export function useToast() {
 const styles = StyleSheet.create({
   host: { position: 'absolute', left: spacing.s16, right: spacing.s16 },
   toast: {
-    minHeight: heights.touch + spacing.s8, borderRadius: radii.field, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
+    minHeight: heights.touch + spacing.s8, borderRadius: radii.field, flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', paddingLeft: spacing.s16, paddingRight: spacing.s4, paddingVertical: spacing.s4, columnGap: spacing.s8,
     shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
   },
-  text: { flexShrink: 1, paddingVertical: spacing.s8 },
-  action: { minHeight: heights.touch, minWidth: heights.touch, paddingHorizontal: spacing.s12, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, paddingVertical: spacing.s8 },
+  toastLarge: { flexDirection: 'column', alignItems: 'stretch', paddingRight: spacing.s16 },
+  textLarge: { paddingTop: spacing.s8 },
+  actionLarge: { alignSelf: 'flex-end' },
+  action: { flexShrink: 0, minHeight: heights.touch, minWidth: heights.touch, paddingHorizontal: spacing.s12, alignItems: 'center', justifyContent: 'center' },
   underline: { textDecorationLine: 'underline' },
 });

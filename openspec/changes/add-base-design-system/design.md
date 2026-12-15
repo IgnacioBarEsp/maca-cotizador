@@ -5,9 +5,9 @@ La especificación de Fable define tokens, componentes y movimiento; la app ya t
 ## Decisions
 
 - **Carpeta aparte** (`src/ui/system/`): no choca con el lote 1 ni con los contratos de `designContract.test.ts`, que leen solo `src/ui/*.tsx`.
-- **Tema por contexto**: `SystemProvider` da paleta, tipografía, «reducido» y variantes; por defecto sigue al sistema. Las variantes viven en `variants.ts`, sin React Native, para leerlas del enlace.
+- **Tema por contexto**: `SystemProvider` da paleta, tipografía y «reducido»; por defecto sigue al sistema. El estado de la vitrina (tema, sección, movimiento) viaja en el enlace.
 - **Hoja y aviso propios con Reanimated**, sobre el `Modal` de la casa: el candado se respeta y no hay módulos nativos nuevos antes del piloto. El asa se arrastra con `PanResponder`.
-- **Serif**: Libre Caslon Text no tiene 600; A usa 400 (cargada), B usa 700 (cargada solo en la vitrina). El importe héroe crece hasta 1.3×, como el título de la casa.
+- **Serif**: Libre Caslon Text no tiene 600; Fable eligió 400 (cargada). No quedan variantes en el código: aviso en tinta y esqueleto con pulso (un valor compartido). El importe héroe crece hasta 1.3×, como el título de la casa.
 - **Vitrina por enlace**: `?vitrina&tema=noche&seccion=hoja&serif=bold&controles=0`, para capturar cada estado sin tocar nada.
 
 ## Risks / Trade-offs

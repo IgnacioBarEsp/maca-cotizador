@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_VARIANTS } from './variants';
 import { readVitrinaState, vitrinaAllowed, vitrinaRequested, writeVitrinaState } from './vitrinaGate';
 
 describe('puerta de la vitrina', () => {
@@ -21,11 +20,12 @@ describe('puerta de la vitrina', () => {
     expect(vitrinaRequested(null)).toBe(false);
   });
 
-  it('lee y escribe tema, sección y variantes; un valor desconocido vuelve al de fábrica', () => {
+  it('lee y escribe tema y sección; un valor desconocido vuelve al de fábrica; ya no hay variantes', () => {
     const state = readVitrinaState('?vitrina&tema=noche&seccion=hoja&serif=bold&aviso=B&reducido=1&controles=0');
-    expect(state).toEqual({ scheme: 'noche', section: 'hoja', reduced: true, controls: false, variants: { ...DEFAULT_VARIANTS, serif: 'bold', toast: 'B' } });
+    expect(state).toEqual({ scheme: 'noche', section: 'hoja', reduced: true, controls: false });
     expect(readVitrinaState(writeVitrinaState(state))).toEqual(state);
-    expect(readVitrinaState('?tema=rosa&seccion=nada&aviso=Z')).toEqual({ scheme: 'dia', section: 'tokens', reduced: false, controls: true, variants: DEFAULT_VARIANTS });
+    expect(writeVitrinaState(state)).not.toMatch(/serif|aviso|esqueleto/);
+    expect(readVitrinaState('?tema=rosa&seccion=nada&aviso=Z')).toEqual({ scheme: 'dia', section: 'tokens', reduced: false, controls: true });
   });
 
   it('App.tsx solo la monta detrás de la puerta, con la condición de compilación', () => {

@@ -1,6 +1,8 @@
 // Campo del sistema base (E6, E9): uno solo para todo. Etiqueta arriba de 13 en meta, caja de superficie con borde de
 // campo de 1 px, 52 de alto, valor de 16. Foco: borde 2 tinta y halo de 3 px al 15 %. Error: borde terracota y mensaje
 // de 13 debajo. Importe: «$» fijo y formato al salir; sin «MXN» (veredicto §2.6). `suffix` es para unidades como «c/tallo». Sin subrayados ni lápices.
+// Solo lectura (un folio) no es un campo apagado: es un dato, etiqueta en meta y valor en tinta, sin caja. El 38 % queda
+// para lo que aún no se puede usar (`editable={false}`).
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 import { useSystem } from './SystemProvider';
@@ -39,6 +41,8 @@ export interface SystemFieldProps {
   keyboardType?: KeyboardTypeOptions;
   inputMode?: TextInputProps['inputMode'];
   editable?: boolean;
+  /** Un dato que no se edita (folio): se lee en tinta, sin caja y sin el 38 %. */
+  readOnly?: boolean;
   onBlur?: () => void;
   /** Al perder el foco, el texto se reescribe con este formato (p. ej. `$1,040.00` sin el signo). */
   format?: (value: string) => string;
@@ -46,9 +50,17 @@ export interface SystemFieldProps {
   showFocus?: boolean;
 }
 
-export function SystemField({ label, value, onChangeText, error, hint, placeholder, prefix, suffix, keyboardType, inputMode, editable = true, onBlur, format, showFocus = false }: SystemFieldProps) {
+export function SystemField({ label, value, onChangeText, error, hint, placeholder, prefix, suffix, keyboardType, inputMode, editable = true, readOnly = false, onBlur, format, showFocus = false }: SystemFieldProps) {
   const { c, t } = useSystem();
   const [focused, setFocused] = useState(false);
+  if (readOnly) {
+    return (
+      <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.wrap}>
+        <Text style={[t.label, { color: c.meta }]}>{label}</Text>
+        <Text selectable style={[t.value, styles.money, styles.readOnly, { color: c.ink }]}>{prefix ? `${prefix} ${value}` : value}</Text>
+      </View>
+    );
+  }
   const look = fieldLook(c, { focused: focused || showFocus, error: Boolean(error), disabled: !editable });
   const haloStyle = look.halo
     ? Platform.OS === 'web' ? { boxShadow: `0 0 0 3px ${look.halo}` } : { borderColor: look.halo }
@@ -98,4 +110,5 @@ const styles = StyleSheet.create({
   box: { minHeight: heights.field, borderRadius: radii.field, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.s16, gap: spacing.s8 },
   input: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: heights.touch, paddingVertical: 0, outlineStyle: 'none' } as object,
   money: { fontVariant: ['tabular-nums'] },
+  readOnly: { minHeight: heights.touch - spacing.s16, paddingTop: spacing.s4 },
 });

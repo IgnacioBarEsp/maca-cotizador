@@ -1,4 +1,4 @@
-// Esqueleto del sistema base (lote 2, E10): espera 300 ms, filas de 72 y tarjetas 4:5, brillo o pulso, quieto al reducir.
+// Esqueleto del sistema base (lote 2, E10): espera 300 ms, filas de 72 y tarjetas de catálogo de 154 en dos columnas, pulso (B), quieto al reducir.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,12 +8,12 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
-import { SkeletonBody, SkeletonRows, skeletonMotion, startSkeletonGate } from './Skeleton';
-import { DEFAULT_VARIANTS, SystemProvider } from './SystemProvider';
+import { CATALOG_CARD, SkeletonBody, SkeletonRows, skeletonMotion, startSkeletonGate } from './Skeleton';
+import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 
-function draw(node: ReturnType<typeof createElement>, { scheme = 'dia' as 'dia' | 'noche', reduced = false, skeleton = 'A' as 'A' | 'B' } = {}) {
-  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: reduced, variants: { ...DEFAULT_VARIANTS, skeleton } }, node)));
+function draw(node: ReturnType<typeof createElement>, { scheme = 'dia' as 'dia' | 'noche', reduced = false } = {}) {
+  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: reduced }, node)));
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -56,19 +56,20 @@ describe('Skeleton', () => {
     expect(markup).toContain('"backgroundColor":"#EAE4D8"');
   });
 
-  it('tarjetas con foto 4:5 y el tono de esqueleto de Noche', () => {
+  it('tarjetas con la geometría final del catálogo: dos columnas de 154, foto 4:5, tono de Noche', () => {
+    expect(CATALOG_CARD).toBe(154);
     const markup = draw(createElement(SkeletonBody, { count: 2, kind: 'tarjeta' }), { scheme: 'noche' });
     expect((markup.match(/data-testid="esqueleto-tarjeta"/g) ?? []).length).toBe(2);
+    expect(markup).toContain('"width":154');
+    expect(markup).not.toContain('"width":320');
+    expect(markup).toContain('"flexDirection":"row","flexWrap":"wrap"');
     expect(markup).toContain(`"aspectRatio":${4 / 5}`);
     expect(markup).toContain('"backgroundColor":"#27323E"');
   });
 
-  it('A brilla, B pulsa y con «Reducir movimiento» se queda quieto', () => {
-    expect(skeletonMotion('A', false)).toBe('brillo');
-    expect(skeletonMotion('B', false)).toBe('pulso');
-    expect(skeletonMotion('A', true)).toBe('quieto');
-    expect(skeletonMotion('B', true)).toBe('quieto');
-    expect(draw(createElement(SkeletonBody, { count: 1, kind: 'fila' }))).toContain('"position":"absolute"');
-    expect(draw(createElement(SkeletonBody, { count: 1, kind: 'fila' }), { reduced: true })).not.toContain('"position":"absolute"');
+  it('pulsa, sin banda de brillo, y con «Reducir movimiento» se queda quieto', () => {
+    expect(skeletonMotion(false)).toBe('pulso');
+    expect(skeletonMotion(true)).toBe('quieto');
+    expect(draw(createElement(SkeletonBody, { count: 1, kind: 'fila' }))).not.toContain('"position":"absolute"');
   });
 });

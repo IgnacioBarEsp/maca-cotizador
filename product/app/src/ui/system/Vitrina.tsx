@@ -1,24 +1,35 @@
-// Vitrina del sistema base (lote 2): cada componente en sus estados, en Día o Noche, con las variantes que Fable elige.
+// Vitrina del sistema base (lote 2): cada componente en sus estados, en Día o Noche, con las variantes que Fable ya eligió
+// (serif A · 400, aviso A · tinta, esqueleto B · pulso).
 // Solo existe en desarrollo y QA (vitrinaGate.ts). Datos ficticios del veredicto: Ramo Luna, D1-0002, $480.00.
-import { LibreCaslonText_700Bold } from '@expo-google-fonts/libre-caslon-text';
 import { useFonts } from 'expo-font';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Trash2 } from 'lucide-react-native';
+import {
+  CalendarDays, Check, ChevronRight, CircleAlert, CloudOff, Flower2, MapPin, MessageCircle, Minus, MoreVertical, Package, Pencil,
+  Phone, Plus, Search, Settings, Share2, Trash2, Undo2, Wallet, X, type LucideIcon,
+} from 'lucide-react-native';
 import { formatMoney, parseMoney } from '../../catalog/format';
 import { fontSources } from '../fontSources';
 import { cappedSize, TITLE_MAX_SCALE } from '../textScale';
 import { ActionFooter } from './ActionFooter';
+import { AmountField } from './AmountField';
 import { SheetPanel, SystemSheet } from './BottomSheet';
 import { SystemButton } from './Button';
+import { ActionChip, Chip, Segmented } from './Chips';
 import { ConfirmPanel, ConfirmSheet } from './ConfirmSheet';
 import { EmptyState } from './EmptyState';
-import { MoneyLabel, ORDER_STATES, StatusPill, StatusRow, type OrderState } from './Pills';
+import { Fab } from './Fab';
+import { SystemIcon } from './Icon';
+import { IconButton } from './IconButton';
+import { ListRow } from './ListRow';
+import { NavBar } from './NavBar';
+import { AgendaRow, MoneyLabel, ORDER_STATES, StatusPill, StatusRow, type OrderState } from './Pills';
 import { SaveIndicator } from './SaveIndicator';
-import { SystemSearch } from './SearchField';
+import { SearchCreateRow, SystemSearch } from './SearchField';
 import { SkeletonRows } from './Skeleton';
-import { SystemProvider, useSystem, type Variants } from './SystemProvider';
+import { Stepper } from './Stepper';
+import { SystemProvider, useSystem } from './SystemProvider';
 import { SystemField } from './TextField';
 import { ToastProvider, UndoToast, useToast } from './Toast';
 import { heights, motionTokens, palettes, radii, spacing } from './tokens';
@@ -27,21 +38,15 @@ import { readVitrinaState, SECTIONS, writeVitrinaState, type Section, type Vitri
 const SECTION_NAMES: Record<Section, string> = {
   tokens: 'Tokens', botones: 'Botones', pie: 'Pie de acción', campo: 'Campo', buscador: 'Buscador', hoja: 'Hoja',
   confirmacion: 'Confirmación', aviso: 'Aviso', vacio: 'Vacío', esqueleto: 'Esqueleto', pildoras: 'Píldoras', guardado: 'Guardado',
+  navegacion: 'Navegación', iconos: 'Íconos', chips: 'Chips y segmentos', lista: 'Fila de lista', importe: 'Importe grande',
 };
-
-/** Qué variante pertenece a qué sección, para mostrar solo el interruptor que importa. */
-const VARIANT_SWITCHES: { key: keyof Variants; name: string; options: readonly [string, string][]; sections: readonly Section[] }[] = [
-  { key: 'serif', name: 'Serif', options: [['regular', 'A · 400'], ['bold', 'B · 700']], sections: ['tokens', 'pie', 'hoja', 'confirmacion', 'vacio'] },
-  { key: 'toast', name: 'Aviso', options: [['A', 'A · tinta'], ['B', 'B · superficie con sombra']], sections: ['aviso'] },
-  { key: 'skeleton', name: 'Esqueleto', options: [['A', 'A · brillo'], ['B', 'B · pulso']], sections: ['esqueleto'] },
-];
 
 function initialState(): VitrinaState {
   return readVitrinaState(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '');
 }
 
 export function Vitrina() {
-  const [fontsReady, fontError] = useFonts({ ...fontSources, LibreCaslonText_700Bold });
+  const [fontsReady, fontError] = useFonts(fontSources);
   const [state, setState] = useState<VitrinaState>(initialState);
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.history.replaceState(null, '', writeVitrinaState(state));
@@ -49,7 +54,7 @@ export function Vitrina() {
   if (!fontsReady && !fontError) return null;
   return (
     <SafeAreaProvider>
-      <SystemProvider scheme={state.scheme} variants={state.variants} reducedMotion={state.reduced}>
+      <SystemProvider scheme={state.scheme} reducedMotion={state.reduced}>
         <ToastProvider>
           <Page state={state} onChange={setState} />
         </ToastProvider>
@@ -62,6 +67,12 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
   const { c, t } = useSystem();
   const set = (patch: Partial<VitrinaState>) => onChange({ ...state, ...patch });
   const footerSection = state.section === 'pie';
+  // En la web el fondo de la página también toma el tema: sin esto, bajo el contenido quedaba una franja crema en Noche.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.documentElement.style.backgroundColor = c.bg;
+    document.body.style.backgroundColor = c.bg;
+  }, [c.bg]);
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.page} testID="vitrina">
@@ -72,16 +83,10 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
           <Switch label="Tema" value={state.scheme} options={[['dia', 'Día'], ['noche', 'Noche']]} onChange={(scheme) => set({ scheme: scheme as VitrinaState['scheme'] })} />
           <Switch label="Movimiento" value={state.reduced ? '1' : '0'} options={[['0', 'Normal'], ['1', 'Reducido']]} onChange={(v) => set({ reduced: v === '1' })} />
           <Switch label="Sección" value={state.section} options={SECTIONS.map((s) => [s, SECTION_NAMES[s]] as [string, string])} onChange={(section) => set({ section: section as Section })} />
-          {VARIANT_SWITCHES.filter((sw) => sw.sections.includes(state.section)).map((sw) => (
-            <Switch key={sw.key} label={`Variante · ${sw.name}`} value={state.variants[sw.key]} options={sw.options}
-              onChange={(value) => set({ variants: { ...state.variants, [sw.key]: value } as Variants })} />
-          ))}
           </>
         ) : (
           <Text style={[t.meta, { color: c.meta }]}>
             Vitrina · {state.scheme === 'dia' ? 'Día' : 'Noche'}{state.reduced ? ' · movimiento reducido' : ''}
-            {VARIANT_SWITCHES.filter((sw) => sw.sections.includes(state.section))
-              .map((sw) => ` · ${sw.name} ${sw.options.find(([id]) => id === state.variants[sw.key])?.[1] ?? ''}`).join('')}
           </Text>
         )}
         <View style={[styles.divider, { backgroundColor: c.line }]} />
@@ -134,6 +139,11 @@ function SectionBody({ section }: { section: Section }) {
     case 'esqueleto': return <Skeletons />;
     case 'pildoras': return <PillsShow />;
     case 'guardado': return <Saving />;
+    case 'navegacion': return <Navigation />;
+    case 'iconos': return <Icons />;
+    case 'chips': return <ChipsShow />;
+    case 'lista': return <Lists />;
+    case 'importe': return <Amounts />;
   }
 }
 
@@ -237,7 +247,8 @@ function Fields() {
       <SystemField label="Importe" value={amount} onChangeText={setAmount} prefix="$" inputMode="decimal" format={toMoney} hint="Quedará saldo $0.00" />
       <SystemField label="Precio del insumo" value="100.00" onChangeText={noop} prefix="$" suffix="c/tallo" inputMode="decimal" />
       <SystemField label="Teléfono" value="55 0000" onChangeText={noop} error="Faltan 4 números." inputMode="tel" />
-      <SystemField label="Folio" value="D1-0002" onChangeText={noop} editable={false} />
+      <SystemField label="Folio" value="D1-0002" onChangeText={noop} readOnly />
+      <SystemField label="Hora de entrega" value="" onChangeText={noop} placeholder="Elige primero la fecha" editable={false} />
     </View>
   );
 }
@@ -252,6 +263,11 @@ function Searches() {
       <SystemSearch value={text} onChangeText={setText} placeholder="Buscar ramo o insumo" />
       <Caption>Con foco</Caption>
       <SystemSearch value="ros" onChangeText={noop} placeholder="Buscar ramo o insumo" showFocus />
+      <Caption>Sin resultados: la fila de crear, pegada al buscador</Caption>
+      <View>
+        <SystemSearch value="zzzz" onChangeText={noop} placeholder="Buscar ramo o insumo" />
+        <SearchCreateRow query="zzzz" onPress={noop} />
+      </View>
     </View>
   );
 }
@@ -303,6 +319,8 @@ function Toasts() {
       <Caption>Aviso con «Deshacer» (dura 5 s)</Caption>
       <UndoToast text="Pago de $480.00 anotado · Saldo $0.00" onUndo={noop} />
       <UndoToast text="Ramo Luna archivado" onUndo={noop} />
+      <Caption>Mensaje largo: parte en dos renglones y «Deshacer» se queda a la derecha</Caption>
+      <UndoToast text="Ramo Luna archivado con sus 2 cotizaciones enviadas" onUndo={noop} />
       <SystemButton level="secundario" label="Mostrar el aviso flotante" onPress={() => toast.show({ text: 'Ramo Luna archivado', onUndo: noop })} />
     </View>
   );
@@ -312,7 +330,6 @@ function Empties() {
   return (
     <View style={styles.stack}>
       <EmptyState kind="primer-uso" title="Tu catálogo está vacío" body="Agrega tu primer ramo o carga tu lista de Excel." action={{ label: 'Agregar mi primer ramo', onPress: noop }} secondary={{ label: 'Cargar desde Excel', onPress: noop }} />
-      <EmptyState kind="sin-resultados" title="Nada con «zzzz»" body="Revisa cómo se escribe o crea el ramo." action={{ label: '+ Crear “zzzz”', onPress: noop }} secondary={{ label: 'Limpiar búsqueda', onPress: noop }} />
       <EmptyState kind="sin-entregas" title="Hoy no hay entregas" body="Mañana tienes 3 pedidos." action={{ label: 'Ver mañana', onPress: noop }} />
     </View>
   );
@@ -344,9 +361,11 @@ function PillsShow() {
         <MoneyLabel money={{ kind: 'sin-anticipo' }} />
       </View>
       <Caption>En la agenda</Caption>
-      <OrderRowSample hour="11:20" name="Ramo Luna" state="En camino" money={{ kind: 'falta', cents: 48000 }} detail="Envío · Florista ficticia" />
-      <OrderRowSample hour="18:30" name="Ramo Jardín" state="Listo" money={{ kind: 'pagado' }} detail="Envío · Clienta ficticia" />
-      <OrderRowSample hour="Sin hora" name="Ramo Atardecer" state="Apartado" money={{ kind: 'falta', cents: 52000 }} detail="Recoge en tienda" noDeposit />
+      <View>
+        <AgendaRow hour="11:20" name="Ramo Luna" state="En camino" money={{ kind: 'falta', cents: 48000 }} detail="Envío · Florista ficticia" onPress={noop} />
+        <AgendaRow hour="18:30" name="Ramo Jardín" state="Listo" money={{ kind: 'pagado' }} detail="Envío · Clienta ficticia" onPress={noop} />
+        <AgendaRow hour="Sin hora" name="Ramo Atardecer" state="Apartado" money={{ kind: 'falta', cents: 52000 }} detail="Recoge en tienda" noDeposit onPress={noop} />
+      </View>
       <Caption>En el detalle, en lugar del riel de pasos</Caption>
       <StatusRow state={state} onPress={() => setOpen(true)} />
       <SystemSheet open={open} title="Estado del pedido" onClose={() => setOpen(false)}>
@@ -364,36 +383,122 @@ function PillsShow() {
   );
 }
 
-function OrderRowSample({ hour, name, state, money, detail, noDeposit }: {
-  hour: string; name: string; state: OrderState; money: Parameters<typeof MoneyLabel>[0]['money']; detail: string; noDeposit?: boolean;
-}) {
+function Saving() {
+  return (
+    <View style={styles.stack}>
+      <SaveIndicator state={{ kind: 'guardado' }} onPress={noop} />
+      <SaveIndicator state={{ kind: 'por-guardar', local: 2 }} onPress={noop} />
+      <SaveIndicator state={{ kind: 'sin-conexion', local: 2 }} onPress={noop} />
+      <SaveIndicator state={{ kind: 'por-resolver', count: 3 }} onPress={noop} />
+    </View>
+  );
+}
+
+const ROOTS = [
+  { key: 'pedidos', label: 'Pedidos', icon: Package },
+  { key: 'agenda', label: 'Agenda', icon: CalendarDays },
+  { key: 'catalogo', label: 'Catálogo', icon: Flower2 },
+  { key: 'caja', label: 'Caja', icon: Wallet },
+  { key: 'ajustes', label: 'Ajustes', icon: Settings },
+] as const;
+
+function Navigation() {
+  const [active, setActive] = useState<string>('pedidos');
+  return (
+    <View style={styles.stack}>
+      <Caption>Barra inferior: 5 raíces, 64 más el área segura</Caption>
+      <View style={styles.frame}>
+        <NavBar items={ROOTS} active={active} onSelect={setActive} />
+      </View>
+      <Caption>Con aviso en Caja (ocre) y un problema en Ajustes (terracota)</Caption>
+      <View style={styles.frame}>
+        <NavBar items={ROOTS.map((r) => (r.key === 'caja' ? { ...r, dot: 'ocre' as const } : r.key === 'ajustes' ? { ...r, dot: 'terracota' as const } : r))} active="agenda" onSelect={noop} />
+      </View>
+      <Caption>Botón de ícono de 48</Caption>
+      <View style={styles.row}>
+        <IconButton icon={Share2} label="Compartir" onPress={noop} />
+        <IconButton icon={Pencil} label="Editar" onPress={noop} />
+        <IconButton icon={MoreVertical} label="Más opciones" onPress={noop} tone="meta" />
+      </View>
+      <Caption>Botón flotante de 56 (al 200 % queda solo el ícono)</Caption>
+      <Fab icon={Plus} label="Pedido" onPress={noop} />
+    </View>
+  );
+}
+
+const ICONS: [string, LucideIcon][] = [
+  ['Pedidos', Package], ['Agenda', CalendarDays], ['Catálogo', Flower2], ['Caja', Wallet], ['Ajustes', Settings],
+  ['Buscar', Search], ['Cerrar', X], ['Listo', Check], ['Abrir', ChevronRight], ['Agregar', Plus], ['Menos', Minus],
+  ['Papelera', Trash2], ['Deshacer', Undo2], ['Editar', Pencil], ['Compartir', Share2], ['Más', MoreVertical],
+  ['Llamar', Phone], ['WhatsApp', MessageCircle], ['Mapa', MapPin], ['Sin conexión', CloudOff], ['Problema', CircleAlert],
+];
+
+function Icons() {
   const { c, t } = useSystem();
   return (
-    <View style={[styles.orderRow, { borderBottomColor: c.line }]}>
-      <Text style={[t.metaStrong, t.money, styles.hour, { color: c.ink }]}>{hour}</Text>
-      <View style={styles.orderText}>
-        <View style={styles.orderLine}>
-          <Text style={[t.rowTitle, { color: c.ink, flexShrink: 1 }]}>{name}</Text>
-          <MoneyLabel money={money} />
-        </View>
-        <View style={styles.orderLine}>
-          <View style={styles.wrapTight}>
-            <StatusPill state={state} />
-            {noDeposit ? <MoneyLabel money={{ kind: 'sin-anticipo' }} /> : null}
+    <View style={styles.stack}>
+      <Caption>Lucide, una sola familia: 24 de lado, trazo 1.75, en tinta</Caption>
+      <View style={styles.wrap}>
+        {ICONS.map(([name, icon]) => (
+          <View key={name} style={styles.iconCell}>
+            <SystemIcon icon={icon} color={c.ink} />
+            <Text style={[t.meta, styles.center, { color: c.meta }]}>{name}</Text>
           </View>
-          <Text style={[t.meta, { color: c.meta, flexShrink: 1 }]} numberOfLines={1}>{detail}</Text>
-        </View>
+        ))}
       </View>
     </View>
   );
 }
 
-function Saving() {
+function ChipsShow() {
+  const [time, setTime] = useState('12:00');
+  const [size, setSize] = useState<'chico' | 'mediano' | 'grande'>('mediano');
+  const [mode, setMode] = useState<'envio' | 'recoge'>('envio');
   return (
     <View style={styles.stack}>
-      <SaveIndicator state={{ kind: 'guardado' }} onPress={noop} />
-      <SaveIndicator state={{ kind: 'sin-conexion', local: 2 }} onPress={noop} />
-      <SaveIndicator state={{ kind: 'por-resolver', count: 3 }} onPress={noop} />
+      <Caption>Chip elegible: tonal; elegido en pizarra con palomita</Caption>
+      <View style={styles.wrap}>
+        {['10:00', '12:00', '14:00', '16:00'].map((h) => <Chip key={h} label={h} selected={h === time} onPress={() => setTime(h)} />)}
+      </View>
+      <Caption>Chip de acción tonal (contacto); no es un cuarto nivel de botón</Caption>
+      <View style={styles.wrap}>
+        <ActionChip icon={Phone} label="Llamar" onPress={noop} />
+        <ActionChip icon={MessageCircle} label="WhatsApp" onPress={noop} />
+        <ActionChip icon={MapPin} label="Mapa" onPress={noop} />
+      </View>
+      <Caption>Control segmentado</Caption>
+      <Segmented label="Tamaño" value={size} onChange={setSize}
+        options={[{ value: 'chico', label: 'Chico' }, { value: 'mediano', label: 'Mediano' }, { value: 'grande', label: 'Grande' }]} />
+      <Segmented label="Entrega" value={mode} onChange={setMode}
+        options={[{ value: 'envio', label: 'Envío' }, { value: 'recoge', label: 'Recoge en tienda' }]} />
+    </View>
+  );
+}
+
+function Lists() {
+  const [stems, setStems] = useState(4);
+  return (
+    <View style={styles.stack}>
+      <Caption>Fila de lista: 56, línea inferior, sin caja</Caption>
+      <View>
+        <ListRow title="Rosa roja" meta="4 tallos · $100.00 c/tallo" value="$400.00" onPress={noop} chevron />
+        <ListRow title="Papel kraft" meta="1 pliego" value="$15.00" onPress={noop} chevron />
+        <ListRow title="Folio" value="D1-0002" />
+      </View>
+      <Caption>Selector − y +</Caption>
+      <Stepper label="Tallos" value={stems} onChange={setStems} min={1} max={24} unit="tallos" />
+    </View>
+  );
+}
+
+function Amounts() {
+  const [price, setPrice] = useState('1,040.00');
+  const [paid, setPaid] = useState('480.00');
+  return (
+    <View style={styles.stack}>
+      <AmountField label="Precio" value={price} onChangeText={setPrice} hint="Te cuesta $400.00 · ganas $640.00" />
+      <AmountField label="Importe" value={paid} onChangeText={setPaid} hint="Quedará saldo $0.00" showFocus />
+      <AmountField label="Importe" value="" onChangeText={noop} error="Escribe cuánto te pagaron." />
     </View>
   );
 }
@@ -416,12 +521,7 @@ const styles = StyleSheet.create({
   radius: { width: 96, height: 64, alignItems: 'center', justifyContent: 'center' },
   frame: { borderRadius: radii.card, overflow: 'hidden' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
-  // Filas con línea inferior, sin caja (§3, regla 2).
-  orderRow: { minHeight: heights.orderRow, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', borderBottomWidth: 1, gap: spacing.s8 },
-  wrapTight: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, minWidth: 0, gap: spacing.s4 },
+  iconCell: { minWidth: 76, maxWidth: '100%', paddingHorizontal: spacing.s4, minHeight: heights.touch + 24, alignItems: 'center', gap: spacing.s4 },
+  center: { textAlign: 'center' },
   choice: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1 },
-  hour: { minWidth: 52 },
-  // Al 200 % el texto baja debajo de la hora en vez de salirse (base 200).
-  orderText: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: spacing.s4, paddingVertical: spacing.s8 },
-  orderLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s8 },
 });

@@ -5,6 +5,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { formatMoney } from '../../catalog/format';
+import { LARGE_TEXT, useTextScale } from '../textScale';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { heights, radii, spacing, type Palette } from './tokens';
@@ -56,7 +57,7 @@ export function MoneyLabel({ money }: { money: Money }) {
   const { c, t } = useSystem();
   const look = moneyLook(money);
   if (look.pill) return <Pill text={look.text} tone={look.tone} spoken={look.text} />;
-  return <Text accessibilityLabel={look.text} style={[t.rowTitle, t.money, { color: toneColors(c, look.tone).text }]} numberOfLines={1}>{look.text}</Text>;
+  return <Text accessibilityLabel={look.text} style={[t.rowTitle, t.money, styles.money, { color: toneColors(c, look.tone).text }]}>{look.text}</Text>;
 }
 
 /**
@@ -77,9 +78,55 @@ export function StatusRow({ state, onPress }: { state: OrderState; onPress: () =
   );
 }
 
+/**
+ * Fila de agenda (E8): 72 de alto, línea inferior, siempre dos renglones. Renglón 1: nombre y dinero. Renglón 2: píldora
+ * de estado y dato a la izquierda; «Sin anticipo» a la derecha, bajo la cifra. La hora va en su columna.
+ * Al 200 % nada se corta: la hora sube a su propio renglón y cada renglón parte donde haga falta (E13).
+ */
+export function AgendaRow({ hour, name, state, money, detail, noDeposit, onPress }: {
+  hour: string; name: string; state: OrderState; money: Money; detail: string; noDeposit?: boolean; onPress?: () => void;
+}) {
+  const { c, t } = useSystem();
+  const large = useTextScale() >= LARGE_TEXT;
+  const lines = large ? undefined : 1;
+  const spoken = [hour, name, `Estado: ${state}`, moneyLook(money).text, noDeposit ? 'Sin anticipo' : null, detail].filter(Boolean).join('. ');
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} disabled={!onPress}
+      style={[styles.agenda, large && styles.agendaLarge, { borderBottomColor: c.line }]}>
+      <Text style={[t.metaStrong, t.money, styles.hour, large && styles.hourLarge, { color: c.ink }]}>{hour}</Text>
+      <View style={[styles.agendaText, large && styles.agendaTextLarge]}>
+        <View style={[styles.agendaLine, large && styles.wrapLine]}>
+          <Text style={[t.rowTitle, styles.grow, { color: c.ink }]} numberOfLines={lines}>{name}</Text>
+          <MoneyLabel money={money} />
+        </View>
+        <View style={[styles.agendaLine, large && styles.wrapLine]}>
+          <View style={[styles.agendaLeft, styles.grow, large && styles.wrapLine]}>
+            <StatusPill state={state} />
+            <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{detail}</Text>
+          </View>
+          {noDeposit ? <MoneyLabel money={{ kind: 'sin-anticipo' }} /> : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  agenda: { minHeight: heights.orderRow, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, gap: spacing.s12, paddingVertical: spacing.s8 },
+  // Columna fija: las filas alinean su nombre aunque una diga «Sin hora».
+  hour: { width: 56 },
+  hourLarge: { width: 'auto' },
+  agendaText: { flex: 1, minWidth: 0, gap: spacing.s4 },
+  agendaLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s8 },
+  agendaLarge: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.s4 },
+  agendaTextLarge: { flex: 0, alignSelf: 'stretch' },
+  wrapLine: { flexWrap: 'wrap', rowGap: spacing.s4 },
+  agendaLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.s8 },
+  grow: { flexShrink: 1, minWidth: 0 },
+  // El dinero nunca se corta: el nombre cede antes.
+  money: { flexShrink: 0 },
   // Informativa, no es control: 28 de alto; la fila que la contiene ya mide 48 o más.
-  pill: { alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center', paddingHorizontal: spacing.s12 - 2, borderRadius: radii.pill, maxWidth: '100%' },
+  pill: { alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center', paddingHorizontal: spacing.s12 - 2, borderRadius: radii.pill, maxWidth: '100%', flexShrink: 0 },
   row: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, gap: spacing.s12 },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.s4 },
 });

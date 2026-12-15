@@ -66,6 +66,16 @@ describe('SystemField', () => {
     expect(draw({ editable: false })).toContain(`"opacity":${DISABLED_OPACITY}`);
   });
 
+  it('solo lectura (un folio) es un dato en tinta, sin caja y sin el 38 %', () => {
+    const markup = draw({ label: 'Folio', value: 'D1-0002', readOnly: true });
+    expect(markup).toContain('aria-label="Folio: D1-0002"');
+    expect(markup).toContain('"color":"#2E4A63"');
+    expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).not.toContain('"borderWidth"');
+    expect(markup).not.toContain('<input');
+    expect(contrast(palettes.dia.ink, palettes.dia.bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('el borde de campo y el de error se ven a 3:1 sobre la superficie en ambos modos', () => {
     for (const c of [palettes.dia, palettes.noche]) {
       expect(contrast(c.fieldBorder, c.surface)).toBeGreaterThanOrEqual(3);

@@ -1,6 +1,7 @@
 // Botón del sistema base (E5, E6): tres niveles más destructivo, 52 de alto, ancho completo, texto 16 en 600.
 // - primario: lleno tinta, texto marfil; uno por pantalla u hoja.
-// - secundario: contorno de 1.5 px, mismo tamaño; máximo uno junto al primario.
+// - secundario: contorno de 1.5 px en tinta (no el gris de 1 px del campo, para que no parezca un campo vacío), mismo
+//   tamaño; máximo uno junto al primario.
 // - terciario: texto seminegrita con zona de 48, para «Cancelar» y «Volver».
 // - destructivo: texto terracota (terciario) en menús; lleno terracota solo dentro de su confirmación.
 // Deshabilitado: la misma variante al 38 %, con la causa escrita debajo. Ocupado: «Registrando…» con indicador, y un
@@ -13,7 +14,7 @@ import { pressScale } from './motion';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import type { Palette } from './tokens';
-import { DISABLED_OPACITY, heights, motionTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
+import { borders, DISABLED_OPACITY, heights, motionTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
 
 export type ButtonLevel = 'primario' | 'secundario' | 'terciario';
 
@@ -40,7 +41,7 @@ export interface ButtonLook { background: string; text: string; border: string |
 /** Colores y alto por nivel; puro, para probarlo en Día y en Noche. */
 export function buttonLook(c: Palette, level: ButtonLevel, destructive: boolean): ButtonLook {
   if (level === 'primario') return { background: destructive ? c.danger : c.primary, text: destructive ? c.onDanger : c.onPrimary, border: null, height: heights.button };
-  if (level === 'secundario') return { background: 'transparent', text: destructive ? c.terracota : c.ink, border: destructive ? c.terracota : c.fieldBorder, height: heights.button };
+  if (level === 'secundario') return { background: 'transparent', text: destructive ? c.terracota : c.ink, border: destructive ? c.terracota : c.ink, height: heights.button };
   return { background: 'transparent', text: destructive ? c.terracota : c.ink, border: null, height: heights.touch };
 }
 
@@ -88,7 +89,7 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
           onPressOut={() => setPressed(false)}
           style={[styles.base, {
             minHeight: look.height, backgroundColor: look.background,
-            borderColor: look.border ?? 'transparent', borderWidth: look.border ? 1.5 : 0,
+            borderColor: look.border ?? 'transparent', borderWidth: look.border ? borders.secondary : 0,
             paddingHorizontal: level === 'terciario' ? spacing.s12 : spacing.page,
           }]}
         >

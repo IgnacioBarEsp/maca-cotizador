@@ -61,18 +61,15 @@ export const PRESSED_OVERLAY = 'rgba(0, 0, 0, 0.08)';
 /**
  * Familias que la app ya carga (Root, `fontSources`): Libre Caslon Text y Plus Jakarta Sans. Crimson Pro, Lato y
  * Recursive eran sustitutos de Stitch. Libre Caslon Text solo existe en 400, 400 itálica y 700: no tiene 600, así que el
- * «serif 600» de Fable se resuelve con 400 (cargada) o 700 (variante B de la vitrina, cargada aparte). Plus Jakarta Sans sí
+ * «serif 600» de Fable se resuelve con 400 (cargada), que Fable eligió (A · 400) sobre 700. Plus Jakarta Sans sí
  * tiene 400, 500, 600 y 700, y las cuatro están cargadas. El respaldo de la serif es `serif`.
  */
 export const families = {
   serif: fontAssets.serif,
-  serifBold: 'LibreCaslonText_700Bold',
   sans: fontAssets.sans,
   sansSemibold: fontAssets.sansSemibold,
   sansBold: fontAssets.sansBold,
 } as const;
-
-export type SerifWeight = 'regular' | 'bold';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
 
@@ -81,8 +78,8 @@ const tabular = { fontVariant: ['tabular-nums' as const] };
  * textScale.ts), para que «$1,040.00» no se parta al 200 % (lo midió la vitrina).
  */
 /** Tamaño/interlínea de Fable. Serif para nombrar y cobrar; sans para operar. Ningún texto mide menos de 13. */
-export function typeScale(serifWeight: SerifWeight = 'regular') {
-  const serif = serifWeight === 'bold' ? families.serifBold : families.serif;
+export function typeScale() {
+  const serif = families.serif;
   return {
     hero: { fontFamily: serif, fontSize: 34, lineHeight: 40, ...tabular },
     screenTitle: { fontFamily: serif, fontSize: 28, lineHeight: 34 },

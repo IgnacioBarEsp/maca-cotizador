@@ -23,9 +23,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `campo-noche.png` y `campo-noche-completa.png`: campo, Noche
 - `campo-noche-200.png` y `campo-noche-200-completa.png`: campo, Noche, texto al 200 %
 - `buscador-dia.png`: buscador, Día
-- `buscador-dia-200.png`: buscador, Día, texto al 200 %
+- `buscador-dia-200.png` y `buscador-dia-200-completa.png`: buscador, Día, texto al 200 %
 - `buscador-noche.png`: buscador, Noche
-- `buscador-noche-200.png`: buscador, Noche, texto al 200 %
+- `buscador-noche-200.png` y `buscador-noche-200-completa.png`: buscador, Noche, texto al 200 %
 - `hoja-dia.png`: hoja, Día
 - `hoja-dia-200.png` y `hoja-dia-200-completa.png`: hoja, Día, texto al 200 %
 - `hoja-noche.png`: hoja, Noche
@@ -54,10 +54,26 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `guardado-dia-200.png`: guardado, Día, texto al 200 %
 - `guardado-noche.png`: guardado, Noche
 - `guardado-noche-200.png`: guardado, Noche, texto al 200 %
-- `tokens-dia-serif-b.png` y `tokens-dia-serif-b-completa.png`: tokens, Día, serif=bold
-- `confirmacion-dia-serif-b.png`: confirmacion, Día, serif=bold
-- `aviso-dia-aviso-b.png`: aviso, Día, aviso=B
-- `esqueleto-dia-esqueleto-b.png` y `esqueleto-dia-esqueleto-b-completa.png`: esqueleto, Día, esqueleto=B
+- `navegacion-dia.png`: navegacion, Día
+- `navegacion-dia-200.png` y `navegacion-dia-200-completa.png`: navegacion, Día, texto al 200 %
+- `navegacion-noche.png`: navegacion, Noche
+- `navegacion-noche-200.png` y `navegacion-noche-200-completa.png`: navegacion, Noche, texto al 200 %
+- `iconos-dia.png` y `iconos-dia-completa.png`: iconos, Día
+- `iconos-dia-200.png` y `iconos-dia-200-completa.png`: iconos, Día, texto al 200 %
+- `iconos-noche.png` y `iconos-noche-completa.png`: iconos, Noche
+- `iconos-noche-200.png` y `iconos-noche-200-completa.png`: iconos, Noche, texto al 200 %
+- `chips-dia.png` y `chips-dia-completa.png`: chips, Día
+- `chips-dia-200.png` y `chips-dia-200-completa.png`: chips, Día, texto al 200 %
+- `chips-noche.png` y `chips-noche-completa.png`: chips, Noche
+- `chips-noche-200.png` y `chips-noche-200-completa.png`: chips, Noche, texto al 200 %
+- `lista-dia.png`: lista, Día
+- `lista-dia-200.png` y `lista-dia-200-completa.png`: lista, Día, texto al 200 %
+- `lista-noche.png`: lista, Noche
+- `lista-noche-200.png` y `lista-noche-200-completa.png`: lista, Noche, texto al 200 %
+- `importe-dia.png`: importe, Día
+- `importe-dia-200.png` y `importe-dia-200-completa.png`: importe, Día, texto al 200 %
+- `importe-noche.png`: importe, Noche
+- `importe-noche-200.png` y `importe-noche-200-completa.png`: importe, Noche, texto al 200 %
 - `hoja-abierta-dia.png`: hoja, Día, abierta
 - `hoja-abierta-noche.png`: hoja, Noche, abierta
 - `confirmacion-abierta-dia.png`: confirmacion, Día, abierta
@@ -65,4 +81,13 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 
 ## Palabras partidas o fuera de la pantalla
 
+Revisa cada palabra (`brokenWords`) y cada caja visible (ícono, botón, campo): ninguna puede salirse de los 360 px.
+
 - Ninguna.
+
+## Texto recortado dentro de un campo
+
+No se sale de la pantalla: el campo lo corta con «…». Se anota para que se vea.
+
+- campo-dia-200: «Destinataria ficticia» (recortado dentro del campo)
+- campo-noche-200: «Destinataria ficticia» (recortado dentro del campo)

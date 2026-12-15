@@ -12,7 +12,7 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
-import { showsClear, SystemSearch } from './SearchField';
+import { createLabel, SearchCreateRow, showsClear, SystemSearch } from './SearchField';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 
@@ -60,5 +60,27 @@ describe('SystemSearch', () => {
       createElement(SystemSearch, { value: '', onChangeText: () => undefined, placeholder: 'Buscar ramo', showFocus: true }))));
     expect(markup).toContain('"borderColor":"#2E4A63","borderWidth":2');
     expect(draw('')).not.toContain('"borderColor":"#2E4A63","borderWidth":2');
+  });
+});
+
+describe('SearchCreateRow · sin resultados', () => {
+  it('fila «+ Crear «zzzz»» de 56 con línea inferior, con comillas angulares, no un bloque centrado', () => {
+    expect(createLabel(' zzzz ')).toBe('Crear «zzzz»');
+    const markup = readable(renderToStaticMarkup(createElement(SystemProvider, { scheme: 'dia', reducedMotion: false },
+      createElement(SearchCreateRow, { query: 'zzzz', onPress: () => undefined }))));
+    expect(markup).toContain('aria-label="Crear «zzzz»"');
+    expect(markup).toContain('data-icon="Plus"');
+    expect(markup).toContain('"minHeight":56');
+    expect(markup).toContain('"borderBottomWidth":1');
+    expect(markup).not.toMatch(/[“”]/);
+    expect(markup).not.toContain('"textAlign":"center"');
+  });
+
+  it('al 200 % la lupa y la × no se encogen y el texto se queda dentro del campo', () => {
+    const markup = readable(renderToStaticMarkup(createElement(SystemProvider, { scheme: 'dia', reducedMotion: false },
+      createElement(SystemSearch, { value: 'Luna', onChangeText: () => undefined, placeholder: 'Buscar ramo o insumo' }))));
+    expect(markup).toContain('"overflow":"hidden"');
+    expect(markup).toContain('"flexShrink":0,"width":48,"height":48');
+    expect(markup).toContain('"flex":1,"flexBasis":0,"minWidth":0');
   });
 });
