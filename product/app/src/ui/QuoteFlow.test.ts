@@ -132,7 +132,7 @@ describe('P-50 · editor de cotización', () => {
     const markup = renderEditor(6);
     for (const index of [1, 2, 3, 4, 5, 6]) expect(markup).toContain(`>Flor de muestra ${index}<`);
     expect(markup).not.toContain('Ver las');
-    expect(markup).toContain('>1 tallo · $3.34<');
+    expect(plain(markup)).toContain('1 tallo · $3.34');
     expect(plain(markup)).toContain('Te cuesta $20.02');
     expect(markup).toContain('aria-label="Agregar flor o insumo"');
   });

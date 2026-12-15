@@ -46,6 +46,10 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
   chip en Caslon y `figure`. El contorno de los botones del kit viejo (29 usos) se reparte por papel, como decidió Fable:
   lleno B3 o secundario con raya, dibujados por `SystemButton`, con una prueba de los papeles y sus casos negativos
   ([capturas](../ux/propuestas/p53/pr2/botones-por-papel/README.md)).
+  Tras la revisión R2 de QA del #411 (`REVISION-P53-2-R2.md`, fuera del repositorio; 1 Major): M1 corregido (tarea 3.9).
+  Las cifras chicas dentro de un texto siguen §2.10: en la pista del campo («Quedará saldo $0.00») y en la meta de
+  `ListRow` («4 tallos · $100.00») solo el importe va en Caslon y `figure`, y «Quedará saldo» en salvia
+  (`AmountText`). La prueba 2 de `shapeRules.test.ts` suma esos dos casos y la 3 cambia su ejemplo.
 - **Revisión R2 de QA del PR 1** (`REVISION-P53-1-R2.md`, fuera del repositorio): 1 Major. M1 corregido (tarea 2.8): `t.money`
   ya no va en una frase; cada importe en su `<Text>` (`AmountText`), en Caslon y `figure`, con su prueba. n1 (cantidad del
   `Stepper`) lo decidió Fable para el PR 3: Franklin 600 con ancho fijo.

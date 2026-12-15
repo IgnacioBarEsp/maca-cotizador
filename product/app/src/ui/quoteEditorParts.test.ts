@@ -197,8 +197,11 @@ describe('P-50 · temporada y receta', () => {
   it('cada renglón dice el precio de la unidad y su subtotal; en mostrador solo la cantidad', () => {
     const markup = draw(line());
     expect(markup).toContain('>Rosa roja<');
-    expect(markup).toContain('>$100.00 el tallo<');
-    expect(markup).toContain('>4 tallos · $400.00<');
+    expect(plain(markup)).toContain('$100.00 el tallo');
+    expect(plain(markup)).toContain('4 tallos · $400.00');
+    // §2.10: los importes del renglón en Caslon y `figure`; «el tallo» y «4 tallos» siguen en meta, en la sans.
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$100\.00<\/span> el tallo</);
+    expect(markup).toMatch(/>4 tallos · <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$400\.00</);
     expect(markup).toContain('aria-label="Cambiar Rosa roja, $100.00 el tallo, 4 tallos · $400.00"');
     const counter = draw(line({ counter: true }));
     expect(counter).toContain('>4 tallos<');

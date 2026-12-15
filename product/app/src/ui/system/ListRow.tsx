@@ -9,6 +9,7 @@ import type { ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { LARGE_TEXT, useTextScale } from '../textScale';
+import { AmountText } from './AmountText';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { tonalOf } from './tonal';
@@ -58,7 +59,8 @@ export function ListRow({ title, meta, value, onPress, chevron, leading, trailin
       <View style={[styles.texts, stacked && styles.textsStacked]}>
         <View style={styles.main}>
           <Text style={[t.rowTitle, { color: c.ink }]}>{title}</Text>
-          {metas.map((line, index) => <Text key={index} style={[t.meta, { color: c.meta }]}>{line}</Text>)}
+          {/* §2.10: el importe de un renglón («18 tallos · $162.02») en Caslon y `figure`; el resto, en meta. */}
+          {metas.map((line, index) => <Text key={index} style={[t.meta, { color: c.meta }]}><AmountText text={line} /></Text>)}
         </View>
         {/* P-53 (§2.9 y §2.10, 1A): un importe va en Caslon tabular y en `figure`, también dentro de una fila (QA #410 R2, m1). */}
         {value ? <Text style={[t.value, isMoney(value) && t.money, styles.value, { color: isMoney(value) ? c.figure : c.ink }]}>{value}</Text> : null}

@@ -3,6 +3,7 @@
 // la pasaría toda a Caslon (QA #410 R2, M1). Se usa como hijo del `<Text>` de la frase.
 import { Text } from 'react-native';
 import { useSystem } from './SystemProvider';
+import type { Palette } from './tokens';
 
 const AMOUNT = /(-?\$\s?\d[\d,]*(?:\.\d+)?)/;
 
@@ -23,7 +24,35 @@ export function MoneyWord({ color, children }: { color: string; children: string
   return <Text style={{ fontFamily: t.metaStrong.fontFamily, color }}>{children}</Text>;
 }
 
-/** Una frase con importes dentro: cada importe en Caslon y `figure`; lo demás, como la frase que lo contiene. */
+/**
+ * 1A: el color va en la palabra, nunca en la cifra. Justo antes de un importe, «Pagado», «Quedará saldo» y «ganas» van en
+ * salvia, y «Falta» y «por cobrar» en ocre; cualquier otra palabra conserva el color de la frase.
+ */
+const WORD_BEFORE_AMOUNT = /(Quedará saldo|Pagado|ganas|Falta|por cobrar)(\s*)$/;
+
+export function moneyWordTone(word: string): 'salvia' | 'ocre' | null {
+  if (/^(Quedará saldo|Pagado|ganas)$/.test(word)) return 'salvia';
+  if (/^(Falta|por cobrar)$/.test(word)) return 'ocre';
+  return null;
+}
+
+/** Una frase con importes dentro: cada importe en Caslon y `figure`; su palabra de dinero en su tono; lo demás, igual. */
 export function AmountText({ text }: { text: string }) {
-  return <>{amountRuns(text).map(([part, amount], index) => (amount ? <Amount key={index}>{part}</Amount> : part))}</>;
+  const { c } = useSystem();
+  const runs = amountRuns(text);
+  return (
+    <>
+      {runs.map(([part, amount], index) => {
+        if (amount) return <Amount key={index}>{part}</Amount>;
+        const word = runs[index + 1]?.[1] ? WORD_BEFORE_AMOUNT.exec(part) : null;
+        const tone = word ? moneyWordTone(word[1]!) : null;
+        if (!word || !tone) return part;
+        return [part.slice(0, word.index), <MoneyWord key={index} color={toneOf(c, tone)}>{word[1]!}</MoneyWord>, word[2]];
+      })}
+    </>
+  );
+}
+
+function toneOf(c: Palette, tone: 'salvia' | 'ocre'): string {
+  return tone === 'salvia' ? c.salvia : c.ocre;
 }

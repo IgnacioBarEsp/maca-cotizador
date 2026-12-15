@@ -85,6 +85,9 @@ describe('P-53 · pruebas de forma del delta §5', () => {
         draw(createElement(ActionFooter, { label: 'Falta', figure: '$480.00', action: { label: 'Cobrar', onPress: noop } }), scheme),
         draw(createElement(ActionFooter, { figure: '$1,040.00', detail: 'Ganas $640.00', detailTone: 'salvia', action: { label: 'Ver', onPress: noop } }), scheme),
         draw(createElement(AgendaRow, { hour: 'Sin hora', name: 'Ramo', state: 'Apartado', money: { kind: 'falta', cents: 52000 }, client: 'Clienta' }), scheme),
+        // §2.10, también el chico (QA R2 del #411, M1): la meta de una fila y la pista de un campo.
+        draw(createElement(ListRow, { title: 'Rosa', meta: ['$9.00 el tallo', '4 tallos · $100.00'] }), scheme),
+        draw(createElement(SystemField, { label: 'Importe', value: '480.00', onChangeText: noop, prefix: '$', hint: 'Quedará saldo $0.00' }), scheme),
       ];
       let seen = 0;
       for (const markup of markups) {
@@ -96,7 +99,15 @@ describe('P-53 · pruebas de forma del delta §5', () => {
           expect(span.style.fontFamily, `${scheme}: ${span.text}`).toBe(CASLON);
         }
       }
-      expect(seen, scheme).toBeGreaterThanOrEqual(6);
+      expect(seen, scheme).toBeGreaterThanOrEqual(9);
+      // 1A: la palabra lleva el color y la cifra nunca: «Quedará saldo» en salvia, su «$0.00» en `figure`.
+      const hint = spans(markups[markups.length - 1]!);
+      expect(hint.find((s) => s.text === 'Quedará saldo')?.style.color, scheme).toBe(palettes[scheme].salvia);
+      expect(hint.find((s) => s.text === '$0.00')?.style.color, scheme).toBe(figure);
+      // Caso negativo: el resto del renglón no pasa a Caslon ni a `figure`.
+      const meta = spans(markups[markups.length - 2]!).find((s) => s.text.startsWith('4 tallos'));
+      expect(meta?.style.fontFamily, scheme).not.toBe(CASLON);
+      expect(meta?.style.color, scheme).toBe(palettes[scheme].meta);
     }
   });
 
@@ -108,11 +119,13 @@ describe('P-53 · pruebas de forma del delta §5', () => {
       draw(createElement(Chip, { role: 'radio', label: 'Mañana', detail: '9:00 a 13:00', selected: false, onPress: noop })),
       draw(createElement(Chip, { role: 'radio', label: 'Al 69 %', detail: '$720.00', selected: false, onPress: noop })),
       draw(createElement(ListRow, { title: 'Rosa', meta: ['$9.00 el tallo', '12 tallos · $108.00'] })),
+      draw(createElement(SystemField, { label: 'Importe', value: '0', onChangeText: noop, hint: 'Al 69 % del total' })),
     ];
     let nested = 0;
     for (const markup of markups) {
       for (const span of spans(markup)) {
-        // Un texto con cifras que no es importe ni hora («Al 69 %», «9:00 a 13:00», «12 tallos · $108.00») sigue en la sans.
+        // Un texto con cifras que no es importe ni hora («Al 69 %», «9:00 a 13:00», «12 tallos · », «Al 69 % del total») sigue en la sans;
+        // en «12 tallos · $108.00» solo el importe pasa a Caslon, anidado.
         if (/\d/.test(span.text) && !onlyFigure(span.text)) expect(span.style.fontFamily, span.text).not.toBe(CASLON);
         // Un texto entero en Caslon (un título, la etiqueta del lleno, la cifra sola) no es una cifra dentro de un texto.
         if (span.style.fontFamily !== CASLON || !span.nested) continue;
@@ -120,8 +133,9 @@ describe('P-53 · pruebas de forma del delta §5', () => {
         expect(onlyFigure(span.text), span.text).toBe(true);
       }
     }
-    // La palabra y su cifra («Falta $480.00», «Ganas $640.00», «11:20 a. m.») sí se ven juntas: tres casos anidados.
-    expect(nested).toBeGreaterThanOrEqual(3);
+    // La palabra y su cifra («Falta $480.00», «Ganas $640.00», «11:20 a. m.», «$9.00 el tallo», «12 tallos · $108.00»)
+    // sí se ven juntas: cinco casos anidados.
+    expect(nested).toBeGreaterThanOrEqual(5);
     // Caso negativo: el detector rechaza un texto que mete «Al 69 %» o «12 tallos» en Caslon.
     expect(onlyFigure('Al 69 %')).toBe(false);
     expect(onlyFigure('12 tallos · $108.00')).toBe(false);
