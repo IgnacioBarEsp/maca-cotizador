@@ -6,7 +6,7 @@ A 360 × 800, con datos ficticios de la fixture. «Antes» es la toma del paquet
 |---|---|---|---|
 | 03 | Cotización: importes en un formato | [antes](03-antes.png) | [después](03-despues.png) |
 | 06 | Detalle de pedido (imagen estable, V14) | [antes](06-antes.png) | [después](06-despues.png) |
-| 32 | Guardado y avisos: «3 por resolver» = 3 filas (V4) | [antes](32-antes.png) | [después](32-despues.png) |
+| 32 | Guardado y avisos: «3 por resolver» = 3 filas (V4); el rechazo dice «Bórralo aquí y vuelve a crearlo con otro nombre» | [antes](32-antes.png) | [después](32-despues.png) |
 | 33 | Catálogo con avisos | [antes](33-antes.png) | [después](33-despues.png) |
 | 36 | Copias por recapturar cuentan: «2 por resolver» (V3) | [antes](36-antes.png) | [después](36-despues.png) |
 | 102 | Acceso: correo inválido | [antes](102-antes.png) | [después](102-despues.png) |
@@ -14,18 +14,19 @@ A 360 × 800, con datos ficticios de la fixture. «Antes» es la toma del paquet
 | 104 | Acceso: cuenta inexistente | [antes](104-antes.png) | [después](104-despues.png) |
 | 105 | Acceso: sin red (V10) | [antes](105-antes.png) | [después](105-despues.png) |
 | 108 | Acceso: enlace enviado sin error heredado | [antes](108-antes.png) | [después](108-despues.png) |
-| 118 | Crear cuenta: correo con cuenta | [antes](118-antes.png) | [después](118-despues.png) |
+| 118 | Crear cuenta con un correo que ya tiene cuenta y otra contraseña: «Correo o contraseña incorrectos.» (simulador corregido) | [antes](118-antes.png) | [después](118-despues.png) |
 | 203 | Editor: «+» una flor; sin interruptor de temporada sin precios de temporada (V6) | [antes](203-antes.png) | [después](203-despues.png) |
 | 204 |  | [antes](204-antes.png) | sin toma: el interruptor ya no aparece (ver 203) |
-| 211 | Ramo especial: buscar escribe en el buscador (V13) | [antes](211-antes.png) | [después](211-despues.png) |
+| 211 | Ramo especial: buscar escribe en el buscador (V13) |
+| 212b | Cantidad: escribir «2abc» deja «2» (punto 8) | — (toma nueva) | [después](212b-despues.png) | [antes](211-antes.png) | [después](211-despues.png) |
 | 224 | Apartar: «Sugerido $X» y una salida llena (punto 6) | [antes](224-antes.png) | [después](224-despues.png) |
 | 230 | Detalle antes de cobrar | [antes](230-antes.png) | [después](230-despues.png) |
-| 231 | Hoja «Anotar pago» con «Falta» arriba (punto 1) | [antes](231-antes.png) | [después](231-despues.png) |
+| 231 | Hoja «Anotar pago» con «Falta» arriba (punto 1) y «Completar anticipo» que descuenta lo pagado | [antes](231-antes.png) | [después](231-despues.png) |
 | 232 | «Liquidar restante · $480.00» | [antes](232-antes.png) | [después](232-despues.png) |
 | 233 | Fecha y nota | [antes](233-antes.png) | [después](233-despues.png) |
 | 234 | Cobrado: «Pago de $480.00 anotado · Saldo $0.00» (V1) | [antes](234-antes.png) | [después](234-despues.png) |
 | 235 | Historial de pagos (V18) | [antes](235-antes.png) | [después](235-despues.png) |
-| 239 | Comprobante | [antes](239-antes.png) | [después](239-despues.png) |
+| 239 | Comprobante en la misma sesión, después de liquidar: «Pagado ✓» | [antes](239-antes.png) | [después](239-despues.png) |
 | 320 | Hoja de cancelación con folio y «Pagado» (punto 2) | [antes](320-antes.png) | [después](320-despues.png) |
 | 321 | Cancelado: «Pagado $40.00» y su acuerdo, sin cobrar ni entregar (V2) | [antes](321-antes.png) | [después](321-despues.png) |
 | 322 | Detalle con pagos | [antes](322-antes.png) | [después](322-despues.png) |
@@ -39,7 +40,7 @@ A 360 × 800, con datos ficticios de la fixture. «Antes» es la toma del paquet
 
 ## Prueba de humo del piloto
 
-Cotizar Ramo Luna (en la fixture cuesta $780.00, no $1,040.00), enviarla, aceptarla, apartar con el anticipo sugerido de $390.00, cobrar el resto, entregar, abrir el comprobante y revisar «Guardado y avisos» con y sin red. Se corre con `MACA_ASPECTO_SOLO=humo node scripts/capturar-aspecto.mjs <carpeta>`. Las 11 comprobaciones de cifras dieron PASS y no falló ninguna de las 17 tomas.
+Una sola sesión con la cuenta de Ana Ficticia, como en el piloto: cotizar Ramo Luna (en la fixture cuesta $780.00, no $1,040.00), enviarla, aceptarla y apartar con el anticipo sugerido. Luego cobrar el resto y revisar el historial, «Guardado y avisos» con red y sin red con la vista abierta, la agenda, entregar sin red, el comprobante, Ajustes sin red, la vuelta de la red con «Guardar todo ahora» y la ficha de la clienta. Las cifras salen del total: mitad sugerida, falta, saldo cero, «Pagado · $780.00» y «Pagado ✓». También se rechaza un «Guardado» falso. Se corre con `MACA_ASPECTO_SOLO=humo node scripts/capturar-aspecto.mjs <carpeta>`. Dio 22 de 22 PASS, sin tomas fallidas.
 
 - [humo-600-cotizar-ramo-luna](humo-600-cotizar-ramo-luna.png)
 - [humo-601-para-la-clienta](humo-601-para-la-clienta.png)
@@ -52,9 +53,13 @@ Cotizar Ramo Luna (en la fixture cuesta $780.00, no $1,040.00), enviarla, acepta
 - [humo-608-cobrar](humo-608-cobrar.png)
 - [humo-609-cobrar-liquidar](humo-609-cobrar-liquidar.png)
 - [humo-610-cobrado](humo-610-cobrado.png)
-- [humo-611-entregar](humo-611-entregar.png)
-- [humo-612-entregado](humo-612-entregado.png)
-- [humo-613-comprobante](humo-613-comprobante.png)
+- [humo-611-historial](humo-611-historial.png)
+- [humo-612-guardado-con-red](humo-612-guardado-con-red.png)
+- [humo-613-sin-red-vista-abierta](humo-613-sin-red-vista-abierta.png)
 - [humo-614-agenda](humo-614-agenda.png)
-- [humo-615-guardado-con-red](humo-615-guardado-con-red.png)
-- [humo-616-guardado-sin-red](humo-616-guardado-sin-red.png)
+- [humo-615-entregar](humo-615-entregar.png)
+- [humo-616-entregado](humo-616-entregado.png)
+- [humo-617-comprobante](humo-617-comprobante.png)
+- [humo-618-guardado-sin-red](humo-618-guardado-sin-red.png)
+- [humo-619-guardado-de-vuelta](humo-619-guardado-de-vuelta.png)
+- [humo-620-ficha](humo-620-ficha.png)

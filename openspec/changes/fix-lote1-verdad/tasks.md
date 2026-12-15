@@ -18,8 +18,9 @@
 
 ## 3. Evidencia
 
-- [x] 3.1 Vitest app 1347/1347, shared 329/329 y server 290/290; `tsc --noEmit` limpio en los tres; `src/flows` 9/9 (14 dic).
+- [x] 3.1 Vitest app 1377/1377, shared 332/332 y server 290/290; `tsc --noEmit` limpio en los tres (14 dic, después de atender a Fable y Astra).
 - [x] 3.2 Recaptura a 360 × 800 y pares de antes y después en `docs/residencia/ux/propuestas/aspecto-general/lote1/`.
 - [x] 3.2b Recorridos Edge: order-detail, order-receipt, order-conversion, payment-recovery, lock-sheets, settings-routes, settings-undo, account-roles, local-sign-in, first-run, carry-local, device-retention, price-flow, tutorial-precios, quote-editor y special-flow en PASS (16/16). Línea base de origin/main en verde para los 8 que hubo que ajustar: todas sus fallas venían de los textos y formatos nuevos, y en ningún caso de la app.
-- [x] 3.3 Prueba de humo del piloto (`MACA_ASPECTO_SOLO=humo`): 11 de 11 cifras en PASS, 17 tomas sin fallos.
-- [ ] 3.4 Revisión adversarial de Astra y Fable, con sus dos mitades (código y diseño).
+- [x] 3.3 Prueba de humo del piloto (`MACA_ASPECTO_SOLO=humo`): una sola sesión con cuenta, 22 de 22 PASS y cifras exactas desde el total.
+- [x] 3.3b Veredicto de Fable y revisión de Astra: 5 Blocker y 9 Major atendidos, cada arreglo de dinero o de datos con su prueba roja antes del arreglo. Respuesta en `docs/residencia/ux/propuestas/aspecto-general/V-LISTA-LOTE1.md`. Los 16 recorridos Edge vuelven a pasar.
+- [ ] 3.4 Segunda revisión adversarial de Astra y aceptación de Fable, con sus dos mitades (código y diseño).
