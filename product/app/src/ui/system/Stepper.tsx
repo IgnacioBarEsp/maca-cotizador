@@ -56,7 +56,7 @@ function StepButton({ icon, spoken, disabled, onPress }: { icon: LucideIcon; spo
       {({ pressed }) => (
         <>
           {pressed && !disabled ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null}
-          <SystemIcon icon={icon} color={disabled ? c.offLabel : c.ink} size={iconTokens.size} />
+          <SystemIcon icon={icon} color={disabled ? c.offLabel : c.link} size={iconTokens.size} />
         </>
       )}
     </Pressable>

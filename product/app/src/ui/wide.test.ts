@@ -30,9 +30,9 @@ describe('P-42 (#348): tabs as a rail on a wide screen', () => {
   });
 
   it('the shell draws the rail first, outside the column, without a box', () => {
-    expect(root).toContain('{rail > 0 && !hideTabs && <SideNav items={TABS}');
-    expect(root.indexOf('<SideNav items={TABS}')).toBeLessThan(root.indexOf('<TabNav items={TABS}'));
-    expect(root).not.toContain('<BottomNav items={TABS}');
+    const nav = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
+    expect(nav).toContain('if (rail > 0) return <SideNav items=');
+    expect(nav).toContain("tabBarPosition: rail > 0 ? 'left' : 'bottom'");
     const style = /^\s*sideNav:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
     expect(style).toContain("right: '100%'");
     expect(style).not.toMatch(/backgroundColor|borderWidth|shadow/);

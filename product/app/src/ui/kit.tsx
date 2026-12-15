@@ -376,7 +376,7 @@ interface ButtonProps {
 
 type KitVariant = Exclude<ButtonVariant, 'filled' | 'ruled'>;
 const BUTTON_COLORS: Record<KitVariant, { bg: string; fg: string; border?: string }> = {
-  primary: { bg: color.ink, fg: color.paper },
+  primary: { bg: color.blue, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
   quiet: { bg: 'transparent', fg: color.blue },
@@ -834,16 +834,15 @@ export function BouquetGrid({ children, columnsFor }: { children: ReactNode; col
  * SKELETON_DELAY_MS, shows the skeleton block instead of the fallback drawing, so the drawing never flashes before the
  * real photo (P-14).
  */
-export function Photo({ uri, fallback, height, style, pending = false }: {
+export function Photo({ uri, height, style, pending = false }: {
   uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>; pending?: boolean;
 }) {
   const reduced = useReducedMotion();
   const waited = useSkeletonDelay(!uri && pending);
   const longWait = useSkeletonDelay(!uri && pending, SKELETON_PULSE_AFTER_MS);
   const view = photoView({ uri, pending, waited });
-  const art = 'material' in fallback
-    ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
-    : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />;
+  // #416 (5.3): sin foto, una caja sobria con su cámara; nunca un dibujo que parezca el ramo.
+  const art = <View style={styles.photoArt}><Icon name="camera" size={height < 120 ? 18 : 26} tint={color.muted} /></View>;
   return (
     <View style={[styles.photo, { height }, style]}>
       {view === 'foto' && uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}

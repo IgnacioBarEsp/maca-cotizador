@@ -37,7 +37,7 @@ describe('EmptyState', () => {
   it('título serif de 20, frase de 15 en meta y botón directo', () => {
     const markup = draw('primer-uso');
     expect(markup).toContain('role="header"');
-    expect(markup).toContain('"fontFamily":"LibreCaslonText_400Regular","fontSize":20');
+    expect(markup).toContain('"fontFamily":"PublicSans_600SemiBold","fontSize":17');
     expect(markup).toContain('>Agregar mi primer ramo</span>');
     expect(markup).toContain('role="button"');
   });

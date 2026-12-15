@@ -36,8 +36,8 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     const listo = draw(createElement(StatusPill, { state: 'Listo' }));
     expect(listo).not.toContain('backgroundColor');
     expect(listo).not.toContain('borderRadius');
-    expect(listo).toContain('"fontFamily":"LibreFranklin_600SemiBold","fontSize":13');
-    expect(listo).toContain('"color":"#2E4A63"');
+    expect(listo).toContain('"fontFamily":"PublicSans_600SemiBold","fontSize":13');
+    expect(listo).toContain('"color":"#1F2933"');
   });
 
   it('P-53 (E1): a × 2 el glifo de estado mide 26 y se separa 8 de la palabra (QA #411, m4, P5 y P6)', () => {
@@ -59,7 +59,7 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(fills[1]).toContain('d="M8,8 L8,2 A6,6 0 0,1 14,8 Z"');
     expect(fills[2]).toContain('d="M8,8 L8,2 A6,6 0 0,1 8,14 Z"');
     expect(fills[3]).toContain('d="M8,8 L8,2 A6,6 0 1,1 2,8 Z"');
-    expect(fills[4]).toMatch(/<circle r="6.5" fill="#2E4A63"/);
+    expect(fills[4]).toMatch(/<circle r="6.5" fill="#1F2933"/);
     expect(fills[5]).toContain('stroke-dasharray="2.4 2.2"');
     for (const markup of fills) expect(markup).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
@@ -71,11 +71,11 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(moneyLook({ kind: 'sin-anticipo' })).toEqual({ text: 'Sin anticipo', tone: 'ocre', word: 'Sin anticipo', figure: null });
     const falta = draw(createElement(MoneyLabel, { money: { kind: 'falta', cents: 48000 } }));
     expect(falta).toContain('aria-label="Falta $480.00"');
-    expect(falta).toMatch(/"color":"#755B00"[^>]*>Falta<span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"fontVariant":\["tabular-nums"\][^>]*"color":"#1C2630"[^>]*> \$480.00<\/span>/);
+    expect(falta).toMatch(/"color":"#755B00"[^>]*>Falta<span[^>]*"fontFamily":"PublicSans_600SemiBold"[^>]*"fontVariant":\["tabular-nums"\][^>]*"color":"#1F2933"[^>]*> \$480.00<\/span>/);
     expect(falta).not.toContain('backgroundColor');
     const sinAnticipo = draw(createElement(MoneyLabel, { money: { kind: 'sin-anticipo' } }));
     expect(sinAnticipo).not.toContain('backgroundColor');
-    expect(sinAnticipo).toContain('"fontFamily":"LibreFranklin_500Medium"');
+    expect(sinAnticipo).toContain('"fontFamily":"PublicSans_500Medium"');
     expect(sinAnticipo).toContain('"color":"#755B00"');
   });
 
@@ -87,11 +87,11 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(hourParts('. m.')).toEqual([['.', false], [' m.', false]]);
     // Las cifras de la hora se dibujan en Caslon tabular; «a. m.» en la sans (condición 1 de la ronda 9; m4, P12).
     const timed = draw(createElement(AgendaRow, { hour: '11:20 a. m.', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' }));
-    expect(timed).toMatch(/"fontVariant":\["tabular-nums"\],"fontFamily":"LibreCaslonText_400Regular"\}"[^>]*>11:20</);
-    expect(timed).toMatch(/"fontFamily":"LibreFranklin_400Regular"\}"[^>]*> a\. m\.</);
+    expect(timed).toMatch(/"fontVariant":\["tabular-nums"\],"fontFamily":"PublicSans_600SemiBold"\}"[^>]*>11:20</);
+    expect(timed).toMatch(/"fontFamily":"PublicSans_400Regular"\}"[^>]*> a\. m\.</);
     // Como el prototipo de la ronda 9: «Sin hora» en Libre Franklin 400, no en seminegrita.
     const markup = draw(createElement(AgendaRow, { hour: 'Sin hora', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' }));
-    expect(markup).toMatch(/"fontFamily":"LibreFranklin_400Regular"\}"[^>]*>Sin hora</);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_400Regular"\}"[^>]*>Sin hora</);
   });
 
   it('ningún estado es dinero: «Falta anticipo» y «Pagado» no son estados', () => {
@@ -235,7 +235,7 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(saveIndicatorLook({ kind: 'por-guardar', local: 2 })).toMatchObject({ text: 'Por guardar · 2 solo aquí', tone: 'ocre', weight: 500, icon: 'subir' });
     const markup = draw(createElement(SaveIndicator, { state: { kind: 'por-guardar', local: 2 }, onPress: () => undefined }));
     expect(markup).toContain('data-icon="ArrowUp"');
-    expect(markup).toContain('"fontFamily":"LibreFranklin_500Medium","fontSize":13,"lineHeight":18,"flexShrink":1,"minWidth":0,"color":"#755B00"');
+    expect(markup).toContain('"fontFamily":"PublicSans_500Medium","fontSize":13,"lineHeight":18,"flexShrink":1,"minWidth":0,"color":"#755B00"');
     expect(markup).not.toContain('backgroundColor');
     expect(markup).not.toContain('>Guardado<');
   });
@@ -330,7 +330,7 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     const ok = draw(createElement(SaveIndicator, { state: { kind: 'guardado' }, onPress: () => undefined }));
     expect(ok).toContain('data-icon="Check"');
     expect(ok).toContain('data-color="#2F6B4F"');
-    expect(ok).toContain('"color":"#525C66"');
+    expect(ok).toContain('"color":"#56616C"');
     expect(ok).not.toContain('backgroundColor');
   });
 
@@ -339,7 +339,7 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(bad).toContain('aria-label="3 por resolver. Abrir Guardado y avisos"');
     expect(bad).toContain('"minHeight":48');
     expect(bad).toContain('data-icon="TriangleAlert"');
-    expect(bad).toContain('"fontFamily":"LibreFranklin_600SemiBold"');
+    expect(bad).toContain('"fontFamily":"PublicSans_600SemiBold"');
     expect(bad).toContain('"color":"#9B2C2C"');
     expect(bad).not.toContain('backgroundColor');
     expect(draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }))).not.toContain('backgroundColor');
@@ -386,12 +386,12 @@ describe('pie de acción', () => {
     expect(footerMoney('Total', 'falta')).toBe('falta');
     expect(draw(footer())).toMatch(/"color":"#755B00"\}">Falta</);
     // «Falta» en 600 y «Total» en meta 500, no en tinta (QA #411, m4, F2 y F5).
-    expect(draw(footer())).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*"color":"#755B00"\}">Falta</);
+    expect(draw(footer())).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#755B00"\}">Falta</);
     const total = draw(createElement(ActionFooter, { label: 'Total', figure: '$480.00', action: { label: 'Cobrar', onPress: () => undefined } }));
-    expect(total).toMatch(new RegExp(`"fontFamily":"LibreFranklin_500Medium"[^>]*"color":"${palettes.dia.meta}"\\}">Total<`));
+    expect(total).toMatch(new RegExp(`"fontFamily":"PublicSans_500Medium"[^>]*"color":"${palettes.dia.meta}"\\}">Total<`));
     expect(footerWordColor(palettes.dia, 'total')).toBe(palettes.dia.meta);
     expect(footerWordColor(palettes.dia, 'total')).not.toBe(palettes.dia.ink);
-    expect(draw(footer())).toMatch(/"color":"#1C2630"\}"[^>]*>\$480.00</);
+    expect(draw(footer())).toMatch(/"color":"#1F2933"\}"[^>]*>\$480.00</);
     const pagado = draw(createElement(ActionFooter, { label: 'Pagado', figure: '$520.00', action: { label: 'Marcar entregado', onPress: () => undefined } }));
     expect(pagado).toMatch(/"color":"#2F6B4F"\}">Pagado</);
     for (const scheme of ['dia', 'noche'] as const) {
@@ -419,7 +419,7 @@ describe('pie de acción', () => {
     expect(markup).toContain('aria-label="$1,040.00 Ganas $640.00"');
     // La cifra va arriba (serif 22) y el detalle debajo, en 13: la palabra en su tono y la cifra en `figure`.
     expect(markup.indexOf('>$1,040.00</span>')).toBeLessThan(markup.indexOf('>Ganas<'));
-    expect(markup).toMatch(/"fontSize":13,"lineHeight":18,"color":"#2F6B4F"\}"[^>]*>Ganas<span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}"[^>]*> \$640\.00</);
+    expect(markup).toMatch(/"fontSize":13,"lineHeight":18,"color":"#2F6B4F"\}"[^>]*>Ganas<span[^>]*"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}"[^>]*> \$640\.00</);
     const loss = draw(createElement(ActionFooter, { figure: '$360.00', detail: 'Pierdes $40.00', detailTone: 'terracota', action: { label: 'Ver para enviar', onPress: () => undefined } }));
     expect(loss).toMatch(/"color":"#9B2C2C"\}"[^>]*>Pierdes<span[^>]*> \$40\.00</);
     // El texto no cambia: palabra + separador + cifra; sin cifra, todo es palabra.
@@ -439,6 +439,6 @@ describe('pie de acción', () => {
 
   it('el botón del pie siempre es primario, aunque se pida otro nivel', () => {
     const markup = draw(createElement(ActionFooter, { action: { label: 'Cobrar', level: 'terciario', onPress: () => undefined } }));
-    expect(markup).toContain('"backgroundColor":"#2E4A63"');
+    expect(markup).toContain('"backgroundColor":"#31597D"');
   });
 });

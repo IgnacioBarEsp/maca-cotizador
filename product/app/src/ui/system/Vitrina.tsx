@@ -74,9 +74,9 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
   // En la web el fondo de la página también toma el tema: sin esto, bajo el contenido quedaba una franja crema en Noche.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    document.documentElement.style.backgroundColor = c.paperBottom;
-    document.body.style.backgroundColor = c.paperBottom;
-  }, [c.paperBottom]);
+    document.documentElement.style.backgroundColor = c.bg;
+    document.body.style.backgroundColor = c.bg;
+  }, [c.bg]);
   return (
     <Paper style={styles.root}>
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>

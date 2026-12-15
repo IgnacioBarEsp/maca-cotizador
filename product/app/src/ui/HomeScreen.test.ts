@@ -33,6 +33,7 @@ vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   return {
     Button: ({ label }: { label: string }) => createElement('button', { 'aria-label': label }, label),
+    BackBar: ({ label }: { label: string }) => createElement('button', { 'aria-label': `Regresar a ${label}` }, label),
     Heading: block,
     ActionRows: block,
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
@@ -113,6 +114,7 @@ const baseApi = {
 describe('Inicio de Cotizar A sin barra (#171)', () => {
   it('muestra Desde un ramo y Ver cotizaciones en 64 px, futuras en 48 px con Muy pronto, y el conteo de pendientes en la cuarta forma (P-34)', () => {
     const markup = renderToStaticMarkup(createElement(HomeScreen, {
+      backLabel: 'Hoy', onBack() {},
       api: baseApi,
       onCatalog() {},
       onBouquets() {},
@@ -135,6 +137,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
 
   it('crece a 64 px independientemente cuando Por presupuesto o Ramo especial se habilitan', () => {
     const budgetOnly = renderToStaticMarkup(createElement(HomeScreen, {
+      backLabel: 'Hoy', onBack() {},
       api: baseApi,
       onCatalog() {},
       onBouquets() {},
@@ -147,6 +150,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
     expect(budgetOnly).toContain('aria-label="Por presupuesto"');
 
     const both = renderToStaticMarkup(createElement(HomeScreen, {
+      backLabel: 'Hoy', onBack() {},
       api: baseApi,
       onCatalog() {},
       onBouquets() {},
@@ -163,6 +167,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       textScale.value = scale;
       try {
         return renderToStaticMarkup(createElement(HomeScreen, {
+      backLabel: 'Hoy', onBack() {},
           api: baseApi, onCatalog() {}, onBouquets() {}, onOpenQuote() {}, onHistory() {},
         }));
       } finally {
@@ -194,6 +199,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       quoteData: { clients: [], quotes: [] },
     } as unknown as SessionApi;
     const markup = renderToStaticMarkup(createElement(HomeScreen, {
+      backLabel: 'Hoy', onBack() {},
       api: emptyApi,
       onCatalog() {},
       onBouquets() {},

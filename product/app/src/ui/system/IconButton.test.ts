@@ -43,16 +43,16 @@ describe('IconButton', () => {
 
   it('al presionar aparece el relleno tonal', () => {
     pressedState.value = true;
-    expect(draw(button())).toContain('"backgroundColor":"#EAE3D6"');
+    expect(draw(button())).toContain('"backgroundColor":"#EFEDE9"');
   });
 
   it('caso negativo: deshabilitado (P-53: ícono en offLabel, sin opacidad), sin relleno aunque se presione', () => {
     pressedState.value = true;
     const markup = draw(button({ disabled: true }));
     expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
-    expect(markup).toContain('data-color="#525C66"');
+    expect(markup).toContain('data-color="#56616C"');
     expect(markup).toContain('aria-disabled="true"');
-    expect(markup).not.toContain('#EAE4D8');
+    expect(markup).not.toContain('#EDEAE4');
   });
 
   it('tinta y meta contrastan 4.5:1 sobre superficie y fondo en Día y Noche', () => {
@@ -71,11 +71,11 @@ describe('Fab', () => {
   it('extendido (P-53): 56 de alto, radio 4, lleno tinta con texto marfil, brillo y sombra baja teñida de tinta', () => {
     const markup = draw(fab());
     expect(markup).toContain('"minHeight":56');
-    expect(markup).toContain('"borderRadius":4');
+    expect(markup).toContain('"borderRadius":12');
     expect(markup).not.toContain('"borderRadius":9999');
-    expect(markup).toContain('"backgroundColor":"#2E4A63"');
-    expect(markup).toContain('"color":"#FFFDF9"');
-    expect(markup).toContain('"boxShadow":"inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 1px rgba(46, 74, 99, 0.10), 0 2px 4px rgba(46, 74, 99, 0.08)"');
+    expect(markup).toContain('"backgroundColor":"#31597D"');
+    expect(markup).toContain('"color":"#FFFFFF"');
+    expect(markup).toContain('"boxShadow":"inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 1px rgba(31, 41, 51, 0.10), 0 2px 4px rgba(31, 41, 51, 0.08)"');
     expect(markup).not.toContain('shadowOpacity');
     // Presionado se queda solo con el brillo.
     expect(fabShadow('dia', true)).toEqual({ boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14)' });

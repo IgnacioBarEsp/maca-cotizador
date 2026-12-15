@@ -1,8 +1,8 @@
 // Fictitious offline data for the Edge walkthrough. Gate mounts the production shell and routes.
 import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
-import { LibreFranklin_400Regular } from '@expo-google-fonts/libre-franklin/400Regular';
-import { LibreFranklin_500Medium } from '@expo-google-fonts/libre-franklin/500Medium';
-import { LibreFranklin_600SemiBold } from '@expo-google-fonts/libre-franklin/600SemiBold';
+import { PublicSans_400Regular } from '@expo-google-fonts/public-sans/400Regular';
+import { PublicSans_500Medium } from '@expo-google-fonts/public-sans/500Medium';
+import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans/600SemiBold';
 import { useFonts } from 'expo-font';
 import { useEffect, useState, type ComponentType } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -147,7 +147,7 @@ browser.clientAppearsOnWrite = (name: string) => {
 browser.clientOperations = async () => (await store.listPending()).map(({ op }) => op).filter(({ entity }) => entity === 'client');
 
 export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
-  const [fonts] = useFonts({ LibreCaslonText_400Regular, LibreFranklin_400Regular, LibreFranklin_500Medium, LibreFranklin_600SemiBold });
+  const [fonts] = useFonts({ LibreCaslonText_400Regular, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [message, setMessage] = useState('');
   const [phase, setPhase] = useState('lista');

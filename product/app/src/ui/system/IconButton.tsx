@@ -23,7 +23,7 @@ export interface IconButtonProps {
 }
 
 export function iconButtonColor(c: Palette, tone: IconTone): string {
-  return tone === 'meta' ? c.meta : c.ink;
+  return tone === 'meta' ? c.meta : c.link;
 }
 
 export function IconButton({ icon, label, onPress, tone = 'tinta', disabled = false, controlRef }: IconButtonProps) {

@@ -19,7 +19,7 @@ export const TOAST_LIFE_MS = motionTokens.toastLife;
 export interface ToastLook { background: string; text: string; action: string; }
 
 export function toastLook(c: Palette): ToastLook {
-  return { background: c.primary, text: c.onPrimary, action: c.onPrimary };
+  return { background: c.ink, text: c.onPrimary, action: c.onPrimary };
 }
 
 /**

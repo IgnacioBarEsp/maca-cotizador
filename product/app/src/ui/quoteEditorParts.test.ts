@@ -106,7 +106,7 @@ describe('P-50 · identidad y precio', () => {
     // Una fila del sistema con su miniatura, no una tarjeta propia (M3 de la revisión de QA del PR A).
     expect(chosen).toContain('"minHeight":56');
     expect(chosen).toContain('"borderBottomWidth":1');
-    expect(chosen).not.toContain('"borderRadius":16');
+    expect(chosen).not.toContain('"borderRadius":12');
     const missing = draw(createElement(IdentityCard, { title: 'Ramo Luna', clientName: null, photo: null, onPress: () => undefined }));
     expect(missing).toContain('Para: elige a la clienta');
   });
@@ -120,8 +120,8 @@ describe('P-50 · identidad y precio', () => {
       expect(markup).toContain('"borderBottomWidth":0');
       expect(markup).not.toContain(`"borderBottomColor":"${palettes[scheme].line}"`);
     }
-    expect(card('dia')).toMatch(new RegExp(`data-testid="fila-foto" data-style="\\{"flexShrink":0,"borderRadius":14,"boxShadow":"${SHADOWS.baja.replace(/[()]/g, '\\$&')}"\\}"`));
-    expect(card('noche')).toMatch(/data-testid="fila-foto" data-style="\{"flexShrink":0,"borderRadius":14\}"/);
+    expect(card('dia')).toMatch(new RegExp(`data-testid="fila-foto" data-style="\\{"flexShrink":0,"borderRadius":12,"boxShadow":"${SHADOWS.baja.replace(/[()]/g, '\\$&')}"\\}"`));
+    expect(card('noche')).toMatch(/data-testid="fila-foto" data-style="\{"flexShrink":0,"borderRadius":12\}"/);
   });
 
   it('«Te cuesta $400.00 · ganas $640.00», la ganancia en salvia', () => {
@@ -129,16 +129,16 @@ describe('P-50 · identidad y precio', () => {
     expect(plain(markup)).toContain('Te cuesta $400.00 · ganas $640.00');
     // P-53 (§2.10; QA #410 R2, M1): «ganas» en salvia; las cifras en Caslon y `figure`; la frase sigue en la sans.
     expect(markup).toMatch(/"color":"#2F6B4F"\}">ganas</);
-    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$640\.00</);
-    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$400\.00</);
-    expect(markup).toMatch(/data-testid="linea-ganancia"[^>]*"fontFamily":"LibreFranklin_400Regular"/);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}">\$640\.00</);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}">\$400\.00</);
+    expect(markup).toMatch(/data-testid="linea-ganancia"[^>]*"fontFamily":"PublicSans_400Regular"/);
   });
 
   it('una pérdida se dice «pierdes», en terracota y sin signo menos', () => {
     const markup = draw(createElement(PriceSummary, { draft: draft(36000), counter: false, depositPercent: 50 }));
     expect(plain(markup)).toContain('Te cuesta $400.00 · pierdes $40.00');
     expect(markup).toMatch(/"color":"#9B2C2C"\}">pierdes</);
-    expect(markup).toMatch(/"color":"#1C2630"\}">\$40\.00</);
+    expect(markup).toMatch(/"color":"#1F2933"\}">\$40\.00</);
     expect(markup).not.toContain('-$');
   });
 
@@ -153,7 +153,7 @@ describe('P-50 · identidad y precio', () => {
     const markup = draw(createElement(PriceSummary, { draft: draft(104000, 80000), counter: false, depositPercent: 50 }));
     expect(plain(markup)).toContain('Presupuesto $800.00 · te pasas $240.00');
     expect(markup).toMatch(/"color":"#9B2C2C"\}"> · te pasas </);
-    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$240\.00</);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}">\$240\.00</);
   });
 });
 
@@ -175,9 +175,9 @@ describe('P-50 · tarifas de un toque', () => {
     const markup = draw(createElement(TariffChips, { chips: tariffChips(value), note: manualPriceNote(value), onChoose: () => undefined }));
     expect(markup).not.toContain('aria-checked="true"');
     expect(plain(markup)).toContain('Precio ajustado a mano (regla al 100 %: $1,040.00)');
-    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$1,040\.00<\/span>\)/);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*>\$1,040\.00<\/span>\)/);
     // La nota es una frase: sigue en la sans, solo su importe pasa a Caslon (QA #410 R2, M1).
-    expect(markup).toMatch(/data-testid="nota-precio-manual"[^>]*"fontFamily":"LibreFranklin_400Regular"/);
+    expect(markup).toMatch(/data-testid="nota-precio-manual"[^>]*"fontFamily":"PublicSans_400Regular"/);
   });
 
   it('de tres en fondo; al 200 % en una columna', () => {
@@ -201,7 +201,7 @@ describe('P-50 · temporada y receta', () => {
     const header = draw(createElement(RecipeHeader, { cost: '$400.00', counter: false }));
     expect(plain(header)).toContain('Te cuesta $400.00');
     // §2.10: «Te cuesta» en meta; su importe en Caslon y `figure`.
-    expect(header).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$400\.00</);
+    expect(header).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}">\$400\.00</);
     expect(draw(createElement(RecipeHeader, { cost: '$400.00', counter: true }))).not.toContain('Te cuesta');
   });
 
@@ -216,8 +216,8 @@ describe('P-50 · temporada y receta', () => {
     expect(plain(markup)).toContain('$100.00 el tallo');
     expect(plain(markup)).toContain('4 tallos · $400.00');
     // §2.10: los importes del renglón en Caslon y `figure`; «el tallo» y «4 tallos» siguen en meta, en la sans.
-    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$100\.00<\/span> el tallo</);
-    expect(markup).toMatch(/>4 tallos · <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$400\.00</);
+    expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}">\$100\.00<\/span> el tallo</);
+    expect(markup).toMatch(/>4 tallos · <span[^>]*"fontFamily":"PublicSans_600SemiBold"[^>]*>\$400\.00</);
     expect(markup).toContain('aria-label="Cambiar Rosa roja, $100.00 el tallo, 4 tallos · $400.00"');
     const counter = draw(line({ counter: true }));
     expect(counter).toContain('>4 tallos<');

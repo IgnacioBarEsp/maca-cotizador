@@ -9,4 +9,12 @@ config.watchFolders = [...(config.watchFolders ?? []), path.resolve(__dirname, '
 // The web app loads its brand fonts as Latin WOFF2 (#233); Metro does not treat .woff2 as an asset by default.
 config.resolver.assetExts = [...config.resolver.assetExts, 'woff2'];
 
+// React Navigation trae los íconos de un encabezado que no dibujamos (`headerShown: false`). En la web se publicarían en
+// una ruta con «@», que Cloudflare responde con una redirección (307) y rompe la copia sin conexión (#231).
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const fromElements = /[\\/]@react-navigation[\\/]elements[\\/]/.test(context.originModulePath);
+  if (platform === 'web' && fromElements && moduleName.endsWith('.png')) return { type: 'empty' };
+  return context.resolveRequest(context, moduleName, platform);
+};
+
 module.exports = config;

@@ -1,0 +1,46 @@
+// Rutas de la app (#416, F1): cuatro pestañas y una pila de pantallas encima. React Navigation 7.
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { OrderSource } from '../order/repository';
+import type { QuoteDraft, QuoteRecord } from '../quote/repository';
+
+export type TabParams = { Hoy: undefined; Pedidos: undefined; Catalogo: undefined; Clientas: undefined };
+
+export type StackParams = {
+  Inicio: NavigatorScreenParams<TabParams> | undefined;
+  NuevaCotizacion: undefined;
+  ElegirRamo: { clientId: string | null };
+  Presupuesto: undefined;
+  Especial: undefined;
+  Cotizaciones: { sinPedido?: boolean };
+  /** `version` cambia cuando el registro guardado sustituye al borrador: la pantalla se monta otra vez con él. */
+  Cotizacion: { quote: QuoteDraft | QuoteRecord; version?: number };
+  Apartar: { source: Extract<OrderSource, { kind: 'quote' }>; orderId: string };
+  VentaRamos: undefined;
+  Venta: { source: Extract<OrderSource, { kind: 'counter' }>; orderId: string };
+  Pedido: { id: string; notice?: string };
+  Ajustes: { open?: 'cuenta'; promo?: { key: string; name: string } } | undefined;
+};
+
+export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos: 'Pedidos', Catalogo: 'Catálogo', Clientas: 'Clientas' };
+
+const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
+  NuevaCotizacion: 'Nueva cotización', ElegirRamo: 'Ramos', Presupuesto: 'Por presupuesto', Especial: 'Ramo especial',
+  Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Apartar', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
+  Pedido: 'Pedido', Ajustes: 'Ajustes',
+};
+
+interface RouteLike { name: string; state?: { index?: number; routes: readonly { name: string }[] }; params?: unknown }
+
+/** El nombre de una ruta como lo lee la florista; «Inicio» dice la pestaña que se ve. */
+export function routeLabel(route: RouteLike | undefined): string {
+  if (!route) return 'Hoy';
+  if (route.name !== 'Inicio') return STACK_LABELS[route.name as keyof typeof STACK_LABELS] ?? 'Atrás';
+  const tab = route.state ? route.state.routes[route.state.index ?? 0]?.name : (route.params as { screen?: string } | undefined)?.screen;
+  return TAB_LABELS[(tab ?? 'Hoy') as keyof TabParams] ?? 'Hoy';
+}
+
+/** A dónde regresa «‹»: la pantalla que está debajo de esta en la pila. */
+export function previousLabel(routes: readonly (RouteLike & { key: string })[], key: string): string {
+  const index = routes.findIndex((route) => route.key === key);
+  return routeLabel(index > 0 ? routes[index - 1] : undefined);
+}

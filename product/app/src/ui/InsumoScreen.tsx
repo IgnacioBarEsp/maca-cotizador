@@ -638,7 +638,7 @@ const styles = StyleSheet.create({
   underlined: { textDecorationLine: 'underline', textDecorationColor: color.priceEditable },
   mutedText: { color: color.muted },
   heroUnit: { ...type.body, color: color.muted },
-  heroCalc: { fontFamily: fontAssets.serif, fontSize: 17, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
+  heroCalc: { fontFamily: fontAssets.sansSemibold, fontSize: 17, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
   rows: { borderBottomWidth: 1, borderBottomColor: color.line },
   line: { borderTopWidth: 1, borderTopColor: color.line },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingVertical: space.xs },

@@ -14,6 +14,7 @@ import { useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
+import { selectionTick } from '../../platform/haptics';
 import { cappedSize } from '../textScale';
 import { pressScale } from './motion';
 import { SystemIcon } from './Icon';
@@ -44,6 +45,8 @@ export interface ButtonProps {
   busy?: boolean;
   icon?: LucideIcon;
   accessibilityLabel?: string;
+  /** Vibra leve al tocar: solo en las acciones clave (apartar, cobrar, entregar, enviar). */
+  haptic?: boolean;
   /** Terciario a lo ancho del contenido en lugar de todo el ancho. */
   inline?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -67,7 +70,7 @@ export function buttonLook(c: Palette, level: ButtonLevel, destructive: boolean,
     if (disabled) return { background: c.tonal, text: c.offLabel, border: null, rule: null, height: heights.button };
     return { background: destructive ? c.danger : c.primary, text: destructive ? c.onDanger : c.onPrimary, border: null, rule: null, height: heights.button };
   }
-  const text = disabled ? c.offLabel : destructive ? c.terracota : c.ink;
+  const text = disabled ? c.offLabel : destructive ? c.terracota : c.link;
   if (level === 'secundario') return { background: 'transparent', text, border: null, rule: text, height: heights.button };
   return { background: 'transparent', text, border: null, rule: null, height: heights.touch };
 }
@@ -179,7 +182,7 @@ export function useSingleFlight(onPress: ButtonProps['onPress'], busy: boolean) 
   return { press, pending, onKeyDown, onKeyUp };
 }
 
-export function SystemButton({ label, onPress, level = 'primario', destructive = false, disabled = false, reason, busyLabel = 'Registrando…', busy = false, icon, accessibilityLabel, inline, style, controlRef }: ButtonProps) {
+export function SystemButton({ label, onPress, level = 'primario', destructive = false, disabled = false, reason, busyLabel = 'Registrando…', busy = false, haptic = false, icon, accessibilityLabel, inline, style, controlRef }: ButtonProps) {
   const { c, t, reduced, scheme } = useSystem();
   const { press, pending, onKeyDown, onKeyUp } = useSingleFlight(onPress, busy);
   const working = busy || pending;
@@ -208,7 +211,7 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
           onPress={press}
           // Solo en la web: react-native-web pasa estos eventos del teclado al elemento.
           {...({ onKeyDown, onKeyUp } as object)}
-          onPressIn={() => setPressed(true)}
+          onPressIn={() => { setPressed(true); if (haptic) selectionTick(); }}
           onPressOut={() => setPressed(false)}
           style={[styles.base, {
             minHeight: look.height, backgroundColor: look.background,

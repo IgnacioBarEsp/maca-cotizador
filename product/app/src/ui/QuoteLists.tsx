@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
-  rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  rowPrice: { flexShrink: 0, fontFamily: fontAssets.sansSemibold, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   rowChevron: { alignSelf: 'center' },
   emptyWrap: { paddingVertical: space.lg },
 });

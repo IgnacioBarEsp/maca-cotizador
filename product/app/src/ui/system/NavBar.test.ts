@@ -56,14 +56,14 @@ describe('NavBar', () => {
   });
 
   it('la activa pone el ícono en una cápsula pizarra tenue y la etiqueta en tinta seminegrita', () => {
-    expect(navItemLook(palettes.dia, true)).toEqual({ capsule: '#E6EDF3', icon: '#2E4A63', label: '#2E4A63', weight: 'semibold' });
+    expect(navItemLook(palettes.dia, true)).toEqual({ capsule: '#E6EDF3', icon: '#1F2933', label: '#1F2933', weight: 'semibold' });
     const markup = draw(bar());
     expect(markup.match(/"backgroundColor":"#E6EDF3"/g)).toHaveLength(1);
     expect(markup).toContain('>Pedidos</span>');
   });
 
   it('caso negativo: las inactivas no llevan cápsula ni seminegrita', () => {
-    expect(navItemLook(palettes.dia, false)).toEqual({ capsule: 'transparent', icon: '#525C66', label: '#525C66', weight: 'regular' });
+    expect(navItemLook(palettes.dia, false)).toEqual({ capsule: 'transparent', icon: '#56616C', label: '#56616C', weight: 'regular' });
   });
 
   it('punto de aviso ocre o terracota, y el lector lo dice', () => {

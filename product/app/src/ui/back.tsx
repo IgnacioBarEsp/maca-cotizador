@@ -21,10 +21,3 @@ export function useBack(onBack: () => void, enabled = true): void {
     return () => subscription.remove();
   }, [active]);
 }
-
-export function TabRootBack({ tab, active, onSelect }: {
-  tab: string; active: boolean; onSelect: (tab: 'cotizar') => void;
-}) {
-  useBack(() => onSelect('cotizar'), active && tab !== 'cotizar');
-  return null;
-}

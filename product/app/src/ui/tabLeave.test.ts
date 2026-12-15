@@ -84,8 +84,9 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
     expect(screen).toMatch(/const focusBack = \(\) => \{[\s\S]*?backControl\.current[\s\S]*?setAccessibilityFocus/);
   });
 
-  it('Root sigue preguntando a la guarda de Catálogo antes de cambiar de pestaña, sin cambios propios', () => {
-    const root = source('../shell/Root.tsx');
-    expect(root).toMatch(/const canLeaveCurrentTab = \(next: Tab\) => tab !== 'catalogo' \|\| next === 'catalogo' \|\| !catalogGuard\.current\s*\|\| catalogGuard\.current\(\(\) => changeTab\(next\)\);/);
+  it('cambiar de pestaña no desmonta Catálogo, así que lo escrito sigue ahí (#416)', () => {
+    const nav = source('../nav/Navigator.tsx');
+    expect(nav).toContain('<Tabs.Screen name="Catalogo" component={CatalogTab} />');
+    expect(nav).not.toMatch(/unmountOnBlur|popToTopOnBlur/);
   });
 });

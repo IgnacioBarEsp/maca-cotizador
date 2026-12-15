@@ -12,10 +12,10 @@ describe('modo sin cuenta', () => {
     expect(catalog).toContain('const withoutAccount = api.session !== null && !api.session.linkedCode;');
     expect(catalog).toContain('<Button label="Entrar con mi cuenta" variant="filled" onPress={onOpenAccount} />');
     expect(catalog).toContain('<TextAction label="Empezar uno aquí" onPress={() => openSheet({ kind: \'ramo\', model: null })} />');
-    const root = source('../shell/Root.tsx');
-    expect(root).toContain("initialOpen={accountPending ? 'cuenta' : null}");
-    // Only once: the next visit to Ajustes opens its board, not Cuenta again.
-    expect(root).toContain('onOpenPage={(page) => { setAccountPending(false);');
+    const nav = source('../nav/Navigator.tsx');
+    // Only this visit: the gear opens the board of Ajustes, without `open`.
+    expect(nav).toContain("nav.navigate('Ajustes', { open: 'cuenta' })");
+    expect(nav).toContain("onSettings={() => { api.setMessage(''); nav.navigate('Ajustes'); }}");
   });
 
   it('un ramo nuevo sin nada escrito no cuenta como cambiado y un solo «‹ Catálogo» sale', () => {

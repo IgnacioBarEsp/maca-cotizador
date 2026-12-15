@@ -1018,7 +1018,7 @@ const styles = StyleSheet.create({
   sizeNameInput: { minWidth: 74, flexShrink: 1 },
   sizeMultInput: { width: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },
   invalidInput: { borderBottomColor: color.danger },
-  sizePrice: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  sizePrice: { fontFamily: fontAssets.sansSemibold, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
   removeSizeTap: { minHeight: TARGET, minWidth: TARGET, alignItems: 'center', justifyContent: 'center' },
   removeSizeText: { ...type.small, color: color.danger },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },

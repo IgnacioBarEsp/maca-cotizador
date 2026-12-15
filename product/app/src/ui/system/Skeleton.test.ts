@@ -53,7 +53,7 @@ describe('Skeleton', () => {
     expect(markup).toContain('"width":52');
     expect(markup).toContain('role="progressbar" aria-label="Cargando"');
     expect(markup).toContain('aria-hidden="true"');
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"backgroundColor":"#EDEAE4"');
   });
 
   it('tarjetas con la geometría final del catálogo: dos columnas de 154, foto 4:5, tono de Noche', () => {

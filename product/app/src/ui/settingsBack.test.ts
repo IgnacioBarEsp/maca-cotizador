@@ -2,7 +2,6 @@ import { isValidElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionApi } from '../shell/useSession';
 import { AjustesScreen } from './AjustesScreen';
-import { TabRootBack } from './back';
 import { PreferencesScreen } from './PreferencesScreen';
 import { BouquetPicker } from './QuoteLists';
 
@@ -80,24 +79,19 @@ beforeEach(() => {
 });
 
 describe('listeners de Atrás en Android', () => {
-  it('cierra Preferencias primero y después vuelve de Ajustes a Cotizar', () => {
-    const onSelect = vi.fn();
-    TabRootBack({ tab: 'ajustes', active: true, onSelect });
+  it('cierra Preferencias y se queda en Ajustes', () => {
     const route = AjustesScreen({ api, status: { label: 'Guardado solo aquí', tone: 'calm', needsAction: false },
       initialOpen: 'preferencias', onOpenQuote() {} });
     expect(route.type).toBe(PreferencesScreen);
     PreferencesScreen(route.props);
     expect(androidBack()).toBe(true);
     expect(harness.state).toHaveBeenCalledWith(null);
-    expect(onSelect).not.toHaveBeenCalled();
     harness.cleanups.pop()?.();
-    expect(androidBack()).toBe(true);
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith('cotizar');
+    expect(androidBack()).toBe(false);
   });
 
-  it('cierra Desde un ramo con su listener y deja Cotizar como raíz', () => {
+  it('cierra Desde un ramo con su listener y lo demás es de la navegación', () => {
     const onBack = vi.fn();
-    TabRootBack({ tab: 'cotizar', active: false, onSelect: vi.fn() });
     const view = BouquetPicker({ api, onBack, onPick: vi.fn() });
     expect(elements(view).find((element) => element.props.label === 'Cotizar')).toBeDefined();
     expect(androidBack()).toBe(true);
