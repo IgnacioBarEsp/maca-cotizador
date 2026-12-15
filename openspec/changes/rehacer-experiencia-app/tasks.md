@@ -39,11 +39,18 @@
 
 ## F3 Apartar
 
-- [ ] 3.1 Pasos 6 y 7. Pasar de «Ya aceptó» al calendario. Mostrar carga, restricciones y aviso de 48 horas que deja seguir.
-- [ ] 3.2 Paso 8. Elegir recogida o domicilio. Para envío pedir turno, calle, referencias, destinatario y mensaje.
-- [ ] 3.3 Paso 9. Preguntar si recibió el anticipo prometido. Con «Todavía no» guardar sin pago. Si llegó, elegir forma y fecha sin escribir. Comprobar total y saldo con envío.
-- [ ] 3.4 Paso 10. Confirmar día y turno, ofrecer «Mandar comprobante» y comprobar que el pedido aparece en su día.
+- [x] 3.1 Pasos 6 y 7. Pasar de «Ya aceptó» al calendario. Mostrar carga, restricciones y aviso de 48 horas que deja seguir.
+- [x] 3.2 Paso 8. Elegir recogida o domicilio. Para envío pedir turno, calle, referencias, destinatario y mensaje.
+- [x] 3.3 Paso 9. Preguntar si recibió el anticipo prometido. Con «Todavía no» guardar sin pago. Si llegó, elegir forma y fecha sin escribir. Comprobar total y saldo con envío.
+- [x] 3.4 Paso 10. Confirmar día y turno, ofrecer «Mandar comprobante» y comprobar que el pedido aparece en su día.
 - [ ] 3.5 Recorrer los pasos 1 a 10 en teléfono con Ignacio y, si es posible, una florista. Corregir las dudas en los tres encargos de la auditoría antes de extender el estilo.
+
+### Evidencia de F3 · 15 de diciembre de 2026
+
+- PASS en Vitest de app, `tsc --noEmit`, flujos, mapa de criterios y exportaciones web y Android. Pruebas en `ReserveSteps.test.ts` (los tres pasos montados y lo que llega a guardar) y `orderReserveView.test.ts`.
+- Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con texto al 200 %, sin errores de consola: aviso de 48 horas, día sin envíos, recoge en tienda con hora, a domicilio, «Todavía no», anticipo recibido ayer, comprobante y regreso.
+- Se conserva «Deshacer» al marcar «Ya aceptó», porque el motor no permite regresar una cotización aceptada. El siguiente toque, «Apartar pedido», abre el calendario.
+- 3.5 sigue abierta: falta el recorrido en un teléfono con Ignacio.
 
 ## F4 Entregar y cobrar
 

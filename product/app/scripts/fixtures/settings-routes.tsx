@@ -210,7 +210,7 @@ async function seed() {
     return key;
   };
   const photoKey = flags.has('fotos') ? await demoPhoto(0) : flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
-  if (photoKey) {
+  if (photoKey && !flags.has('fotos')) {
     const response = await fetch('/fixture-bouquet.webp');
     if (!response.ok) throw new Error('Falta la foto ficticia.');
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -564,11 +564,12 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         const result = await action(deps);
         const catalog = await loadCatalog(store);
         const quoteData = await loadQuotes(store);
+        setData((current) => current && { ...current, catalog, quoteData });
+        setPending(1);
         // Los pedidos guardados de verdad se suman a los de ejemplo, que solo viven en la pantalla.
         const real = readOrders(await store.listRecords());
-        setData((current) => current && { ...current, catalog, quoteData, orderData: { ...real,
+        setData((current) => current && { ...current, orderData: { ...real,
           orders: [...current.orderData.orders.filter(({ id }) => !real.orders.some((order) => order.id === id)), ...real.orders] } });
-        setPending(1);
         return result;
       } catch (error) {
         setMessage(String(error));
