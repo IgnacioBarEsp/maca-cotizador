@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**131 de 736 escenarios con cobertura** y 3 con cobertura parcial en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**136 de 741 escenarios con cobertura** y 3 con cobertura parcial en las 20 specs activas (14 de diciembre de 2026). El inventario usa la base `d5608366`. El avance de `origin/main` a `0b0fb94d` conserva las mismas specs, los expedientes y los títulos citados. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -553,6 +553,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Foto en espera con esqueleto | Descarga que se queda a medias | sin cobertura |
 | Foto en espera con esqueleto | Menos movimiento | Vitest `product/app/src/ui/skeletonState.test.ts` “sin pulso cuando la persona pidió menos movimiento; con pulso de opacidad, sin brillo, si no” |
 | Foto en espera con esqueleto | Lector de pantalla | Vitest `product/app/src/ui/skeletonState.test.ts` “el bloque es decorativo: queda fuera del lector, que no repite «Cargando» por cada foto” |
+| Base design system with Day and Night tokens | Night scheme | Vitest `product/app/src/ui/system/Button.test.ts` “en Noche el primario se invierte: lleno marfil con texto oscuro”<br>Vitest `product/app/src/ui/system/Pills.test.ts` “cada tono lee a 4.5:1 en Día y en Noche” |
+| Base design system with Day and Night tokens | Reduced motion | Vitest `product/app/src/ui/system/BottomSheet.test.ts` “con «Reducir movimiento» no se desplaza: solo funde”<br>Edge `docs/residencia/evidence/E-080-sistema-base-p45.md` “movimiento reducido medidos” |
+| Base design system with Day and Night tokens | Busy button | Vitest `product/app/src/ui/system/Button.test.ts` “ocupado: dice «Registrando…», muestra indicador y queda bloqueado”<br>Vitest `product/app/src/ui/system/Button.test.ts` “dos toques antes del repintado escriben una sola vez” |
+| Component showcase only in development and QA | Production build | Vitest `product/app/src/ui/system/vitrinaGate.test.ts` “abre en desarrollo o con EXPO_PUBLIC_VITRINA=1, nunca en producción”<br>Edge `docs/residencia/evidence/E-080-sistema-base-p45.md` “no llega a la exportación de producción” |
+| Component showcase only in development and QA | Large text | Edge `docs/residencia/evidence/E-080-sistema-base-p45.md` “95 tomas, 0 problemas; texto ×2 medido” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
