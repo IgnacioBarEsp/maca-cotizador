@@ -43,6 +43,7 @@
 
 - [ ] 5.1 Reunir por entregar, cotizaciones, entregados, Por cobrar, buscador y calendario en Pedidos. Probar vencidos y búsquedas vacías.
 - [ ] 5.2 Adaptar Catálogo, guardar al salir de un insumo y conservar el aviso de cambio de precio. Adaptar Clientas con llamada, mensaje e historial y trasladar Ajustes al icono.
+  - [x] Catálogo: cuadrícula con buscador, fichas propias del ramo y del insumo, hojas para editar y «Guardar» al salir.
 - [ ] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
 
 ## F6 Venta en tienda y cierre

@@ -39,8 +39,8 @@ describe('momentos con sonido (#116)', () => {
   });
 
   it('tocar un ramo suena antes de abrirlo, sin vibrar', () => {
-    expect(source('.', 'CatalogScreen.tsx')).toMatch(/<Tap onPress=\{\(\) => \{ playSound\('petalo'\); onPress\(\); \}\}/);
-    // «Desde un ramo» monta la misma tarjeta de Catálogo B (#204), así que también suena.
+    expect(source('.', 'CatalogScreen.tsx')).toMatch(/onPress=\{\(\) => \{ playSound\('petalo'\); openRamo\(item\.id\); \}\}/);
+    // «Desde un ramo» usa la misma tarjeta (#204); su toque ya elige el ramo y no suena.
     expect(source('.', 'QuoteLists.tsx')).toMatch(/<CatalogRamoCard \{\.\.\.props\}/);
   });
 });
