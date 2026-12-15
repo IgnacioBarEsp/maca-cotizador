@@ -15,7 +15,6 @@ import { OrderDetail, orderStep, paymentSavedLine, paymentSavedNotice } from './
 import { floristError } from '../shell/floristError';
 import { REFRESH_FAILED } from '../shell/session-action';
 import { TextAction } from './kit';
-import { buildCleanDeliveryInput, isValidCalendarDate } from './orderReserveView';
 import { StoreSale } from './StoreSale';
 import { acceptedWithoutOrder, agendaAmount, AgendaResults, OrdersScreen } from './OrdersScreen';
 import { QuoteHistoryScreen } from './QuoteLists';
@@ -40,9 +39,20 @@ vi.mock('react-native', () => ({
     disabled, role: accessibilityRole, 'aria-label': accessibilityLabel, 'aria-checked': ariaChecked,
   }, typeof children === 'function' ? children({ pressed: false }) : children),
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
+  ScrollView: ({ children }: { children: ReactNode }) => createElement('div', null, children),
   View: ({ children, style }: { children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number } }) =>
     createElement('div', { 'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined }, children),
 }));
+// El comprobante usa las piezas del sistema (#416, paso 10); aquí solo importa lo que dicen.
+vi.mock('lucide-react-native', () => ({ Check: () => null, Share2: () => null }));
+vi.mock('./system/Bow', () => ({ Bow: () => null }));
+vi.mock('./system/TopBar', () => ({ TopBar: () => null }));
+vi.mock('./system/SystemProvider', () => ({
+  SystemProvider: ({ children }: { children?: ReactNode }) => children ?? null,
+  useSystem: () => ({ c: {}, t: {} }),
+}));
+vi.mock('./system/Notice', () => ({ Notice: ({ text, tone }: { text: string; tone?: string }) => createElement('aside', { 'data-tone': tone }, text) }));
+vi.mock('./system/ActionFooter', () => ({ ActionFooter: ({ action }: { action: { label: string; disabled?: boolean } }) => createElement('button', { disabled: action.disabled }, action.label) }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: ReactNode }) => children }));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
@@ -172,7 +182,7 @@ describe('segunda revisión de Astra (R2, #402)', () => {
     const stale = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(REFRESH_FAILED), order, onBack() {} }));
     expect(stale).toContain(REFRESH_FAILED);
     expect(stale).not.toContain('Total');
-    expect(stale).not.toContain('>Compartir</button>');
+    expect(stale).not.toContain('>Enviar</button>');
     expect(renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(''), order, onBack() {} }))).toContain('Total');
   });
 
@@ -295,7 +305,7 @@ describe('segunda revisión de Astra (R2, #402)', () => {
     expect(detail).toContain('>Volver a leer el pedido</button>');
     const receipt = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: away, order, onBack() {} }));
     expect(receipt).not.toContain('Total');
-    expect(receipt).not.toContain('>Compartir</button>');
+    expect(receipt).not.toContain('>Enviar</button>');
   });
 
   it('Blocker 2 (R2 definitiva): Entrega y Cancelar no muestran dinero viejo ni ofrecen cobrar mientras la vista no se relee', () => {
@@ -794,7 +804,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(detail).not.toContain('Pedido guardado');
   });
 
-  // P-52 (lote 4): «Apartar pedido» se prueba con los dobles del sistema en OrderWizard.test.ts.
+  // P-52 (lote 4): «Apartar pedido» se prueba con los dobles del sistema en ReserveSteps.test.ts.
   it('muestra la venta en tienda en una sola pantalla sin pasos ni segmentos', () => {
     const wizardApi = { ...api, quoteData: { ...api.quoteData!, clients: [] } } as unknown as SessionApi;
     const counter = renderToStaticMarkup(createElement(StoreSale, {
@@ -811,39 +821,6 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(counter).not.toContain('Escribir dirección');
   });
 
-  it('valida fechas reales de calendario y sanea campos ocultos al preparar la conversión', () => {
-    expect(isValidCalendarDate('2026-11-30')).toBe(true);
-    expect(isValidCalendarDate('2026-02-31')).toBe(false);
-    expect(isValidCalendarDate('2026-13-01')).toBe(false);
-
-    const cleaned = buildCleanDeliveryInput({
-      input: {
-        modality: 'recoleccion', deliveryDate: '2026-11-30', shippingCents: 3500, shiftId: 't1',
-        zoneId: 'z1', address: 'Domicilio descartado', addressRefs: 'Ref', recipientName: 'Lía',
-        recipientPhone: '5550000000', cardMessage: 'Tarjeta apagada', pickupByOther: true, advanceReason: 'Motivo',
-      },
-      hasCard: false,
-      shippingAmount: 3500,
-      withoutAdvance: true,
-      paid: 15000,
-      method: 'transferencia',
-      effectiveDate: '2026-11-30',
-    });
-    expect(cleaned).toMatchObject({
-      modality: 'recoleccion',
-      shippingCents: 0,
-      shiftId: undefined,
-      zoneId: undefined,
-      address: undefined,
-      addressRefs: undefined,
-      recipientPhone: undefined,
-      cardMessage: undefined,
-      pickupByOther: true,
-      advanceReason: 'Motivo',
-      payment: undefined,
-    });
-  });
-
   it('renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen', () => {
     const privateFields = { address: 'DOMICILIO_CENTINELA', recipientPhone: 'TELEFONO_CENTINELA',
       addressRefs: 'REFERENCIA_CENTINELA', cardMessage: 'TARJETA_CENTINELA', notes: 'NOTAS_CENTINELA', receiverName: 'RECEPTORA_CENTINELA' };
@@ -855,7 +832,7 @@ describe('Pedidos en el árbol renderizado', () => {
     const receipt = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: privacyApi,
       order: { ...order, fields: privateFields }, onBack() {} }));
     // La tarjeta de cotización tiene su propia prueba de privacidad en QuoteShareScreen.test.ts (P-51).
-    expect(receipt.match(/>Compartir<\/button>/g)).toHaveLength(1);
+    expect(receipt.match(/>Enviar<\/button>/g)).toHaveLength(1);
     expect(receipt).not.toContain('CENTINELA');
     expect(receipt).toContain('D4-0142-B');
     expect(receipt).not.toContain('Folio del pedido');
@@ -989,7 +966,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toContain('role="checkbox"');
     expect(markup).toContain('aria-checked="false"');
     expect(markup).toContain('Incluir la foto del ramo');
-    expect(markup).toContain('>Compartir</button>');
+    expect(markup).toContain('>Enviar</button>');
 
     for (const unavailable of [{ ...quote, shareImage: false }, { ...quote, sharePhotoKey: null }]) {
       const hidden = renderToStaticMarkup(createElement(OrderReceiptScreen, {
@@ -1037,6 +1014,7 @@ describe('Pedidos en el árbol renderizado', () => {
         refs.texts.push(typeof children === 'string' || typeof children === 'number' ? String(children) : '');
         return React.createElement('span', null, children);
       },
+        ScrollView: ({ children }: { children?: ReactNode }) => React.createElement('div', null, children),
         View: ({ children, onLayout, ref }: { children?: ReactNode; onLayout?: (e: unknown) => void; ref?: { current: unknown } }) => {
           if (ref) ref.current = {};
           if (onLayout) refs.layout = onLayout;
@@ -1067,6 +1045,10 @@ describe('Pedidos en el árbol renderizado', () => {
         },
       };
     });
+    vi.doMock('./system/ActionFooter', () => ({
+      ActionFooter: ({ action }: { action: { label: string; disabled?: boolean; onPress?: () => void } }) => { refs.footer = action; return null; },
+    }));
+    vi.doMock('./system/Notice', () => ({ Notice: ({ text }: { text: string }) => { refs.texts.push(text); return null; } }));
     vi.doMock('../platform/share', () => ({
       prepareQuoteImage: () => new Promise((resolve) => {
         captureResolvers.push(resolve);
@@ -1145,7 +1127,7 @@ describe('Pedidos en el árbol renderizado', () => {
           release: releaseMock,
         });
       });
-      expect(refs.footer?.label).toBe('Compartir');
+      expect(refs.footer?.label).toBe('Enviar');
       expect(refs.footer?.disabled).toBe(false);
 
       // Race B1: iniciar share(), actualizar orden antes de terminar la recaptura, resolver captura nueva y luego fallar recaptura vieja.
@@ -1163,14 +1145,14 @@ describe('Pedidos en el árbol renderizado', () => {
       await React.act(async () => {
         captureResolvers.shift()?.({ share: async () => 'shared', release: releaseMock });
       });
-      expect(refs.footer?.label).toBe('Compartir');
+      expect(refs.footer?.label).toBe('Enviar');
       expect(refs.footer?.disabled).toBe(true);
 
       refs.texts = [];
       await React.act(async () => {
         finishRecapture?.({ problem: 'No pudimos preparar la imagen. Puedes compartir el texto.' });
       });
-      expect(refs.footer?.label).toBe('Compartir');
+      expect(refs.footer?.label).toBe('Enviar');
       expect(refs.footer?.disabled).toBe(false);
       expect(refs.texts.some((text) => text.includes('No pudimos preparar la imagen'))).toBe(false);
 

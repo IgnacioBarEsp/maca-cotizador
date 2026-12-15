@@ -13,14 +13,14 @@ describe('momentos con sonido (#116)', () => {
       "CatalogScreen.tsx: 'petalo'",
       "OrderDetail.tsx: 'agua'",
       'OrderPayments.tsx: cue',
-      "OrderWizard.tsx: 'liston'",
       "QuoteShareScreen.tsx: 'firma'",
+      "ReserveSteps.tsx: 'liston'",
       "StoreSale.tsx: 'liston'",
     ]);
   });
 
   it('cada logro suena junto a la vibración de éxito que ya tenía', () => {
-    expect(source('.', 'OrderWizard.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('liston'\);/);
+    expect(source('.', 'ReserveSteps.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('liston'\);/);
     expect(source('.', 'StoreSale.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('liston'\);/);
     expect(source('.', 'OrderDetail.tsx')).toMatch(/if \(mode === 'delivery'\) \{\n\s+successHaptic\(\);\n\s+playSound\('agua'\);/);
     expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);

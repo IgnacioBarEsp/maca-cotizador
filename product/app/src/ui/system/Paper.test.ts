@@ -103,7 +103,7 @@ describe('Papel y profundidad en su uso (QA #412, m5)', () => {
   const source = (name: string) => readFileSync(join(__dirname, name), 'utf8');
   function depthViolations(read: (name: string) => string): string[] {
     const found: string[] = [];
-    for (const file of ['../QuoteFlow.tsx', '../QuoteShareScreen.tsx', '../OrderWizard.tsx']) {
+    for (const file of ['../QuoteFlow.tsx', '../QuoteShareScreen.tsx']) {
       if (!/<Paper style=\{styles\.page\}>/.test(read(file))) found.push(`sin papel en ${file}`);
     }
     const button = read('Button.tsx');
@@ -128,7 +128,6 @@ describe('Papel y profundidad en su uso (QA #412, m5)', () => {
     for (const [file, before, after, rule] of [
       ['../QuoteFlow.tsx', '<Paper style={styles.page}>', '<View style={styles.page}>', 'sin papel en ../QuoteFlow.tsx'],
       ['../QuoteShareScreen.tsx', '<Paper style={styles.page}>', '<View style={styles.page}>', 'sin papel en ../QuoteShareScreen.tsx'],
-      ['../OrderWizard.tsx', '<Paper style={styles.page}>', '<View style={styles.page}>', 'sin papel en ../OrderWizard.tsx'],
       ['Button.tsx', 'pressed && !off)', 'false)', 'botón presionado sin su sombra'],
       ['Button.tsx', 'shadowBox: { borderRadius: radii.button }', 'shadowBox: {}', 'sombra del botón sin radio'],
       ['Fab.tsx', 'fabShadow(scheme, pressed)', 'fabShadow(scheme)', 'flotante sin presionado'],

@@ -9,7 +9,7 @@ import {
 import { createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { ClipboardList, Flower2, House, UsersRound } from 'lucide-react-native';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import type { ModelRecord } from '../catalog/repository';
@@ -28,10 +28,13 @@ import { ClientStep } from '../ui/ClientStep';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
 import { OrderDetail } from '../ui/OrderDetail';
 import { OrdersScreen } from '../ui/OrdersScreen';
-import { OrderWizard } from '../ui/OrderWizard';
+import { NEW_RESERVE, type ReserveDraft } from '../ui/orderReserveView';
 import { PickBouquetScreen } from '../ui/PickBouquetScreen';
 import { QuoteEditor, QuoteReview, type SavedDraft } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
+import { OrderReceiptScreen } from '../ui/OrderReceiptScreen';
+import { ReservedScreen } from '../ui/ReservedScreen';
+import { ReserveDay, ReserveDelivery, ReserveDeposit } from '../ui/ReserveSteps';
 import { saveStatus } from '../ui/saveStatus';
 import { SpecialScreen } from '../ui/SpecialScreen';
 import { StoreSale } from '../ui/StoreSale';
@@ -57,8 +60,12 @@ interface Flow {
   setBudget: (next: Flow['budget']) => void;
   special: { picks: ScratchPick[]; query: string; budgetCents: number | null; clientId?: string | null; draftId?: string };
   setSpecial: (next: Flow['special']) => void;
+  /** Lo elegido al apartar una cotización. Regresar o salir no lo borra; se olvida al apartar o al abrir otra. */
+  reserve: { quoteId: string | null; draft: ReserveDraft };
+  setReserve: Dispatch<SetStateAction<Flow['reserve']>>;
 }
 const NO_BUDGET: Flow['budget'] = { amount: null };
+const NO_RESERVE: Flow['reserve'] = { quoteId: null, draft: NEW_RESERVE };
 const NO_SPECIAL: Flow['special'] = { picks: [], query: '', budgetCents: null };
 
 const ShellContext = createContext<(Flow & { api: SessionApi }) | null>(null);
@@ -115,18 +122,13 @@ function useActions() {
       if (source.kind === 'counter') nav.navigate('Venta', { source, orderId: randomUUID() });
       else nav.navigate('Apartar', { source, orderId: randomUUID() });
     },
-    /** Un pedido recién guardado se ve con la agenda debajo: «‹» ya no regresa al formulario. */
-    finishOrder: (order: OrderRecord, notice?: string) => {
-      nav.dispatch((state) => {
-        // «Inicio» es la misma ruta, no una nueva: lo que quedó a medias en otra pestaña sigue ahí.
-        const home = state.routes[0]!;
-        const tabs = home.state;
-        const index = tabs?.routes.findIndex(({ name }) => name === 'Pedidos') ?? -1;
-        return CommonActions.reset({ ...state, index: 1, routes: [
-          tabs && index >= 0 ? { ...home, state: { ...tabs, index } } : home,
-          { key: `Pedido-${order.id}`, name: 'Pedido', params: { id: order.id, notice } },
-        ] } as Parameters<typeof CommonActions.reset>[0]);
-      });
+    /** Un pedido recién guardado queda sobre la pestaña de donde salió: «‹» ya no regresa al formulario. */
+    finishOrder: (order: OrderRecord, notice?: string, screen: 'Pedido' | 'Apartado' = 'Pedido') => {
+      nav.dispatch((state) => CommonActions.reset({ ...state, index: 1, routes: [
+        // «Inicio» es la misma ruta, no una nueva: lo que quedó a medias en las pestañas sigue ahí.
+        state.routes[0]!,
+        { key: `${screen}-${order.id}`, name: screen, params: { id: order.id, notice } },
+      ] } as Parameters<typeof CommonActions.reset>[0]));
     },
     showAgenda: () => nav.popTo('Inicio', { screen: 'Pedidos' }),
   };
@@ -340,10 +342,48 @@ function QuoteRoute({ navigation, route }: Props<'Cotizacion'>) {
     onOrder={(id) => navigation.navigate('Pedido', { id })} />;
 }
 
-function ReserveRoute({ navigation, route }: Props<'Apartar'>) {
-  const { api } = useShell();
+function useReserve(quoteId: string) {
+  const { api, reserve, setReserve } = useShell();
+  const draft = reserve.quoteId === quoteId ? reserve.draft : NEW_RESERVE;
+  const onDraft = (change: Partial<ReserveDraft>) =>
+    setReserve((old) => ({ quoteId, draft: { ...(old.quoteId === quoteId ? old.draft : NEW_RESERVE), ...change } }));
+  return { api, draft, onDraft, forget: () => setReserve(NO_RESERVE) };
+}
+
+/** Pasos 7, 8 y 9. */
+function ReserveDayRoute({ navigation, route }: Props<'Apartar'>) {
+  const { forget: _, ...step } = useReserve(route.params.source.id);
+  return <ReserveDay {...step} source={route.params.source} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+    onNext={() => navigation.navigate('ApartarEntrega', route.params)} />;
+}
+
+function ReserveDeliveryRoute({ navigation, route }: Props<'ApartarEntrega'>) {
+  const { forget: _, ...step } = useReserve(route.params.source.id);
+  return <ReserveDelivery {...step} source={route.params.source} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+    onNext={() => navigation.navigate('ApartarAnticipo', route.params)} />;
+}
+
+function ReserveDepositRoute({ navigation, route }: Props<'ApartarAnticipo'>) {
+  const { forget, ...step } = useReserve(route.params.source.id);
   const { finishOrder } = useActions();
-  return <OrderWizard api={api} orderId={route.params.orderId} source={route.params.source} onBack={navigation.goBack} onSaved={(order) => finishOrder(order, 'Pedido apartado.')} />;
+  return <ReserveDeposit {...step} {...route.params} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+    onSaved={(order) => { finishOrder(order, undefined, 'Apartado'); forget(); }} />;
+}
+
+/** Paso 10. */
+function ReservedRoute({ navigation, route }: Props<'Apartado'>) {
+  const { api } = useShell();
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  const backLabel = useBackLabel(route.key);
+  return order ? <ReservedScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack}
+    onReceipt={() => navigation.navigate('Comprobante', { id: order.id })} onOrder={() => navigation.replace('Pedido', { id: order.id })} /> : <MissingOrder onBack={navigation.goBack} />;
+}
+
+function ReceiptRoute({ navigation, route }: Props<'Comprobante'>) {
+  const { api } = useShell();
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  const backLabel = useBackLabel(route.key);
+  return order ? <OrderReceiptScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} /> : <MissingOrder onBack={navigation.goBack} />;
 }
 
 function SalePickRoute({ navigation }: Props<'VentaRamos'>) {
@@ -366,6 +406,15 @@ function SaleRoute({ navigation, route }: Props<'Venta'>) {
     onBack={navigation.goBack} onFinished={finishOrder} />;
 }
 
+function MissingOrder({ backLabel = 'Atrás', onBack }: { backLabel?: string; onBack: () => void }) {
+  return (
+    <View style={styles.flex}>
+      <BackBar label={backLabel} onPress={onBack} />
+      <Screen><Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Ajustes.</Notice></Screen>
+    </View>
+  );
+}
+
 function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   const { api } = useShell();
   const { showAgenda } = useActions();
@@ -375,12 +424,7 @@ function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.kind === 'create' && op.entityId !== current.id && (op.entityId === id || current.id === id));
   const order = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? id));
   if (!order) {
-    return (
-      <View style={styles.flex}>
-        <BackBar label={backLabel} onPress={navigation.goBack} />
-        <Screen><Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Ajustes.</Notice></Screen>
-      </View>
-    );
+    return <MissingOrder backLabel={backLabel} onBack={navigation.goBack} />;
   }
   return <OrderDetail key={order.id} api={api} order={order} recovered={Boolean(conflict)} savedNotice={notice} backLabel={backLabel} onBack={navigation.goBack} onAgenda={showAgenda} />;
 }
@@ -419,7 +463,11 @@ function Routes() {
       {/* Estas guardan o preguntan antes de salir: en iPhone el gesto del borde se saltaría esa pregunta. */}
       <Stack.Screen name="Ajustar" component={AdjustRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Cotizacion" component={QuoteRoute} options={{ gestureEnabled: false }} />
-      <Stack.Screen name="Apartar" component={ReserveRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Apartar" component={ReserveDayRoute} />
+      <Stack.Screen name="ApartarEntrega" component={ReserveDeliveryRoute} />
+      <Stack.Screen name="ApartarAnticipo" component={ReserveDepositRoute} />
+      <Stack.Screen name="Apartado" component={ReservedRoute} options={{ animation: 'fade' }} />
+      <Stack.Screen name="Comprobante" component={ReceiptRoute} />
       <Stack.Screen name="Ajustes" component={SettingsRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="VentaRamos" component={SalePickRoute} />
       <Stack.Screen name="Venta" component={SaleRoute} />
@@ -450,7 +498,8 @@ export function Shell({ api }: { api: SessionApi }) {
 function FlowProvider({ api, children }: { api: SessionApi; children: ReactNode }) {
   const [budget, setBudget] = useState(NO_BUDGET);
   const [special, setSpecial] = useState(NO_SPECIAL);
-  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial }}>{children}</ShellContext.Provider>;
+  const [reserve, setReserve] = useState(NO_RESERVE);
+  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, reserve, setReserve }}>{children}</ShellContext.Provider>;
 }
 
 /** Tocar un aviso del teléfono abre su pedido, o Precios con la promoción de la fecha. */

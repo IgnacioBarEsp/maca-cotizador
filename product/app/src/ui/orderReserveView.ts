@@ -1,124 +1,144 @@
-// P-52 (lote 4, variante A de Fable): the pure part of «Apartar pedido»: quick dates, what is paid today, what stays owed
-// and the one footer action, with the reason it is off. No React here, so every rule is tested on its own.
-import { localDate } from '../../../shared/src/domain/quote';
-import { formatMoney } from '../catalog/format';
-import type { PaymentMethod } from '../../../shared/src/domain/order';
+// Las cuentas de «Apartar» (#416, pasos 7 a 9), sin React: lo que se va eligiendo, qué falta en cada paso, cuánto se
+// anota y qué se guarda. El anticipo prometido no cambia con el envío: el envío solo se suma a lo que falta.
+import { addDays, localDate } from '../../../shared/src/domain/quote';
+import type { DeliveryMode, PaymentMethod } from '../../../shared/src/domain/order';
+import { formatMoney, formatShopClockTime, parseMoney } from '../catalog/format';
 import { reservationPayment, suggestedAdvance } from '../order/payments';
-import type { DeliveryInput } from '../order/repository';
+import { offeredShifts, type DeliveryInput, type OrderRecord } from '../order/repository';
 
-export type AdvanceMode = 'sugerido' | 'todo' | 'otro' | 'ninguno';
+export type AdvanceMode = 'sugerido' | 'todo' | 'otro';
 
-const WEEKDAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
-/** «Hoy 15 dic», «Mañana 16 dic» and «Jue 17 dic», counted from the shop's day (not the phone's). */
-export function quickDates(now: Date): { date: string; label: string }[] {
-  const [year = 0, month = 1, day = 1] = localDate(now).split('-').map(Number);
-  return [0, 1, 2].map((offset) => {
-    const at = new Date(Date.UTC(year, month - 1, day + offset));
-    const date = at.toISOString().slice(0, 10);
-    const name = offset === 0 ? 'Hoy' : offset === 1 ? 'Mañana' : WEEKDAYS[at.getUTCDay()];
-    return { date, label: `${name} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}` };
-  });
+/** Todo lo que se elige al apartar; vive fuera de las pantallas para que «atrás» no borre nada. */
+export interface ReserveDraft {
+  date: string | null;
+  modality: DeliveryMode;
+  shiftId: string | null;
+  time: string;
+  address: string;
+  refs: string;
+  recipient: string;
+  phone: string;
+  zoneId: string | null;
+  shipping: string;
+  card: string;
+  /** Nadie responde por ella: sin tocar es `null` y no deja apartar. */
+  received: boolean | null;
+  mode: AdvanceMode;
+  other: string;
+  method: PaymentMethod | null;
+  /** El día que llegó el dinero; `null` es hoy, aunque pase la medianoche con la pantalla abierta. */
+  paidOn: string | null;
 }
+
+export const NEW_RESERVE: ReserveDraft = {
+  date: null, modality: 'recoleccion', shiftId: null, time: '', address: '', refs: '', recipient: '', phone: '', zoneId: null, shipping: '', card: '',
+  received: null, mode: 'sugerido', other: '', method: null, paidOn: null,
+};
+
+type Agenda = Parameters<typeof offeredShifts>[0];
+
+/** Cuántos pedidos hay ya en cada día; los cancelados no cuentan. */
+export function ordersPerDay(orders: readonly Pick<OrderRecord, 'state' | 'deliveryDate'>[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { state, deliveryDate } of orders) if (state !== 'cancelado') counts[deliveryDate] = (counts[deliveryDate] ?? 0) + 1;
+  return counts;
+}
+
+/** «5:30 pm», «5 pm» y «17:30» se guardan como 17:30; lo que no es una hora da `null`. */
+export function parseClock(text: string): string | null {
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m\.?)?$/i.exec(text.trim());
+  if (!match) return null;
+  const [, hourText, minutes, half] = match;
+  let hour = Number(hourText);
+  if (half) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (half.toLowerCase() === 'p' ? 12 : 0);
+  } else if (!minutes) return null;
+  return hour > 23 || Number(minutes ?? 0) > 59 ? null : `${String(hour).padStart(2, '0')}:${minutes ?? '00'}`;
+}
+
+export const clockHint = (text: string): string => {
+  const time = parseClock(text);
+  return time ? `A las ${formatShopClockTime(time)}` : 'Por ejemplo, 5:30 pm';
+};
 
 export interface ReserveSummary {
   total: number;
   suggested: number;
-  /** Amount to record if receipt is confirmed, or 0 without an advance. */
+  /** Lo que se anota si ya lo recibió; 0 si todavía no. */
   advance: number;
-  /** What stays owed after the deposit, never below 0 (an overpayment is the client's credit). */
+  /** Lo que queda por cobrar, nunca menos de 0 (lo de más es saldo a favor de la clienta). */
   balance: number;
 }
 
-export function reserveSummary({ priceCents, shippingCents, depositPercent, mode, otherCents }: {
-  priceCents: number; shippingCents: number; depositPercent: number; mode: AdvanceMode; otherCents: number | null;
-}): ReserveSummary {
-  const total = priceCents + shippingCents;
+export const shippingCents = (draft: Pick<ReserveDraft, 'modality' | 'shipping'>): number | null =>
+  draft.modality === 'envio' && draft.shipping.trim() ? parseMoney(draft.shipping) : 0;
+
+export function reserveSummary(draft: ReserveDraft, priceCents: number, depositPercent: number): ReserveSummary {
+  const total = priceCents + (shippingCents(draft) ?? 0);
   const suggested = suggestedAdvance(priceCents, depositPercent);
-  const advance = mode === 'sugerido' ? suggested : mode === 'todo' ? total : mode === 'otro' ? Math.max(0, otherCents ?? 0) : 0;
+  const other = draft.other.trim() ? parseMoney(draft.other) : null;
+  const chosen = draft.mode === 'sugerido' ? suggested : draft.mode === 'todo' ? total : Math.max(0, other ?? 0);
+  const advance = draft.received ? chosen : 0;
   return { total, suggested, advance, balance: Math.max(0, total - advance) };
 }
 
-/** The standard footer (E5): «Faltará $X» while something stays owed, «Quedará pagado $total» when nothing does. */
+/** «Falta $520.00» mientras se deba algo; «Pagado» con el total cuando no. */
 export function reserveFooter(summary: ReserveSummary): { label: string; figure: string; money: 'falta' | 'pagado' } {
   return summary.balance > 0
-    ? { label: 'Faltará', figure: formatMoney(summary.balance), money: 'falta' }
-    : { label: 'Quedará pagado', figure: formatMoney(summary.total), money: 'pagado' };
+    ? { label: 'Falta', figure: formatMoney(summary.balance), money: 'falta' }
+    : { label: 'Pagado', figure: formatMoney(summary.total), money: 'pagado' };
 }
 
-export interface ReserveGaps {
-  noPrice: boolean;
-  paused: boolean;
-  noDate: boolean;
-  badDate: boolean;
-  pastDate: boolean;
-  noShift: boolean;
-  noAddress: boolean;
-  badShipping: boolean;
-  badAmount: boolean;
-  /** Con anticipo sugerido de 0 % no hay opción elegida de inicio: la florista elige (QA, m2 del #408). */
-  noAdvanceChoice: boolean;
-  confirmExtra: boolean;
-  noReason: boolean;
-  noMethod: boolean;
+export function dateGap(draft: ReserveDraft, today: string): string | null {
+  if (!draft.date) return 'Elige el día';
+  return draft.date < today ? 'Ese día ya pasó' : null;
 }
 
-/** The single exit changes its name with the money (Fable): «Apartar con $520.00» or «Apartar sin anticipo». */
-export function reserveAction(summary: ReserveSummary, gaps: ReserveGaps): { label: string; reason: string | null } {
-  // Con 0 % y nada elegido dice solo «Apartar»: «sin anticipo» nombraría una opción que nadie eligió (QA, n5 del #408).
-  const label = summary.advance > 0 ? 'Apartar con ' + formatMoney(summary.advance) : gaps.noAdvanceChoice ? 'Apartar' : 'Apartar sin anticipo';
-  const reason = gaps.noPrice ? 'La cotización no tiene precio.'
-    : gaps.paused ? 'Los pedidos están en pausa.'
-    : gaps.noDate ? 'Elige la fecha de entrega para apartar el pedido.'
-    : gaps.badDate ? 'Escribe la fecha como 8 de diciembre.'
-    : gaps.pastDate ? 'Elige una fecha de entrega de hoy en adelante.'
-    : gaps.noShift ? 'Elige el turno de envío.'
-    : gaps.noAddress ? 'Escribe el domicilio de entrega.'
-    : gaps.badShipping ? 'Revisa el costo del envío.'
-    : gaps.noAdvanceChoice ? 'Elige el anticipo para apartar.'
-    : gaps.badAmount ? 'Escribe el importe del anticipo.'
-    : gaps.confirmExtra ? 'Confirma el importe de más.'
-    : gaps.noReason ? 'Escribe el motivo para apartar sin anticipo.'
-    : gaps.noMethod ? 'Elige la forma de pago.'
+export function deliveryGap(draft: ReserveDraft, agenda: Agenda): string | null {
+  if (draft.modality !== 'envio') return draft.time.trim() && !parseClock(draft.time) ? 'Revisa la hora' : null;
+  const shifts = draft.date ? offeredShifts(agenda, draft.date) : [];
+  return shifts.length === 0 ? 'Ese día no hay envíos'
+    : !shifts.some(({ id }) => id === draft.shiftId) ? 'Elige el turno'
+    : !draft.address.trim() ? 'Escribe la calle'
+    : shippingCents(draft) === null ? 'Revisa el costo del envío'
     : null;
-  return { label, reason };
 }
 
-// Keep the calendar check and conversion input independent of the screen.
-export function isValidCalendarDate(date: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const parsed = new Date(date + 'T00:00:00Z');
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+export function depositGap(draft: ReserveDraft, summary: ReserveSummary, needsConfirm: boolean): string | null {
+  if (draft.received === null) return 'Di si ya lo recibiste';
+  if (!draft.received) return null;
+  return summary.advance <= 0 ? 'Escribe cuánto recibiste'
+    : needsConfirm ? 'Confirma la cantidad de más'
+    : draft.method === null ? 'Elige cómo pagó'
+    : null;
 }
 
-export function buildCleanDeliveryInput({
-  input, hasCard, shippingAmount, withoutAdvance, paid, method, effectiveDate,
-}: {
-  input: DeliveryInput;
-  hasCard: boolean;
-  shippingAmount: number | null;
-  withoutAdvance: boolean;
-  paid: number | null;
-  method: PaymentMethod | null;
-  effectiveDate: string;
-}): DeliveryInput {
-  const shippingOrder = input.modality === 'envio';
+/** Con 0 % pactado no hay anticipo que esperar: el pedido queda confirmado y la razón es esa, no una inventada. */
+export const NO_DEPOSIT_AGREED = 'La cotización no pide anticipo';
+
+export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary, now: Date): DeliveryInput {
+  const delivery = draft.modality === 'envio';
+  const recipient = draft.recipient.trim();
   return {
-    modality: input.modality,
-    deliveryDate: input.deliveryDate,
-    deliveryTime: input.deliveryTime,
-    shiftId: shippingOrder ? input.shiftId : undefined,
-    zoneId: shippingOrder ? input.zoneId : undefined,
-    shippingCents: shippingOrder ? (shippingAmount ?? 0) : 0,
-    address: shippingOrder ? input.address : undefined,
-    addressRefs: shippingOrder ? input.addressRefs : undefined,
-    recipientName: input.recipientName,
-    recipientPhone: shippingOrder ? input.recipientPhone : undefined,
-    cardMessage: hasCard ? input.cardMessage : undefined,
-    pickupByOther: !shippingOrder && input.pickupByOther === true,
-    advanceReason: withoutAdvance ? input.advanceReason : undefined,
-    payment: reservationPayment(withoutAdvance ? { received: false }
-      : { received: true, amountCents: paid ?? 0, method, effectiveDate }),
+    modality: draft.modality,
+    deliveryDate: draft.date ?? '',
+    deliveryTime: delivery ? undefined : parseClock(draft.time) ?? undefined,
+    shiftId: delivery ? draft.shiftId ?? undefined : undefined,
+    zoneId: delivery ? draft.zoneId ?? undefined : undefined,
+    shippingCents: shippingCents(draft) ?? 0,
+    address: delivery ? draft.address : undefined,
+    addressRefs: delivery ? draft.refs : undefined,
+    recipientName: draft.recipient,
+    recipientPhone: delivery ? draft.phone : undefined,
+    cardMessage: draft.card,
+    pickupByOther: !delivery && recipient !== '',
+    advanceReason: !draft.received && summary.suggested <= 0 ? NO_DEPOSIT_AGREED : undefined,
+    payment: reservationPayment(draft.received
+      ? { received: true, amountCents: summary.advance, method: draft.method, effectiveDate: draft.paidOn ?? localDate(now) }
+      : { received: false }),
   };
 }
+
+/** Hasta un año: más allá es casi siempre un mes de más. */
+export const lastDay = (today: string): string => addDays(today, 365);

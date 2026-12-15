@@ -1,6 +1,6 @@
 import { orderLabel } from '../../../shared/src/domain/order';
 import { referenceImages } from '../../../shared/src/protocol/retention';
-import { formatMoney, formatShopDate } from '../catalog/format';
+import { formatMoney, formatShopClockTime, formatShopDate } from '../catalog/format';
 import type { QuoteRecord } from '../quote/repository';
 import { paymentSummary, type Payment } from './payments';
 import type { OrderRecord } from './repository';
@@ -42,7 +42,7 @@ export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: 
     folio: order.folio,
     title: order.description,
     state: orderLabel(order.state, order.modality),
-    delivery: [order.modality === 'envio' ? 'Envío' : 'Recogen en tienda', date, shift, order.deliveryTime].filter(Boolean).join(' · '),
+    delivery: [order.modality === 'envio' ? 'Envío' : 'Recogen en tienda', date, shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · '),
     items: breakdown?.items ?? null,
     shipping: breakdown?.shipping ?? null,
     total: formatMoney(order.totalCents),

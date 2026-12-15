@@ -76,7 +76,7 @@ describe('esqueleto de carga (P-14)', () => {
   });
 
   it('no se usa para guardar ni para sincronizar', () => {
-    for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx', 'SettingsScreen.tsx', 'OrderWizard.tsx', 'QuoteShareScreen.tsx']) {
+    for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx', 'SettingsScreen.tsx', 'ReserveSteps.tsx', 'QuoteShareScreen.tsx']) {
       expect(source(file), file).not.toMatch(/SkeletonBlock|useSkeletonDelay/);
     }
     for (const file of ['../sync/http-transport.ts', '../sync/identity.ts']) expect(source(file), file).not.toMatch(/Skeleton/);

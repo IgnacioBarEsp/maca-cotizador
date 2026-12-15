@@ -54,10 +54,10 @@ describe('navegación de la app (#416)', () => {
     expect(ajustes).toContain('const saving = useSavingSummary(api);');
   });
 
-  it('apartar o vender deja el pedido con la agenda debajo, sin perder lo que había en otra pestaña', () => {
+  it('apartar o vender deja el pedido sobre la pestaña de donde salió, sin el formulario debajo', () => {
     const finish = nav.split('finishOrder: (')[1]?.split('showAgenda:')[0] ?? '';
-    expect(finish).toContain('const home = state.routes[0]!;');
-    expect(finish).toContain("name: 'Pedido', params: { id: order.id, notice }");
+    expect(finish).toContain('state.routes[0]!,');
+    expect(finish).toContain('name: screen, params: { id: order.id, notice }');
   });
 
   it('Atrás cierra la ficha de la clienta antes que la pestaña', () => {

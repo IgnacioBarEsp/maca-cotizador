@@ -196,6 +196,8 @@ async function seed() {
     name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: flags.has('caro') ? 712_345 : 30000, unitsPerPackage: 3,
     seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
   });
+  // La pantalla ya dice que Pedidos está abierto; el motor también, para poder apartar de verdad.
+  await store.setMeta({ [META.ordersCapability]: 'orders-v1' });
   // ?fotos: un ramo de demostración distinto en cada ficha (las públicas de landing-archivo). Quien exporta las copia a public/.
   const demoPhoto = async (index: number): Promise<string | undefined> => {
     if (!flags.has('fotos')) return photoKey;
@@ -562,7 +564,10 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         const result = await action(deps);
         const catalog = await loadCatalog(store);
         const quoteData = await loadQuotes(store);
-        setData((current) => current && { ...current, catalog, quoteData });
+        // Los pedidos guardados de verdad se suman a los de ejemplo, que solo viven en la pantalla.
+        const real = readOrders(await store.listRecords());
+        setData((current) => current && { ...current, catalog, quoteData, orderData: { ...real,
+          orders: [...current.orderData.orders.filter(({ id }) => !real.orders.some((order) => order.id === id)), ...real.orders] } });
         setPending(1);
         return result;
       } catch (error) {
