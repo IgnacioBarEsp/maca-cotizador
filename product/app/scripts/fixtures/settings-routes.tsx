@@ -198,7 +198,7 @@ async function seed() {
   });
   // ?fotos: un ramo de demostración distinto en cada ficha (las públicas de landing-archivo). Quien exporta las copia a public/.
   const demoPhoto = async (index: number): Promise<string | undefined> => {
-    if (!flags.has('fotos')) return photoKey;
+    if (!flags.has('fotos')) return undefined;
     const file = ['demo-rosas-rojas', 'demo-tulipanes', 'demo-rosas-pastel', 'demo-girasoles', 'demo-blanco-hortensia'][index % 5]!;
     const response = await fetch(`/${file}.webp`);
     if (!response.ok) throw new Error(`Falta la foto de demostración ${file}.`);
@@ -207,7 +207,7 @@ async function seed() {
     await store.setMeta({ ['img:' + key]: 'image/webp;' + btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')) });
     return key;
   };
-  const photoKey = flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
+  const photoKey = flags.has('fotos') ? await demoPhoto(0) : flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
   if (photoKey) {
     const response = await fetch('/fixture-bouquet.webp');
     if (!response.ok) throw new Error('Falta la foto ficticia.');
@@ -216,7 +216,7 @@ async function seed() {
     await store.setMeta({ ['img:' + photoKey]: 'image/webp;' + base64 });
   }
   await saveModel(deps, null, {
-    name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey: await demoPhoto(0),
+    name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey,
     recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
   });
   // «Por presupuesto» (#48, F-04): ?presupuesto adds bouquets at $780, $1,040 and $1,560 al 100 % (Luna also in «Grande»),
@@ -230,7 +230,7 @@ async function seed() {
       ['Ramo Jardín', '40', []],
     ] as const) {
       const saved = await saveModel(deps, null, {
-        name, description: '', variants: [...variants], active: true, photoKey: await demoPhoto(shown += 1),
+        name, description: '', variants: [...variants], active: true, photoKey: await demoPhoto(shown += 1) ?? photoKey,
         recipe: [{ materialId: id, measure: 'unidad', qty, alternatives: [] }],
       });
       budgetModels[name] = saved.id;
