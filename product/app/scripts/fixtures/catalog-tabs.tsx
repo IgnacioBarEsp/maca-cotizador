@@ -49,6 +49,10 @@ async function seed() {
   }], {});
 
   for (const [key, path] of DEMO_PHOTOS) await loadPhoto(key, path);
+  // `?vacio=1`: el catálogo sin ramos ni insumos, para la captura del estado vacío (Fable, #414).
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('vacio') === '1') {
+    return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: readOrders([]) };
+  }
 
   // Supplies have no photo here: the demo photos are finished bouquets, so supplies show their loose drawing (D-06).
   const supplies = [
@@ -65,8 +69,9 @@ async function seed() {
 
   const ids: Record<string, string> = {};
   for (const item of supplies) {
+    // P-54: el tulipán tiene precio en temporada (del paquete), para la segunda línea de su fila.
     const saved = await saveMaterial(deps, null, {
-      ...item, seasonPriceCents: null, applyFactor: true, notes: '', synonyms: [...item.synonyms],
+      ...item, seasonPriceCents: item.name === 'Tulipán' ? 18000 : null, applyFactor: true, notes: '', synonyms: [...item.synonyms],
     });
     ids[item.name] = saved.id;
   }
@@ -80,9 +85,17 @@ async function seed() {
     { name: 'Rosas para celebrar', photoKey: DEMO_PHOTOS[5][0], active: true, recipe: [{ materialId: ids['Rosa roja']!, measure: 'unidad' as const, qty: '18', alternatives: [] }] },
     { name: 'Tarde de girasoles', photoKey: DEMO_PHOTOS[1][0], active: true, recipe: [{ materialId: ids['Girasol']!, measure: 'unidad' as const, qty: '12', alternatives: [] }] },
     { name: 'Rosas y follaje', photoKey: DEMO_PHOTOS[0][0], active: true, recipe: [{ materialId: ids['Rosa pastel']!, measure: 'unidad' as const, qty: '20', alternatives: [] }] },
+    // P-54: dos archivados, que viven en la hoja «Archivados (2)» al final de Ramos.
+    { name: 'Lirios de otoño', photoKey: DEMO_PHOTOS[3][0], active: false, recipe: [{ materialId: ids['Hortensia']!, measure: 'unidad' as const, qty: '6', alternatives: [] }] },
+    { name: 'Campo dorado', photoKey: null, active: false, recipe: [{ materialId: ids['Girasol']!, measure: 'unidad' as const, qty: '8', alternatives: [] }] },
   ];
+  // P-54: con tamaños, la tarjeta dice «Desde» el menor precio.
+  const sizes: Record<string, { id: string; label: string; multiplier: string }[]> = {
+    'Rosas pastel': [{ id: 'mediano', label: 'Mediano', multiplier: '1.5' }, { id: 'grande', label: 'Grande', multiplier: '2' }],
+    'Tarde de girasoles': [{ id: 'grande', label: 'Grande', multiplier: '1.5' }],
+  };
   for (const bouquet of bouquets) {
-    await saveModel(deps, null, { ...bouquet, description: '', variants: [] });
+    await saveModel(deps, null, { ...bouquet, description: '', variants: sizes[bouquet.name] ?? [] });
   }
 
   return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: readOrders([]) };

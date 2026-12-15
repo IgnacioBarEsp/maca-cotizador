@@ -16,6 +16,11 @@ export interface FabProps {
   /** «Nuevo pedido». Se oye siempre, también compacto. */
   label: string;
   onPress: () => void;
+  /**
+   * Lote 5 (P-54): lo que se oye cuando el texto visible es corto («+ Ramo» se oye «Agregar un ramo»). Sin valor, se
+   * oye `label`.
+   */
+  accessibilityLabel?: string;
   /** Solo ícono. Sin valor, se compacta solo con texto grande. */
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -33,7 +38,7 @@ export function fabShadow(scheme: Scheme, pressed = false): object {
     : floatShadow(scheme, pressed ? 'boton-presionado' : 'boton');
 }
 
-export function Fab({ icon, label, onPress, compact, style }: FabProps) {
+export function Fab({ icon, label, onPress, accessibilityLabel, compact, style }: FabProps) {
   const { c, t, scheme, reduced } = useSystem();
   const small = compact ?? fabCompacts(useTextScale());
   const [pressed, setPressed] = useState(false);
@@ -43,7 +48,7 @@ export function Fab({ icon, label, onPress, compact, style }: FabProps) {
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         onPress={onPress}
         style={[styles.base, small ? styles.compact : styles.extended, { backgroundColor: c.primary }]}
       >

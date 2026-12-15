@@ -335,6 +335,15 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
   return impact;
 }
 
+/**
+ * The same count before saving (P-54, R3 2.9): how many bouquets of the catalog change their price if the material goes
+ * from `base` to `input`. A new material is in no recipe yet, so it changes none.
+ */
+export function materialPriceImpact(catalog: Catalog, id: string | null, base: MaterialInput | undefined, input: MaterialInput): BouquetPriceImpact {
+  if (id === null || !base) return { priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 };
+  return bouquetPriceImpact(catalog, id, { before: materialFields(base), after: materialFields(input) });
+}
+
 /** Saves a material, then reports duplicate names and the effect on existing bouquets. */
 export async function saveMaterial(deps: CatalogDeps, id: string | null, input: MaterialInput, base?: MaterialInput): Promise<{ id: string; duplicates: string[]; impact: BouquetPriceImpact }> {
   const catalog = await loadCatalog(deps.store);

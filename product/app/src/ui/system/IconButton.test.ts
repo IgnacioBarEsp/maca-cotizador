@@ -90,6 +90,15 @@ describe('Fab', () => {
     expect(markup).not.toContain('>Nuevo pedido</span>');
   });
 
+  it('lote 5 (P-54): el texto visible es corto y el nombre hablado dice la acción entera, también compacto', () => {
+    const markup = draw(fab({ label: 'Ramo', accessibilityLabel: 'Agregar un ramo' }));
+    expect(markup).toContain('aria-label="Agregar un ramo"');
+    expect(markup).toContain('>Ramo</span>');
+    expect(draw(fab({ label: 'Ramo', accessibilityLabel: 'Agregar un ramo', compact: true }))).toContain('aria-label="Agregar un ramo"');
+    // Sin el nombre hablado se oye el visible.
+    expect(draw(fab({ label: 'Ramo' }))).toContain('aria-label="Ramo"');
+  });
+
   it('al 200 % se compacta solo; caso negativo: al 100 % no', () => {
     expect(fabCompacts(1)).toBe(false);
     expect(fabCompacts(2)).toBe(true);

@@ -208,6 +208,18 @@ describe('Surface (lote 4, P-50; P-53, 4B)', () => {
   });
 });
 
+describe('Fila de dos renglones (lote 5, P-54)', () => {
+  it('el estado va en tinta seminegrita sin caja ni opacidad, y «c/tallo» bajo el precio', () => {
+    const markup = draw(createElement(ListRow, { title: 'Tulipán ficticio', status: 'No disponible', meta: 'Paquete de 6 · $360.00', value: '$60.00', valueMeta: 'c/tallo', onPress: () => undefined }));
+    expect(markup).toMatch(new RegExp('"fontFamily":"[^"]*Semi[^"]*"[^>]*"color":"' + palettes.dia.ink + '"[^>]*>No disponible<', 'i'));
+    expect(markup).not.toMatch(/"opacity"|"borderRadius"/);
+    expect(markup.indexOf('>$60.00<')).toBeLessThan(markup.indexOf('>c/tallo<'));
+    expect(markup).toContain('Tulipán ficticio, No disponible, Paquete de 6 · $360.00, $60.00, c/tallo');
+    // Sin valor no hay línea suelta bajo él.
+    expect(draw(createElement(ListRow, { title: 'x', valueMeta: 'c/tallo' }))).not.toContain('c/tallo<');
+  });
+});
+
 describe('ListRow · cifras (lote 4, Fable)', () => {
   it('el valor con dinero lleva cifras tabulares; «+ 1» no, para que su «1» no cambie de letra', () => {
     const money = draw(createElement(ListRow, { title: 'Rosa', value: '$480.00' }));

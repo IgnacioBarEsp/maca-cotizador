@@ -92,5 +92,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-083 — Lote 4: tarjeta de cotización (P-51)](E-083-tarjeta-cotizacion-p51.md) — [#405](https://github.com/IgnacioBarEsp/maca-cotizador/issues/405): tarjeta sobre el sistema base, documento siempre en papel de Día, pie con un solo botón y acciones en «⋮»; 16 tomas en Edge sin hallazgos.
 - [E-084 — Lote 4: apartar el pedido (P-52)](E-084-apartar-pedido-p52.md) — [#407](https://github.com/IgnacioBarEsp/maca-cotizador/issues/407): Apartar sobre el sistema base, fecha en chips, anticipo con su cifra y pie «Faltará · Apartar con»; 16 tomas en Edge sin hallazgos.
 - [E-085 — Sistema base «sin slop», P-53](E-085-sistema-sin-slop-p53.md) — [#409](https://github.com/IgnacioBarEsp/maca-cotizador/issues/409): R8 y ronda 9 en `src/ui/system`, Libre Franklin en toda la app; capturas de la vitrina por PR frente al prototipo.
+- [E-086 — Lote 5: catálogo e insumos (P-54)](E-086-catalogo-insumos-p54.md) — [#413](https://github.com/IgnacioBarEsp/maca-cotizador/issues/413): Ramos en rejilla con «Desde $X» y «Archivados (N)», insumos en dos renglones y su hoja; 12 tomas en Edge sin hallazgos.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

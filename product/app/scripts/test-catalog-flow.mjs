@@ -89,9 +89,11 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await text('Rosas pastel').waitFor();
       taps = 0;
     };
-    // «Cargar desde Excel ›» opens the system picker inside the tap; choosing the file counts as one more tap.
+    // «Cargar desde Excel» opens the system picker inside the tap; choosing the file counts as one more tap. P-54: it lives
+    // at the end of Insumos (prototype p6-insumos), so the florist first touches «Insumos».
     const load = async () => {
-      const excel = page.getByTestId('catalog-panel-ramos').getByRole('button', { name: 'Cargar desde Excel', exact: true });
+      await tap(tab('Insumos'));
+      const excel = page.getByTestId('catalog-panel-insumos').getByRole('button', { name: 'Cargar desde Excel', exact: true });
       await excel.scrollIntoViewIfNeeded();
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap(excel)]);
       taps += 1;
@@ -122,7 +124,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await text('Gerbera quedó fuera: falta el precio.').waitFor();
       const cards = page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /, Nuevo, / });
       assert.equal(await cards.count() >= 4, true);
-      const first = await page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /^Rosa blanca, Nuevo, \$475\.00$/ }).boundingBox();
+      const first = await page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /^Rosa blanca, Nuevo, \$19\.00 cada tallo, / }).boundingBox();
       const old = await page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /^Eucalipto, / }).boundingBox().catch(() => null);
       assert.ok(first && (!old || old.y > first.y), 'Lo nuevo va primero');
       for (const control of [button('Deshacer la carga de precios-diciembre.csv'), button('Agregar Gerbera')]) await target(control);
@@ -130,16 +132,18 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       assert.deepEqual(await brokenWords(page, '[data-testid="catalog-panel-insumos"]'), [], 'El nombre del archivo no se parte a 360 px');
       await capture('p04-cargado');
       counts.usual = taps;
-      assert.equal(taps, 3);
+      assert.equal(taps, 4);
     });
 
     await suite.test('caso largo: agregar la fila que quedó fuera y cotizar un ramo desde su ficha', async () => {
       // Continues the usual case.
       await tap(button('Agregar Gerbera'));
-      const price = page.getByRole('textbox', { name: 'Precio de cada tallo' });
+      // P-54: the supply sheet opens with the name written and the focus on the package price.
+      const price = page.getByRole('textbox', { name: 'Precio del paquete', exact: true });
       await price.waitFor();
-      assert.equal(await page.getByRole('textbox', { name: 'Nombre' }).count() + await button('Nombre, Gerbera').count() >= 1, true);
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Precio de cada tallo');
+      assert.equal(await page.getByRole('textbox', { name: 'Nombre del insumo', exact: true }).inputValue(), 'Gerbera');
+      await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT');
+      assert.equal(await price.evaluate((node) => node === document.activeElement), true, 'el foco va al precio');
       await capture('p04-agregar');
       await write(price, '120');
       await tap(button('Guardar insumo'));
@@ -158,7 +162,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await tap(quote);
       await page.getByRole('textbox', { name: 'Precio de la cotización, en pesos' }).waitFor();
       counts.long = taps;
-      assert.equal(taps, 9);
+      assert.equal(taps, 10);
     });
 
     await suite.test('«Deshacer» quita lo que entró en esa carga y lo nuevo deja de marcarse', async () => {
@@ -179,22 +183,22 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await button('Cargar 11 flores e insumos').click();
       await text(HEADLINE).waitFor();
       await page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /^Rosa blanca, Nuevo, / }).click();
-      await button(/^Precio, /).click();
-      const price = page.getByRole('textbox', { name: /^Precio (del paquete|de cada)/ });
+      const price = page.getByRole('textbox', { name: 'Precio del paquete', exact: true });
       await price.waitFor();
       await price.fill('512');
-      await button('Guardar insumo').click();
+      await button('Guardar cambios').click();
       await page.getByText(/^Se guardó/).first().waitFor();
       await button('Deshacer la carga de precios-diciembre.csv').click();
       await text('Quitaste 10 flores e insumos de esa carga. «Rosa blanca» se quedó: cambió desde la carga o ya está en un ramo.').waitFor();
-      assert.equal(await page.getByRole('button', { name: /^Rosa blanca, \$512\.00$/ }).count(), 1, 'Lo editado se queda con su precio');
+      assert.equal(await page.getByRole('button', { name: /^Rosa blanca, \$20\.48 cada tallo, .*\$512\.00$/ }).count(), 1, 'Lo editado se queda con su precio');
       assert.equal(await page.getByRole('button', { name: /^Clavel rojo, / }).count(), 0);
       assert.equal(await page.getByRole('button', { name: /, Nuevo, / }).count(), 0);
     });
 
     await suite.test('un selector cerrado sin aviso no deja muerto «Cargar desde Excel» (revisión Minor 2)', async () => {
       await enter();
-      const excel = page.getByTestId('catalog-panel-ramos').getByRole('button', { name: 'Cargar desde Excel', exact: true });
+      await tab('Insumos').click();
+      const excel = page.getByTestId('catalog-panel-insumos').getByRole('button', { name: 'Cargar desde Excel', exact: true });
       await excel.scrollIntoViewIfNeeded();
       // The chooser is caught and left alone: neither change nor cancel ever fires, as in a browser without `cancel`.
       await Promise.all([page.waitForEvent('filechooser'), excel.click()]);
@@ -216,7 +220,8 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await capture('p04-ficha-con-cambios');
       await saveAndQuote.click();
       await page.getByRole('textbox', { name: 'Precio de la cotización, en pesos' }).waitFor();
-      assert.equal(await page.getByRole('textbox', { name: /^Cantidad de Girasol en / }).first().inputValue(), '11');
+      // P-50 (lote 4): the system stepper says «Cantidad de Girasol, en tallos».
+      assert.equal(await page.getByRole('textbox', { name: /^Cantidad de Girasol,? en / }).first().inputValue(), '11');
     });
 
     await suite.test('320 px con el texto al 200 %: nada se sale ni se parte', async () => {
@@ -247,7 +252,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
     // #264: con avance en la carga o en un insumo, otra pestaña y «‹ Catálogo» preguntan antes de perderlo.
     await suite.test('#264: cambiar de pestaña no pierde una carga ni un insumo sin guardar', async () => {
       const leaveLoad = page.getByRole('dialog', { name: '¿Salir sin cargar la lista?', exact: true });
-      const leaveSupply = page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?', exact: true });
+      const leaveSupply = page.getByText('¿Salir sin guardar los cambios?', { exact: true });
       const fits = async (dialog, names) => {
         await page.waitForTimeout(300);
         const { width, height } = page.viewportSize();
@@ -289,20 +294,26 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
 
       await enter();
       await tab('Insumos').click();
+      // P-54: the supply is a sheet over Catálogo that covers the bottom tabs; the phone's «atrás» (Escape) is how it
+      // leaves, and with changes it asks first. The tab guard stays registered (tabLeave.test.ts).
       await page.getByTestId('catalog-panel-insumos').getByRole('button', { name: /^Eucalipto, / }).click();
+      await button('Más detalles').click();
       const profit = page.getByRole('switch', { name: 'Se cobra con ganancia', exact: true });
       const before = await profit.getAttribute('aria-checked');
       await profit.click();
-      await clientes.click();
+      await page.keyboard.press('Escape');
       await leaveSupply.waitFor();
-      await fits(leaveSupply, ['Descartar cambios', 'Seguir editando']);
+      await fits(leaveSupply, ['Descartar cambios', 'Cancelar']);
       await capture('264-insumo-360');
-      await button('Seguir editando').click();
-      await leaveSupply.waitFor({ state: 'detached' });
+      await button('Cancelar').click();
+      await leaveSupply.waitFor({ state: 'hidden' });
       assert.notEqual(await profit.getAttribute('aria-checked'), before);
       await profit.click();
+      await page.keyboard.press('Escape');
+      await page.getByRole('textbox', { name: 'Nombre del insumo', exact: true }).waitFor({ state: 'detached' });
+      assert.equal(await leaveSupply.count(), 0, 'sin cambios no pregunta');
       await clientes.click();
-      assert.equal(await clientes.getAttribute('aria-selected'), 'true', 'sin cambios no pregunta');
+      assert.equal(await clientes.getAttribute('aria-selected'), 'true');
     });
 
     suite.diagnostic('toques ' + JSON.stringify(counts));

@@ -20,6 +20,13 @@ export interface ListRowProps {
   /** Una línea, o varias una debajo de otra. */
   meta?: string | readonly string[];
   value?: string;
+  /** Lote 5 (P-54): una línea bajo el valor, a la derecha: «c/tallo» bajo el precio por pieza. */
+  valueMeta?: string;
+  /**
+   * Lote 5 (P-54): una palabra de estado bajo el título, en tinta seminegrita y sin caja: «No disponible», «Nuevo»
+   * (§2.9, fuera de la vitrina). Nunca una píldora ni opacidad.
+   */
+  status?: string;
   onPress?: () => void;
   /** Por omisión, sí cuando la fila navega. */
   chevron?: boolean;
@@ -51,23 +58,30 @@ export function rowStacks(textScale: number): boolean {
   return textScale >= LARGE_TEXT;
 }
 
-export function ListRow({ title, meta, value, onPress, chevron, leading, trailing, disabled = false, accessibilityLabel, accessibilityHint, testID, controlRef, divider = true, liftLeading = false }: ListRowProps) {
+export function ListRow({ title, meta, value, valueMeta, status, onPress, chevron, leading, trailing, disabled = false, accessibilityLabel, accessibilityHint, testID, controlRef, divider = true, liftLeading = false }: ListRowProps) {
   const { c, t, scheme } = useSystem();
   const stacked = rowStacks(useTextScale());
   const showChevron = chevron ?? Boolean(onPress);
   const metas = meta === undefined ? [] : typeof meta === 'string' ? [meta] : meta;
-  const spoken = accessibilityLabel ?? [title, ...metas, value].filter(Boolean).join(', ');
+  const spoken = accessibilityLabel ?? [title, status, ...metas, value, valueMeta].filter(Boolean).join(', ');
   const body = (
     <>
       {leading ? <View testID={liftLeading ? 'fila-foto' : undefined} style={[styles.leading, liftLeading && [styles.lifted, floatShadow(scheme, 'baja')]]}>{leading}</View> : null}
       <View style={[styles.texts, stacked && styles.textsStacked]}>
         <View style={styles.main}>
           <Text style={[t.rowTitle, { color: c.ink }]}>{title}</Text>
+          {status ? <Text style={[t.metaStrong, { color: c.ink }]}>{status}</Text> : null}
           {/* §2.10: el importe de un renglón («18 tallos · $162.02») en Caslon y `figure`; el resto, en meta. */}
           {metas.map((line, index) => <Text key={index} style={[t.meta, { color: c.meta }]}><AmountText text={line} /></Text>)}
         </View>
-        {/* P-53 (§2.9 y §2.10, 1A): un importe va en Caslon tabular y en `figure`, también dentro de una fila (QA #410 R2, m1). */}
-        {value ? <Text style={[t.value, isMoney(value) && t.money, styles.value, { color: isMoney(value) ? c.figure : c.ink }]}>{value}</Text> : null}
+        {/* P-53 (§2.9 y §2.10, 1A): un importe va en Caslon tabular y en `figure`, también dentro de una fila (QA #410 R2, m1).
+            P-54: «c/tallo» va debajo, en meta (QA R1 del #414, m2). */}
+        {value && valueMeta ? (
+          <View style={[styles.valueBox, stacked && styles.valueBoxStacked]}>
+            <Text style={[t.value, isMoney(value) && t.money, styles.value, stacked && styles.valueStacked, { color: isMoney(value) ? c.figure : c.ink }]}>{value}</Text>
+            <Text style={[t.meta, styles.value, stacked && styles.valueStacked, { color: c.meta }]}>{valueMeta}</Text>
+          </View>
+        ) : value ? <Text style={[t.value, isMoney(value) && t.money, styles.value, { color: isMoney(value) ? c.figure : c.ink }]}>{value}</Text> : null}
       </View>
       {showChevron ? <SystemIcon icon={ChevronRight} color={c.meta} size={20} /> : null}
     </>
@@ -103,4 +117,7 @@ const styles = StyleSheet.create({
   textsStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.s4 },
   main: { flexShrink: 1, flexGrow: 1, minWidth: 0 },
   value: { flexShrink: 1, textAlign: 'right' },
+  valueBox: { flexShrink: 0, maxWidth: '45%', alignItems: 'flex-end' },
+  valueBoxStacked: { maxWidth: '100%', alignItems: 'flex-start', flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s8 },
+  valueStacked: { textAlign: 'left' },
 });

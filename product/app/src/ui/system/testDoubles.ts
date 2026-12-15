@@ -35,6 +35,8 @@ function attributes(props: Props, extra: Record<string, unknown> = {}): Record<s
     // Que el botón escucha la tecla (Reemplazo Astra R3, X: sin esto, Enter mantenido vuelve a repetir).
     'data-keys': typeof props.onKeyDown === 'function' && typeof props.onKeyUp === 'function' ? 'true' : undefined,
     'data-max-font-scale': typeof props.maxFontSizeMultiplier === 'number' ? String(props.maxFontSizeMultiplier) : undefined,
+    // Que el orden de Tab se vea en el marcado (QA R1 del #414, m3).
+    tabIndex: typeof props.tabIndex === 'number' ? props.tabIndex : undefined,
     // Que una capa no atrapa los toques (QA #412, m5, P4).
     'data-pointer-events': typeof props.pointerEvents === 'string' ? props.pointerEvents : undefined,
     ...extra,
@@ -53,7 +55,7 @@ export const reactNativeDouble = {
   View: block('div'),
   Text: block('span'),
   ScrollView: block('div'),
-  Image: (props: Props) => createElement('img', attributes(props, { 'data-resize': props.resizeMode })),
+  Image: (props: Props) => createElement('img', attributes(props, { src: (props.source as { uri?: string } | undefined)?.uri, 'data-resize': props.resizeMode })),
   ActivityIndicator: (props: Props) => createElement('progress', attributes(props, { 'data-color': props.color })),
   Pressable: (props: Props) => createElement('button', attributes(props, { disabled: props.disabled ? true : undefined, type: 'button' }), children(props)),
   TextInput: (props: Props) => createElement('input', attributes(props, {

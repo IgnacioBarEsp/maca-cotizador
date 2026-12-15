@@ -32,6 +32,14 @@ describe('SystemSwitch', () => {
     expect(draw(toggle({ value: true }))).toContain('aria-checked="true"');
   });
 
+  it('con divider lleva el divisor fino de ListRow y alto de fila; sin él, ninguno (P-54)', () => {
+    const divided = draw(toggle({ divider: true }));
+    expect(divided).toContain('"borderBottomWidth":1');
+    expect(divided).toContain(`"borderBottomColor":"${palettes.dia.line}"`);
+    expect(divided).toContain(`"minHeight":${heights.row}`);
+    expect(draw(toggle())).not.toContain('borderBottomWidth');
+  });
+
   it('pista de 52 × 32 y bola de 26; encendido, la bola pasa 20 a la derecha', () => {
     const off = draw(toggle());
     expect(off).toContain('"width":52,"height":32');
