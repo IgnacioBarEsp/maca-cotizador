@@ -153,8 +153,11 @@ function ScreenFrame({ children }: { children: ReactNode }) {
   );
 }
 
+/** En la web, la pestaña que no se ve tampoco recibe el foco del teclado; se esconde al terminar el fundido. */
 function TabFrame({ children }: { children: ReactNode }) {
-  return <BackScope active={useIsFocused()}>{children}</BackScope>;
+  const focused = useIsFocused();
+  const web = { visibility: focused ? 'visible' : 'hidden', transitionProperty: 'visibility', transitionDuration: `${TAB_MS}ms` } as object;
+  return <BackScope active={focused}><View style={[styles.flex, Platform.OS === 'web' && web]}>{children}</View></BackScope>;
 }
 
 const TAB_ICONS = { Hoy: House, Pedidos: ClipboardList, Catalogo: Flower2, Clientas: UsersRound } as const;
