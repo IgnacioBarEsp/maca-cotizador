@@ -280,7 +280,7 @@ describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)',
     const { stored } = await mount();
     await share();
     expect(title()).toBe('Esperando respuesta de Lía');
-    expect(undos()).toEqual(['flotante: Quedó por responder.']);
+    expect(undos()).toEqual(['flotante: Queda esperando respuesta de Lía.']);
     await cancelQuote();
     expect(await stored()).toBe('cancelada');
     expect(title()).toBe('Cancelada');
@@ -303,7 +303,7 @@ describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)',
     await menu('Ya la mandé');
     expect(await first.stored()).toBe('enviada');
     expect(title()).toBe('Esperando respuesta de Lía');
-    expect(ui.toast).toEqual({ text: 'Quedó por responder.', onUndo: undefined });
+    expect(ui.toast).toEqual({ text: 'Le mandaste la cotización a Lía.', onUndo: undefined });
     expect(undos()).toEqual([]);
     await act(async () => root?.unmount());
     root = null;
@@ -311,7 +311,7 @@ describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)',
 
     const second = await mount();
     await share();
-    expect(ui.toast?.text).toBe('Quedó por responder.');
+    expect(ui.toast?.text).toBe('Queda esperando respuesta de Lía.');
     expect(ui.toast?.onUndo).toBeTypeOf('function');
     await act(async () => { ui.toast!.onUndo!(); });
     await settle();

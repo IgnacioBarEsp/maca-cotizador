@@ -1,6 +1,7 @@
 import { normalizeName, trimDecimal, type Material, type Variant } from '../../../shared/src/domain/catalog';
 import { NOTE_MAX, SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor } from '../../../shared/src/domain/pricing';
+import type { ReferencePhoto } from '../../../shared/src/domain/reference-photos';
 import {
   activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
   refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND, ACCEPTED_VERSION,
@@ -14,6 +15,7 @@ import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/stor
 import { normalizePhone, type Fields, type FieldValue } from '../../../shared/src/protocol/types';
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
 import { completePhone, looksLikePhone, visibleText } from './phone';
+import { photoFields, readPhotos } from './referencePhotos';
 import { addClientReadGap, clientReadGaps } from './unreadableClients';
 import { unwatchUnsent, watchUnsent } from './unsentWatch';
 
@@ -49,6 +51,8 @@ export interface QuoteRecord extends QuoteValues {
   sharePhotoKey: string | null;
   acceptedAt: string | null;
   closedAt: string | null;
+  /** Fotos que mandó la clienta (#92). Privadas: nunca entran en lo que se comparte. */
+  photos?: ReferencePhoto[];
 }
 
 export interface QuoteDraft extends QuoteValues {
@@ -101,6 +105,7 @@ function isSpikeQuote(fields: Fields): boolean {
 }
 
 function presentQuote(id: string, fields: Fields): QuoteRecord {
+  const photos = readPhotos(fields);
   return {
     id,
     entry: fields.entry as QuoteEntry,
@@ -128,7 +133,23 @@ function presentQuote(id: string, fields: Fields): QuoteRecord {
     sharePhotoKey: optionalText(fields.sharePhotoKey),
     acceptedAt: optionalText(fields.acceptedAt),
     closedAt: optionalText(fields.closedAt),
+    ...(photos.length > 0 ? { photos } : {}),
   };
+}
+
+/** Guarda las fotos de la clienta en un borrador, aparte de la receta y del precio. */
+export async function saveQuotePhotos(deps: CatalogDeps, id: string, photos: readonly ReferencePhoto[]): Promise<QuoteRecord> {
+  const existing = await deps.store.getRecord('quote', id);
+  if (!existing || existing.deleted) throw new Error('Esta cotización ya no está disponible.');
+  const assertDraft = (current: LocalRecord) => {
+    if (current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
+  };
+  assertDraft(existing);
+  const patch = photoFields(photos, existing.fields);
+  const updated = { ...existing.fields, ...patch };
+  quoteValidation('quote', updated);
+  await deps.engine.update('quote', id, patch, assertDraft);
+  return presentQuote(id, updated);
 }
 
 /** An anonymized client (#97, retention) is treated like a merged or deleted one: never listed nor offered. */
@@ -878,10 +899,11 @@ export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Pro
   const copy = quote.finalPriceCents === null ? draft : editDraft(draft, {
     finalPriceCents: quote.finalPriceCents, finalReason: quote.finalReason,
   });
-  return saveDraft(deps, {
+  const saved = await saveDraft(deps, {
     ...copy,
     manualPriceReferenceCents: quote.finalPriceCents === null ? null : quote.references[0]?.priceCents ?? copy.manualPriceReferenceCents,
   });
+  return quote.photos ? saveQuotePhotos(deps, saved.id, quote.photos) : saved;
 }
 
 export async function discardDraft(deps: CatalogDeps, quote: QuoteRecord | QuoteDraft): Promise<QuoteRecord> {

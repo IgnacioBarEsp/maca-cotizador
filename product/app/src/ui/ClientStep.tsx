@@ -8,6 +8,7 @@ import { clientInputOf, draftFromRecord, editDraft, saveClient, saveDraft, searc
 import type { SessionApi } from '../shell/useSession';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBack } from './kit';
+import { QuotePhotos } from './QuotePhotos';
 import { SystemSheet } from './system/BottomSheet';
 import { SystemButton } from './system/Button';
 import { ListRow } from './system/ListRow';
@@ -97,6 +98,7 @@ export function ClientStep({ api, quote, backLabel, onBack, onNext, onStoreSale 
         {clients.length > 0 ? <SystemSearch value={query} onChangeText={setQuery} placeholder="Buscar por nombre o teléfono" /> : null}
         {problem && !form ? <Notice tone="terracota" text={problem} /> : null}
         <View>
+          <QuotePhotos api={api} quote={current} disabled={busy} />
           {chosen ? <ListRow title="Nueva clienta" leading={<UserRoundPlus size={24} color={c.link} />} onPress={openForm} disabled={busy} /> : null}
           {found.map((client) => (
             <ListRow key={client.id} title={client.name} meta={client.phone ?? undefined} chevron={false} disabled={busy}

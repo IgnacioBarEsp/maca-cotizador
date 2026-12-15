@@ -196,6 +196,17 @@ async function seed() {
     name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: flags.has('caro') ? 712_345 : 30000, unitsPerPackage: 3,
     seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
   });
+  // ?fotos: un ramo de demostración distinto en cada ficha (las públicas de landing-archivo). Quien exporta las copia a public/.
+  const demoPhoto = async (index: number): Promise<string | undefined> => {
+    if (!flags.has('fotos')) return photoKey;
+    const file = ['demo-rosas-rojas', 'demo-tulipanes', 'demo-rosas-pastel', 'demo-girasoles', 'demo-blanco-hortensia'][index % 5]!;
+    const response = await fetch(`/${file}.webp`);
+    if (!response.ok) throw new Error(`Falta la foto de demostración ${file}.`);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const key = String(index + 1).repeat(32);
+    await store.setMeta({ ['img:' + key]: 'image/webp;' + btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')) });
+    return key;
+  };
   const photoKey = flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
   if (photoKey) {
     const response = await fetch('/fixture-bouquet.webp');
@@ -205,7 +216,7 @@ async function seed() {
     await store.setMeta({ ['img:' + photoKey]: 'image/webp;' + base64 });
   }
   await saveModel(deps, null, {
-    name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey,
+    name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey: await demoPhoto(0),
     recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
   });
   // «Por presupuesto» (#48, F-04): ?presupuesto adds bouquets at $780, $1,040 and $1,560 al 100 % (Luna also in «Grande»),
@@ -213,12 +224,13 @@ async function seed() {
   // at $750.00 for «último». Fictitious data only (D-031).
   const budgetModels: Record<string, string> = {};
   if (flags.has('presupuesto')) {
+    let shown = 0;
     for (const [name, qty, variants] of [
       ['Ramo Luna', '3', [{ id: 'grande', label: 'Grande', multiplier: '2' }]], ['Ramo Sol', '4', []], ['Ramo Atardecer', '6', []],
       ['Ramo Jardín', '40', []],
     ] as const) {
       const saved = await saveModel(deps, null, {
-        name, description: '', variants: [...variants], active: true, photoKey,
+        name, description: '', variants: [...variants], active: true, photoKey: await demoPhoto(shown += 1),
         recipe: [{ materialId: id, measure: 'unidad', qty, alternatives: [] }],
       });
       budgetModels[name] = saved.id;

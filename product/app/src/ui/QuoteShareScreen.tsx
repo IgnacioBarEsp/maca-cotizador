@@ -68,7 +68,12 @@ export const STATUS_TITLES: Record<QuoteStatus | 'vencida', string> = {
 type Feedback = { tone: 'pizarra' | 'terracota'; message: string; onUndo?: () => void };
 type CardSheet = 'menu' | 'list' | 'copy' | 'sent' | 'cancel' | null;
 // No text here says that the message went out: the phone cannot know it (P-06).
-const SENT_NOTE = 'Quedó por responder.';
+/** Lo que dice el aviso: si ella dijo que la mandó, se repite; al volver de compartir, la app no sabe si salió (P-06). */
+export function sentNote(name: string | null | undefined, herWord: boolean): string {
+  const first = name?.trim().split(/\s+/)[0];
+  const said = herWord ? `Le mandaste la cotización a ${first}.` : `Queda esperando respuesta de ${first}.`;
+  return first && toastCopyFits(said) ? said : herWord ? 'Mandaste la cotización.' : 'Queda esperando respuesta.';
+}
 const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 const UNCHECKED_NOTICE = 'No pude revisar si cambiaron tus precios porque tu catálogo no ha cargado. Puedes enviarla igual.';
 export const NOCHE_PREVIEW_NOTE = 'Vista previa de la imagen: siempre se exporta en papel claro.';
@@ -356,7 +361,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
     };
   }, []);
 
-  /** «Quedó por responder» en el aviso; con «Deshacer» solo si lo marcó compartir, que no sabe si salió (P-06). */
+  /** El aviso de enviada; con «Deshacer» solo si lo marcó compartir, que no sabe si salió (P-06). */
   const markSent = (text: string, undo: boolean) => {
     setUnsent(null);
     tell(text, undo ? () => latest.current.unsend() : undefined);
@@ -380,13 +385,13 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
       : { result: await share(), quote: null };
     const message = shareFeedback(result);
     if (typeof result === 'object') {
-      if (written) markSent(SENT_NOTE, true);
+      if (written) markSent(sentNote(clientName, false), true);
       setFeedback({ tone: 'terracota', message });
     } else if (result === 'cancelled') {
-      if (written) markSent(SENT_NOTE, true);
+      if (written) markSent(sentNote(clientName, false), true);
       setFeedback({ tone: 'pizarra', message: draft ? 'No se envió. Sigue lista.' : 'No se envió otra vez.' });
     } else if (draft) {
-      if (written) markSent(message || SENT_NOTE, true);
+      if (written) markSent(message || sentNote(clientName, false), true);
     } else if (message) tell(message);
   });
 
@@ -397,12 +402,12 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
     // Only her word is an achievement: the return of the share sheet tells nothing, so it stays silent (#116, P-06).
     successHaptic();
     playSound('firma');
-    markSent(SENT_NOTE, false);
+    markSent(sentNote(clientName, true), false);
   });
 
   const sentAfterAll = () => perform(async () => {
     if (!unsent || !await changeStatus('enviada', { restore: unsent })) return;
-    markSent(SENT_NOTE, false);
+    markSent(sentNote(clientName, true), false);
   });
 
   const unsend = () => perform(async () => {

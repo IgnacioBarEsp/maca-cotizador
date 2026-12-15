@@ -9,6 +9,7 @@ vi.mock('react-native', () => ({ StyleSheet: { create: <T,>(styles: T) => styles
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock('lucide-react-native', () => ({ Store: () => null, UserRoundPlus: () => null }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'id-ficticio' }));
+vi.mock('./QuotePhotos', () => ({ QuotePhotos: () => null }));
 vi.mock('./kit', () => ({ useBack: () => { ui.rows = []; ui.buttons = []; ui.fields = []; ui.notices = []; } }));
 vi.mock('./system/SystemProvider', () => ({ useSystem: () => ({ c: {}, t: {} }) }));
 vi.mock('./system/TopBar', () => ({ TopBar: () => null }));
