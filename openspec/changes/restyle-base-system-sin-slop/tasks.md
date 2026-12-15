@@ -9,7 +9,8 @@
 - [x] 2.2 `theme.ts` y `fontSources*.ts` en Libre Franklin 400, 500 y 600; los fixtures de `scripts/` también.
 - [x] 2.3 `tokens.ts`: `tonal`, `offLabel`, `figure`, `rule`; tipos `button`, `action`, `state`, `rowFigure`; etiquetas en 500; radios de control 4. Pruebas de forma ligadas a P-53 en `tokens.test.ts` y en las de chips, campo, buscador, botón de ícono y selector.
 - [x] 2.4 Delta de 08 (`08-DELTA-SIN-SLOP.md` §1) y fila P-53 de la galería 11.
-- [ ] 2.5 Capturas de la vitrina a 360 × 800 en Día, Noche y 200 % (E-085).
+- [x] 2.5 Capturas de la vitrina en Edge a 360 × 800, Día, Noche y 200 % (`docs/residencia/ux/propuestas/p53/pr1/`): 0 palabras partidas, 0 cajas fuera de la pantalla, zonas táctiles de 48; comparación con P3 de la R8 en `comparacion-pr1.png`.
+- [x] 2.6 Vitest app 1643/1643, `tsc --noEmit` sin errores y las pruebas de `scripts/` 25/25.
 
 ## 3. PR 2 · componentes
 
