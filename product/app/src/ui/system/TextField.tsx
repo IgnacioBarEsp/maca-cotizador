@@ -48,9 +48,15 @@ export interface SystemFieldProps {
   format?: (value: string) => string;
   /** Dibuja el foco sin foco real, para la vitrina. */
   showFocus?: boolean;
+  /** Varios renglones (lote 4, P-51: la lista de flores de la tarjeta). */
+  multiline?: boolean;
+  maxLength?: number;
+  /** Enfoca al abrir la hoja que lo contiene. */
+  autoFocus?: boolean;
+  selectTextOnFocus?: boolean;
 }
 
-export function SystemField({ label, value, onChangeText, error, hint, placeholder, prefix, suffix, keyboardType, inputMode, editable = true, readOnly = false, onBlur, format, showFocus = false }: SystemFieldProps) {
+export function SystemField({ label, value, onChangeText, error, hint, placeholder, prefix, suffix, keyboardType, inputMode, editable = true, readOnly = false, onBlur, format, showFocus = false, multiline = false, maxLength, autoFocus, selectTextOnFocus }: SystemFieldProps) {
   const { c, t } = useSystem();
   const [focused, setFocused] = useState(false);
   if (readOnly) {
@@ -77,7 +83,7 @@ export function SystemField({ label, value, onChangeText, error, hint, placehold
     <View style={[styles.wrap, { opacity: look.opacity }]}>
       <Text style={[t.label, { color: c.meta }]}>{label}</Text>
       <View style={[styles.halo, Platform.OS === 'web' ? styles.haloWeb : styles.haloNative, haloStyle]}>
-        <View style={[styles.box, { backgroundColor: look.background, borderColor: look.border, borderWidth: look.borderWidth }]}>
+        <View style={[styles.box, multiline && styles.boxMultiline, { backgroundColor: look.background, borderColor: look.border, borderWidth: look.borderWidth }]}>
           {prefix ? <Text style={[t.value, styles.money, { color: c.ink }]}>{prefix}</Text> : null}
           <TextInput
             accessibilityLabel={error ? `${label}. ${error}` : label}
@@ -91,7 +97,11 @@ export function SystemField({ label, value, onChangeText, error, hint, placehold
             editable={editable}
             onFocus={() => setFocused(true)}
             onBlur={blur}
-            style={[t.value, styles.input, prefix === '$' && styles.money, { color: c.ink }]}
+            multiline={multiline || undefined}
+            maxLength={maxLength}
+            autoFocus={autoFocus}
+            selectTextOnFocus={selectTextOnFocus}
+            style={[t.value, styles.input, multiline && styles.inputMultiline, prefix === '$' && styles.money, { color: c.ink }]}
           />
           {suffix ? <Text style={[t.meta, { color: c.meta }]}>{suffix}</Text> : null}
         </View>
@@ -110,5 +120,7 @@ const styles = StyleSheet.create({
   box: { minHeight: heights.field, borderRadius: radii.field, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.s16, gap: spacing.s8 },
   input: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: heights.touch, paddingVertical: 0, outlineStyle: 'none' } as object,
   money: { fontVariant: ['tabular-nums'] },
+  boxMultiline: { alignItems: 'flex-start', paddingVertical: spacing.s12 },
+  inputMultiline: { minHeight: heights.touch * 2, textAlignVertical: 'top' },
   readOnly: { minHeight: heights.touch - spacing.s16, paddingTop: spacing.s4 },
 });

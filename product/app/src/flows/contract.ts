@@ -119,8 +119,8 @@ function jsxTag(node: ts.Node): string | null {
 }
 
 // Una pantalla es la que dibuja la vuelta «‹ …»: la del kit (Screen, BackBar) o la barra del editor de cotización sobre
-// el sistema base (lote 4, P-50).
-const SCREEN_TAGS = new Set(['Screen', 'BackBar', 'EditorTopBar']);
+// el sistema base (lote 4: P-50 y la tarjeta P-51).
+const SCREEN_TAGS = new Set(['Screen', 'BackBar', 'EditorTopBar', 'CardTopBar']);
 
 /** La raíz de una pestaña en el shell: `tab === 'pedidos' && <OrdersScreen … />`. */
 function tabRoot(node: ts.Node): string | null {

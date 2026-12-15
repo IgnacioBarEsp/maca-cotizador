@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 405,
+  "change": "redesign-quote-card",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-card/tasks.md · openspec validate --strict del change: válido (15 dic).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-card/proposal.md · Propuesta, TLDR, línea base, diseño, tareas, delta y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-51 enlaza el change, el issue, las capturas y E-082; lo confirma la CI del PR.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-51 enlaza el change, el issue #405, las capturas de lote4 y E-082.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-card/tasks.md · PASS y pendientes separados; solo datos ficticios de la fixture quote-editor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-card/tasks.md · El diff no agrega credenciales ni variables con valor; EXPO_PUBLIC_VITRINA=1 solo en el script de capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-card/proposal.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-card/tasks.md · Vitest app con las pruebas de la tarjeta, del envío del Ramo especial y del campo multilínea; fallaron antes de su arreglo (tareas 2.x).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/src/ui/QuoteShareScreen.test.ts · Un solo botón lleno, «⋮» con nombre hablado, confirmación para cancelar y controles de 48 en las capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/lote4/p51-revision.json · 16 tomas en Edge a 360 × 800 (4 estados × Día y Noche × 100 % y 200 %); 0 hallazgos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-083-tarjeta-cotizacion-p51.md · Día y Noche al 100 % y 200 % sin palabras partidas, cajas fuera, controles bajo 48 ni texto tapado en su renglón.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-quote-card/tasks.md",
+      "justification": "QA PR revisa el PR con sus dos mitades, código y diseño; el change se archiva después.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-card/proposal.md",
+      "justification": "#405.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-card/proposal.md",
+      "justification": "QuoteShareScreen.tsx, quoteCardParts.tsx, quoteScheme.ts, SystemField multilínea, registro de flujos y documentación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-quote-card/tasks.md",
+      "justification": "La da QA PR.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-card/design.md",
+      "justification": "Desviaciones del prototipo (lógica de P-06, WhatsApp, «Agregar foto»), anotadas en design.md y en P-51.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Prototipo p5-tarjeta-cotizacion.html (lista, enviada, sin-foto) contra las capturas de lote4.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/QuoteShareScreen.test.ts",
+      "justification": "«⋮» y las filas de la hoja con nombre hablado, el foco vuelve a «⋮» al cerrar una hoja, el aviso de 5 s con región viva y «Cancelar cotización» con confirmación.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/QuoteShareScreen.tsx",
+      "justification": "Sin precio, sin clienta, imagen que no se preparó («Compartir texto»), precios cambiados, catálogo sin cargar, pedido bloqueado o pausado y error al guardar, cada uno con su aviso.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; la tarjeta vuelve a P-37.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-quote-card/proposal.md",
+    "justification": "La prop multilínea de SystemField es opcional; la lógica de envío no cambia; sin datos que migrar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/redesign-quote-card/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

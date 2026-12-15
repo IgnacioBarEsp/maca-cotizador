@@ -27,8 +27,8 @@ import { ActionFooter } from './system/ActionFooter';
 import { AmountField } from './system/AmountField';
 import { SystemSheet } from './system/BottomSheet';
 import { SystemButton } from './system/Button';
-import { SystemProvider, useSystem, type SchemeChoice } from './system/SystemProvider';
-import { qaScheme } from './system/vitrinaGate';
+import { SystemProvider, useSystem } from './system/SystemProvider';
+import { EDITOR_SCHEME } from './quoteScheme';
 import { ToastProvider, toastCopyFits, useToast } from './system/Toast';
 import { radii, spacing } from './system/tokens';
 import { TITLE_MAX_SCALE } from './textScale';
@@ -49,16 +49,7 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
-/**
- * Día fijo hasta el lote 7 (orquestador, 15 dic): Noche se enciende para toda la app de una vez cuando el lote 7 monte
- * SystemProvider arriba. El editor ya está hecho solo con tokens, así que está listo para Noche; las capturas de Noche
- * usan `?tema=noche` en una exportación de QA (`qaScheme`), y la florista no llega a ese modo.
- */
-export const EDITOR_SCHEME: SchemeChoice = qaScheme(
-  typeof __DEV__ !== 'undefined' && __DEV__,
-  process.env.EXPO_PUBLIC_VITRINA,
-  Platform.OS === 'web' && typeof window !== 'undefined' && window.location ? window.location.search : '',
-);
+export { EDITOR_SCHEME };
 
 
 /**
@@ -115,7 +106,7 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
       description={scratch ? cardList : model?.description}
       onChangeDescription={scratch ? writeList : undefined}
       photoKey={model?.photoKey}
-      backLabel={current.status === 'borrador' ? 'Ajustar la cotización' : exit.label}
+      backLabel={current.status === 'borrador' ? 'Cotización' : exit.label}
       onBack={edit}
       onUpdated={(quote) => {
         if (quote.status !== 'borrador') setWasSent(true);

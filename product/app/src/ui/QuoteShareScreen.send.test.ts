@@ -13,34 +13,32 @@ import { QuoteShareScreen } from './QuoteShareScreen';
 
 const taps = vi.hoisted(() => new Map<string, () => void>());
 
-vi.mock('react-native', () => {
-  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
+vi.mock('react-native', async () => {
+  const d = (await import('./system/testDoubles')).reactNativeDouble;
   return {
-    AppState: { addEventListener: () => ({ remove() {} }) }, Image: () => null, Platform: { OS: 'web' },
-    StyleSheet: { create: (styles: object) => styles, hairlineWidth: 1 }, Text: block, TextInput: () => null, View: block,
+    ...d, AppState: { addEventListener: () => ({ remove() {} }) }, Image: () => null,
+    Pressable: (props: { accessibilityLabel?: string; onPress?: () => void }) => {
+      if (props.accessibilityLabel && props.onPress) taps.set(props.accessibilityLabel, props.onPress);
+      return d.Pressable(props as never);
+    },
   };
 });
+vi.mock('react-native-reanimated', async () => (await import('./system/testDoubles')).reanimatedDouble);
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
+vi.mock('react-native-svg', async () => (await import('./system/testDoubles')).svgDouble);
+vi.mock('lucide-react-native', async () => {
+  const d = await import('./system/testDoubles');
+  return d.lucideDouble([...d.LUCIDE_NAMES, 'ChevronLeft', 'MoreVertical', 'Share2']);
+});
+// Las hojas se dibujan con lo que ofrecen, para tocar la fila de «⋮».
+vi.mock('./system/BottomSheet', () => ({ SystemSheet: ({ children }: { children?: ReactNode }) => createElement('section', null, children) }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'id-ficticio' }));
 vi.mock('../platform/haptics', () => ({ successHaptic() {} }));
 vi.mock('../platform/sounds', () => ({ playSound() {} }));
 vi.mock('../platform/share', () => ({ onShareSheetOpen() {}, prepareQuoteImage: async () => null, shareQuoteText: async () => 'shared' }));
-vi.mock('./art', () => ({ Icon: () => null }));
-vi.mock('./OrderKit', () => ({ webWriteStyle: {} }));
 vi.mock('./useImage', () => ({ useImageSource: () => ({ uri: null, pending: false, gaveUp: false }) }));
-vi.mock('./textScale', () => ({ cappedSize: (size: number) => size, LARGE_TEXT: 1.5, ONE_LINE_MAX_SCALE: 1.2, useTextScale: () => 1 }));
-vi.mock('./kit', () => {
-  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
-  const empty = () => null;
-  return {
-    BackBar: empty, Body: block, Button: empty, Notice: block, Row: block, TextAction: empty, Title: block, useBack: empty,
-    scalableSize: (size: number) => size,
-    Screen: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
-    Tap: ({ children, accessibilityLabel, onPress }: { children?: ReactNode; accessibilityLabel?: string; onPress?: () => void }) => {
-      if (accessibilityLabel && onPress) taps.set(accessibilityLabel, onPress);
-      return createElement('div', { 'aria-label': accessibilityLabel }, children);
-    },
-  };
-});
+vi.mock('./textScale', () => ({ cappedSize: (size: number) => size, LARGE_TEXT: 1.5, ONE_LINE_MAX_SCALE: 1.2, TITLE_MAX_SCALE: 1.3, useTextScale: () => 1 }));
+vi.mock('./kit', () => ({ useReducedMotion: () => false, useBack: () => undefined }));
 
 const base = { seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true, unitsPerPackage: 1 };
 
@@ -72,6 +70,8 @@ describe('enviar un Ramo especial desde la pantalla de la tarjeta (#49)', () => 
         return write;
       },
     } as unknown as SessionApi;
+    // Las filas de «⋮» cierran la hoja y actúan en el cuadro siguiente.
+    vi.stubGlobal('requestAnimationFrame', (task: () => void) => { task(); return 0; });
     taps.clear();
     renderToStaticMarkup(createElement(QuoteShareScreen, {
       api, quote: saved, description: written, onChangeDescription() {}, photoKey: null, backLabel: 'Ramo especial',
