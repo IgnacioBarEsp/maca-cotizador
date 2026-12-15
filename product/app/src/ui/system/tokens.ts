@@ -40,17 +40,22 @@ export interface Palette {
   figure: string;
   /** P-53, ronda 9: los dos filetes de la fila que lleva a otro lugar; el mismo gris que la línea del campo (3:1). */
   rule: string;
+  /** P-53, ronda 9 (5A): el papel con luz, un degradado vertical muy leve; el contraste se mide contra `paperBottom`. */
+  paperTop: string;
+  paperBottom: string;
 }
 
 export const palettes: Record<Scheme, Palette> = {
   dia: {
     bg: '#F5F1EA', surface: '#FFFDF9', surfaceRaised: '#FFFDF9', ink: '#2E4A63', primary: '#2E4A63', onPrimary: '#FFFDF9',
-    meta: '#5E6873', link: '#4A6D8C', line: '#E3DCD0', fieldBorder: '#8E8474', skeleton: '#EAE4D8',
+    // P-53 (§2.10, Fable): #525C66; #5E6873 daba 4.74:1 en el extremo oscuro del papel y 4.51:1 sobre su grano.
+    meta: '#525C66', link: '#4A6D8C', line: '#E3DCD0', fieldBorder: '#8E8474', skeleton: '#EAE4D8',
     selected: '#E6EDF3', selectedBorder: '#2E4A63', brand: '#C9A227', veil: 'rgba(46, 74, 99, 0.45)',
     danger: '#9B2C2C', onDanger: '#FFFDF9',
     ocre: '#755B00', ocreSoft: '#FBF0D0', salvia: '#2F6B4F', salviaSoft: '#E3EFE6',
     terracota: '#9B2C2C', terracotaSoft: '#F6E3E0', pizarra: '#3B5B78', pizarraSoft: '#E6EDF3',
     tonal: '#EAE3D6', offLabel: '#525C66', figure: '#1C2630', rule: '#8E8474',
+    paperTop: '#F9F6F0', paperBottom: '#F0EADF',
   },
   noche: {
     bg: '#141A21', surface: '#1D2630', surfaceRaised: '#27323E', ink: '#F2ECE1', primary: '#F2ECE1', onPrimary: '#141A21',
@@ -60,6 +65,7 @@ export const palettes: Record<Scheme, Palette> = {
     ocre: '#E7C873', ocreSoft: '#3A3112', salvia: '#8FCDA9', salviaSoft: '#1C3A2C',
     terracota: '#F0988E', terracotaSoft: '#45211E', pizarra: '#BBD0E2', pizarraSoft: '#22364A',
     tonal: '#27323E', offLabel: '#A9B4BE', figure: '#F2ECE1', rule: '#6F7E8C',
+    paperTop: '#161D25', paperBottom: '#12171D',
   },
 };
 
@@ -67,6 +73,37 @@ export const palettes: Record<Scheme, Palette> = {
 export const DISABLED_OPACITY = 0.38;
 /** Presión: 8 % más oscuro, encima del relleno. */
 export const PRESSED_OVERLAY = 'rgba(0, 0, 0, 0.08)';
+
+/**
+ * P-53, ronda 9 (5B): una sola luz desde arriba y sombras de dos capas teñidas de tinta (`rgba(46, 74, 99, …)`), solo en
+ * lo que flota: baja en el botón lleno y el flotante, media en la barra y el pie, alta en la hoja; el botón suma un brillo
+ * interior de 1 px. En Noche no hay sombras: lo que flota conserva su superficie y lleva un filete arriba.
+ */
+export type Depth = 'baja' | 'media' | 'alta' | 'boton' | 'boton-presionado';
+
+export const SHADOWS: Record<Depth, string> = {
+  baja: '0 1px 1px rgba(46, 74, 99, 0.10), 0 2px 4px rgba(46, 74, 99, 0.08)',
+  media: '0 -4px 12px rgba(46, 74, 99, 0.06)',
+  alta: '0 -2px 6px rgba(46, 74, 99, 0.08), 0 -12px 32px rgba(46, 74, 99, 0.12)',
+  boton: 'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 1px rgba(46, 74, 99, 0.10), 0 2px 4px rgba(46, 74, 99, 0.08)',
+  'boton-presionado': 'inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+};
+
+/** La sombra de lo que flota, como `boxShadow` (Android y web); vacía en Noche. */
+export function floatShadow(scheme: Scheme, depth: Depth): { boxShadow?: string } {
+  return scheme === 'noche' ? {} : { boxShadow: SHADOWS[depth] };
+}
+
+/** La sombra del botón: solo el lleno (primario o destructivo lleno), no apagado; presionado conserva el brillo. */
+export function buttonShadow(scheme: Scheme, level: 'primario' | 'secundario' | 'terciario', disabled: boolean, pressed: boolean): { boxShadow?: string } {
+  if (level !== 'primario' || disabled) return {};
+  return floatShadow(scheme, pressed ? 'boton-presionado' : 'boton');
+}
+
+/** En la web, la sombra del botón se apaga en 120 ms al presionar; con «Reducir movimiento», sin transición. */
+export function shadowTransition(reduced: boolean, web: boolean): object {
+  return reduced || !web ? {} : { transitionProperty: 'box-shadow', transitionDuration: '120ms', transitionTimingFunction: 'ease-out' };
+}
 
 /**
  * Familias que la app carga (Root, `fontSources`). P-53 (F2, elegida por Ignacio el 15 dic): la sans es Libre Franklin

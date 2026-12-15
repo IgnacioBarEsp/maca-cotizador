@@ -51,10 +51,19 @@ describe('SystemSheet', () => {
     // El doble de Pressable no dibuja `focusable`; que Tab no lo alcance lo mide Edge en `capturar-vitrina.mjs`.
   });
 
-  it('en Noche: velo negro al 60 % y superficie alta', () => {
+  it('en Noche (P-53, 5B): velo negro al 60 %, la superficie (no sube de tono) con filete arriba y sin sombra', () => {
     const markup = draw(sheet(true), 'noche');
     expect(markup).toContain('"backgroundColor":"rgba(0, 0, 0, 0.6)"');
-    expect(markup).toContain('"backgroundColor":"#27323E"');
+    expect(markup).toContain('"backgroundColor":"#1D2630","borderTopWidth":1,"borderColor":"#33404D"');
+    // Caso negativo: `surfaceRaised` (#27323E) igualaba al relleno tonal.
+    expect(markup).not.toContain('"backgroundColor":"#27323E"');
+    expect(markup).not.toContain('boxShadow');
+  });
+
+  it('en Día (P-53, 5B): la hoja lleva la sombra alta de dos capas teñida de tinta, nunca la negra de antes', () => {
+    const markup = draw(sheet(true), 'dia');
+    expect(markup).toContain('"boxShadow":"0 -2px 6px rgba(46, 74, 99, 0.08), 0 -12px 32px rgba(46, 74, 99, 0.12)"');
+    expect(markup).not.toContain('shadowColor');
   });
 
   it('con «Reducir movimiento» no se desplaza: solo funde', () => {

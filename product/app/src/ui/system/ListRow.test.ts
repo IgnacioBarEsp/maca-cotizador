@@ -12,7 +12,7 @@ vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.
 
 import { ListRow, rowStacks } from './ListRow';
 import { Surface } from './Surface';
-import { quantityFieldWidth, Stepper, stepValue } from './Stepper';
+import { quantityFieldWidth, quantitySlotWidth, Stepper, stepValue } from './Stepper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, DISABLED_OPACITY, palettes } from './tokens';
@@ -58,8 +58,11 @@ describe('ListRow', () => {
   it('lote 4 (P-50): miniatura antes del texto, varias líneas de meta y el nombre que se oye', () => {
     const markup = draw(row({ leading: createElement('span', null, 'foto'), meta: ['$9.00 el tallo', '12 tallos · $108.00'], value: undefined, accessibilityLabel: 'Cambiar Rosa' }));
     expect(markup.indexOf('foto')).toBeLessThan(markup.indexOf('Ana López'));
-    expect(markup).toContain('>$9.00 el tallo</span>');
-    expect(markup).toContain('>12 tallos · $108.00</span>');
+    // §2.10 (QA del PR 3, m3): el importe de cada renglón en Caslon y `figure`; el resto del renglón en meta, en la sans.
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$9\.00<\/span> el tallo<\/span>/);
+    expect(markup).toMatch(/>12 tallos · <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$108\.00<\/span><\/span>/);
+    // Caso negativo: el renglón entero no pasa a Caslon.
+    expect(markup).not.toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*>12 tallos/);
     expect(markup).toContain('aria-label="Cambiar Rosa"');
   });
 
@@ -119,19 +122,24 @@ describe('Stepper', () => {
     expect(markup).not.toMatch(/"border(Width|Color)"/);
   });
 
-  it('cifra tabular al centro, anunciada al cambiar', () => {
+  // P-53 (Fable por delegación, §2.9 corregido): la cantidad va en Libre Franklin 600 en un hueco fijo, no en Caslon.
+  it('cantidad en Franklin 600 al centro de un hueco fijo, anunciada al cambiar', () => {
     const markup = draw(stepper());
     expect(markup).toContain('>3 tallos</span>');
-    expect(markup).toContain('"fontVariant":["tabular-nums"]');
+    expect(markup).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*"minWidth":48[^>]*>3 tallos</);
+    expect(markup).not.toContain('LibreCaslonText');
     expect(markup).toContain('aria-live="polite"');
     expect(markup).toContain('aria-label="Tallos: 3 tallos"');
   });
 
-  it('en el mínimo el − queda al 38 % y deshabilitado; caso negativo: el + no', () => {
+  it('en el mínimo el − queda apagado (P-53: ícono en offLabel, sin opacidad); caso negativo: el + no', () => {
     const markup = draw(stepper({ value: 0 }));
     expect(markup).toMatch(/aria-label="Quitar uno, Tallos" aria-disabled="true"/);
     expect(markup).not.toMatch(/aria-label="Agregar uno, Tallos" aria-disabled="true"/);
-    expect(markup).toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).toMatch(/aria-label="Quitar uno, Tallos" aria-disabled="true"[^>]*><svg data-icon="Minus"[^>]*data-color="#525C66"/);
+    expect(markup).toMatch(/aria-label="Agregar uno, Tallos"[^>]*><svg data-icon="Plus"[^>]*data-color="#2E4A63"/);
+    for (const scheme of ['dia', 'noche'] as const) expect(contrast(palettes[scheme].offLabel, palettes[scheme].tonal)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('nunca sale de [min, max]', () => {
@@ -167,6 +175,9 @@ describe('Stepper', () => {
     expect(quantityFieldWidth('12.5', 1)).toBeGreaterThan(48);
     expect(quantityFieldWidth('18', 2)).toBeGreaterThan(48);
     expect(quantityFieldWidth('0.1234567', 2)).toBe(96);
+    // P-53 (Fable): el hueco es fijo hasta tres cifras, así «1» y «185» no mueven los pasos, tampoco al 200 %.
+    for (const scale of [1, 2]) expect(quantitySlotWidth('1', scale)).toBe(quantitySlotWidth('185', scale));
+    expect(quantitySlotWidth('12.5', 2)).toBeGreaterThan(quantitySlotWidth('185', 2));
     const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '18', onChangeText: () => undefined } }));
     // P-53: el campo de la cantidad lleva el radio de control (4), como los pasos; nunca 0 (QA #411, m4, St1).
     expect(markup).toContain('"borderWidth":2,"borderRadius":4');
@@ -184,14 +195,16 @@ describe('Stepper', () => {
   });
 });
 
-describe('Surface (lote 4, P-50)', () => {
-  it('superficie con radio de tarjeta y 16 a los lados, sin borde; en Noche cambia con el tema', () => {
+describe('Surface (lote 4, P-50; P-53, 4B)', () => {
+  it('sin caja: sin relleno ni radio, entre dos filetes de 1 px en `rule`; en Noche cambia con el tema', () => {
     const dia = draw(createElement(Surface, { testID: 'receta', children: 'x' }));
-    expect(dia).toContain(`"backgroundColor":"${palettes.dia.surface}"`);
-    expect(dia).toContain('"borderRadius":16');
-    expect(dia).toContain('"paddingHorizontal":16');
+    expect(dia).not.toContain('"backgroundColor"');
+    expect(dia).not.toContain('"borderRadius"');
+    expect(dia).toContain('"borderTopWidth":1,"borderBottomWidth":1');
+    expect(dia).toContain(`"borderColor":"${palettes.dia.rule}"`);
+    // Caso negativo: no vuelve a ser tarjeta con contorno.
     expect(dia).not.toMatch(/"borderWidth"/);
-    expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"backgroundColor":"${palettes.noche.surface}"`);
+    expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"borderColor":"${palettes.noche.rule}"`);
   });
 });
 

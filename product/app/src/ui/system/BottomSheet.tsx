@@ -11,7 +11,7 @@ import { KeyboardRoom, Modal } from '../sheet';
 import { SystemIcon } from './Icon';
 import { dragCloses, sheetEnter, sheetExit, veilDuration } from './motion';
 import { useSystem } from './SystemProvider';
-import { DISABLED_OPACITY, heights, radii, spacing } from './tokens';
+import { DISABLED_OPACITY, floatShadow, heights, radii, spacing } from './tokens';
 
 /**
  * «Reducir movimiento» ya lo resuelve `motion.ts` (fundido de 120 ms sin desplazamiento). Si además lo aplicara Reanimated,
@@ -88,7 +88,7 @@ export function nextFooterInside(inside: boolean, footerHeight: number, roomHeig
 
 /** La hoja sin ventana: se dibuja en línea en la vitrina y dentro de `SystemSheet`. */
 export function SheetPanel({ title, onClose, children, footer, accessibilityLabel, onDrag, dismissible = true, roomHeight, trapFocus = false, initialFooterHeight = 0 }: SheetPanelProps) {
-  const { c, t } = useSystem();
+  const { c, t, scheme } = useSystem();
   const insets = useSafeAreaInsets();
   const [footerInside, setFooterInside] = useState(() => footerScrolls(initialFooterHeight, roomHeight));
   const footerHeight = useRef(initialFooterHeight);
@@ -118,7 +118,7 @@ export function SheetPanel({ title, onClose, children, footer, accessibilityLabe
       accessibilityLabel={accessibilityLabel ?? title}
       {...(trapFocus ? ({ onKeyDown: keepTabInside } as object) : {})}
       onLayout={(event) => { height.current = event.nativeEvent.layout.height; }}
-      style={[styles.panel, { backgroundColor: c.surfaceRaised }]}
+      style={[styles.panel, { backgroundColor: c.surface }, scheme === 'noche' ? { borderTopWidth: 1, borderColor: c.line } : floatShadow(scheme, 'alta')]}
     >
       <View testID="asa" style={styles.handleZone} {...drag.panHandlers}>
         <View style={[styles.handle, { backgroundColor: c.fieldBorder }]} />
@@ -223,8 +223,9 @@ const styles = StyleSheet.create({
   // Con teclado y texto al 200 % el alto disponible es poco: la hoja no pasa del 92 %, el contenido se desplaza y el pie
   // queda entero (Astra R2, G).
   sheetSlot: { maxHeight: '92%', flexShrink: 1 },
-  panel: { maxHeight: '100%', flexShrink: 1, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, overflow: 'hidden',
-    shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: -2 }, elevation: 8 },
+  // P-53 (5B): la hoja es lo más alto; en Día, sombra alta de dos capas teñida de tinta; en Noche, sin sombra, con la
+  // superficie (no sube de tono: `surfaceRaised` igualaba al relleno tonal) y un filete arriba.
+  panel: { maxHeight: '100%', flexShrink: 1, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, overflow: 'hidden' },
   handleZone: { minHeight: heights.touch, alignItems: 'center', justifyContent: 'center' },
   handle: { width: heights.handle.width, height: heights.handle.height, borderRadius: radii.pill },
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.page, paddingRight: spacing.s8, gap: spacing.s8 },

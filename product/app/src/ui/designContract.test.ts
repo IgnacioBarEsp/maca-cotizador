@@ -846,10 +846,11 @@ describe('contrato visual', () => {
       expect(read('quoteEditorParts.tsx')).not.toMatch(ownPieces);
       for (const file of ['QuoteFlow.tsx', 'quoteEditorParts.tsx']) expect(read(file)).not.toMatch(offScale);
       const parts = read('quoteEditorParts.tsx');
-      expect(parts).toMatch(/<ListRow testID="identidad"[^>]*leading=\{photo\}/);
+      expect(parts).toMatch(/<ListRow testID="identidad"[^>]*leading=\{photo\} liftLeading/);
       expect(parts).toMatch(/<ListRow testID="renglon-receta"[\s\S]*?trailing=/);
       expect(parts).toMatch(/<SystemButton level="terciario" icon=\{Plus\} label="Agregar flor o insumo"/);
-      expect(parts.match(/<Surface\b/g)?.length).toBe(2);
+      // P-53 (4B): la receta, «Precios de temporada» y la ficha del ramo, entre filetes.
+      expect(parts.match(/<Surface\b/g)?.length).toBe(3);
     };
     check(source);
     const mutations: [string, string, string][] = [

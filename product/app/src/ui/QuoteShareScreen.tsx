@@ -27,6 +27,7 @@ import { EDITOR_SCHEME } from './quoteScheme';
 import { ActionFooter } from './system/ActionFooter';
 import { SystemSheet } from './system/BottomSheet';
 import { SystemButton, type ButtonProps } from './system/Button';
+import { Paper } from './system/Paper';
 import { ConfirmSheet } from './system/ConfirmSheet';
 import { Notice } from './system/Notice';
 import { SystemProvider, useSystem } from './system/SystemProvider';
@@ -99,8 +100,7 @@ export function QuoteShareScreen(props: Props) {
 }
 
 function CardPage({ children }: { children: React.ReactNode }) {
-  const { c } = useSystem();
-  return <View style={[styles.page, { backgroundColor: c.bg }]}><ToastProvider>{children}</ToastProvider></View>;
+  return <Paper style={styles.page}><ToastProvider>{children}</ToastProvider></Paper>;
 }
 
 function QuoteCard({ api, quote, description, onChangeDescription, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {

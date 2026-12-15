@@ -67,9 +67,15 @@ describe('P-53 · pruebas de forma del delta §5', () => {
     // En el código: solo lo que flota escribe sombra; un campo solo puede pintar su anillo de foco.
     const FLOATING = new Set(['ActionFooter.tsx', 'BottomSheet.tsx', 'Button.tsx', 'ConfirmSheet.tsx', 'Fab.tsx', 'NavBar.tsx', 'Toast.tsx', 'Vitrina.tsx']);
     const here = __dirname;
-    const wrong = readdirSync(here).filter((name) => name.endsWith('.tsx') && !FLOATING.has(name))
-      .filter((name) => shadowsIn(readFileSync(join(here, name), 'utf8')));
+    // La única excepción del contenido: la foto del ramo lleva la sombra baja (5B, §2.10), solo con `liftLeading`.
+    const PHOTO = "liftLeading && [styles.lifted, floatShadow(scheme, 'baja')]";
+    const code = (name: string) => readFileSync(join(here, name), 'utf8').replace(name === 'ListRow.tsx' ? PHOTO : '\0', '');
+    const wrong = readdirSync(here).filter((name) => name.endsWith('.tsx') && !FLOATING.has(name)).filter((name) => shadowsIn(code(name)));
     expect(wrong).toEqual([]);
+    expect(readFileSync(join(here, 'ListRow.tsx'), 'utf8')).toContain(PHOTO);
+    const lifted = draw(createElement(ListRow, { title: 'Ramo Luna', meta: 'Para: Ana', leading: 'foto', liftLeading: true, onPress: noop }), 'dia');
+    expect(lifted.match(/boxShadow/g)).toHaveLength(1);
+    expect(lifted).toMatch(/data-testid="fila-foto"[^>]*boxShadow/);
     expect(shadowsIn("const card = { shadowColor: '#000', elevation: 4 };")).toBe(true);
     expect(shadowsIn('const card = { boxShadow: `0 2px 4px rgba(0, 0, 0, 0.1)` };')).toBe(true);
     expect(shadowsIn('const halo = { boxShadow: `0 0 0 3px ${look.halo}` };')).toBe(false);

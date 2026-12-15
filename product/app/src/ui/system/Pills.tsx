@@ -197,7 +197,7 @@ export interface AgendaRowProps {
   noDeposit?: boolean;
   onPress?: () => void;
   /** Anchos ya medidos (nombre completo de la clienta y lugar del renglón), para abrir ya acomodada; también en pruebas. */
-  measured?: { name: number; room: number };
+  measured?: { name: number; room: number; said?: number };
 }
 
 export function AgendaRow(props: AgendaRowProps) {
@@ -212,7 +212,12 @@ export function AgendaRow(props: AgendaRowProps) {
   // clienta y tamaño de texto, así el cambio de forma no la hace volver y oscilar.
   const [nameWidth, setNameWidth] = useState(props.measured?.name ?? 0);
   const [roomWidth, setRoomWidth] = useState(props.measured?.room ?? 0);
+  const [saidWidth, setSaidWidth] = useState(props.measured?.said ?? 0);
   const [wrappedFor, setWrappedFor] = useState('');
+  // Fable por delegación (15 dic, noche): «modalidad · nombre», como la especificación y el prototipo, en el segundo
+  // renglón y en el tercero. Si los dos no caben, la modalidad cede primero y el nombre se queda.
+  const said = mode ? `${mode} · ${client}` : client;
+  const modeShown = Boolean(mode) && (large || agendaModeFits(saidWidth, roomWidth));
   const key = `${client}|${scale}`;
   if (!large && wrappedFor !== key && agendaNeedsWrap(nameWidth, roomWidth)) setWrappedFor(key);
   const dropped = !large && wrappedFor === key;
@@ -239,8 +244,10 @@ export function AgendaRow(props: AgendaRowProps) {
                 renglón, que no se ve, y la clienta se queda; si ni la clienta cabe, baja entera al tercer renglón. */}
             <View testID="agenda-quien" onLayout={(event) => { if (!large) setRoomWidth(event.nativeEvent.layout.width); }}
               style={[styles.who, { height: agendaLineHeight(scale) }, large && styles.whoLarge]}>
-              <Text testID="agenda-clienta" style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{client}</Text>
-              {mode ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
+              <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>
+                {modeShown ? <Text testID="agenda-modalidad">{`${mode} · `}</Text> : null}
+                <Text testID="agenda-clienta">{client}</Text>
+              </Text>
             </View>
             </>)}
           </View>
@@ -249,6 +256,7 @@ export function AgendaRow(props: AgendaRowProps) {
         {dropped ? <AgendaPersonLine client={client} mode={mode} /> : null}
       </View>
       <MeasureText style={t.meta} text={client} onWidth={setNameWidth} />
+      {mode ? <MeasureText style={t.meta} text={said} onWidth={setSaidWidth} /> : null}
     </Pressable>
   );
 }
@@ -266,7 +274,6 @@ const styles = StyleSheet.create({
   agendaLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.s8 },
   who: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s4, overflow: 'hidden' },
   whoLarge: { height: 'auto', overflow: 'visible' },
-  mode: { flexShrink: 0 },
   // Lugar sin límite para medir un texto en un renglón, sin ocupar lugar ni verse.
   measureRoom: { position: 'absolute', left: 0, top: 0, width: 9999, alignItems: 'flex-start', opacity: 0 },
   grow: { flexShrink: 1, minWidth: 0 },

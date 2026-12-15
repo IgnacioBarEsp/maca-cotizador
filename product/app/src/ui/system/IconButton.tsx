@@ -7,7 +7,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { tonalOf } from './tonal';
-import { DISABLED_OPACITY, heights, iconTokens, radii, type Palette } from './tokens';
+import { heights, iconTokens, radii, type Palette } from './tokens';
 
 export type IconTone = 'tinta' | 'meta';
 
@@ -37,10 +37,11 @@ export function IconButton({ icon, label, onPress, tone = 'tinta', disabled = fa
       disabled={disabled}
       onPress={onPress}
       hitSlop={0}
-      style={({ pressed }) => [styles.base, { opacity: disabled ? DISABLED_OPACITY : 1, backgroundColor: pressed && !disabled ? tonalOf(c) : 'transparent' }]}
+      // P-53: apagado sin opacidad; el ícono pasa a `offLabel` (4.5:1 o más sobre el fondo y la superficie).
+      style={({ pressed }) => [styles.base, { backgroundColor: pressed && !disabled ? tonalOf(c) : 'transparent' }]}
     >
       <View pointerEvents="none">
-        <SystemIcon icon={icon} color={iconButtonColor(c, tone)} size={iconTokens.size} />
+        <SystemIcon icon={icon} color={disabled ? c.offLabel : iconButtonColor(c, tone)} size={iconTokens.size} />
       </View>
     </Pressable>
   );

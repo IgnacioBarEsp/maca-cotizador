@@ -35,6 +35,8 @@ function attributes(props: Props, extra: Record<string, unknown> = {}): Record<s
     // Que el botón escucha la tecla (Reemplazo Astra R3, X: sin esto, Enter mantenido vuelve a repetir).
     'data-keys': typeof props.onKeyDown === 'function' && typeof props.onKeyUp === 'function' ? 'true' : undefined,
     'data-max-font-scale': typeof props.maxFontSizeMultiplier === 'number' ? String(props.maxFontSizeMultiplier) : undefined,
+    // Que una capa no atrapa los toques (QA #412, m5, P4).
+    'data-pointer-events': typeof props.pointerEvents === 'string' ? props.pointerEvents : undefined,
     ...extra,
   };
 }
@@ -51,6 +53,7 @@ export const reactNativeDouble = {
   View: block('div'),
   Text: block('span'),
   ScrollView: block('div'),
+  Image: (props: Props) => createElement('img', attributes(props, { 'data-resize': props.resizeMode })),
   ActivityIndicator: (props: Props) => createElement('progress', attributes(props, { 'data-color': props.color })),
   Pressable: (props: Props) => createElement('button', attributes(props, { disabled: props.disabled ? true : undefined, type: 'button' }), children(props)),
   TextInput: (props: Props) => createElement('input', attributes(props, {
@@ -108,4 +111,8 @@ export const svgDouble = {
   default: (props: Props) => createElement('svg', { 'data-svg': 'moño', 'aria-hidden': props['aria-hidden'] ? 'true' : undefined, width: props.width }, children(props)),
   Path: (props: Props) => createElement('path', { d: props.d, stroke: props.stroke, fill: props.fill }),
   Circle: (props: Props) => createElement('circle', { r: props.r, fill: props.fill, stroke: props.stroke, 'stroke-dasharray': props.strokeDasharray }),
+  Defs: (props: Props) => createElement('defs', null, children(props)),
+  LinearGradient: (props: Props) => createElement('linearGradient', { id: props.id, x1: props.x1, y1: props.y1, x2: props.x2, y2: props.y2 }, children(props)),
+  Stop: (props: Props) => createElement('stop', { offset: props.offset, 'stop-color': props.stopColor }),
+  Rect: (props: Props) => createElement('rect', { fill: props.fill, width: props.width, height: props.height }),
 };

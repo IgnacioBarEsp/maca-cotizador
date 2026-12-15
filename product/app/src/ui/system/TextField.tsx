@@ -5,6 +5,7 @@
 // para lo que aún no se puede usar (`editable={false}`).
 import { useState, type Ref } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
+import { AmountText } from './AmountText';
 import { useSystem } from './SystemProvider';
 import type { Palette } from './tokens';
 import { DISABLED_OPACITY, heights, radii, spacing } from './tokens';
@@ -110,7 +111,7 @@ export function SystemField({ label, value, onChangeText, error, hint, placehold
         </View>
       </View>
       {error ? <Text accessibilityLiveRegion="polite" style={[t.meta, { color: c.terracota }]}>{error}</Text>
-        : hint ? <Text style={[t.meta, { color: c.meta }]}>{hint}</Text> : null}
+        : hint ? <Text style={[t.meta, { color: c.meta }]}><AmountText text={hint} /></Text> : null}
     </View>
   );
 }

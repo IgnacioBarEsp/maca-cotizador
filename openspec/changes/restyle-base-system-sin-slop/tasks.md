@@ -27,14 +27,15 @@
 
 ## 4. PR 3 · superficies y profundidad
 
-- [ ] 4.1 Papel con luz (5A): degradado y grano fijo.
-- [ ] 4.2 Sombras de lo que flota (5B), Noche con filete, sin animar con movimiento reducido.
-- [ ] 4.3 Capturas y comparación con el prototipo; Android exportado.
-- [ ] 4.4 Fila entre filetes (4B): `Surface` sin relleno ni radio, filete de 1 px arriba y abajo en `borde-campo`.
-- [ ] 4.5 Apagado del `Stepper` y del `IconButton` sin opacidad: ícono en `offLabel`.
+- [x] 4.1 Papel con luz (5A): `Paper` con degradado `paperTop` → `paperBottom` y grano fijo de 128 px repetido (`assets/brand/papel-grano.png`), en las páginas del editor, la tarjeta y la vitrina. Contrastes de texto sobre los dos extremos en `Paper.test.ts`.
+- [x] 4.2 Sombras de lo que flota (5B) con `boxShadow` teñido de tinta: baja con brillo en el botón lleno y el flotante (solo brillo al presionar, 120 ms en la web), media en la barra y el pie, alta en la hoja. Noche sin sombras, con su superficie y filete; sin transición con «Reducir movimiento». `Surface` pasa a 4B (entre filetes) y el apagado de `Stepper` e `IconButton` deja la opacidad por `offLabel`.
+- [x] 4.3 Capturas en Edge a 360 × 800 (vitrina 0 FAIL; editor y tarjeta sin hallazgos) y `comparacion-pr3.png`; `expo export --platform android` compila con el grano dentro. Vitest 1748/1748, `tsc` sin errores, `src/flows` 9/9.
+- [x] 4.4 Fila entre filetes (4B): `Surface` sin relleno ni radio, filete de 1 px arriba y abajo en `borde-campo`.
+- [x] 4.5 Apagado del `Stepper` y del `IconButton` sin opacidad: ícono en `offLabel`.
 - [ ] 4.6 3A: nombres de tarifa enteros en Libre Franklin 600 de 13 px; el precio de abajo en Caslon.
 - [ ] 4.7 2A: «Completar anticipo» como botón secundario con raya, bajo «Importe» (con su lote si la pantalla aún no usa el kit).
 - [ ] 4.8 Rótulos de §2.9 «Fuera de la vitrina»: «No disponible» y «Pendiente» como palabra en tinta 600 sin caja; «No se guardó» con triángulo y texto en terracota 600 (con su lote si la pantalla aún no usa el kit).
+- [x] 4.9 Revisión R1 de QA del #412 y visto bueno de Fable: la ficha del ramo entre filetes en `Surface`, sin divisor fino, y su foto con la sombra baja en Día (`ListRow` `liftLeading`; M1); el aviso flotante con la sombra media teñida en Día y ninguna en Noche (m1); `meta` de Día en `#525C66`, medido sobre el tonal y sobre el píxel más oscuro del grano (m2); todo importe chico en Caslon y `figure` con su palabra de dinero en su tono (`AmountText`: renglones de receta y filas, «Te cuesta» de la cabecera, opciones de «Apartar», «Quedará saldo» en salvia; m3); el grano solo en la web, Android con el degradado hasta medirlo en un teléfono (m4, salida de §2.10); pruebas de que el editor, la tarjeta y «Apartar» van sobre el papel, del presionado del botón y del flotante, del radio de la caja de sombra y de `pointerEvents` (m5). Decisiones de Fable: la cantidad del `Stepper` en Franklin 600 en un hueco fijo de tres cifras, y «modalidad · nombre» en el segundo y el tercer renglón de la agenda (la modalidad cede primero). Nit n1 (filete claro del flotante en Noche) queda como está: lo que flota en Noche lleva filete.
 
 ## 5. Cierre
 

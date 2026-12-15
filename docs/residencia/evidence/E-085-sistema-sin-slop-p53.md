@@ -2,7 +2,7 @@
 
 Issue: [#409](https://github.com/IgnacioBarEsp/maca-cotizador/issues/409). Change: `restyle-base-system-sin-slop` (tareas y
 readiness en su carpeta de OpenSpec). Galería: P-53 en [11-galeria.md](../ux/11-galeria.md). Capturas por PR:
-[PR 1](../ux/propuestas/p53/pr1/capturas.md) · [PR 2](../ux/propuestas/p53/pr2/capturas.md).
+[PR 1](../ux/propuestas/p53/pr1/capturas.md) · [PR 2](../ux/propuestas/p53/pr2/capturas.md) · [PR 3](../ux/propuestas/p53/pr3/capturas.md).
 
 ## Qué se entrega
 
@@ -49,3 +49,16 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
 - **Revisión R2 de QA del PR 1** (`REVISION-P53-1-R2.md`, fuera del repositorio): 1 Major. M1 corregido (tarea 2.8): `t.money`
   ya no va en una frase; cada importe en su `<Text>` (`AmountText`), en Caslon y `figure`, con su prueba. n1 (cantidad del
   `Stepper`) lo decidió Fable para el PR 3: Franklin 600 con ancho fijo.
+- **PR 3 (superficies y profundidad).** Papel con luz (`Paper`: degradado y grano fijo) en el editor, la tarjeta y la
+  vitrina; sombras de dos capas teñidas de tinta solo en lo que flota, en Día; Noche con superficie y filete; `Surface`
+  entre filetes (4B); apagado de `Stepper` e `IconButton` en `offLabel`. Vitest 1748/1748, `tsc` sin errores. Edge:
+  vitrina 0 FAIL, editor y tarjeta sin hallazgos. Android exportado con Hermes.
+  [Comparación con la ronda 9](../ux/propuestas/p53/pr3/comparacion-pr3.png). Pendiente: ver la sombra en un teléfono.
+  Integrado con el lote 4 completo: «Apartar pedido» (#408) también va sobre el papel; su script, sin hallazgos.
+  Tras la revisión R1 de QA del #412 (`REVISION-P53-3-R1.md`, fuera del repositorio; 1 Major, 5 Minor y 4 Nit) y el visto
+  bueno de Fable (tarea 4.9): la ficha del ramo entre filetes y su foto con la sombra baja; el aviso flotante con la sombra
+  media teñida (ninguna en Noche); `meta` de Día en `#525C66`; los importes chicos en Caslon y `figure`; la cantidad en
+  Franklin 600 con hueco fijo; «modalidad · nombre» en la agenda. **El grano queda solo en la web:** en Android, React
+  Native arma un mapa de bits del tamaño de la vista para el mosaico y lo repite en píxeles físicos; mientras no se mida
+  en un teléfono, Android lleva solo el degradado, la salida que prevé ESPECIFICACION §2.10. Pendiente: medir la sombra
+  y el grano en un teléfono real.

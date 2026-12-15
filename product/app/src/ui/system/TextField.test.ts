@@ -23,7 +23,7 @@ describe('SystemField', () => {
     const markup = draw({});
     expect(markup).toContain('>Importe</span>');
     expect(markup).toContain('"fontSize":13');
-    expect(markup).toContain('"color":"#5E6873"');
+    expect(markup).toContain('"color":"#525C66"');
     expect(markup).toContain('"minHeight":52');
     expect(markup).toContain('"backgroundColor":"#FFFDF9","borderColor":"#8E8474","borderWidth":1');
     expect(markup).toContain('"borderRadius":4');

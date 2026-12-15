@@ -1,13 +1,15 @@
-// Botón flotante extendido (tokens.css §20): solo en raíces, 56 de alto, lleno tinta con texto marfil, radio de cápsula y
-// sombra (la única pieza con sombra además de hojas y avisos). `compact` deja solo el ícono, 56 × 56, con el mismo nombre
+// Botón flotante extendido (tokens.css §20): solo en raíces, 56 de alto, lleno tinta con texto marfil. Desde P-53 tiene la
+// forma del botón lleno (B3: radio 4 y etiqueta en Caslon) y su profundidad (5B): brillo interior y sombra baja teñida de
+// tinta en Día, que al presionar se queda solo con el brillo; en Noche, sin sombra y con un filete claro de 1 px. `compact` deja solo el ícono, 56 × 56, con el mismo nombre
 // hablado; por omisión se compacta al 200 % (texto ≥ 1.5×), para no tapar media lista. La pantalla decide dónde va
 // (abajo a la derecha, sobre la barra) y deja `heights.listBottom` libre al final de la lista.
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { LARGE_TEXT, useTextScale } from '../textScale';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
-import { heights, iconTokens, PRESSED_OVERLAY, radii, spacing, type Scheme } from './tokens';
+import { floatShadow, heights, iconTokens, PRESSED_OVERLAY, radii, shadowTransition, spacing, type Scheme } from './tokens';
 
 export interface FabProps {
   icon: LucideIcon;
@@ -24,19 +26,22 @@ export function fabCompacts(textScale: number): boolean {
   return textScale >= LARGE_TEXT;
 }
 
-/** Sombra de Fable: Día 0 4 14 tinta al 22 %; Noche 0 6 18 negro al 40 %. */
-export function fabShadow(scheme: Scheme) {
+/** Profundidad del flotante (P-53, 5B): en Día, brillo y sombra baja (solo brillo al presionar); en Noche, filete claro. */
+export function fabShadow(scheme: Scheme, pressed = false): object {
   return scheme === 'noche'
-    ? { shadowColor: '#000000', shadowOpacity: 0.4, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 }
-    : { shadowColor: '#2E4A63', shadowOpacity: 0.22, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 6 };
+    ? { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.14)' }
+    : floatShadow(scheme, pressed ? 'boton-presionado' : 'boton');
 }
 
 export function Fab({ icon, label, onPress, compact, style }: FabProps) {
-  const { c, t, scheme } = useSystem();
+  const { c, t, scheme, reduced } = useSystem();
   const small = compact ?? fabCompacts(useTextScale());
+  const [pressed, setPressed] = useState(false);
   return (
-    <View style={[styles.wrap, fabShadow(scheme), style]}>
+    <View style={[styles.wrap, fabShadow(scheme, pressed), shadowTransition(reduced, Platform.OS === 'web'), style]}>
       <Pressable
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}

@@ -12,7 +12,7 @@ import { LARGE_TEXT, useTextScale } from '../textScale';
 import { toastEnter } from './motion';
 import { useSystem } from './SystemProvider';
 import type { Palette } from './tokens';
-import { heights, motionTokens, radii, spacing } from './tokens';
+import { floatShadow, heights, motionTokens, radii, spacing } from './tokens';
 
 export const TOAST_LIFE_MS = motionTokens.toastLife;
 
@@ -39,7 +39,7 @@ export interface UndoToastProps {
 }
 
 export function UndoToast({ text, onUndo, onDone }: UndoToastProps) {
-  const { c, t, reduced } = useSystem();
+  const { c, t, reduced, scheme } = useSystem();
   const look = toastLook(c);
   const large = useTextScale() >= LARGE_TEXT;
   const enter = toastEnter(reduced);
@@ -48,7 +48,7 @@ export function UndoToast({ text, onUndo, onDone }: UndoToastProps) {
   useEffect(() => { shown.value = withTiming(1, { duration: enter.duration, reduceMotion: ReduceMotion.Never }); }, [shown, enter.duration]);
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: enter.rise * (1 - shown.value) }] }));
   return (
-    <Animated.View style={[styles.toast, large && styles.toastLarge, style, { backgroundColor: look.background }]}>
+    <Animated.View style={[styles.toast, floatShadow(scheme, 'media'), large && styles.toastLarge, style, { backgroundColor: look.background }]}>
       <Text accessibilityLiveRegion="polite" style={[t.body, large ? styles.textLarge : styles.text, { color: look.text }]}>{text}</Text>
       {onUndo ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Deshacer: ${text}`} onPress={() => { onUndo(); onDone?.(); }} style={[styles.action, large && styles.actionLarge]}>
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   toast: {
     minHeight: heights.touch + spacing.s8, borderRadius: radii.field, flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', paddingLeft: spacing.s16, paddingRight: spacing.s4, paddingVertical: spacing.s4, columnGap: spacing.s8,
-    shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
+    // QA #412, m1 (§2.10): la sombra media teñida de tinta en Día y ninguna en Noche; nunca negra (`floatShadow`).
   },
   text: { flex: 1, minWidth: 0, paddingVertical: spacing.s8 },
   toastLarge: { flexDirection: 'column', alignItems: 'stretch', paddingRight: spacing.s16 },
