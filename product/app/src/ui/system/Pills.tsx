@@ -61,7 +61,7 @@ export function MoneyLabel({ money }: { money: Money }) {
   const { c, t } = useSystem();
   const look = moneyLook(money);
   if (look.pill) return <Pill text={look.text} tone={look.tone} spoken={look.text} />;
-  return <Text accessibilityLabel={look.text} style={[t.rowTitle, t.money, styles.money, { color: toneColors(c, look.tone).text }]}>{look.text}</Text>;
+  return <Text accessibilityLabel={look.text} style={[t.rowTitle, styles.money, { color: toneColors(c, look.tone).text }]}>{look.text}</Text>;
 }
 
 /**

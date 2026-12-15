@@ -123,12 +123,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s8 },
   // Con la cifra escrita, en una fila de receta: los pasos pegados al campo, como el prototipo (2 px, el token de 4).
   rowCompact: { gap: spacing.s4 },
-  step: { width: heights.touch, height: heights.touch, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  step: { width: heights.touch, height: heights.touch, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   overlay: { backgroundColor: PRESSED_OVERLAY },
   figure: { minWidth: heights.touch, textAlign: 'center', flexShrink: 1 },
   // 48 de alto y de ancho mínimo; el borde de 2 es el anillo de foco (tinta) o el error (terracota), transparente en reposo.
   input: {
     minWidth: heights.touch, minHeight: heights.touch, maxWidth: QUANTITY_MOST, paddingHorizontal: spacing.s4, paddingVertical: 0, textAlign: 'center',
-    borderWidth: 2, borderRadius: radii.field - spacing.s4, outlineStyle: 'none',
+    borderWidth: 2, borderRadius: radii.control, outlineStyle: 'none',
   } as object,
 });

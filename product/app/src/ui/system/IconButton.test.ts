@@ -43,7 +43,7 @@ describe('IconButton', () => {
 
   it('al presionar aparece el relleno tonal', () => {
     pressedState.value = true;
-    expect(draw(button())).toContain('"backgroundColor":"#EAE4D8"');
+    expect(draw(button())).toContain('"backgroundColor":"#EAE3D6"');
   });
 
   it('caso negativo: deshabilitado al 38 %, sin relleno aunque se presione', () => {

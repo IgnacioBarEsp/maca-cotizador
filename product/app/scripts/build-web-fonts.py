@@ -1,4 +1,4 @@
-"""Builds the six brand fonts of the web app as WOFF2 with only the Latin alphabet (#233).
+"""Builds the five brand fonts of the web app as WOFF2 with only the Latin alphabet (#233).
 
 Android and iPhone keep the full TTF files of @expo-google-fonts; only the web loads these. Run it again only when the
 font packages change:
@@ -20,10 +20,9 @@ LATIN = (
 FONTS = [
     ('libre-caslon-text/400Regular/LibreCaslonText_400Regular.ttf', 'LibreCaslonText_400Regular'),
     ('libre-caslon-text/400Regular_Italic/LibreCaslonText_400Regular_Italic.ttf', 'LibreCaslonText_400Regular_Italic'),
-    ('plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf', 'PlusJakartaSans_400Regular'),
-    ('plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf', 'PlusJakartaSans_500Medium'),
-    ('plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf', 'PlusJakartaSans_600SemiBold'),
-    ('plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf', 'PlusJakartaSans_700Bold'),
+    ('libre-franklin/400Regular/LibreFranklin_400Regular.ttf', 'LibreFranklin_400Regular'),
+    ('libre-franklin/500Medium/LibreFranklin_500Medium.ttf', 'LibreFranklin_500Medium'),
+    ('libre-franklin/600SemiBold/LibreFranklin_600SemiBold.ttf', 'LibreFranklin_600SemiBold'),
 ]
 
 

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LARGE_TEXT, useTextScale } from '../textScale';
+import { AmountText } from './AmountText';
 import { SystemButton, type ButtonProps } from './Button';
 import { toneColors } from './Pills';
 import { useReserveToastSpace } from './Toast';
@@ -88,7 +89,8 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
     <>
       {label ? <Text style={[t.label, { color: c.meta }]}>{label}</Text> : null}
       {figure ? <Text style={[t.footerFigure, { color: figureColor }]} numberOfLines={1}>{figure}</Text> : null}
-      {detail ? <Text testID="pie-detalle" style={[t.meta, t.money, { color: footerDetailColor(c, detailTone) }]}>{detail}</Text> : null}
+      {/* P-53 (§2.10): la palabra del detalle lleva el tono; su importe, Caslon y `figure` (QA #410 R2, M1). */}
+      {detail ? <Text testID="pie-detalle" style={[t.meta, { color: footerDetailColor(c, detailTone) }]}><AmountText text={detail} /></Text> : null}
     </>
   );
   return (

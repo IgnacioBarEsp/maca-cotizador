@@ -315,10 +315,11 @@ describe('pie de acción', () => {
     }));
     expect(markup).toContain('aria-label="$1,040.00 Ganas $640.00"');
     // La cifra va arriba (serif 22, en tinta) y el detalle debajo, en 13.
-    expect(markup.indexOf('>$1,040.00</span>')).toBeLessThan(markup.indexOf('>Ganas $640.00</span>'));
-    expect(markup).toMatch(/"fontSize":13,"lineHeight":18,"fontVariant":\["tabular-nums"\],"color":"#2F6B4F"\}"[^>]*>Ganas \$640\.00</);
+    expect(markup.indexOf('>$1,040.00</span>')).toBeLessThan(markup.indexOf('>Ganas '));
+    // P-53 (§2.10; QA #410 R2, M1): la palabra en salvia y en la sans; su importe en Caslon y `figure`.
+    expect(markup).toMatch(/"fontSize":13,"lineHeight":18,"color":"#2F6B4F"\}"[^>]*>Ganas <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$640\.00</);
     const loss = draw(createElement(ActionFooter, { figure: '$360.00', detail: 'Pierdes $40.00', detailTone: 'terracota', action: { label: 'Ver para enviar', onPress: () => undefined } }));
-    expect(loss).toMatch(/"color":"#9B2C2C"\}"[^>]*>Pierdes \$40\.00</);
+    expect(loss).toMatch(/"color":"#9B2C2C"\}"[^>]*>Pierdes <span[^>]*>\$40\.00</);
     // Caso negativo: sin detalle no aparece ningún renglón vacío.
     expect(draw(footer())).not.toContain('pie-detalle');
     for (const scheme of ['dia', 'noche'] as const) {

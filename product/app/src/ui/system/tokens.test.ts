@@ -27,6 +27,23 @@ describe('color', () => {
     expect(contrast('#CFC6B8', '#FFFDF9')).toBeLessThan(3);
   });
 
+  for (const scheme of ['dia', 'noche'] as const) {
+    const c = palettes[scheme];
+    it(`${scheme} (P-53): la cifra de dinero, la etiqueta apagada y el filete miden lo de Fable`, () => {
+      for (const back of [c.bg, c.surface]) expect(contrast(c.figure, back), `cifra sobre ${back}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.offLabel, c.tonal), 'etiqueta apagada sobre tonal').toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.onPrimary, c.primary), 'etiqueta del botón lleno').toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.onDanger, c.danger), 'etiqueta del destructivo lleno').toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.rule, c.bg), 'filete').toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it('P-53: en Día meta sobre tonal no llega (4.44:1), por eso el apagado usa #525C66 (5.34:1)', () => {
+    expect(contrast('#5E6873', '#EAE3D6')).toBeLessThan(4.5);
+    expect(contrast(palettes.dia.offLabel, palettes.dia.tonal)).toBeCloseTo(5.34, 1);
+    expect(contrast(palettes.dia.figure, palettes.dia.bg)).toBeCloseTo(13.6, 0);
+  });
+
   it('la pizarra corregida pasa de 4.6:1 a 6:1 sobre su fondo', () => {
     expect(contrast('#3B5B78', '#E6EDF3')).toBeGreaterThan(6 - 0.1);
   });
@@ -42,6 +59,21 @@ describe('tipografía', () => {
     const t = typeScale();
     for (const style of [t.hero, t.footerFigure]) expect(style.fontVariant).toEqual(['tabular-nums']);
   });
+  it('P-53 (F2): la sans es Libre Franklin 400, 500 y 600; el 700 no se carga', () => {
+    const fonts = Object.values(typeScale()).map((style) => ('fontFamily' in style ? style.fontFamily : null)).filter(Boolean);
+    for (const font of fonts) expect(font).toMatch(/^(LibreCaslonText_400Regular|LibreFranklin_(400Regular|500Medium|600SemiBold))$/);
+  });
+  it('P-53 (B3): la etiqueta del botón lleno va en serif 17/22; la acción de texto en sans 500 de 16; el estado en 600 de 13', () => {
+    const t = typeScale();
+    expect(t.button).toMatchObject({ fontFamily: 'LibreCaslonText_400Regular', fontSize: 17, lineHeight: 22 });
+    expect(t.action).toMatchObject({ fontFamily: 'LibreFranklin_500Medium', fontSize: 16 });
+    expect(t.state).toMatchObject({ fontFamily: 'LibreFranklin_600SemiBold', fontSize: 13 });
+  });
+  it('P-53 (ronda 9): las cifras tabulares solo van en la serif', () => {
+    for (const [name, style] of Object.entries(typeScale())) {
+      if ('fontVariant' in style && 'fontFamily' in style) expect(style.fontFamily, name).toBe('LibreCaslonText_400Regular');
+    }
+  });
   it('la serif va en 400, la que Fable eligió (Libre Caslon Text no tiene 600)', () => {
     const t = typeScale();
     for (const style of [t.hero, t.screenTitle, t.cardTitle, t.footerFigure, t.sheetTitle]) expect(style.fontFamily).toBe('LibreCaslonText_400Regular');
@@ -54,8 +86,8 @@ describe('medidas', () => {
     expect(Math.min(heights.field, heights.button, heights.row, heights.fab)).toBeGreaterThanOrEqual(48);
     expect(heights.listBottom).toBe(88);
   });
-  it('radios y espacios de la sección 5', () => {
-    expect(radii).toMatchObject({ field: 14, card: 16, sheet: 24, pill: 9999 });
+  it('radios de P-53 (hoja 24, tarjeta 16, control 4) y espacios de la sección 5', () => {
+    expect(radii).toMatchObject({ control: 4, field: 4, button: 4, card: 16, sheet: 24, pill: 9999 });
     expect(Object.values(spacing)).toEqual([4, 8, 12, 16, 20, 24, 32]);
   });
 });
