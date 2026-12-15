@@ -87,10 +87,11 @@ function Consequence({ text }: { text: string }) {
   return <Text style={[t.body, styles.consequence, { color: c.ink }]}>{text}</Text>;
 }
 
-export function ConfirmSheet({ open, question, consequence, confirmLabel, onConfirm, onCancel, busy, busyLabel, failedLabel }: ConfirmProps & { open: boolean }) {
+/** `onClosed`: cuando la hoja ya se fue, para devolver el foco a quien la abrió (ver `SystemSheet`). */
+export function ConfirmSheet({ open, question, consequence, confirmLabel, onConfirm, onCancel, onClosed, busy, busyLabel, failedLabel }: ConfirmProps & { open: boolean; onClosed?: () => void }) {
   const { locked, confirm, failed } = useConfirmLock(onConfirm, busy, open);
   return (
-    <SystemSheet open={open} title={question} onClose={onCancel} dismissible={!locked}
+    <SystemSheet open={open} title={question} onClose={onCancel} onClosed={onClosed} dismissible={!locked}
       footer={<ConfirmFooter confirmLabel={confirmLabel} confirm={confirm} onCancel={onCancel} locked={locked} busyLabel={busyLabel} failed={failed} failedLabel={failedLabel} />}>
       <Consequence text={consequence} />
     </SystemSheet>

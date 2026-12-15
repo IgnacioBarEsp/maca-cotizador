@@ -13,6 +13,9 @@ Revisión de estas tomas:
   toma: 0.5 → 1.9 niveles de gris fuera del primer cuadro). Lo cubre una prueba de `Paper.test.ts`.
 - La exportación de Android (Hermes) compila e incluye el grano como recurso. Las sombras usan `boxShadow`, que
   React Native 0.86 dibuja en Android; no se vieron en un teléfono en este PR.
+- Tras integrar el lote 4 completo (#408), «Apartar pedido» también va sobre el papel (`p52-con-anticipo-dia.png` y
+  `p52-con-anticipo-noche.png`, con `scripts/capturar-apartar-pedido.mjs`): sus 20 estados en Día, Noche y 200 % pasan
+  y el script termina sin hallazgos.
 
 ## Informe del script
 

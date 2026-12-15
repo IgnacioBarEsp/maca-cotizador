@@ -1,225 +1,200 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { PaymentMethod } from '../../../shared/src/domain/order';
+// P-52 (lote 4, variante A de Fable): «Apartar pedido» from an accepted quote, on the base system. One screen: the date in
+// quick chips, the hour written only if agreed, the delivery in segments, the deposit in chips with its figure and the
+// standard footer «Faltará $520.00 · Apartar con $520.00». Saving, validation and the clean input are those of P-37.
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Calendar } from 'lucide-react-native';
+import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { amountOnBlur, formatMoney, keepTogether, moneyInput, parseMoney } from '../catalog/format';
+import { amountOnBlur, formatMoney, formatShopDate, moneyInput, parseMoney, parseShopDate } from '../catalog/format';
 import { shiftHours } from '../order/agenda';
-import { suggestedAdvance } from '../order/payments';
+import { PAYMENT_NAMES } from '../order/payments';
 import { convertOrder, defaultDelivery, offeredShifts, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, BackCopy, Body, Button, ConfirmWindow, Heading, Notice, Row, Screen, Tap, TextAction, Title, Toggle, useBack } from './kit';
-import { OrderPaymentMethods, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
-import { color, fontAssets, space, TARGET, type } from './theme';
-import { LARGE_TEXT } from './textScale';
+import { useBack } from './kit';
+import { overpayment } from './overpayment';
+import { quickDates, reserveAction, reserveFooter, reserveSummary, type AdvanceMode } from './orderReserveView';
+import { CardTopBar } from './quoteCardParts';
+import { EDITOR_SCHEME } from './quoteScheme';
+import { screenMessage, StaleViewNotice } from './StaleViewNotice';
+import { buildCleanDeliveryInput, isValidCalendarDate } from './orderReserveView';
+import { ActionFooter } from './system/ActionFooter';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { Chip, Segmented } from './system/Chips';
+import { ConfirmSheet } from './system/ConfirmSheet';
+import { Notice } from './system/Notice';
+import { Paper } from './system/Paper';
+import { Surface } from './system/Surface';
+import { SystemSwitch } from './system/Switch';
+import { SystemProvider, useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { spacing } from './system/tokens';
 
-const MODES = { envio: 'A domicilio', recoleccion: 'Recoger en tienda' } as const;
-const PAST_DATE = 'Elige una fecha de entrega de hoy en adelante.';
-type Section = 'when' | 'delivery' | 'shift' | 'address' | 'recipient' | 'card' | 'payment' | 'withoutAdvance';
-type FocusTarget = Section | 'back';
+// «En tienda» y «A domicilio»: con la palomita del elegido, «Recoger en tienda» bajaba a dos renglones a 100 % (Fable 3).
+const MODES = [{ value: 'recoleccion', label: 'En tienda' }, { value: 'envio', label: 'A domicilio' }] as const;
 
-export function isValidCalendarDate(date: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const parsed = new Date(date + 'T00:00:00Z');
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
-}
+export { buildCleanDeliveryInput, isValidCalendarDate } from './orderReserveView';
 
-export function buildCleanDeliveryInput({
-  input, hasCard, shippingAmount, withoutAdvance, paid, method, effectiveDate,
-}: {
-  input: DeliveryInput;
-  hasCard: boolean;
-  shippingAmount: number | null;
-  withoutAdvance: boolean;
-  paid: number | null;
-  method: PaymentMethod;
-  effectiveDate: string;
-}): DeliveryInput {
-  const shippingOrder = input.modality === 'envio';
-  return {
-    modality: input.modality,
-    deliveryDate: input.deliveryDate,
-    deliveryTime: input.deliveryTime,
-    shiftId: shippingOrder ? input.shiftId : undefined,
-    zoneId: shippingOrder ? input.zoneId : undefined,
-    shippingCents: shippingOrder ? (shippingAmount ?? 0) : 0,
-    address: shippingOrder ? input.address : undefined,
-    addressRefs: shippingOrder ? input.addressRefs : undefined,
-    recipientName: input.recipientName,
-    recipientPhone: shippingOrder ? input.recipientPhone : undefined,
-    cardMessage: hasCard ? input.cardMessage : undefined,
-    pickupByOther: !shippingOrder && input.pickupByOther === true,
-    advanceReason: withoutAdvance ? input.advanceReason : undefined,
-    payment: !withoutAdvance && paid ? { amountCents: paid, method, effectiveDate } : undefined,
-  };
-}
+type Props = {
+  api: SessionApi; source: Extract<OrderSource, { kind: 'quote' }>; orderId: string; onBack: () => void; onSaved: (order: OrderRecord) => void;
+};
 
-function summarizeCard(message?: string): string {
-  const clean = (message ?? '').replace(/\s+/g, ' ').trim();
-  if (!clean) return 'Con tarjeta';
-  return clean.length > 60 ? clean.slice(0, 57) + '…' : clean;
-}
-
-// From 150 % text (LARGE_TEXT) the label goes above its value, so no word breaks inside the 84 px label column.
-
-function InPlaceRow({ label, value, placeholder, onPress, disabled, expanded = false, controlRef }: {
-  label: string; value: string; placeholder?: string; onPress: () => void; disabled?: boolean; expanded?: boolean;
-  controlRef?: (node: View | null) => void;
-}) {
-  const empty = value.trim() === '';
-  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT;
+export function OrderWizard(props: Props) {
   return (
-    <Tap ref={controlRef} wide instant expanded={expanded} disabled={disabled}
-      accessibilityLabel={`${label}: ${empty ? placeholder ?? '' : value}`}
-      style={[styles.inPlaceRow, stacked && styles.stackedRow]} onPress={onPress}>
-      <Text style={[styles.rowLabel, stacked && styles.stackedLabel]}>{label}</Text>
-      <View style={[styles.rowValueWrap, stacked && styles.stackedValue]}>
-        <Text style={[styles.rowValue, empty && styles.rowPlaceholder]}>{empty ? placeholder : value}</Text>
-      </View>
-    </Tap>
+    <SystemProvider scheme={EDITOR_SCHEME}>
+      <ReservePage><ReserveOrder {...props} /></ReservePage>
+    </SystemProvider>
   );
 }
 
-export function OrderDepositFields({ deposit, onDeposit, total, advance, method, onMethod, disabled = false }: {
-  deposit: string; onDeposit: (value: string) => void; total: number; advance: number;
-  method: PaymentMethod; onMethod: (value: PaymentMethod) => void; disabled?: boolean;
-}) {
-  return <View style={styles.depositBlock}>
-    <OrderWrite plainLabel label="Importe recibido" emphasis="amount" accessibilityHint="Escribe lo que recibiste" placeholder="0.00"
-      inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" editable={!disabled} value={deposit} onChangeText={onDeposit}
-      onBlur={() => { if (amountOnBlur(deposit) !== deposit) onDeposit(amountOnBlur(deposit)); }} />
-    <Body muted>de {formatMoney(total)}</Body>
-    <Row>
-      {advance > 0 && <TextAction label={'Usar anticipo de ' + formatMoney(advance)}
-        disabled={disabled} onPress={() => onDeposit(moneyInput(advance))} />}
-      <TextAction label="Pagó todo" disabled={disabled || total <= 0} onPress={() => onDeposit(moneyInput(total))} />
-    </Row>
-    {(parseMoney(deposit) ?? 0) > 0 && <OrderPaymentMethods value={method} onChange={onMethod} disabled={disabled} />}
-  </View>;
+// P-53 (5A): la página de apartar va sobre el papel con luz, como el editor y la tarjeta de la cotización.
+function ReservePage({ children }: { children: ReactNode }) {
+  return <Paper style={styles.page}>{children}</Paper>;
 }
 
-export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
-  api: SessionApi; source: Extract<OrderSource, { kind: 'quote' }>; orderId: string; onBack: () => void; onSaved: (order: OrderRecord) => void;
-}) {
+function Section({ label, missing, children }: { label: string; missing?: string | null; children: ReactNode }) {
+  const { c, t } = useSystem();
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <Text accessibilityRole="header" style={[t.metaStrong, styles.grow, { color: c.ink }]}>{label}</Text>
+        {missing ? <Text style={[t.metaStrong, { color: c.terracota }]}>{missing}</Text> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Las opciones se envuelven en renglones, como el prototipo y «Anotar pago» (P3): una fila que se deslizaba escondía
+ * «Otro importe», «Sin anticipo» y la cuarta forma de pago (Fable 1, lote 4), y cortaba la fecha escrita (QA m4).
+ */
+function ChipRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chipRow}>
+      {children}
+    </View>
+  );
+}
+
+function SummaryLine({ label, value, strong = false, tone }: { label: string; value: string; strong?: boolean; tone?: 'salvia' | 'meta' }) {
+  const { c, t } = useSystem();
+  return (
+    <View style={styles.summaryLine}>
+      <Text style={[strong ? t.rowTitle : t.meta, styles.grow, { color: strong ? c.ink : c.meta }]}>{label}</Text>
+      <Text style={[strong ? t.rowTitle : t.metaStrong, styles.money, { color: tone === 'salvia' ? c.salvia : tone === 'meta' ? c.meta : c.ink }]}>{value}</Text>
+    </View>
+  );
+}
+
+function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
+  const { c, t } = useSystem();
   const [today, setToday] = useState(() => new Date());
   const [initialInput] = useState(() => ({ ...defaultDelivery(today), deliveryDate: '' }));
-  const stackedText = useWindowDimensions().fontScale >= LARGE_TEXT;
   const [input, setInput] = useState<DeliveryInput>(initialInput);
-  const [dateBlurred, setDateBlurred] = useState(false);
-  const [openSection, setOpenSection] = useState<Section | null>(null);
-  const [hasCard, setHasCard] = useState(false);
   const [shipping, setShipping] = useState('');
-  const [showAllZones, setShowAllZones] = useState(false);
-  const [withoutAdvance, setWithoutAdvance] = useState(false);
-  const [deposit, setDeposit] = useState('');
+  // Con 100 % el sugerido es «Todo»: se elige «Todo» y no hay dos chips iguales (QA n2). Con 0 % no hay sugerido: nada
+  // queda elegido hasta que ella elija (QA m2; design.md, decisión 3).
+  const [initialMode] = useState<AdvanceMode>(() => ((api.quoteData?.depositPercent ?? 0) >= 100 ? 'todo' : 'sugerido'));
+  const [mode, setMode] = useState<AdvanceMode>(initialMode);
+  const [other, setOther] = useState('');
+  const [extraConfirmed, setExtraConfirmed] = useState<{ cents: number; balance: bigint } | null>(null);
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [reasonTouched, setReasonTouched] = useState(false);
+  const [sheet, setSheet] = useState<'date' | 'leave' | null>(null);
+  const [dateText, setDateText] = useState('');
+  const [dateError, setDateError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const controls = useRef(new Map<FocusTarget, View>()).current;
-  const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget } | null>(null);
-  const focusControl = useCallback((target: FocusTarget) => setFocusRequest({ target }), []);
-  const refOf = (target: FocusTarget) => (node: View | null) => {
-    if (node) controls.set(target, node);
-    else controls.delete(target);
-  };
-  useLayoutEffect(() => {
-    if (!focusRequest) return;
-    const node = controls.get(focusRequest.target);
-    if (!node) return;
-    node.focus();
-    if (Platform.OS !== 'web') {
-      const tag = findNodeHandle(node);
-      if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
-    }
-  }, [controls, focusRequest]);
+  const backRef = useRef<View>(null);
+  const otherDateRef = useRef<View>(null);
 
   const quote = api.quoteData?.quotes.find((entry) => entry.id === source.id);
   const title = quote?.title ?? 'Pedido';
   const client = api.quoteData?.clients.find((entry) => entry.id === quote?.clientId);
+  const depositPercent = api.quoteData?.depositPercent ?? 0;
 
   const validDate = isValidCalendarDate(input.deliveryDate);
   const pastDate = validDate && input.deliveryDate < localDate(today);
   // A shift turned off and a date without delivery offer nothing (P-11, #95); the list goes by start time.
   const availableShifts = validDate ? offeredShifts(api.orderData, input.deliveryDate) : [];
   const selectedShift = availableShifts.find(({ id }) => id === input.shiftId);
-
   const shippingOrder = input.modality === 'envio';
-  const cents = quote?.finalPriceCents ?? 0;
   const shippingAmount = shippingOrder && shipping ? parseMoney(shipping) : 0;
-  const total = cents + (shippingAmount ?? 0);
-  const advance = suggestedAdvance(total, api.quoteData?.depositPercent ?? 0);
-  // Lote 1, punto 6: with nothing paid the row names the suggested deposit with its figure; it is never pre-filled (V7).
-  const depositHint = advance > 0 ? 'Sugerido ' + formatMoney(advance) : 'Sin anticipo';
-  const paid = deposit.trim() ? parseMoney(deposit) : null;
-  const invalidDeposit = deposit.trim() !== '' && (paid === null || paid <= 0);
-  const validShipping = !shippingOrder || Boolean(input.address?.trim() && selectedShift && shippingAmount !== null);
-  const validAdvance = !invalidDeposit && (!withoutAdvance || Boolean(input.advanceReason?.trim()));
-  const canConfirm = Boolean(quote && quote.finalPriceCents !== null) && Number.isSafeInteger(total) && validDate && !pastDate && validShipping && validAdvance;
-
-  const dirty = input.modality !== initialInput.modality
-    || input.deliveryDate !== initialInput.deliveryDate
-    || Boolean(
-      input.deliveryTime?.trim() || input.shiftId || input.zoneId || input.address?.trim()
-      || input.addressRefs?.trim() || shipping.trim() || input.recipientName?.trim() || input.recipientPhone?.trim()
-      || input.pickupByOther || hasCard || input.cardMessage?.trim() || deposit.trim() || withoutAdvance || input.advanceReason?.trim(),
-    );
-
-  const set = <K extends keyof DeliveryInput>(key: K, value: DeliveryInput[K]) => {
-    setConfirmLeave(false);
-    setInput((old) => ({ ...old, [key]: value }));
+  const otherCents = other.trim() ? parseMoney(other) : null;
+  const summary = reserveSummary({
+    priceCents: quote?.finalPriceCents ?? 0, shippingCents: shippingAmount ?? 0, depositPercent, mode, otherCents,
+  });
+  const { excess, needsConfirm } = mode === 'otro' ? overpayment(otherCents, BigInt(summary.total), extraConfirmed) : { excess: 0n, needsConfirm: false };
+  const withoutAdvance = mode === 'ninguno';
+  const missingReason = withoutAdvance && !input.advanceReason?.trim();
+  const noAdvanceChoice = mode === 'sugerido' && summary.suggested <= 0;
+  const gaps = {
+    noPrice: !quote || quote.finalPriceCents === null || !Number.isSafeInteger(summary.total),
+    paused: !api.ordersEnabled,
+    noDate: input.deliveryDate === '',
+    badDate: input.deliveryDate !== '' && !validDate,
+    pastDate,
+    noShift: shippingOrder && !selectedShift,
+    noAddress: shippingOrder && !input.address?.trim(),
+    badShipping: shippingOrder && shippingAmount === null,
+    noAdvanceChoice,
+    badAmount: mode === 'otro' && (otherCents === null || otherCents <= 0),
+    confirmExtra: needsConfirm,
+    noReason: missingReason,
   };
-  const closeSection = (restoreFocus?: FocusTarget) => {
-    setOpenSection(null);
-    if (restoreFocus) focusControl(restoreFocus);
-  };
-  const toggle = (section: Section) => {
-    if (saving.current) return;
-    setConfirmLeave(false);
-    setOpenSection((current) => (current === section ? null : section));
-  };
+  const action = reserveAction(summary, gaps);
+  const footer = reserveFooter(summary);
+  const quick = quickDates(today);
+  const quickDate = quick.some(({ date }) => date === input.deliveryDate);
+  const otherDateLabel = validDate && !quickDate ? formatShopDate(input.deliveryDate, today) : 'Otra fecha…';
 
+  const dirty = input.modality !== initialInput.modality || input.deliveryDate !== ''
+    || Boolean(input.deliveryTime?.trim() || input.shiftId || input.zoneId || input.address?.trim() || input.addressRefs?.trim()
+      || shipping.trim() || input.recipientName?.trim() || input.recipientPhone?.trim() || input.pickupByOther || input.cardMessage?.trim()
+      || other.trim() || mode !== initialMode || input.advanceReason?.trim());
+
+  const set = <K extends keyof DeliveryInput>(key: K, value: DeliveryInput[K]) => setInput((old) => ({ ...old, [key]: value }));
+  const setDate = (date: string) => setInput((old) => date === old.deliveryDate ? old : { ...old, deliveryDate: date, shiftId: undefined });
   const back = () => {
     if (saving.current) return;
-    if (confirmLeave) {
-      setConfirmLeave(false);
-      focusControl('back');
-      return;
-    }
-    if (dirty) {
-      setConfirmLeave(true);
-      return;
-    }
+    if (sheet) { setSheet(null); return; }
+    if (dirty) { setSheet('leave'); return; }
     api.setMessage('');
     onBack();
   };
   useBack(back, api.phase === 'lista');
 
+  const openDateSheet = () => {
+    setDateText(validDate ? formatShopDate(input.deliveryDate, today) : '');
+    setDateError(null);
+    setSheet('date');
+  };
+  const takeDate = () => {
+    const parsed = parseShopDate(dateText, today, true);
+    if (!parsed || !isValidCalendarDate(parsed)) { setDateError('Escribe la fecha como 8 de diciembre.'); return; }
+    if (parsed < localDate(today)) { setDateError('Elige una fecha de entrega de hoy en adelante.'); return; }
+    setDate(parsed);
+    setSheet(null);
+  };
+
   const save = async () => {
-    if (saving.current || !api.ordersEnabled || !canConfirm) return;
+    if (saving.current || action.reason) return;
     // The screen may stay open across midnight: the shop's day is read again at the moment she confirms.
     const current = new Date();
     const effectiveDate = localDate(current);
     if (effectiveDate !== localDate(today)) setToday(current);
-    if (input.deliveryDate < effectiveDate) {
-      api.setMessage('');
-      setDateBlurred(true);
-      return;
-    }
+    if (input.deliveryDate < effectiveDate) return;
     saving.current = true;
     setBusy(true);
-    setConfirmLeave(false);
     try {
       const cleanInput = buildCleanDeliveryInput({
-        input,
-        hasCard,
-        shippingAmount,
-        withoutAdvance,
-        paid,
-        method,
-        effectiveDate,
+        input, hasCard: Boolean(input.cardMessage?.trim()), shippingAmount, withoutAdvance,
+        paid: summary.advance > 0 ? summary.advance : null, method, effectiveDate,
       });
       const result = await api.change((deps) => convertOrder(deps, orderId, source, cleanInput));
       if (result) {
@@ -234,232 +209,171 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   };
 
   const zones = api.orderData?.zones ?? [];
-  const visibleZones = zones.length > 4 && !showAllZones ? zones.slice(0, 3) : zones;
-  const names = [title, client?.name].filter(Boolean).join(' · ');
-  const deliverySummary = keepTogether([MODES[input.modality], input.deliveryTime?.trim(), shippingOrder ? selectedShift?.label : null, shippingOrder ? input.address?.trim() : null]
-    .filter(Boolean).join(' · '));
-  const backLabel = 'Cotización';
+  const message = screenMessage(api.message);
+  const advanceChips: { value: AdvanceMode; label: string }[] = [
+    ...(summary.suggested > 0 && depositPercent < 100 ? [{ value: 'sugerido' as const, label: `Anticipo ${depositPercent} % · ${formatMoney(summary.suggested)}` }] : []),
+    { value: 'todo', label: 'Todo · ' + formatMoney(summary.total) },
+    { value: 'otro', label: 'Otro importe' },
+    { value: 'ninguno', label: 'Sin anticipo' },
+  ];
 
   return (
     <View style={styles.root}>
-      <BackBar label={backLabel} onPress={back} controlRef={refOf('back')} />
-      {/* #204: the house window of the bouquet sheet (#201), grown from the way back. */}
-      <ConfirmWindow open={confirmLeave} anchor={() => controls.get('back')} label="¿Salir sin guardar este pedido?" disabled={busy}
-        raised={<BackCopy label={backLabel} />}
-        choices={[
-          { label: 'Descartar el pedido', danger: true, onPress: () => { api.setMessage(''); onBack(); } },
-          { label: 'Seguir aquí', onPress: () => undefined },
-        ]}
-        onClose={() => { setConfirmLeave(false); focusControl('back'); }} />
-      <Screen contentStyle={styles.content}>
-        <View style={styles.header}>
-          <Title>Apartar el pedido</Title>
-          {names && <Text style={type.small}>{names}</Text>}
+      <CardTopBar backLabel="Cotización" onBack={back} backRef={backRef} title="Apartar pedido" disabled={busy} />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <StaleViewNotice api={api} />
+        {!api.ordersEnabled && <Notice tone="ocre" text={ORDERS_PAUSED} />}
+        <View style={styles.identity} testID="cotizacion-aceptada">
+          <Text style={[t.rowTitle, { color: c.ink }]}>{title}</Text>
+          <Text style={[t.meta, { color: c.meta }]}>{[client?.name, 'Total ' + formatMoney(quote?.finalPriceCents ?? 0)].filter(Boolean).join(' · ')}</Text>
         </View>
-        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-        <ShopDateWrite plainLabel inkControl multiline label="Fecha de entrega · obligatoria" emphasis="when" now={today} future
-          placeholder="Elegir fecha" editable={!busy} value={input.deliveryDate}
-          onFocus={() => setDateBlurred(false)} onBlur={() => setDateBlurred(true)}
-          onDate={(date) => {
-            setConfirmLeave(false);
-            setInput((old) => date === old.deliveryDate ? old : { ...old, deliveryDate: date, shiftId: undefined });
-          }} />
-        {dateBlurred && !!input.deliveryDate.trim() && !validDate && <Notice tone="error">Escribe la fecha como 8 de diciembre.</Notice>}
-        {pastDate && <Notice tone="error">{PAST_DATE}</Notice>}
 
-        {openSection === 'payment' ? (
-          <InPlaceRow controlRef={refOf('delivery')} label="Entrega" value={deliverySummary} placeholder="Configurar entrega" disabled={busy}
-            onPress={() => setOpenSection('delivery')} />
-        ) : (
+        <Section label="Fecha de entrega · obligatoria" missing={input.deliveryDate === '' ? 'Falta elegir' : null}>
+          <ChipRow label="Fecha de entrega">
+            {quick.map(({ date, label }) => (
+              <Chip key={date} role="radio" label={label} selected={input.deliveryDate === date} disabled={busy} onPress={() => setDate(date)} />
+            ))}
+            {/* Elegida, la fecha escrita lleva la palomita como las demás; el calendario solo mientras no lo está (QA m4). */}
+            <Chip role="radio" icon={validDate && !quickDate ? undefined : Calendar} label={otherDateLabel} selected={validDate && !quickDate}
+              disabled={busy} controlRef={otherDateRef}
+              accessibilityHint="Abre una hoja para escribir la fecha" onPress={openDateSheet} />
+          </ChipRow>
+        </Section>
+
+        <SystemField label="Hora acordada (opcional)" hint="24 horas, por ejemplo 15:30" placeholder="Sin hora" editable={!busy}
+          value={input.deliveryTime ?? ''} onChangeText={(value) => set('deliveryTime', value)} />
+
+        <Segmented label="Entrega" options={MODES} value={input.modality} onChange={(value) => set('modality', value)} />
+
+        {shippingOrder && (
           <>
-            {openSection === 'when' ? (
-              <View style={styles.panel}>
-                <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('when')}>
-                  <Heading>Hora acordada</Heading>
-                </Tap>
-                <OrderWrite plainLabel label="Hora acordada" accessibilityHint="24 horas, por ejemplo 15:30"
-                  editable={!busy} value={input.deliveryTime ?? ''} onChangeText={(value) => set('deliveryTime', value)} />
-              </View>
-            ) : (
-              <InPlaceRow controlRef={refOf('when')} label="Hora" value={input.deliveryTime ?? ''} placeholder="Acordar hora" disabled={busy}
-                onPress={() => toggle('when')} />
-            )}
-
-            {openSection === 'delivery' ? (
-              <View style={styles.panel}>
-                <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('delivery')}>
-                  <Heading>Entrega</Heading>
-                </Tap>
-                <View accessibilityRole="radiogroup" accessibilityLabel="Modalidad de entrega">
-                  {(['envio', 'recoleccion'] as const).map((mode) => (
-                    <PaperRow key={mode} plain label={MODES[mode]} selected={input.modality === mode} disabled={busy}
-                      onPress={() => { set('modality', mode); closeSection('delivery'); }} />
-                  ))}
-                </View>
-              </View>
-            ) : (
-              <InPlaceRow controlRef={refOf('delivery')} label="Entrega" value={MODES[input.modality]} disabled={busy} onPress={() => toggle('delivery')} />
-            )}
-
-            {shippingOrder && (openSection === 'shift' ? (
-              <View style={styles.panel}>
-                <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('shift')}>
-                  <Heading>Turno</Heading>
-                </Tap>
-                {availableShifts.length === 0 ? <Notice tone="warn">No hay turnos de envío para esta fecha.</Notice> : (
-                  <View accessibilityRole="radiogroup" accessibilityLabel="Turno de envío">
-                    {availableShifts.map((shift) => (
-                      <PaperRow key={shift.id} plain label={shift.label} detail={shiftHours(shift.start, shift.end)}
-                        selected={input.shiftId === shift.id} disabled={busy}
-                        onPress={() => { set('shiftId', shift.id); closeSection('shift'); }} />
-                    ))}
-                  </View>
-                )}
-              </View>
-            ) : (
-              <InPlaceRow controlRef={refOf('shift')} label="Turno"
-                value={selectedShift ? `${selectedShift.label} (${shiftHours(selectedShift.start, selectedShift.end)})` : ''}
-                placeholder="Elegir turno" disabled={busy} onPress={() => toggle('shift')} />
-            ))}
-
-            {shippingOrder && (openSection === 'address' ? (
-              <View style={styles.panel}>
-                <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('address')}>
-                  <Heading>Dirección</Heading>
-                </Tap>
-                <OrderWrite plainLabel label="Domicilio de entrega" multiline editable={!busy}
-                  value={input.address ?? ''} onChangeText={(text) => set('address', text)} />
-                <OrderWrite plainLabel label="Cómo llegar" editable={!busy}
-                  value={input.addressRefs ?? ''} onChangeText={(text) => set('addressRefs', text)} />
-                {zones.length > 0 && <View accessibilityRole="radiogroup" accessibilityLabel="Zona de envío">
-                  {visibleZones.map((zone) => (
-                    <PaperRow key={zone.id} plain label={zone.name} detail={formatMoney(zone.suggestedCents)}
-                      selected={input.zoneId === zone.id} disabled={busy}
-                      onPress={() => { setConfirmLeave(false); set('zoneId', zone.id); setShipping(moneyInput(zone.suggestedCents)); }} />
-                  ))}
-                  {zones.length > 4 && (
-                    <Button compact variant="quiet" disabled={busy}
-                      label={showAllZones ? 'Ver menos zonas' : `Ver ${zones.length - 3} zonas más`}
-                      onPress={() => setShowAllZones((all) => !all)} />
+            <Section label="Turno de envío · obligatorio" missing={validDate && !selectedShift && availableShifts.length > 0 ? 'Falta elegir' : null}>
+              {!validDate ? <Text style={[t.meta, { color: c.meta }]}>Elige la fecha para ver los turnos.</Text>
+                : availableShifts.length === 0 ? <Notice tone="ocre" text="No hay turnos de envío para esta fecha." />
+                  : (
+                    <ChipRow label="Turno de envío">
+                      {availableShifts.map((shift) => (
+                        <Chip key={shift.id} role="radio" label={shift.label} detail={shiftHours(shift.start, shift.end)}
+                          selected={input.shiftId === shift.id} disabled={busy} onPress={() => set('shiftId', shift.id)} />
+                      ))}
+                    </ChipRow>
                   )}
-                </View>}
-                <OrderWrite plainLabel label="Costo del envío" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
-                  editable={!busy} value={shipping} onChangeText={(value) => { setConfirmLeave(false); setShipping(value); }}
-                  onBlur={() => { if (amountOnBlur(shipping) !== shipping) setShipping(amountOnBlur(shipping)); }} />
-                <OrderWrite plainLabel label="Teléfono de quien recibe" inputMode="tel" keyboardType="phone-pad"
-                  editable={!busy} value={input.recipientPhone ?? ''} onChangeText={(text) => set('recipientPhone', text)} />
-              </View>
-            ) : (
-              <InPlaceRow controlRef={refOf('address')} label="Dirección"
-                value={input.address?.trim() ? [input.address.trim(), shippingAmount ? 'Envío ' + formatMoney(shippingAmount) : null].filter(Boolean).join(' · ') : ''}
-                placeholder="Escribir dirección" disabled={busy} onPress={() => toggle('address')} />
-            ))}
-
-            {openSection === 'recipient' ? (
-              <View style={styles.panel}>
-                <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('recipient')}>
-                  <Heading>Recibe</Heading>
-                </Tap>
-                <OrderWrite plainLabel label="Nombre de quien recibe" emphasis="name" placeholder="Nombre (opcional)"
-                  editable={!busy} value={input.recipientName ?? ''} onChangeText={(text) => set('recipientName', text)} />
-                {!shippingOrder && <Toggle label="Recoge otra persona" value={input.pickupByOther === true}
-                  disabled={busy} onChange={(value) => set('pickupByOther', value)} />}
-              </View>
-            ) : (
-              <InPlaceRow controlRef={refOf('recipient')} label="Recibe"
-                value={input.recipientName?.trim() || (!shippingOrder && input.pickupByOther ? 'Recoge otra persona' : '')}
-                placeholder="Nombre (opcional)" disabled={busy} onPress={() => toggle('recipient')} />
+            </Section>
+            {zones.length > 0 && (
+              <Section label="Zona de envío">
+                <ChipRow label="Zona de envío">
+                  {zones.map((zone) => (
+                    <Chip key={zone.id} role="radio" label={zone.name} detail={formatMoney(zone.suggestedCents)} selected={input.zoneId === zone.id}
+                      disabled={busy} onPress={() => { set('zoneId', zone.id); setShipping(moneyInput(zone.suggestedCents)); }} />
+                  ))}
+                </ChipRow>
+              </Section>
             )}
-
-            {openSection === 'card' ? (
-              <View style={styles.panel}>
-                <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('card')}>
-                  <Heading>Tarjeta</Heading>
-                </Tap>
-                <Toggle label="Incluir tarjeta" value={hasCard} disabled={busy} onChange={(value) => {
-                  setConfirmLeave(false);
-                  setHasCard(value);
-                  if (!value) set('cardMessage', '');
-                }} />
-                {hasCard && <OrderWrite plainLabel label="Mensaje de la tarjeta" multiline editable={!busy}
-                  value={input.cardMessage ?? ''} onChangeText={(text) => set('cardMessage', text)} />}
-              </View>
-            ) : (
-              <InPlaceRow controlRef={refOf('card')} label="Tarjeta"
-                value={hasCard ? summarizeCard(input.cardMessage) : 'Sin tarjeta'}
-                disabled={busy} onPress={() => toggle('card')} />
-            )}
+            <SystemField label="Costo del envío" prefix="$" inputMode="decimal" keyboardType="decimal-pad" placeholder="0.00" editable={!busy}
+              value={shipping} onChangeText={setShipping} error={shippingAmount === null ? 'Escribe el costo como 20.00.' : null}
+              onBlur={() => { if (amountOnBlur(shipping) !== shipping) setShipping(amountOnBlur(shipping)); }} />
+            <SystemField label="Domicilio de entrega" multiline placeholder="Calle, número y colonia" editable={!busy}
+              value={input.address ?? ''} onChangeText={(text) => set('address', text)} />
+            <SystemField label="Cómo llegar (opcional)" editable={!busy} value={input.addressRefs ?? ''} onChangeText={(text) => set('addressRefs', text)} />
+            <SystemField label="Teléfono de quien recibe (opcional)" inputMode="tel" keyboardType="phone-pad" editable={!busy}
+              value={input.recipientPhone ?? ''} onChangeText={(text) => set('recipientPhone', text)} />
           </>
         )}
 
-        {openSection === 'payment' ? (
-          <View style={styles.panel}>
-            <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('payment')}>
-              <Heading>Anticipo</Heading>
-            </Tap>
-            <OrderDepositFields
-              deposit={deposit}
-              onDeposit={(value) => { setConfirmLeave(false); setWithoutAdvance(false); setDeposit(value); }}
-              total={total}
-              advance={advance}
-              method={method}
-              onMethod={setMethod}
-              disabled={busy}
-            />
-          </View>
-        ) : (
-          <Tap ref={refOf('payment')} wide instant expanded={false} disabled={busy}
-            accessibilityLabel={`Anticipo: ${paid && paid > 0 ? formatMoney(paid) : depositHint} · Total ${formatMoney(total)}`}
-            style={[styles.amountRow, stackedText && styles.stackedRow]} onPress={() => { setConfirmLeave(false); setOpenSection('payment'); }}>
-            <Text style={[styles.rowLabel, stackedText && styles.stackedLabel]}>Anticipo</Text>
-            <View style={[styles.amountSummary, stackedText && styles.stackedValue]}>
-              <Text style={styles.amountValue}>{paid && paid > 0 ? formatMoney(paid) : depositHint}</Text>
-              <Body muted>{formatMoney(total)} total</Body>
-            </View>
-          </Tap>
+        <Section label="Anticipo para apartar">
+          <ChipRow label="Anticipo para apartar">
+            {advanceChips.map((chip) => (
+              <Chip key={chip.value} role="radio" label={chip.label} selected={mode === chip.value} disabled={busy}
+                onPress={() => { setMode(chip.value); setExtraConfirmed(null); }} />
+            ))}
+          </ChipRow>
+          {mode === 'otro' && (
+            <SystemField label="Importe del anticipo" prefix="$" inputMode="decimal" keyboardType="decimal-pad" placeholder="0.00" autoFocus
+              editable={!busy} value={other} onChangeText={(value) => { setOther(value); setExtraConfirmed(null); }}
+              onBlur={() => { if (amountOnBlur(other) !== other) setOther(amountOnBlur(other)); }} />
+          )}
+          {excess > 0n && (
+            <Notice tone="ocre" text={'Es más de lo que falta: quedan ' + formatMoney(Number(excess)) + ' a favor de la clienta.'}
+              action={needsConfirm ? { label: 'Sí, anotar de más', disabled: busy, onPress: () => otherCents && setExtraConfirmed({ cents: otherCents, balance: BigInt(summary.total) }) } : undefined} />
+          )}
+          {withoutAdvance && (
+            <>
+              <SystemField label="Motivo para apartar sin anticipo · obligatorio" placeholder="Por ejemplo: clienta frecuente"
+                editable={!busy} value={input.advanceReason ?? ''} onChangeText={(text) => set('advanceReason', text)} onBlur={() => setReasonTouched(true)}
+                error={reasonTouched && missingReason ? 'Escribe el motivo para apartar sin anticipo.' : null} />
+              {!missingReason && (
+                <Text style={[t.metaStrong, { color: c.ocre }]}>
+                  Quedará apartado con saldo pendiente de {formatMoney(summary.total)} y este motivo en el historial.
+                </Text>
+              )}
+            </>
+          )}
+        </Section>
+
+        {summary.advance > 0 && (
+          <Section label="Forma de pago">
+            <ChipRow label="Forma de pago">
+              {PAYMENT_METHODS.map((item) => (
+                <Chip key={item} role="radio" label={PAYMENT_NAMES[item]} selected={method === item} disabled={busy} onPress={() => setMethod(item)} />
+              ))}
+            </ChipRow>
+          </Section>
         )}
 
-        {!paid && (openSection === 'withoutAdvance' ? (
-          <View style={styles.panel}>
-            <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('withoutAdvance')}>
-              <Heading>Continuar sin anticipo</Heading>
-            </Tap>
-            <OrderWrite plainLabel label="¿Por qué confirmas sin anticipo?" multiline editable={!busy}
-              value={input.advanceReason ?? ''} onChangeText={(text) => set('advanceReason', text)} />
-            <Button compact variant="quiet" label="Quitar excepción" disabled={busy}
-              onPress={() => { setConfirmLeave(false); setWithoutAdvance(false); set('advanceReason', ''); closeSection('payment'); }} />
-          </View>
-        ) : withoutAdvance ? (
-          <InPlaceRow controlRef={refOf('withoutAdvance')} label="Sin anticipo" value={input.advanceReason?.trim() ?? ''} placeholder="Motivo" disabled={busy}
-            onPress={() => toggle('withoutAdvance')} />
-        ) : openSection !== 'payment' && (
-          <Button compact variant="quiet" label="Continuar sin anticipo" disabled={busy}
-            onPress={() => { setConfirmLeave(false); setDeposit(''); setWithoutAdvance(true); setOpenSection('withoutAdvance'); }} />
-        ))}
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        <Button label={busy ? 'Guardando…' : 'Confirmar pedido'} busy={busy}
-          disabled={busy || !api.ordersEnabled || !canConfirm} onPress={() => void save()} />
-      </Screen>
+        <SystemField label="Quién recibe (opcional)" placeholder="Nombre de quien recibe" editable={!busy}
+          value={input.recipientName ?? ''} onChangeText={(text) => set('recipientName', text)} />
+        {!shippingOrder && (
+          <SystemSwitch label="Recoge otra persona" value={input.pickupByOther === true} disabled={busy} onChange={(value) => set('pickupByOther', value)} />
+        )}
+        <SystemField label="Tarjeta dedicatoria (opcional)" multiline placeholder="Sin tarjeta" editable={!busy} value={input.cardMessage ?? ''} onChangeText={(text) => set('cardMessage', text)} />
+
+        <Surface>
+        <View style={styles.summary} testID="resumen-apartar" accessibilityLabel="Resumen del pedido">
+          <SummaryLine label={title} value={formatMoney(quote?.finalPriceCents ?? 0)} />
+          {shippingOrder && <SummaryLine label="Envío" value={formatMoney(shippingAmount ?? 0)} />}
+          <SummaryLine label="Total" value={formatMoney(summary.total)} strong />
+          <SummaryLine label="Se anota hoy" value={formatMoney(summary.advance)} tone={summary.advance > 0 ? 'salvia' : 'meta'} />
+        </View>
+        </Surface>
+      </ScrollView>
+
+      {/* Si apartar falla, el aviso va justo arriba del botón, a la vista (QA M1 del #408; así estaba en P-37). */}
+      {message !== '' && <View style={styles.saveError} testID="error-apartar"><Notice tone="terracota" text={message} /></View>}
+
+      <ActionFooter label={footer.label} figure={footer.figure} money={footer.money}
+        action={{ label: action.label, onPress: save, disabled: busy || action.reason !== null, reason: action.reason ?? undefined, busy, busyLabel: 'Apartando…' }} />
+
+      {/* Al cerrar, el foco vuelve al chip que abrió la hoja (QA m3). */}
+      <SystemSheet open={sheet === 'date'} title="Otra fecha de entrega" onClose={() => setSheet(null)} onClosed={() => otherDateRef.current?.focus()}
+        footer={(
+          <>
+            <SystemButton label="Listo" onPress={takeDate} disabled={!dateText.trim()} reason={dateText.trim() ? undefined : 'Falta la fecha'} />
+            <SystemButton label="Cancelar" level="terciario" onPress={() => setSheet(null)} />
+          </>
+        )}>
+        <SystemField label="Fecha de entrega" placeholder="20 de diciembre" autoFocus value={dateText} error={dateError}
+          onChangeText={(value) => { setDateText(value); setDateError(null); }} />
+      </SystemSheet>
+
+      <ConfirmSheet open={sheet === 'leave'} question="¿Salir sin guardar este pedido?" consequence="Se pierden la fecha y los datos que escribiste."
+        confirmLabel="Descartar el pedido" busyLabel="Descartando…" onConfirm={() => { setSheet(null); api.setMessage(''); onBack(); }}
+        onCancel={() => { setSheet(null); backRef.current?.focus(); }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.cream },
-  content: { gap: space.xs },
-  header: { marginBottom: space.xs },
-  inPlaceRow: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.md, paddingVertical: space.xs },
-  rowLabel: { minWidth: 84, maxWidth: '100%', fontFamily: fontAssets.sans, fontSize: 13, lineHeight: 19, color: color.muted },
-  rowValueWrap: { flexGrow: 1, flexBasis: 112, minWidth: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },
-  rowValue: { fontFamily: fontAssets.sans, fontSize: 15, lineHeight: 22, color: color.ink },
-  rowPlaceholder: { color: color.muted },
-  amountRow: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.md, paddingVertical: space.xs },
-  stackedRow: { flexDirection: 'column', alignItems: 'stretch', gap: space.xs },
-  stackedLabel: { width: 'auto' },
-  stackedValue: { flexGrow: 0, flexBasis: 'auto' },
-  amountSummary: { flexGrow: 1, flexBasis: 112, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.sm },
-  amountValue: { maxWidth: '100%', flexShrink: 1, fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },
-  panel: { gap: space.sm, paddingVertical: space.xs, borderTopWidth: 1, borderColor: color.line },
-  panelHeader: { minHeight: TARGET, justifyContent: 'center' },
-  depositBlock: { gap: space.sm },
+  page: { flex: 1 },
+  root: { flex: 1 },
+  scroll: { flex: 1 },
+  content: { gap: spacing.s16, paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: spacing.s24 },
+  identity: { gap: spacing.s4 },
+  section: { gap: spacing.s8 },
+  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.s8 },
+  grow: { flexGrow: 1, flexShrink: 1 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
+  saveError: { paddingHorizontal: spacing.page, paddingTop: spacing.s8 },
+  summary: { gap: spacing.s8, paddingVertical: spacing.s12 },
+  summaryLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s12 },
+  money: { fontVariant: ['tabular-nums'] },
 });

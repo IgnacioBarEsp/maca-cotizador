@@ -200,3 +200,12 @@ describe('borrador especial reabierto', () => {
     expect(scratchDraftChanged({ ...saved, entry: 'modelo', lines: [] } as never, saved as never)).toBe(false);
   });
 });
+
+describe('foco al cerrar una hoja (QA R3 del #404, m1)', () => {
+  it('el editor recuerda el destino solo con una hoja abierta y «Seguir editando» lo olvida', () => {
+    const source = readFileSync(join(__dirname, 'QuoteFlow.tsx'), 'utf8');
+    expect(source).toContain('focusAfterSheet.closing(target, sheetNow.current !== null);');
+    expect(source).toMatch(/const keepEditing = \(\) => \{[\s\S]*?focusAfterSheet\.forget\(\);[\s\S]*?focus\('back'\);/);
+    expect(source).toMatch(/onClosed=\{sheetClosed\}/);
+  });
+});

@@ -5,6 +5,7 @@
 // - Segmented: 2 o 3 opciones de 48 sobre tonal; la elegida en superficie con palomita y texto pizarra. Al 200 % (texto
 //   ≥ 1.5×) se apila en columna para que nada se salga de 360 px.
 // Ningún texto se corta: sin límite de líneas, parte en renglones si no cabe.
+import type { Ref } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Check, type LucideIcon } from 'lucide-react-native';
 import { LARGE_TEXT, useTextScale } from '../textScale';
@@ -51,9 +52,11 @@ export interface ChipProps {
   accessibilityHint?: string;
   /** Solo acomodo (ancho, crecimiento): nunca color, radio ni fuente. */
   style?: StyleProp<ViewStyle>;
+  /** Para devolverle el foco al cerrar la hoja que abrió («Otra fecha…» en apartar, QA m3 del #408). */
+  controlRef?: Ref<View>;
 }
 
-export function Chip({ label, selected, onPress, detail, role = 'button', icon, disabled = false, accessibilityLabel, accessibilityHint, style }: ChipProps) {
+export function Chip({ label, selected, onPress, detail, role = 'button', icon, disabled = false, accessibilityLabel, accessibilityHint, style, controlRef }: ChipProps) {
   const { c, t } = useSystem();
   const look = chipLook(c, selected);
   const mark = icon ?? (look.check ? Check : null);
@@ -61,7 +64,7 @@ export function Chip({ label, selected, onPress, detail, role = 'button', icon, 
   // react-native-web 0.21 no lee accessibilityState: en la web el estado viaja también en aria-* (Android lee los dos).
   const aria = role === 'button' ? { 'aria-selected': selected } : { 'aria-checked': selected };
   return (
-    <Pressable accessibilityRole={role} accessibilityLabel={accessibilityLabel ?? (detail ? `${label}, ${detail}` : label)}
+    <Pressable ref={controlRef} accessibilityRole={role} accessibilityLabel={accessibilityLabel ?? (detail ? `${label}, ${detail}` : label)}
       accessibilityState={state} accessibilityHint={accessibilityHint} disabled={disabled} onPress={onPress} {...aria}
       style={[styles.chip, detail ? styles.chipTwoLines : null, { backgroundColor: look.background, opacity: disabled ? DISABLED_OPACITY : 1 }, style]}>
       {({ pressed }) => (

@@ -25,7 +25,17 @@ describe('SystemButton', () => {
     expect(draw({})).toContain('"minHeight":52');
     // P-53 (B3): radio 4 y etiqueta en Libre Caslon 17/22.
     expect(draw({})).toContain('"borderRadius":4');
-    expect(draw({})).toContain('"fontFamily":"LibreCaslonText_400Regular","fontSize":17,"lineHeight":22');
+    expect(draw({})).toContain('"fontFamily":"LibreCaslonText_400Regular"');
+  });
+
+  it('a × 2 la etiqueta del lleno llega a 32/38, no a 34/44 (§2.7; QA #411, m1); el secundario no lleva tope', () => {
+    const filled = draw({});
+    expect(filled).toContain('"fontSize":"min(1.0625rem, 32px)","lineHeight":"min(1.375rem, 38px)"');
+    expect(filled).not.toMatch(/"fontSize":17,"lineHeight":22[,}]/);
+    for (const props of [{ destructive: true }, { disabled: true, reason: 'Falta la fecha' }, { busy: true }]) {
+      expect(draw(props), JSON.stringify(props)).toContain('"fontSize":"min(1.0625rem, 32px)"');
+    }
+    expect(draw({ level: 'secundario', label: 'Ver comprobante' })).not.toContain('min(1.0625rem');
   });
 
   it('en Noche el primario se invierte: lleno marfil con texto oscuro', () => {
@@ -80,6 +90,19 @@ describe('SystemButton', () => {
     const markup = draw({ busy: true });
     expect(markup).toContain('"backgroundColor":"#2E4A63"');
     expect(markup).toContain('Registrando…');
+    // Apagado y ocupado a la vez: manda el ocupado, sigue lleno y no tonal (QA #411, m4, B6).
+    const both = draw({ busy: true, disabled: true, reason: 'Falta la fecha' });
+    expect(both).toContain('"backgroundColor":"#2E4A63"');
+    expect(both).not.toContain('"backgroundColor":"#EAE3D6"');
+  });
+
+  it('el secundario y el terciario no llevan el relleno lateral del lleno (QA #411, m4, B9)', () => {
+    expect(draw({})).toContain('"paddingHorizontal":20');
+    for (const level of ['secundario', 'terciario'] as const) {
+      const markup = draw({ level, label: 'Ver comprobante' });
+      expect(markup, level).toContain('"paddingHorizontal":12');
+      expect(markup, level).not.toContain('"paddingHorizontal":20');
+    }
   });
 
   it('nunca corta su texto: sin límite de líneas', () => {

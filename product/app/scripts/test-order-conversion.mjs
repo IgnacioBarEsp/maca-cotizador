@@ -1,8 +1,13 @@
+// Lote 1 y lote 4 · P-52 (#407): «Apartar pedido» desde la tarjeta P-51 aceptada y la venta en tienda, en Edge a 360 × 800
+// y 320 × 560. Recorre el caso usual (Mañana, anticipo sugerido, efectivo), el envío con turno, zona y domicilio, el
+// domicilio que cambia a la tienda, «Sin anticipo» con motivo, la fecha escrita en la hoja «Otra fecha de entrega», la
+// medianoche, el guardado que falla y se reintenta, y lee lo guardado con readStoredOrders. Datos ficticios (D-031).
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
@@ -38,6 +43,9 @@ async function customize(project) {
   const acceptedC = await saveDraft(deps, { ...draft, clientId, title: 'Ramo ficticio que cambia a recoger' });
   await transitionQuote(deps, acceptedC.id, 'enviada');
   await transitionQuote(deps, acceptedC.id, 'aceptada');
+  const acceptedD = await saveDraft(deps, { ...draft, clientId, title: 'Ramo ficticio de medianoche' });
+  await transitionQuote(deps, acceptedD.id, 'enviada');
+  await transitionQuote(deps, acceptedD.id, 'aceptada');
   browser.readStoredOrders = async () => readOrders(await store.listRecords());
   // Interrupts the first local write that moves an order to the given state, as a crash between transitions would.
   const saveLocal = store.saveLocalMutation.bind(store);
@@ -83,6 +91,14 @@ async function customize(project) {
   );
   assert.notEqual(updatedOrdersPatched, patched);
   patched = updatedOrdersPatched;
+  // P-52 offers the shipping zones in chips; the seed has none, so one fictitious zone is added to the settings.
+  const zonePatched = patched.replace(
+    '  if (deliveryFlag) Object.assign(fields, DELIVERY_SEED',
+    `  fields.zones = JSON.stringify([{ id: 'zona-ficticia', name: 'Zona ficticia', suggestedCents: 4500 }]);
+  if (deliveryFlag) Object.assign(fields, DELIVERY_SEED`,
+  );
+  assert.notEqual(zonePatched, patched);
+  patched = zonePatched;
   await writeFile(fixturePath, patched);
 }
 
@@ -100,7 +116,9 @@ try {
   for (const [width, height] of [[360, 800], [320, 560]]) {
     const size = width + 'x' + height;
     const errors = [];
-    page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+    await scaleEveryText(context);
+    page = await context.newPage();
     page.setDefaultTimeout(10000);
     const recordError = (message) => { errors.push(message); allErrors.push(size + ': ' + message); };
     page.on('pageerror', (error) => recordError(error.message));
@@ -125,7 +143,14 @@ try {
         'Objetivo o margen insuficiente: ' + JSON.stringify(rect));
     };
     const assertNoOverflow = async () => {
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      // Names what runs past the screen, so a failure says where. The footer's own one-line measurements are invisible and
+      // out of the accessibility tree (aria-hidden), so they do not count, as in capturar-apartar-pedido.mjs.
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] : [...document.body.querySelectorAll('*')]
+        .filter((node) => node.getClientRects().length && !node.closest('[aria-hidden="true"]')
+          && node.getBoundingClientRect().right > innerWidth + 1)
+        .map((node) => (node.getAttribute('aria-label') || node.textContent || node.tagName).trim().slice(0, 40) + ' → ' + Math.round(node.getBoundingClientRect().right))
+        .slice(0, 8));
+      assert.deepEqual(wide, [], size + ': algo sale de la pantalla');
     };
     const scaleText = async () => {
       await page.evaluate(() => {
@@ -161,92 +186,116 @@ try {
       await button(new RegExp(name)).first().click();
     };
 
+    // P-52 (lote 4): the footer action changes its name with the money; off, it says why under itself.
+    const reserveButton = page.getByRole('button', { name: /^Apartar( con \$[\d,]+\.\d{2}| sin anticipo)?$/ });
+    const assertOff = async (reason) => {
+      await text(reason).first().waitFor();
+      assert(await reserveButton.isDisabled(), 'El botón debía estar apagado: ' + reason);
+    };
+    // The footer summary is read as one: «Faltará $260.00».
+    const footerSays = (summary) => page.getByLabel(summary, { exact: true }).filter({ visible: true }).waitFor();
+    const cents = (label) => Math.round(Number(label.replace(/[^\d.]/g, '')) * 100);
+    const money = (value) => '$' + (value / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    // Every option shows without sliding: no radio group runs past its own width or the screen, and each option is 48 tall.
+    const radiosFit = () => page.evaluate(() => [...document.querySelectorAll('[role="radiogroup"]')].flatMap((group) => {
+      if (group.getClientRects().length === 0) return [];
+      const name = group.getAttribute('aria-label');
+      const found = [];
+      if (group.scrollWidth > group.clientWidth + 1) found.push(name + ' se desliza');
+      const own = group.getBoundingClientRect();
+      if (own.left < -1 || own.right > innerWidth + 1) found.push(name + ' sale de la pantalla');
+      for (const option of group.querySelectorAll('[role="radio"]')) {
+        const rect = option.getBoundingClientRect();
+        if (rect.left < -1 || rect.right > innerWidth + 1) found.push(name + ': «' + option.getAttribute('aria-label') + '» fuera');
+        if (rect.height < 47.5) found.push(name + ': «' + option.getAttribute('aria-label') + '» mide ' + Math.round(rect.height));
+      }
+      return found;
+    }));
+    const checkLayout = async (name) => {
+      assert.deepEqual(await radiosFit(), [], size + ' ' + name + ': opciones que no se ven sin deslizar');
+      await assertNoOverflow();
+      await setTextSize(page, 200);
+      assert.deepEqual(await brokenWords(page, 'body', { slides: true }), [], size + ' ' + name + ': palabras partidas al 200 %');
+      assert.deepEqual(await radiosFit(), [], size + ' ' + name + ': opciones que no se ven sin deslizar al 200 %');
+      await assertNoOverflow();
+      await capture(name + '-texto-200');
+      await setTextSize(page, 100);
+    };
+
+    // Usual case (F-06): «Apartar pedido» on the accepted card, «Mañana», and «Apartar con $X» with the suggested deposit in cash.
     await openQuote('Ramo ficticio para recoger');
     let taps = 0;
     const tap = async (control) => { await control.click(); taps += 1; };
     const write = async (control, value) => { await control.fill(value); taps += 1; };
-    const date = box(/^Fecha de entrega/);
-    const confirm = button('Confirmar pedido');
-    await tap(button('Apartar el pedido'));
-    await heading('Apartar el pedido').waitFor();
-    assert.equal(await date.inputValue(), '');
-    await target(date);
-    await target(confirm);
-    assert(await confirm.isDisabled());
+    await tap(button('Apartar pedido'));
+    await heading('Apartar pedido').waitFor();
+    await button('Regresar a Cotización').waitFor();
     assert.equal((await stored()).orders.length, 0);
+    // Without a date nothing is chosen for her, and the button says why it is off.
+    await assertOff('Elige la fecha de entrega para apartar el pedido.');
+    await text('Falta elegir').first().waitFor();
+    for (const label of ['Hoy 30 nov', 'Mañana 1 dic', 'Mié 2 dic']) assert.equal(await radio(label).getAttribute('aria-checked'), 'false');
+    const suggestedChip = radio(/^Anticipo 50 % · \$/);
+    assert.equal(await suggestedChip.getAttribute('aria-checked'), 'true');
+    const suggested = (await suggestedChip.getAttribute('aria-label')).replace(/^Anticipo 50 % · /, '');
+    const total = (await radio(/^Todo · \$/).getAttribute('aria-label')).replace(/^Todo · /, '');
+    assert.equal(cents(suggested), Math.round(cents(total) / 2));
+    for (const label of ['Otro importe', 'Sin anticipo']) await radio(label).waitFor();
+    assert.equal(await radio('Efectivo').getAttribute('aria-checked'), 'true');
+    await button('Apartar con ' + suggested).waitFor();
+    await footerSays('Faltará ' + money(cents(total) - cents(suggested)));
+    await target(radio('Hoy 30 nov'));
+    await target(reserveButton);
     await capture('apartar-vacio');
-    await date.fill('2027-12-18');
-    await date.blur();
-    await scaleText();
-    assert.equal(await date.inputValue(), '18 de diciembre de 2027');
-    await assertUnclipped(date);
-    await assertUnclipped(button('Regresar a Cotización'));
-    // MI-2: the way back wraps inside the screen instead of running past its edge.
-    const backLabelRect = await text('Cotización').first().boundingBox();
-    assert.ok(backLabelRect && backLabelRect.x + backLabelRect.width <= width, 'Regreso cortado: ' + JSON.stringify(backLabelRect));
-    await capture('apartar-texto-200', date);
-    // The longest amount word keeps the 20 px side margin with the text at 200 %. With nothing paid the row names the
-    // suggested deposit with its figure (lote 1, punto 6).
-    const noAdvance = page.getByText(/^Sugerido \$[\d,]+\.\d{2}$/).filter({ visible: true });
-    await noAdvance.scrollIntoViewIfNeeded();
-    const noAdvanceRect = await noAdvance.boundingBox();
-    assert.ok(noAdvanceRect && noAdvanceRect.x >= 20 && noAdvanceRect.x + noAdvanceRect.width <= width - 20,
-      'Sugerido fuera del margen: ' + JSON.stringify(noAdvanceRect));
-    await assertUnclipped(noAdvance);
-    await restoreText();
-    await date.fill('2026-02-31');
-    await date.blur();
-    await text('Escribe la fecha como 8 de diciembre.').waitFor();
-    assert(await confirm.isDisabled());
-    const pastNotice = text('Elige una fecha de entrega de hoy en adelante.');
-    // Yesterday and a same-year date far behind are both refused; the text keeps its year after leaving the field twice.
-    for (const [typed, shown] of [['29 de noviembre', '29 de noviembre'], ['2026-01-08', '8 de enero de 2026']]) {
-      await date.fill(typed);
-      for (let leave = 0; leave < 2; leave += 1) {
-        await date.focus();
-        await date.blur();
-        assert.equal(await date.inputValue(), shown);
-      }
-      await pastNotice.waitFor();
-      assert(await confirm.isDisabled());
+    await checkLayout('apartar-vacio');
+
+    // «Otra fecha…» opens a sheet that reads the written date; outside the count of the usual case.
+    const dateBox = box(/^Fecha de entrega/);
+    const takeDate = button('Listo');
+    await radio('Otra fecha…').click();
+    await text('Otra fecha de entrega').first().waitFor();
+    assert(await takeDate.isDisabled());
+    for (const [typed, error] of [['2026-02-31', 'Escribe la fecha como 8 de diciembre.'], ['29 de noviembre', 'Elige una fecha de entrega de hoy en adelante.']]) {
+      await dateBox.fill(typed);
+      await takeDate.click();
+      await text(error).first().waitFor();
+      await dateBox.waitFor();
     }
     // MI-1: a day and month more than a month behind is next year's, not a past date.
-    await date.fill('15 de junio');
-    await date.blur();
-    assert.equal(await date.inputValue(), '15 de junio de 2027');
-    assert.equal(await pastNotice.count(), 0);
-    await write(date, '30 de noviembre');
-    await date.blur();
-    assert.equal(await pastNotice.count(), 0);
-    await tap(button(/^Anticipo:/));
-    await write(box('Importe recibido'), '150');
-    await tap(radio('Efectivo'));
-    assert.equal(await date.inputValue(), '30 de noviembre');
-    assert(await confirm.isEnabled());
-    // The screen stays open past midnight: confirming reads the shop's day again and refuses what became yesterday.
-    await page.clock.setFixedTime(new Date('2026-12-01T06:30:00Z'));
-    await confirm.click();
-    await pastNotice.waitFor();
-    assert(await confirm.isDisabled());
+    await dateBox.fill('15 de junio');
+    await takeDate.click();
+    await dateBox.waitFor({ state: 'detached' });
+    assert.equal(await radio('15 de junio de 2027').getAttribute('aria-checked'), 'true');
+    await radio('15 de junio de 2027').click();
+    assert.equal(await dateBox.inputValue(), '15 de junio de 2027');
+    await dateBox.fill('20 de diciembre');
+    await takeDate.click();
+    await dateBox.waitFor({ state: 'detached' });
+    assert.equal(await radio('20 de diciembre').getAttribute('aria-checked'), 'true');
+    assert(await reserveButton.isEnabled());
     assert.equal((await stored()).orders.length, 0);
-    // A date without a year after the day changed: text, stored value and agenda agree after two exits.
-    await date.fill('8 de enero');
-    for (let leave = 0; leave < 2; leave += 1) {
-      await date.focus();
-      await date.blur();
-      assert.equal(await date.inputValue(), '8 de enero de 2027');
-    }
-    assert(await confirm.isEnabled());
-    await tap(confirm);
+    await tap(radio('Mañana 1 dic'));
+    assert.equal(await radio('Mañana 1 dic').getAttribute('aria-checked'), 'true');
+    await radio('Otra fecha…').waitFor();
+    await capture('apartar-usual');
+    await tap(button('Apartar con ' + suggested));
     await text('Pedido apartado.').waitFor();
     await heading('Confirmado').waitFor();
     counts[size] = { apartar: taps };
-    assert.equal(taps, 6);
+    assert.equal(taps, 3);
     await capture('apartar-detalle');
-    const reservedPickup = (await stored()).orders.find(({ description }) => description === 'Ramo ficticio para recoger');
-    assert.equal(reservedPickup.deliveryDate, '2027-01-08');
-    await text(/8 de enero de 2027/).first().waitFor();
-    await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
+    const afterUsual = await stored();
+    const reservedPickup = afterUsual.orders.find(({ description }) => description === 'Ramo ficticio para recoger');
+    assert.equal(afterUsual.orders.length, 1);
+    assert.equal(reservedPickup.deliveryDate, '2026-12-01');
+    assert.equal(reservedPickup.modality, 'recoleccion');
+    assert.equal(reservedPickup.state, 'confirmado');
+    assert.equal(reservedPickup.totalCents, cents(total));
+    assert.equal(reservedPickup.fields.address, null);
+    const usualPayments = afterUsual.payments.filter(({ orderId }) => orderId === reservedPickup.id);
+    assert.equal(usualPayments.length, 1);
+    assert.equal(usualPayments[0].amountCents, cents(suggested));
+    assert.equal(usualPayments[0].method, 'efectivo');
 
     await button('Regresar a Pedidos').click();
     // P-37 A (#353): Pedidos names how an order is born and opens the accepted quotes without one, then comes back.
@@ -269,101 +318,150 @@ try {
     await capture('aceptadas-desde-pedidos');
     await button('Regresar a Pedidos').click();
     await reserve.waitFor();
+
+    // Long case: home delivery with shift, zone, address and the rest of the optional data, another amount and transfer.
     await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
     await openQuote('Rosas rojas de muestra');
     taps = 0;
-    await tap(button('Apartar el pedido'));
-    await write(date, '30 de noviembre');
-    await tap(button(/^Hora:/));
-    await write(box('Hora acordada'), '15:30');
-    const delivery = button(/^Entrega:/);
-    await delivery.focus();
-    await page.keyboard.press('Enter');
-    taps += 1;
-    await radio('A domicilio').focus();
-    await page.keyboard.press(' ');
-    taps += 1;
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Entrega: A domicilio');
-    assert(await confirm.isDisabled());
-    await tap(button(/^Turno:/));
-    await tap(radio(/Turno 2/));
-    await tap(button(/^Dirección:/));
+    await tap(button('Apartar pedido'));
+    await heading('Apartar pedido').waitFor();
+    await tap(radio('Mañana 1 dic'));
+    await write(box('Hora acordada (opcional)'), '15:30');
+    await tap(radio('A domicilio'));
+    assert.equal(await radio('A domicilio').getAttribute('aria-checked'), 'true');
+    await text('Turno de envío · obligatorio').waitFor();
+    await assertOff('Elige el turno de envío.');
+    const firstShift = radio(/^Turno 1, 11:30\sa\.\sm\.\s–\s2:30\sp\.\sm\.$/);
+    await tap(firstShift);
+    assert.equal(await firstShift.getAttribute('aria-checked'), 'true');
+    await assertOff('Escribe el domicilio de entrega.');
+    await tap(radio('Zona ficticia, $45.00'));
+    assert.equal(await box('Costo del envío').inputValue(), '45.00');
     await write(box('Domicilio de entrega'), 'Domicilio ficticio 210');
-    await write(box('Cómo llegar'), 'Referencia ficticia');
-    await write(box('Costo del envío'), '35');
-    await write(box('Teléfono de quien recibe'), '0000000000');
-    await tap(button(/^Recibe:/));
-    await write(box('Nombre de quien recibe'), 'Destinataria ficticia');
-    await tap(button(/^Tarjeta:/));
-    await tap(page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }));
-    await write(box('Mensaje de la tarjeta'), 'Felicidades ficticias');
-    await tap(button(/^Anticipo:/));
-    assert.equal(await button(/^Dirección:/).count(), 0);
-    assert.equal(await date.inputValue(), '30 de noviembre');
-    await write(box('Importe recibido'), '150');
+    await write(box('Cómo llegar (opcional)'), 'Referencia ficticia');
+    await write(box('Teléfono de quien recibe (opcional)'), '0000000000');
+    await write(box('Quién recibe (opcional)'), 'Destinataria ficticia');
+    await write(box('Tarjeta dedicatoria (opcional)'), 'Felicidades ficticias');
+    await tap(radio('Otro importe'));
+    await write(box('Importe del anticipo'), '150');
     await tap(radio('Transferencia'));
     assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
-    await capture('apartar-anticipo', box('Importe recibido'));
+    assert.equal(await radio('Efectivo').getAttribute('aria-checked'), 'false');
+    // Leaving the field wrote it in the one money format (amountOnBlur).
+    assert.equal(await box('Importe del anticipo').inputValue(), '150.00');
+    const longTotal = cents((await radio(/^Todo · \$/).getAttribute('aria-label')).replace(/^Todo · /, ''));
+    await footerSays('Faltará ' + money(longTotal - 15000));
+    const longReserve = button('Apartar con $150.00');
+    assert(await longReserve.isEnabled());
+    await capture('apartar-envio', box('Importe del anticipo'));
+    await checkLayout('apartar-envio');
 
-    // Exercise failure and retry outside the count for the successful route.
+    // Failure and retry, outside the count: while saving, the button and the way back do nothing, so no second order is born.
     await page.evaluate(() => { globalThis.delayFixtureWrite = true; });
-    await confirm.click();
+    await longReserve.click();
     await page.waitForFunction(() => typeof globalThis.releaseFixtureWrite === 'function');
+    assert(await button('Apartando…').isDisabled());
     await button('Regresar a Cotización').click();
     assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
-    assert(await button('Guardando…').isDisabled());
-    assert.equal(await box('Importe recibido').isEditable(), false);
+    await heading('Apartar pedido').waitFor();
+    assert.equal(await text('¿Salir sin guardar este pedido?').count(), 0, 'Mientras guarda, regresar no hace nada');
+    assert.equal(await box('Domicilio de entrega').isEditable(), false);
     await page.evaluate(() => globalThis.releaseFixtureWrite());
     await text('No pude guardar ese pedido.').waitFor();
-    // Leaving the field wrote it in the one money format (amountOnBlur).
-    assert.equal(await box('Importe recibido').inputValue(), '150.00');
-    await tap(confirm);
+    assert.equal(await box('Domicilio de entrega').inputValue(), 'Domicilio ficticio 210');
+    await tap(longReserve);
     await text('Pedido apartado.').waitFor();
     counts[size].apartarLargo = taps;
-    assert.equal(taps, 22);
+    assert.equal(taps, 15);
     const reserved = await stored();
-    const shipping = reserved.orders.find(({ description }) => description === 'Rosas rojas de muestra');
-    const pickup = reserved.orders.find(({ description }) => description === 'Ramo ficticio para recoger');
-    assert.equal(shipping.deliveryDate, '2026-11-30');
-    assert.equal(shipping.shippingCents, 3500);
+    const shippingOrders = reserved.orders.filter(({ description }) => description === 'Rosas rojas de muestra');
+    assert.equal(shippingOrders.length, 1, 'El reintento no debe duplicar el pedido');
+    const [shipping] = shippingOrders;
+    assert.equal(shipping.deliveryDate, '2026-12-01');
+    assert.equal(shipping.modality, 'envio');
+    assert.equal(shipping.shiftId, 't1');
+    assert.equal(shipping.deliveryTime, '15:30');
+    assert.equal(shipping.shippingCents, 4500);
+    assert.equal(shipping.totalCents, longTotal);
+    assert.equal(shipping.state, 'confirmado');
+    assert.equal(shipping.fields.zoneId, 'zona-ficticia');
+    assert.equal(shipping.fields.address, 'Domicilio ficticio 210');
+    assert.equal(shipping.fields.addressRefs, 'Referencia ficticia');
+    assert.equal(shipping.fields.recipientPhone, '0000000000');
+    assert.equal(shipping.fields.recipientName, 'Destinataria ficticia');
     assert.equal(shipping.fields.cardMessage, 'Felicidades ficticias');
-    assert.equal(pickup.modality, 'recoleccion');
-    assert.equal(pickup.fields.address, null);
-    assert.ok(reserved.payments.some((p) => p.orderId === shipping.id && p.amountCents === 15000 && p.method === 'transferencia'));
+    const shippingPayments = reserved.payments.filter(({ orderId }) => orderId === shipping.id);
+    assert.equal(shippingPayments.length, 1);
+    assert.equal(shippingPayments[0].amountCents, 15000);
+    assert.equal(shippingPayments[0].method, 'transferencia');
 
-    // Delivery started at home and changed to pickup: the home data entered before the change is not saved.
+    // Delivery started at home and changed to the shop: the home data entered before the change is not saved. Then
+    // «Sin anticipo» asks for its reason before the button turns on.
     await button('Regresar a Pedidos').click();
     await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
     await openQuote('Ramo ficticio que cambia a recoger');
-    await button('Apartar el pedido').click();
-    await date.fill('30 de noviembre');
-    await button(/^Entrega:/).click();
+    await button('Apartar pedido').click();
+    await heading('Apartar pedido').waitFor();
+    await radio('Mañana 1 dic').click();
     await radio('A domicilio').click();
-    await button(/^Turno:/).click();
-    await radio(/Turno 2/).click();
-    await button(/^Dirección:/).click();
+    await radio(/^Turno 2, /).click();
+    await radio('Zona ficticia, $45.00').click();
     await box('Domicilio de entrega').fill('Domicilio descartado');
-    await box('Costo del envío').fill('35');
-    await box('Teléfono de quien recibe').fill('9999999999');
-    await button(/^Tarjeta:/).click();
-    await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
-    await box('Mensaje de la tarjeta').fill('Texto descartado');
-    await button(/^Entrega:/).click();
-    await radio('Recoger en tienda').click();
-    assert.equal(await button(/^Dirección:/).count(), 0);
-    assert.equal(await button(/^Turno:/).count(), 0);
-    await button(/^Tarjeta:/).click();
-    await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
-    await capture('apartar-domicilio-a-recoger');
-    await confirm.click();
+    await box('Teléfono de quien recibe (opcional)').fill('9999999999');
+    await radio('En tienda').click();
+    assert.equal(await box('Domicilio de entrega').count(), 0);
+    assert.equal(await box('Costo del envío').count(), 0);
+    assert.equal(await radio(/^Turno 2, /).count(), 0);
+    await page.getByRole('switch', { name: 'Recoge otra persona', exact: true }).waitFor();
+    await radio('Sin anticipo').click();
+    await button('Apartar sin anticipo').waitFor();
+    await assertOff('Escribe el motivo para apartar sin anticipo.');
+    assert.equal(await radio('Efectivo').count(), 0, 'Sin anticipo no hay forma de pago');
+    const pickupTotal = (await radio(/^Todo · \$/).getAttribute('aria-label')).replace(/^Todo · /, '');
+    await footerSays('Faltará ' + pickupTotal);
+    const reason = box(/^Motivo para apartar sin anticipo · obligatorio/);
+    await reason.focus();
+    await reason.blur();
+    assert.equal(await reason.getAttribute('aria-invalid'), 'true');
+    await reason.fill('Clienta frecuente ficticia');
+    await text('Quedará apartado con saldo pendiente de ' + pickupTotal + ' y este motivo en el historial.').waitFor();
+    assert(await button('Apartar sin anticipo').isEnabled());
+    await capture('apartar-sin-anticipo', reason);
+    await checkLayout('apartar-sin-anticipo');
+    await button('Apartar sin anticipo').click();
     await text('Pedido apartado.').waitFor();
-    const changed = (await stored()).orders.find(({ description }) => description === 'Ramo ficticio que cambia a recoger');
+    const afterPickup = await stored();
+    const changed = afterPickup.orders.find(({ description }) => description === 'Ramo ficticio que cambia a recoger');
     assert.equal(changed.modality, 'recoleccion');
     assert.equal(changed.shippingCents, 0);
     assert.equal(changed.shiftId, null);
+    assert.equal(changed.fields.zoneId, null);
     assert.equal(changed.fields.address, null);
     assert.equal(changed.fields.recipientPhone, null);
-    assert.equal(changed.fields.cardMessage, null);
+    assert.equal(changed.state, 'confirmado');
+    assert.equal(JSON.parse(changed.fields.ruleOverrides)[0].reason, 'Clienta frecuente ficticia');
+    assert.equal(afterPickup.payments.filter(({ orderId }) => orderId === changed.id).length, 0);
+
+    // The screen stays open past midnight: confirming reads the shop's day again and refuses what became yesterday.
+    await button('Regresar a Pedidos').click();
+    await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
+    await openQuote('Ramo ficticio de medianoche');
+    await button('Apartar pedido').click();
+    await heading('Apartar pedido').waitFor();
+    await radio('Hoy 30 nov').click();
+    assert(await reserveButton.isEnabled());
+    await page.clock.setFixedTime(new Date('2026-12-01T06:30:00Z'));
+    await reserveButton.click();
+    await assertOff('Elige una fecha de entrega de hoy en adelante.');
+    await radio('Hoy 1 dic').waitFor();
+    assert.equal(await radio('30 de noviembre').getAttribute('aria-checked'), 'true');
+    assert.equal((await stored()).orders.filter(({ description }) => description === 'Ramo ficticio de medianoche').length, 0);
+    await radio('Mañana 2 dic').click();
+    await reserveButton.click();
+    await text('Pedido apartado.').waitFor();
+    const midnight = (await stored()).orders.find(({ description }) => description === 'Ramo ficticio de medianoche');
+    assert.equal(midnight.deliveryDate, '2026-12-02');
+    await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
 
     await button('Regresar a Pedidos').click();
     const saleLabel = 'Registrar venta pagada y entregada';
@@ -536,7 +634,7 @@ try {
     }
     await assertNoOverflow();
     assert.deepEqual(errors, [], size + ': errores en Edge');
-    await page.close();
+    await context.close();
   }
   console.log('PASS Edge sin errores de consola. Toques ' + JSON.stringify(counts));
 } catch (error) {

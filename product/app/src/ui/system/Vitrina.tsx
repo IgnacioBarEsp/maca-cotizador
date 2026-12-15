@@ -24,15 +24,18 @@ import { SystemIcon } from './Icon';
 import { IconButton } from './IconButton';
 import { ListRow } from './ListRow';
 import { NavBar } from './NavBar';
+import { Notice } from './Notice';
 import { Paper } from './Paper';
 import { AgendaRow, MoneyLabel, ORDER_STATES, StatusPill, StatusRow, type OrderState } from './Pills';
 import { SaveIndicator, saveIndicatorLook } from './SaveIndicator';
 import { SearchCreateRow, SystemSearch } from './SearchField';
 import { SkeletonRows } from './Skeleton';
 import { Stepper } from './Stepper';
+import { Surface } from './Surface';
 import { SystemProvider, useSystem } from './SystemProvider';
 import { SystemField } from './TextField';
 import { ToastProvider, UndoToast, useToast } from './Toast';
+import { TopBar } from './TopBar';
 import { heights, motionTokens, palettes, radii, spacing } from './tokens';
 import { readVitrinaState, SECTIONS, writeVitrinaState, type Section, type VitrinaState } from './vitrinaGate';
 
@@ -340,6 +343,11 @@ function Toasts() {
   const toast = useToast();
   return (
     <View style={styles.stack}>
+      <Caption>Banda: pizarra, ocre y terracota; con acción</Caption>
+      <Notice text="Lía Ficticia · desde hoy" />
+      <Notice tone="ocre" text="Falta elegir a la clienta." />
+      <Notice tone="terracota" text="No pudimos completar este cambio. Intenta de nuevo." />
+      <Notice text="Guardamos la imagen. El texto quedó copiado; pégalo en el chat" action={{ label: 'Deshacer', onPress: noop }} />
       <Caption>Aviso con «Deshacer» (dura 5 s)</Caption>
       <UndoToast text="Pago de $480.00 anotado · Saldo $0.00" onUndo={noop} />
       <UndoToast text="Ramo Luna archivado" onUndo={noop} />
@@ -378,9 +386,9 @@ function PillsShow() {
   const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Caption>Estado: una píldora pizarra, siempre igual, Cancelado incluido</Caption>
+      <Caption>Estado: glifo y palabra en tinta, sin caja; Cancelado con trazo punteado</Caption>
       <View style={styles.wrap}>{ORDER_STATES.map((s) => <StatusPill key={s} state={s} />)}</View>
-      <Caption>Dinero: texto con color; «Sin anticipo» es la única píldora ocre</Caption>
+      <Caption>Dinero: la palabra lleva el color y la cifra va en Caslon; «Sin anticipo» en ocre, sin caja</Caption>
       <View style={styles.wrap}>
         <MoneyLabel money={{ kind: 'falta', cents: 48000 }} />
         <MoneyLabel money={{ kind: 'pagado' }} />
@@ -445,6 +453,14 @@ function Navigation() {
       <Caption>Con aviso en Pedidos (ocre) y un problema en Ajustes (terracota)</Caption>
       <View style={styles.frame}>
         <NavBar items={ROOTS.map((r) => (r.key === 'pedidos' ? { ...r, dot: 'ocre' as const } : r.key === 'ajustes' ? { ...r, dot: 'terracota' as const } : r))} active="catalogo" onSelect={noop} />
+      </View>
+      <Caption>Barra superior: «‹ Regreso», el título y la acción al mismo centro</Caption>
+      <View style={styles.frame}>
+        <TopBar backLabel="Cotizar" onBack={noop} title="Por responder" trailing={<IconButton icon={MoreVertical} label="Acciones" onPress={noop} />} />
+      </View>
+      <Caption>Sin acción: guarda su hueco para que el título no se corra</Caption>
+      <View style={styles.frame}>
+        <TopBar backLabel="Cotización" onBack={noop} title="Apartar pedido" />
       </View>
       <Caption>Botón de ícono de 48</Caption>
       <View style={styles.row}>
@@ -511,6 +527,11 @@ function Lists() {
   const [stems, setStems] = useState(4);
   return (
     <View style={styles.stack}>
+      <Caption>Superficie: la tarjeta del sistema que agrupa filas</Caption>
+      <Surface>
+        <ListRow title="Rosas rojas" meta="12 tallos" value="$300.00" />
+        <ListRow title="Eucalipto" meta="3 varitas" value="$45.00" />
+      </Surface>
       <Caption>Fila de lista: 56, línea inferior, sin caja</Caption>
       <View>
         <ListRow title="Rosa roja" meta="4 tallos · $100.00 c/tallo" value="$400.00" onPress={noop} chevron />

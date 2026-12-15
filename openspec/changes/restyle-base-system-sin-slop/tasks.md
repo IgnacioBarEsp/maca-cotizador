@@ -15,19 +15,25 @@
 
 ## 3. PR 2 · componentes
 
-- [x] 3.1 `SystemButton`: lleno en serif con radio 4, secundario con raya de 1 px, apagado tonal con `offLabel` y sin opacidad (`Button.test.ts`); conserva `controlRef` del lote 4.
+- [x] 3.1 `SystemButton`: lleno en serif con radio 4 y etiqueta de 32/38 a × 2, secundario con raya de 1 px, apagado tonal con `offLabel` y sin opacidad (`Button.test.ts`); conserva `controlRef` del lote 4. «+ Pedido» (`Fab`) con radio 4.
 - [x] 3.2 Estado E1: círculo que se llena por cuartos, punteado en Cancelado, palabra en tinta 600 (`StateGlyph.tsx`, `Pills.test.ts`).
 - [x] 3.3 Dinero 1A: cifra en `figure` y Caslon; «Falta» en ocre y «Pagado» en salvia; «Sin anticipo» en ocre 500 sin caja. También en el pie (palabra en su color) y en su detalle del lote 4 («Ganas» en salvia y la cifra en Caslon); hora de la agenda con cifras en Caslon.
 - [x] 3.4 `SaveIndicator` D1: glifo de trazo y texto sin fondo; flecha arriba, nube tachada y triángulo.
 - [x] 3.5 Capturas en Edge a 360 × 800, Día, Noche y 200 % (`docs/residencia/ux/propuestas/p53/pr2/`): 0 FAIL; comparación con la ronda 9 en `comparacion-pr2.png`. Vitest de la app 1739/1739 y `tsc` sin errores tras integrar el lote 4.
 - [ ] 3.6 Regla 7 en el kit (QA #410, m2): lo editable deja el subrayado y queda con el lápiz al final, para que la raya fina solo diga «secundario»; se sustituyen, ligadas a P-53, las regresiones de `designContract.test.ts` que exigen el subrayado de edición y el contorno de «Tu cuenta» y de la vista previa.
 - [ ] 3.7 Las tres pruebas de forma del delta §5: ninguna tarjeta, fila ni campo con sombra; toda cifra de dinero en `figure`; una cifra dentro de un texto no cambia de familia.
+- [x] 3.8 Revisión R1 de QA del #411 (`REVISION-P53-2-R1.md`): M1, la agenda mide el nombre completo de la clienta y, si no cabe, la persona baja al tercer renglón con su modalidad (ESPECIFICACION §2.2; fila de unos 92 px). m1, tope de 32/38 en la etiqueta del lleno a × 2; m2, glifo del guardado de 16 a 24, arriba desde 150 % y sin encogerse; m3, «+ Pedido» con radio 4; m4, pruebas para la hora en Caslon, el punto suelto de la hora, el glifo de estado a × 2, el ocupado y apagado, el relleno del secundario, el glifo del guardado, «Total» y «Falta» del pie y el radio del campo del `Stepper`; m5, tareas 4.4 a 4.8; Nits, vitrina al día. m1 de R2 del #410: el importe de `ListRow` en Caslon y en `figure`. Vitest de la app, `tsc` y vitrina en Edge sin FAIL.
 
 ## 4. PR 3 · superficies y profundidad
 
 - [x] 4.1 Papel con luz (5A): `Paper` con degradado `paperTop` → `paperBottom` y grano fijo de 128 px repetido (`assets/brand/papel-grano.png`), en las páginas del editor, la tarjeta y la vitrina. Contrastes de texto sobre los dos extremos en `Paper.test.ts`.
 - [x] 4.2 Sombras de lo que flota (5B) con `boxShadow` teñido de tinta: baja con brillo en el botón lleno y el flotante (solo brillo al presionar, 120 ms en la web), media en la barra y el pie, alta en la hoja. Noche sin sombras, con su superficie y filete; sin transición con «Reducir movimiento». `Surface` pasa a 4B (entre filetes) y el apagado de `Stepper` e `IconButton` deja la opacidad por `offLabel`.
 - [x] 4.3 Capturas en Edge a 360 × 800 (vitrina 0 FAIL; editor y tarjeta sin hallazgos) y `comparacion-pr3.png`; `expo export --platform android` compila con el grano dentro. Vitest 1748/1748, `tsc` sin errores, `src/flows` 9/9.
+- [x] 4.4 Fila entre filetes (4B): `Surface` sin relleno ni radio, filete de 1 px arriba y abajo en `borde-campo`.
+- [x] 4.5 Apagado del `Stepper` y del `IconButton` sin opacidad: ícono en `offLabel`.
+- [ ] 4.6 3A: nombres de tarifa enteros en Libre Franklin 600 de 13 px; el precio de abajo en Caslon.
+- [ ] 4.7 2A: «Completar anticipo» como botón secundario con raya, bajo «Importe» (con su lote si la pantalla aún no usa el kit).
+- [ ] 4.8 Rótulos de §2.9 «Fuera de la vitrina»: «No disponible» y «Pendiente» como palabra en tinta 600 sin caja; «No se guardó» con triángulo y texto en terracota 600 (con su lote si la pantalla aún no usa el kit).
 
 ## 5. Cierre
 

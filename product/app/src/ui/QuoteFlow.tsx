@@ -21,6 +21,7 @@ import {
   ReasonChoice, RecipeCard, RecipeHeader, RecipeLine, SeasonRow, SizeChoice, TariffChips,
 } from './quoteEditorParts';
 import { useCounterView } from './counterView';
+import { sheetFocusMemory } from './sheetFocus';
 import { counterSaleReason, editorFooter, manualPriceNote, recipeSubtotalCents, quantityStep, seasonAvailable, tariffChips, tariffName, type MaterialLine } from './quoteEditorView';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { ActionFooter } from './system/ActionFooter';
@@ -283,17 +284,19 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   }
   // El foco se pide al cerrar y otra vez cuando la hoja ya se fue: en la web la ventana devuelve el foco a quien la abrió
   // al desmontarse, y el renglón cambiado ya es otro (R-07 de los recorridos de Edge).
-  const focusAfterSheet = useRef<EditorFocus | null>(null);
+  const focusAfterSheet = useRef(sheetFocusMemory<EditorFocus>()).current;
+  // La hoja abierta en este render: `closeSheet` también se llama sin hoja (una cantidad inválida al enviar).
+  const sheetNow = useRef(sheet);
+  sheetNow.current = sheet;
   const closeSheet = useCallback((target = sheetOpener.current) => {
     setSheet(null);
     continueAfterClient.current = false;
     sheetOpener.current = null;
-    focusAfterSheet.current = target;
+    focusAfterSheet.closing(target, sheetNow.current !== null);
     if (target !== null) focus(target);
   }, [focus]);
   const sheetClosed = useCallback(() => {
-    const target = focusAfterSheet.current;
-    focusAfterSheet.current = null;
+    const target = focusAfterSheet.closed();
     if (target !== null) focus(target);
   }, [focus]);
 
@@ -309,6 +312,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     confirmOpen.current = false;
     setSheet(null);
     autosave.resumePending();
+    focusAfterSheet.forget();
     focus('back');
   };
   const back = () => {

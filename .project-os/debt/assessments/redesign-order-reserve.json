@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-order-reserve",
+  "date": "2026-12-15",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Apartar P-52 del lote 4 (#407). QA PR R1 (1 Major) y R2 (fusionable, 0 Blocker, 0 Major). La pregunta abierta de hora o franja es de MACA (design.md, decisión 5), no deuda técnica."
+}

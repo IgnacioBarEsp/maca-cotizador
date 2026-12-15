@@ -10,11 +10,12 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }) }));
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
-vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
+vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value, cappedSize: (size: number) => size }));
 
 import { ActionFooter, detailParts, footerDetailColor, footerFigureColor, footerMoney, footerStacks, footerWordColor } from './ActionFooter';
 import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, hourParts, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
-import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
+import { stateGlyphSize } from './StateGlyph';
+import { SAVE_TEXTS, saveGlyphSize, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, palettes } from './tokens';
@@ -37,6 +38,18 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(listo).not.toContain('borderRadius');
     expect(listo).toContain('"fontFamily":"LibreFranklin_600SemiBold","fontSize":13');
     expect(listo).toContain('"color":"#2E4A63"');
+  });
+
+  it('P-53 (E1): a × 2 el glifo de estado mide 26 y se separa 8 de la palabra (QA #411, m4, P5 y P6)', () => {
+    expect(stateGlyphSize(1)).toEqual({ size: 16, gap: 6 });
+    expect(stateGlyphSize(2)).toEqual({ size: 26, gap: 8 });
+    expect(stateGlyphSize(3)).toEqual({ size: 26, gap: 8 });
+    textScale.value = 2;
+    const large = draw(createElement(StatusPill, { state: 'Listo' }));
+    textScale.value = 1;
+    expect(large).toContain('width="26"');
+    expect(large).not.toContain('width="16"');
+    expect(large).toContain('"gap":8');
   });
 
   it('P-53 (E1): el círculo se llena por cuartos, lleno en Entregado y punteado en Cancelado; oculto al lector', () => {
@@ -70,6 +83,12 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(hourParts('11:20 a. m.')).toEqual([['11:20', true], [' a. m.', false]]);
     expect(hourParts('9:00 p. m.')).toEqual([['9:00', true], [' p. m.', false]]);
     expect(hourParts('Sin hora')).toEqual([['Sin hora', false]]);
+    // Un punto suelto no es cifra, aunque empiece un tramo (QA #411, m4, P14).
+    expect(hourParts('. m.')).toEqual([['.', false], [' m.', false]]);
+    // Las cifras de la hora se dibujan en Caslon tabular; «a. m.» en la sans (condición 1 de la ronda 9; m4, P12).
+    const timed = draw(createElement(AgendaRow, { hour: '11:20 a. m.', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' }));
+    expect(timed).toMatch(/"fontVariant":\["tabular-nums"\],"fontFamily":"LibreCaslonText_400Regular"\}"[^>]*>11:20</);
+    expect(timed).toMatch(/"fontFamily":"LibreFranklin_400Regular"\}"[^>]*> a\. m\.</);
     // Como el prototipo de la ronda 9: «Sin hora» en Libre Franklin 400, no en seminegrita.
     const markup = draw(createElement(AgendaRow, { hour: 'Sin hora', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' }));
     expect(markup).toMatch(/"fontFamily":"LibreFranklin_400Regular"\}"[^>]*>Sin hora</);
@@ -124,11 +143,13 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(markup).toContain('>Sin anticipo<');
   });
 
-  it('si la primera palabra de la clienta no cabe, el renglón parte en lugar de dejarla en menos de una palabra (Astra R2, I)', () => {
-    // «Destinataria» mide unos 80 px y al 100 % le quedaban 63.
-    expect(agendaNeedsWrap(80, 63)).toBe(true);
+  it('si el nombre completo de la clienta no cabe, la persona baja; nunca «Destinataria…» (P-53, §2.2; QA #411, M1)', () => {
+    // Sin cajas, a «Destinataria ficticia» (unos 128 px) al 100 % le quedan unos 100: baja aunque su primera palabra cabe.
+    expect(agendaNeedsWrap(128, 100)).toBe(true);
     expect(agendaNeedsWrap(80, 9)).toBe(true);
-    expect(agendaNeedsWrap(48, 63)).toBe(false);
+    // «Sofía ficticia» cabe junto a «Apartado»: se queda en el segundo renglón.
+    expect(agendaNeedsWrap(88, 100)).toBe(false);
+    expect(agendaNeedsWrap(100, 100)).toBe(false);
     // Sin medir todavía no cambia nada.
     expect(agendaNeedsWrap(0, 63)).toBe(false);
     expect(agendaNeedsWrap(80, 0)).toBe(false);
@@ -151,21 +172,22 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(agendaModeFits(270, 0)).toBe(true);
   });
 
-  it('con la primera palabra más ancha que su lugar, la fila dibuja el tercer renglón con la modalidad y el segundo sin la persona (I1)', () => {
+  it('con el nombre completo más ancho que su lugar, la fila dibuja el tercer renglón con la modalidad y el segundo sin la persona (I1)', () => {
     textScale.value = 1;
-    const dropped = draw(createElement(AgendaRow, { ...row, measured: { word: 80, room: 63 } }));
+    const dropped = draw(createElement(AgendaRow, { ...row, measured: { name: 128, room: 100 } }));
     expect(dropped).toContain('data-testid="agenda-quien-abajo"');
     expect(dropped).not.toContain('data-testid="agenda-quien"');
     // Si cabe, todo sigue en dos renglones.
-    const kept = draw(createElement(AgendaRow, { ...row, measured: { word: 48, room: 63 } }));
+    const kept = draw(createElement(AgendaRow, { ...row, measured: { name: 88, room: 100 } }));
     expect(kept).toContain('data-testid="agenda-quien"');
     expect(kept).not.toContain('agenda-quien-abajo');
   });
 
-  it('mide la primera palabra de la clienta en un texto oculto al lector', () => {
+  it('mide el nombre completo de la clienta, no su primera palabra, en un texto oculto al lector', () => {
     textScale.value = 1;
     const markup = draw(createElement(AgendaRow, row));
-    expect(markup).toMatch(/<div[^>]*aria-hidden="true"[^>]*><span[^>]*>Destinataria<\/span>/);
+    expect(markup).toMatch(/<div[^>]*aria-hidden="true"[^>]*><span[^>]*>Destinataria ficticia<\/span>/);
+    expect(markup).not.toMatch(/aria-hidden="true"[^>]*><span[^>]*>Destinataria<\/span>/);
   });
 
   it('el lector dice todo, también lo que la pantalla quitó', () => {
@@ -221,6 +243,25 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(markup).not.toContain('borderRadius');
     expect(markup).toContain('"gap":7');
     expect(markup).toContain('"flexShrink":1,"minWidth":0');
+  });
+
+  it('a × 2 el glifo del guardado mide 24, va arriba y no se encoge (QA #411, m2)', () => {
+    expect(saveGlyphSize(1)).toEqual({ size: 16, top: false });
+    expect(saveGlyphSize(1.5)).toEqual({ size: 20, top: true });
+    expect(saveGlyphSize(2)).toEqual({ size: 24, top: true });
+    expect(saveGlyphSize(3)).toEqual({ size: 24, top: true });
+    const state = { kind: 'por-resolver', count: 3, offline: true } as const;
+    textScale.value = 1;
+    const small = draw(createElement(SaveIndicator, { state, onPress: () => undefined }));
+    expect(small).toContain('data-size="16"');
+    expect(small).not.toContain('data-size="18"');
+    expect(small).toContain('"flexShrink":0');
+    textScale.value = 2;
+    const large = draw(createElement(SaveIndicator, { state, onPress: () => undefined }));
+    expect(large).toContain('data-size="24"');
+    expect(large).toContain('"alignItems":"flex-start"');
+    expect(large).toContain('"flexShrink":0,"marginTop":4');
+    textScale.value = 1;
   });
 
   it('sin red nunca dice «Guardado»: con algo pendiente, «Sin conexión · N solo aquí»; sin nada, «Sin conexión» (Fable, J)', () => {
@@ -340,6 +381,12 @@ describe('pie de acción', () => {
     expect(footerMoney('Total')).toBe('total');
     expect(footerMoney('Total', 'falta')).toBe('falta');
     expect(draw(footer())).toMatch(/"color":"#755B00"\}">Falta</);
+    // «Falta» en 600 y «Total» en meta 500, no en tinta (QA #411, m4, F2 y F5).
+    expect(draw(footer())).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*"color":"#755B00"\}">Falta</);
+    const total = draw(createElement(ActionFooter, { label: 'Total', figure: '$480.00', action: { label: 'Cobrar', onPress: () => undefined } }));
+    expect(total).toMatch(new RegExp(`"fontFamily":"LibreFranklin_500Medium"[^>]*"color":"${palettes.dia.meta}"\\}">Total<`));
+    expect(footerWordColor(palettes.dia, 'total')).toBe(palettes.dia.meta);
+    expect(footerWordColor(palettes.dia, 'total')).not.toBe(palettes.dia.ink);
     expect(draw(footer())).toMatch(/"color":"#1C2630"\}"[^>]*>\$480.00</);
     const pagado = draw(createElement(ActionFooter, { label: 'Pagado', figure: '$520.00', action: { label: 'Marcar entregado', onPress: () => undefined } }));
     expect(pagado).toMatch(/"color":"#2F6B4F"\}">Pagado</);

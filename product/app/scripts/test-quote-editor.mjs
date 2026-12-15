@@ -227,16 +227,17 @@ test('Editor de cotización (P-50) en Edge a 360 × 800', { timeout: 300_000 }, 
       await createClient.click();
       await button('Rosas del patio, Para: Vera Ficticia').waitFor();
       await button('Ver para enviar').click();
-      await text('Para Vera Ficticia').waitFor();
+      // La tarjeta P-51 (#406): «Para: …» en el documento, «Compartir» en el pie y «Guardar como ramo nuevo» en «⋮».
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
-      await text('Rosas del patio').waitFor();
-      await page.waitForFunction(() => !document.querySelector('[aria-label="Enviar"]')?.getAttribute('aria-disabled')?.includes('true'));
-      await button('Guardar como ramo nuevo').scrollIntoViewIfNeeded();
+      await page.getByText(/^Para:\s*Vera Ficticia$/).filter({ visible: true }).first().waitFor();
+      await text('Rosas del patio').first().waitFor();
+      await page.waitForFunction(() => !document.querySelector('[aria-label="Compartir"]')?.getAttribute('aria-disabled')?.includes('true'));
       await capture('edge-vista-previa');
+      await button('Acciones de la cotización').click();
       await button('Guardar como ramo nuevo').click();
       const copy = page.getByRole('textbox', { name: 'Nombre del ramo nuevo' });
       await focused(copy);
-      assert.equal(await copy.locator('..').locator('svg').count(), 1);
+      // El campo del sistema (SystemField) no lleva ícono: el foco es su borde, no un lápiz como el campo de la casa.
       assert.equal(await copy.evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
       await capture('edge-guardar-ramo');
       await copy.fill('Ramo independiente');

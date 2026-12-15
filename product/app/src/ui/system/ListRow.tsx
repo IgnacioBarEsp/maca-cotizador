@@ -60,7 +60,8 @@ export function ListRow({ title, meta, value, onPress, chevron, leading, trailin
           <Text style={[t.rowTitle, { color: c.ink }]}>{title}</Text>
           {metas.map((line, index) => <Text key={index} style={[t.meta, { color: c.meta }]}>{line}</Text>)}
         </View>
-        {value ? <Text style={[t.value, isMoney(value) && t.money, styles.value, { color: c.ink }]}>{value}</Text> : null}
+        {/* P-53 (§2.9 y §2.10, 1A): un importe va en Caslon tabular y en `figure`, también dentro de una fila (QA #410 R2, m1). */}
+        {value ? <Text style={[t.value, isMoney(value) && t.money, styles.value, { color: isMoney(value) ? c.figure : c.ink }]}>{value}</Text> : null}
       </View>
       {showChevron ? <SystemIcon icon={ChevronRight} color={c.meta} size={20} /> : null}
     </>
