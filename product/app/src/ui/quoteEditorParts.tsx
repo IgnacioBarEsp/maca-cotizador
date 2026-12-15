@@ -3,8 +3,8 @@
 // subtotal por renglón y las hojas de insumos, de nombre y clienta, y de descartar. La lógica vive en QuoteFlow.tsx;
 // aquí solo se dibuja lo que esta recibe, así cada pieza se prueba sola en Día, Noche y al 200 %.
 import { type ReactNode, type Ref } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react-native';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
+import { ChevronLeft, Eye, EyeOff, Plus } from 'lucide-react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { lineFromMaterial } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
@@ -25,12 +25,8 @@ import { Stepper } from './system/Stepper';
 import { SystemSwitch } from './system/Switch';
 import { useSystem } from './system/SystemProvider';
 import { SystemField } from './system/TextField';
-import { tonalOf } from './system/tonal';
-import { DISABLED_OPACITY, heights, PRESSED_OVERLAY, radii, spacing } from './system/tokens';
-
-function Pressed({ on }: { on: boolean }) {
-  return on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null;
-}
+import { Surface } from './system/Surface';
+import { heights, spacing } from './system/tokens';
 
 /** «‹ Cotizar» a la izquierda y la cápsula «Mostrador» a la derecha: con nombre escrito, nunca un ojo solo (Fable). */
 export function EditorTopBar({ backLabel, onBack, backRef, counter, onToggleCounter, disabled = false }: {
@@ -58,29 +54,15 @@ export function CounterBanner({ onShow }: { onShow: () => void }) {
   );
 }
 
-/** La foto 4:5, el nombre del ramo y «Para: …» en una superficie; abre la hoja de nombre y clienta. */
+/** La foto 4:5, el nombre del ramo y «Para: …» en una fila del sistema; abre la hoja de nombre y clienta. */
 export function IdentityCard({ title, clientName, photo, onPress, disabled = false, controlRef }: {
   title: string; clientName: string | null; photo: ReactNode; onPress: () => void; disabled?: boolean; controlRef?: Ref<View>;
 }) {
-  const { c, t } = useSystem();
   const name = title || 'Nombre del ramo en la tarjeta';
   const who = clientName ? `Para: ${clientName}` : 'Para: elige a la clienta';
   return (
-    <Pressable ref={controlRef} testID="identidad" accessibilityRole="button" accessibilityLabel={`${name}, ${who}`}
-      accessibilityHint="Cambia el nombre del ramo o la clienta" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      style={[styles.identity, { backgroundColor: c.surface }]}>
-      {({ pressed }) => (
-        <>
-          <Pressed on={pressed && !disabled} />
-          <View style={styles.photo}>{photo}</View>
-          <View style={styles.grow}>
-            <Text style={[t.rowTitle, { color: c.ink }]}>{name}</Text>
-            <Text style={[t.meta, { color: clientName ? c.meta : c.link }]}>{who}</Text>
-          </View>
-          <SystemIcon icon={ChevronRight} color={c.meta} size={20} />
-        </>
-      )}
-    </Pressable>
+    <ListRow testID="identidad" controlRef={controlRef} title={name} meta={who} leading={photo} onPress={onPress} disabled={disabled}
+      accessibilityLabel={`${name}, ${who}`} accessibilityHint="Cambia el nombre del ramo o la clienta" />
   );
 }
 
@@ -139,14 +121,13 @@ export function TariffChips({ chips, note, onChoose, disabled = false }: {
   );
 }
 
-/** Solo cuando hay insumos con precio de temporada (V6): una superficie con el interruptor. */
+/** Solo cuando hay insumos con precio de temporada (V6): una superficie del sistema con el interruptor. */
 export function SeasonRow({ on, onChange, disabled }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
-  const { c } = useSystem();
   return (
-    <View style={[styles.season, { backgroundColor: c.surface }]}>
+    <Surface>
       <SystemSwitch label="Precios de temporada" value={on} onChange={onChange} disabled={disabled}
         hint={on ? 'Aplicado en insumos con precio en temporada' : 'Hay insumos con precio en temporada'} />
-    </View>
+    </Surface>
   );
 }
 
@@ -200,6 +181,8 @@ export function RecipeHeader({ cost, counter }: { cost: string; counter: boolean
 
 export interface RecipeLineProps {
   line: MaterialLine;
+  /** Los centavos del subtotal a la vista (`recipeSubtotalCents`), para que los renglones sumen «Te cuesta». */
+  cents: number | null;
   counter: boolean;
   /** Lo escrito en la cifra mientras no se lee como cantidad; si no, la cantidad de la línea. */
   text: string;
@@ -212,67 +195,42 @@ export interface RecipeLineProps {
   onChange: () => void;
   inputRef?: Ref<TextInput>;
   changeRef?: Ref<View>;
-  first: boolean;
 }
 
 /**
- * Un renglón de la receta: el nombre (que abre «Cambiar»), lo que cuesta cada unidad y el subtotal; en mostrador solo
- * la cantidad. A la derecha el − y + de 48 con la cifra escrita; el − desde un paso quita la línea con «Deshacer».
+ * Un renglón de la receta en una fila del sistema: el nombre (que abre «Cambiar»), lo que cuesta cada unidad y el
+ * subtotal; en mostrador solo la cantidad. A la derecha el − y + de 48 con la cifra escrita; el − desde un paso quita la
+ * línea con «Deshacer».
  */
-export function RecipeLine({ line, counter, text, invalid, canRemove, disabled, onStep, onType, onChange, inputRef, changeRef, first }: RecipeLineProps) {
-  const { c, t } = useSystem();
-  const stacked = useTextScale() >= LARGE_TEXT;
+export function RecipeLine({ line, cents, counter, text, invalid, canRemove, disabled, onStep, onType, onChange, inputRef, changeRef }: RecipeLineProps) {
   const step = quantityStep(line);
   const qty = Number(line.qty);
   const unit = unitWord(line.measure === 'paquete' ? 'paquete' : line.recipeUnit, Number.isFinite(qty) ? qty : 1);
-  const spoken = counter ? `Cambiar ${line.name}, ${lineQuantity(line)}` : `Cambiar ${line.name}, ${lineUnitPrice(line)}, ${lineSubtotal(line)}`;
+  const figures = counter ? [lineQuantity(line)] : [lineUnitPrice(line), lineSubtotal(line, cents)];
   return (
-    <View testID="renglon-receta" style={[styles.line, stacked && styles.lineStacked, !first && { borderTopWidth: 1, borderTopColor: c.line }]}>
-      <Pressable ref={changeRef} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled }} disabled={disabled}
-        onPress={onChange} style={({ pressed }) => [styles.lineInfo, stacked ? styles.lineInfoStacked : styles.lineInfoRow, { backgroundColor: pressed && !disabled ? tonalOf(c) : 'transparent' }]}>
-        <Text style={[t.rowTitle, { color: c.ink }]}>{line.name}</Text>
-        {counter ? <Text style={[t.meta, t.money, { color: c.meta }]}>{lineQuantity(line)}</Text> : (
-          <>
-            <Text style={[t.meta, t.money, { color: c.meta }]}>{lineUnitPrice(line)}</Text>
-            <Text style={[t.metaStrong, t.money, { color: c.ink }]}>{lineSubtotal(line)}</Text>
-          </>
-        )}
-        {line.note ? <Text style={[t.meta, { color: c.meta }]}>{line.note}</Text> : null}
-      </Pressable>
-      <Stepper label={line.name} labelHidden unit={unit} value={Number.isFinite(qty) ? qty : step} step={step}
-        min={canRemove ? 0 : step} disabled={disabled} onChange={onStep}
-        input={{ text, onChangeText: onType, invalid, inputRef }} />
-    </View>
+    <ListRow testID="renglon-receta" controlRef={changeRef} title={line.name} meta={line.note ? [...figures, line.note] : figures}
+      chevron={false} onPress={onChange} disabled={disabled} accessibilityLabel={['Cambiar ' + line.name, ...figures].join(', ')}
+      trailing={(
+        <Stepper label={line.name} labelHidden unit={unit} value={Number.isFinite(qty) ? qty : step} step={step}
+          min={canRemove ? 0 : step} disabled={disabled} onChange={onStep}
+          input={{ text, onChangeText: onType, invalid, inputRef }} />
+      )} />
   );
 }
 
 /** Un ajuste guardado en la receta (no lleva cantidad): su nombre y su importe. */
-export function AdjustmentLine({ label, amount, first }: { label: string; amount: string; first: boolean }) {
-  const { c, t } = useSystem();
-  return (
-    <View accessible accessibilityLabel={`${label}, ${amount}`} style={[styles.adjustment, !first && { borderTopWidth: 1, borderTopColor: c.line }]}>
-      <Text style={[t.rowTitle, styles.shrink, { color: c.ink }]}>{label}</Text>
-      <Text style={[t.value, t.money, { color: c.ink }]}>{amount}</Text>
-    </View>
-  );
+export function AdjustmentLine({ label, amount }: { label: string; amount: string }) {
+  return <ListRow title={label} value={amount} />;
 }
 
-/** «+ Agregar flor o insumo» al pie de la tarjeta de la receta, en el color de enlace. */
-export function AddLineButton({ onPress, disabled, controlRef }: { onPress: () => void; disabled: boolean; controlRef?: Ref<View> }) {
-  const { c, t } = useSystem();
-  return (
-    <Pressable ref={controlRef} accessibilityRole="button" accessibilityLabel="Agregar flor o insumo" accessibilityState={{ disabled }} disabled={disabled}
-      onPress={onPress} style={({ pressed }) => [styles.add, { borderTopColor: c.line, opacity: disabled ? DISABLED_OPACITY : 1, backgroundColor: pressed && !disabled ? tonalOf(c) : 'transparent' }]}>
-      <SystemIcon icon={Plus} color={c.link} size={20} />
-      <Text style={[t.rowTitle, { color: c.link }]}>Agregar flor o insumo</Text>
-    </Pressable>
-  );
+/** «+ Agregar flor o insumo» al pie de la receta; en el tope de renglones dice por qué ya no agrega. */
+export function AddLineButton({ onPress, disabled, reason, controlRef }: { onPress: () => void; disabled: boolean; reason?: string; controlRef?: Ref<View> }) {
+  return <SystemButton level="terciario" icon={Plus} label="Agregar flor o insumo" onPress={onPress} disabled={disabled} reason={reason} controlRef={controlRef} />;
 }
 
-/** La tarjeta de superficie que agrupa la receta. */
+/** La superficie del sistema que agrupa la receta. */
 export function RecipeCard({ children }: { children: ReactNode }) {
-  const { c } = useSystem();
-  return <View testID="receta" style={[styles.recipe, { backgroundColor: c.surface }]}>{children}</View>;
+  return <Surface testID="receta">{children}</Surface>;
 }
 
 /** Un aviso del editor con su arreglo a la mano: «El precio al 100 % cambió…» · «Usar $1,040.00». */
@@ -288,10 +246,11 @@ export function EditorProblem({ children }: { children: string }) {
 
 /**
  * La lista de flores e insumos de la hoja «Agregar» y «Cambiar»: buscador arriba; al cambiar, las alternativas del ramo
- * primero. Cada fila dice lo que cuesta la unidad; al agregar, la que ya está en la receta dice «+ 1».
+ * primero. Cada fila dice lo que cuesta la unidad, salvo en mostrador, que nunca enseña costos; al agregar, la que ya está
+ * en la receta dice «+ 1».
  */
-export function MaterialList({ materials, query, onQuery, useSeasonPrices, replacing, alternatives = [], inRecipe, onPick }: {
-  materials: MaterialRecord[]; query: string; onQuery: (query: string) => void; useSeasonPrices: boolean;
+export function MaterialList({ materials, query, onQuery, useSeasonPrices, counter, replacing, alternatives = [], inRecipe, onPick }: {
+  materials: MaterialRecord[]; counter: boolean; query: string; onQuery: (query: string) => void; useSeasonPrices: boolean;
   replacing?: MaterialLine; alternatives?: readonly string[]; inRecipe: ReadonlySet<string>; onPick: (item: MaterialRecord) => void;
 }) {
   const { c, t } = useSystem();
@@ -303,7 +262,7 @@ export function MaterialList({ materials, query, onQuery, useSeasonPrices, repla
       <View>
         {options.map((item) => (
           <ListRow key={item.id} title={item.name} chevron={false}
-            meta={lineUnitPrice(lineFromMaterial(item, replacing?.measure ?? 'unidad', '1', useSeasonPrices) as MaterialLine)}
+            meta={counter ? undefined : lineUnitPrice(lineFromMaterial(item, replacing?.measure ?? 'unidad', '1', useSeasonPrices) as MaterialLine)}
             value={replacing ? 'Cambiar' : inRecipe.has(item.id) ? '+ 1' : 'Agregar'} onPress={() => onPick(item)} />
         ))}
       </View>
@@ -320,7 +279,7 @@ export function IdentityForm({ title, titleError, onTitle, clients, clientId, qu
   title: string; titleError: string | null; onTitle: (text: string) => void;
   clients: ClientRecord[]; clientId: string | null; query: string; onQuery: (query: string) => void;
   onPick: (id: string) => void; onCreate: (name: string) => void; creating: boolean; createError: string | null;
-  counterSale: { onPress: () => void; disabled: boolean } | null;
+  counterSale: { onPress: () => void; disabled: boolean; reason?: string } | null;
 }) {
   const { c, t } = useSystem();
   const found = searchClients(clients, query);
@@ -338,43 +297,26 @@ export function IdentityForm({ title, titleError, onTitle, clients, clientId, qu
             value={client.id === clientId ? 'Elegida' : undefined} onPress={() => onPick(client.id)} />
         ))}
       </View>
-      {counterSale ? <SystemButton level="terciario" label="Venta en tienda" onPress={counterSale.onPress} disabled={counterSale.disabled} /> : null}
+      {counterSale ? <SystemButton level="terciario" label="Venta en tienda" onPress={counterSale.onPress} disabled={counterSale.disabled} reason={counterSale.reason} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { backgroundColor: PRESSED_OVERLAY },
   shrink: { flexShrink: 1, minWidth: 0 },
-  grow: { flex: 1, minWidth: 0, gap: 2 },
   topBar: {
     minHeight: heights.bar, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     columnGap: spacing.s8, paddingHorizontal: spacing.s12,
   },
   counterChip: { flexShrink: 0 },
-  identity: {
-    minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.s12, paddingVertical: 10, paddingHorizontal: spacing.s12,
-    borderRadius: radii.card, overflow: 'hidden',
-  },
-  photo: { width: 44, height: 55, borderRadius: radii.thumb, overflow: 'hidden' },
   summary: { gap: spacing.s4 },
-  tariffs: { gap: 6 },
+  tariffs: { gap: spacing.s8 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
   chipGridStacked: { flexDirection: 'column' },
   // Tres por renglón: el ancho menos los dos huecos de 8, entre tres.
   tariffRow: { flexGrow: 1, flexBasis: '30%', minWidth: 0 },
   tariffStacked: { alignSelf: 'stretch' },
-  season: { minHeight: heights.row, justifyContent: 'center', paddingVertical: spacing.s4, paddingHorizontal: spacing.s16, borderRadius: radii.card },
   recipeHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.s12 },
-  recipe: { borderRadius: radii.card, paddingVertical: spacing.s4, paddingHorizontal: spacing.s16 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: spacing.s12 },
-  lineStacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  lineInfo: { minWidth: 0, gap: 2, minHeight: heights.touch, justifyContent: 'center', borderRadius: radii.field - spacing.s4 },
-  lineInfoRow: { flex: 1 },
-  // Sin `flex`: react-native-web traduce `flex: 0` a «0 1 0%» y en la columna el nombre se quedaba en 48 (Edge al 200 %).
-  lineInfoStacked: { alignSelf: 'stretch' },
-  adjustment: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s12 },
-  add: { minHeight: heights.field, flexDirection: 'row', alignItems: 'center', gap: spacing.s8, paddingHorizontal: spacing.s4, borderTopWidth: 1, borderRadius: radii.field - spacing.s4 },
   choice: { gap: spacing.s4 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
   sheetBody: { gap: spacing.s12 },

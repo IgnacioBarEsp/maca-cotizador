@@ -25,7 +25,7 @@ vi.mock('./textScale', () => ({
 
 import { recoverQuoteDraft } from '../quote/repository';
 import {
-  AddLineButton, CounterBanner, EditorTopBar, IdentityCard, IdentityForm, PriceSummary, RecipeHeader, RecipeLine, SeasonRow, TariffChips,
+  AddLineButton, CounterBanner, EditorTopBar, IdentityCard, IdentityForm, MaterialList, PriceSummary, RecipeHeader, RecipeLine, SeasonRow, TariffChips,
 } from './quoteEditorParts';
 import { manualPriceNote, tariffChips, type MaterialLine } from './quoteEditorView';
 import { SystemProvider } from './system/SystemProvider';
@@ -99,7 +99,10 @@ describe('P-50 · identidad y precio', () => {
   it('la tarjeta de identidad nombra el ramo y la clienta, o pide elegirla', () => {
     const chosen = draw(createElement(IdentityCard, { title: 'Ramo Luna', clientName: 'Ana Ficticia', photo: null, onPress: () => undefined }));
     expect(chosen).toContain('aria-label="Ramo Luna, Para: Ana Ficticia"');
-    expect(chosen).toContain('"minHeight":68');
+    // Una fila del sistema con su miniatura, no una tarjeta propia (M3 de la revisión de QA del PR A).
+    expect(chosen).toContain('"minHeight":56');
+    expect(chosen).toContain('"borderBottomWidth":1');
+    expect(chosen).not.toContain('"borderRadius":16');
     const missing = draw(createElement(IdentityCard, { title: 'Ramo Luna', clientName: null, photo: null, onPress: () => undefined }));
     expect(missing).toContain('Para: elige a la clienta');
   });
@@ -174,7 +177,7 @@ describe('P-50 · temporada y receta', () => {
   });
 
   const line = (props: Record<string, unknown> = {}) => createElement(RecipeLine, {
-    line: ROSA, counter: false, text: '4', invalid: false, canRemove: true, disabled: false, first: true,
+    line: ROSA, counter: false, text: '4', invalid: false, canRemove: true, disabled: false, cents: null,
     onStep: () => undefined, onType: () => undefined, onChange: () => undefined, ...props,
   });
 
@@ -209,10 +212,22 @@ describe('P-50 · temporada y receta', () => {
     expect(styleOf(draw(line()), 'Cambiar Rosa roja, $100.00 el tallo, 4 tallos · $400.00')).toMatchObject({ flex: 1 });
   });
 
-  it('«+ Agregar flor o insumo» en el color de enlace y con 52 de alto', () => {
+  it('«+ Agregar flor o insumo» es un botón terciario del sistema; en el tope dice por qué ya no agrega (m2)', () => {
     const markup = draw(createElement(AddLineButton, { onPress: () => undefined, disabled: false }));
-    expect(styleOf(markup, 'Agregar flor o insumo').minHeight).toBe(52);
-    expect(markup).toContain(`"color":"${palettes.dia.link}"`);
+    expect(markup).toContain('aria-label="Agregar flor o insumo"');
+    expect(Number(styleOf(markup, 'Agregar flor o insumo').minHeight)).toBeGreaterThanOrEqual(48);
+    const full = draw(createElement(AddLineButton, { onPress: () => undefined, disabled: true, reason: 'La receta llegó a su tope de 40 renglones.' }));
+    expect(full).toContain('La receta llegó a su tope de 40 renglones.');
+    // Caso negativo: encendido no dice causa.
+    expect(markup).not.toContain('tope');
+  });
+
+  it('la lista de insumos dice lo que cuesta cada unidad, salvo en mostrador (M1)', () => {
+    const rosa = { id: 'rosa', name: 'Rosa roja', active: true, kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 10000, unitsPerPackage: 1, seasonPriceCents: null };
+    const list = (counter: boolean) => draw(createElement(MaterialList, { materials: [rosa] as never, query: '', onQuery: () => undefined, useSeasonPrices: false, counter, inRecipe: new Set<string>(), onPick: () => undefined }));
+    expect(list(false)).toContain('$100.00 el tallo');
+    expect(list(true)).toContain('>Rosa roja<');
+    expect(list(true)).not.toMatch(/\$\d/);
   });
 });
 

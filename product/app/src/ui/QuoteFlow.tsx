@@ -20,7 +20,8 @@ import {
   AddLineButton, AdjustmentLine, CounterBanner, EditorNotice, EditorProblem, EditorTopBar, IdentityCard, IdentityForm, MaterialList, PriceSummary,
   ReasonChoice, RecipeCard, RecipeHeader, RecipeLine, SeasonRow, SizeChoice, TariffChips,
 } from './quoteEditorParts';
-import { editorFooter, manualPriceNote, quantityStep, seasonAvailable, tariffChips, tariffName, type MaterialLine } from './quoteEditorView';
+import { useCounterView } from './counterView';
+import { counterSaleReason, editorFooter, manualPriceNote, recipeSubtotalCents, quantityStep, seasonAvailable, tariffChips, tariffName, type MaterialLine } from './quoteEditorView';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { ActionFooter } from './system/ActionFooter';
 import { AmountField } from './system/AmountField';
@@ -168,7 +169,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   // Vista de mostrador (P-50): oculta costo, ganancia, tarifas y temporada para enseñar la pantalla a la clienta.
-  const [counter, setCounter] = useState(false);
+  const [counter, setCounter] = useCounterView();
   const [sheet, setSheet] = useState<EditorSheet | null>(null);
   const [materialQuery, setMaterialQuery] = useState('');
   const [clientQuery, setClientQuery] = useState('');
@@ -493,9 +494,11 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     }
   };
 
+  const subtotals = recipeSubtotalCents(draft.lines);
   const staleNotice = quoteStaleNotice(pricesChanged, stale.length);
   const footer = editorFooter(draft, counter, depositPercent);
-  const showReason = !counter && (requiresReason || reason !== '' || !atMainPrice(draft));
+  // En mostrador el motivo solo aparece cuando hace falta para seguir (M2, revisión de QA del PR A): sus opciones no enseñan costos.
+  const showReason = requiresReason || (!counter && (reason !== '' || !atMainPrice(draft)));
   const priceError = amount.trim() !== '' && invalidPrice ? 'Escribe solo números en el precio.'
     : showChecks && invalidPrice ? 'Escribe el precio antes de continuar.' : null;
   const replacing = typeof sheet === 'number' ? draft.lines[sheet] : undefined;
@@ -545,16 +548,17 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
             <RecipeHeader cost={formatMoney(draft.costCents)} counter={counter} />
             <RecipeCard>
               {draft.lines.map((line, index) => line.type === 'material' ? (
-                <RecipeLine key={`material-${index}-${line.materialId}`} first={index === 0} line={line} counter={counter}
+                <RecipeLine key={`material-${index}-${line.materialId}`} line={line} cents={subtotals[index] ?? null} counter={counter}
                   text={quantities[index] ?? line.qty} invalid={quantities[index] !== undefined && parseQuoteQuantity(quantities[index]) === null}
                   canRemove={draft.lines.length > 1} disabled={editorDisabled}
                   inputRef={control(`quantity-${index}`)} changeRef={control(`change-${index}`)}
                   onStep={(value) => stepLine(index, line, value)} onType={(text) => typeLine(index, line, text)}
                   onChange={() => openSheet(index, `change-${index}`)} />
               ) : (
-                <AdjustmentLine key={`adjustment-${index}`} first={index === 0} label={line.label} amount={formatMoney(line.amountCents)} />
+                <AdjustmentLine key={`adjustment-${index}`} label={line.label} amount={formatMoney(line.amountCents)} />
               ))}
-              <AddLineButton controlRef={control('add')} disabled={editorDisabled || !canAddLine} onPress={() => openSheet('add', 'add')} />
+              <AddLineButton controlRef={control('add')} disabled={editorDisabled || !canAddLine}
+                reason={!canAddLine ? `La receta llegó a su tope de ${LIST_MAX_ITEMS} renglones.` : undefined} onPress={() => openSheet('add', 'add')} />
             </RecipeCard>
             {showChecks && invalidQty ? <EditorProblem>Escribe una cantidad mayor que cero (hasta 7 decimales) en cada línea.</EditorProblem> : null}
           </View>
@@ -576,12 +580,13 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           counterSale={api.ordersEnabled ? {
             onPress: () => { closeSheet(null); void startCounter(); },
             disabled: editorDisabled || invalidTitle || invalidPrice || invalidQty || invalidReason,
+            reason: counterSaleReason({ title: invalidTitle, price: invalidPrice, quantity: invalidQty, reason: invalidReason }),
           } : null} />
       </SystemSheet>
 
       <SystemSheet open={sheet === 'add' || typeof sheet === 'number'} onClose={() => closeSheet()}
         title={replacingLine ? `Cambiar ${replacingLine.name}` : 'Agregar flor o insumo'}>
-        <MaterialList materials={materials} query={materialQuery} onQuery={setMaterialQuery} useSeasonPrices={draft.useSeasonPrices}
+        <MaterialList materials={materials} query={materialQuery} onQuery={setMaterialQuery} useSeasonPrices={draft.useSeasonPrices} counter={counter}
           replacing={replacingLine} alternatives={model?.recipe.find((item) => item.materialId === replacingLine?.materialId)?.alternatives ?? []}
           inRecipe={inRecipe} onPick={pickMaterial} />
       </SystemSheet>
@@ -611,10 +616,10 @@ function atMainPrice(draft: QuoteDraft): boolean {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   flex: { flex: 1 },
-  content: { paddingTop: spacing.s4, paddingHorizontal: spacing.page, paddingBottom: 28 },
-  body: { gap: 14 },
+  content: { paddingTop: spacing.s4, paddingHorizontal: spacing.page, paddingBottom: spacing.s32 },
+  body: { gap: spacing.s16 },
   photo: { width: 44, borderRadius: radii.thumb },
   price: { gap: spacing.s8 },
-  recipe: { gap: 6 },
+  recipe: { gap: spacing.s8 },
   sheetActions: { gap: spacing.s8 },
 });

@@ -4,7 +4,7 @@ Issue [#403](https://github.com/IgnacioBarEsp/maca-cotizador/issues/403), change
 
 ## Capturas
 
-`product/app/scripts/capturar-editor-cotizacion.mjs` en Edge a 360 × 800, con la fixture `quote-editor` (datos ficticios) exportada con `EXPO_PUBLIC_VITRINA=1`. Cinco estados (tamaño mediano, con temporada, mostrador, hoja «Nombre y clienta» y aviso «Quitaste …») × Día y Noche × 100 % y 200 %: [20 tomas](../ux/propuestas/lote4/) y su [revisión](../ux/propuestas/lote4/p50-revision.json). Noche se pinta con `?tema=noche`, que solo existe en desarrollo o QA: la app queda en Día hasta el lote 7.
+`product/app/scripts/capturar-editor-cotizacion.mjs` en Edge a 360 × 800, con la fixture `quote-editor` (datos ficticios) exportada con `EXPO_PUBLIC_VITRINA=1`. Siete estados (tamaño mediano, con temporada, mostrador, mostrador con la hoja «Agregar», mostrador con precio rebajado, hoja «Nombre y clienta» y aviso «Quitaste …») × Día y Noche × 100 % y 200 %: [28 tomas](../ux/propuestas/lote4/) y su [revisión](../ux/propuestas/lote4/p50-revision.json). Noche se pinta con `?tema=noche`, que solo existe en desarrollo o QA: la app queda en Día hasta el lote 7.
 
 El script revisa cajas fuera de la pantalla, controles de menos de 48, palabras partidas y texto tapado por un control de su mismo renglón. Antes de corregir encontró tres roturas reales:
 
@@ -12,7 +12,7 @@ El script revisa cajas fuera de la pantalla, controles de menos de 48, palabras 
 2. Al 200 % el selector se montaba sobre el subtotal: react-native-web traduce `flex: 0` a «0 1 0%» y el nombre se quedaba en 48 de alto. La fila apilada ya no lleva `flex`.
 3. A 100 % «Mostrador activo» bajaba de renglón y la banda de mostrador mandaba «Mostrar» a otro renglón: ahora solo bajan al 200 %.
 
-Al final: 20 de 20 en PASS, 0 hallazgos.
+Al final: 20 de 20 en PASS, 0 hallazgos; tras la ronda 1 de QA, 28 de 28.
 
 ## Revisión visual
 
@@ -28,11 +28,25 @@ Al final: 20 de 20 en PASS, 0 hallazgos.
 
 Sobre la rama `claude/lote4-editor` (15 de diciembre de 2026):
 
-- vitest de la app: 1690 de 1690; `tsc --noEmit` sin errores; `src/flows` 9 de 9.
+- vitest de la app: 1690 de 1690 (1703 tras la ronda 1 de QA); `tsc --noEmit` sin errores; `src/flows` 9 de 9.
 - Cada prueba nueva falló antes de su arreglo: partes del editor (`quoteEditorParts.test.ts`), editor (`QuoteFlow.test.ts`), `qaScheme`, `Chip` con detalle y rol, `Notice`, selector compacto y las tres roturas de las capturas.
 - `aria-checked` en la web: el doble de pruebas traduce `accessibilityState` y react-native-web 0.21 no; dos pruebas revisan la fuente.
 - SKIP: teléfono físico y TalkBack (lote de APK), recorridos locales de Edge que todavía afirman P-37 (`test-quote-editor.mjs`, `test-price-flow.mjs`; solo se cambiaron sus etiquetas).
 
 ## Revisión adversarial
 
-Pendiente: QA PR, con sus dos mitades.
+### Ronda 1 (QA PR, `865ea712`): 0 Blocker, 3 Major, 5 Minor
+
+[Revisión de QA](https://github.com/IgnacioBarEsp/maca-cotizador/pull/404) en `RedTeam-MACA/REVISION-L4A-R1.md` (fuera del repositorio). Corregido en la punta siguiente:
+
+- **M1 · mostrador enseñaba costos en las hojas.** `MaterialList` recibe `counter` y en mostrador sus filas solo dicen el nombre. Prueba de la pieza con caso negativo, y `QuoteFlow.test.ts` exige `counter={counter}`. Toma `p50-mostrador-agregar`.
+- **M2 · «Ver para enviar» callado en mostrador con precio rebajado.** El selector de motivo aparece también en mostrador cuando el precio queda bajo la tarifa más baja (sus opciones no enseñan costos) y dice «Elige un motivo para continuar.». Prueba del editor montado en mostrador, con caso negativo. Toma `p50-mostrador-rebajado`.
+- **M3 · piezas dibujadas a mano.** La identidad es un `ListRow` con miniatura; cada renglón de la receta y cada ajuste son `ListRow` (el selector va en `trailing`, fuera de la parte que se toca); «Agregar flor o insumo» es un `SystemButton` terciario con ícono; la receta y la temporada van en la pieza nueva `Surface`. Las medidas salen de la escala (sin 68, 10, 6, 14 ni 28, sin radio calculado). `ListRow` gana `leading`, `trailing`, meta de varias líneas, `disabled` y nombre hablado, y `Surface` entra al sistema, ambas con prueba. El contrato de diseño prohíbe en las partes `Pressable`, fondos y bordes, y en el editor las medidas fuera de la escala, con cinco mutaciones que fallan.
+- **m1 · subtotales que no sumaban «Te cuesta».** `recipeSubtotalCents` reparte los centavos del redondeo entre los renglones de mayor residuo: los subtotales a la vista suman el costo (prueba con tres tercios de centavo).
+- **m2 · botones apagados sin causa.** «Agregar flor o insumo» en el tope dice «La receta llegó a su tope de N renglones.» y «Venta en tienda» dice qué falta (`counterSaleReason`, con prueba).
+- **m3 · editor montado sin pruebas de mostrador.** `useCounterView` en su módulo permite montar el editor ya en mostrador; dos pruebas nuevas, y otra de la fuente para «Deshacer».
+- **m4 · recorridos de Edge que afirman P-37.** Pendiente: se rehacen antes de archivar el change.
+- **m5 · «Desde un ramo» en dos renglones con «Mostrador activo».** Anotado sin cambio: baja entero, sin palabra partida, y caber en uno pide quitar el ojo o el nombre escrito que pidió Fable; lo decide el rediseño de la barra.
+- Anotado, sin cambio: «$9.00 el tallo» × 12 da «$108.01» porque el tallo cuesta $9.001; la cifra por unidad se redondea a centavos.
+
+Ronda 2: pendiente, QA PR sobre la punta nueva.

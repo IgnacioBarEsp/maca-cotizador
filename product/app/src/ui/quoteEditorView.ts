@@ -3,6 +3,7 @@
 // receta y el pie. Todo en centavos enteros y con el único formateador de la app (E2).
 import { activeQuotePromo } from '../../../shared/src/domain/quote';
 import { lineCost } from '../../../shared/src/domain/pricing';
+import { Rational } from '../../../shared/src/domain/rational';
 import { PERCENT_LABEL, roundedPercentOfFactor } from '../../../shared/src/domain/workshop-pricing';
 import { formatMoney } from '../catalog/format';
 import type { MaterialRecord } from '../catalog/repository';
@@ -112,15 +113,43 @@ export function lineQuantity(line: MaterialLine, qty: string = line.qty): string
   return `${qty} ${unitWord(unit, Number.isFinite(amount) ? amount : 1)}`;
 }
 
-/** «4 tallos · $400.00»: the quantity and what it costs, the subtotal of the line. */
-export function lineSubtotal(line: MaterialLine): string {
-  let cents: string;
+/**
+ * The cents each line shows, so that the subtotals on screen add up to «Te cuesta» (E1): each line keeps its floor and
+ * the cents the rounding of the total leaves go to the lines whose remainders are largest (the first one on a tie). A
+ * line whose cost cannot be read is null and adds nothing.
+ */
+export function recipeSubtotalCents(lines: readonly Line[]): (number | null)[] {
+  const exact = lines.map((line) => { try { return lineCost(line); } catch { return null; } });
+  const floors = exact.map((value) => {
+    if (!value) return null;
+    const whole = value.num / value.den;
+    return value.num < 0n && whole * value.den !== value.num ? whole - 1n : whole;
+  });
+  const sum = exact.filter((value): value is NonNullable<typeof value> => value !== null)
+    .reduce((acc, value) => acc.add(value), Rational.of(0));
+  let extra = Number(sum.roundHalfUp() - floors.reduce<bigint>((acc, value) => acc + (value ?? 0n), 0n));
+  const order = exact
+    .map((value, index) => ({ index, rest: value ? Rational.of(value.num - (floors[index] ?? 0n) * value.den, value.den) : null }))
+    .filter((item): item is { index: number; rest: Rational } => item.rest !== null && !item.rest.isZero())
+    .sort((a, b) => b.rest.compare(a.rest) || a.index - b.index);
+  const cents = floors.map((value) => value === null ? null : Number(value));
+  for (const item of order) {
+    if (extra <= 0) break;
+    cents[item.index] = (cents[item.index] ?? 0) + 1;
+    extra -= 1;
+  }
+  return cents;
+}
+
+/** «4 tallos · $400.00»: the quantity and what it costs, the subtotal of the line (from `recipeSubtotalCents`). */
+export function lineSubtotal(line: MaterialLine, cents?: number | null): string {
+  let shown: string;
   try {
-    cents = formatMoney(lineCost(line).roundHalfUp());
+    shown = formatMoney(cents ?? Number(lineCost(line).roundHalfUp()));
   } catch {
     return lineQuantity(line);
   }
-  return `${lineQuantity(line)} · ${cents}`;
+  return `${lineQuantity(line)} · ${shown}`;
 }
 
 export interface EditorFooter {
@@ -145,4 +174,13 @@ export function editorFooter(draft: Pick<QuoteDraft, 'costCents' | 'finalPriceCe
 /** The steps of − and +: half a package, one unit. */
 export function quantityStep(line: MaterialLine): number {
   return line.measure === 'paquete' ? 0.5 : 1;
+}
+
+/** Why «Venta en tienda» is off, so the button never stays off without a cause (§2.7, E9); undefined while it can go. */
+export function counterSaleReason(invalid: { title: boolean; price: boolean; quantity: boolean; reason: boolean }): string | undefined {
+  if (invalid.title) return 'Escribe el nombre del ramo.';
+  if (invalid.price) return 'Escribe el precio.';
+  if (invalid.quantity) return 'Revisa las cantidades de la receta.';
+  if (invalid.reason) return 'Elige el motivo del precio.';
+  return undefined;
 }

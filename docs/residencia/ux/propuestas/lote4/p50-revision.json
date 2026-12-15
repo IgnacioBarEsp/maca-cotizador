@@ -15,6 +15,16 @@
     "errors": []
   },
   {
+    "name": "p50-mostrador-agregar-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-rebajado-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
     "name": "p50-nombre-y-clienta-dia",
     "problems": [],
     "errors": []
@@ -36,6 +46,16 @@
   },
   {
     "name": "p50-mostrador-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-agregar-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-rebajado-dia-200",
     "problems": [],
     "errors": []
   },
@@ -65,6 +85,16 @@
     "errors": []
   },
   {
+    "name": "p50-mostrador-agregar-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-rebajado-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
     "name": "p50-nombre-y-clienta-noche",
     "problems": [],
     "errors": []
@@ -86,6 +116,16 @@
   },
   {
     "name": "p50-mostrador-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-agregar-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-rebajado-noche-200",
     "problems": [],
     "errors": []
   },
