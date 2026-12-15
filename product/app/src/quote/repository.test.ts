@@ -11,7 +11,7 @@ import { loadCatalog, materialInputOf, modelCost, modelInputOf, readWorkshopPric
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
-  anotherVersion, changedPriceSuggestion, createClientFromPicker, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
+  anotherVersion, changedPriceSuggestion, clientInputOf, createClientFromPicker, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
   newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, selectQuoteReference, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
@@ -782,6 +782,18 @@ describe('cotizaciones y clientes de la app', () => {
       fields: { channel: 'whatsapp', createdBy: 'socia', createdAt: deps.now(), anonymizedAt: deps.now() },
     }], {});
     expect((await loadQuotes(deps.store)).clients).toEqual([]);
+  });
+
+  it('guarda el nombre escrito sin inventar WhatsApp y conserva teléfono y canal explícitos (#416)', async () => {
+    const deps = dependencies();
+    const created = await createClientFromPicker(deps, '  Rosa Prueba  ');
+    expect(created.status).toBe('saved');
+    if (created.status !== 'saved') throw new Error('Falta la clienta');
+    const clients = (await loadQuotes(deps.store)).clients;
+    expect(searchClients(clients, 'Rosa Prueba')).toMatchObject([{ id: created.id, name: 'Rosa Prueba', phone: null, channel: 'otro' }]);
+    const explicit = await addClient(deps);
+    const saved = (await loadQuotes(deps.store)).clients.find(({ id }) => id === explicit);
+    expect(clientInputOf(saved)).toMatchObject({ channel: 'whatsapp', phone: '+525550000001' });
   });
 
   it('revalida el alta del selector al escribir y conserva las homónimas en Clientes', async () => {

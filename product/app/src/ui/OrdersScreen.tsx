@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
+import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import {
@@ -196,6 +197,7 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
   };
   const agenda = agendaOrders(orders, tab, now, query, clients, shifts.map(({ id }) => id));
   const matchesTab = agendaTabMatcher(tab, now);
+  const today = localDate(now);
   const searching = query.trim() !== '';
 
   if (!agenda.orders.length) {
@@ -221,7 +223,8 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
         const shift = shifts.find(({ id }) => id === order.shiftId);
         const time = order.deliveryTime?.trim() || null;
         const { balance } = paymentSummary(order.totalCents, paymentsByOrder.get(order.id) ?? []);
-        const showDay = tab === 'proximos' || tab === 'cancelados' || (searching && !matchesTab(order));
+        const showDay = tab === 'proximos' || tab === 'cancelados' || (tab === 'hoy' && order.deliveryDate < today)
+          || (searching && !matchesTab(order));
         const detail = [
           client,
           // P-41 (#349, Von Restorff): the stage rides in the detail; what is left to charge sits on the right.

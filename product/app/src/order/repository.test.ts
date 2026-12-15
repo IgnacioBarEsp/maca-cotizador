@@ -7,7 +7,7 @@ import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
 import { convertOrder, defaultDelivery, quoteOrder, readOrders, rejectedOrderCapture, similarOrders, STORE_SALE_META } from './repository';
-import { futurePaymentDate, paymentAttempt, paymentReviews, paymentSummary, reconcilePayment, reversePayment, similarNotice, similarPayments } from './payments';
+import { futurePaymentDate, paymentAttempt, paymentReviews, paymentSummary, reconcilePayment, reservationPayment, reversePayment, similarNotice, similarPayments } from './payments';
 import { agendaOrders } from './agenda';
 import { moveOrder } from './state';
 import { continueStoreSale, recoverableStoreSales, registerStoreSale } from './storeSale';
@@ -53,6 +53,38 @@ async function fixture(transport: Transport, code = 'D3', negotiated = true) {
 }
 
 describe('durable order conversion', () => {
+  it.each([null, '2026-11-28', '2026-11-27', '2026-10-15'])('reabre el apartado con la recepción declarada (%s)', async (effectiveDate) => {
+    const { first, deps, reopen } = await fixture(fakeTransport(() => null));
+    const accepted = { kind: 'quote', id: 'cotizacion-envio' } as const;
+    await first.applyPullPage([{ entity: 'quote', id: accepted.id, fields: {
+      title: draft.title, status: 'aceptada', entry: 'modelo', clientId: 'clienta', finalPriceCents: 108000,
+      shareDepositPercent: 50, lines: JSON.stringify(lines),
+    }, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false }], {});
+    const payment = reservationPayment(effectiveDate
+      ? { received: true, amountCents: 54000, method: 'transferencia', effectiveDate } : { received: false });
+    await convertOrder(deps, 'apartado', accepted, {
+      ...delivery, modality: 'envio', shiftId: 't1', address: 'Domicilio ficticio', shippingCents: 8000, payment,
+    });
+    first.close();
+    const restored = await reopen();
+    const { orders, payments } = readOrders(await restored.store.listRecords());
+    expect(orders).toMatchObject([{ state: effectiveDate ? 'confirmado' : 'pendiente_anticipo', totalCents: 116000 }]);
+    expect(payments).toMatchObject(effectiveDate
+      ? [{ orderId: 'apartado', amountCents: 54000, method: 'transferencia', effectiveDate, createdAt: now }] : []);
+    expect(paymentSummary(orders[0]!.totalCents, payments).balance).toBe(effectiveDate ? 62000n : 116000n);
+    if (!effectiveDate) expect((await restored.store.listPending())[0]!.op.initialPayment).toBeUndefined();
+    if (restored.store instanceof IndexedDbRecordStore) restored.store.close();
+  });
+
+  it.each(['2026-02-30', '2026-11-29'])('una fecha de recepción inválida o futura no deja un pedido a medias (%s)', async (effectiveDate) => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    await expect(convertOrder(deps, 'apartado', source, {
+      ...delivery, payment: { amountCents: 100, method: 'tarjeta', effectiveDate },
+    })).rejects.toThrow(/fecha/);
+    expect(await deps.store.listPending()).toEqual([]);
+    expect(await deps.store.listRecords()).toEqual([]);
+  });
+
   it('registers the full store payment and delivers the order, with both reversals available', async () => {
     const { deps } = await fixture(fakeTransport(() => null));
     const input = { method: 'tarjeta', name: 'Lía ficticia', note: 'Pago de prueba' } as const;

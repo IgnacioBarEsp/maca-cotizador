@@ -592,6 +592,17 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).not.toContain('3 cotizaciones aceptadas sin pedido');
   });
 
+  it('Hoy identifica la fecha atrasada y la pone antes de la entrega de hoy (#416)', () => {
+    const orders = [
+      { ...order, id: 'actual', deliveryDate: '2026-11-29', description: 'Ramo actual' },
+      { ...order, id: 'vencido', deliveryDate: '2026-11-28', description: 'Ramo atrasado' },
+    ];
+    const html = renderToStaticMarkup(createElement(AgendaResults, {
+      api: { ...api, orderData: { ...api.orderData!, orders } }, tab: 'hoy', query: '', now, onOpen() {},
+    }));
+    expect(html).toMatch(/Ramo atrasado[\s\S]*28 de noviembre[\s\S]*Ramo actual/);
+  });
+
   it('cada fila de Hoy dice su etapa y «Falta $X» o «Pagado» (P-41, #349)', () => {
     const rows = (payments: Payment[], state: OrderRecord['state'] = 'confirmado') => renderToStaticMarkup(createElement(AgendaResults, {
       api: { ...api, orderData: { ...api.orderData!, orders: [{ ...order, state, deliveryDate: '2026-11-29' }], payments } } as unknown as SessionApi,

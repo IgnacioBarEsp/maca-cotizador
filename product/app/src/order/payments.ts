@@ -44,6 +44,19 @@ export function suggestedAdvance(cents: number, percent: number): number {
 
 export interface PaymentInput { amountCents: number; method: PaymentMethod; effectiveDate: string; note?: string | null }
 
+export type AdvanceReceipt =
+  | { received: false }
+  | { received: true; amountCents: number; method: PaymentMethod | null; effectiveDate: string };
+
+/** Only an explicit receipt creates a movement. paymentFields checks the date against the capture instant. */
+export function reservationPayment(receipt: AdvanceReceipt): PaymentInput | undefined {
+  if (!receipt.received) return undefined;
+  const { amountCents, method, effectiveDate } = receipt;
+  if (!method) throw new Error('Elige la forma de pago.');
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw new Error('Escribe el importe del anticipo.');
+  return { amountCents, method, effectiveDate };
+}
+
 export function paymentFields(input: PaymentInput, orderId: string, author: string, createdAt: string, reverses: string | null = null): Fields {
   if (input.effectiveDate > localDate(new Date(createdAt))) throw new Error('Escribe la fecha en que recibiste el pago. No puede ser futura.');
   const fields: Fields = { ...input, note: input.note?.trim() || null, orderId, createdAt, createdBy: author, reverses };

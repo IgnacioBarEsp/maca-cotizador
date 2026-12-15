@@ -92,7 +92,7 @@ describe('P-05 · hoja «Clienta nueva»', () => {
     const people = await sheet.people();
     expect(people).toHaveLength(2);
     const created = people.find(({ id }) => id === sheet.onOpen.mock.calls[0]![0]);
-    expect(created).toMatchObject({ name: 'Rosa Linda', phone: '+525500000199', channel: 'whatsapp' });
+    expect(created).toMatchObject({ name: 'Rosa Linda', phone: '+525500000199', channel: 'otro' });
   });
 
   it('un teléfono repetido nombra a su dueña con un dato y solo ofrece su ficha, sin crear otra', async () => {

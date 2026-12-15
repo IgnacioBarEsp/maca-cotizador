@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { quickDates, reserveAction, reserveFooter, reserveSummary, type ReserveGaps } from './orderReserveView';
+import { buildCleanDeliveryInput, quickDates, reserveAction, reserveFooter, reserveSummary, type ReserveGaps } from './orderReserveView';
 
 const none: ReserveGaps = {
   noPrice: false, paused: false, noDate: false, badDate: false, pastDate: false, noShift: false,
-  noAddress: false, badShipping: false, badAmount: false, noAdvanceChoice: false, confirmExtra: false, noReason: false,
+  noAddress: false, badShipping: false, badAmount: false, noAdvanceChoice: false, confirmExtra: false, noReason: false, noMethod: false,
 };
 const base = { priceCents: 104000, shippingCents: 0, depositPercent: 50, otherCents: null };
 
@@ -25,10 +25,24 @@ describe('P-52: apartar el pedido', () => {
     expect(reserveAction(summary, none)).toEqual({ label: 'Apartar con $520.00', reason: null });
   });
 
-  it('con envío el total y el anticipo crecen', () => {
-    const summary = reserveSummary({ ...base, shippingCents: 2000, mode: 'sugerido' });
-    expect(summary.total).toBe(106000);
-    expect(reserveAction(summary, none).label).toBe('Apartar con $530.00');
+  it('el envío de $80 se suma al saldo y conserva los $540 prometidos (#416)', () => {
+    const quote = { ...base, priceCents: 108000, shippingCents: 8000 };
+    const summary = reserveSummary({ ...quote, mode: 'sugerido' });
+    expect(summary).toEqual({ total: 116000, suggested: 54000, advance: 54000, balance: 62000 });
+    expect(reserveAction(summary, none).label).toBe('Apartar con $540.00');
+    expect(reserveSummary({ ...quote, mode: 'todo' })).toMatchObject({ advance: 116000, balance: 0 });
+    expect(reserveSummary({ ...quote, mode: 'ninguno' })).toMatchObject({ advance: 0, balance: 116000 });
+    expect(reserveSummary({ ...quote, mode: 'sugerido', depositPercent: 100 })).toMatchObject({ advance: 108000, balance: 8000 });
+  });
+
+  it('permite esperar el anticipo sin motivo ni movimiento y exige forma si se recibió', () => {
+    const input = { modality: 'recoleccion' as const, deliveryDate: '2026-12-20', shippingCents: 0 };
+    const args = { input, hasCard: false, shippingAmount: 0, paid: 54000, method: null, effectiveDate: '2026-12-14' };
+    expect(buildCleanDeliveryInput({ ...args, withoutAdvance: true })).toMatchObject({ payment: undefined, advanceReason: undefined });
+    expect(() => buildCleanDeliveryInput({ ...args, withoutAdvance: false })).toThrow('Elige la forma de pago');
+    expect(() => buildCleanDeliveryInput({ ...args, withoutAdvance: false, method: 'tarjeta', paid: 0 })).toThrow('Escribe el importe');
+    expect(buildCleanDeliveryInput({ ...args, withoutAdvance: false, method: 'transferencia' }).payment)
+      .toEqual({ amountCents: 54000, method: 'transferencia', effectiveDate: '2026-12-14' });
   });
 
   it('todo pagado: «Quedará pagado» con el total, nunca un saldo negativo', () => {
