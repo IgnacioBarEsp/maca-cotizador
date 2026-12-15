@@ -49,7 +49,7 @@ Una sola sesión con la cuenta de Ana Ficticia, como en el piloto:
 - recuperar la red con «Guardar todo ahora», y comprobar que la hora de «Guardado» se mueve;
 - abrir la ficha de la clienta.
 
-Las cifras salen del total. La prueba también rechaza los textos fuera de la lista cerrada. Se corre con `MACA_ASPECTO_SOLO=humo node scripts/capturar-aspecto.mjs <carpeta>`. Dio 25 de 25 PASS, sin tomas fallidas.
+Las cifras salen del total. La prueba también rechaza los textos fuera de la lista cerrada. Se corre con `MACA_ASPECTO_SOLO=humo node scripts/capturar-aspecto.mjs <carpeta>`. Cada aserción lee solo su hoja, su fila o su aviso (Astra R2, 14). Dio 26 de 26 PASS, sin tomas fallidas.
 
 - [humo-600-cotizar-ramo-luna](humo-600-cotizar-ramo-luna.png)
 - [humo-601-para-la-clienta](humo-601-para-la-clienta.png)

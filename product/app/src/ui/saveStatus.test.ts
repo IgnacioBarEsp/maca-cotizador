@@ -155,3 +155,20 @@ describe('R2 de Fable, punto 9: la lista cerrada de textos del indicador', () =>
       }
   });
 });
+
+describe('revisión B: tras una sincronización exitosa, «solo en este teléfono» solo para lo que nunca llegó a la cuenta', () => {
+  it('rechazos que conservaron lo guardado o conflictos: la cuenta respondió y cada fila dice qué pasó', () => {
+    const detail = savingDetail({ ...base, notices: 3 });
+    expect(detail).toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió; abajo dice qué pasó con cada cambio.');
+    expect(detail).not.toMatch(/solo en este teléfono/);
+  });
+  it('cuenta aparte lo que sigue solo aquí; si es todo, lo dice de todo', () => {
+    expect(savingDetail({ ...base, notices: 2, recovered: 1 }))
+      .toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió; 1 de los avisos de abajo sigue solo en este teléfono.');
+    expect(savingDetail({ ...base, notices: 1, onlyHere: 1 }))
+      .toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');
+  });
+  it('con solo cambios nuevos en cola no habla de filas de abajo que no existen', () => {
+    expect(savingDetail({ ...base, pending: 2 })).toBe('2 cambios por enviar. Estado: tu cuenta respondió; lo nuevo se envía solo.');
+  });
+});

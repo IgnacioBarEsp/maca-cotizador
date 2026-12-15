@@ -344,7 +344,8 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
                   )}
                 </View>}
                 <OrderWrite plainLabel label="Costo del envío" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
-                  editable={!busy} value={shipping} onChangeText={(value) => { setConfirmLeave(false); setShipping(value); }} />
+                  editable={!busy} value={shipping} onChangeText={(value) => { setConfirmLeave(false); setShipping(value); }}
+                  onBlur={() => { if (amountOnBlur(shipping) !== shipping) setShipping(amountOnBlur(shipping)); }} />
                 <OrderWrite plainLabel label="Teléfono de quien recibe" inputMode="tel" keyboardType="phone-pad"
                   editable={!busy} value={input.recipientPhone ?? ''} onChangeText={(text) => set('recipientPhone', text)} />
               </View>

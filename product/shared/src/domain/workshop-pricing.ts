@@ -140,6 +140,41 @@ export function repeatedPercentFactors<T extends Factor>(prices: readonly T[]): 
   return groups.filter((group) => group.length > 1);
 }
 
+/**
+ * Groups of two or more «Al N %» prices (the 100 % included) on different multipliers that show the same whole
+ * percentage against the 100 % price (revisión D): ×1.75 and ×1.768 both read «69 %» against ×2.55. The rename can't
+ * give both the name «Al 69 %», so one keeps an old name that its «−31 %» contradicts. Same-multiplier groups are left
+ * to repeatedPercentFactors. Nothing is renamed here either.
+ */
+export function shownPercentCollisions<T extends Factor>(prices: readonly T[]): { percent: string; prices: T[] }[] {
+  const base = prices.find((price) => price.isBase);
+  if (!base || !isMultiplier(base.multiplier)) return [];
+  const groups = new Map<string, T[]>();
+  for (const price of prices) {
+    const percent = PERCENT_LABEL.test(price.label.trim()) ? roundedPercentOfFactor(base.multiplier, price.multiplier) : null;
+    if (percent !== null) groups.set(percent, [...groups.get(percent) ?? [], price]);
+  }
+  return [...groups].filter(([, group]) => group.length > 1
+    && group.some(({ multiplier }) => Rational.fromDecimal(multiplier).compare(Rational.fromDecimal(group[0]!.multiplier)) !== 0))
+    .map(([percent, group]) => ({ percent, prices: group }));
+}
+
+/**
+ * «Al N %» prices (not the 100 %) whose name, rounded half up, is not the whole percentage their multiplier shows
+ * (revisión D): «Al 68 %» on ×1.768 against ×2.55 is really 69 % and the quote would read «Al 68 % −31 %». After
+ * realPercentLabels this only remains when a rename was refused, so the screen refuses to save it too.
+ */
+export function stalePercentNames<T extends Factor>(prices: readonly T[]): { price: T; percent: string }[] {
+  const base = prices.find((price) => price.isBase);
+  if (!base || !isMultiplier(base.multiplier)) return [];
+  return prices.flatMap((price) => {
+    const named = price.isBase ? undefined : PERCENT_LABEL.exec(price.label.trim())?.[1];
+    const percent = named === undefined ? null : roundedPercentOfFactor(base.multiplier, price.multiplier);
+    if (named === undefined || percent === null) return [];
+    return Rational.fromDecimal(named.replace(',', '.')).toFixed(0) === percent ? [] : [{ price, percent }];
+  });
+}
+
 export function resolveFactors({ mode, prices }: WorkshopPricing): Factor[] | null {
   const base = prices.find((price) => price.isBase);
   if (!base) return null;

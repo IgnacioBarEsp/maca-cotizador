@@ -294,7 +294,7 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
   if (!detail.includes('<RecipeRow key={index} plain')
     || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
   // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
-  if (!detail.includes(`<ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />`)
+  if (!detail.includes(`<ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />`)
     || !detail.includes('<ActionRow label="Cancelar pedido" tone="danger"')
     || !detail.includes('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>')
     || /^\s*cancelRow:\s*\{|<Button variant="quiet" label="(?:Comprobante del pedido|Volver a un estado anterior)"/m.test(detail)) violations.push('pie del pedido en filas');

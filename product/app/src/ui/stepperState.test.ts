@@ -74,4 +74,30 @@ describe('la cantidad solo acepta números (lote 1, punto 8)', () => {
     const kit = readFileSync(join(__dirname, 'kit.tsx'), 'utf8');
     expect(kit).toContain('onChangeText={(text) => onChange(stepperTyped(text, value))}');
   });
+
+  // Revisión Astra, M8: pegar «1 2» o escribir «1/2» tecla por tecla daba 12 tallos y $3,120.00. Dos números nunca se
+  // juntan: tecla por tecla lo escrito se queda como está para que se marque, y lo pegado se rechaza entero.
+  it('«1/2» y «1 2» tecla por tecla nunca se vuelven 12 y quedan marcados; pegados se rechazan (M8)', async () => {
+    const { stepperTyped, stepperUnreadable } = await import('./stepperState');
+    for (const typed of ['1/2', '1 2', '1 / 2']) {
+      let value = '';
+      for (const key of typed) value = stepperTyped(value + key, value);
+      expect(value, typed).not.toBe('12');
+      expect(stepperUnreadable(value, true), typed).toBe(true);
+    }
+    expect(stepperTyped('1 2', '3')).toBe('3');
+    expect(stepperTyped('1 2', '')).toBe('');
+    expect(stepperTyped('1/2', '1/')).not.toBe('12');
+    // Borrar hacia atrás deja de nuevo un número que se lee.
+    expect(stepperTyped('1/', '1/2')).toBe('1/');
+    expect(stepperTyped('1', '1/')).toBe('1');
+    // Lo válido sigue igual, también tecla por tecla.
+    expect(stepperTyped('2 ½', '')).toBe('2.5');
+    expect(stepperTyped(' 3 ', '')).toBe('3');
+    for (const [typed, expected] of [['2 ½', '2.5'], ['1,5', '1.5'], ['1.5', '1.5'], ['½', '0.5'], ['2abc', '2'], ['12', '12']] as const) {
+      let value = '';
+      for (const key of typed) value = stepperTyped(value + key, value);
+      expect(value, typed).toBe(expected);
+    }
+  });
 });

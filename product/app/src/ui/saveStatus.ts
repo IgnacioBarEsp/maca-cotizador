@@ -13,6 +13,11 @@ export interface SaveInput {
   recovered?: number;
   /** #399: the browser says it has no network (`navigator.onLine`); unknown on the phone until a sync fails. */
   online?: boolean;
+  /**
+   * Review B: of the rows to resolve, those that never reached the account, recovered copies included (defaults to
+   * `recovered`). A rejected edit kept the saved version and a conflict saved the first one: those are not counted.
+   */
+  onlyHere?: number;
 }
 
 export interface SaveStatus {
@@ -87,7 +92,7 @@ export function savingSummary(input: SavingSummaryInput): SaveStatus {
  * words, so a 'synced' pass that left rejections or recovered copies behind (the engine ends 'synced' with failed ops)
  * cannot say that everything is in the account, and an expired password cannot say that nothing waits.
  */
-export function savingDetail({ linked, state, revoked, pending, notices, recovered = 0, online }: SaveInput): string {
+export function savingDetail({ linked, state, revoked, pending, notices, recovered = 0, online, onlyHere = recovered }: SaveInput): string {
   const resolve = notices + recovered;
   const parts: string[] = [];
   // R2 de Fable, punto 9: the headline counts a blocked account as one thing to resolve; this line says what to do.
@@ -101,9 +106,17 @@ export function savingDetail({ linked, state, revoked, pending, notices, recover
   if (action) return parts.join(' ');
   // Without an account an old report of it says nothing true, except that the session was closed.
   const shown = state === 'revoked' || (linked && state !== null) ? (online === false && state !== 'revoked' ? 'offline' : state) : null;
-  if (shown === 'synced' && (pending > 0 || resolve > 0)) parts.push('Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');
+  // Review B: after a pass that answered, each case is told apart; each row below already says what happened to it.
+  if (shown === 'synced' && resolve > 0) parts.push(syncedWithRows(resolve, Math.min(onlyHere, resolve)));
+  else if (shown === 'synced' && pending > 0) parts.push('Estado: tu cuenta respondió; lo nuevo se envía solo.');
   else if (shown) parts.push(`Estado: ${syncStateName({ state: shown, revoked })}.`);
   return parts.join(' ');
+}
+
+function syncedWithRows(resolve: number, onlyHere: number): string {
+  if (onlyHere === 0) return 'Estado: tu cuenta respondió; abajo dice qué pasó con cada cambio.';
+  if (onlyHere === resolve) return 'Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.';
+  return `Estado: tu cuenta respondió; ${onlyHere} de los avisos de abajo ${onlyHere === 1 ? 'sigue' : 'siguen'} solo en este teléfono.`;
 }
 
 /** The sync state in «Guardado y avisos». An account that left the allowlist is not a phone that was revoked (m5). */

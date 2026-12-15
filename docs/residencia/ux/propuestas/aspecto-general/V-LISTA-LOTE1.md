@@ -103,3 +103,27 @@ Las tres decisiones del punto 9:
 - Después de un reintento sin nada en la cola dice «Comprobando…».
 
 Prueba de humo: 25 de 25 en PASS, en una sola sesión.
+
+## Segunda revisión de Astra sobre #402 (R2, 14 dic): respuesta
+
+Rutas desde `product/app/src/`, salvo que se indique otra. Cada arreglo lleva una prueba que falló antes del arreglo. Las pruebas C, que Astra pidió, pulsan el botón dibujado y leen lo que escribe.
+
+| Nº | Hallazgo | ¿Real? | Arreglo y prueba |
+|---|---|---|---|
+| 2 | Tras una relectura fallida siguen «Falta…» y el saldo viejo | **Real.** | Con la vista sin releer, la cifra cambia por «El saldo se ve al volver a entrar.». Mientras tanto quedan suspendidos Anotar pago, la acción principal (que incluye Entrega → Cobrar ahora), Ver pagos y el comprobante (`ui/OrderDetail.tsx`). Prueba: `OrdersComponents.test.ts` «Blocker 2…». |
+| A | Comprobante compartible con saldo viejo | **Real.** | El comprobante no proyecta ni comparte nada hasta una lectura buena (`ui/OrderReceiptScreen.tsx`). Desde el detalle tampoco se abre. Prueba «A: el comprobante no se proyecta…». |
+| 6 | La red no repinta con los dos hooks montados | **Real.** | `networkStatus` se suscribe a `online`/`offline` (`ui/useSavingSummary.ts`). `useSession` también se suscribe, así que la barra se redibuja. Pruebas en `useSavingSummary.test.ts`. |
+| 8 | «1 2» o «1/2» tecla por tecla dan 12 | **Real.** | La barra o el espacio quedan escritos y la entrada se marca como ilegible, nunca se juntan los dígitos (`ui/stepperState.ts:34–56`). Prueba «“1/2” y “1 2” tecla por tecla nunca se vuelven 12…». |
+| 12 | Cancelado con la hoja abierta sigue ofreciendo cobrar | **Real.** | La hoja quita el importe y los botones de cobro, y dice «El pedido está cancelado. No se anota otro pago.» (`ui/OrderPayments.tsx`). Prueba «Major 12…». |
+| 13 | El envío no toma formato | **Real.** | «Costo del envío» usa `amountOnBlur` al salir (`ui/OrderWizard.tsx:347`). Prueba en `OrderWizard.test.ts`. |
+| 14 | La prueba de humo acepta cifras falsas | **Real.** | Cada aserción lee solo su texto: el aviso del cobro (texto exacto), las filas del historial (exactamente anticipo y resto), la fila D1-0001 de la agenda, la fila de «Guardado y avisos» (exactamente «Sin conexión · 3 solo aquí») y la fila de la cotización en la ficha («Pedido» y su d'tallito). La 239 se toma en la misma sesión del cobro de F-07. |
+| B | «Todo sigue solo en el teléfono» con avisos que sí guardaron | **Real.** | La línea cuenta solo lo que nunca llegó a la cuenta: copias por recapturar, filas con «Borrar…» y pedidos sin red rechazados (`ui/deviceNotices.ts` `onlyHereGroups`, `ui/saveStatus.ts`). Pruebas en `saveStatus.test.ts`. |
+| C | Las pruebas no fallaban con el aviso borrado ni con $260 | **Real.** | Dos pruebas pulsan de verdad. «Completar anticipo · $3.00» debe escribir `{ amount: '3.00', balance: 800n }`, y cerrar una hoja debe conservar `REFRESH_FAILED` y borrar cualquier otro aviso. Las dos fallan con cada mutación de Astra. |
+| D | Porcentajes mostrados que chocan y «Al 68 % −31 %» | **Real.** | Hay tres reglas: mismo multiplicador, mismo porcentaje mostrado, y nombre que ya no dice su porcentaje. Las tres impiden guardar con su aviso (`shared/src/domain/workshop-pricing.ts:143–175`, `ui/pricingPreview.ts` `pricingSaveState`). Las cotizaciones viejas leen «−31 %, es el 69 %» (`ui/labels.ts`). Las pruebas son de comportamiento. |
+| E | «Acuerdo: Reembolso» junto a «Saldo $260» | **Real.** | El aviso del pago se va cuando el pedido se cancela (`paymentSavedNotice`, `ui/OrderDetail.tsx`). Prueba «E…». |
+| K | «$4 $8» se volvía 48.00 | **Real.** | `parseMoney` rechaza varios importes (`shared/src/domain/money.ts`). El campo conserva lo escrito y no se guarda. Pruebas en `shared/test/money.test.ts` y `catalog/format.test.ts`. |
+| L | El rechazo por saldo se volvía «No pude guardar…» | **Real.** | `floristError` deja pasar «El saldo cambió…» (`shell/floristError.ts`). Prueba «L…». |
+| Hora | Separar la hora del envío confirmado | Impresión, en parte | La lectura completa solo ocurre con la cola vacía, y «Guardado» exige la cola vacía, así que esa hora es la del último envío confirmado. Queda explicado en `ui/useSavingSummary.ts`, con una prueba de que la hora nunca se ve con algo en cola. |
+| Exceso | $0.01 de más sin advertencia | **Real** (ronda de Fable) | Ahora pide confirmar el saldo a favor (`overpayment`). |
+| Fable, lote 7 | Guardar el pago antes de animar | **No es un bug.** | «Guardar pago» empieza la escritura local en el mismo toque. La hoja se cierra, suena y vibra solo cuando la base respondió (`ui/OrderPayments.tsx`, `run`). Prueba «Fable, lote 7…»: al volver del toque ya hubo escritura y nada se cerró. |
+| Arranque, «Deshacer», cobro sin red en el detalle | Minor | Para el lote 3: la cifra «por cobrar», «Deshacer» como anulación de 5 s y la marca «solo aquí» en el detalle. |

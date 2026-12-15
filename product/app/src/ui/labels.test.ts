@@ -37,7 +37,10 @@ describe('distancia al precio completo (#353)', () => {
   });
 
   it('calcula la distancia con los factores y no con la etiqueta guardada (V5)', () => {
-    expect(percentDifference({ label: 'Al 69 %', multiplier: '1.80' }, { multiplier: '2.70' })).toBe('\u221233\u00a0%');
+    // A saved name that no longer says its percentage is explained, never contradicted (revisión D).
+    expect(percentDifference({ label: 'Al 69 %', multiplier: '1.80' }, { multiplier: '2.70' })).toBe('\u221233\u00a0%, es el 67\u00a0%');
+    expect(percentDifference({ label: 'Al 68 %', multiplier: '1.768' }, { multiplier: '2.55' })).toBe('\u221231\u00a0%, es el 69\u00a0%');
+    expect(percentDifference({ label: 'Al 69,2 %', multiplier: '1.8' }, { multiplier: '2.6' })).toBe('\u221231\u00a0%');
     expect(percentDifference({ label: 'Al 69 %', multiplier: '1.80' }, undefined)).toBeNull();
   });
 });

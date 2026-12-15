@@ -26,6 +26,14 @@ function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
   return typeof name === 'string' && name.trim() ? `${entityNames[entity]} «${name.trim()}»` : entityNames[entity];
 }
 
+/**
+ * Review B: the groups of rejected changes that are only on this phone, the same ones whose row says so: a record that
+ * never reached the account (its row offers «Borrar …», `erasing` holds it) and an order captured offline and refused.
+ */
+export function onlyHereGroups(failed: FailedOp[], erasing: ReadonlyMap<string, unknown>): number {
+  return failedGroups(failed).filter(({ entries }) => entries.some(({ op }) => erasing.has(op.opId)) || isRejectedOrder(entries[0]!)).length;
+}
+
 /** Her own name for the record, or what it is: «Borrar Ramo Luna», «Borrar esta clienta». */
 const nameless: Partial<Record<EntityName, string>> = {
   quote: 'esta cotización', client: 'esta clienta', material: 'este insumo', model: 'este ramo',

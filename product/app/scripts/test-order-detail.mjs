@@ -436,6 +436,10 @@ try {
   assert.equal(await box('Importe del pago').inputValue(), '');
   assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
   await box('Importe del pago').fill('25.00');
+  // R2 de Fable, punto 4: en un pedido liquidado todo el pago queda a favor y se confirma antes de guardar.
+  await text('Ya está liquidado: quedan $25.00 a favor de la clienta.').waitFor();
+  assert(await button('Guardar pago').isDisabled());
+  await button('Sí, anotar de más').click();
   await button('Guardar pago').click();
   await text('Pagado de más').waitFor();
   await text('$25.00').waitFor();

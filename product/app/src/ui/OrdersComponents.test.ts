@@ -10,7 +10,8 @@ import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments, overpayment, PaymentReview, paymentGuard } from './OrderPayments';
-import { OrderDetail, orderStep, paymentSavedLine } from './OrderDetail';
+import { OrderDetail, orderStep, paymentSavedLine, paymentSavedNotice } from './OrderDetail';
+import { floristError } from '../shell/floristError';
 import { REFRESH_FAILED } from '../shell/session-action';
 import { TextAction } from './kit';
 import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
@@ -71,8 +72,11 @@ vi.mock('./kit', () => {
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block, StateText: block,
     ActionRows: block,
-    ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
-      createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
+    ActionRow: ({ label, tone, disabled, onPress }: { label: string; tone?: string; disabled?: boolean; onPress?: () => void }) => {
+      // R2 de Astra (C): a test may press what was drawn and see what it writes.
+      (globalThis as { __presses?: Map<string, () => void> }).__presses?.set(label, onPress ?? (() => undefined));
+      return createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label);
+    },
     ChevronRow: ({ label, note }: { label: string; note?: string }) => createElement('button', null, label, note ? createElement('small', null, note) : null),
     BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
     TextAction: vi.fn(({ label, disabled }: Parameters<typeof TextAction>[0]) =>
@@ -84,8 +88,22 @@ vi.mock('./kit', () => {
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
     RecipeRow: block, styles: {},
-    Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
-      createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
+    Button: ({ label, disabled, accessibilityLabel, variant, onPress }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string; onPress?: () => void }) => {
+      (globalThis as { __presses?: Map<string, () => void> }).__presses?.set(label, onPress ?? (() => undefined));
+      return createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label);
+    },
+  };
+});
+vi.mock('./sheet', async (original) => {
+  const real = await original<typeof import('./sheet')>();
+  return {
+    ...real,
+    // R2 de Astra (C): with a log in place, every write of the sheet's state is recorded with its resulting value.
+    useSheetState: <T,>(name: string, initial: T | (() => T)) => {
+      const [value, set] = real.useSheetState<T>(name, initial);
+      const log = (globalThis as { __sheetSets?: Array<[string, unknown]> }).__sheetSets;
+      return [value, log ? (next: T | ((current: T) => T)) => { log.push([name, typeof next === 'function' ? (next as (current: T) => T)(value) : next]); set(next); } : set] as const;
+    },
   };
 });
 
@@ -126,6 +144,101 @@ describe('Pedido sin enviar y autoría (lote 1, veredicto de Fable)', () => {
   it('lo que anotó la propia usuaria dice «tú», y lo de otra cuenta «tu socia»', () => {
     expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'cuenta-ficticia' })).toContain('Lo anotaste tú');
     expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'otra-cuenta' })).toContain('Lo anotó tu socia');
+  });
+});
+
+describe('segunda revisión de Astra (R2, #402)', () => {
+  const staleApi = (message: string) => ({ ...api, phase: 'lista', message, setMessage() {}, quoteData: { ...api.quoteData, quotes: [] },
+    orderData: { ...api.orderData!, payments: [payment(400)] } }) as unknown as SessionApi;
+
+  it('Blocker 2: con la vista sin releer no muestra un saldo viejo ni ofrece acciones que dependen de él', () => {
+    const stale = renderToStaticMarkup(createElement(OrderDetail, { api: staleApi(REFRESH_FAILED), order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(stale).not.toContain('Falta cobrar');
+    expect(stale).not.toContain('$6.00');
+    expect(stale).toContain('El saldo se ve al volver a entrar.');
+    expect(stale).toMatch(/<button disabled=""[^>]*>Comprobante del pedido/);
+    expect(stale).toMatch(/<button disabled=""[^>]*>Empezar a armar/);
+    const fresh = renderToStaticMarkup(createElement(OrderDetail, { api: staleApi(''), order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(fresh).toContain('Falta cobrar');
+    expect(fresh).not.toMatch(/<button disabled=""[^>]*>Comprobante del pedido/);
+  });
+
+  it('A: el comprobante no se proyecta ni se comparte hasta una lectura buena', () => {
+    const stale = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(REFRESH_FAILED), order, onBack() {} }));
+    expect(stale).toContain(REFRESH_FAILED);
+    expect(stale).not.toContain('Total');
+    expect(stale).not.toContain('>Compartir</button>');
+    expect(renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(''), order, onBack() {} }))).toContain('Total');
+  });
+
+  it('E: el aviso del pago con su saldo se va cuando el pedido se cancela', () => {
+    expect(paymentSavedNotice(22000, 'confirmado', 26000n, false)).toBe('Pago de $220.00 anotado · Saldo $260.00');
+    expect(paymentSavedNotice(22000, 'cancelado', 26000n, false)).toBeNull();
+    expect(paymentSavedNotice(null, 'confirmado', 26000n, false)).toBeNull();
+  });
+
+  it('Major 12: si el pedido se cancela con la hoja de pago abierta, deja de ofrecer cobrar', () => {
+    const cancelled = { ...order, state: 'cancelado' as const };
+    const open = renderToStaticMarkup(createElement(OrderPayments, { api, order: cancelled, payments: [payment(400)], advance: false,
+      onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(open).not.toContain('Guardar pago');
+    expect(open).not.toContain('Liquidar restante');
+    expect(open).not.toContain('Importe del pago');
+    expect(open).toContain('El pedido está cancelado. No se anota otro pago.');
+  });
+
+  it('L: el rechazo por saldo cambiado conserva la indicación de revisar el importe', () => {
+    expect(floristError(new Error('El saldo cambió. Revisa el importe antes de guardar.'))).toBe('El saldo cambió. Revisa el importe antes de guardar.');
+  });
+
+  it('C: tocar «Completar anticipo» escribe exactamente lo que falta, en centavos', () => {
+    const presses = new Map<string, () => void>();
+    const sets: Array<[string, unknown]> = [];
+    Object.assign(globalThis, { __presses: presses, __sheetSets: sets });
+    try {
+      renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(200)], advance: false, onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+      presses.get('Completar anticipo · $3.00')!();
+      expect(sets).toContainEqual(['payment.draft', { amount: '3.00', balance: 800n }]);
+    } finally {
+      Object.assign(globalThis, { __presses: undefined, __sheetSets: undefined });
+    }
+  });
+
+  it('Fable, lote 7: el pago se escribe en la base local en el mismo toque, antes de cerrar la hoja o animar', async () => {
+    const presses = new Map<string, () => void>();
+    const events: string[] = [];
+    let finish: (value: boolean) => void = () => undefined;
+    const change = vi.fn(() => { events.push('escritura'); return new Promise<boolean>((resolve) => { finish = resolve; }); });
+    Object.assign(globalThis, { __presses: presses });
+    try {
+      renderToStaticMarkup(createElement(OrderPayments, { api: { ...api, change, message: '' } as unknown as SessionApi, order, payments: [payment(400)],
+        advance: false, settleBalance: true, onBack() {}, onPaymentSaved() { events.push('cierre'); }, onSavingChange() {} }));
+      presses.get('Guardar pago')!();
+    } finally {
+      Object.assign(globalThis, { __presses: undefined });
+    }
+    // Síncrono: al volver del toque la escritura ya empezó; nada se cerró ni sonó antes.
+    expect(events).toEqual(['escritura']);
+    finish(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(['escritura', 'cierre']);
+  });
+
+  it('C: al cerrar una hoja, el aviso de la vista sin releer se queda (y cualquier otro se va)', () => {
+    const presses = new Map<string, () => void>();
+    Object.assign(globalThis, { __presses: presses });
+    const updates: unknown[] = [];
+    try {
+      renderToStaticMarkup(createElement(OrderDetail, { api: { ...staleApi(''), setMessage: (next: unknown) => updates.push(next) } as unknown as SessionApi,
+        order, onBack() {}, onAgenda() {}, recovered: false }));
+      presses.get('Cancelar pedido')!();
+    } finally {
+      Object.assign(globalThis, { __presses: undefined });
+    }
+    const update = updates.at(-1) as (message: string) => string;
+    expect(typeof update).toBe('function');
+    expect(update(REFRESH_FAILED)).toBe(REFRESH_FAILED);
+    expect(update('Otro aviso')).toBe('');
   });
 });
 

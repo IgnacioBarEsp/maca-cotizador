@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateRecord } from '../src/domain/dictionary';
 import { totals, type Factor } from '../src/domain/pricing';
 import { SEED_SETTINGS } from '../src/domain/seed';
-import { factorFromPercent, initializePrices, percentOfFactor, realPercentLabels, repeatedPercentFactors, resolveFactors, type WorkshopPrice } from '../src/domain/workshop-pricing';
+import { factorFromPercent, initializePrices, percentOfFactor, realPercentLabels, repeatedPercentFactors, resolveFactors, shownPercentCollisions, stalePercentNames, type WorkshopPrice } from '../src/domain/workshop-pricing';
 
 const legacy = JSON.parse(SEED_SETTINGS.factors as string) as Factor[];
 const prices = initializePrices(legacy);
@@ -124,5 +124,37 @@ describe('dos precios con nombre de porcentaje en el mismo multiplicador (revisi
   it('también choca con el 100 % cuando un «Al N %» llega a su multiplicador', () => {
     const atBase = prices.map((row) => row.id === 'f75' ? { ...row, multiplier: '2.6' } : row);
     expect(repeatedPercentFactors(atBase).map((group) => group.map(({ id }) => id))).toEqual([['f100', 'f75']]);
+  });
+});
+
+// Revisión D: ×1.75 y ×1.768 son multiplicadores distintos, pero frente a ×2.55 los dos se ven como «Al 69 %»; el
+// renombre no puede repetir el nombre y deja «Al 68 %», que en la cotización se leería «Al 68 % −31 %».
+describe('dos precios «Al N %» que se ven con el mismo porcentaje (revisión D)', () => {
+  const added = [...prices, { id: 'f68', label: 'Al 68 %', multiplier: '1.768', percent: '68', isBase: false, isPromo: false }];
+  const lowered = realPercentLabels(added.map((row) => row.isBase ? { ...row, multiplier: '2.55' } : row));
+
+  it('agrupa los que redondean igual aunque sus multiplicadores difieran', () => {
+    expect(lowered.map(({ label }) => label)).toEqual(['100 %', 'Al 71 %', 'Al 69 %', 'Al 68 %']);
+    expect(repeatedPercentFactors(lowered)).toEqual([]);
+    expect(shownPercentCollisions(lowered).map(({ percent, prices: group }) => [percent, group.map(({ id }) => id)])).toEqual([['69', ['f75', 'f68']]]);
+  });
+
+  it('marca el nombre que ya no dice su porcentaje real', () => {
+    expect(stalePercentNames(lowered).map(({ price, percent }) => [price.id, percent])).toEqual([['f68', '69']]);
+  });
+
+  it('choca con el 100 % cuando otro precio también se ve como 100 %', () => {
+    const near = [...prices, { id: 'fx', label: 'Al 100 %', multiplier: '2.61', percent: '100', isBase: false, isPromo: false }];
+    expect(shownPercentCollisions(near).map(({ prices: group }) => group.map(({ id }) => id))).toEqual([['f100', 'fx']]);
+  });
+
+  it('no avisa con la lista de siempre, con nombres libres ni con decimales que redondean a su porcentaje', () => {
+    expect(shownPercentCollisions(prices)).toEqual([]);
+    expect(stalePercentNames(prices)).toEqual([]);
+    const free = lowered.map((row) => row.id === 'f68' ? { ...row, label: 'Mayoreo' } : row);
+    expect(shownPercentCollisions(free)).toEqual([]);
+    expect(stalePercentNames(free)).toEqual([]);
+    const decimal = prices.map((row) => row.id === 'f80' ? { ...row, label: 'Al 69,2 %' } : row);
+    expect(stalePercentNames(decimal)).toEqual([]);
   });
 });

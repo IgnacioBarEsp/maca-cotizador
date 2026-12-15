@@ -79,12 +79,10 @@ export default async function flujos(env) {
   await cap(page, 'f09-2-marcar-entregado', 'F-09 paso 3: «Marcar entregado» abre la hoja', async () => { await page.keyboard.press('Escape'); await go(page, /^Marcar entreg/); });
   await cap(page, 'f09-3-hoja-cerrada', 'F-09: la hoja de entrega cerrada con Escape', async () => { await page.keyboard.press('Escape'); });
   await cap(page, 'f09b-1-cancelar-pedido', 'F-09b: «Cancelar pedido» abre su hoja', () => go(page, /^Cancelar pedido/));
-  await close(page);
-  page = await fresh();
-  // Lote 1 (veredicto de Fable, 239): el comprobante se abre en la misma sesión después de cobrar, para que lea el pago.
-  await cap(page, 'f09-4-comprobante', 'F-09: el comprobante del pedido, después de liquidar', async () => {
-    await tab(page, 'Pedidos'); await go(page, /^Ver pedido D1-0002, /, 800);
-    await go(page, 'Anotar pago'); await go(page, /^Liquidar restante/); await go(page, 'Guardar pago', 900);
+  // Lote 1 (Fable 239; Astra R2, 14): el comprobante se abre en esta misma sesión y lee el pago de F-07 paso 4, sin cobrar
+  // otra vez en una sesión nueva.
+  await cap(page, 'f09-4-comprobante', 'F-09: el comprobante del pedido, con el pago de F-07 paso 4', async () => {
+    await page.keyboard.press('Escape');
     await go(page, /^Comprobante del pedido/, 900);
   });
   await close(page);

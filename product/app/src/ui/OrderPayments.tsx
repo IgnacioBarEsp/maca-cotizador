@@ -5,7 +5,7 @@ import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { amountOnBlur, formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
 import {
-  futurePaymentDate, PAYMENT_NAMES, paymentReviewLine, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, similarNotice, similarPayments, suggestedAdvance,
+  CANCELLED_TAKES_NO_PAYMENT, futurePaymentDate, PAYMENT_NAMES, paymentReviewLine, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, similarNotice, similarPayments, suggestedAdvance,
   type Payment, type RecoveredPaymentInfo,
 } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -112,7 +112,9 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
     {/* Lote 1 (Astra M12): a cancelled order keeps its history and «Anular pago», never another payment. */}
     {historyFirst && method === null && !reversing && order.state !== 'cancelado' && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setMethod(suggestMethod())} />}
-    {!reversing && method !== null && <View>
+    {/* R2 de Astra (Major 12): a cancellation that arrives with the sheet open ends the payment being written. */}
+    {!reversing && method !== null && order.state === 'cancelado' && !historyFirst && <Notice>{CANCELLED_TAKES_NO_PAYMENT}</Notice>}
+    {!reversing && method !== null && order.state !== 'cancelado' && <View>
       <OrderWrite plainLabel inkControl label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
         editable={!locked} value={amount} onChangeText={setAmount} onBlur={() => { if (amountOnBlur(amount) !== amount) setAmount(amountOnBlur(amount)); }} />
       <Row>
@@ -128,7 +130,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
       </>}
       {settleBalance && !balanceChanged && balance <= 0n && <Notice>{balanceMessage}</Notice>}
       {!balanceChanged && excess > 0n && <>
-        <Notice>{'Es más de lo que falta: quedan ' + formatMoney(excess) + ' a favor de la clienta.'}</Notice>
+        <Notice>{(balance > 0n ? 'Es más de lo que falta' : 'Ya está liquidado') + ': quedan ' + formatMoney(excess) + ' a favor de la clienta.'}</Notice>
         {needsConfirm && <Button compact variant="quiet" label="Sí, anotar de más" disabled={locked} onPress={() => setOverConfirmed(cents)} />}
       </>}
       <Heading>Forma de pago</Heading>

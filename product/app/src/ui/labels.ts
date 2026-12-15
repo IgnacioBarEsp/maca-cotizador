@@ -83,7 +83,11 @@ export function percentDifference(price: Pick<Factor, 'label' | 'multiplier'>, b
   const percent = roundedPercentOfFactor(base.multiplier, price.multiplier);
   const value = percent === null ? NaN : Number(percent);
   if (!Number.isFinite(value) || value === 100) return null;
-  return `${value < 100 ? '\u2212' : '+'}${Math.abs(100 - value)}\u00a0%`;
+  const difference = `${value < 100 ? '\u2212' : '+'}${Math.abs(100 - value)}\u00a0%`;
+  // A saved name that no longer says its percentage («Al 68 %» on ×1.768 against ×2.55, revisión D) is explained with
+  // the real one instead of being contradicted: «−31 %, es el 69 %». Settings no longer saves such names; old quotes may.
+  const named = Number(PERCENT_LABEL.exec(price.label.trim())![1]!.replace(',', '.'));
+  return Math.round(named) === value ? difference : `${difference}, es el ${value}\u00a0%`;
 }
 
 export function basePriceOf(model: ModelRecord, materials: MaterialRecord[], factors: Factor[]): number | null {

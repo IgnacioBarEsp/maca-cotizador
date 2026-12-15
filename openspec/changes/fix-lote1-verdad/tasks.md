@@ -24,4 +24,5 @@
 - [x] 3.3 Prueba de humo del piloto (`MACA_ASPECTO_SOLO=humo`): una sola sesión con cuenta, 22 de 22 PASS y cifras exactas desde el total.
 - [x] 3.3b Veredicto de Fable y revisión de Astra: 5 Blocker y 9 Major atendidos, cada arreglo de dinero o de datos con su prueba roja antes del arreglo. Respuesta en `docs/residencia/ux/propuestas/aspecto-general/V-LISTA-LOTE1.md`. Los 16 recorridos Edge vuelven a pasar.
 - [x] 3.3c R2 de Fable, «VERIFICAR EN CÓDIGO»: 9 puntos de dinero y guardado contestados con evidencia. Hay dos arreglos con su prueba roja: el saldo a favor se confirma y los textos de guardado siguen la lista cerrada. Las 12 preguntas de los lotes 3 a 6 se contestaron fuera del repositorio (`RESPUESTAS-VERIFICAR.md` del equipo rojo). La prueba de humo da 25 de 25.
+- [x] 3.3d Segunda revisión de Astra (R2): 2 Blocker y 9 Major corregidos con su prueba roja. Las pruebas C pulsan el botón dibujado y la prueba de humo acota cada aserción (26 de 26). 15 recorridos Edge en verde.
 - [ ] 3.4 Segunda revisión adversarial de Astra y aceptación de Fable, con sus dos mitades (código y diseño).

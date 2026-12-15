@@ -26,6 +26,7 @@ import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { passwordField, type PasswordChange } from '../ui/passwordForm';
+import { networkStatus } from '../ui/useSavingSummary';
 import { FIRST_TIP_META, PRICING_TUTORIAL_META, tutorialSeenFromMeta, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
   AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
@@ -205,6 +206,8 @@ export function useSession() {
   // The report the screens show, read by the poll to tell a quiet pass from one that changed something (#233).
   const shownReport = useRef<SyncReport | null>(null);
   const [lastPull] = useState(createLastPullStore);
+  // M6: the bar reads the browser's network while it draws (`savingInput`); this redraws it when the network changes.
+  useSyncExternalStore(networkStatus.subscribe, networkStatus.getSnapshot, networkStatus.getSnapshot);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');

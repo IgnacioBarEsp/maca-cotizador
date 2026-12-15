@@ -1,8 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
-import { validateRecord } from '../../../shared/src/domain/dictionary';
-import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { MAX_PRICES, priceNameKey, realPercentLabels, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { saveFactors } from '../catalog/repository';
@@ -16,7 +14,7 @@ import { beyondPreview, previewRows } from './longList';
 import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
 import { PriceRuler } from './PriceRuler';
-import { baseFirst, compilePriceDraft, failedPricingDraft, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, repeatedPercentPriceNotice, withPriceBack, type PriceDraft } from './pricingPreview';
+import { baseFirst, compilePriceDraft, failedPricingDraft, invalidPricingPriceNames, priceName, pricingMoney, pricingSaveState, proposedPricing, withPriceBack, type PriceDraft } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 import { pricingExamples, tutorialReleaseLine, tutorialTapLine } from './pricingTutorial';
 import { useTextScale } from './textScale';
@@ -264,10 +262,8 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   if (!catalog || !pricing || !saved || !stored || !compiled) return <Screen><Loading label="Cargando tus precios" /></Screen>;
   const beforeEdit = stored;
   const savedPrices = saved;
-  const readable = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
-  // Two «Al N %» on one multiplier would keep contradictory names (revisión #402, punto 9): she fixes one before saving.
-  const repeated = edit ? repeatedPercentPriceNotice(compiled) : null;
-  const valid = readable && !repeated;
+  // An «Al N %» name that would contradict its multiplier (revisión #402, punto 9 and revisión D): she fixes it before saving.
+  const { readable, notice: repeated, valid } = pricingSaveState(compiled, !!edit);
   const changed = !!edit && hasPriceChanges(edit, compiled);
   const incomplete = !!edit?.newIds.some((id) => pricing.prices.some((row) => row.id === id && !row.label.trim()));
   const invalidNames = edit && !readable && !incomplete ? invalidPricingPriceNames(compiled) : [];

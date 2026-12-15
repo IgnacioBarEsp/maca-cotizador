@@ -62,10 +62,11 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const needsAdvance = state === 'pendiente_anticipo' && paid <= 0n;
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
-  const locked = busy || !api.ordersEnabled;
-  // Lote 1 (Astra B2): the write was saved but the view was not read again, so the balance on screen is old. No other
-  // payment until a read works (the session clears REFRESH_FAILED then), so «Anotar pago» never repeats a payment.
+  // Lote 1 (Astra B2, R2): the write was saved but the view was not read again, so the balance on screen is old. Until a
+  // read works (the session clears REFRESH_FAILED then) no figure of that balance is shown and nothing that depends on it
+  // is offered: no payment, no delivery with «Cobrar ahora», no receipt to share (R2, A).
   const stale = api.message === REFRESH_FAILED;
+  const locked = busy || !api.ordersEnabled || stale;
   // Lote 1: the big figure is the balance, so at zero it reads «Saldo $0.00», never «Pagado $0.00» over a paid order.
   const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Saldo' : 'Falta cobrar';
   const shipping = order.modality === 'envio';
@@ -152,13 +153,14 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     showPanel(mode === 'delivery-payment' && next === 'entregado' ? 'delivery' : null);
     setPaymentSaved(cents);
   };
-  const receiptRow = state !== 'entregado' && <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;
+  const paymentNotice = paymentSavedNotice(paymentSaved, state, balance, stale);
+  const receiptRow = state !== 'entregado' && <ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />;
   const correctionRow = correctable && <ActionRow label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />;
   const cancelRow = cancelable && <ActionRow label="Cancelar pedido" tone="danger" disabled={busy} onPress={() => select('cancel')} />;
-  if (mode === 'receipt') return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
+  if (mode === 'receipt' && !stale) return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
   const footer = state !== 'cancelado' && <View style={styles.footer}>
     {state === 'entregado'
-      ? <Button label="Ver comprobante" disabled={busy} onPress={() => select('receipt')} />
+      ? <Button label="Ver comprobante" disabled={busy || stale} onPress={() => select('receipt')} />
       : nextLabel && <Button wrapLabel label={nextLabel} disabled={locked} onPress={goNext} />}
   </View>;
   const deliverySummary = (
@@ -229,15 +231,18 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
             <Body muted>Pagado</Body>
             <Text style={type.bigPrice}>{formatMoney(paid)}</Text>
             <Body muted>{cancelAgreement(order)}</Body>
+          </> : stale ? <>
+            <Body muted>Saldo</Body>
+            <Body>El saldo se ve al volver a entrar.</Body>
           </> : <>
             <Body muted>{balanceLabel}</Body>
             <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
             <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
           </>}
-          {paymentSaved !== null && !mode && <Notice tone="ok">{paymentSavedLine(paymentSaved, balance, stale)}</Notice>}
+          {!mode && paymentNotice !== null && <Notice tone="ok">{paymentNotice}</Notice>}
           {balance > 0n && state !== 'cancelado'
-            ? <Button variant="outline" label="Anotar pago" disabled={locked || stale} onPress={() => select('payments')} />
-            : (state !== 'cancelado' || payments.length > 0) && <ActionRow label="Ver pagos" disabled={busy} onPress={() => select('payment-history')} />}
+            ? <Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />
+            : (state !== 'cancelado' || payments.length > 0) && <ActionRow label="Ver pagos" disabled={busy || stale} onPress={() => select('payment-history')} />}
         </View>
         {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
           <Heading>Continuar sin anticipo</Heading>
@@ -324,6 +329,11 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
 }
 
 /** Lote 1, punto 1: the notice after a payment says how much and what is left, from the balance just recomputed. */
+/** R2 de Astra (E): the notice of a saved payment says a balance; once the order is cancelled it owes none, so it goes. */
+export function paymentSavedNotice(cents: number | null, state: OrderRecord['state'], balance: bigint, stale: boolean): string | null {
+  return cents === null || state === 'cancelado' ? null : paymentSavedLine(cents, balance, stale);
+}
+
 export function paymentSavedLine(cents: number, balance: bigint, stale = false): string {
   if (stale) return 'Pago de ' + formatMoney(cents) + ' anotado. El saldo se ve al volver a entrar.';
   const rest = balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : 'Saldo ' + formatMoney(balance);

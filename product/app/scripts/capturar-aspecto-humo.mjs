@@ -22,6 +22,12 @@ export default async function humo(env) {
   };
   const figures = [];
   /** Lee el texto visible y anota si la cifra está; si no está, el paso falla y queda en el informe. */
+  /** Astra R2, 14: an assertion reads only the text it is about (a sheet, a row, a notice), never the whole page. */
+  const exactly = (step, actual, wanted) => {
+    const found = actual === wanted;
+    figures.push(`- ${found ? 'PASS' : 'FAIL'} · ${step}: «${actual}»${found ? '' : ` (se esperaba «${wanted}»)`}`);
+    if (!found) failures.push(`humo/${step}: «${actual}» en vez de «${wanted}»`);
+  };
   const expect = async (page, step, pattern) => {
     const text = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
     const found = pattern.test(text);
@@ -70,7 +76,8 @@ export default async function humo(env) {
     await page.keyboard.press('Enter').catch(() => undefined);
     await page.waitForTimeout(1200);
   });
-  await expect(page, 'mensaje del cobro con saldo cero', new RegExp('Pago de ' + exact(cents - half) + ' anotado · Saldo \\$0\\.00'));
+  exactly('mensaje del cobro con saldo cero', await page.getByText(/^Pago de .* anotado/).first().innerText().catch(() => ''),
+    `Pago de ${money(cents - half)} anotado · Saldo $0.00`);
   await expect(page, 'saldo pagado', new RegExp('Saldo \\$0\\.00 Pagado ' + exact(cents) + ' de ' + exact(cents)));
   await expect(page, 'con red, el cobro ya está en la cuenta', /^(?![\s\S]*Por guardar en tu cuenta)/);
   await expect(page, 'el pago que anotó ella dice «tú»', /Lo anotaste tú/);
@@ -80,7 +87,12 @@ export default async function humo(env) {
     figures.push(`- ${live === 2 ? 'PASS' : 'FAIL'} · doble toque y Enter: ${live} pagos en el historial (se esperan 2, anticipo y resto)`);
     if (live !== 2) failures.push(`humo/doble-toque: ${live} pagos en el historial`);
   }
-  await expect(page, 'historial: anticipo y resto', new RegExp(exact(half) + '[\\s\\S]*' + exact(cents - half) + '|' + exact(cents - half) + '[\\s\\S]*' + exact(half)));
+  {
+    // Solo las filas del historial de la hoja: «Efectivo · $390.00», una por pago.
+    const sheet = await page.getByText('Historial de pagos').locator('xpath=ancestor::*[.//*[text()="Volver al pedido"]][1]').innerText().catch(() => '');
+    const rows = [...sheet.split('Historial de pagos').pop().matchAll(/^[A-Za-zÁÉÍÓÚáéíóúñ ]+ · (\$[\d,]+\.\d{2})$/gm)].map((match) => match[1]).sort();
+    exactly('historial: anticipo y resto, nada más', rows.join(' + '), [money(half), money(cents - half)].sort().join(' + '));
+  }
 
   // Guardado y avisos con la vista abierta: con red dice «Guardado»; al perder la red cambia sin salir de la pantalla.
   await cap(page, 'guardado-con-red', 'Humo 13: Guardado y avisos con red, después de cobrar', async () => { await dock(page, 'Ajustes'); await go(page, /^Guardado y avisos/); });
@@ -100,7 +112,10 @@ export default async function humo(env) {
   // R2 de Fable, punto 2: la fixture ya trae una Ramo Luna aceptada a $750.00 (settings-routes.tsx, «presupuesto»); la de
   // esta prueba ya tiene pedido, así que queda una sola sin pedido.
   await expect(page, 'una sola aceptada sin pedido, la de la fixture', /1 cotización aceptada sin pedido/);
-  await expect(page, 'agenda: el pedido pagado', /Ramo Luna[\s\S]*Pagado/);
+  {
+    const row = await page.getByRole('button', { name: /^Ver pedido D1-0001, / }).first().getAttribute('aria-label').catch(() => '');
+    exactly('agenda: la fila de D1-0001 dice Pagado', /, Pagado$/.test(row ?? '') ? 'Pagado' : row ?? '', 'Pagado');
+  }
   {
     const card = await page.getByRole('button', { name: /^Ver pedido D1-0001/ }).count();
     figures.push(`- ${card ? 'PASS' : 'FAIL'} · agenda: la tarjeta se llama «Ver pedido D1-0001»`);
@@ -118,7 +133,9 @@ export default async function humo(env) {
   await cap(page, 'comprobante', 'Humo 18: el comprobante', () => go(page, /^Ver comprobante/, 1200));
   await expect(page, 'comprobante: folio, total, pagado y sin saldo', new RegExp('D1-0001[\\s\\S]*Total ' + exact(cents) + '[\\s\\S]*Pagado · ' + exact(cents) + '\\s+Pagado ✓'));
   await cap(page, 'guardado-sin-red', 'Humo 19: Ajustes sin red, con lo que falta enviar', async () => { await dock(page, 'Ajustes'); });
-  await expect(page, 'sin red cuenta lo que falta', /Sin conexión · \d+ solo aquí/);
+  // Armar, listo y entregar: tres cambios sin enviar, contados en la fila de «Guardado y avisos».
+  exactly('sin red cuenta lo que falta', await page.getByRole('button', { name: /^Guardado y avisos\. / }).first().getAttribute('aria-label').catch(() => ''),
+    'Guardado y avisos. Sin conexión · 3 solo aquí');
 
   // Vuelve la red: «Guardar todo ahora» lo manda y el indicador lo dice.
   await page.context().setOffline(false);
@@ -133,7 +150,9 @@ export default async function humo(env) {
     if (!moved) failures.push(`humo/hora: ${timeBefore} → ${timeAfter}`);
   }
   await cap(page, 'ficha', 'Humo 21: la ficha de la clienta con el pedido', async () => { await dock(page, 'Clientes'); await go(page, /^Florista ficticia/, 900); });
-  await expect(page, 'ficha: el pedido con su importe', new RegExp('Florista ficticia[\\s\\S]*(D1-0001|Ramo Luna)'));
+  // La fila de esta cotización dice «Pedido» y sumó su d'tallito (entregada y pagada); la otra Luna de la fixture sigue aceptada.
+  await expect(page, 'ficha: la cotización ya es pedido y sumó al Club', /Ramo Luna\s+\d+ de \w+ · sumó 1 d'tallito\s+Pedido/);
+  await expect(page, 'ficha: el Club cuenta uno', /1 de 8 d'tallitos/);
   await close(page);
 
   env.index.push('', '### Cifras de la prueba de humo', '', ...figures);

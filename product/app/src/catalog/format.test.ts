@@ -159,4 +159,11 @@ describe('importe al salir del campo (lote 1, Major 13 de Astra)', () => {
     expect(amountOnBlur('')).toBe('');
     expect(amountOnBlur('abc')).toBe('abc');
   });
+
+  it('no une dos importes pegados juntos: se quedan como se escribieron para que se marquen (K)', () => {
+    expect(amountOnBlur('$4 $8')).toBe('$4 $8');
+    expect(amountOnBlur('$12 $35')).toBe('$12 $35');
+    expect(parseMoney('$4 $8')).toBeNull();
+    expect(amountOnBlur('$ 1040')).toBe('1,040.00');
+  });
 });

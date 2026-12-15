@@ -40,4 +40,18 @@ describe('dinero escrito a centavos enteros (10-data-model §2)', () => {
   it('no se equivoca por un factor de 100 con coma de millar', () => {
     expect(parseMoney('1,000')).toBe(100000);
   });
+
+  // Revisión Fable, K: «$4 $8» se guardaba como 4,800 centavos y «$12 $35» como $1,235.00 porque se quitaban todos los
+  // signos y espacios. Dos importes juntos se rechazan; el espacio solo vale como separador de millar.
+  it('rechaza dos importes juntos en lugar de unirlos (K)', () => {
+    for (const text of ['$4 $8', '$12 $35', '4 8', '12 35', '4$8', '$4$8', '1,040 $5', '12 3456', '1 25']) {
+      expect(parseMoney(text), JSON.stringify(text)).toBeNull();
+    }
+    expect(parseMoney('1,040')).toBe(104000);
+    expect(parseMoney('1040.50')).toBe(104050);
+    expect(parseMoney('$1,040.00')).toBe(104000);
+    expect(parseMoney(' 1040 ')).toBe(104000);
+    expect(parseMoney('$ 1040')).toBe(104000);
+    expect(parseMoney('$1 040')).toBe(104000);
+  });
 });
