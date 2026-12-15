@@ -13,7 +13,7 @@ vi.mock('../sheet', () => ({
   KeyboardRoom: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { ConfirmPanel, ConfirmSheet, createConfirmLock, useConfirmLock, type ConfirmProps } from './ConfirmSheet';
+import { ConfirmFooter, ConfirmPanel, ConfirmSheet, createConfirmLock, DELETE_FAILED, useConfirmLock, type ConfirmProps } from './ConfirmSheet';
 import { SystemProvider } from './SystemProvider';
 import { readable, styleOf } from './testDoubles';
 
@@ -123,6 +123,49 @@ describe('ConfirmSheet', () => {
       // Y se puede reintentar.
       expect(lock.confirm(true, onConfirm, false)).not.toBeNull();
       expect(onConfirm).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('un borrado que falla lo dice (QA PR R4, Z)', () => {
+    it('al fallar enciende el error; al reintentar se quita; si vuelve a fallar, vuelve; al salir bien, no', async () => {
+      const failed: boolean[] = [];
+      const lock = createConfirmLock(() => undefined, (value) => failed.push(value));
+      lock.openChanged(true);
+      let outcome: unknown = null;
+      const onConfirm = () => Promise.resolve(outcome);
+      await lock.confirm(true, onConfirm, false);
+      expect(failed.at(-1)).toBe(true);
+      // El reintento la quita en cuanto empieza.
+      const retry = lock.confirm(true, onConfirm, false);
+      expect(failed.at(-1)).toBe(false);
+      await retry;
+      expect(failed.at(-1)).toBe(true);
+      outcome = { ok: true };
+      await lock.confirm(true, onConfirm, false);
+      expect(failed.at(-1)).toBe(false);
+    });
+
+    it('al abrirse otra vez, la hoja empieza sin el error de antes', async () => {
+      const failed: boolean[] = [];
+      const lock = createConfirmLock(() => undefined, (value) => failed.push(value));
+      lock.openChanged(true);
+      await lock.confirm(true, () => Promise.reject(new Error('sin red')), false);
+      expect(failed.at(-1)).toBe(true);
+      lock.openChanged(false);
+      lock.openChanged(true);
+      expect(failed.at(-1)).toBe(false);
+    });
+
+    it('la línea va debajo del botón, en terracota y anunciada; no se ve mientras borra', () => {
+      const footer = (failed: boolean, locked: boolean) => draw(createElement(ConfirmFooter, { confirmLabel: 'Borrar Ramo Luna', confirm: () => undefined, onCancel: () => undefined, locked, failed }));
+      const shown = footer(true, false);
+      expect(DELETE_FAILED).toBe('No se pudo borrar. Revisa la conexión e inténtalo otra vez.');
+      expect(shown).toContain(DELETE_FAILED);
+      expect(shown.indexOf('Borrar Ramo Luna')).toBeLessThan(shown.indexOf(DELETE_FAILED));
+      expect(shown.indexOf(DELETE_FAILED)).toBeLessThan(shown.indexOf('Cancelar'));
+      expect(shown).toMatch(/data-testid="borrado-fallido"[^>]*aria-live="polite"|aria-live="polite"[^>]*data-testid="borrado-fallido"/);
+      expect(footer(true, true)).not.toContain(DELETE_FAILED);
+      expect(footer(false, false)).not.toContain(DELETE_FAILED);
     });
   });
 

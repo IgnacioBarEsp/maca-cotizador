@@ -23,9 +23,9 @@
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente en CI.",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · Enlaces relativos de P-45 al change, a las capturas y a la hoja de contactos; CI 12/12 en 33ec6573.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -59,7 +59,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "openspec/changes/add-base-design-system/tasks.md · Vitest app 1406/1406 (src/ui/system 86), shared 328/328, tsc de app y shared.",
+      "evidence": "openspec/changes/add-base-design-system/tasks.md · Vitest app 1537/1537 (src/ui/system 217); 12 alteraciones de F, G, H e I fallan en unitarias (3.9).",
       "justification": null,
       "profileCondition": null
     },
@@ -73,7 +73,7 @@
     {
       "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "docs/residencia/ux/propuestas/lote2/hoja-de-contactos.png · 58 tomas reales en Edge a 360 × 800.",
+      "evidence": "docs/residencia/ux/propuestas/lote2/hoja-de-contactos.png · 95 tomas reales en Edge a 360 × 800, Día y Noche, 100 % y 200 %; 0 problemas.",
       "justification": null,
       "profileCondition": null
     },
@@ -86,6 +86,14 @@
     }
   ],
   "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-base-design-system/tasks.md",
+      "justification": "Fable (veredicto y R2), Astra (R1 y R2), Reemplazo Astra (R3: F y G parciales, X) y QA PR (R4 sobre 33ec6573): 0 Blocker y 0 Major abiertos, CI 12/12; Z corregido después (3.10). X (cableado en React) y V (orden de la modalidad) quedan como Minor para el lote 3.",
+      "profileCondition": null
+    },
     {
       "id": "issue-link",
       "kind": "manual",
@@ -105,9 +113,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/add-base-design-system/tasks.md",
-      "justification": "Revisión de otro asiento pendiente.",
+      "justification": "Revisado por Fable (R2), Astra (R1 y R2), Reemplazo Astra (R3) y QA PR (R4, 0 Blocker y 0 Major); ver 3.7 a 3.10.",
       "profileCondition": null
     },
     {
@@ -139,7 +147,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "product/app/src/ui/system/SaveIndicator.tsx",
-      "justification": "Esqueleto tras 300 ms, tres vacíos, campo con error, botón deshabilitado con causa y «Sin conexión · 2 solo aquí».",
+      "justification": "Esqueleto tras 300 ms, tres vacíos, campo con error, botón deshabilitado con causa, borrado que falla con su línea, «Sin conexión» y «Sin conexión · 2 solo aquí».",
       "profileCondition": null
     }
   ],
@@ -150,7 +158,7 @@
     "justification": "La vitrina no entra a la exportación de producción (medido)."
   },
   "adversarialReview": {
-    "status": "pending",
+    "status": "passed",
     "ref": "openspec/changes/add-base-design-system/tasks.md",
     "blockers": 0,
     "majors": 0

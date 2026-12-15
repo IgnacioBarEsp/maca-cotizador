@@ -30,9 +30,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `hoja-dia-200.png` y `hoja-dia-200-completa.png`: hoja, Día, texto al 200 %
 - `hoja-noche.png`: hoja, Noche
 - `hoja-noche-200.png` y `hoja-noche-200-completa.png`: hoja, Noche, texto al 200 %
-- `confirmacion-dia.png`: confirmacion, Día
+- `confirmacion-dia.png` y `confirmacion-dia-completa.png`: confirmacion, Día
 - `confirmacion-dia-200.png` y `confirmacion-dia-200-completa.png`: confirmacion, Día, texto al 200 %
-- `confirmacion-noche.png`: confirmacion, Noche
+- `confirmacion-noche.png` y `confirmacion-noche-completa.png`: confirmacion, Noche
 - `confirmacion-noche-200.png` y `confirmacion-noche-200-completa.png`: confirmacion, Noche, texto al 200 %
 - `aviso-dia.png`: aviso, Día
 - `aviso-dia-200.png` y `aviso-dia-200-completa.png`: aviso, Día, texto al 200 %
@@ -87,6 +87,8 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `aviso-sobre-pie-dia-200.png`: pie, Día, texto al 200 %, aviso abierto
 - `aviso-sobre-pie-noche-200.png`: pie, Noche, texto al 200 %, aviso abierto
 - `confirmacion-borrando-dia.png`: confirmacion, Día, borrando, tras intentar cerrar
+- `confirmacion-fallo-dia.png`: confirmacion, Día, el borrado falló
+- `confirmacion-fallo-dia-200.png`: confirmacion, Día, texto al 200 %, el borrado falló
 - `hoja-movimiento-normal-0030ms.png`: hoja, Día, movimiento normal, 30 ms después del toque
 - `hoja-movimiento-normal-0150ms.png`: hoja, Día, movimiento normal, 150 ms después del toque
 - `hoja-movimiento-normal-1350ms.png`: hoja, Día, movimiento normal, 1350 ms después del toque
@@ -115,6 +117,8 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Aviso sobre el pie, Noche al 200 %: aviso de y=425 a 615; «Cobrar» de y=732 a 788
 - PASS · Confirmación con el borrado en curso: «Borrando…» visible; tras «Cancelar», ×, velo y Escape la hoja sigue abierta
 - PASS · Confirmación al terminar el borrado: la hoja se cierra sola al cumplirse la promesa
+- PASS · Borrado que falla (Z): antes 0; al fallar 1 («No se pudo borrar. Revisa la conexión e inténtalo otra vez.», debajo del botón); al reintentar 0; al fallar otra vez 1
+- PASS · Borrado que falla (Z) al 200 %: antes 0; al fallar 1 («No se pudo borrar. Revisa la conexión e inténtalo otra vez.», debajo del botón); al reintentar 0; al fallar otra vez 1
 - PASS · Buscador al 200 %, Día: lupa 20 px, texto 222 px, × de 48 px que termina en x=339
 - PASS · Buscador al 200 %, Noche: lupa 20 px, texto 222 px, × de 48 px que termina en x=339
 - PASS · Escala real al 200 % (texto de 13): 13 px → 26 px, ×2.00
@@ -141,8 +145,8 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Hoja con poco alto (G), 360 × 400 al 200 %: «Registrar $480.00 en efectivo» de y=252 a 388
 - PASS · Hoja con poco alto (G), 360 × 800 al 200 %: «Registrar $480.00 en efectivo» de y=652 a 788
 - PASS · Enter mantenido en una acción síncrona (H): tecla mantenida → «Ramos sumados: 1»; cuatro pares con repeat → «Ramos sumados: 1»; otra pulsación → «Ramos sumados: 2»
-- PASS · Fundido reducido (sistema): 26 cuadros intermedios; opaca a los 129 ms (6:0.00 17:0.06 34:0.20 50:0.34 67:0.48 84:0.62 100:0.76 117:0.89 134:1.00 150:1.00 167:1.00 183:1.00 200:1.00 217:1.00 233:1.00 250:1.00 267:1.00 284:1.00 300:1.00 317:1.00)
-- PASS · Fundido reducido (URL): 26 cuadros intermedios; opaca a los 131 ms (5:0.00 14:0.04 31:0.18 48:0.32 64:0.46 81:0.60 98:0.74 114:0.88 131:1.00 148:1.00 164:1.00 181:1.00 198:1.00 214:1.00 231:1.00 248:1.00 264:1.00 281:1.00 298:1.00 314:1.00)
+- PASS · Fundido reducido (sistema): 26 cuadros intermedios; opaca a los 131 ms (6:0.00 18:0.07 35:0.21 52:0.35 68:0.49 85:0.63 102:0.77 118:0.90 135:1.00 151:1.00 168:1.00 185:1.00 202:1.00 218:1.00 235:1.00 252:1.00 268:1.00 285:1.00 302:1.00 318:1.00)
+- PASS · Fundido reducido (URL): 25 cuadros intermedios; opaca a los 133 ms (6:0.00 16:0.05 33:0.19 49:0.33 66:0.47 83:0.61 99:0.74 116:0.88 133:1.00 149:1.00 166:1.00 183:1.00 199:1.00 216:1.00 233:1.00 249:1.00 266:1.00 283:1.00 299:1.00 316:1.00)
 - PASS · Foco dentro de la hoja (hoja): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Importe, Registrar $480.00 en efectivo
 - PASS · Foco dentro de la hoja (confirmacion): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Borrar Ramo Luna, Cancelar
 

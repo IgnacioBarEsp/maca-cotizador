@@ -313,10 +313,16 @@ function Confirms() {
   const props = { question: '¿Borrar Ramo Luna?', consequence: 'Se borra el ramo. Sus 2 cotizaciones enviadas conservan el precio.', confirmLabel: 'Borrar Ramo Luna' };
   // Borrado de muestra que tarda 4 s, para ver que mientras dice «Borrando…» ninguna salida cierra la hoja.
   const slowDelete = () => new Promise<void>((done) => setTimeout(() => { done(); setOpen(false); }, 4000));
+  // Borrado de muestra que falla como `api.change`: tarda 1 s y se cumple con `null`.
+  const failingDelete = () => new Promise<null>((done) => setTimeout(() => done(null), 1000));
   return (
     <View style={styles.stack}>
       <Caption>Confirmación en línea</Caption>
       <ConfirmPanel {...props} onConfirm={noop} onCancel={noop} />
+      <Caption>Cuando el borrado falla (sin red): lo dice debajo del botón y se quita al reintentar</Caption>
+      <View testID="confirmacion-que-falla">
+        <ConfirmPanel {...props} onConfirm={failingDelete} onCancel={noop} />
+      </View>
       <SystemButton level="secundario" label="Abrir la confirmación" onPress={() => setOpen(true)} />
       <ConfirmSheet open={open} {...props} onConfirm={slowDelete} onCancel={() => setOpen(false)} />
     </View>

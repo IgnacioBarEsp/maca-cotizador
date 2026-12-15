@@ -214,11 +214,38 @@ try {
     await page.waitForTimeout(400);
     const stillOpen = await page.getByText('¿Borrar Ramo Luna?').count();
     await shot(page, 'confirmacion-borrando-dia', { scheme: 'dia', section: 'confirmacion', large: false, extra: 'borrando, tras intentar cerrar' });
-    check('Confirmación con el borrado en curso', Boolean(busy) && stillOpen >= 2,
-      `«Borrando…» ${busy ? 'visible' : 'ausente'}; tras «Cancelar», ×, velo y Escape la hoja ${stillOpen >= 2 ? 'sigue abierta' : 'se cerró'}`);
+    check('Confirmación con el borrado en curso', Boolean(busy) && stillOpen >= 3,
+      `«Borrando…» ${busy ? 'visible' : 'ausente'}; tras «Cancelar», ×, velo y Escape la hoja ${stillOpen >= 3 ? 'sigue abierta' : 'se cerró'}`);
     await page.waitForTimeout(4500);
-    const closed = (await page.getByText('¿Borrar Ramo Luna?').count()) === 1;
+    // Quedan las dos confirmaciones en línea de la vitrina.
+    const closed = (await page.getByText('¿Borrar Ramo Luna?').count()) === 2;
     check('Confirmación al terminar el borrado', closed, closed ? 'la hoja se cierra sola al cumplirse la promesa' : 'la hoja sigue abierta');
+    await context.close();
+  }
+
+  // QA PR R4, Z: un borrado que falla lo dice debajo del botón, y la línea se quita al reintentar. Al 100 % y al 200 %.
+  for (const large of [false, true]) {
+    const { context, page } = await openPage({ section: 'confirmacion', large });
+    const panel = page.getByTestId('confirmacion-que-falla');
+    const failed = () => panel.getByTestId('borrado-fallido').count();
+    const before = await failed();
+    await panel.getByRole('button', { name: 'Borrar Ramo Luna' }).click();
+    await page.waitForTimeout(1300);
+    const after = await failed();
+    await panel.scrollIntoViewIfNeeded();
+    await shot(page, `confirmacion-fallo-dia${large ? '-200' : ''}`, { scheme: 'dia', section: 'confirmacion', large, extra: 'el borrado falló' });
+    const line = await panel.getByTestId('borrado-fallido').evaluate((el) => {
+      const button = el.parentElement.querySelector('[role="button"]').getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { below: r.top >= button.bottom - 1, text: el.textContent, cut: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 };
+    }).catch(() => null);
+    await panel.getByRole('button', { name: 'Borrar Ramo Luna' }).click();
+    await page.waitForTimeout(300);
+    const retrying = await failed();
+    await page.waitForTimeout(1300);
+    const again = await failed();
+    check(`Borrado que falla (Z)${large ? ' al 200 %' : ''}`, before === 0 && after === 1 && line?.below && !line.cut && retrying === 0 && again === 1,
+      `antes ${before}; al fallar ${after} («${line?.text}», ${line?.below ? 'debajo del botón' : 'fuera de lugar'}${line?.cut ? ', cortada' : ''}); al reintentar ${retrying}; al fallar otra vez ${again}`);
     await context.close();
   }
 
