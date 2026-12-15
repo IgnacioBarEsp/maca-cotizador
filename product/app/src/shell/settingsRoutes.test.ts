@@ -5,7 +5,6 @@ import { previousLabel, routeLabel, TAB_LABELS } from '../nav/routes';
 
 const root = readFileSync(join(__dirname, 'Root.tsx'), 'utf8');
 const nav = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
-const clients = readFileSync(join(__dirname, '../ui/ClientsScreen.tsx'), 'utf8');
 const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
 
 describe('navegación de la app (#416)', () => {
@@ -60,10 +59,11 @@ describe('navegación de la app (#416)', () => {
     expect(finish).toContain("name: 'Pedido', params: { id: order.id, notice }");
   });
 
-  it('Atrás cierra la ficha de la clienta antes que la pestaña', () => {
-    expect(clients).toContain("api.phase === 'lista' && openId !== null && !client");
-    expect(clients).toContain("useBack(back, api.phase === 'lista')");
-    expect(clients).toContain('if (quote) onOpenQuote(quote);');
+  it('la ficha de la clienta y sus datos son pantallas de la pila; guardar una nueva deja su ficha, no el formulario', () => {
+    expect(nav).toContain('<Stack.Screen name="Clienta" component={ClientRoute} />');
+    expect(nav).toContain('<Stack.Screen name="DatosClienta" component={ClientFormRoute} options={{ gestureEnabled: false }} />');
+    expect(nav).toContain("finish(id ? undefined : StackActions.replace('Clienta', { id: saved }))");
+    expect(nav).toContain('if (quote) openQuote(quote);');
   });
 
   it('la respuesta a un aviso abre Pedidos y, encima, el pedido calculado', () => {

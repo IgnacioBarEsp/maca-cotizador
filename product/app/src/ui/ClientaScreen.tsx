@@ -72,10 +72,10 @@ export function ClientaScreen({ api, client, backLabel, onBack, onEdit, onOpenOr
           <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>{client.name}</Text>
           {about ? <Text style={[t.meta, { color: c.meta }]}>{about}</Text> : null}
           {channel ? <Text style={[t.meta, { color: c.meta }]}>{channel}</Text> : null}
+          {client.phone ? <Text selectable style={[t.value, styles.phone, { color: c.ink }]}>{phoneForDisplay(client.phone)}</Text> : null}
         </View>
         {api.message ? <Notice tone="terracota" text={api.message} /> : null}
         <View style={styles.contact}>
-          {client.phone ? <Text selectable style={[t.value, { color: c.ink }]}>{phoneForDisplay(client.phone)}</Text> : null}
           <View style={styles.pair}>
             <SystemButton level="secundario" icon={Phone} label="Llamar" disabled={blocked !== null} style={styles.half} onPress={() => contact('call')} />
             <SystemButton level="secundario" icon={MessageCircle} label="Escribir" disabled={blocked !== null} style={styles.half}
@@ -128,11 +128,12 @@ function History({ title, items, all, none, onOpen }: {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.s32, gap: spacing.s24 },
+  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.s32, gap: spacing.s16 },
   who: { gap: spacing.s4 },
+  phone: { paddingTop: spacing.s8 },
   contact: { gap: spacing.s8 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s12 },
   half: { flexGrow: 1, flexBasis: 130, minWidth: 0 },
-  section: { gap: spacing.s4 },
+  section: { gap: spacing.s4, paddingTop: spacing.s8 },
   footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.s12 },
 });

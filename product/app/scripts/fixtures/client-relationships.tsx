@@ -1,8 +1,4 @@
 // Fictitious offline data for the Edge walkthrough. Gate mounts the production shell and routes.
-import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
-import { PublicSans_400Regular } from '@expo-google-fonts/public-sans/400Regular';
-import { PublicSans_500Medium } from '@expo-google-fonts/public-sans/500Medium';
-import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans/600SemiBold';
 import { useFonts } from 'expo-font';
 import { useEffect, useState, type ComponentType } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -16,6 +12,7 @@ import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { editDraft, loadQuotes, openBouquetQuote, readQuotes, saveClient, saveDraft, transitionQuote } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
+import { fontSources } from '../../src/ui/fontSources';
 
 const store = new MemoryRecordStore();
 const transport = new UnlinkedTransport();
@@ -52,7 +49,7 @@ async function seed() {
   for (const name of ['Ada', 'Cora', 'Lía', 'Mara', 'Nora', 'Pía', 'Vera', ...extra]) {
     const lia = name === 'Lía';
     const client = await saveClient(deps, null, {
-      name: name + ' Ficticia', phone: lia ? '+525550000001' : '', channel: 'whatsapp', notes: lia ? 'Prefiere peonías blancas' : '',
+      name: name + ' Ficticia', phone: lia ? '+525550000001' : name === 'Mara' ? '+528715550002' : '', channel: name === 'Mara' ? 'otro' : 'whatsapp', notes: lia ? 'Prefiere peonías blancas' : '',
     });
     if (client.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
     people.set(name, client.id);
@@ -147,7 +144,7 @@ browser.clientAppearsOnWrite = (name: string) => {
 browser.clientOperations = async () => (await store.listPending()).map(({ op }) => op).filter(({ entity }) => entity === 'client');
 
 export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
-  const [fonts] = useFonts({ LibreCaslonText_400Regular, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold });
+  const [fonts] = useFonts(fontSources);
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [message, setMessage] = useState('');
   const [phase, setPhase] = useState('lista');

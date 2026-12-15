@@ -216,7 +216,7 @@ function findBoxedButtons(file: string, text: string): string[] {
  * por su papel y nunca hay dos llenos a la vista. Lo que convive con un lleno es secundario con raya.
  */
 const ROLE_FILES = ['DeliverySheets.tsx', 'DeviceScreen.tsx', 'ImportScreen.tsx', 'MaxSecuritySheet.tsx',
-  'NewClientSheet.tsx', 'OrderDetail.tsx', 'OrderOutcome.tsx', 'PeopleSection.tsx', 'SeasonResultsScreen.tsx',
+  'OrderDetail.tsx', 'OrderOutcome.tsx', 'PeopleSection.tsx', 'SeasonResultsScreen.tsx',
   'SettingsScreen.tsx', 'SpecialDateSheet.tsx', 'StaleViewNotice.tsx', 'StoreSale.tsx', 'ZonesScreen.tsx'];
 
 function buttonRoleViolations(read: (name: string) => string): string[] {
@@ -366,61 +366,6 @@ function usesOriginalOrderPieces(text: string, expected: string[]) {
     && !/<(?:Chips|Field|Icon|Empty)\b|\b(?:iconCircle|iconBubble)\b/.test(text);
 }
 
-function clientRelationshipViolations(text: string): string[] {
-  const violations = reorganizedViolations(text);
-  const ordered = [
-    'styles.profileName', '<RelationshipBow', 'onPress={onToggleChannel}', 'field="phone"', 'accessibilityLabel="Escribir"',
-    'accessibilityLabel="Llamar"', 'accessibilityLabel="Cotizar"', 'styles.ribbon}', 'styles.conversion}', 'field="notes"', 'history.map',
-  ];
-  const profile = text.split('export function ClientProfile')[1]?.split('const styles')[0] ?? '';
-  if (/<Icon\b[^>]*\bname=["']plus["']|<ChevronRow\b|\bVer\s+(?:sus|los|tus)\b|\bpreviewRows\(/.test(profile)) {
-    violations.push('acciones retiradas de la ficha');
-  }
-  let position = -1;
-  for (const part of ordered) {
-    const next = profile.indexOf(part, position + 1);
-    if (next === -1) {
-      violations.push('orden de la ficha');
-      break;
-    }
-    position = next;
-  }
-  if (!['listName', 'profileName', 'historyName'].every((style) =>
-    new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
-  // What is edited in place (A-07, #208; P-53, rule 7): read with the kit's pencil and no underline; while writing, the
-  // field's own 1 px line, never 1.5 px.
-  if (/borderBottomWidth: 1\.5|textDecorationLine/.test(text)
-    || !text.includes('<View pointerEvents="none" style={[editableInputLine, styles.writingLine, { top: height - inset + 3 }]} />')
-    || !/<EditableValue accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
-    || !profile.includes('<EditableValue style={styles.detail}>{channelLabel}</EditableValue>')) {
-    violations.push('subrayado de edición');
-  }
-  // P-05 (#250): every input of the file is itself the 48 px target, and the note the florist wrote reads in sans (08).
-  if (!text.includes('const height = Math.max(text, TARGET);')
-    || !text.includes('style={[typography, styles.inlineInput, { height, paddingVertical: inset },')) violations.push('campo de 48');
-  if (!/^\s*note: \{ \.\.\.type\.body,/m.test(text)) violations.push('nota en sans');
-  if ((text.match(/<GoldDrawing kind="bow"/g) ?? []).length !== 1
-    || (profile.match(/<RelationshipBow\b/g) ?? []).length !== 1
-    || !profile.includes("{atHome && <RelationshipBow />}") || !profile.includes("const atHome = level === 'Clienta de casa'")
-    || (text.match(/<RelationshipBow\b/g) ?? []).length !== 2
-    || /variant="gold"|<(?:BowRule|GoldRibbon)\b|color\.(?:logoGold\w*|softGold|goldInk|gold)\b/.test(text)
-    || (text.match(/color\.goldText\b/g) ?? []).length !== 1) violations.push('moño único');
-  if (/\b(?:formatMoney|paymentSummary|balance|folio|statusNames|isExpired|state|status)\b|<(?:Card|AmountPanel|PaperRow)\b|Sus ramos|Editar ficha/.test(text)) {
-    violations.push('datos o controles fuera de Clientes');
-  }
-  if (!/ribbonFill:\s*\{[^}]*backgroundColor: color\.ink/.test(text)
-    || !text.includes('history.length >= 4 && index < history.length - 1 && styles.divider')) violations.push('listón y divisores');
-  const datum = /^\s*datum:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
-  const historyType = /^\s*historyType:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
-  if ([datum, historyType].some((style) => !/\bflexShrink:\s*0\b/.test(style) || /\bmaxWidth\b/.test(style))
-    || !text.includes('style={[styles.historyDetail, styles.historyType]}>{label}')) violations.push('dato de una línea');
-  if (!/^\s*listName:\s*\{[^}]*\bflex:\s*1\b[^}]*\bminWidth:\s*0\b/m.test(text)
-    || !text.includes("native: { numberOfLines: 2, ellipsizeMode: 'clip' as const }")
-    || !text.includes("web: { maxHeight: scalableSize(listNameLineHeight * 2), overflow: 'hidden' as const }")
-    || !text.includes('<Text style={[styles.listName, stacked && styles.stackedName]} {...nativeListNameLimit}>')) violations.push('nombre hasta dos líneas');
-  return violations;
-}
-
 /**
  * P-53, rule 7 of 08 (replaces A-07's reading underline): a value edited in place is read with the pencil at the end and no
  * underline, because the thin line under a text means only «secondary button». The kit owns it and no screen draws its
@@ -439,7 +384,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
   if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
     violations.push('línea de escritura');
   }
-  for (const file of ['ClientRelationships.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
+  for (const file of ['QuoteFlow.tsx', 'OrderWizard.tsx']) {
     if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
       violations.push(`subrayado propio en ${file}`);
     }
@@ -449,7 +394,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
 
 /** Wave 1 of the app's soul (#208): one date form, whole figures and text that starts at x = 20. */
 const DATE_SCREENS = ['OrderDetail.tsx', 'OrderWizard.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderReceiptScreen.tsx', 'OrdersScreen.tsx',
-  'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'HomeScreen.tsx', 'ClientRelationships.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
+  'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'HomeScreen.tsx', 'ClientaScreen.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
   '../quote/clientRelationship.ts'];
 function waveOneViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
@@ -473,58 +418,15 @@ function waveOneViolations(read: (name: string) => string): string[] {
   return violations;
 }
 
-function clientFormViolations(text: string) {
-  return /\bClientForm\b|<(?:Field|Chips|Card)\b|(?:Editar|Nueva|Guardar) ficha|kind:\s*['"]edit['"]/.test(text);
-}
-
 describe('contrato visual', () => {
-  it('Clientes conserva la ficha aprobada y su subrayado se distingue sobre crema', () => {
-    expect(clientRelationshipViolations(source('ClientRelationships.tsx'))).toEqual([]);
-    expect(source('ClientsScreen.tsx')).toContain('<ClientList title="Clientes"');
-    expect(source('ClientRelationships.tsx')).toMatch(/<Text maxFontSizeMultiplier=\{LARGE_TEXT\} accessibilityRole="header" style=\{styles\.listTitle\}>\{title\}<\/Text>\s*\{add\}/);
+  it('la ficha de la clienta nunca dice importes ni estados (C-04), y lo editable del equipo viejo se distingue sobre crema', () => {
+    for (const file of ['ClientsScreen.tsx', 'ClientaScreen.tsx', 'ClubFloreceCard.tsx']) {
+      expect(source(file), file).not.toMatch(/\b(?:formatMoney|paymentSummary|balance|folio|statusNames|isExpired|totalCents|\.state)\b|from '\.\/(?:kit|OrderKit|theme)'/);
+    }
     expect(source('SettingsScreen.tsx')).toMatch(/<ChevronRow label=\{.*Ver tus.*\}[\s\S]*<ChevronRow label="Calcular porcentaje"/);
-    expect(clientFormViolations(source('ClientsScreen.tsx') + source('ClientRelationships.tsx'))).toBe(false);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
     for (const ink of [color.ink, color.muted, color.goldText]) expect(contrast(ink, color.cream)).toBeGreaterThanOrEqual(4.5);
   });
-
-  it.each([
-    ['serif', 'listName: { fontFamily: fontAssets.serif', 'listName: { fontFamily: fontAssets.sans'],
-    ['moño único', '<RelationshipBow />', '<RelationshipBow /><RelationshipBow />'],
-    ['subrayado de edición', 'style={[editableInputLine, styles.writingLine,', 'style={[styles.writingLine,'],
-    ['campo de 48', 'Math.max(text, TARGET)', 'text + 4'],
-    ['nota en sans', 'note: { ...type.body,', 'note: { ...type.heading,'],
-    ['subrayado de edición', 'writingLine: { position:', 'writingLine: { borderBottomWidth: 1.5, position:'],
-    ['subrayado de edición', '<EditableValue style={styles.detail}>{channelLabel}</EditableValue>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
-    ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
-    ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
-    ['acciones retiradas de la ficha', '{history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{history.map'],
-    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{formatMoney(price)}</Text>'],
-    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{paymentSummary(order.total)}</Text>'],
-    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{order.folio} {order.state}</Text>'],
-    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{quote.status}</Text>'],
-    ['datos o controles fuera de Clientes', '<RelationshipBow />', '<Card><RelationshipBow /></Card>'],
-    ['píldora', '{atHome && <RelationshipBow />}', '{atHome && <Badge />}'],
-    ['etiqueta sobre el título', '<RelationshipBow />', '<Eyebrow>Contacto</Eyebrow><RelationshipBow />'],
-    ['color no sólido', 'divider: { borderBottomWidth: 1, borderBottomColor: color.line }', "divider: { borderBottomWidth: 1, borderBottomColor: 'rgba(46,74,99,0.5)' }"],
-    ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
-    ['título con punto', '{value || example}</EditableValue>', '<Title>Clientes.</Title></EditableValue>'],
-    ['texto cortado', '<Text style={[styles.listName,', '<Text numberOfLines={1} style={[styles.listName,'],
-    ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
-    ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
-    ['nombre hasta dos líneas', 'numberOfLines: 2, ellipsizeMode:', 'numberOfLines: 3, ellipsizeMode:'],
-    ['nombre hasta dos líneas', "ellipsizeMode: 'clip' as const", "ellipsizeMode: 'tail' as const"],
-    ['nombre hasta dos líneas', 'scalableSize(listNameLineHeight * 2)', 'scalableSize(listNameLineHeight * 3)'],
-  ])('Clientes detecta %s en una copia modificada', (rule, before, after) => {
-    withMutatedCopy('ClientRelationships.tsx', before, after, (read) =>
-      expect(clientRelationshipViolations(read('ClientRelationships.tsx'))).toContain(rule));
-  });
-
-  it.each(['<ClientForm />', '<Field label="Nombre" />', "type Next = { kind: 'edit' }", '<Title>Guardar ficha</Title>'])(
-    'Clientes rechaza la pantalla de formulario %s', (mutation) => {
-      expect(clientFormViolations(source('ClientsScreen.tsx') + mutation)).toBe(true);
-    },
-  );
 
   it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
     const screen = source(file);
@@ -873,23 +775,16 @@ describe('contrato visual', () => {
     expect(ramo.split("return { title: model?.name ?? 'Ramo'")[1]?.split('const open = sheet()')[0]).not.toMatch(/Cotizar este|Guardar/);
   });
 
-  it('P-05 B: buscar encuentra o crea, y la clienta nueva va en una hoja de dos datos con un solo lleno (P-53, 3.6)', () => {
-    const list = source('ClientRelationships.tsx');
-    expect(list).toContain('placeholder="Nombre o teléfono"');
-    const screen = source('ClientsScreen.tsx').split('export function ClientsScreen')[1] ?? '';
-    expect(screen).toContain('createName={clientToAdd(clients, query)}');
-    expect(screen).not.toContain('saveClient(');
-    const sheet = source('NewClientSheet.tsx');
-    expect(reorganizedViolations(sheet)).toEqual([]);
-    expect(sheet.match(/<SheetField\b/g)).toHaveLength(2);
-    expect(sheet.match(/<Button variant="filled"/g)).toHaveLength(2);
-    expect(sheet).toMatch(/\{owner\s*\? <Button variant="filled" label="Usar esa ficha"[^\n]*\s*: <Button variant="filled"/);
-    expect(sheet).not.toMatch(/<Button(?! variant="filled")|color\.(?:gold|paper)\b/);
-    // The only button lives outside the scroll, so the keyboard never hides it.
-    expect(sheet.indexOf('</ScrollView>')).toBeLessThan(sheet.indexOf('<Button'));
-    expect(styleOf('NewClientSheet.tsx', 'input')).toContain('...textInputTarget');
-    // Minimum personal data: never the phone or the note of somebody else's file.
-    expect(sheet).not.toMatch(/(?:owner|client)\.(?:phone|notes)|phoneForDisplay/);
+  it('Clientas (#416, 5.2): buscar encuentra o crea; los datos van en su pantalla, con un solo lleno al pie', () => {
+    const list = source('ClientsScreen.tsx');
+    expect(list).toContain('const toAdd = clientToAdd(clients, query);');
+    expect(list).not.toContain('saveClient(');
+    const form = source('ClientaFormScreen.tsx');
+    expect(form).toContain('<LeaveSheet open={leaving}');
+    // El pie queda fuera de lo que se desplaza: el teclado nunca esconde «Guardar».
+    expect(form.indexOf('</ScrollView>')).toBeLessThan(form.indexOf('label="Guardar"'));
+    // De la ficha de otra persona, solo el nombre.
+    expect(form).not.toMatch(/(?:owner|other|withoutPlus)\.(?:phone|notes)/);
   });
 
   it('con el texto al 200 % ninguna palabra se parte: pestañas en una línea, modos y total apilados (#190)', () => {

@@ -44,7 +44,7 @@ export function ClubFloreceSheet({ open, club, orders, onClose }: {
   const { view, busy, error } = club;
   const motives = orders.flatMap(({ id, title }) => {
     const motive = club.motive(id);
-    return motive ? [{ id, title, motive }] : [];
+    return motive ? [{ id, title, motive: motive.charAt(0).toUpperCase() + motive.slice(1) }] : [];
   });
   return (
     <SystemSheet open={open} title={view.title} onClose={onClose}

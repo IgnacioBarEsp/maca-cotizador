@@ -35,7 +35,7 @@ describe('hoja del Club Florece', () => {
   it('en la ficha es un renglón: solo añade algo cuando hay algo que hacer', () => {
     expect(clubRowMeta(clubOf(orders(3)).view)).toBeUndefined();
     expect(clubRowMeta(clubOf(orders(8)).view)).toBe("Ya puede recibir su d'tallito sorpresa");
-    expect(draw(orders(1))).toContain('Ramo o0: sumó 1 d&#x27;tallito');
+    expect(draw(orders(1))).toContain('Ramo o0: Sumó 1 d&#x27;tallito');
   });
 
   it('3 de 8: no redemption, no undo, no year, no «ver pedido»', () => {
