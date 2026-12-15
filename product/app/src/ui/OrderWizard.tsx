@@ -230,9 +230,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
         <SystemField label="Hora acordada (opcional)" hint="24 horas, por ejemplo 15:30" placeholder="Sin hora" editable={!busy}
           value={input.deliveryTime ?? ''} onChangeText={(value) => set('deliveryTime', value)} />
 
-        <Section label="Entrega">
-          <Segmented label="Entrega" options={MODES} value={input.modality} onChange={(value) => set('modality', value)} />
-        </Section>
+        <Segmented label="Entrega" options={MODES} value={input.modality} onChange={(value) => set('modality', value)} />
 
         {shippingOrder && (
           <>

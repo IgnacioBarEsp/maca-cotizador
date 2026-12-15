@@ -1,0 +1,82 @@
+[
+  {
+    "name": "p52-sin-fecha-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-con-anticipo-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-envio-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-anticipo-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-fecha-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-con-anticipo-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-envio-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-anticipo-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-fecha-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-con-anticipo-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-envio-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-anticipo-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-fecha-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-con-anticipo-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-envio-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p52-sin-anticipo-noche-200",
+    "problems": [],
+    "errors": []
+  }
+]

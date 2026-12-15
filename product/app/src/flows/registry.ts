@@ -132,7 +132,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'ReserveOrder', action: '«Apartar con $X» o «Apartar sin anticipo» en el pie (P-52)', result: 'El pedido creado', place: 'dato' },
         { screen: 'OrderDetail', action: 'Ver el pedido creado', result: 'Aviso «Pedido apartado» y siguiente paso', place: 'pantalla' },
       ],
-      taps: { usual: 6, long: 22, source: 'recorrido' },
+      taps: { usual: 3, long: 19, source: 'codigo' },
       remember: 'El ramo, la clienta y el precio de la cotización',
       exit: '‹ Cotización pide en una hoja «Descartar el pedido» o «Cancelar»',
       endState: 'Pedido apartado con fecha; confirmado con anticipo o motivo, o pendiente de anticipo',
