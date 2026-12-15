@@ -77,13 +77,17 @@ describe('fila «Guardado y avisos» (#174, B-R2)', () => {
 
 describe('#399, lote 1: el guardado nunca dice «Guardado» si no es verdad (E3)', () => {
   const summary = { linked: true, state: 'synced' as const, revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: null, clock: () => '' };
-  it('sin red y sin nada por enviar, lo que hizo ya está en su cuenta: «Guardado» (R2 de Fable, lista cerrada)', () => {
-    expect(saveStatus({ ...base, state: 'offline' })).toMatchObject({ label: 'Guardado', tone: 'ok' });
-    expect(saveStatus({ ...base, online: false }).label).toBe('Guardado');
-    // Sin un informe de la cuenta todavía no lo sabe.
-    expect(saveStatus({ ...base, state: null, online: false }).label).toBe('Comprobando…');
-    // La explicación sí dice que no hay red.
-    expect(savingDetail({ ...base, online: false })).toBe('No hay nada pendiente. Estado: sin internet; se envía solo cuando vuelva.');
+  it('sin red y sin nada por enviar dice «Sin conexión», a secas, sin palomita (decisión de Fable, Major 6)', () => {
+    // Tono «calm»: la palomita es solo de «Guardado» (kit.tsx dibuja «check» únicamente con tono «ok»).
+    expect(saveStatus({ ...base, state: 'offline' })).toEqual({ label: 'Sin conexión', tone: 'calm', needsAction: false });
+    expect(saveStatus({ ...base, online: false }).label).toBe('Sin conexión');
+    expect(saveStatus({ ...base, state: null, online: false }).label).toBe('Sin conexión');
+    // Nunca «Guardado» sin red, tampoco con la hora en Ajustes.
+    expect(savingSummary({ ...summary, online: false, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Sin conexión');
+    expect(savingDetail({ ...base, online: false }))
+      .toBe('Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.');
+    // Al primer cambio pasa a contar.
+    expect(saveStatus({ ...base, online: false, pending: 1 }).label).toBe('Sin conexión · 1 solo aquí');
   });
   it('sin red con cambios dice cuántos quedan solo en este teléfono', () => {
     expect(saveStatus({ ...base, state: 'offline', pending: 2 }).label).toBe('Sin conexión · 2 solo aquí');
@@ -146,7 +150,7 @@ describe('#402, revisión 5: la explicación sale de los mismos datos que el tit
 
 describe('R2 de Fable, punto 9: la lista cerrada de textos del indicador', () => {
   it('ninguna combinación dice un texto fuera de la lista', () => {
-    const allowed = [/^Guardado$/, /^Por guardar · \d+ solo aquí$/, /^Sin conexión · \d+ solo aquí$/, /^(Sin conexión · )?\d+ por resolver$/, /^Comprobando…$/, /^Solo en este teléfono$/];
+    const allowed = [/^Guardado$/, /^Sin conexión$/, /^Por guardar · \d+ solo aquí$/, /^Sin conexión · \d+ solo aquí$/, /^(Sin conexión · )?\d+ por resolver$/, /^Comprobando…$/, /^Solo en este teléfono$/];
     const states = [null, 'synced', 'offline', 'backoff', 'needs_password', 'revoked', 'update_required'] as const;
     for (const linked of [true, false]) for (const state of states) for (const revoked of [null, 'device', 'account'] as const)
       for (const pending of [0, 2]) for (const notices of [0, 1]) for (const recovered of [0, 1]) for (const online of [undefined, true, false]) {

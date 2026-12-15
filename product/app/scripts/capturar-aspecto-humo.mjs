@@ -104,8 +104,10 @@ export default async function humo(env) {
   await page.context().setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
   await cap(page, 'sin-red-vista-abierta', 'Humo 14: se va la red con la vista abierta', () => page.waitForTimeout(500));
-  // Lista cerrada (R2, punto 9): sin nada por enviar sigue «Guardado», y la explicación dice que no hay red.
-  await expect(page, 'sin red, la vista abierta lo dice abajo', /Guardado y avisos\s+Guardado[\s\S]*Estado: sin internet/);
+  // Fable (Major 6): sin red y sin nada por enviar dice «Sin conexión» a secas, nunca «Guardado», y la línea explica qué pasa.
+  if (/Guardado y avisos\s+Guardado\b/.test(await page.locator('body').innerText())) throw new Error('sin red todavía dice «Guardado»');
+  await expect(page, 'sin red, la vista abierta lo dice abajo',
+    /Guardado y avisos\s+Sin conexión\s[\s\S]*Todo lo anterior ya está en la cuenta\. Lo nuevo se guardará en este teléfono hasta que vuelva la red\./);
 
   // Sin red: armar, listo y entregar quedan solo en este teléfono.
   await cap(page, 'agenda', 'Humo 15: la agenda, Próximos, con el pedido cobrado', async () => {

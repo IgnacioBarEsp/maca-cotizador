@@ -50,8 +50,10 @@ export function saveStatus({ linked, state, revoked, pending, notices, recovered
   if (resolve > 0) return { label: offline ? `Sin conexión · ${resolve} por resolver` : `${resolve} por resolver`, tone: 'warn', needsAction: true };
   if (!linked) return { label: 'Solo en este teléfono', tone: 'calm', needsAction: false };
   if (pending > 0) return { label: `${offline ? 'Sin conexión' : 'Por guardar'} · ${pending} solo aquí`, tone: 'calm', needsAction: false };
-  // Nothing waits on this phone. Without a word from the account yet (or after it asked to retry) that is not «Guardado»;
-  // after a pass that sent everything it is, also without network: what she did is in her account.
+  // Fable (Major 6): without network and nothing waiting, «Sin conexión» alone, with the cloud and no check mark; the
+  // check is only for «Guardado», which is never said without network.
+  if (offline) return { label: 'Sin conexión', tone: 'calm', needsAction: false };
+  // Nothing waits on this phone. Without a word from the account yet (or after it asked to retry) that is not «Guardado».
   if (state === null || state === 'backoff') return { label: 'Comprobando…', tone: 'calm', needsAction: false };
   return { label: 'Guardado', tone: 'ok', needsAction: false };
 }
@@ -102,6 +104,10 @@ export function savingDetail({ linked, state, revoked, pending, notices, recover
   if (action) parts.push(action);
   if (pending > 0) parts.push(`${pending} ${pending === 1 ? 'cambio' : 'cambios'} por enviar.`);
   if (resolve > 0) parts.push('Revisa abajo lo que falta resolver.');
+  if (parts.length === 0 && linked && online === false || parts.length === 0 && linked && state === 'offline') {
+    // Fable (Major 6): the line of «Sin conexión» with nothing waiting.
+    return 'Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.';
+  }
   if (parts.length === 0) parts.push('No hay nada pendiente.');
   if (action) return parts.join(' ');
   // Without an account an old report of it says nothing true, except that the session was closed.
