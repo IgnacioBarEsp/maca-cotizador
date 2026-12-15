@@ -23,7 +23,6 @@ vi.mock('react-native-reanimated', async () => (await import('./system/testDoubl
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 vi.mock('react-native-svg', async () => (await import('./system/testDoubles')).svgDouble);
 // P-53 (5A): el grano del papel es un PNG que vitest no carga.
-vi.mock('./system/paperGrain', () => ({ PAPER_GRAIN: 1 }));
 vi.mock('lucide-react-native', async () => {
   const d = await import('./system/testDoubles');
   return d.lucideDouble([...d.LUCIDE_NAMES, 'ChevronLeft', 'MoreVertical', 'Share2', 'Calendar']);

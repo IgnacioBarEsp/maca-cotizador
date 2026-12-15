@@ -50,7 +50,7 @@ describe('SystemButton', () => {
     expect(markup).toContain('"fontFamily":"PublicSans_600SemiBold","fontSize":15');
     expect(markup).not.toContain('"borderColor":"#868B90"');
     expect(buttonLook(palettes.noche, 'secundario', false)).toMatchObject({ border: null, rule: palettes.noche.link });
-    expect(buttonLook(palettes.dia, 'terciario', false)).toEqual({ background: 'transparent', text: '#1F2933', border: null, rule: null, height: 48 });
+    expect(buttonLook(palettes.dia, 'terciario', false)).toEqual({ background: 'transparent', text: '#31597D', border: null, rule: null, height: 48 });
     expect(draw({ level: 'terciario', label: 'Cancelar' })).not.toContain('borderBottomWidth');
   });
 

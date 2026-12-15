@@ -40,9 +40,6 @@ export interface Palette {
   figure: string;
   /** P-53, ronda 9: los dos filetes de la fila que lleva a otro lugar; el mismo gris que la línea del campo (3:1). */
   rule: string;
-  /** P-53, ronda 9 (5A): el papel con luz, un degradado vertical muy leve; el contraste se mide contra `paperBottom`. */
-  paperTop: string;
-  paperBottom: string;
 }
 
 export const palettes: Record<Scheme, Palette> = {
@@ -56,7 +53,6 @@ export const palettes: Record<Scheme, Palette> = {
     ocre: '#755B00', ocreSoft: '#FBF0D0', salvia: '#2F6B4F', salviaSoft: '#E3EFE6',
     terracota: '#9B2C2C', terracotaSoft: '#F6E3E0', pizarra: '#31597D', pizarraSoft: '#E6EDF3',
     tonal: '#EFEDE9', offLabel: '#56616C', figure: '#1F2933', rule: '#868B90',
-    paperTop: '#FCFAF7', paperBottom: '#FCFAF7',
   },
   noche: {
     bg: '#141A21', surface: '#1D2630', surfaceRaised: '#27323E', ink: '#F2ECE1', primary: '#F2ECE1', onPrimary: '#141A21',
@@ -66,7 +62,6 @@ export const palettes: Record<Scheme, Palette> = {
     ocre: '#E7C873', ocreSoft: '#3A3112', salvia: '#8FCDA9', salviaSoft: '#1C3A2C',
     terracota: '#F0988E', terracotaSoft: '#45211E', pizarra: '#BBD0E2', pizarraSoft: '#22364A',
     tonal: '#27323E', offLabel: '#A9B4BE', figure: '#F2ECE1', rule: '#6F7E8C',
-    paperTop: '#161D25', paperBottom: '#12171D',
   },
 };
 

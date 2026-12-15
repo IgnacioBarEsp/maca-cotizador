@@ -13,13 +13,12 @@ vi.mock('lucide-react-native', async () => { const d = await import('./testDoubl
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => 1, cappedSize: (size: number) => size }));
-vi.mock('./paperGrain', () => ({ PAPER_GRAIN: 7 }));
 
 import { Inbox } from 'lucide-react-native';
 import { ActionFooter } from './ActionFooter';
 import { SystemButton } from './Button';
 import { NavBar } from './NavBar';
-import { grainOn, Paper } from './Paper';
+import { Paper } from './Paper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { buttonShadow, contrast, floatShadow, palettes, SHADOWS, shadowTransition } from './tokens';
@@ -28,53 +27,24 @@ function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia', reduced = fal
   return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: reduced }, node)));
 }
 
-/** El papel con el píxel más oscuro del grano encima: gris #808080 con alfa 13/255. */
-function overGrain(hex: string): string {
-  const alpha = 13 / 255;
-  const mix = (at: number) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - alpha) + 128 * alpha);
-  return '#' + [1, 3, 5].map((at) => mix(at).toString(16).padStart(2, '0')).join('');
-}
-
-describe('Paper (5A)', () => {
-  it('degradado vertical de paperTop a paperBottom, grano fijo que se repite, todo oculto al lector', () => {
-    const markup = draw(createElement(Paper, { testID: 'pagina' }, 'contenido'));
-    expect(markup).toContain('"backgroundColor":"#FCFAF7"');
-    expect(markup).toMatch(/<stop offset="0" stop-color="#FCFAF7"><\/stop><stop offset="1" stop-color="#FCFAF7">/);
-    expect(markup).toMatch(/<linearGradient id="(papel-[^"]+)" x1="0" y1="0" x2="0" y2="1">[\s\S]*fill="url\(#\1\)"/);
-    expect(markup).toMatch(/<img[^>]*data-testid="papel-grano"[^>]*data-resize="repeat"/);
-    // Caso negativo medido en Edge: sin ancho y alto explícitos, react-native-web dejaba el grano en un solo cuadro de 128.
-    expect(markup).toMatch(/data-testid="papel-grano" data-style="\{[^>]*"width":"100%","height":"100%"\}"/);
-    expect(markup).toMatch(/aria-hidden="true"[^>]*>[\s\S]*papel-grano/);
-    // QA #412, m5 (P4): la capa del papel no atrapa los toques.
-    expect(markup).toMatch(/<div aria-hidden="true"[^>]*data-pointer-events="none"/);
-    expect(markup).toContain('contenido');
+describe('Paper (#416)', () => {
+  it('es un fondo liso, el mismo de las demás pantallas', () => {
+    expect(draw(createElement(Paper, null, 'contenido'))).toContain(`"backgroundColor":"${palettes.dia.bg}"`);
+    expect(draw(createElement(Paper, null), 'noche')).toContain(`"backgroundColor":"${palettes.noche.bg}"`);
   });
 
-  it('el grano solo en la web: Android lleva el degradado hasta medirlo en un teléfono (QA #412, m4)', () => {
-    expect(grainOn('web')).toBe(true);
-    expect(grainOn('android')).toBe(false);
-    expect(grainOn('ios')).toBe(false);
-  });
-
-  it('en Noche, el mismo papel en sus tonos oscuros', () => {
-    const markup = draw(createElement(Paper, null), 'noche');
-    expect(markup).toContain('"backgroundColor":"#12171D"');
-    expect(markup).toMatch(/stop-color="#161D25"[\s\S]*stop-color="#12171D"/);
-  });
-
-  it('todo texto se lee a 4.5:1 sobre los dos extremos del papel, en Día y en Noche', () => {
+  it('todo texto se lee a 4.5:1 sobre el fondo, en Día y en Noche', () => {
     for (const scheme of ['dia', 'noche'] as const) {
       const c = palettes[scheme];
-      for (const paper of [c.paperTop, c.paperBottom]) {
+      for (const paper of [c.bg, c.surface]) {
         for (const [name, ink] of Object.entries({ ink: c.ink, meta: c.meta, figure: c.figure, ocre: c.ocre, salvia: c.salvia, terracota: c.terracota, link: c.link })) {
           expect(contrast(ink, paper), `${scheme} ${name} sobre ${paper}`).toBeGreaterThanOrEqual(4.5);
         }
         // El filete con significado (4B) se ve a 3:1.
         expect(contrast(c.rule, paper), `${scheme} filete`).toBeGreaterThanOrEqual(3);
       }
-      // QA #412, m2: meta también sobre el relleno tonal y sobre el píxel más oscuro del grano (gris 128 al 13/255).
+      // QA #412, m2: meta también sobre el relleno tonal.
       expect(contrast(c.meta, c.tonal), `${scheme} meta sobre tonal`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(c.meta, overGrain(c.paperBottom)), `${scheme} meta sobre el grano`).toBeGreaterThanOrEqual(4.5);
     }
     // Caso negativo: el meta anterior no llegaba sobre el tonal.
     expect(contrast('#5E6873', '#EAE3D6')).toBeLessThan(4.5);
