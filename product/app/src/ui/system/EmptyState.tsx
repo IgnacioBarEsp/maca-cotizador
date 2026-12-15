@@ -1,15 +1,13 @@
 // Vacío del sistema base (E10): un componente para primer uso, búsqueda sin resultados y día sin entregas, siempre con
-// acción directa. Dibujo de línea de 96, título serif de 20, una frase de 15 y el botón.
+// acción directa. El único dibujo es el moño de la marca (veredicto §3, regla 5; nada de íconos de stock ampliados),
+// título serif de 20, una frase de 15, el botón a todo el ancho y, si aplica, una segunda salida («Cargar desde Excel»).
 import { StyleSheet, Text, View } from 'react-native';
-import { CalendarX, Flower2, SearchX, type LucideIcon } from 'lucide-react-native';
 import { SystemButton } from './Button';
-import { SystemIcon } from './Icon';
+import { Bow } from './Bow';
 import { useSystem } from './SystemProvider';
 import { spacing } from './tokens';
 
 export type EmptyKind = 'primer-uso' | 'sin-resultados' | 'sin-entregas';
-
-export const EMPTY_ICONS: Record<EmptyKind, LucideIcon> = { 'primer-uso': Flower2, 'sin-resultados': SearchX, 'sin-entregas': CalendarX };
 
 interface Action { label: string; onPress: () => void }
 
@@ -17,9 +15,7 @@ export function EmptyState({ kind, title, body, action, secondary }: { kind: Emp
   const { c, t } = useSystem();
   return (
     <View style={styles.wrap}>
-      <View style={[styles.art, { backgroundColor: c.pizarraSoft }]}>
-        <SystemIcon icon={EMPTY_ICONS[kind]} color={c.pizarra} size={40} />
-      </View>
+      <View testID={`vacio-${kind}`} style={styles.art}><Bow size={48} /></View>
       <Text accessibilityRole="header" style={[t.sheetTitle, styles.center, { color: c.ink }]}>{title}</Text>
       <Text style={[t.body, styles.center, { color: c.meta }]}>{body}</Text>
       <View style={styles.actions}>
@@ -32,7 +28,7 @@ export function EmptyState({ kind, title, body, action, secondary }: { kind: Emp
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingHorizontal: spacing.page, paddingVertical: spacing.s32, gap: spacing.s12 },
-  art: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.s4 },
+  art: { alignItems: 'center', justifyContent: 'center', marginBottom: spacing.s4 },
   center: { textAlign: 'center' },
   actions: { alignSelf: 'stretch', gap: spacing.s8, marginTop: spacing.s8 },
 });

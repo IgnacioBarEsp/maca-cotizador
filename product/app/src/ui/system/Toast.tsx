@@ -16,7 +16,7 @@ export interface ToastLook { background: string; text: string; action: string; b
 export function toastLook(c: Palette, variant: Variants['toast']): ToastLook {
   return variant === 'A'
     ? { background: c.primary, text: c.onPrimary, action: c.onPrimary, border: null }
-    : { background: c.surfaceRaised, text: c.ink, action: c.link, border: c.line };
+    : { background: c.surfaceRaised, text: c.ink, action: c.link, border: null };
 }
 
 export interface UndoToastProps {

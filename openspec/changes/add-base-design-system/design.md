@@ -12,5 +12,5 @@ La especificación de Fable define tokens, componentes y movimiento; la app ya t
 
 ## Risks / Trade-offs
 
-- Píldoras informativas de 28 de alto: no son controles; la fila que las lleva mide 48 o más.
+- Píldoras informativas de 28 de alto: no son controles; la fila que las lleva mide 48 o más. Veredicto reescrito (§2, §3): el estado va en una sola píldora pizarra (Cancelado en terracota), el dinero es texto con color y solo «Sin anticipo» es píldora; el riel de pasos se sustituye por `StatusRow` («Estado · En camino», abre una hoja); la hoja de cobro abre con el saldo precargado y el botón activo; el campo de importe va sin «MXN»; el moño de la marca (`Bow`, dorado `brand`) es el único dibujo; bordes solo en campos (1) y botón secundario (1.5).
 - En la web el campo de una línea desplaza su texto en lugar de envolverlo al 200 % (comportamiento del `<input>`).

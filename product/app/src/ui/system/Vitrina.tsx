@@ -14,7 +14,7 @@ import { SheetPanel, SystemSheet } from './BottomSheet';
 import { SystemButton } from './Button';
 import { ConfirmPanel, ConfirmSheet } from './ConfirmSheet';
 import { EmptyState } from './EmptyState';
-import { MoneyPill, ORDER_STATES, StatusPill } from './Pills';
+import { MoneyLabel, ORDER_STATES, StatusPill, StatusRow, type OrderState } from './Pills';
 import { SaveIndicator } from './SaveIndicator';
 import { SystemSearch } from './SearchField';
 import { SkeletonRows } from './Skeleton';
@@ -32,10 +32,8 @@ const SECTION_NAMES: Record<Section, string> = {
 /** Qué variante pertenece a qué sección, para mostrar solo el interruptor que importa. */
 const VARIANT_SWITCHES: { key: keyof Variants; name: string; options: readonly [string, string][]; sections: readonly Section[] }[] = [
   { key: 'serif', name: 'Serif', options: [['regular', 'A · 400'], ['bold', 'B · 700']], sections: ['tokens', 'pie', 'hoja', 'confirmacion', 'vacio'] },
-  { key: 'toast', name: 'Aviso', options: [['A', 'A · tinta'], ['B', 'B · superficie']], sections: ['aviso'] },
-  { key: 'saveIndicator', name: 'Indicador', options: [['A', 'A · píldora'], ['B', 'B · ícono']], sections: ['guardado'] },
+  { key: 'toast', name: 'Aviso', options: [['A', 'A · tinta'], ['B', 'B · superficie con sombra']], sections: ['aviso'] },
   { key: 'skeleton', name: 'Esqueleto', options: [['A', 'A · brillo'], ['B', 'B · pulso']], sections: ['esqueleto'] },
-  { key: 'statusTone', name: 'Estados', options: [['A', 'A · por familia'], ['B', 'B · pizarra']], sections: ['pildoras'] },
 ];
 
 function initialState(): VitrinaState {
@@ -105,8 +103,8 @@ function Switch({ label, value, options, onChange }: { label: string; value: str
           const on = id === value;
           return (
             <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${label}: ${name}`} onPress={() => onChange(id)}
-              style={[styles.chip, { borderColor: on ? c.selectedBorder : c.fieldBorder, backgroundColor: on ? c.selected : 'transparent' }]}>
-              <Text style={[t.metaStrong, { color: c.ink }]}>{name}</Text>
+              style={[styles.chip, { backgroundColor: on ? c.pizarraSoft : c.skeleton }]}>
+              <Text style={[on ? t.metaStrong : t.meta, { color: on ? c.pizarra : c.ink }]}>{on ? `✓ ${name}` : name}</Text>
             </Pressable>
           );
         })}
@@ -166,7 +164,7 @@ function Tokens() {
       <Caption>Radios y alturas</Caption>
       <View style={styles.row}>
         {([['campo 14', radii.field], ['tarjeta 16', radii.card], ['hoja 24', radii.sheet]] as const).map(([name, r]) => (
-          <View key={name} style={[styles.radius, { borderRadius: r, borderColor: c.fieldBorder, backgroundColor: c.surface }]}>
+          <View key={name} style={[styles.radius, { borderRadius: r, backgroundColor: c.surface }]}>
             <Text style={[t.meta, { color: c.ink }]}>{name}</Text>
           </View>
         ))}
@@ -212,15 +210,15 @@ function Footers() {
     <View style={styles.stack}>
       <Caption>Cobro (fijo abajo de la pantalla)</Caption>
       <Caption>Pagado · Marcar entregado</Caption>
-      <View style={[styles.frame, { borderColor: c.line }]}>
+      <View style={styles.frame}>
         <ActionFooter label="Pagado" figure="$520.00" action={{ label: 'Marcar entregado', onPress: noop }} />
       </View>
       <Caption>Editor de cotización</Caption>
-      <View style={[styles.frame, { borderColor: c.line }]}>
+      <View style={styles.frame}>
         <ActionFooter label="ganas $640.00" figure="$1,040.00" action={{ label: 'Ver para enviar', onPress: noop }} />
       </View>
       <Caption>Deshabilitado con causa</Caption>
-      <View style={[styles.frame, { borderColor: c.line }]}>
+      <View style={styles.frame}>
         <ActionFooter label="Total" figure="$520.00" action={{ label: 'Guardar pedido', disabled: true, reason: 'Falta la fecha de entrega', onPress: noop }} />
       </View>
       <View style={{ height: 120 }} />
@@ -236,7 +234,8 @@ function Fields() {
     <View style={styles.stack}>
       <SystemField label="Nombre de la clienta" value={name} onChangeText={setName} placeholder="Florista ficticia" />
       <SystemField label="Recibe" value="Destinataria ficticia" onChangeText={noop} showFocus />
-      <SystemField label="Importe" value={amount} onChangeText={setAmount} prefix="$" suffix="MXN" inputMode="decimal" format={toMoney} hint="Quedará saldo $0.00" />
+      <SystemField label="Importe" value={amount} onChangeText={setAmount} prefix="$" inputMode="decimal" format={toMoney} hint="Quedará saldo $0.00" />
+      <SystemField label="Precio del insumo" value="100.00" onChangeText={noop} prefix="$" suffix="c/tallo" inputMode="decimal" />
       <SystemField label="Teléfono" value="55 0000" onChangeText={noop} error="Faltan 4 números." inputMode="tel" />
       <SystemField label="Folio" value="D1-0002" onChangeText={noop} editable={false} />
     </View>
@@ -261,8 +260,8 @@ function PaymentBody() {
   const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Text style={[t.body, { color: c.ink }]}>Falta $480.00</Text>
-      <SystemField label="Importe" value="480.00" onChangeText={noop} prefix="$" suffix="MXN" hint="Quedará saldo $0.00" />
+      <Text style={[t.body, { color: c.meta }]}>Falta <Text style={[t.rowTitle, t.money, { color: c.ocre }]}>$480.00</Text></Text>
+      <SystemField label="Importe" value="480.00" onChangeText={noop} prefix="$" inputMode="decimal" hint="Quedará saldo $0.00" />
     </View>
   );
 }
@@ -312,7 +311,7 @@ function Toasts() {
 function Empties() {
   return (
     <View style={styles.stack}>
-      <EmptyState kind="primer-uso" title="Tu catálogo está vacío" body="Agrega tu primer ramo para cotizar en segundos." action={{ label: 'Agregar mi primer ramo', onPress: noop }} />
+      <EmptyState kind="primer-uso" title="Tu catálogo está vacío" body="Agrega tu primer ramo o carga tu lista de Excel." action={{ label: 'Agregar mi primer ramo', onPress: noop }} secondary={{ label: 'Cargar desde Excel', onPress: noop }} />
       <EmptyState kind="sin-resultados" title="Nada con «zzzz»" body="Revisa cómo se escribe o crea el ramo." action={{ label: '+ Crear “zzzz”', onPress: noop }} secondary={{ label: 'Limpiar búsqueda', onPress: noop }} />
       <EmptyState kind="sin-entregas" title="Hoy no hay entregas" body="Mañana tienes 3 pedidos." action={{ label: 'Ver mañana', onPress: noop }} />
     </View>
@@ -331,35 +330,58 @@ function Skeletons() {
 }
 
 function PillsShow() {
+  const [state, setState] = useState<OrderState>('En camino');
+  const [open, setOpen] = useState(false);
+  const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Caption>Estado</Caption>
+      <Caption>Estado: una píldora pizarra, siempre igual (Cancelado es excepción)</Caption>
       <View style={styles.wrap}>{ORDER_STATES.map((s) => <StatusPill key={s} state={s} />)}</View>
-      <Caption>Dinero</Caption>
+      <Caption>Dinero: texto con color; «Sin anticipo» es la única píldora ocre</Caption>
       <View style={styles.wrap}>
-        <MoneyPill money={{ kind: 'falta', cents: 48000 }} />
-        <MoneyPill money={{ kind: 'sin-anticipo' }} />
-        <MoneyPill money={{ kind: 'pagado' }} />
+        <MoneyLabel money={{ kind: 'falta', cents: 48000 }} />
+        <MoneyLabel money={{ kind: 'pagado' }} />
+        <MoneyLabel money={{ kind: 'sin-anticipo' }} />
       </View>
-      <Caption>En una fila de pedido</Caption>
-      <OrderRowSample />
+      <Caption>En la agenda</Caption>
+      <OrderRowSample hour="11:20" name="Ramo Luna" state="En camino" money={{ kind: 'falta', cents: 48000 }} detail="Envío · Florista ficticia" />
+      <OrderRowSample hour="18:30" name="Ramo Jardín" state="Listo" money={{ kind: 'pagado' }} detail="Envío · Clienta ficticia" />
+      <OrderRowSample hour="Sin hora" name="Ramo Atardecer" state="Apartado" money={{ kind: 'falta', cents: 52000 }} detail="Recoge en tienda" noDeposit />
+      <Caption>En el detalle, en lugar del riel de pasos</Caption>
+      <StatusRow state={state} onPress={() => setOpen(true)} />
+      <SystemSheet open={open} title="Estado del pedido" onClose={() => setOpen(false)}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Estado del pedido">
+          {ORDER_STATES.filter((s) => s !== 'Cancelado').map((s) => (
+            <Pressable key={s} accessibilityRole="radio" accessibilityState={{ checked: s === state }} accessibilityLabel={s}
+              onPress={() => { setState(s); setOpen(false); }} style={[styles.choice, { borderBottomColor: c.line }]}>
+              <Text style={[s === state ? t.rowTitle : t.body, { color: c.ink }]}>{s}</Text>
+              {s === state ? <Text style={[t.rowTitle, { color: c.pizarra }]}>✓</Text> : null}
+            </Pressable>
+          ))}
+        </View>
+      </SystemSheet>
     </View>
   );
 }
 
-function OrderRowSample() {
+function OrderRowSample({ hour, name, state, money, detail, noDeposit }: {
+  hour: string; name: string; state: OrderState; money: Parameters<typeof MoneyLabel>[0]['money']; detail: string; noDeposit?: boolean;
+}) {
   const { c, t } = useSystem();
   return (
-    <View style={[styles.orderRow, { backgroundColor: c.surface, borderColor: c.line }]}>
-      <Text style={[t.metaStrong, t.money, styles.hour, { color: c.ink }]} numberOfLines={1}>11:20</Text>
+    <View style={[styles.orderRow, { borderBottomColor: c.line }]}>
+      <Text style={[t.metaStrong, t.money, styles.hour, { color: c.ink }]}>{hour}</Text>
       <View style={styles.orderText}>
         <View style={styles.orderLine}>
-          <Text style={[t.rowTitle, { color: c.ink, flexShrink: 1 }]} numberOfLines={1}>Ramo Luna</Text>
-          <Text style={[t.metaStrong, t.money, { color: c.ocre }]}>Falta $480.00</Text>
+          <Text style={[t.rowTitle, { color: c.ink, flexShrink: 1 }]}>{name}</Text>
+          <MoneyLabel money={money} />
         </View>
         <View style={styles.orderLine}>
-          <StatusPill state="En camino" />
-          <Text style={[t.meta, { color: c.meta, flexShrink: 1 }]}>Envío · Florista ficticia</Text>
+          <View style={styles.wrapTight}>
+            <StatusPill state={state} />
+            {noDeposit ? <MoneyLabel money={{ kind: 'sin-anticipo' }} /> : null}
+          </View>
+          <Text style={[t.meta, { color: c.meta, flexShrink: 1 }]} numberOfLines={1}>{detail}</Text>
         </View>
       </View>
     </View>
@@ -381,7 +403,8 @@ const styles = StyleSheet.create({
   page: { padding: spacing.page, paddingBottom: heights.listBottom + 72, gap: spacing.s12 },
   switch: { gap: spacing.s4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
-  chip: { minHeight: heights.touch, paddingHorizontal: spacing.s12, borderRadius: radii.pill, borderWidth: 1.5, justifyContent: 'center' },
+  // Chips con relleno tonal y sin contorno (§3, regla 2).
+  chip: { minHeight: heights.touch, paddingHorizontal: spacing.s12, borderRadius: radii.pill, justifyContent: 'center' },
   divider: { height: 1, marginVertical: spacing.s8 },
   caption: { marginTop: spacing.s8 },
   stack: { gap: spacing.s12 },
@@ -390,11 +413,15 @@ const styles = StyleSheet.create({
   swatchColor: { width: 40, height: 32, borderRadius: radii.thumb, borderWidth: 1 },
   swatchName: { flexGrow: 1 },
   row: { flexDirection: 'row', gap: spacing.s8, flexWrap: 'wrap' },
-  radius: { width: 96, height: 64, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  frame: { borderWidth: 1, borderRadius: radii.card, overflow: 'hidden' },
+  radius: { width: 96, height: 64, alignItems: 'center', justifyContent: 'center' },
+  frame: { borderRadius: radii.card, overflow: 'hidden' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
-  orderRow: { minHeight: heights.orderRow, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radii.card, paddingHorizontal: spacing.s12, gap: spacing.s8 },
+  // Filas con línea inferior, sin caja (§3, regla 2).
+  orderRow: { minHeight: heights.orderRow, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', borderBottomWidth: 1, gap: spacing.s8 },
+  wrapTight: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, minWidth: 0, gap: spacing.s4 },
+  choice: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1 },
   hour: { minWidth: 52 },
-  orderText: { flex: 1, gap: spacing.s4, paddingVertical: spacing.s8 },
+  // Al 200 % el texto baja debajo de la hora en vez de salirse (base 200).
+  orderText: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: spacing.s4, paddingVertical: spacing.s8 },
   orderLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s8 },
 });

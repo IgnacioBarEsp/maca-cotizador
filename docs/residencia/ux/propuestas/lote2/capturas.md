@@ -18,9 +18,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `pie-dia-200.png` y `pie-dia-200-completa.png`: pie, Día, texto al 200 %
 - `pie-noche.png` y `pie-noche-completa.png`: pie, Noche
 - `pie-noche-200.png` y `pie-noche-200-completa.png`: pie, Noche, texto al 200 %
-- `campo-dia.png`: campo, Día
+- `campo-dia.png` y `campo-dia-completa.png`: campo, Día
 - `campo-dia-200.png` y `campo-dia-200-completa.png`: campo, Día, texto al 200 %
-- `campo-noche.png`: campo, Noche
+- `campo-noche.png` y `campo-noche-completa.png`: campo, Noche
 - `campo-noche-200.png` y `campo-noche-200-completa.png`: campo, Noche, texto al 200 %
 - `buscador-dia.png`: buscador, Día
 - `buscador-dia-200.png`: buscador, Día, texto al 200 %
@@ -46,9 +46,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `esqueleto-dia-200.png` y `esqueleto-dia-200-completa.png`: esqueleto, Día, texto al 200 %
 - `esqueleto-noche.png` y `esqueleto-noche-completa.png`: esqueleto, Noche
 - `esqueleto-noche-200.png` y `esqueleto-noche-200-completa.png`: esqueleto, Noche, texto al 200 %
-- `pildoras-dia.png`: pildoras, Día
+- `pildoras-dia.png` y `pildoras-dia-completa.png`: pildoras, Día
 - `pildoras-dia-200.png` y `pildoras-dia-200-completa.png`: pildoras, Día, texto al 200 %
-- `pildoras-noche.png`: pildoras, Noche
+- `pildoras-noche.png` y `pildoras-noche-completa.png`: pildoras, Noche
 - `pildoras-noche-200.png` y `pildoras-noche-200-completa.png`: pildoras, Noche, texto al 200 %
 - `guardado-dia.png`: guardado, Día
 - `guardado-dia-200.png`: guardado, Día, texto al 200 %
@@ -57,9 +57,7 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `tokens-dia-serif-b.png` y `tokens-dia-serif-b-completa.png`: tokens, Día, serif=bold
 - `confirmacion-dia-serif-b.png`: confirmacion, Día, serif=bold
 - `aviso-dia-aviso-b.png`: aviso, Día, aviso=B
-- `guardado-dia-indicador-b.png`: guardado, Día, indicador=B
 - `esqueleto-dia-esqueleto-b.png` y `esqueleto-dia-esqueleto-b-completa.png`: esqueleto, Día, esqueleto=B
-- `pildoras-dia-estado-b.png`: pildoras, Día, estado=B
 - `hoja-abierta-dia.png`: hoja, Día, abierta
 - `hoja-abierta-noche.png`: hoja, Noche, abierta
 - `confirmacion-abierta-dia.png`: confirmacion, Día, abierta

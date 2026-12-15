@@ -1,4 +1,4 @@
-// Lote 2 · sistema base «Libreta de mostrador». Tokens finales de Fable (VEREDICTO-PROTOTIPOS.md, sección 5), con su
+// Lote 2 · sistema base «Libreta de mostrador». Tokens finales de Fable (VEREDICTO-PROTOTIPOS.md, sección 6; reglas en la 3 y lo prohibido en la 2), con su
 // estándar E1–E14 (ESTANDAR-EQUIPO.md). Por decisión de Ignacio, esta especificación manda sobre 08 y las costumbres de
 // la casa; las diferencias quedan en la galería 11 (P-45). Ninguna pantalla existente usa todavía estos tokens.
 import { fontAssets } from '../theme';
@@ -21,6 +21,8 @@ export interface Palette {
   skeleton: string;
   selected: string;
   selectedBorder: string;
+  /** Oro del moño, el único dibujo del sistema (veredicto §3, regla 5); nunca texto. */
+  brand: string;
   /** Velo único de hojas y confirmaciones. */
   veil: string;
   /** Destructivo lleno (solo dentro de su confirmación) y su texto. */
@@ -36,7 +38,7 @@ export const palettes: Record<Scheme, Palette> = {
   dia: {
     bg: '#F5F1EA', surface: '#FFFDF9', surfaceRaised: '#FFFDF9', ink: '#2E4A63', primary: '#2E4A63', onPrimary: '#FFFDF9',
     meta: '#5E6873', link: '#4A6D8C', line: '#E3DCD0', fieldBorder: '#8E8474', skeleton: '#EAE4D8',
-    selected: '#E6EDF3', selectedBorder: '#2E4A63', veil: 'rgba(46, 74, 99, 0.45)',
+    selected: '#E6EDF3', selectedBorder: '#2E4A63', brand: '#C9A227', veil: 'rgba(46, 74, 99, 0.45)',
     danger: '#9B2C2C', onDanger: '#FFFDF9',
     ocre: '#755B00', ocreSoft: '#FBF0D0', salvia: '#2F6B4F', salviaSoft: '#E3EFE6',
     terracota: '#9B2C2C', terracotaSoft: '#F6E3E0', pizarra: '#3B5B78', pizarraSoft: '#E6EDF3',
@@ -44,7 +46,7 @@ export const palettes: Record<Scheme, Palette> = {
   noche: {
     bg: '#141A21', surface: '#1D2630', surfaceRaised: '#27323E', ink: '#F2ECE1', primary: '#F2ECE1', onPrimary: '#141A21',
     meta: '#A9B4BE', link: '#9DB8D0', line: '#33404D', fieldBorder: '#6F7E8C', skeleton: '#27323E',
-    selected: '#22364A', selectedBorder: '#F2ECE1', veil: 'rgba(0, 0, 0, 0.6)',
+    selected: '#22364A', selectedBorder: '#F2ECE1', brand: '#E7C873', veil: 'rgba(0, 0, 0, 0.6)',
     danger: '#F0988E', onDanger: '#141A21',
     ocre: '#E7C873', ocreSoft: '#3A3112', salvia: '#8FCDA9', salviaSoft: '#1C3A2C',
     terracota: '#F0988E', terracotaSoft: '#45211E', pizarra: '#BBD0E2', pizarraSoft: '#22364A',
@@ -99,6 +101,9 @@ export function typeScale(serifWeight: SerifWeight = 'regular') {
 }
 
 export const MIN_TEXT = 13;
+
+/** Bordes (§6, «Forma»): campo 1 px y secundario 1.5 px; nada más lleva contorno. */
+export const borders = { field: 1, secondary: 1.5 } as const;
 
 export const radii = { field: 14, button: 14, thumb: 14, card: 16, sheet: 24, pill: 9999 } as const;
 export const spacing = { s4: 4, s8: 8, s12: 12, s16: 16, page: 20, s24: 24, s32: 32 } as const;

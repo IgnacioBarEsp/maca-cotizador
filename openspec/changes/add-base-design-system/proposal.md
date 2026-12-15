@@ -6,9 +6,9 @@ Issue: [#400](https://github.com/IgnacioBarEsp/maca-cotizador/issues/400). Fuent
 
 ## What Changes
 
-- `src/ui/system/tokens.ts`: color de Día y Noche, tipografía, radios, espacios, alturas y movimiento de la sección 5. Las familias son las que la app ya carga: Libre Caslon Text (solo 400, 400 itálica y 700; no tiene 600) y Plus Jakarta Sans (400 a 700, cargadas).
+- `src/ui/system/tokens.ts`: color de Día y Noche, tipografía, radios, espacios, alturas y movimiento de la sección 6 del veredicto reescrito. Las familias son las que la app ya carga: Libre Caslon Text (solo 400, 400 itálica y 700; no tiene 600) y Plus Jakarta Sans (400 a 700, cargadas).
 - `SystemProvider.tsx` y `motion.ts`: tema que sigue al sistema o se fija, «Reducir movimiento» de la casa (`useReducedMotion` de `kit.tsx`), resorte 20/220 en el teléfono, curva de 260 ms en la web y fundido de 120 ms reducido.
-- Componentes: `SystemButton` (primario, secundario, terciario, destructivo, deshabilitado con causa, «Registrando…»), `ActionFooter`, `SystemField`, `SystemSearch`, `SystemSheet` y `SheetPanel`, `ConfirmSheet`, `UndoToast` con `ToastProvider`, `EmptyState`, `SkeletonRows`, `StatusPill`, `MoneyPill` y `SaveIndicator`. Cada uno con su prueba.
+- Componentes: `SystemButton` (primario, secundario, terciario, destructivo, deshabilitado con causa, «Registrando…»), `ActionFooter`, `SystemField`, `SystemSearch`, `SystemSheet` y `SheetPanel`, `ConfirmSheet`, `UndoToast` con `ToastProvider`, `EmptyState`, `SkeletonRows`, `StatusPill`, `MoneyLabel`, `StatusRow` (fila «Estado · En camino» en lugar del riel), `Bow` y `SaveIndicator`. Cada uno con su prueba.
 - `Vitrina.tsx`, `vitrinaGate.ts` y `App.tsx`: `?vitrina` o `/vitrina` solo con `__DEV__` o `EXPO_PUBLIC_VITRINA=1`.
 - `scripts/capturar-vitrina.mjs` y `docs/residencia/ux/propuestas/lote2/`: capturas en Edge y hoja de contactos.
 - Dependencia nueva: `lucide-react-native` 1.91.0 (ISC; JavaScript sobre el `react-native-svg` 15 que ya está).

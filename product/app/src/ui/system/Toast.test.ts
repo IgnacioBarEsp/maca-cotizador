@@ -30,11 +30,11 @@ describe('UndoToast', () => {
     expect(markup).toMatch(/"minHeight":48,"minWidth":48/);
   });
 
-  it('variante A: tinta llena; variante B: superficie alta con línea', () => {
+  it('variante A: tinta llena; variante B: superficie alta con sombra, sin contorno', () => {
     expect(draw({ variant: 'A' })).toContain('"backgroundColor":"#2E4A63"');
     const b = draw({ variant: 'B' });
     expect(b).toContain('"backgroundColor":"#FFFDF9"');
-    expect(b).toContain('"borderColor":"#E3DCD0","borderWidth":1');
+    expect(b).not.toContain('"borderWidth":1');
   });
 
   it('en Día y en Noche, texto y «Deshacer» leen a 4.5:1 en ambas variantes', () => {

@@ -53,10 +53,11 @@ describe('SystemField', () => {
     expect(markup).toContain('>Lo que falta del pedido</span>');
   });
 
-  it('importe: «$» fijo, «MXN» en meta y teclado decimal', () => {
-    const markup = draw({ prefix: '$', suffix: 'MXN' });
+  it('importe: «$» fijo, sin «MXN», teclado decimal; la unidad solo cuando hace falta', () => {
+    const markup = draw({ prefix: '$' });
     expect(markup).toContain('>$</span>');
-    expect(markup).toContain('>MXN</span>');
+    expect(markup).not.toContain('MXN');
+    expect(draw({ prefix: '$', suffix: 'c/tallo' })).toContain('>c/tallo</span>');
     expect(markup).toContain('inputMode="decimal"');
   });
 

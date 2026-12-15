@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', async () => (await import('./testDoubles')).reactNativeDouble);
 vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).reanimatedDouble);
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
+vi.mock('react-native-svg', async () => (await import('./testDoubles')).svgDouble);
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
 import { EmptyState, type EmptyKind } from './EmptyState';
@@ -23,11 +24,12 @@ function draw(kind: EmptyKind, scheme: 'dia' | 'noche' = 'dia', secondary = fals
 }
 
 describe('EmptyState', () => {
-  it('cada tipo dibuja su ícono de línea de 40 con trazo 1.75 en un círculo de 96', () => {
-    for (const [kind, icon] of [['primer-uso', 'Flower2'], ['sin-resultados', 'SearchX'], ['sin-entregas', 'CalendarX']] as const) {
+  it('cada tipo dibuja el moño de la marca como único dibujo, sin íconos de línea', () => {
+    for (const kind of ['primer-uso', 'sin-resultados', 'sin-entregas'] as const) {
       const markup = draw(kind);
-      expect(markup, kind).toContain(`data-icon="${icon}" data-size="40" data-stroke="1.75"`);
-      expect(markup).toContain('"width":96,"height":96');
+      expect(markup, kind).toContain(`vacio-${kind}`);
+      expect(markup, kind).toContain('data-svg="moño"');
+      expect(markup, kind).not.toContain('data-icon=');
     }
   });
 
@@ -50,9 +52,10 @@ describe('EmptyState', () => {
     expect((draw('sin-entregas').match(/role="button"/g) ?? []).length).toBe(1);
   });
 
-  it('en Noche, el círculo y el ícono toman la pizarra de Noche', () => {
-    const markup = draw('sin-entregas', 'noche');
-    expect(markup).toContain('"backgroundColor":"#22364A"');
-    expect(markup).toContain('data-color="#BBD0E2"');
+  it('el moño toma el dorado de marca de cada tema', () => {
+    expect(draw('sin-entregas', 'dia')).toContain('stroke="#C9A227"');
+    const noche = draw('sin-entregas', 'noche');
+    expect(noche).toContain('stroke="#E7C873"');
+    expect(noche).not.toContain('stroke="#C9A227"');
   });
 });

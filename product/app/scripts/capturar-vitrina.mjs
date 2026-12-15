@@ -26,9 +26,7 @@ const VARIANTS = [
   { query: 'serif=bold', section: 'tokens', name: 'serif-b' },
   { query: 'serif=bold', section: 'confirmacion', name: 'serif-b' },
   { query: 'aviso=B', section: 'aviso', name: 'aviso-b' },
-  { query: 'indicador=B', section: 'guardado', name: 'indicador-b' },
   { query: 'esqueleto=B', section: 'esqueleto', name: 'esqueleto-b' },
-  { query: 'estado=B', section: 'pildoras', name: 'estado-b' },
 ];
 
 const index = [];

@@ -12,7 +12,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ActionFooter, footerStacks } from './ActionFooter';
-import { MoneyPill, moneyPill, ORDER_STATES, StatusPill, statusTone, toneColors } from './Pills';
+import { MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { SaveIndicator, saveIndicatorLook } from './SaveIndicator';
 import { DEFAULT_VARIANTS, SystemProvider, type Variants } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -22,28 +22,33 @@ function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia', variants: Var
   return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, variants, reducedMotion: false }, node)));
 }
 
-describe('píldoras', () => {
+describe('estado y dinero (veredicto §3, regla 1)', () => {
   it('los seis estados del vocabulario de Fable, con su nombre hablado', () => {
     expect(ORDER_STATES).toEqual(['Apartado', 'En preparación', 'Listo', 'En camino', 'Entregado', 'Cancelado']);
     expect(draw(createElement(StatusPill, { state: 'En camino' }))).toContain('aria-label="Estado: En camino"');
   });
 
-  it('variante A colorea por familia; B deja todo en pizarra salvo Cancelado', () => {
-    expect(['Listo', 'Entregado'].map((s) => statusTone(s as never, 'A'))).toEqual(['salvia', 'salvia']);
-    expect(statusTone('Apartado', 'A')).toBe('pizarra');
-    expect(statusTone('Entregado', 'B')).toBe('pizarra');
-    expect(statusTone('Cancelado', 'B')).toBe('terracota');
+  it('el estado va siempre en pizarra; solo Cancelado, que es excepción, en terracota', () => {
+    for (const state of ORDER_STATES.filter((s) => s !== 'Cancelado')) expect(statusTone(state), state).toBe('pizarra');
+    expect(statusTone('Cancelado')).toBe('terracota');
+    const listo = draw(createElement(StatusPill, { state: 'Listo' }));
+    expect(listo).toContain('"backgroundColor":"#E6EDF3"');
+    expect(listo).not.toContain('#E3EFE6');
   });
 
-  it('el dinero va aparte y con formato $1,040.00', () => {
-    expect(moneyPill({ kind: 'falta', cents: 48000 })).toEqual({ text: 'Falta $480.00', tone: 'ocre' });
-    expect(moneyPill({ kind: 'falta', cents: 104000 }).text).toBe('Falta $1,040.00');
-    expect(moneyPill({ kind: 'pagado' })).toEqual({ text: 'Pagado', tone: 'salvia' });
-    expect(moneyPill({ kind: 'sin-anticipo' })).toEqual({ text: 'Sin anticipo', tone: 'ocre' });
-    expect(draw(createElement(MoneyPill, { money: { kind: 'falta', cents: 48000 } }))).toContain('>Falta $480.00</span>');
+  it('el dinero es texto con color, con formato $1,040.00; «Sin anticipo» es la única píldora', () => {
+    expect(moneyLook({ kind: 'falta', cents: 48000 })).toEqual({ text: 'Falta $480.00', tone: 'ocre', pill: false });
+    expect(moneyLook({ kind: 'falta', cents: 104000 }).text).toBe('Falta $1,040.00');
+    expect(moneyLook({ kind: 'pagado' })).toEqual({ text: 'Pagado', tone: 'salvia', pill: false });
+    expect(moneyLook({ kind: 'sin-anticipo' })).toEqual({ text: 'Sin anticipo', tone: 'ocre', pill: true });
+    const falta = draw(createElement(MoneyLabel, { money: { kind: 'falta', cents: 48000 } }));
+    expect(falta).toContain('>Falta $480.00</span>');
+    expect(falta).toContain('"color":"#755B00"');
+    expect(falta).not.toContain('backgroundColor');
+    expect(draw(createElement(MoneyLabel, { money: { kind: 'sin-anticipo' } }))).toContain('"backgroundColor":"#FBF0D0"');
   });
 
-  it('ningún estado es dinero: «Falta anticipo» no es un estado', () => {
+  it('ningún estado es dinero: «Falta anticipo» y «Pagado» no son estados', () => {
     expect(ORDER_STATES as readonly string[]).not.toContain('Falta anticipo');
     expect(ORDER_STATES as readonly string[]).not.toContain('Pagado');
   });
@@ -58,31 +63,44 @@ describe('píldoras', () => {
   });
 
   it('en Noche usa los semánticos de Noche', () => {
-    expect(draw(createElement(MoneyPill, { money: { kind: 'pagado' } }), 'noche')).toContain('"backgroundColor":"#1C3A2C"');
+    expect(draw(createElement(StatusPill, { state: 'En camino' }), 'noche')).toContain('"backgroundColor":"#22364A"');
+  });
+
+  it('la fila de estado sustituye al riel: «Estado», la píldora y un chevrón, 56 de alto con línea inferior', () => {
+    const row = draw(createElement(StatusRow, { state: 'En camino', onPress: () => undefined }));
+    expect(row).toContain('aria-label="Estado: En camino. Cambiar estado"');
+    expect(row).toContain('"minHeight":56');
+    expect(row).toContain('"borderBottomWidth":1');
+    expect(row).toContain('data-icon="ChevronRight"');
+    expect(row).not.toMatch(/"borderWidth"/);
   });
 });
 
-describe('indicador de guardado', () => {
+describe('indicador de guardado (veredicto §3, regla 3)', () => {
   it('tres estados, cada uno con su tono', () => {
-    expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia' });
-    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 2 })).toMatchObject({ text: 'Sin conexión · 2 solo aquí', tone: 'ocre' });
-    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3 })).toMatchObject({ text: '3 por resolver', tone: 'terracota' });
+    expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia', filled: false });
+    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 2 })).toMatchObject({ text: 'Sin conexión · 2 solo aquí', tone: 'ocre', filled: true });
+    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3 })).toMatchObject({ text: '3 por resolver', tone: 'terracota', filled: true });
   });
 
   it('sin red nunca dice «Guardado»', () => {
-    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 0 }).text).not.toContain('Guardado');
     expect(saveIndicatorLook({ kind: 'sin-conexion', local: 0 }).text).toBe('Sin conexión');
   });
 
-  it('es un botón de 48 que dice a dónde lleva; A con punto, B con ícono', () => {
-    const a = draw(createElement(SaveIndicator, { state: { kind: 'por-resolver', count: 3 }, onPress: () => undefined }));
-    expect(a).toContain('aria-label="3 por resolver. Abrir Guardado y avisos"');
-    expect(a).toContain('"minHeight":48');
-    expect(a).toContain('"backgroundColor":"#F6E3E0"');
-    expect(a).not.toContain('data-icon');
-    const b = draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }), 'dia', { ...DEFAULT_VARIANTS, saveIndicator: 'B' });
-    expect(b).toContain('data-icon="CloudOff"');
-    expect(b).not.toContain('"backgroundColor":"#FBF0D0"');
+  it('«Guardado» es palomita salvia y texto meta, sin relleno', () => {
+    const ok = draw(createElement(SaveIndicator, { state: { kind: 'guardado' }, onPress: () => undefined }));
+    expect(ok).toContain('data-icon="Check"');
+    expect(ok).toContain('data-color="#2F6B4F"');
+    expect(ok).toContain('"color":"#5E6873"');
+    expect(ok).not.toContain('backgroundColor');
+  });
+
+  it('ocre y terracota llevan relleno; es un botón de 48 que dice a dónde lleva', () => {
+    const bad = draw(createElement(SaveIndicator, { state: { kind: 'por-resolver', count: 3 }, onPress: () => undefined }));
+    expect(bad).toContain('aria-label="3 por resolver. Abrir Guardado y avisos"');
+    expect(bad).toContain('"minHeight":48');
+    expect(bad).toContain('"backgroundColor":"#F6E3E0"');
+    expect(draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }))).toContain('"backgroundColor":"#FBF0D0"');
   });
 });
 

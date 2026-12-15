@@ -82,7 +82,7 @@ export function lucideDouble(names: readonly string[]) {
 }
 
 export const LUCIDE_NAMES = [
-  'Search', 'X', 'Check', 'CloudOff', 'CircleAlert', 'CircleCheck', 'Inbox', 'SearchX', 'CalendarX', 'Plus', 'Trash2', 'Undo2', 'Flower2',
+  'Search', 'X', 'Check', 'ChevronRight', 'CloudOff', 'CircleAlert', 'CircleCheck', 'Inbox', 'SearchX', 'CalendarX', 'Plus', 'Trash2', 'Undo2', 'Flower2',
 ] as const;
 
 /** Lee el estilo aplanado del primer elemento con ese nombre accesible. */
@@ -96,3 +96,9 @@ export function styleOf(markup: string, label: string): Record<string, unknown> 
 export function readable(markup: string): string {
   return markup.replace(/&quot;/g, '"');
 }
+
+/** react-native-svg como SVG del navegador, para ver que el moño se dibuja y queda oculto al lector. */
+export const svgDouble = {
+  default: (props: Props) => createElement('svg', { 'data-svg': 'moño', 'aria-hidden': props['aria-hidden'] ? 'true' : undefined, width: props.width }, children(props)),
+  Path: (props: Props) => createElement('path', { d: props.d, stroke: props.stroke }),
+};

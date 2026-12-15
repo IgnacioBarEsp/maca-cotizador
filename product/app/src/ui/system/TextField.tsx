@@ -1,6 +1,6 @@
 // Campo del sistema base (E6, E9): uno solo para todo. Etiqueta arriba de 13 en meta, caja de superficie con borde de
 // campo de 1 px, 52 de alto, valor de 16. Foco: borde 2 tinta y halo de 3 px al 15 %. Error: borde terracota y mensaje
-// de 13 debajo. Importe: «$» fijo, «MXN» en meta y formato al salir. Sin subrayados ni lápices.
+// de 13 debajo. Importe: «$» fijo y formato al salir; sin «MXN» (veredicto §2.6). `suffix` es para unidades como «c/tallo». Sin subrayados ni lápices.
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 import { useSystem } from './SystemProvider';

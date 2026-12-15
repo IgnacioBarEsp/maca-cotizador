@@ -38,9 +38,7 @@ export function readVitrinaState(search: string): VitrinaState {
     variants: {
       serif: pick(q.get('serif'), ['regular', 'bold'] as const, DEFAULT_VARIANTS.serif),
       toast: pick(q.get('aviso'), ['A', 'B'] as const, DEFAULT_VARIANTS.toast),
-      saveIndicator: pick(q.get('indicador'), ['A', 'B'] as const, DEFAULT_VARIANTS.saveIndicator),
       skeleton: pick(q.get('esqueleto'), ['A', 'B'] as const, DEFAULT_VARIANTS.skeleton),
-      statusTone: pick(q.get('estado'), ['A', 'B'] as const, DEFAULT_VARIANTS.statusTone),
     },
   };
 }
@@ -50,9 +48,7 @@ export function writeVitrinaState(state: VitrinaState): string {
   const v = state.variants;
   if (v.serif !== DEFAULT_VARIANTS.serif) q.set('serif', v.serif);
   if (v.toast !== DEFAULT_VARIANTS.toast) q.set('aviso', v.toast);
-  if (v.saveIndicator !== DEFAULT_VARIANTS.saveIndicator) q.set('indicador', v.saveIndicator);
   if (v.skeleton !== DEFAULT_VARIANTS.skeleton) q.set('esqueleto', v.skeleton);
-  if (v.statusTone !== DEFAULT_VARIANTS.statusTone) q.set('estado', v.statusTone);
   if (state.reduced) q.set('reducido', '1');
   if (!state.controls) q.set('controles', '0');
   return '?' + q.toString().replace('vitrina=', 'vitrina');
