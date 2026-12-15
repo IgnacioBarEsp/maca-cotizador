@@ -24,7 +24,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-03b Fotos de referencia (integración pendiente) | Cotizar | Previsto: Ajustar la cotización › Fotos de referencia → visor; consulta en Detalle del pedido | 2 · 4 (componente aislado) | Previsto: hasta 3 fotos con nota que pasan al pedido y quedan privadas (P-26 A2, #92) |
 | F-04 Cotizar por presupuesto | Cotizar | Cotizar → Por presupuesto → Ajustar la cotización | 8 · 10 (código) | Borrador con su presupuesto |
 | F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Ver cotizaciones («Pendientes», P-34) → Tarjeta | 3 · 10 (seguir una pendiente: 4) | Aceptada, rechazada, cancelada o versión nueva |
-| F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido (desde Pedidos, «Apartar un pedido» → Aceptadas, P-37) | 3 · 19 | Pedido apartado con fecha elegida |
+| F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido (desde Pedidos, «Apartar un pedido» → Aceptadas, P-37) | 3 · 15 | Pedido apartado con fecha elegida |
 | F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
 | F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
 | F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
