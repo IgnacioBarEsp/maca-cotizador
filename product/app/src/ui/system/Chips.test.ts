@@ -26,11 +26,11 @@ const SIZES = [{ value: 'chico', label: 'Chico' }, { value: 'mediano', label: 'M
 const segmented = () => createElement(Segmented<'chico' | 'mediano' | 'grande'>, { options: SIZES, value: 'mediano', onChange: () => undefined, label: 'Tamaño' });
 
 describe('Chip', () => {
-  it('48 de alto, cápsula, relleno tonal con texto tinta de 13 y sin contorno', () => {
+  it('48 de alto, radio 4 de control (P-53, ya no cápsula), relleno tonal con texto tinta de 13 y sin contorno', () => {
     const markup = draw(createElement(Chip, { label: 'Hoy', selected: false, onPress: () => undefined }));
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"borderRadius":9999');
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"borderRadius":4');
+    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
     expect(markup).toContain('"color":"#2E4A63"');
     expect(markup).toContain('"fontSize":13');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
@@ -71,7 +71,7 @@ describe('ActionChip', () => {
     expect(markup).toContain('aria-label="Llamar"');
     expect(markup).toContain('data-icon="Search"');
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
     expect(markup).not.toMatch(/"border(Width|Color)"|#755B00|#2F6B4F|#9B2C2C/);
   });
 });
@@ -82,7 +82,7 @@ describe('Segmented', () => {
     expect(markup).toContain('role="radiogroup" aria-label="Tamaño"');
     expect(markup.match(/role="radio"/g)).toHaveLength(3);
     expect(markup.match(/"minHeight":48/g)).toHaveLength(3);
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
   });
 

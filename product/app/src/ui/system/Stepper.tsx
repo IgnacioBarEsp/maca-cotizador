@@ -60,7 +60,7 @@ export function Stepper({ value, onChange, min = 0, max = Number.POSITIVE_INFINI
 const styles = StyleSheet.create({
   wrap: { gap: spacing.s4, alignSelf: 'flex-start', maxWidth: '100%' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s8 },
-  step: { width: heights.touch, height: heights.touch, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  step: { width: heights.touch, height: heights.touch, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   overlay: { backgroundColor: PRESSED_OVERLAY },
   figure: { minWidth: heights.touch, textAlign: 'center', flexShrink: 1 },
 });

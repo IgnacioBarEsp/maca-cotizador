@@ -21,7 +21,7 @@ const skip = raw === '' ? 'SKIP: falta MACA_QA_URL (el origen HTTPS de QA, mismo
 const origin = raw === '' ? '' : new URL(raw).origin;
 const captures = process.env.MACA_QA_CAPTURE_DIR ? resolve(process.env.MACA_QA_CAPTURE_DIR) : null;
 const defaultEdge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const FONTS = ['LibreCaslonText_400Regular', 'PlusJakartaSans_400Regular', 'PlusJakartaSans_700Bold'];
+const FONTS = ['LibreCaslonText_400Regular', 'LibreFranklin_400Regular', 'LibreFranklin_600SemiBold'];
 
 async function get(path, init) {
   const response = await fetch(origin + path, { redirect: 'manual', ...init });

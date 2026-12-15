@@ -36,14 +36,18 @@ export const color = {
   skeleton: '#E3D6C4',
 } as const;
 
-/** Loaded once in Root; until they load, the system serif and sans are used. */
+/**
+ * Loaded once in Root; until they load, the system serif and sans are used. P-53 (F2, chosen by Ignacio on 15 Dec): the
+ * sans is Libre Franklin 400, 500 and 600 (SIL OFL 1.1); it replaces Plus Jakarta Sans in the app. The serif stays.
+ */
 export const fontAssets = {
   serif: 'LibreCaslonText_400Regular',
   serifItalic: 'LibreCaslonText_400Regular_Italic',
-  sans: 'PlusJakartaSans_400Regular',
-  sansMedium: 'PlusJakartaSans_500Medium',
-  sansSemibold: 'PlusJakartaSans_600SemiBold',
-  sansBold: 'PlusJakartaSans_700Bold',
+  sans: 'LibreFranklin_400Regular',
+  sansMedium: 'LibreFranklin_500Medium',
+  sansSemibold: 'LibreFranklin_600SemiBold',
+  // P-53 (F2): the 700 weight is no longer loaded; what asked for bold gets the semibold, the heaviest weight of the app.
+  sansBold: 'LibreFranklin_600SemiBold',
 } as const;
 
 export const type = {

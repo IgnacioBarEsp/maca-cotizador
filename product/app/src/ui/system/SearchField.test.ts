@@ -24,10 +24,10 @@ function draw(value: string, onChangeText: (text: string) => void = () => undefi
 beforeEach(() => { pressables.length = 0; });
 
 describe('SystemSearch', () => {
-  it('48 de alto, radio 14, borde de campo y lupa', () => {
+  it('48 de alto, radio 4 (P-53), borde de campo y lupa', () => {
     const markup = draw('');
     expect(markup).toContain('"minHeight":48');
-    expect(markup).toContain('"borderRadius":14');
+    expect(markup).toContain('"borderRadius":4');
     expect(markup).toContain('"borderColor":"#8E8474"');
     expect(markup).toContain('data-icon="Search"');
     expect(markup).toContain('aria-label="Buscar ramo"');

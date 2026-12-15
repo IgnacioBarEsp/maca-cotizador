@@ -79,7 +79,7 @@ describe('Stepper', () => {
     expect(markup).toContain('data-icon="Minus"');
     expect(markup).toContain('data-icon="Plus"');
     expect(markup.match(/"width":48,"height":48/g)).toHaveLength(2);
-    expect(markup).toContain('"backgroundColor":"#EAE4D8"');
+    expect(markup).toContain('"backgroundColor":"#EAE3D6"');
     expect(markup).not.toMatch(/"border(Width|Color)"/);
   });
 
