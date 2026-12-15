@@ -37,6 +37,21 @@ describe('order payments', () => {
     await expect(reversePayment(deps, original!)).resolves.toBe(true);
   });
 
+  it('conciliar no lleva un pago a un pedido que se canceló mientras se revisaba (lote 1, Blocker 3 de Astra)', async () => {
+    const deps = await fixture();
+    const op = await deps.engine.appendPayment('lost', { ...payment, orderId: 'old' });
+    await deps.store.applyPushResults({
+      removeOpIds: [], records: [{ id: 'lost', entity: 'payment', deleted: true, fields: {}, revision: 0, seq: 0, updatedBy: null, lastOpId: null }],
+      failed: [{ op, record: null, reason: 'gone', localSeq: 1 }], conflicts: [],
+    });
+    const [review] = paymentReviews(await deps.store.listFailed());
+    // She picked «order» as the destination; it gets cancelled before she saves.
+    await deps.store.applyPullPage([{ id: 'order', entity: 'order', revision: 2, seq: 2, fields: { totalCents: 100, state: 'cancelado' }, deleted: false, lastOpId: null, updatedBy: null }], {});
+    await expect(reconcilePayment(deps, review!, 'order', true)).rejects.toThrow('El pedido está cancelado');
+    expect(readPayments(await deps.store.listRecords())).toEqual([]);
+    expect(await deps.store.listFailed()).toHaveLength(1);
+  });
+
   it('rejects local removal of an append-only payment without a tombstone or another queued write', async () => {
     const deps = await fixture();
     await savePayment(deps, 'order', payment, 'realizado');

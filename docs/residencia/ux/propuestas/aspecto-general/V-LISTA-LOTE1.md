@@ -40,3 +40,43 @@ sesión; precios y acceso). Las líneas se refieren al código anterior al lote.
 - Recalcular el saldo en el servidor al «Liquidar restante» desde «Anotar pago» (V1, endurecimiento): hoy solo
   se comprueba en la hoja de entrega. Dos teléfonos podrían anotar un sobrepago, que queda visible como «Pagado de
   más». Lote 3.
+
+## Veredicto de Fable sobre el lote 1 (14 dic): respuesta
+
+| Punto | Comprobación en código | Veredicto | Acción |
+|---|---|---|---|
+| E3: el pedido decía «Por guardar en tu cuenta» y Ajustes «Guardado» | La prueba de humo cobraba en una página **sin cuenta**. Ahí la app mostraba «Por guardar en tu cuenta · Volver a intentar» (`OrderDetail.tsx`, `PendingOrder`) aunque no hay cuenta a la cual guardar. Las tomas 615 y 616 eran de otra página, con cuenta. Aparte, el contador de pendientes de la fixture estaba fijo en 1 y nunca enviaba nada. | **Bug de la app** (sin cuenta) y **artefacto de la fixture** | Sin cuenta, el detalle ya no ofrece guardar ni reintentar; la prueba falló antes del arreglo (`OrdersComponents.test.ts`). El parche de captura simula el envío cuando hay red y cuenta lo que queda en la cola. Toda la prueba de humo corre con la cuenta de Ana Ficticia: sin red, Ajustes dice «Sin conexión · 3 solo en este teléfono»; con red y «Guardar todo ahora», «Guardado». |
+| «Lo anotó tu socia» en lo que hizo ella | La app compara `createdBy` con `session.author` (`OrderDetail.tsx`, `OrderPayments.tsx`), que `useSession` llena con la cuenta. La sesión falsa no traía `author`. | **Artefacto de la fixture** | La prueba nueva demuestra que la app dice «Lo anotaste tú» y «Lo anotó tu socia» según la cuenta. El parche de captura pasa `author`. |
+| `118`: el «después» igual al «antes» | Con `EMAIL_EXISTS`, la app intenta entrar con la misma contraseña (`useSession.ts`). El simulador del script contestaba `EMAIL_EXISTS` también a esa entrada, algo que Firebase nunca hace. | **Artefacto del script** | El simulador responde a la entrada como a otra contraseña («Correo o contraseña incorrectos.»). |
+| `239`: el «después» igual al «antes» | El comprobante se tomaba en una página nueva, sin el cobro. | **Artefacto del script** | Se toma en la misma sesión, después de «Liquidar restante». |
+| `211`: no prueba la cantidad | La toma 211 es el buscador (V13). | Faltaba la toma | Toma nueva `212b`: escribir «2abc» deja «2». |
+| `32`: «Revisa el nombre.» invita a un arreglo que no llega | Rama genérica `bad_fields` de `failedRecovery` (`deviceNotices.ts`). | Texto engañoso | Si lo rechazado nunca llegó a la cuenta: «No se guardó en tu cuenta. Bórralo aquí y vuelve a crearlo con otro nombre.» Lo que ya está en la cuenta conserva su causa. Con prueba roja antes del arreglo. |
+| `231`, `humo-608`: el atajo ignora lo pagado | `suggestedAdvance` sobre el total, sin restar lo pagado (`OrderPayments.tsx`). | **Bug de dinero** | Sin pagos: «Anticipo sugerido · $X». Con algo pagado: «Completar anticipo · $falta». Cubierto el anticipo, el atajo no aparece. Con prueba roja antes del arreglo. |
+| «Por guardar» en un pedido ya enviado y editado sin red | `pending` es `seq === 0` (`order/repository.ts`): marca solo el pedido que nunca llegó a la cuenta. | Correcto, documentado | Lo que falta enviar lo cuenta Ajustes («Sin conexión · N solo en este teléfono»). |
+
+## Revisión de Astra sobre #402 (14 dic): respuesta
+
+Cada arreglo de dinero o de datos lleva una prueba que falló antes del arreglo. Las rutas parten de `product/app/src/`.
+
+| Nº | Hallazgo | ¿Real? | Arreglo y prueba |
+|---|---|---|---|
+| B1 | Liquidación doble con el saldo nuevo ya en el teléfono | **Real.** El aviso «El saldo cambió» y el cotejo bajo bloqueo (`reviewedBalance`) solo existían desde Entrega. | `paymentGuard` (`ui/OrderPayments.tsx`): cualquier importe escrito o llenado por un atajo recuerda el saldo que vio. La hoja pide revisarlo y la escritura lo coteja bajo el bloqueo. Después de «Ya revisé el importe», pagar de más es deliberado. Prueba: `OrdersComponents.test.ts` «…en cualquier vía (Blocker 1)». |
+| B2 | Una relectura fallida invita a repetir el cobro | **Real.** `showPanel` borraba `REFRESH_FAILED` al cerrar la hoja. | El aviso se queda hasta que una lectura funcione. «Anotar pago» se desactiva con la vista vieja y el aviso del pago ya no afirma un saldo que no se volvió a leer. Prueba: «relectura fallida después de cobrar (Blocker 2)». |
+| B3 | Conciliar se salta la prohibición de cobrar a un cancelado | **Real.** `reconcilePayment` no revisaba el estado dentro de la escritura, y la pantalla conservaba la selección. | Revalida dentro de la escritura (`order/payments.ts`) y el pago se queda en revisión. La selección se olvida si el pedido se cancela. Las anulaciones y los pagos que llegan tarde al servidor siguen igual. Prueba: `payments.test.ts` «conciliar no lleva un pago a un pedido que se canceló…». |
+| B4 | Se comparte una deuda después de cancelar | **Real.** | El comprobante de un cancelado termina con «Cancelado · Acuerdo: X» en la tarjeta, el PNG y el texto, sin saldo exigible y sin decir que ya se devolvió. `cancelAgreement` vive en `order/receipt.ts`. Prueba: `receipt.test.ts`. |
+| B5 | #399 aún asegura que las copias locales están en la cuenta | **Real.** El ciclo termina en `synced` aunque haya rechazos, y la segunda línea salía del nombre del estado. | `savingDetail` en `ui/saveStatus.ts` saca el titular y la segunda línea de los mismos datos. Pruebas en `saveStatus.test.ts` y `useSavingSummary.test.ts`. |
+| M6 | Conectividad mal diagnosticada | **Real.** | `backoff` dice «Reintentando · N por enviar», sin red con avisos dice «Sin conexión · N por resolver», y una cuenta sin informe dice «Comprobando…». «Guardar todo ahora» sigue activo sin red: intenta y lo dice. |
+| M7 | El anticipo propuesto se suma completo | **Real.** | «Completar anticipo · $falta», oculto cuando el anticipo está cubierto. Prueba en `OrdersComponents.test.ts`. |
+| M8 | Pegar «1/2» da 12 | **Real.** | Una entrada ambigua se rechaza entera. `½`, `1,5` y `2 ½` siguen valiendo, y al escribir «2abc» tecla por tecla queda «2». Prueba: `stepperState.test.ts`. |
+| M9 | Dos tarifas iguales con porcentajes contradictorios | **Real.** | No se guarda mientras dos «Al N %» compartan multiplicador. El aviso dice cuáles chocan. No se renombra nada, para no cambiar cotizaciones enviadas. Pruebas en shared y app. |
+| M10 | El acceso pierde la causa al caer la red | **Real.** `linkDevice` y `requestAccess` llamaban a `fetch` directo. | Ahora pasan por `reach()` y dicen «No hay conexión…». Prueba: `accountIdentity.test.ts`. |
+| 11 | Temporada puede seguir sin efecto | Real, Minor | Queda para el lote 6: evaluar solo las líneas de la receta. |
+| M12 | «Ver pagos» ofrece cobrar a un cancelado | **Real.** | Un cancelado solo deja ver el historial y anular. Prueba en `OrdersComponents.test.ts`. |
+| M13 | El formato depende del campo | **Real**, en parte | `amountOnBlur` (`catalog/format.ts`) da el formato único al salir del importe del pago y del anticipo. Retirar «MXN» queda para el lote 3, como pidió Fable: discrepancia anotada. |
+| M14 | La prueba de humo puede aprobar un saldo incorrecto | **Real.** | La prueba corre en una sola sesión con cifras exactas sacadas del total: mitad sugerida, falta, cobro, saldo cero, historial, comprobante (folio, total, «Pagado · $X» y «Pagado ✓»), agenda y ficha. La desconexión se comprueba con la vista abierta y se rechaza el falso «Guardado». 22 de 22 PASS. La 239 se toma en la misma sesión del cobro. |
+| M15 | Falta una prueba del conteo real | **Real.** | `useSavingSummary.test.ts`: un rechazo y dos copias visibles (la oculta no cuenta) dan exactamente «3 por resolver». Si el conteo se cambia por 0, falla. |
+| 16 | La 118 conserva el error | Real (script) | El simulador responde por separado al alta y al reingreso. |
+| 17 | La sugerencia tiene el peso del cobro | Real, Minor | Va al lote 3 con el campo de importe del sistema. Fable lo anotó igual. |
+| 18 | La 06 cambió de escala | **Real** (copia mía) | Mi copia tomaba la primera toma con ese número, que era la de 200 %. Ahora se empareja por nombre exacto. |
+| 19 | ¿Qué excepción conserva un pedido liquidado? | Respuesta | «Anotar pago adicional» sigue en pedidos vigentes, como acción deliberada que exige `product-orders/spec.md:347–349`. En cancelados se oculta. |
+| 20 | ¿Dónde se acredita el resto de E3? | Respuesta | E3 queda **parcial**: no hay indicador global (solo la fila de Ajustes y su pantalla) y «Abrir y corregir» va al lote 6. Así queda en P-44. |

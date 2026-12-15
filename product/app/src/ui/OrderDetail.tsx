@@ -17,7 +17,9 @@ import { bouquetFor } from './art';
 import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, TextAction, Title, useBack } from './kit';
 import { phoneForDisplay } from './labels';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
-import { OrderOutcome, OUTCOMES } from './OrderOutcome';
+import { OrderOutcome } from './OrderOutcome';
+import { cancelAgreement } from '../order/receipt';
+import { REFRESH_FAILED } from '../shell/session-action';
 import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
@@ -61,6 +63,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const locked = busy || !api.ordersEnabled;
+  // Lote 1 (Astra B2): the write was saved but the view was not read again, so the balance on screen is old. No other
+  // payment until a read works (the session clears REFRESH_FAILED then), so «Anotar pago» never repeats a payment.
+  const stale = api.message === REFRESH_FAILED;
   // Lote 1: the big figure is the balance, so at zero it reads «Saldo $0.00», never «Pagado $0.00» over a paid order.
   const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Saldo' : 'Falta cobrar';
   const shipping = order.modality === 'envio';
@@ -100,7 +105,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     setBusy(value);
   };
   const showPanel = (panel: Panel | null) => {
-    api.setMessage('');
+    // REFRESH_FAILED stays until a read works: closing the sheet must not hide that the view is out of date.
+    api.setMessage((message) => (message === REFRESH_FAILED ? message : ''));
     setMode(panel);
     setPaymentSaved(null);
     setShowSavedNotice(false);
@@ -210,7 +216,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {recovered && <Notice>Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
         {showSavedNotice && savedNotice && (order.origin !== 'mostrador' || (state === 'entregado' && balance === 0n))
           && <Notice tone="ok">{savedNotice}</Notice>}
-        <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />
+        {/* Lote 1 (veredicto de Fable): without an account the order lives only on this phone, as «Solo en este teléfono» says,
+            so there is no account to save it to and nothing to retry. */}
+        {api.session?.linkedCode && <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />}
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {order.folioReview && <Notice>Confirma el folio {order.folio} con tu cliente.</Notice>}
         {!mode && api.message !== '' && <Notice tone="error">{api.message}</Notice>}
@@ -226,9 +234,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
             <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
             <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
           </>}
-          {paymentSaved !== null && !mode && <Notice tone="ok">{paymentSavedLine(paymentSaved, balance)}</Notice>}
+          {paymentSaved !== null && !mode && <Notice tone="ok">{paymentSavedLine(paymentSaved, balance, stale)}</Notice>}
           {balance > 0n && state !== 'cancelado'
-            ? <Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />
+            ? <Button variant="outline" label="Anotar pago" disabled={locked || stale} onPress={() => select('payments')} />
             : (state !== 'cancelado' || payments.length > 0) && <ActionRow label="Ver pagos" disabled={busy} onPress={() => select('payment-history')} />}
         </View>
         {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
@@ -316,17 +324,13 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
 }
 
 /** Lote 1, punto 1: the notice after a payment says how much and what is left, from the balance just recomputed. */
-export function paymentSavedLine(cents: number, balance: bigint): string {
+export function paymentSavedLine(cents: number, balance: bigint, stale = false): string {
+  if (stale) return 'Pago de ' + formatMoney(cents) + ' anotado. El saldo se ve al volver a entrar.';
   const rest = balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : 'Saldo ' + formatMoney(balance);
   return 'Pago de ' + formatMoney(cents) + ' anotado · ' + rest;
 }
 
 /** Lote 1, punto 2: «Cancelado · Acuerdo: Crédito», the agreement she chose when cancelling. */
-export function cancelAgreement(order: Pick<OrderRecord, 'fields'>): string {
-  const outcome = OUTCOMES[order.fields.cancelOutcome as keyof typeof OUTCOMES];
-  return outcome ? 'Cancelado · Acuerdo: ' + outcome : 'Cancelado';
-}
-
 function OrderMovements({ order, payments, author }: { order: OrderRecord; payments: Payment[]; author?: string | null }) {
   const [expanded, setExpanded] = useState(false);
   const [now] = useState(() => new Date());

@@ -93,7 +93,7 @@ export const REQUEST_WAITS = 'Tu cuenta todavía espera a que una administradora
 
 /** Asks to join the shop with a new account; `activa` when it was already allowed. */
 export async function requestAccess(baseUrl: string, idToken: string, name: string): Promise<'pendiente' | 'activa'> {
-  const response = await fetch(`${baseUrl}/api/v1/accounts/request`, {
+  const response = await reach(`${baseUrl}/api/v1/accounts/request`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken, name }),
   });
   const body = (await response.json().catch(() => ({}))) as { status?: string } & Partial<ErrorBody>;
@@ -159,7 +159,7 @@ export async function linkDevice(
   idToken: string,
   options: { relinkDeviceId?: string; installId?: string } = {},
 ): Promise<LinkResponse> {
-  const response = await fetch(`${baseUrl}/api/v1/link`, {
+  const response = await reach(`${baseUrl}/api/v1/link`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ idToken, ...options }),
@@ -194,7 +194,10 @@ export async function sendPasswordReset(apiKey: string, email: string): Promise<
   throw new Error('No se pudo enviar el enlace. Revisa tu internet y vuelve a intentarlo.');
 }
 
-/** Without network fetch throws a TypeError («Failed to fetch»): she reads the cause instead (lote 1, punto 5). */
+/**
+ * Without network fetch throws a TypeError («Failed to fetch»): she reads the cause instead (lote 1, punto 5). Also the
+ * link and the access request after authenticating (revisión Astra #402, punto 10).
+ */
 export const OFFLINE = 'No hay conexión. Revisa tu internet y vuelve a intentar.';
 
 async function reach(url: string, init: RequestInit): Promise<Response> {

@@ -30,7 +30,13 @@ export function stepperUnreadable(value: string, invalid: boolean): boolean {
  * What the quantity field keeps of what was typed (lote 1, punto 8): only what parseQuoteQuantity reads (digits and «.»
  * or «,») and the «½» the field shows, so a physical keyboard or the web can't put letters in it. «,» becomes «.» and
  * «½» (alone or after a whole number) becomes «.5».
+ *
+ * Any other character rejects the text as a whole and the field keeps `previous` (revisión #402, punto 8): stripping
+ * it turned a pasted «1/2» into «12» and «-1e3» into «13». Typing «2abc» key by key still ends at «2», because each
+ * letter is rejected on its own keystroke.
  */
-export function stepperTyped(text: string): string {
-  return text.replace(/[^\d.,½]/g, '').replace(',', '.').replace(/^(\d+)½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5');
+export function stepperTyped(text: string, previous: string): string {
+  const compact = text.replace(/\s/g, '');
+  if (/[^\d.,½]/.test(compact)) return previous;
+  return compact.replace(',', '.').replace(/^(\d+)½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5');
 }

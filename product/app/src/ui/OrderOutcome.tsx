@@ -4,6 +4,7 @@ import { CANCEL_OUTCOMES, type CancelOutcome } from '../../../shared/src/domain/
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatShopClockTime } from '../catalog/format';
+import { CANCEL_OUTCOME_NAMES } from '../order/receipt';
 import type { OrderRecord } from '../order/repository';
 import { cancelOrder, deliverOrder, shopTime } from '../order/state';
 import type { SessionApi } from '../shell/useSession';
@@ -12,7 +13,7 @@ import { OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit
 import { useSheetState } from './sheet';
 import { color, space, type } from './theme';
 
-export const OUTCOMES: Record<CancelOutcome | '', string> = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
+export const OUTCOMES: Record<CancelOutcome | '', string> = { '': '', ...CANCEL_OUTCOME_NAMES };
 
 const DELIVERY_HINT = 'order-delivery-requirement';
 

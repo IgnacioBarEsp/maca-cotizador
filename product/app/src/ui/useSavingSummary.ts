@@ -4,7 +4,7 @@ import { formatShopTime } from '../catalog/format';
 import type { SessionApi } from '../shell/useSession';
 import { failedGroups } from './deviceNotices';
 import { Platform } from 'react-native';
-import { savingSummary, type SaveInput, type SaveStatus } from './saveStatus';
+import { savingDetail, savingSummary, type SaveInput, type SaveStatus } from './saveStatus';
 
 /**
  * #399, lote 1: what the bar and «Guardado y avisos» read, built once so both say the same. The count to resolve is
@@ -19,8 +19,19 @@ export function savingInput(api: Pick<SessionApi, 'session' | 'report' | 'pendin
   };
 }
 
-export function useSavingSummary(api: SessionApi): SaveStatus {
-  const lastSyncAt = useSyncExternalStore(api.lastPull.subscribe, api.lastPull.get, api.lastPull.get);
+/** The state and the line under it in «Guardado y avisos», from one reading of the session (#402, review 5). */
+export interface SavingSummary extends SaveStatus {
+  detail: string;
+}
+
+export function savingSummaryOf(api: Pick<SessionApi, 'session' | 'report' | 'pending' | 'failed' | 'conflicts' | 'recovered'>,
+  lastSyncAt: string | null, clock: (at: string) => string = formatShopTime): SavingSummary {
   const input = savingInput(api);
-  return savingSummary({ ...input, conflicts: api.conflicts.length, lastSyncAt: input.linked ? lastSyncAt : null, clock: formatShopTime });
+  const status = savingSummary({ ...input, conflicts: api.conflicts.length, lastSyncAt: input.linked ? lastSyncAt : null, clock });
+  return { ...status, detail: savingDetail(input) };
+}
+
+export function useSavingSummary(api: SessionApi): SavingSummary {
+  const lastSyncAt = useSyncExternalStore(api.lastPull.subscribe, api.lastPull.get, api.lastPull.get);
+  return savingSummaryOf(api, lastSyncAt);
 }

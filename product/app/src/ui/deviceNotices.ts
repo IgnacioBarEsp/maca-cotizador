@@ -169,7 +169,8 @@ export function failedChangeNotice(entry: FailedOp, now = new Date()): string {
   return `${subject(op.entity, op.fields, record?.fields)}. ${failedRecovery(entry)}`;
 }
 
-function failedRecovery({ op, reason }: FailedOp): string {
+function failedRecovery(entry: FailedOp): string {
+  const { op, reason } = entry;
   // In a group the record's name goes first once; an expired one says why it can't be saved (#222).
   if (reason === ANONYMIZED && op.kind === 'update') return 'Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.';
   const [, field, detail] = reason.split(':');
@@ -187,6 +188,10 @@ function failedRecovery({ op, reason }: FailedOp): string {
       : 'Abre la ficha en «Clientes», revisa los datos y guarda otra vez.';
   } else if (reason === 'bad_fields:factors:par') {
     recovery = 'El cambio de precios quedó incompleto. Revisa la lista guardada antes de volver a guardar.';
+  } else if (reason.startsWith('bad_fields:') && !entry.record && op.entity !== 'setting') {
+    // Lote 1 (veredicto de Fable, 32): it never reached the account and «Abrir y corregir» comes in lote 6, so the
+    // notice says what works today, next to its «Borrar» (failedNoticeAction).
+    recovery = 'No se guardó en tu cuenta. Bórralo aquí y vuelve a crearlo' + (field === 'name' ? ' con otro nombre.' : '.');
   } else if (reason.startsWith('bad_fields:')) {
     const message = describeProblem(reason);
     if (message !== `Revisa ${field}.`) recovery = message;

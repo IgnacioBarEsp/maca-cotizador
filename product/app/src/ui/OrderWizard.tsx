@@ -3,7 +3,7 @@ import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, useWindo
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney, keepTogether, moneyInput, parseMoney } from '../catalog/format';
+import { amountOnBlur, formatMoney, keepTogether, moneyInput, parseMoney } from '../catalog/format';
 import { shiftHours } from '../order/agenda';
 import { suggestedAdvance } from '../order/payments';
 import { convertOrder, defaultDelivery, offeredShifts, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
@@ -88,7 +88,8 @@ export function OrderDepositFields({ deposit, onDeposit, total, advance, method,
 }) {
   return <View style={styles.depositBlock}>
     <OrderWrite plainLabel label="Importe recibido" emphasis="amount" accessibilityHint="Escribe lo que recibiste" placeholder="0.00"
-      inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" editable={!disabled} value={deposit} onChangeText={onDeposit} />
+      inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" editable={!disabled} value={deposit} onChangeText={onDeposit}
+      onBlur={() => { if (amountOnBlur(deposit) !== deposit) onDeposit(amountOnBlur(deposit)); }} />
     <Body muted>de {formatMoney(total)}</Body>
     <Row>
       {advance > 0 && <TextAction label={'Usar anticipo de ' + formatMoney(advance)}

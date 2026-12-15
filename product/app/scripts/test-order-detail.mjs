@@ -232,7 +232,7 @@ try {
   assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
   assert(await button('Guardar pago').isDisabled());
   assert.equal(await box('Importe del pago').isEditable(), false);
-  assert.equal(await box('Importe del pago').inputValue(), '25');
+  assert.equal(await box('Importe del pago').inputValue(), '25.00');
   await page.evaluate(() => globalThis.releaseFixtureWrite());
   await text('No pude anotar ese pago.').waitFor();
   // #204, alternativa A: cada aviso es una línea seminegrita sin fondo; el error se sigue anunciando como alerta.
@@ -250,7 +250,7 @@ try {
   assert(errorBox.y >= saveBox.y + saveBox.height && errorBox.y - (saveBox.y + saveBox.height) <= 16, 'el error queda bajo «Guardar pago»');
   await text('No pude anotar ese pago.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await capture('aviso-error');
-  assert.equal(await box('Importe del pago').inputValue(), '25');
+  assert.equal(await box('Importe del pago').inputValue(), '25.00');
   await button('Guardar pago').click();
   await text(/^Pago de \$[\d,]+\.\d{2} anotado · /).waitFor();
   assert.deepEqual(await noticeLine(/^Pago de \$[\d,]+\.\d{2} anotado · /),
@@ -515,8 +515,14 @@ try {
   await page.evaluate(() => globalThis.pullPaymentFixture('abono-ordinario-de-socia', 2000, null, 'pickup-debt'));
   await button('Historial de pagos').click();
   await text('Tarjeta · $20.00').waitFor();
-  assert.equal(await box('Importe del pago').inputValue(), '10');
+  // Leaving the field wrote it in the one money format (amountOnBlur).
+  assert.equal(await box('Importe del pago').inputValue(), '10.00');
   assert.equal(await radio('Efectivo').getAttribute('aria-checked'), 'true');
+  // The typed amount remembers the balance she saw: a payment that arrives meanwhile asks for a review first.
+  await text('El saldo cambió a $500.00. Revisa el importe antes de guardar.').waitFor();
+  assert(await button('Guardar pago').isDisabled());
+  await button('Ya revisé el importe').click();
+  assert.equal(await box('Importe del pago').inputValue(), '10.00');
   await button('Guardar pago').click();
   await text('$490.00').waitFor();
   assert.deepEqual(await page.evaluate(() => globalThis.savedPaymentsFixture('pickup-debt')), [
@@ -530,8 +536,14 @@ try {
   await page.evaluate(() => globalThis.pullPaymentFixture('segundo-abono-ordinario', 3000, null, 'pickup-debt'));
   await button('Historial de pagos').click();
   await text('Tarjeta · $30.00').waitFor();
-  assert.equal(await box('Importe del pago').inputValue(), '15');
+  // Leaving the field wrote it in the one money format (amountOnBlur).
+  assert.equal(await box('Importe del pago').inputValue(), '15.00');
   assert.equal(await radio('Depósito').getAttribute('aria-checked'), 'true');
+  // The typed amount remembers the balance she saw: a payment that arrives meanwhile asks for a review first.
+  await text('El saldo cambió a $460.00. Revisa el importe antes de guardar.').waitFor();
+  assert(await button('Guardar pago').isDisabled());
+  await button('Ya revisé el importe').click();
+  assert.equal(await box('Importe del pago').inputValue(), '15.00');
   await button('Guardar pago').click();
   await text('$445.00').waitFor();
   assert.deepEqual(await page.evaluate(() => globalThis.savedPaymentsFixture('pickup-debt')), [

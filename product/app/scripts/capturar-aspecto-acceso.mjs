@@ -21,6 +21,9 @@ export default async function acceso(env) {
         const fail = (message) => route.fulfill({ status: 400, headers: cors, json: { error: { code: 400, message } } });
         if (action === 'sendOobCode') return state.reset === 'invalid' ? fail('INVALID_EMAIL') : route.fulfill({ headers: cors, json: { email: 'rosa@ejemplo.test' } });
         const errors = { email: 'INVALID_EMAIL', password: 'INVALID_LOGIN_CREDENTIALS', nouser: 'EMAIL_NOT_FOUND', exists: 'EMAIL_EXISTS' };
+        // Lote 1 (veredicto de Fable, 118): with EMAIL_EXISTS the app retries sign-in with the same password; Firebase
+        // never answers EMAIL_EXISTS to a sign-in, so that retry fails as a different password would.
+        if (state.auth === 'exists' && action === 'signInWithPassword') return fail('INVALID_LOGIN_CREDENTIALS');
         if (errors[state.auth]) return fail(errors[state.auth]);
         return route.fulfill({ headers: cors, json: { idToken: 'ficticio', localId: 'socia', email: 'rosa@ejemplo.test' } });
       }

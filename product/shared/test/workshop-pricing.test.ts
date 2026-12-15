@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateRecord } from '../src/domain/dictionary';
 import { totals, type Factor } from '../src/domain/pricing';
 import { SEED_SETTINGS } from '../src/domain/seed';
-import { factorFromPercent, initializePrices, percentOfFactor, realPercentLabels, resolveFactors, type WorkshopPrice } from '../src/domain/workshop-pricing';
+import { factorFromPercent, initializePrices, percentOfFactor, realPercentLabels, repeatedPercentFactors, resolveFactors, type WorkshopPrice } from '../src/domain/workshop-pricing';
 
 const legacy = JSON.parse(SEED_SETTINGS.factors as string) as Factor[];
 const prices = initializePrices(legacy);
@@ -102,5 +102,27 @@ describe('precios del taller', () => {
     expect(validateRecord('setting', record(Array.from({ length: 11 }, (_, index) => ({ ...prices[0]!, id: String(index), isBase: index === 0 }))))).toBe('bad_fields:factors:lista');
     expect(validateRecord('setting', record([{ ...prices[0]!, multiplier: '0.0001' }, { ...prices[1]!, percent: '1' }]))).toBe('bad_fields:factors:derivado');
     expect(validateRecord('setting', record([{ ...prices[0]!, multiplier: '999999999.9999' }, { ...prices[1]!, percent: '101' }]))).toBe('bad_fields:factors:derivado');
+  });
+});
+
+// Revisión Astra #402, punto 9: con base ×2.60, bajar ×1.80 a ×1.75 cuando ya existe ×1.75 dejaba «Al 69 %» y «Al 67 %»
+// en el mismo multiplicador. Ningún nombre se cambia: se detecta el choque para que la pantalla no deje guardar.
+describe('dos precios con nombre de porcentaje en el mismo multiplicador (revisión #402, punto 9)', () => {
+  it('encuentra los dos precios «Al N %» con el mismo multiplicador, sin renombrar ninguno', () => {
+    const lowered = prices.map((row) => row.id === 'f80' ? { ...row, multiplier: '1.750' } : row);
+    const labelled = realPercentLabels(lowered);
+    expect(labelled.map(({ label }) => label)).toEqual(prices.map(({ label }) => label));
+    expect(repeatedPercentFactors(labelled).map((group) => group.map(({ id }) => id))).toEqual([['f80', 'f75']]);
+  });
+
+  it('no avisa con multiplicadores distintos, ni cuando uno de los dos tiene nombre libre', () => {
+    expect(repeatedPercentFactors(prices)).toEqual([]);
+    const free = prices.map((row) => row.id === 'f80' ? { ...row, label: 'Mayoreo', multiplier: '1.75' } : row);
+    expect(repeatedPercentFactors(free)).toEqual([]);
+  });
+
+  it('también choca con el 100 % cuando un «Al N %» llega a su multiplicador', () => {
+    const atBase = prices.map((row) => row.id === 'f75' ? { ...row, multiplier: '2.6' } : row);
+    expect(repeatedPercentFactors(atBase).map((group) => group.map(({ id }) => id))).toEqual([['f100', 'f75']]);
   });
 });

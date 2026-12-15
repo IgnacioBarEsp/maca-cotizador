@@ -306,6 +306,9 @@ const SELF: MyAccount | null = accountFlag === 'admin' ? { uid: 'ficticia-1', na
 // Fictitious time; the app sets it after each full read (META.lastPullAt).
 const FIXTURE_LAST_PULL = '2026-12-14T16:42:00Z';
 if (SELF) lastPull.set(FIXTURE_LAST_PULL);
+// That read came with a sync report that left nothing waiting (#402, review 6: without a report a linked phone says
+// «Comprobando…»). A phone with no account has no report.
+const FIXTURE_REPORT = SELF ? { state: 'synced' as const, pushed: 0, conflicts: 0, gone: 0, failed: 0, pulled: 0, pending: 0, epochChanged: false } : null;
 const PEOPLE: AccountEntry[] = [
   { uid: 'ficticia-1', name: 'Ana Ficticia', email: 'ana@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
   { uid: 'ficticia-2', name: 'Carla Ficticia', email: 'carla@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
@@ -447,7 +450,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   if (!fonts || !data) return null;
   const api = {
-    busy: false, report: null, web: null,
+    busy: false, report: FIXTURE_REPORT, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     deliveryQuestions,
     account, people, accountNote, clearAccountNote: () => setAccountNote(''),

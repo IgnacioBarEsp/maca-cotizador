@@ -16,7 +16,7 @@ import { beyondPreview, previewRows } from './longList';
 import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
 import { PriceRuler } from './PriceRuler';
-import { baseFirst, compilePriceDraft, failedPricingDraft, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, withPriceBack, type PriceDraft } from './pricingPreview';
+import { baseFirst, compilePriceDraft, failedPricingDraft, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, repeatedPercentPriceNotice, withPriceBack, type PriceDraft } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 import { pricingExamples, tutorialReleaseLine, tutorialTapLine } from './pricingTutorial';
 import { useTextScale } from './textScale';
@@ -264,10 +264,13 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   if (!catalog || !pricing || !saved || !stored || !compiled) return <Screen><Loading label="Cargando tus precios" /></Screen>;
   const beforeEdit = stored;
   const savedPrices = saved;
-  const valid = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
+  const readable = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
+  // Two «Al N %» on one multiplier would keep contradictory names (revisión #402, punto 9): she fixes one before saving.
+  const repeated = edit ? repeatedPercentPriceNotice(compiled) : null;
+  const valid = readable && !repeated;
   const changed = !!edit && hasPriceChanges(edit, compiled);
   const incomplete = !!edit?.newIds.some((id) => pricing.prices.some((row) => row.id === id && !row.label.trim()));
-  const invalidNames = edit && !valid && !incomplete ? invalidPricingPriceNames(compiled) : [];
+  const invalidNames = edit && !readable && !incomplete ? invalidPricingPriceNames(compiled) : [];
 
   function patch(update: (draft: Edit) => Edit) {
     setEdit((current) => update(current ?? makeEdit(savedPrices, beforeEdit)));
@@ -492,6 +495,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
           <Text style={type.strong}>Agregar precio</Text>
         </Tap>}
         {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
+        {repeated && <Notice tone="error">{repeated}</Notice>}
         {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
           {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} variant="outline" wrapLabel onPress={() => void save()} />}
           <ActionRows>

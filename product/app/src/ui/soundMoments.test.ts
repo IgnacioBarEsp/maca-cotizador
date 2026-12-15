@@ -34,7 +34,7 @@ describe('momentos con sonido (#116)', () => {
 
   it('el pago elige moneda o monedas y la anulación no suena', () => {
     const payments = source('.', 'OrderPayments.tsx');
-    expect(payments).toMatch(/savePayment\(deps, order\.id,\s*\{[^}]*\}, undefined, settleBalance \? balance : undefined\)\), paymentCue\(balance, cents\)\);/);
+    expect(payments).toMatch(/savePayment\(deps, order\.id,\s*\{[^}]*\}, undefined, reviewedBalance\)\), paymentCue\(balance, cents\)\);/);
     expect(payments).toMatch(/run\(\(\) => api\.change\(\(deps\) => reversePayment\(deps, payment\)\)\)\}/);
   });
 

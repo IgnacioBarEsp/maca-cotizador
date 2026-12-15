@@ -2,7 +2,7 @@
 import { pasos } from './capturar-aspecto-pasos.mjs';
 
 export default async function flujos(env) {
-  const { tab, missing } = env;
+  const { tab, missing, failures } = env;
   const { go, type, cap, fresh, back } = pasos(env, 'flujo', 200);
   const close = (page) => page.context().close();
 
@@ -25,6 +25,15 @@ export default async function flujos(env) {
   await cap(page, 'f03-1-ramo-especial', 'F-03 paso 1: Ramo especial, flores e insumos del catálogo', () => go(page, 'Ramo especial'));
   await cap(page, 'f03-2-buscar', 'F-03 paso 2: buscar una flor', () => page.getByPlaceholder('Busca una flor o insumo').fill('Lis')); // Lote 1, V13: el buscador, no la cantidad.
   await cap(page, 'f03-3-cantidad', 'F-03 paso 3: poner la cantidad', () => go(page, /^Agregar uno de/));
+  // Lote 1, punto 8 (veredicto de Fable, 211): la cantidad escrita «2abc» se queda en «2»; las letras no entran.
+  // Sin cap(): una toma extra con su propio número («212b») para no correr la numeración de las demás.
+  try {
+    const box = page.locator('input[aria-label^="Cantidad de "]').filter({ visible: true }).first();
+    await box.click(); await box.press('Control+a'); await box.pressSequentially('2abc', { delay: 40 }); await page.waitForTimeout(300);
+    const value = await box.inputValue();
+    if (value !== '2') failures.push('flujos/212b: la cantidad aceptó letras: ' + value);
+    await env.shot(page, '212b-flujo-f03-3b-cantidad-sin-letras', `F-03: escribir «2abc» en la cantidad deja «${value}»`);
+  } catch (error) { failures.push('flujos/212b: ' + String(error.message).split('\n')[0]); }
   await cap(page, 'f03-4-seguir', 'F-03 paso 4: «Seguir», el editor al 100 %', () => go(page, 'Seguir', 800));
   await close(page);
 
@@ -72,7 +81,12 @@ export default async function flujos(env) {
   await cap(page, 'f09b-1-cancelar-pedido', 'F-09b: «Cancelar pedido» abre su hoja', () => go(page, /^Cancelar pedido/));
   await close(page);
   page = await fresh();
-  await cap(page, 'f09-4-comprobante', 'F-09: el comprobante del pedido', async () => { await tab(page, 'Pedidos'); await go(page, /^Ver pedido D1-0002, /, 800); await go(page, /^Comprobante del pedido/, 900); });
+  // Lote 1 (veredicto de Fable, 239): el comprobante se abre en la misma sesión después de cobrar, para que lea el pago.
+  await cap(page, 'f09-4-comprobante', 'F-09: el comprobante del pedido, después de liquidar', async () => {
+    await tab(page, 'Pedidos'); await go(page, /^Ver pedido D1-0002, /, 800);
+    await go(page, 'Anotar pago'); await go(page, /^Liquidar restante/); await go(page, 'Guardar pago', 900);
+    await go(page, /^Comprobante del pedido/, 900);
+  });
   await close(page);
 
   // F-10 Clientas.

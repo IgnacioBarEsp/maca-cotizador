@@ -59,7 +59,7 @@ describe('el servidor rechaza un envío', () => {
       expect(report).toMatchObject({ state: 'backoff', pending: 1 });
       expect((await store.listPending()).map(({ op }) => op.opId)).toEqual(['op-1']);
       expect(await store.listFailed()).toEqual([]);
-      expect(saveStatus({ linked: true, state: report.state, pending: report.pending, notices: 0 }).label).toBe('Sin conexión · 1 solo en este teléfono');
+      expect(saveStatus({ linked: true, state: report.state, pending: report.pending, notices: 0 }).label).toBe('Reintentando · 1 por enviar');
     }
     expect(server.applied.size).toBe(0);
 

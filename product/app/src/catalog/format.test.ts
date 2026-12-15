@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatMoney, formatShopDate, formatShopDateTime, formatShopTime, keepTogether, moneyInput, parseCount, parseMoney, parseMultiplier,
+  amountOnBlur, formatMoney, formatShopDate, formatShopDateTime, formatShopTime, keepTogether, moneyInput, parseCount, parseMoney, parseMultiplier,
   parseQuantity, parseShopDate, parseQuoteQuantity, shopDateText, stepQuantity,
 } from './format';
 
@@ -148,5 +148,15 @@ describe('cifras enteras y una sola forma de fecha (#208)', () => {
     expect(formatShopTime('2026-12-09T06:30:00Z')).toBe(`12:30${nbsp}a.${nbsp}m.`);
     expect(formatShopTime('no es fecha')).toBe('');
     expect(formatShopDateTime('2026-12-09T05:17:00Z', now)).toBe(`8 de diciembre · 11:17${nbsp}p.${nbsp}m.`);
+  });
+});
+
+describe('importe al salir del campo (lote 1, Major 13 de Astra)', () => {
+  it('toma el formato único si se entiende, y deja lo que no se entiende para que se marque', () => {
+    expect(amountOnBlur('1040')).toBe('1,040.00');
+    expect(amountOnBlur('1,040.5')).toBe('1,040.50');
+    expect(amountOnBlur('480.00')).toBe('480.00');
+    expect(amountOnBlur('')).toBe('');
+    expect(amountOnBlur('abc')).toBe('abc');
   });
 });

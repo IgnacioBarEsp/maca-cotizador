@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { savingSummary, saveStatus, syncStateName } from './saveStatus';
+import { savingDetail, savingSummary, saveStatus, syncStateName } from './saveStatus';
 
 const base = { linked: true, state: 'synced' as const, pending: 0, notices: 0 };
 
@@ -83,7 +83,6 @@ describe('#399, lote 1: el guardado nunca dice «Guardado» si no es verdad (E3)
   });
   it('sin red con cambios dice cuántos quedan solo en este teléfono', () => {
     expect(saveStatus({ ...base, state: 'offline', pending: 2 }).label).toBe('Sin conexión · 2 solo en este teléfono');
-    expect(savingSummary({ ...summary, state: 'backoff', pending: 1 }).label).toBe('Sin conexión · 1 solo en este teléfono');
   });
   it('las copias por recapturar cuentan como por resolver, igual que las filas de «Guardado y avisos»', () => {
     expect(saveStatus({ ...base, recovered: 1 })).toMatchObject({ label: '1 por resolver', tone: 'warn', needsAction: true });
@@ -97,5 +96,42 @@ describe('#399, lote 1: el guardado nunca dice «Guardado» si no es verdad (E3)
   it('al día dice «Guardado», con la hora en Ajustes', () => {
     expect(saveStatus(base).label).toBe('Guardado');
     expect(savingSummary({ ...summary, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Guardado · 10:42');
+  });
+});
+
+describe('#402, revisión 6: conexión, reintento y avisos van por separado', () => {
+  it('una respuesta del servidor que pide reintentar (413, 429) no es «Sin conexión»', () => {
+    expect(saveStatus({ ...base, state: 'backoff', pending: 1 })).toEqual({ label: 'Reintentando · 1 por enviar', tone: 'calm', needsAction: false });
+    expect(saveStatus({ ...base, state: 'backoff' }).label).toBe('Reintentando…');
+  });
+  it('sin red con avisos sigue diciendo que no hay conexión', () => {
+    expect(saveStatus({ ...base, state: 'offline', notices: 2 })).toEqual({ label: 'Sin conexión · 2 por resolver', tone: 'warn', needsAction: true });
+    expect(saveStatus({ ...base, online: false, recovered: 1 }).label).toBe('Sin conexión · 1 por resolver');
+  });
+  it('con cuenta y sin un primer informe no dice «Guardado» antes de comprobar la red', () => {
+    expect(saveStatus({ ...base, state: null })).toEqual({ label: 'Comprobando…', tone: 'calm', needsAction: false });
+    expect(savingSummary({ linked: true, state: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Comprobando…');
+  });
+});
+
+describe('#402, revisión 5: la explicación sale de los mismos datos que el titular', () => {
+  it('con «synced», cola vacía y dos copias no dice que todo está guardado y al día', () => {
+    const detail = savingDetail({ ...base, recovered: 2 });
+    expect(detail).toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');
+    expect(detail).not.toMatch(/al día|nada pendiente/);
+  });
+  it('con la contraseña vencida y un rechazo no dice «No hay nada pendiente»', () => {
+    expect(savingDetail({ ...base, state: 'needs_password', notices: 1 }))
+      .toBe('Revisa abajo lo que falta resolver. Estado: escribe otra vez tu contraseña para seguir.');
+  });
+  it('dice lo que espera envío, el reintento y la falta de red con sus palabras', () => {
+    expect(savingDetail({ ...base, state: 'backoff', pending: 2 })).toBe('2 cambios por enviar. Estado: la cuenta respondió pero no lo recibió todo; se vuelve a intentar solo.');
+    expect(savingDetail({ ...base, online: false, pending: 1 })).toBe('1 cambio por enviar. Estado: sin internet; se envía solo cuando vuelva.');
+    expect(savingDetail(base)).toBe('No hay nada pendiente. Estado: todo está guardado en tu cuenta y al día.');
+    expect(savingDetail({ ...base, state: null })).toBe('No hay nada pendiente.');
+  });
+  it('sin cuenta no repite un estado viejo de la cuenta, salvo que la sesión se cerró', () => {
+    expect(savingDetail({ ...base, linked: false })).toBe('No hay nada pendiente.');
+    expect(savingDetail({ ...base, linked: false, state: 'revoked', revoked: 'account' })).toBe('No hay nada pendiente. Estado: tu cuenta ya no tiene acceso a MACA.');
   });
 });

@@ -15,7 +15,6 @@ import type { SessionApi } from '../shell/useSession';
 import { describeUnsent, summarizeUnsent } from '../shell/accountLink';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
-import { syncStateName } from './saveStatus';
 import { parkedWords, SWITCH_COPY } from './switchCopy';
 import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Segmented, Tap, Title, useBack, styles as kit } from './kit';
 import { ChangePasswordScreen } from './ChangePasswordScreen';
@@ -398,11 +397,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
         {savingView && (
         <View style={styles.section}>
           <Text style={[type.strong, saving.tone === 'warn' && styles.warn]} accessibilityLiveRegion="polite">{saving.label}</Text>
-          <Body muted>
-            {/* #399, V4: «No hay nada pendiente» only when nothing waits to be resolved either; the rows below say what. */}
-            {api.pending > 0 ? `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.` : saving.label.endsWith('por resolver') ? 'Revísalo abajo.' : 'No hay nada pendiente.'}
-            {api.report ? ` Estado: ${syncStateName(api.report)}.` : ''}
-          </Body>
+          {/* #402 (review 5): the line comes from the same counts as the state above, never from its words. */}
+          <Body muted>{saving.detail}</Body>
           {linked && !needsLink && !prompt && (
             <ActionRows>
               <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />

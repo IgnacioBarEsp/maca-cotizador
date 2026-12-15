@@ -1,7 +1,7 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { priceFromCosts, PricingRangeError, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, realPercentLabels, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, realPercentLabels, repeatedPercentFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
@@ -80,6 +80,18 @@ export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): st
   if (staleCount === 1) return 'Hay un precio para revisar en tu cotización.';
   if (staleCount > 1) return `Hay ${staleCount} precios para revisar en tu cotización.`;
   return null;
+}
+
+/**
+ * Why the list can't be saved when two «Al N %» prices share a multiplier (revisión #402, punto 9), or null: «al 69 %
+ * −33 %» and «al 67 %» were the same ×1.75. She changes or removes one; no saved name is changed for her.
+ */
+export function repeatedPercentPriceNotice(pricing: WorkshopPricing): string | null {
+  const group = repeatedPercentFactors(pricing.prices)[0];
+  if (!group) return null;
+  const names = group.map((price) => `«${priceName(price)}»`);
+  const listed = `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+  return `${listed} quedaron en el mismo ×${group[0]!.multiplier.trim()}. Cambia uno o quita uno para guardar.`;
 }
 
 export function invalidPricingPriceNames(pricing: WorkshopPricing): string[] {

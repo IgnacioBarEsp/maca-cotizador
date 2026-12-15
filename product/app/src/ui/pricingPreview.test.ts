@@ -4,7 +4,7 @@ import { priceFromCosts, PricingRangeError } from '../../../shared/src/domain/pr
 import { factorFromPercent, initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, pricingMoney, proposedPricing, quoteStaleNotice, withPriceBack } from './pricingPreview';
+import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, pricingMoney, proposedPricing, quoteStaleNotice, repeatedPercentPriceNotice, withPriceBack } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -185,4 +185,28 @@ it('un precio quitado vuelve a su lugar aunque el precio completo no sea el prim
   expect(withPriceBack([a, base, c], { price: b, index: 1 })).toEqual({ prices: [a, b, base, c], row: 2 });
   expect(withPriceBack([b, base, c], { price: a, index: 0 })).toEqual({ prices: [a, b, base, c], row: 1 });
   expect(withPriceBack([a, b, base], { price: c, index: 3 })).toEqual({ prices: [a, b, base, c], row: 3 });
+});
+
+// Revisión Astra #402, punto 9: «al 69 % −33 %» y «al 67 % −33 %» eran el mismo ×1.75 con nombres que se contradicen.
+// La pantalla no deja guardar y dice cuáles chocan; ningún nombre cambia, así las cotizaciones enviadas siguen igual.
+describe('dos precios «Al N %» con el mismo multiplicador (revisión #402, punto 9)', () => {
+  it('avisa con los dos nombres y el multiplicador cuando ×1.80 baja a ×1.75 y ya hay ×1.75', () => {
+    const lowered = { ...pricing, prices: pricing.prices.map((row) => row.id === 'f80' ? { ...row, multiplier: '1.75' } : row) };
+    const compiled = compilePriceDraft({ pricing: lowered, newIds: [] });
+    expect(compiled.prices.map(({ label }) => label)).toEqual(pricing.prices.map(({ label }) => label));
+    expect(repeatedPercentPriceNotice(compiled)).toBe('«Al 69 %» y «Al 67 %» quedaron en el mismo ×1.75. Cambia uno o quita uno para guardar.');
+  });
+
+  it('no avisa con multiplicadores distintos', () => {
+    expect(repeatedPercentPriceNotice(compilePriceDraft({ pricing, newIds: [] }))).toBeNull();
+  });
+
+  it('«Precios y descuentos» muestra el aviso y no deja guardar mientras dos precios chocan', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const screen = readFileSync(join(__dirname, 'SettingsScreen.tsx'), 'utf8');
+    expect(screen).toContain('const repeated = edit ? repeatedPercentPriceNotice(compiled) : null;');
+    expect(screen).toContain('const valid = readable && !repeated;');
+    expect(screen).toContain('{repeated && <Notice tone="error">{repeated}</Notice>}');
+  });
 });

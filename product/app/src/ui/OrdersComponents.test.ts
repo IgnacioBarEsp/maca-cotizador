@@ -9,8 +9,9 @@ import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
-import { OrderPayments, PaymentReview } from './OrderPayments';
-import { OrderDetail, orderStep } from './OrderDetail';
+import { OrderPayments, PaymentReview, paymentGuard } from './OrderPayments';
+import { OrderDetail, orderStep, paymentSavedLine } from './OrderDetail';
+import { REFRESH_FAILED } from '../shell/session-action';
 import { TextAction } from './kit';
 import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
 import { StoreSale } from './StoreSale';
@@ -104,6 +105,48 @@ const api = {
   orderData: { orders: [order, { ...order, id: 'otro-ficticio', folio: 'D4-0199', description: 'Otro ramo ficticio', modality: 'recoleccion' }],
     zones: [], shifts: [{ id: 't1', label: 'Turno 1', start: '12:30', end: '14:30', weekdays: [0] }], payments: [payment(400)] },
 } as unknown as SessionApi;
+
+describe('Pedido sin enviar y autoría (lote 1, veredicto de Fable)', () => {
+  const detail = (session: object | null, overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
+    api: { ...api, phase: 'lista', session, orderData: { ...api.orderData, payments: [payment(400)] } } as unknown as SessionApi,
+    order: { ...order, ...overrides }, onBack() {}, onAgenda() {}, recovered: false,
+  }));
+
+  it('sin cuenta no ofrece guardar en una cuenta que no existe', () => {
+    const markup = detail({ dataScope: 'local', linkedCode: null, author: 'cuenta-ficticia' }, { pending: true });
+    expect(markup).not.toContain('Por guardar en tu cuenta');
+    expect(markup).not.toContain('Volver a intentar');
+  });
+
+  it('con cuenta, lo que falta enviar se dice y se puede reintentar', () => {
+    const markup = detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'cuenta-ficticia' }, { pending: true });
+    expect(markup).toContain('Por guardar en tu cuenta');
+  });
+
+  it('lo que anotó la propia usuaria dice «tú», y lo de otra cuenta «tu socia»', () => {
+    expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'cuenta-ficticia' })).toContain('Lo anotaste tú');
+    expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'otra-cuenta' })).toContain('Lo anotó tu socia');
+  });
+});
+
+describe('relectura fallida después de cobrar (lote 1, Blocker 2 de Astra)', () => {
+  const detail = (message: string) => renderToStaticMarkup(createElement(OrderDetail, {
+    api: { ...api, phase: 'lista', message, setMessage() {} } as unknown as SessionApi,
+    order, onBack() {}, onAgenda() {}, recovered: false,
+  }));
+
+  it('con la vista sin releer no ofrece otro cobro y conserva el aviso', () => {
+    const stale = detail(REFRESH_FAILED);
+    expect(stale).toContain(REFRESH_FAILED);
+    expect(stale).toMatch(/<button disabled="" data-variant="outline">Anotar pago/);
+    expect(detail('')).toMatch(/<button data-variant="outline">Anotar pago/);
+  });
+
+  it('el aviso del pago no afirma un saldo que no se volvió a leer', () => {
+    expect(paymentSavedLine(48000, 48000n, true)).toBe('Pago de $480.00 anotado. El saldo se ve al volver a entrar.');
+    expect(paymentSavedLine(48000, 0n, false)).toBe('Pago de $480.00 anotado · Saldo $0.00');
+  });
+});
 
 describe('Contacto y costo en Datos del envío', () => {
   const detail = (overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
@@ -396,8 +439,38 @@ describe('Pedidos en el árbol renderizado', () => {
       const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments, advance,
         onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
       expect(markup).toContain('aria-checked="true">Transferencia</button>');
-      expect(markup).toMatch(/>Anticipo sugerido · \$[\d,.]+<\/button>/);
+      // $10.00 al 50 % pide $5.00 de anticipo; ya hay $4.00 vigentes, así que el atajo completa $1.00 (lote 1, veredicto de Fable).
+      expect(markup).toContain('>Completar anticipo · $1.00</button>');
     }
+  });
+
+  it('en un pedido cancelado el historial solo deja ver y anular, no anotar otro pago (lote 1, Major 12 de Astra)', () => {
+    const history = (state: OrderRecord['state']) => renderToStaticMarkup(createElement(OrderPayments, { api, order: { ...order, state }, payments: [payment(400)],
+      advance: false, historyFirst: true, onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(history('confirmado')).toContain('Anotar pago adicional');
+    const cancelled = history('cancelado');
+    expect(cancelled).not.toContain('Anotar pago adicional');
+    expect(cancelled).toContain('Anular pago');
+  });
+
+  it('un importe escrito con un saldo que ya cambió se revisa antes de guardar, en cualquier vía (lote 1, Blocker 1 de Astra)', () => {
+    // «Liquidar restante» llenó $480.00 con saldo $480.00; llega el pago de la socia y el saldo queda en $0.00.
+    expect(paymentGuard({ amount: '480.00', balance: 48000n }, 0n, false)).toEqual({ stale: true, reviewedBalance: 48000n });
+    // Tras «Ya revisé el importe», el excedente es deliberado y se coteja contra el saldo que vio.
+    expect(paymentGuard({ amount: '480.00', balance: 0n }, 0n, false)).toEqual({ stale: false, reviewedBalance: 0n });
+    // Desde Entrega, sin escribir nada, el importe es el saldo y se coteja con él.
+    expect(paymentGuard(null, 48000n, true)).toEqual({ stale: false, reviewedBalance: 48000n });
+    expect(paymentGuard(null, 48000n, false)).toEqual({ stale: false, reviewedBalance: undefined });
+  });
+
+  it('el atajo del anticipo descuenta lo pagado y se oculta cuando ya está cubierto (lote 1, veredicto de Fable)', () => {
+    const sheet = (payments: Payment[]) => renderToStaticMarkup(createElement(OrderPayments, { api, order, payments, advance: false,
+      onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(sheet([])).toContain('>Anticipo sugerido · $5.00</button>');
+    expect(sheet([payment(200)])).toContain('>Completar anticipo · $3.00</button>');
+    const covered = sheet([payment(500)]);
+    expect(covered).not.toMatch(/Anticipo sugerido|Completar anticipo/);
+    expect(covered).toContain('>Liquidar restante · $5.00</button>');
   });
 
   it('conserva título, importes y respaldo visual si el ramo del catálogo fue renombrado o retirado', () => {

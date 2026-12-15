@@ -178,7 +178,9 @@ describe('#262 rerevisión 2 de 262b: textos que no mientan', () => {
   });
 
   it('m5: si solo la cuenta salió del allowlist, la pantalla no dice que se desconectó el teléfono', () => {
-    expect(screen).toContain('Estado: ${syncStateName(api.report)}.');
+    // #402 (review 5): the line under the state comes from savingDetail, which names the state with syncStateName.
+    expect(screen).toContain('<Body muted>{saving.detail}</Body>');
+    expect(readFileSync(join(__dirname, 'saveStatus.ts'), 'utf8')).toContain('Estado: ${syncStateName({ state: shown, revoked })}.');
     expect(screen).not.toContain('STATE_NAMES');
     const root = readFileSync(join(__dirname, '../shell/Root.tsx'), 'utf8');
     // #399: the bar reads the same input as «Guardado y avisos», which carries the revoked scope.

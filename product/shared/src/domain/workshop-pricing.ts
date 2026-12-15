@@ -123,6 +123,23 @@ export function realPercentLabels<T extends Factor>(prices: T[]): T[] {
   return normalizePriceLabels(prices, base.multiplier, (price) => isMultiplier(price.multiplier) && PERCENT_LABEL.test(price.label.trim()));
 }
 
+/**
+ * Groups of two or more «Al N %» prices (the 100 % included) on the same multiplier, in list order (revisión #402,
+ * punto 9). Their names would contradict each other («Al 69 %» and «Al 67 %» both ×1.75) and the rename can't fix it
+ * without a repeated name, so the screen refuses to save them. Nothing is renamed here: saved quotes keep their names.
+ */
+export function repeatedPercentFactors<T extends Factor>(prices: readonly T[]): T[][] {
+  const groups: T[][] = [];
+  for (const price of prices) {
+    if (!isMultiplier(price.multiplier) || !PERCENT_LABEL.test(price.label.trim())) continue;
+    const value = Rational.fromDecimal(price.multiplier);
+    const group = groups.find(([first]) => Rational.fromDecimal(first!.multiplier).compare(value) === 0);
+    if (group) group.push(price);
+    else groups.push([price]);
+  }
+  return groups.filter((group) => group.length > 1);
+}
+
 export function resolveFactors({ mode, prices }: WorkshopPricing): Factor[] | null {
   const base = prices.find((price) => price.isBase);
   if (!base) return null;

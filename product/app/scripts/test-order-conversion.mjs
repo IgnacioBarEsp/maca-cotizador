@@ -315,7 +315,8 @@ try {
     assert.equal(await box('Importe recibido').isEditable(), false);
     await page.evaluate(() => globalThis.releaseFixtureWrite());
     await text('No pude guardar ese pedido.').waitFor();
-    assert.equal(await box('Importe recibido').inputValue(), '150');
+    // Leaving the field wrote it in the one money format (amountOnBlur).
+    assert.equal(await box('Importe recibido').inputValue(), '150.00');
     await tap(confirm);
     await text('Pedido apartado.').waitFor();
     counts[size].apartarLargo = taps;

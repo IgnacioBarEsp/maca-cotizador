@@ -37,9 +37,28 @@ async function customize(project) {
     // Lote 1, V1: like test-order-detail.mjs, a write reloads the orders and payments, so the balance on screen is
     // the one in the store (sin esto, «Pago anotado» quedaba con el saldo de antes en la toma 234).
     .replace('...current, catalog, quoteData', '...current, catalog, quoteData, orderData')
-    .replace('        const result = await action(deps);', '        const result = await action(deps);\n        const orderData = readOrders(await store.listRecords());')
+    .replace('        const result = await action(deps);', '        const result = await action(deps);\n        await fakePush();\n        const orderData = readOrders(await store.listRecords());')
+    // Lote 1, veredicto de Fable (E3): with an account and network the app sends the outbox and counts what is left. The
+    // fixture did neither (its count was a fixed 1 and nothing was sent), so the order said «Por guardar» while Ajustes
+    // said «Guardado». Now a write is «sent» when the page is online, and the count is the real outbox.
+    .replace('        setPending(1);\n        return result;', '        setPending((await store.listPending()).length);\n        return result;')
+    .replace('    sync: async () => true,', '    sync: async () => { await fakePush(); setPending((await store.listPending()).length); const orderData = readOrders(await store.listRecords()); setData((current) => current && { ...current, ...(current.orderData && { orderData }) }); return true; },')
+    // …and the session carries its author, as useSession does, so what she wrote says «tú» and not «tu socia».
+    .replace('session: { ...session, dataScope },', 'session: { ...session, dataScope, author: deps.author },')
+    // Lote 1 (Astra M14): like useSession, losing or getting back the network redraws the open screen, so «Guardado y
+    // avisos» changes in front of her instead of only after she goes back to Ajustes.
+    .replace('  const [pending, setPending] = useState(0);', "  const [pending, setPending] = useState(0);\n  const [, setNetwork] = useState(0);\n  useEffect(() => { const redraw = () => setNetwork((n) => n + 1); addEventListener('offline', redraw); addEventListener('online', redraw); return () => { removeEventListener('offline', redraw); removeEventListener('online', redraw); }; }, []);")
     // Lote 1, V14: ids that repeat on every fresh page, so the same order keeps the same drawing between takes.
-    .replace('const newId = () => crypto.randomUUID();', "let fixtureIds = 0;\nconst newId = () => keepsRecords ? crypto.randomUUID() : '00000000-0000-4000-8000-' + String(++fixtureIds).padStart(12, '0');"));
+    .replace('const newId = () => crypto.randomUUID();', "let fixtureIds = 0;\nconst newId = () => keepsRecords ? crypto.randomUUID() : '00000000-0000-4000-8000-' + String(++fixtureIds).padStart(12, '0');\n"
+      + 'let fakeSeq = 1000;\n'
+      + 'async function fakePush() {\n'
+      + '  if (!SELF || !navigator.onLine) return;\n'
+      + '  const sent = await store.listPending();\n'
+      + '  if (!sent.length) return;\n'
+      + '  const records = [];\n'
+      + '  for (const entry of sent) { const record = await store.getRecord(entry.op.entity, entry.op.entityId); if (record) records.push({ ...record, seq: ++fakeSeq }); }\n'
+      + '  await store.applyPushResults({ removeOpIds: sent.map((entry) => entry.op.opId), records, conflicts: [], failed: [] });\n'
+      + '}'));
 }
 
 const index = [];

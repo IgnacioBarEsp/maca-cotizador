@@ -687,7 +687,7 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
           accessibilityLabel={stepperLabel(name, unit, unreadable)}
           aria-invalid={unreadable}
           value={value === '0.5' ? '½' : value}
-          onChangeText={(text) => onChange(stepperTyped(text))}
+          onChangeText={(text) => onChange(stepperTyped(text, value))}
           keyboardType="decimal-pad"
           inputMode="decimal"
           enterKeyHint="done"
