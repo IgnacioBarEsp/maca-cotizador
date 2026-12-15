@@ -27,4 +27,4 @@
 - [x] 3.3d Segunda revisión de Astra (R2): 2 Blocker y 9 Major corregidos con su prueba roja. Las pruebas C pulsan el botón dibujado y la prueba de humo acota cada aserción (26 de 26). 15 recorridos Edge en verde.
 - [x] 3.3e Revisión definitiva de Astra sobre `ff5ba7de`: A, 2, 8, 14/Q, N, O y P corregidos con su prueba roja. La lectura pendiente pasó a ser estado de la sesión, y la prueba de humo termina con error si falla una cifra. El punto 6 sigue la decisión de Fable: «Sin conexión» a secas.
 - [x] 3.3f Tercera revisión (Reemplazo Astra, R3): Major 2 (agenda y cancelado) y Minors R, S, T corregidos, cada uno con su prueba roja.
-- [ ] 3.4 Segunda revisión adversarial de Astra y aceptación de Fable, con sus dos mitades (código y diseño).
+- [x] 3.4 Segunda revisión adversarial de Astra y aceptación de Fable, con sus dos mitades (código y diseño). Evidencia: R2, R3 y la QA del PR (R4, 0 Blocker y 0 Major sobre `1a970b5f`) en `RedTeam-MACA/REVISION-R4.md`, más la respuesta de cierre en `V-LISTA-LOTE1.md`.

@@ -150,3 +150,14 @@ Rutas desde `product/app/src/`, salvo que se indique otra. Cada arreglo lleva un
 | S | Entrega no ofrecía releer; el botón apagado hablaba de saldo; faltaba la causa | **Real.** | Entrega tiene «Volver a leer el pedido», y su botón apagado es «Confirmar entrega». «Anotar pago», el pie, Entrega y «Confirmar cancelación» dicen debajo «Se activa al volver a leer el pedido.». Prueba «R y S (R3)». |
 | T | `reread` vacío y «Confirmar cancelación» sin `stale` dejaban todo en verde | **Real.** | Una prueba de `useSession.test.ts` recorre «Volver a leer el pedido» con fallo (sigue pendiente, vuelve el aviso) y con éxito (se apaga y lee). «T (R3)» parte de un acuerdo ya elegido. Comprobado que cada una de las dos alteraciones rompe una prueba. |
 | Guardar todo ahora sin red | Minor, fuera del pedido de esta ronda | Anotado | Queda para lote 6, junto con el arranque sin red (Pregunta). |
+
+## QA del PR sobre `1a970b5f` (R4, 15 dic): cierre
+
+La revisión R4 dejó 0 Blocker y 0 Major. Fable contestó las dos preguntas de R3. Rutas desde `product/app/`.
+
+| Nº | Pedido | Arreglo y prueba |
+|---|---|---|
+| Historial | Se queda el título y debajo va una línea, sin cifras | «Historial del pedido» con la línea «Los movimientos se ven al volver a leer el pedido.» (`src/ui/OrderDetail.tsx`, `OrderMovements`). |
+| Aviso | Es un estado y no un evento; no habla en primera persona | `REFRESH_FAILED` dice «Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.». `src/ui/StaleViewNotice.tsx` lo dibuja mientras `viewStale` siga activo, con «Volver a leer», o con «Volver a leer el pedido» en el detalle, Entrega y el comprobante. No tiene temporizador. Solo lo quita una lectura que funcione. |
+| S | «Comprobante del pedido» y «Ver pagos» no decían su causa | Cada botón apagado (Anotar pago, Comprobante, Ver pagos, el paso del pie, Entrega y Confirmar cancelación) tiene la causa debajo. Quitar cualquiera de las cuatro causas del detalle rompe una prueba; lo comprobé una por una. |
+| Y | La agenda decía «Saldo por leer» sin aviso | La agenda muestra el mismo aviso fijo con «Volver a leer». Prueba «Y» en `OrdersComponents.test.ts`. |

@@ -222,6 +222,48 @@ describe('segunda revisión de Astra (R2, #402)', () => {
     }
   });
 
+  describe('R4: aviso fijo de relectura, historial y causas', () => {
+    const away = () => ({ ...staleApi(''), viewStale: true, busy: false, reread: async () => {} }) as unknown as SessionApi;
+    const CAUSE = 'Se activa al volver a leer el pedido.';
+    const caused = (markup: string, label: string) =>
+      new RegExp(`<button disabled=""[^>]*>${label}</button>(?:</div>)*(?:<div>)*${CAUSE.replace(/\./g, '\\.')}`).test(markup);
+
+    it('el aviso es un estado: aparece sin mensaje, con su botón, y dice el texto de Fable', () => {
+      expect(REFRESH_FAILED).toBe('Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.');
+      expect(REFRESH_FAILED).not.toMatch(/\bLo guardé|\bpude\b/);
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail).toContain(REFRESH_FAILED);
+      expect(detail.match(/>Volver a leer el pedido<\/button>/g)).toHaveLength(1);
+    });
+
+    it('Y: la agenda con «Saldo por leer» lleva el mismo aviso fijo con «Volver a leer»', () => {
+      const markup = renderToStaticMarkup(createElement(AgendaResults, { api: away(), tab: 'hoy', query: '', now, onOpen() {} }));
+      expect(markup).toContain('Saldo por leer');
+      expect(markup).toContain(REFRESH_FAILED);
+      expect(markup).toContain('>Volver a leer</button>');
+      const fresh = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query: '', now, onOpen() {} }));
+      expect(fresh).not.toContain(REFRESH_FAILED);
+    });
+
+    it('el historial deja su título y dice que los movimientos se ven al releer, sin cifras', () => {
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail).toMatch(/Historial del pedido(?:<\/div>)*(?:<div>)*Los movimientos se ven al volver a leer el pedido\./);
+      expect(detail).not.toContain('Pago · $');
+    });
+
+    it('S: cada botón apagado por la relectura dice su causa justo debajo', () => {
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(caused(detail, 'Anotar pago')).toBe(true);
+      expect(caused(detail, 'Comprobante del pedido')).toBe(true);
+      // El botón del pie (el paso siguiente) también.
+      expect(caused(detail, 'Empezar a armar')).toBe(true);
+      const paid = { ...staleApi(''), viewStale: true, busy: false, reread: async () => {},
+        orderData: { ...api.orderData!, payments: [payment(Number(order.totalCents))] } } as unknown as SessionApi;
+      const settled = renderToStaticMarkup(createElement(OrderDetail, { api: paid, order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(caused(settled, 'Ver pagos')).toBe(true);
+    });
+  });
+
   it('A (R2 definitiva): el bloqueo sale del estado de lectura pendiente, no del texto del aviso', () => {
     // Fue a Ajustes y volvió: el aviso ya no está, pero la vista sigue sin releer.
     const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;

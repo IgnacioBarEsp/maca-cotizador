@@ -24,6 +24,7 @@ import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
 import { KeyboardRoom, Modal } from './sheet';
+import { StaleViewNotice } from './StaleViewNotice';
 import { color, fontAssets, radius, space, type } from './theme';
 import { useImageSource } from './useImage';
 
@@ -154,7 +155,10 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     setPaymentSaved(cents);
   };
   const paymentNotice = paymentSavedNotice(paymentSaved, state, balance, stale);
-  const receiptRow = state !== 'entregado' && <ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />;
+  const receiptRow = state !== 'entregado' && <>
+    <ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />
+    {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
+  </>;
   const correctionRow = correctable && <ActionRow label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />;
   const cancelRow = cancelable && <ActionRow label="Cancelar pedido" tone="danger" disabled={busy} onPress={() => select('cancel')} />;
   if (mode === 'receipt' && !stale) return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
@@ -225,7 +229,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {api.session?.linkedCode && <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />}
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {order.folioReview && <Notice>Confirma el folio {order.folio} con tu cliente.</Notice>}
-        {!mode && api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+        {/* R4 (Fable): the notice of a view not read again is a state, fixed until a read works. */}
+        <StaleViewNotice api={api} label="Volver a leer el pedido" />
+        {!mode && api.message !== '' && api.message !== REFRESH_FAILED && <Notice tone="error">{api.message}</Notice>}
 
         <View style={styles.group}>
           {state === 'cancelado' && stale ? <>
@@ -233,7 +239,6 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
             <Body muted>Pagado</Body>
             <Body>Lo pagado se ve al volver a leer el pedido.</Body>
             <Body muted>{cancelAgreement(order)}</Body>
-            <Button variant="outline" label="Volver a leer el pedido" disabled={busy} onPress={() => void api.reread()} />
           </> : state === 'cancelado' ? <>
             {/* Lote 1, punto 2 (V2): a cancelled order owes nothing; it shows what was paid and what was agreed. */}
             <Body muted>Pagado</Body>
@@ -242,7 +247,6 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           </> : stale ? <>
             <Body muted>Saldo</Body>
             <Body>El saldo se ve al volver a leer el pedido.</Body>
-            <Button variant="outline" label="Volver a leer el pedido" disabled={busy} onPress={() => void api.reread()} />
           </> : <>
             <Body muted>{balanceLabel}</Body>
             <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
@@ -251,7 +255,10 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           {!mode && paymentNotice !== null && <Notice tone="ok">{paymentNotice}</Notice>}
           {balance > 0n && state !== 'cancelado'
             ? <><Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />{stale && <Body muted>Se activa al volver a leer el pedido.</Body>}</>
-            : (state !== 'cancelado' || payments.length > 0) && <ActionRow label="Ver pagos" disabled={busy || stale} onPress={() => select('payment-history')} />}
+            : (state !== 'cancelado' || payments.length > 0) && <>
+              <ActionRow label="Ver pagos" disabled={busy || stale} onPress={() => select('payment-history')} />
+              {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
+            </>}
         </View>
         {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
           <Heading>Continuar sin anticipo</Heading>
@@ -264,8 +271,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {deliverySummary}
 
         {/* R3 (2): the history comes from the same old read; a voided payment would still show as paid. */}
-        {stale ? <Body muted>El historial se ve al volver a leer el pedido.</Body>
-          : <OrderMovements order={order} payments={payments} author={api.session?.author} />}
+        <OrderMovements order={order} payments={payments} author={api.session?.author} stale={stale} />
         <OrderDisclosure inkSign label="Receta del ramo">
           {/* #204, alternative A: rows on the cream with a thin line above each one; the first footer row closes them. */}
           <View>
@@ -352,7 +358,7 @@ export function paymentSavedLine(cents: number, balance: bigint, stale = false):
 }
 
 /** Lote 1, punto 2: «Cancelado · Acuerdo: Crédito», the agreement she chose when cancelling. */
-function OrderMovements({ order, payments, author }: { order: OrderRecord; payments: Payment[]; author?: string | null }) {
+function OrderMovements({ order, payments, author, stale = false }: { order: OrderRecord; payments: Payment[]; author?: string | null; stale?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [now] = useState(() => new Date());
   const movements = [
@@ -376,6 +382,11 @@ function OrderMovements({ order, payments, author }: { order: OrderRecord; payme
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const long = movements.length > 4;
   const visible = long && !expanded ? movements.slice(0, 3) : movements;
+  // R4 (Fable): the movements come from the same old read; the title stays and no figure is shown.
+  if (stale) return <View style={styles.group}>
+    <Heading>Historial del pedido</Heading>
+    <Body muted>Los movimientos se ven al volver a leer el pedido.</Body>
+  </View>;
   return <View style={styles.group}>
     <Heading>Historial del pedido</Heading>
     {visible.map((entry) => <View key={entry.id} style={styles.entry}>

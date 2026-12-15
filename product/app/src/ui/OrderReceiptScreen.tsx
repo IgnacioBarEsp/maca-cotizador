@@ -4,7 +4,7 @@ import { projectReceipt, receiptBreakdownLines, receiptPhotoKey, receiptText, ty
 import type { OrderRecord } from '../order/repository';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
-import { REFRESH_FAILED } from '../shell/session-action';
+import { StaleViewNotice } from './StaleViewNotice';
 import type { SessionApi } from '../shell/useSession';
 import { useImageSource } from './useImage';
 import { AmountPanel, BackBar, Body, Button, Screen, Title, useBack } from './kit';
@@ -152,7 +152,8 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
       <BackBar label="Pedido" onPress={onBack} />
       <Screen contentStyle={styles.content}>
         <Title>Comprobante del pedido</Title>
-        <Body>{REFRESH_FAILED}</Body>
+        <StaleViewNotice api={api} label="Volver a leer el pedido" />
+        <Body>El comprobante se ve al volver a leer el pedido.</Body>
       </Screen>
     </View>
   );

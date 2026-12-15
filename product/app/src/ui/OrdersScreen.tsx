@@ -20,6 +20,7 @@ import { OrderDisclosure, TitleFilter } from './OrderKit';
 import { SeasonResultsScreen } from './SeasonResultsScreen';
 import { defaultSeason, SEASON_NAMES } from './seasonResults';
 import { color, fontAssets, space, TARGET, type } from './theme';
+import { StaleViewNotice } from './StaleViewNotice';
 
 export function OrderStatus({ order }: { order: OrderRecord }) {
   return <StateText tone={order.state === 'cancelado' ? 'danger' : order.state === 'pendiente_anticipo' ? 'gold' : 'sage'}>
@@ -213,6 +214,8 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
 
   return (
     <View style={styles.rows}>
+      {/* R4 (Y): with «Saldo por leer» on every row, the same fixed notice says why and how to read again. */}
+      <StaleViewNotice api={api} />
       {agenda.orders.map((order, index) => {
         const client = clients.get(order.clientId ?? '') ?? null;
         const shift = shifts.find(({ id }) => id === order.shiftId);
