@@ -312,7 +312,8 @@ try {
     await saveSlice(name, from);
   };
   await run('base', base);
-  for (const name of ['acceso', 'flujos', 'borrar', 'ajustes', 'completar']) {
+  // «humo» (lote 1) corre solo si se pide: MACA_ASPECTO_SOLO=humo.
+  for (const name of ['acceso', 'flujos', 'borrar', 'ajustes', 'completar', ...(solo?.includes('humo') ? ['humo'] : [])]) {
     await run(name, async () => (await import(`./capturar-aspecto-${name}.mjs`)).default(env));
   }
   // Índice y tabla de cobertura: se arman con lo que dejó cada parte.

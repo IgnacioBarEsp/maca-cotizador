@@ -252,10 +252,10 @@ try {
   await capture('aviso-error');
   assert.equal(await box('Importe del pago').inputValue(), '25');
   await button('Guardar pago').click();
-  await text('Pago anotado.').waitFor();
-  assert.deepEqual(await noticeLine('Pago anotado.'),
+  await text(/^Pago de \$[\d,]+\.\d{2} anotado · /).waitFor();
+  assert.deepEqual(await noticeLine(/^Pago de \$[\d,]+\.\d{2} anotado · /),
     { background: 'rgba(0, 0, 0, 0)', padding: '0px', radius: '0px', color: 'rgb(79, 94, 69)', weight: true, role: null });
-  await text('Pago anotado.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await text(/^Pago de \$[\d,]+\.\d{2} anotado · /).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await capture('aviso-ok');
   await text('$455.00').waitFor();
   assert.equal(await box('Importe del pago').count(), 0);
@@ -421,7 +421,7 @@ try {
   await page.getByRole('heading', { name: 'Entregado', exact: true }).waitFor();
   assert.deepEqual(await button('Ver comprobante').boundingBox(), firstAction);
   assert.equal(await button('Anotar pago').count(), 0);
-  await text('Pagado').waitFor();
+  await text('Saldo').waitFor();
   await text('$0.00').waitFor();
   await capture('04-entregado');
   await button('Ver pagos').click();

@@ -66,7 +66,7 @@ export default async function flujos(env) {
   await cap(page, 'f07-2-liquidar', 'F-07 paso 2: «Liquidar restante»', () => go(page, 'Liquidar restante'));
   await cap(page, 'f07-3-fecha-y-nota', 'F-07 paso 3: «Fecha y nota del pago»', () => go(page, /^Fecha y nota/));
   await cap(page, 'f07-4-guardado', 'F-07 paso 4: pago guardado, saldo al día', async () => { await go(page, 'Guardar pago', 900); });
-  await cap(page, 'f09-1-historial', 'F-09: historial de pagos', async () => { await go(page, 'Anotar pago'); await go(page, 'Historial de pagos'); });
+  await cap(page, 'f09-1-historial', 'F-09: historial de pagos', async () => { await go(page, /^(Anotar pago|Ver pagos)/); if (!(await page.getByRole('button', { name: /^Anular pago/ }).first().isVisible())) await go(page, 'Historial de pagos'); });
   await cap(page, 'f09-2-marcar-entregado', 'F-09 paso 3: «Marcar entregado» abre la hoja', async () => { await page.keyboard.press('Escape'); await go(page, /^Marcar entreg/); });
   await cap(page, 'f09-3-hoja-cerrada', 'F-09: la hoja de entrega cerrada con Escape', async () => { await page.keyboard.press('Escape'); });
   await cap(page, 'f09b-1-cancelar-pedido', 'F-09b: «Cancelar pedido» abre su hoja', () => go(page, /^Cancelar pedido/));

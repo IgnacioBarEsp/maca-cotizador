@@ -95,9 +95,9 @@ test('Cuenta con roles (P-21, P-22)', { timeout: 300_000 }, async (suite) => {
       await step('#174: «Guardado y avisos» aparte y «Cambiar contraseña» en Cuenta', async () => {
         await ajustes('?cuenta=admin');
         await button(/^Guardado y avisos/).waitFor();
-        // B-R2: the row says the time of the last read of the account, as the prototype («Todo guardado · 10:42»).
+        // B-R2: the row says the time of the last read of the account, as the prototype («Guardado · 10:42»).
         // The fixture's last read is 16:42 UTC, 10:42 a. m. in the shop (with non-breaking spaces).
-        await button(/^Guardado y avisos\. Todo guardado · 10:42\sa\.\sm\.$/).waitFor();
+        await button(/^Guardado y avisos\. Guardado · 10:42\sa\.\sm\.$/).waitFor();
         await shot('174-ajustes');
         await button(/^Guardado y avisos/).click();
         await page.getByRole('heading', { name: 'Guardado y avisos', exact: true }).waitFor();

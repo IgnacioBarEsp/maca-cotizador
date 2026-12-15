@@ -459,7 +459,7 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await focused(refuse);
         await button('Regresar a Ajustes').click();
         // #174 (B-R2): no banner; the row of Ajustes says it.
-        await button('Guardado y avisos. 3 avisos por revisar').waitFor();
+        await button('Guardado y avisos. 3 por resolver').waitFor();
         await page.waitForTimeout(300);
         assert.deepEqual(await notices(), before);
       });

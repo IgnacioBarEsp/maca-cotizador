@@ -61,7 +61,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const locked = busy || !api.ordersEnabled;
-  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Pagado' : 'Falta cobrar';
+  // Lote 1: the big figure is the balance, so at zero it reads «Saldo $0.00», never «Pagado $0.00» over a paid order.
+  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Saldo' : 'Falta cobrar';
   const shipping = order.modality === 'envio';
   const timing = [agendaDayLabel(order, now), shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · ');
   const recipient = typeof order.fields.recipientName === 'string' ? order.fields.recipientName.trim() : '';

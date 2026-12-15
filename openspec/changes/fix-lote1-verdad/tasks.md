@@ -1,0 +1,24 @@
+## 1. Gate y diseño
+
+- [x] 1.1 #399 enriquecida con historia original, sección enriquecida y bloque pre-propose; en el Project «Residencia MACA 2026». `npm run sdd:ready:propose -- --issue 399`: sin FAIL (14 dic).
+- [x] 1.2 Lista V1 a V19 comprobada en el código: `docs/residencia/ux/propuestas/aspecto-general/V-LISTA-LOTE1.md`.
+- [x] 1.3 P-44 en `docs/residencia/ux/11-galeria.md`: decisión del equipo, que manda sobre 08.
+
+## 2. App, con prueba que falla antes en lo de dinero y datos
+
+- [x] 2.1 Cobro: «Falta $X» arriba, «Guardar pago» lleno y bloqueado, «Pago de $X anotado · Saldo $Y», atajos con cifra, «Saldo $0.00».
+- [x] 2.2 Cancelación (V2): prueba roja y luego verde en `order/payments.test.ts`; el detalle muestra «Pagado» y el acuerdo; la hoja, folio y lo pagado.
+- [x] 2.3 Guardado (#399, V3, V4): pruebas rojas y luego verdes en `ui/saveStatus.test.ts`; `savingInput` es común a la barra y a Ajustes; la web escucha `offline`.
+- [x] 2.4 Importes (E2): prueba roja y luego verde en `catalog/format.test.ts`; el precio editable se reformatea al salir; `pricingMoney` usa `formatMoney`.
+- [x] 2.5 Acceso (V10): un mensaje por causa y el error se borra al cambiar de paso (`floristError.test.ts`, `passwordReset.test.ts`).
+- [x] 2.6 Apartar (V7): «Sugerido $X» y una sola salida llena.
+- [x] 2.7 Precios (V5, V9): prueba roja y luego verde en `shared/test/workshop-pricing.test.ts`, `pricingPreview.test.ts` y `labels.test.ts`; «Descartar cambios» probado en `SettingsScreen.test.ts`.
+- [x] 2.8 Cantidad (V13): `stepperTyped` con su prueba. «Precios de temporada» solo con precios de temporada (V6). Texto de «Olvidé mi clave» (V17).
+- [x] 2.9 Fixture y scripts de captura (V1, V9, V13, V14, V18), y la parte nueva `capturar-aspecto-humo.mjs`.
+
+## 3. Evidencia
+
+- [x] 3.1 Vitest app 1347/1347, shared 329/329 y server 290/290; `tsc --noEmit` limpio en los tres; `src/flows` 9/9 (14 dic).
+- [x] 3.2 Recaptura a 360 × 800 y pares de antes y después en `docs/residencia/ux/propuestas/aspecto-general/lote1/`.
+- [x] 3.3 Prueba de humo del piloto (`MACA_ASPECTO_SOLO=humo`): 11 de 11 cifras en PASS, 17 tomas sin fallos.
+- [ ] 3.4 Revisión adversarial de Astra y Fable, con sus dos mitades (código y diseño).

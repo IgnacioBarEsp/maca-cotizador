@@ -390,7 +390,7 @@ try {
     await tap(saleButton);
     await text('Venta registrada. Pagada y entregada.').waitFor();
     await heading('Entregado').waitFor();
-    await text('Pagado').waitFor();
+    await text('Saldo').waitFor();
     counts[size].venta = taps;
     assert.equal(taps, 3);
     await capture('venta-detalle');

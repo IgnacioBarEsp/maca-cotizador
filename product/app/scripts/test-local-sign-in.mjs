@@ -196,7 +196,7 @@ test('P-40: entrar con cuenta no borra lo hecho sin cuenta sin preguntar', { tim
   await t.test('«Borrar de este teléfono y entrar» entra y trae lo de la cuenta', async () => {
     await tryToEnter();
     await button('Borrar de este teléfono y entrar').click();
-    await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    await page.getByRole('button', { name: /^Guardado y avisos.*Guardado/s }).filter({ visible: true }).waitFor();
     assert.equal(calls.link, 1);
     await tab('Clientes');
     await page.getByText('Alma Ficticia').first().waitFor();

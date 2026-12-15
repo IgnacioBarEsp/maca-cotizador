@@ -325,7 +325,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toMatch(/>Apartado<.*>Armar<.*>Listo<.*>Entregar</);
   });
 
-  it.each([[400, 'Falta cobrar', false], [1000, 'Pagado', true], [1200, 'Pagado de más', true]] as const)
+  it.each([[400, 'Falta cobrar', false], [1000, 'Saldo', true], [1200, 'Pagado de más', true]] as const)
     ('muestra el saldo de un pedido con %s centavos y controla Liquidar restante', (amount, label, disabled) => {
       const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));

@@ -109,7 +109,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await button('Entrar con mi cuenta').click();
     // Entering opens the data of the account, so Ajustes starts again from its menu. Since #174 (B-R2) the saving state
     // is its own row, «Guardado y avisos» (NUBE-174C).
-    await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    await page.getByRole('button', { name: /^Guardado y avisos.*Guardado/s }).filter({ visible: true }).waitFor();
   };
 
   // P-30: a new browser opens straight away; this walkthrough turns «Máxima seguridad» on to cover the key and forgetting it.
