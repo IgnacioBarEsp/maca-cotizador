@@ -85,6 +85,38 @@ const STATES = {
   },
 };
 
+/** Estados que pidió Fable en su veredicto del #414: solo en Día al 100 %, para gastar poco. */
+const EXTRA = {
+  'archivar-deshacer': async (page) => {
+    await page.getByRole('button', { name: /^Rosas pastel/ }).first().click();
+    await page.getByRole('button', { name: 'Ofrecer o borrar el ramo', exact: true }).click();
+    await page.getByText('Dejar de ofrecerlo en Cotizar', { exact: true }).click();
+    await page.getByText('Deshacer', { exact: true }).filter({ visible: true }).first().waitFor();
+  },
+  'ramos-final': async (page) => {
+    await toEnd(page, 'ramos');
+    await button(page, 'Archivados (2)').waitFor();
+  },
+  'insumos-final': async (page) => {
+    await page.getByRole('tab', { name: 'Insumos', exact: true }).click();
+    await visible(page, 'Rosa pastel').waitFor();
+    await toEnd(page, 'insumos');
+    await visible(page, 'Cargar desde Excel').waitFor();
+  },
+  'sin-resultados': async (page) => {
+    await page.getByLabel('Buscar ramo, flor o insumo', { exact: true }).fill('Girasol azul');
+    await page.getByText(/^Ningún ramo del catálogo coincide/).waitFor();
+  },
+  'nuevo-insumo': async (page) => {
+    await page.getByRole('tab', { name: 'Insumos', exact: true }).click();
+    await page.getByRole('button', { name: 'Agregar flor o insumo', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Nombre del insumo', exact: true }).waitFor();
+  },
+  vacio: async (page) => {
+    await page.getByText('Entrar con mi cuenta', { exact: true }).waitFor();
+  },
+};
+
 const report = [];
 let failed = false;
 await mkdir(out, { recursive: true });
@@ -97,8 +129,12 @@ const server = await serveRouteFixture(web);
 const url = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({ executablePath: edge, headless: true });
 try {
-  for (const [scheme, size] of [['dia', 100], ['dia', 200], ['noche', 100]]) {
-    for (const [state, act] of Object.entries(STATES)) {
+  const runs = [...[['dia', 100], ['dia', 200], ['noche', 100]].flatMap(([scheme, size]) => Object.entries(STATES).map(([state, act]) => [scheme, size, state, act])),
+    ...Object.entries(EXTRA).map(([state, act]) => ['dia', 100, state, act])];
+  // MACA_SOLO=estado1,estado2 repite solo esos estados.
+  const only = process.env.MACA_SOLO?.split(',');
+  for (const [scheme, size, state, act] of runs.filter(([, , state]) => !only || only.includes(state))) {
+    {
       const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
       await scaleEveryText(context);
       const page = await context.newPage();
@@ -107,7 +143,10 @@ try {
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
       await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
-      await page.goto(url + '/' + (scheme === 'noche' ? '?tema=noche' : ''));
+      const query = new URLSearchParams();
+      if (scheme === 'noche') query.set('tema', 'noche');
+      if (state === 'vacio') query.set('vacio', '1');
+      await page.goto(url + '/' + (query.size ? '?' + query : ''));
       await page.getByRole('tab', { name: 'Catálogo', exact: true }).click();
       await page.getByRole('heading', { name: 'Catálogo', exact: true }).waitFor();
       if (size !== 100) await setTextSize(page, size);

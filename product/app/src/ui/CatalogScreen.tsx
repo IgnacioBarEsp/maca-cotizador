@@ -18,7 +18,7 @@ import { setActive, undoImport, type MaterialRecord, type ModelRecord } from '..
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
-import { archivedLabel, archivedModels, catalogCardWidth, catalogColumns, catalogPageForOffset, nextCatalogTab, type CatalogTab, archiveToast, insumoRow, ramoPriceLine, ramoPrices, ramoSpoken, restoreToast, searchEmptyLine, surfacePart } from './catalogView';
+import { archivedLabel, archivedModels, catalogCardWidth, catalogColumns, catalogPageForOffset, nextCatalogTab, type CatalogTab, archiveToast, insumoRow, ramoPriceLine, ramoPrices, ramoSpoken, restoreToast, searchEmptyLine } from './catalogView';
 import { ImportScreen, pickSheetFile, releaseOnReturn, type ImportStart, type SheetLoad } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
 import { EDITOR_SCHEME } from './quoteScheme';
@@ -32,7 +32,6 @@ import { Notice } from './system/Notice';
 import { PhotoCard } from './system/PhotoCard';
 import { SearchCreateRow, SystemSearch } from './system/SearchField';
 import { SkeletonRows } from './system/Skeleton';
-import { Surface } from './system/Surface';
 import { SystemSwitch } from './system/Switch';
 import { SystemProvider, useSystem } from './system/SystemProvider';
 import { Tabs } from './system/Tabs';
@@ -461,7 +460,7 @@ function Catalog({ api, onQuote, onGuardChange, onOpenAccount }: Props) {
         <Text style={[t.meta, { color: c.meta }]}>Todos tus ramos están archivados.</Text>
       ) : null}
       {archived.length > 0 && trimmedQuery === '' ? (
-        <Surface><ListRow title={archivedLabel(archived.length)} onPress={openArchived} accessibilityHint="Abre los ramos que ya no se ofrecen al cotizar" /></Surface>
+        <ListRow title={archivedLabel(archived.length)} onPress={openArchived} accessibilityHint="Abre los ramos que ya no se ofrecen al cotizar" />
       ) : null}
     </View>
   );
@@ -469,10 +468,10 @@ function Catalog({ api, onQuote, onGuardChange, onOpenAccount }: Props) {
   const renderTools = () => (insumosEmpty ? null : (
     <View style={styles.footer}>
       {insumos.length === 0 && trimmedQuery === '' ? <Text style={[t.meta, { color: c.meta }]}>Todo lo que tienes está como no disponible.</Text> : null}
-      <Surface>
-        <SystemSwitch label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} />
+      <View style={styles.tools}>
+        <SystemSwitch label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} divider />
         <ListRow title="Cargar desde Excel" accessibilityLabel="Cargar desde Excel" onPress={openImport} />
-      </Surface>
+      </View>
     </View>
   ));
 
@@ -583,10 +582,8 @@ function Catalog({ api, onQuote, onGuardChange, onOpenAccount }: Props) {
                   renderItem={({ item, index }) => {
                     const row = insumoRow(item, newSet.has(item.id));
                     return (
-                      <Surface part={surfacePart(index, insumos.length)}>
-                        <ListRow title={row.title} status={row.status} meta={row.meta} value={row.value} valueMeta={row.valueMeta}
+                      <ListRow title={row.title} status={row.status} meta={row.meta} value={row.value} valueMeta={row.valueMeta}
                           accessibilityLabel={row.spoken} onPress={() => openInsumo(item)} />
-                      </Surface>
                     );
                   }}
                   ListEmptyComponent={trimmedQuery !== '' ? searchEmpty('insumos') : insumosEmpty ? (
@@ -660,8 +657,11 @@ const styles = StyleSheet.create({
   panelFallback: { width: '100%' },
   panelList: { flex: 1 },
   // `heights.listBottom` libre al final: el botón flotante nunca tapa la última fila, tampoco al 200 %.
-  panelContent: { paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: heights.listBottom, gap: spacing.s12 },
-  insumosContent: { paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: heights.listBottom },
+  panelContent: { paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: heights.listBottom + heights.fab, gap: spacing.s12 },
+  // Fable (veredicto del #414): aire para que la última fila suba por encima del botón flotante.
+  insumosContent: { paddingHorizontal: spacing.page, paddingTop: spacing.s8, paddingBottom: heights.listBottom + heights.fab },
+  // Fable: el bloque final va en filas sueltas, separado de la lista por 24 de aire, sin tarjeta.
+  tools: { marginTop: spacing.s24, alignSelf: 'stretch' },
   gridRow: { gap: spacing.s12, alignItems: 'flex-start' },
   load: { marginBottom: spacing.s12, gap: spacing.s8 },
   searchEmpty: { gap: spacing.s8 },

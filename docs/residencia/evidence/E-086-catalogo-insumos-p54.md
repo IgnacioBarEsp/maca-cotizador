@@ -37,3 +37,13 @@ Issue [#413](https://github.com/IgnacioBarEsp/maca-cotizador/issues/413) · chan
 - **m2 · cifras de P-53.** Se aplica al integrar P-53: el importe en `figure` y Caslon (`ListRow.valueMeta` incluido) y «Desde» en la letra del texto, sin el estilo propio de `PhotoCard`.
 - **n1 · el aviso cuenta los ramos archivados.** A propósito: el precio del archivado también cambia y vuelve así si se restaura.
 - **`Surface.part` contra 4B de P-53:** pide decisión de Fable antes de integrar (QA recomienda filas sueltas sobre el papel y retirar `part`).
+
+## Veredicto de Fable (R1) y su decisión sobre `Surface.part`
+
+- **Filas sueltas.** Se retira `Surface.part`: Insumos va en filas de 56 con el divisor fino, sin tarjeta; el bloque final, igual, separado por 24 de aire (`SystemSwitch.divider`, con prueba). El contrato P-54 falla si Catálogo vuelve a usar `Surface`.
+- **Aire al final.** Ramos e Insumos dejan bajo la última fila el alto del botón flotante: «Cargar desde Excel» y «Archivados (N)» quedan sobre «+ Insumo» y «+ Ramo».
+- **Capturas nuevas** (Día al 100 %, 0 hallazgos): `archivar-deshacer`, `ramos-final` (fila «Archivados (2)»), `insumos-final`, `sin-resultados`, `nuevo-insumo` y `vacio` (sin cuenta: P-31). `MACA_SOLO` repite solo los estados pedidos; la fixture acepta `?vacio=1`.
+- **Indicador de guardado en la cabecera:** ninguna raíz lo lleva hoy (design.md, desviaciones).
+- **«Pellón» en /usr/bin/bash.00:** es el dato de la fixture (paquete de /usr/bin/bash.00). La app acepta 0 como precio (`hasPackagePrice`); si un insumo sin precio debe decir que falta es una pregunta de datos, anotada para Ignacio.
+- **Recorridos de Edge** `test-catalog-flow` y `test-catalog-tabs`: 10 de 10; vitest 1796.
+

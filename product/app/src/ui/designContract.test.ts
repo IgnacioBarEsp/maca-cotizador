@@ -867,6 +867,9 @@ describe('contrato visual', () => {
     expect(catalog).toMatch(/<Tabs items=\{TABS\} value=\{tab\}/);
     expect(catalog).toContain('<Fab icon={Plus} label={activeMeta.fab} accessibilityLabel={activeMeta.addLabel}');
     expect(catalog).toContain('<SystemSheet open={archivedShown} title="Archivados"');
+    // Fable (veredicto del #414): Insumos y su bloque final van en filas sueltas sobre el papel, sin tarjeta (4B de P-53).
+    expect(catalog).not.toMatch(/<Surface\b/);
+    expect(catalog).toContain('<SystemSwitch label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} divider />');
     expect(catalog).toMatch(/<PhotoCard [^>]*uri=\{uri\} pending=\{pending\}/);
     // La cuadrícula sigue medida: columnas parejas con el hueco del sistema, sin ancho fijo en la tarjeta.
     expect(source('catalogView.ts')).toContain('Math.floor((innerWidth - spacing.s12 * (columns - 1)) / columns)');

@@ -26,9 +26,11 @@ export interface SwitchProps {
   /** Una línea bajo el nombre: «Hay insumos con precio en temporada». */
   hint?: string;
   disabled?: boolean;
+  /** Divisor fino debajo, como ListRow, para ir entre filas sueltas (P-54). */
+  divider?: boolean;
 }
 
-export function SystemSwitch({ label, value, onChange, hint, disabled = false }: SwitchProps) {
+export function SystemSwitch({ label, value, onChange, hint, disabled = false, divider = false }: SwitchProps) {
   const { c, t, reduced } = useSystem();
   const look = switchLook(c, value);
   const target = value ? TRAVEL : 0;
@@ -39,7 +41,7 @@ export function SystemSwitch({ label, value, onChange, hint, disabled = false }:
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={hint}
       accessibilityState={{ checked: value, disabled }} aria-checked={value} disabled={disabled} onPress={() => onChange(!value)}
-      style={[styles.row, { opacity: disabled ? DISABLED_OPACITY : 1 }]}>
+      style={[styles.row, divider && [styles.divided, { borderBottomColor: c.line }], { opacity: disabled ? DISABLED_OPACITY : 1 }]}>
       {({ pressed }) => (
         <>
           <View style={styles.text}>
@@ -58,6 +60,8 @@ export function SystemSwitch({ label, value, onChange, hint, disabled = false }:
 
 const styles = StyleSheet.create({
   row: { minHeight: heights.touch, flexDirection: 'row', alignItems: 'center', gap: spacing.s12 },
+  // Lote 5 (P-54, Fable): en una lista de filas sueltas, el interruptor lleva el mismo divisor fino que ListRow.
+  divided: { minHeight: heights.row, paddingVertical: spacing.s12, borderBottomWidth: 1 },
   text: { flex: 1, minWidth: 0 },
   track: { ...TRACK, borderRadius: radii.pill, padding: 3, justifyContent: 'center', overflow: 'hidden', flexShrink: 0 },
   knob: { width: KNOB, height: KNOB, borderRadius: radii.pill },

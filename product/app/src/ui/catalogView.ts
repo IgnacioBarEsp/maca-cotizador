@@ -109,13 +109,6 @@ export function searchEmptyLine(tab: 'ramos' | 'insumos', query: string): string
     : `Ningún insumo del catálogo coincide con «${query.trim()}».`;
 }
 
-/** Qué pedazo de una superficie partida entre filas de lista es cada fila. */
-export function surfacePart(index: number, count: number): 'whole' | 'top' | 'middle' | 'bottom' {
-  if (count <= 1) return 'whole';
-  if (index === 0) return 'top';
-  return index === count - 1 ? 'bottom' : 'middle';
-}
-
 export type CatalogTab = 'ramos' | 'insumos';
 
 export function catalogColumns(width: number, fontScale = 1): number {

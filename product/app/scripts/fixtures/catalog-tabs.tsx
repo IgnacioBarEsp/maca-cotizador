@@ -47,6 +47,10 @@ async function seed() {
   }], {});
 
   for (const [key, path] of DEMO_PHOTOS) await loadPhoto(key, path);
+  // `?vacio=1`: el catálogo sin ramos ni insumos, para la captura del estado vacío (Fable, #414).
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('vacio') === '1') {
+    return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: readOrders([]) };
+  }
 
   // Supplies have no photo here: the demo photos are finished bouquets, so supplies show their loose drawing (D-06).
   const supplies = [

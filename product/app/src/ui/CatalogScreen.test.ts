@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readCatalog } from '../catalog/repository';
 import {
   archivedLabel, archivedModels, archiveToast, catalogCardWidth, catalogColumns, catalogPageForOffset, hasPackagePrice, impactLine, insumoDetail, insumoRow,
-  nextCatalogTab, ramoPriceLine, ramoPrices, ramoSpoken, restoreToast, searchEmptyLine, surfacePart, TOAST_ROOM,
+  nextCatalogTab, ramoPriceLine, ramoPrices, ramoSpoken, restoreToast, searchEmptyLine, TOAST_ROOM,
 } from './catalogView';
 
 describe('Catálogo B: columnas, pestañas y descripción de insumos', () => {
@@ -113,10 +113,8 @@ describe('P-54: lo que dicen Ramos e Insumos', () => {
     expect(impactLine({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 2 })).toBeNull();
   });
 
-  it('búsqueda vacía y la superficie partida entre filas', () => {
+  it('búsqueda vacía en una sola forma', () => {
     expect(searchEmptyLine('ramos', ' Girasol ')).toBe('Ningún ramo del catálogo coincide con «Girasol».');
     expect(searchEmptyLine('insumos', 'Girasol')).toBe('Ningún insumo del catálogo coincide con «Girasol».');
-    expect([0, 1, 2].map((index) => surfacePart(index, 3))).toEqual(['top', 'middle', 'bottom']);
-    expect(surfacePart(0, 1)).toBe('whole');
   });
 });
