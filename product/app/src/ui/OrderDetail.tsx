@@ -22,7 +22,7 @@ import { readPhotos } from '../quote/referencePhotos';
 import { REFRESH_FAILED } from '../shell/session-action';
 import type { SessionApi } from '../shell/useSession';
 import { useBack } from './kit';
-import { phoneForDisplay } from './labels';
+import { phoneForDisplay, unitWord } from './labels';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
 import { clientNews, correctionStages, NEXT_LABEL, newsLabel, nextStep, receiverLine, stageDetail, stageIndex, stageLabel, STAGES } from '../order/stage';
@@ -246,7 +246,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         <Section title="Qué lleva">
           {order.lines.length === 0 ? <Text style={[t.body, { color: c.meta }]}>Este pedido no tiene receta guardada.</Text> : null}
           {order.lines.map((line, index) => line.type === 'material'
-            ? <ListRow key={index} title={line.name} meta={line.note || undefined} value={`${line.qty} ${line.measure === 'paquete' ? 'paquete' : line.recipeUnit}`} />
+            ? <ListRow key={index} title={line.name} meta={line.note || undefined} value={`${line.qty} ${unitWord(line.measure === 'paquete' ? 'paquete' : line.recipeUnit, Number(line.qty))}`} />
             : <ListRow key={index} title={line.label} value={formatMoney(line.amountCents)} />)}
         </Section>
 
@@ -331,7 +331,7 @@ function OrderMovements({ order, payments, author, stale = false }: { order: Ord
   const movements = [
     { id: 'created', at: order.createdAt, title: 'Pedido guardado', detail: agendaDateTime(order.createdAt), note: null },
     ...order.stateHistory.map((change, index) => ({
-      id: 'state-' + index, at: change.at, title: change.to === 'en_camino' ? 'Ya salió' : change.to === 'confirmado' ? 'Confirmado' : stageLabel(change.to),
+      id: 'state-' + index, at: change.at, title: change.to === 'en_camino' ? 'Ya salió' : stageLabel(change.to),
       detail: agendaDateTime(change.at) + (change.by === author ? ' · Lo cambiaste tú' : ' · Lo cambió tu socia'),
       note: change.reason,
     })),

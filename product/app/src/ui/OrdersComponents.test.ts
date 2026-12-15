@@ -702,7 +702,7 @@ describe('Pedidos en el árbol renderizado', () => {
     const lines = [{ type: 'material', name: 'Rosa ficticia', qty: '12', measure: 'unidad', recipeUnit: 'tallo', note: 'Rojas' }, { type: 'ajuste', label: 'Lazo', amountCents: 500 }];
     const markup = renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, lines, fields: { ...order.fields, imageKeys: JSON.stringify(['images/ficticia-1.jpg']) } } as unknown as OrderRecord,
       onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
-    expect(markup).toMatch(/Qué lleva<.*Rosa ficticia · Rojas · 12 tallo<.*Lazo · \$5\.00</);
+    expect(markup).toMatch(/Qué lleva<.*Rosa ficticia · Rojas · 12 tallos<.*Lazo · \$5\.00</);
     expect(markup).toContain('Fotos de la clienta');
   });
 
