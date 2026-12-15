@@ -148,7 +148,7 @@ describe('Pedido sin enviar y autoría (lote 1, veredicto de Fable)', () => {
 });
 
 describe('segunda revisión de Astra (R2, #402)', () => {
-  const staleApi = (message: string) => ({ ...api, phase: 'lista', message, setMessage() {}, quoteData: { ...api.quoteData, quotes: [] },
+  const staleApi = (message: string) => ({ ...api, phase: 'lista', message, viewStale: message === REFRESH_FAILED, setMessage() {}, quoteData: { ...api.quoteData, quotes: [] },
     orderData: { ...api.orderData!, payments: [payment(400)] } }) as unknown as SessionApi;
 
   it('Blocker 2: con la vista sin releer no muestra un saldo viejo ni ofrece acciones que dependen de él', () => {
@@ -171,6 +171,32 @@ describe('segunda revisión de Astra (R2, #402)', () => {
     expect(renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(''), order, onBack() {} }))).toContain('Total');
   });
 
+  it('A (R2 definitiva): el bloqueo sale del estado de lectura pendiente, no del texto del aviso', () => {
+    // Fue a Ajustes y volvió: el aviso ya no está, pero la vista sigue sin releer.
+    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away, order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).not.toContain('Falta cobrar');
+    expect(detail).toMatch(/<button disabled=""[^>]*>Comprobante del pedido/);
+    expect(detail).toContain('>Volver a leer el pedido</button>');
+    const receipt = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: away, order, onBack() {} }));
+    expect(receipt).not.toContain('Total');
+    expect(receipt).not.toContain('>Compartir</button>');
+  });
+
+  it('Blocker 2 (R2 definitiva): Entrega y Cancelar no muestran dinero viejo ni ofrecen cobrar mientras la vista no se relee', () => {
+    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+    const delivery = renderToStaticMarkup(createElement(OrderOutcome, { api: away, order, mode: 'delivery', busy: false, run() {}, onBack() {},
+      amountDue: '$480.00', onCollect() {} }));
+    expect(delivery).not.toContain('Falta cobrar');
+    expect(delivery).not.toContain('$480.00');
+    expect(delivery).not.toContain('Cobrar ahora');
+    expect(delivery).toContain('El saldo se ve al volver a leer el pedido.');
+    const cancel = renderToStaticMarkup(createElement(OrderOutcome, { api: away, order, mode: 'cancel', busy: false, run() {}, onBack() {},
+      paidLabel: 'Pagado $40.00' }));
+    expect(cancel).not.toContain('$40.00');
+    expect(cancel).toMatch(/<button disabled=""[^>]*>Confirmar cancelación/);
+  });
+
   it('E: el aviso del pago con su saldo se va cuando el pedido se cancela', () => {
     expect(paymentSavedNotice(22000, 'confirmado', 26000n, false)).toBe('Pago de $220.00 anotado · Saldo $260.00');
     expect(paymentSavedNotice(22000, 'cancelado', 26000n, false)).toBeNull();
@@ -185,6 +211,8 @@ describe('segunda revisión de Astra (R2, #402)', () => {
     expect(open).not.toContain('Liquidar restante');
     expect(open).not.toContain('Importe del pago');
     expect(open).toContain('El pedido está cancelado. No se anota otro pago.');
+    // Astra R2 (P): tampoco queda una deuda encima del aviso.
+    expect(open).not.toContain('Falta $');
   });
 
   it('L: el rechazo por saldo cambiado conserva la indicación de revisar el importe', () => {
@@ -244,7 +272,7 @@ describe('segunda revisión de Astra (R2, #402)', () => {
 
 describe('relectura fallida después de cobrar (lote 1, Blocker 2 de Astra)', () => {
   const detail = (message: string) => renderToStaticMarkup(createElement(OrderDetail, {
-    api: { ...api, phase: 'lista', message, setMessage() {} } as unknown as SessionApi,
+    api: { ...api, phase: 'lista', message, viewStale: message === REFRESH_FAILED, setMessage() {} } as unknown as SessionApi,
     order, onBack() {}, onAgenda() {}, recovered: false,
   }));
 
@@ -579,12 +607,15 @@ describe('Pedidos en el árbol renderizado', () => {
   it('un importe mayor que lo que falta se confirma como saldo a favor antes de guardar (lote 1, R2 de Fable, punto 4)', () => {
     // Falta $5.00 y escribe $8.00: quedan $3.00 a favor de la clienta y el botón espera su confirmación.
     expect(overpayment(800, 500n, null)).toEqual({ excess: 300n, needsConfirm: true });
-    expect(overpayment(800, 500n, 800)).toEqual({ excess: 300n, needsConfirm: false });
+    expect(overpayment(800, 500n, { cents: 800, balance: 500n })).toEqual({ excess: 300n, needsConfirm: false });
     // Si cambia el importe después de confirmar, se vuelve a confirmar.
-    expect(overpayment(900, 500n, 800)).toEqual({ excess: 400n, needsConfirm: true });
-    // Ya liquidado o ya pagado de más: todo el pago queda a favor.
+    expect(overpayment(900, 500n, { cents: 800, balance: 500n })).toEqual({ excess: 400n, needsConfirm: true });
+    // Ya liquidado: todo el pago queda a favor.
     expect(overpayment(200, 0n, null)).toEqual({ excess: 200n, needsConfirm: true });
-    expect(overpayment(200, -100n, null)).toEqual({ excess: 200n, needsConfirm: true });
+    // Astra R2 (O): con $1.00 ya a favor, otros $2.00 dejan $3.00 a favor en total, no $2.00.
+    expect(overpayment(200, -100n, null)).toEqual({ excess: 300n, needsConfirm: true });
+    // Astra R2 (N): si llega otro pago después de confirmar, el excedente nuevo se vuelve a confirmar.
+    expect(overpayment(800, 300n, { cents: 800, balance: 500n })).toEqual({ excess: 500n, needsConfirm: true });
     expect(overpayment(500, 500n, null)).toEqual({ excess: 0n, needsConfirm: false });
     expect(overpayment(null, 500n, null)).toEqual({ excess: 0n, needsConfirm: false });
     const sheet = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [], advance: false,

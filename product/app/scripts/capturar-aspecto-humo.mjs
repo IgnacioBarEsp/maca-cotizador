@@ -21,6 +21,8 @@ export default async function humo(env) {
     await tab(page, name);
   };
   const figures = [];
+  // Astra R2 (Q): MACA_HUMO_FALSO=1 espera un centavo de más en el cobro, para demostrar que una cifra falsa hace fallar la corrida.
+  const falso = process.env.MACA_HUMO_FALSO === '1' ? 1 : 0;
   /** Lee el texto visible y anota si la cifra está; si no está, el paso falla y queda en el informe. */
   /** Astra R2, 14: an assertion reads only the text it is about (a sheet, a row, a notice), never the whole page. */
   const exactly = (step, actual, wanted) => {
@@ -77,7 +79,7 @@ export default async function humo(env) {
     await page.waitForTimeout(1200);
   });
   exactly('mensaje del cobro con saldo cero', await page.getByText(/^Pago de .* anotado/).first().innerText().catch(() => ''),
-    `Pago de ${money(cents - half)} anotado · Saldo $0.00`);
+    `Pago de ${money(cents - half + falso)} anotado · Saldo $0.00`);
   await expect(page, 'saldo pagado', new RegExp('Saldo \\$0\\.00 Pagado ' + exact(cents) + ' de ' + exact(cents)));
   await expect(page, 'con red, el cobro ya está en la cuenta', /^(?![\s\S]*Por guardar en tu cuenta)/);
   await expect(page, 'el pago que anotó ella dice «tú»', /Lo anotaste tú/);

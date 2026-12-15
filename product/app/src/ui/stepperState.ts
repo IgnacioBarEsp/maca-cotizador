@@ -39,16 +39,20 @@ export function stepperUnreadable(value: string, invalid: boolean): boolean {
  * rejecting «1/» let the «2» join the «1» into 12 stems. A «/» or a space typed after a number stays as written, so the
  * field keeps «1/2» or «1 2» and marks it instead of reading 12; the same text pasted over another amount is rejected.
  */
-const SPLIT = /^[\d.,]+(?:\s*\/\s*[\d.,]*|\s+[\d.,]+)$/;
-const TRAILING_SPACE = /^[\d.,]+\s+$/;
+// Astra R2 (8): the whole entry is validated, never stripped and then read: «1 2 » or «1 2 3» are not 12 or 123.
+const READABLE = /^(?:\d+(?:[.,]\d*)?|[.,]\d*|\d*\s*½)$/;
+const NUMBERS_ONLY = /^[\d.,½\s/]+$/;
 
 export function stepperTyped(text: string, previous: string): string {
-  const typed = text.trimStart();
+  const typed = text.trim();
   // A keystroke on what was there (or a deletion back from it), not a paste over another amount.
   const continuing = previous !== '' && (text.startsWith(previous) || previous.startsWith(text));
-  if (SPLIT.test(typed)) return continuing ? text : previous;
-  if (TRAILING_SPACE.test(typed) && continuing) return text;
-  const compact = text.replace(/\s/g, '');
-  if (/[^\d.,½]/.test(compact)) return previous;
-  return compact.replace(',', '.').replace(/^(\d+)½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5');
+  if (typed === '') return '';
+  if (READABLE.test(typed)) {
+    // «2 » on its way to «2 ½» stays as typed, so the next key cannot join another digit to it.
+    if (continuing && /\s$/.test(text)) return text.trimStart();
+    return typed.replace(/\s/g, '').replace(',', '.').replace(/^(\d+)½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5');
+  }
+  // Two numbers typed key by key stay as written and the field marks them; pasted over another amount, they go.
+  return continuing && NUMBERS_ONLY.test(typed) ? text.trimStart() : previous;
 }

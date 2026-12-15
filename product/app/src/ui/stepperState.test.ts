@@ -100,4 +100,17 @@ describe('la cantidad solo acepta números (lote 1, punto 8)', () => {
       expect(value, typed).toBe(expected);
     }
   });
+
+  it('valida la entrada completa: «1 2 » con espacio al final o «1 2 3» nunca dan 12 ni 123 (Astra R2, 8)', async () => {
+    const { stepperTyped } = await import('./stepperState');
+    expect(stepperTyped('1 2 ', '3')).toBe('3');
+    expect(stepperTyped('1 2 3', '3')).toBe('3');
+    expect(stepperTyped(' 1 2 ', '')).toBe('');
+    let value = '';
+    for (const key of '1 2 3') value = stepperTyped(value + key, value);
+    expect(value).not.toBe('123');
+    expect(value).toBe('1 2 3');
+    expect(stepperTyped(' 3 ', '')).toBe('3');
+    expect(stepperTyped('2 ½', '2 ')).toBe('2.5');
+  });
 });

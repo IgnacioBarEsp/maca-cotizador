@@ -40,7 +40,9 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
   const [outcome, setOutcome] = useSheetState<CancelOutcome | ''>(`${mode}.outcome`, '');
   const shipping = order.modality === 'envio';
   const receiverRequired = shipping || order.fields.pickupByOther === true;
-  const locked = busy || !api.ordersEnabled;
+  // Astra R2 (2): with the view not read again, money here may be old: none is shown and nothing is confirmed.
+  const stale = api.viewStale === true;
+  const locked = busy || !api.ordersEnabled || stale;
   const time24 = deliveryTime(time);
   const missing = receiverRequired && !name.trim() ? 'name' : shipping && !relation.trim() ? 'relation'
     : !/^\d{4}-\d{2}-\d{2}$/.test(date) ? 'date' : !time24 ? 'time' : null;
@@ -57,7 +59,8 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
       {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
       {mode === 'delivery' ? <>
         {deliveryContext && <Body>{deliveryContext}</Body>}
-        {amountDue && onCollect && <>
+        {stale && <Body>El saldo se ve al volver a leer el pedido.</Body>}
+        {!stale && amountDue && onCollect && <>
           <View style={styles.collect}>
             <Body muted>Falta cobrar</Body>
             <Text style={styles.due}>{amountDue}</Text>
@@ -88,7 +91,7 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
       </> : <>
         <View>
           {/* Lote 1, punto 2: the sheet names what is being cancelled and what was already paid. */}
-          <Body>{[order.folio, paidLabel].filter(Boolean).join(' · ')}</Body>
+          <Body>{[order.folio, stale ? null : paidLabel].filter(Boolean).join(' · ')}</Body>
           <Body>¿Qué acordaste con el cliente?</Body>
           <View accessibilityRole="radiogroup" accessibilityLabel="Acuerdo de cancelación">
             {CANCEL_OUTCOMES.map((item) => <PaperRow key={item} plain label={OUTCOMES[item]} selected={outcome === item}

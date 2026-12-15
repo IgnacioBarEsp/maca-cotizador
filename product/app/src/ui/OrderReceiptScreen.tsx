@@ -147,7 +147,7 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
 
   // R2 de Astra (A): after a write whose view was not read again, the payments here may be old. Nothing is projected or
   // shared until a read works: a receipt with an old balance would go to the client.
-  if (api.message === REFRESH_FAILED) return (
+  if (api.viewStale) return (
     <View style={styles.root}>
       <BackBar label="Pedido" onPress={onBack} />
       <Screen contentStyle={styles.content}>

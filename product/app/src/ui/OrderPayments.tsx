@@ -32,11 +32,13 @@ export function paymentGuard(draft: { amount: string; balance: bigint } | null, 
  * add up to more than the total, but only after she confirms the excess as a balance in the client's favour. A change of
  * the amount after confirming asks again.
  */
-export function overpayment(cents: number | null, balance: bigint, confirmed: number | null): { excess: bigint; needsConfirm: boolean } {
+export function overpayment(cents: number | null, balance: bigint, confirmed: { cents: number; balance: bigint } | null): { excess: bigint; needsConfirm: boolean } {
   if (!cents || cents <= 0) return { excess: 0n, needsConfirm: false };
-  const owed = balance > 0n ? balance : 0n;
-  const excess = BigInt(cents) > owed ? BigInt(cents) - owed : 0n;
-  return { excess, needsConfirm: excess > 0n && confirmed !== cents };
+  // Astra R2 (O): what stays in the client's favour after this payment, adding what was already in her favour.
+  const after = BigInt(cents) - balance;
+  const excess = after > 0n ? after : 0n;
+  // Astra R2 (N): she confirmed this amount over this balance; another payment arriving meanwhile asks again.
+  return { excess, needsConfirm: excess > 0n && !(confirmed?.cents === cents && confirmed.balance === balance) };
 }
 
 export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, saving = false, onBack, onPaymentSaved, onSavingChange }: {
@@ -53,7 +55,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const [date, setDate] = useSheetState('payment.date', () => localDate(today));
   const [note, setNote] = useSheetState('payment.note', '');
   const [reversing, setReversing] = useSheetState<string | null>('payment.reversing', null);
-  const [overConfirmed, setOverConfirmed] = useSheetState<number | null>('payment.overpay', null);
+  const [overConfirmed, setOverConfirmed] = useSheetState<{ cents: number; balance: bigint } | null>('payment.overpay', null);
   // `saving` is the order's: a write that started before the lock still blocks the buttons when the sheet opens again.
   const [writingHere, setBusy] = useState(false);
   const busy = writingHere || saving;
@@ -107,7 +109,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   return <>
     <Heading>{advance ? 'Anotar anticipo' : historyFirst ? 'Ver pagos' : 'Anotar pago'}</Heading>
     {/* Lote 1, punto 1: what is still owed stays in sight while she writes the amount. */}
-    {!historyFirst && balance > 0n && <Body>Falta {formatMoney(balance)}</Body>}
+    {!historyFirst && balance > 0n && order.state !== 'cancelado' && <Body>Falta {formatMoney(balance)}</Body>}
     {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
     {/* Lote 1 (Astra M12): a cancelled order keeps its history and «Anular pago», never another payment. */}
@@ -131,7 +133,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
       {settleBalance && !balanceChanged && balance <= 0n && <Notice>{balanceMessage}</Notice>}
       {!balanceChanged && excess > 0n && <>
         <Notice>{(balance > 0n ? 'Es más de lo que falta' : 'Ya está liquidado') + ': quedan ' + formatMoney(excess) + ' a favor de la clienta.'}</Notice>
-        {needsConfirm && <Button compact variant="quiet" label="Sí, anotar de más" disabled={locked} onPress={() => setOverConfirmed(cents)} />}
+        {needsConfirm && <Button compact variant="quiet" label="Sí, anotar de más" disabled={locked} onPress={() => cents && setOverConfirmed({ cents, balance })} />}
       </>}
       <Heading>Forma de pago</Heading>
       <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">

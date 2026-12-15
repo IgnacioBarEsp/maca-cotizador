@@ -412,6 +412,10 @@ try {
   assert(await button('Guardar pago').isDisabled());
   await button('Ya revisé el importe').click();
   await text('Pagado de más: $75.00.').waitFor();
+  // Astra R2 (N, O): con el pago nuevo de la socia el excedente cambió; se confirma otra vez y dice el total a favor.
+  await text('Ya está liquidado: quedan $725.00 a favor de la clienta.').waitFor();
+  assert(await button('Guardar pago').isDisabled());
+  await button('Sí, anotar de más').click();
   assert(await button('Guardar pago').isEnabled());
   await page.evaluate(() => globalThis.pullPaymentFixture('anulacion-del-sobrepago', -70000, 'sobrepago-de-socia'));
   await text('El saldo cambió a $625.00. Revisa el importe antes de guardar.').waitFor();

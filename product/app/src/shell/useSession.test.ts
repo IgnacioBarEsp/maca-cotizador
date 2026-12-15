@@ -355,7 +355,7 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
   });
 
   it('una lectura que falla se repite en el siguiente sondeo, aunque no traiga novedades', async () => {
-    const { probe, server, reads, until, poll, unmount } = await mount();
+    const { probe, server, reads, act, until, poll, unmount } = await mount();
     server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
     server.cursor = 1;
     await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
@@ -369,11 +369,16 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     await poll();
     expect(probe.api!.orderData?.orders.length).toBe(1);
     expect(probe.api!.message).toBe('No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
+    // Astra R2 (A): the view stays marked as not read again even when the notice goes (another screen clears it).
+    expect(probe.api!.viewStale).toBe(true);
+    await act(async () => probe.api!.setMessage(''));
+    expect(probe.api!.viewStale).toBe(true);
 
     // The next poll brings nothing new, and still reads again and shows the order.
     await poll();
     expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
     expect(probe.api!.message).toBe('');
+    expect(probe.api!.viewStale).toBe(false);
     await unmount();
   });
 

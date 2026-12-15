@@ -127,3 +127,16 @@ Rutas desde `product/app/src/`, salvo que se indique otra. Cada arreglo lleva un
 | Exceso | $0.01 de más sin advertencia | **Real** (ronda de Fable) | Ahora pide confirmar el saldo a favor (`overpayment`). |
 | Fable, lote 7 | Guardar el pago antes de animar | **No es un bug.** | «Guardar pago» empieza la escritura local en el mismo toque. La hoja se cierra, suena y vibra solo cuando la base respondió (`ui/OrderPayments.tsx`, `run`). Prueba «Fable, lote 7…»: al volver del toque ya hubo escritura y nada se cerró. |
 | Arranque, «Deshacer», cobro sin red en el detalle | Minor | Para el lote 3: la cifra «por cobrar», «Deshacer» como anulación de 5 s y la marca «solo aquí» en el detalle. |
+
+## Revisión definitiva de Astra sobre `ff5ba7de` (R2, 15 dic): respuesta
+
+| Nº | Hallazgo | ¿Real? | Arreglo y prueba (rutas desde `product/app/`) |
+|---|---|---|---|
+| A | El bloqueo dependía del texto del aviso | **Real.** | La sesión tiene un estado `viewStale` («lectura pendiente»). Lo enciende una escritura cuya vista no se releyó y solo lo apaga una lectura que funciona (`src/shell/useSession.ts`). Detalle, Entrega, Cancelar y comprobante leen ese estado; borrar el aviso o cambiar de pestaña no lo quita. «Volver a leer el pedido» relee a mano, que es la salida en un teléfono sin cuenta. Pruebas: `useSession.test.ts` («una lectura que falla…»: sigue en `true` al borrar el aviso y vuelve a `false` con la lectura buena) y `OrdersComponents.test.ts` «A (R2 definitiva)». |
+| 2 | Entrega volvía con «Falta cobrar» y «Cobrar ahora»; Cancelar decía $40 | **Real.** | Con la lectura pendiente, Entrega dice «El saldo se ve al volver a leer el pedido.», sin cifra ni cobro, y no confirma. Cancelar no muestra lo pagado y no confirma (`src/ui/OrderOutcome.tsx`). Prueba «Blocker 2 (R2 definitiva)». |
+| 8 | «1 2 » y «1 2 3» daban 12 y 123 | **Real.** | La entrada se valida entera antes de leerse. Lo legible se normaliza; dos números tecleados quedan escritos y marcados; pegados sobre otra cantidad, se rechazan (`src/ui/stepperState.ts`). La prueba falla con la versión anterior. |
+| 14, Q | La prueba de humo salía bien con discrepancias | **Real.** | La corrida termina con código 1 si hay tomas fallidas o una línea «FAIL» en el índice (`scripts/capturar-aspecto.mjs`). Con `MACA_HUMO_FALSO=1` se espera un centavo de más y la corrida falla, como demostración. |
+| N | «Ya revisé el importe» saltaba el excedente nuevo | **Real.** | La confirmación vale para ese importe sobre ese saldo; si llega otro pago, se vuelve a preguntar (`overpayment`). Prueba en `OrdersComponents.test.ts`. |
+| O | Con $20 a favor, sumar $1 decía «quedan $1.00» | **Real.** | Dice el total a favor tras el pago: $21.00. |
+| P | «Falta $480.00» sobre «El pedido está cancelado» | **Real.** | En un cancelado la hoja no muestra lo que falta. |
+| 6 | «Guardado · hora» sin red, con la descarga retenida | En espera | Depende de la decisión de Fable sobre «Guardado» sin conexión. |

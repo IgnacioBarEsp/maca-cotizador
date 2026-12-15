@@ -357,6 +357,13 @@ try {
     '## Estados que no existen', '', ...all.missing, '',
     '## Capturas fallidas o equivocadas en la última ejecución', '', ...(all.failures.length ? all.failures.map((line) => `- ${line}`) : ['- Ninguna.']), ''].join('\n'));
   console.log(`${all.index.length} capturas en ${out}; fallidas: ${all.failures.length}`);
+  // Astra R2 (14, Q): a figure that fails or a take that could not be made ends the run with an error, so nobody
+  // reads a green exit over discrepancies in the index.
+  const failedFigures = all.index.filter((line) => /^- FAIL · /.test(line)).length;
+  if (all.failures.length || failedFigures) {
+    console.error(`FALLA: ${all.failures.length} tomas o cifras fallidas, ${failedFigures} cifras FAIL en el índice.`);
+    process.exitCode = 1;
+  }
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

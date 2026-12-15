@@ -63,9 +63,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   // Lote 1 (Astra B2, R2): the write was saved but the view was not read again, so the balance on screen is old. Until a
-  // read works (the session clears REFRESH_FAILED then) no figure of that balance is shown and nothing that depends on it
+  // read works (the session's `viewStale`, never the notice: R2 A) no figure of that balance is shown and nothing that depends on it
   // is offered: no payment, no delivery with «Cobrar ahora», no receipt to share (R2, A).
-  const stale = api.message === REFRESH_FAILED;
+  const stale = api.viewStale === true;
   const locked = busy || !api.ordersEnabled || stale;
   // Lote 1: the big figure is the balance, so at zero it reads «Saldo $0.00», never «Pagado $0.00» over a paid order.
   const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Saldo' : 'Falta cobrar';
@@ -234,6 +234,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           </> : stale ? <>
             <Body muted>Saldo</Body>
             <Body>El saldo se ve al volver a entrar.</Body>
+            <Button variant="outline" label="Volver a leer el pedido" disabled={busy} onPress={() => void api.reread()} />
           </> : <>
             <Body muted>{balanceLabel}</Body>
             <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
@@ -316,7 +317,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
               {cancelOpen && (
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
                   <View testID="active-order-sheet" style={styles.sheetFields}>
-                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} paidLabel={'Pagado ' + formatMoney(paid)} run={(action) => void run(action)} onBack={back} />
+                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} paidLabel={stale ? undefined : 'Pagado ' + formatMoney(paid)} run={(action) => void run(action)} onBack={back} />
                   </View>
                 </ScrollView>
               )}
