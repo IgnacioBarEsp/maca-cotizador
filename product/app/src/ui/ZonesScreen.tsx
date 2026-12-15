@@ -122,7 +122,7 @@ function ZoneSheet({ api, zone, count, questions, onClose, onRemove, onSaved }: 
   return (
     <RuleSheet testID="delivery-zone-sheet" title={zone ? zone.name : 'Zona nueva'} busy={writes.busy} onClose={onClose}
       actions={<>
-        <Button variant="outline" label={writes.busy ? 'Guardando…' : 'Guardar zona'} disabled={writes.busy} onPress={() => void save()} />
+        <Button variant="filled" label={writes.busy ? 'Guardando…' : 'Guardar zona'} disabled={writes.busy} onPress={() => void save()} />
         {zone && <TextAction tone="danger" label="Quitar zona" disabled={writes.busy} onPress={() => onRemove(zone)} />}
       </>}>
       {questions.map(({ question, index }) => (

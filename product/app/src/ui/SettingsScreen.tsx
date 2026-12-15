@@ -493,7 +493,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
         {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
         {repeated && <Notice tone="error">{repeated}</Notice>}
         {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
-          {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} variant="outline" wrapLabel onPress={() => void save()} />}
+          {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} variant="filled" wrapLabel onPress={() => void save()} />}
           <ActionRows>
             {selected?.isPromo && <ActionRow label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />}
             <ActionRow ref={control('discard')} tone={selected?.isPromo ? 'blue' : 'ink'} label="Descartar cambios" disabled={saving} onPress={discard} />

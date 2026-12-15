@@ -174,7 +174,7 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
   if (mode === 'add') {
     return (
       <RuleSheet testID="delivery-add-shift" title="Turno nuevo" busy={writes.busy} onClose={() => { setProblem(''); setMode('day'); }}
-        actions={<Button variant="outline" label={writes.busy ? 'Guardando…' : 'Agregar turno'} disabled={writes.busy} onPress={() => void add()} />}>
+        actions={<Button variant="filled" label={writes.busy ? 'Guardando…' : 'Agregar turno'} disabled={writes.busy} onPress={() => void add()} />}>
         <Body>Sale el {dayName(day)}</Body>
         <ShiftFields autoFocus name={name} start={start} end={end} busy={writes.busy} onDone={() => void add()}
           onName={(text) => { setName(text); setProblem(''); }} onStart={(text) => { setStart(text); setProblem(''); }}
@@ -196,7 +196,7 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
     }
     return (
       <RuleSheet testID="delivery-copy-day" title={Day} busy={writes.busy} onClose={() => { setChosen([]); setMode('day'); }}
-        actions={<Button variant="outline" label={writes.busy ? 'Guardando…' : equalizeLabel(chosen.length)}
+        actions={<Button variant="filled" label={writes.busy ? 'Guardando…' : equalizeLabel(chosen.length)}
           disabled={writes.busy || chosen.length === 0} onPress={() => void equalize()} />}>
         <Body>{dayContents(rules.shifts, day)}</Body>
         <Text style={styles.strong}>Dejar igual que el {dayName(day)}</Text>
@@ -306,7 +306,7 @@ export function ShiftSheet({ api, rules, orders, shift, newId, questions, onClos
   return (
     <RuleSheet testID="delivery-shift-sheet" title={shift.label} busy={writes.busy} onClose={onClose}
       actions={<>
-        <Button variant="outline" label={writes.busy ? 'Guardando…' : 'Guardar turno'} disabled={writes.busy} onPress={() => void save()} />
+        <Button variant="filled" label={writes.busy ? 'Guardando…' : 'Guardar turno'} disabled={writes.busy} onPress={() => void save()} />
         <TextAction tone="ink" label={shift.off ? 'Encender turno' : 'Apagar turno'} disabled={writes.busy} onPress={() => void turn(!!shift.off)} />
         {used === 0 && <TextAction tone="danger" label="Quitar turno" disabled={writes.busy} onPress={() => onRemove(shift)} />}
       </>}>
@@ -345,7 +345,7 @@ export function NoDeliveryDateSheet({ api, rules, onClose, onAdded }: {
 
   return (
     <RuleSheet testID="delivery-date-sheet" title="Fecha sin envío" busy={writes.busy} onClose={onClose}
-      actions={<Button variant="outline" label={writes.busy ? 'Guardando…' : 'Agregar fecha'} disabled={writes.busy} onPress={() => void add()} />}>
+      actions={<Button variant="filled" label={writes.busy ? 'Guardando…' : 'Agregar fecha'} disabled={writes.busy} onPress={() => void add()} />}>
       <SheetField label="Fecha" inputRef={input} textStyle={styles.written} value={text} editable={!writes.busy} autoFocus={Platform.OS !== 'web'}
         autoCapitalize="none" placeholder="25 de diciembre" placeholderTextColor={color.muted} enterKeyHint="done"
         onSubmitEditing={() => void add()} onChangeText={(value) => { setText(value); setProblem(''); }} />

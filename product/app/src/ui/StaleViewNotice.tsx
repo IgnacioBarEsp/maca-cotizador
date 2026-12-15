@@ -31,7 +31,7 @@ export function StaleViewNotice({ api, label = 'Volver a leer' }: { api: Pick<Se
   return (
     <View>
       <Notice tone="warn">{REFRESH_FAILED}</Notice>
-      <Button variant="outline" label={look.label} disabled={look.disabled} onPress={() => {
+      <Button variant="ruled" label={look.label} disabled={look.disabled} onPress={() => {
         setStatus('reading');
         void api.reread().then((ok) => setStatus(ok ? 'idle' : 'failed'), () => setStatus('failed'));
       }} />

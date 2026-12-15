@@ -51,7 +51,7 @@ describe('NUBE-174D: Cuenta al 200 % y campos de contraseña (B-R2)', () => {
     expect(screen).toContain('busy={saving}');
     expect(screen).not.toMatch(/<Button[^>]*disabled=\{saving\}/);
     const kit = source('kit.tsx');
-    expect(kit).toContain('solidDisabled={busy || (disabled && variant === \'outline\')}');
+    expect(kit).toContain('solidDisabled={busy}');
     expect(source('../../public/index.html')).toContain('[data-maca-line]:focus-within');
   });
 });

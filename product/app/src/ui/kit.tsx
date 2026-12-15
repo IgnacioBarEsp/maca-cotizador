@@ -21,6 +21,7 @@ import { fieldLineLook } from './fieldLine';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 export { SIDE_NAV_FROM, sideNavWidth, wideColumn } from './wide';
 import { RAIL_GUTTER } from './wide';
+import { SystemButton } from './system/Button';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
@@ -348,7 +349,13 @@ export function Empty({ title, children, art = 'blush' }: { title: string; child
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';
+/**
+ * P-53, tarea 3.6 (Fable por delegación de Ignacio, 15 dic, noche): el contorno ya no se usa en botones (regla 4). Las
+ * acciones que lo llevaban se reparten por su papel: `filled`, el lleno B3, para la principal o única de su hoja o
+ * pantalla; `ruled`, el secundario con raya, para la segunda o la que convive con un lleno a la vista. Las dos se dibujan
+ * con el botón del sistema, así que la forma sale de un solo lugar (ESPECIFICACION §2.7).
+ */
+type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'filled' | 'ruled';
 
 interface ButtonProps {
   label: string;
@@ -363,33 +370,38 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
   /** Working («Guardando…»): it takes no press, but keeps its solid colors instead of fading to gray (NUBE-174D). */
   busy?: boolean;
+  /** `filled` y `ruled`: por qué está apagado, escrito debajo (B3). */
+  reason?: string;
 }
 
-const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+type KitVariant = Exclude<ButtonVariant, 'filled' | 'ruled'>;
+const BUTTON_COLORS: Record<KitVariant, { bg: string; fg: string; border?: string }> = {
   primary: { bg: color.ink, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
   quiet: { bg: 'transparent', fg: color.blue },
-  // P3: the single action of a screen is an ink outline without fill, like «Compartir» in the quote preview (#201).
-  outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
-// P-21 (Orquestador): a faded ink outline read too light on cream; disabled, it turns gray at full strength (muted text
-// is 5.0:1 on cream) with a light line, so it still reads as «not yet» and its words stay legible.
-const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style, busy }: ButtonProps) {
-  const palette = disabled && !busy && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style, busy, reason }: ButtonProps) {
+  if (variant === 'filled' || variant === 'ruled') {
+    // Apagado: relleno tonal y su causa debajo, nunca opacidad. Ocupado: el lleno con su círculo, y la misma palabra.
+    return (
+      <SystemButton label={label} onPress={onPress} level={variant === 'filled' ? 'primario' : 'secundario'} disabled={disabled}
+        reason={reason} busy={busy} busyLabel={label} accessibilityLabel={accessibilityLabel} inline={compact} style={style} />
+    );
+  }
+  const palette = BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
       disabled={disabled || busy}
-      solidDisabled={busy || (disabled && variant === 'outline')}
+      solidDisabled={busy}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,
         compact && styles.compact,
-        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? (variant === 'outline' ? 1.5 : 1) : 0 },
-        variant !== 'quiet' && variant !== 'secondary' && variant !== 'outline' && shadow,
+        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? 1 : 0 },
+        variant !== 'quiet' && variant !== 'secondary' && shadow,
         style,
       ]}
     >

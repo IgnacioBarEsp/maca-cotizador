@@ -146,8 +146,8 @@ export function NewClientSheet({ api, clients, relationship, draft, onDraft, onC
           {/* Outside the scroll: with the keyboard open, also at 200 %, the only button stays in reach. */}
           <View style={styles.action}>
             {owner
-              ? <Button variant="outline" label="Usar esa ficha" onPress={() => onOpen(owner.id)} />
-              : <Button variant="outline" label={saving ? 'Guardando…' : 'Guardar clienta'} disabled={saving || !draft.name.trim()} onPress={() => void save()} />}
+              ? <Button variant="filled" label="Usar esa ficha" onPress={() => onOpen(owner.id)} />
+              : <Button variant="filled" label={saving ? 'Guardando…' : 'Guardar clienta'} disabled={saving || !draft.name.trim()} onPress={() => void save()} />}
           </View>
         </SafeAreaView>
       </KeyboardRoom>
