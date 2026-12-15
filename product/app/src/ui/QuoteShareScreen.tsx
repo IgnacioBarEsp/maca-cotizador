@@ -4,7 +4,7 @@
 // acciones de la florista en «⋮» y en hojas (VEREDICTO-LOTES-3-4, P5 Tarjeta: A).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { AppState, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { Share2 } from 'lucide-react-native';
 import { activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, isExpired, localDate, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { NOTE_MAX } from '../../../shared/src/domain/dictionary';
@@ -75,7 +75,6 @@ function onDay(instant: string | null, now: Date): string {
   return localDate(new Date(instant)) === localDate(now) ? ' hoy' : ` el ${formatShopDate(new Date(instant), now)}`;
 }
 
-/** «¿Cancelar esta cotización? Ya no podrás enviarla.» → la pregunta y su consecuencia, para la hoja. */
 /**
  * Lo que se hizo bien va al aviso flotante; si no cabe en él, a la banda. En los dos caminos conserva su «Deshacer»
  * (QA, m3 del #406: sin hoja de compartir, el aviso largo perdía la vuelta).
@@ -84,6 +83,7 @@ export function routeNotice(text: string, onUndo?: () => void): { toast: { text:
   return toastCopyFits(text) ? { toast: { text, onUndo } } : { band: { tone: 'pizarra', message: text, onUndo } };
 }
 
+/** «¿Cancelar esta cotización? Ya no podrás enviarla.» → la pregunta y su consecuencia, para la hoja. */
 function splitQuestion(text: string): { question: string; consequence: string } {
   const at = text.indexOf('?');
   return at < 0 ? { question: text, consequence: '' } : { question: text.slice(0, at + 1), consequence: text.slice(at + 1).trim() };
@@ -122,12 +122,27 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
   const menuRef = useRef<View>(null);
   const restoreFocus = useRef<'menu' | 'back' | null>(null);
 
+  // En la web la hoja retiene el foco mientras sale y, al desmontarse, lo suelta en la página: el destino se pide otra
+  // vez cuando ya se fue (`onClosed`), como el editor (QA R2 del #406, m2). Abrir otra hoja olvida el destino anterior.
+  const afterSheet = useRef<'menu' | 'back' | null>(null);
   useLayoutEffect(() => {
-    if (sheet !== null || busy || restoreFocus.current === null) return;
+    if (sheet !== null) { afterSheet.current = null; return; }
+    if (busy || restoreFocus.current === null) return;
+    afterSheet.current = restoreFocus.current;
     const target = restoreFocus.current === 'menu' ? menuRef.current : backControlRef.current;
     restoreFocus.current = null;
     target?.focus?.();
   }, [sheet, busy]);
+  const copyField = useRef<TextInput>(null);
+  const sheetNow = useRef(sheet);
+  sheetNow.current = sheet;
+  const sheetGone = () => {
+    // De «⋮» a «Guardar como ramo nuevo»: al irse, la hoja del menú le quita el foco al campo en la web.
+    if (sheetNow.current === 'copy') { copyField.current?.focus(); return; }
+    const kind = afterSheet.current;
+    afterSheet.current = null;
+    if (kind) (kind === 'menu' ? menuRef.current : backControlRef.current)?.focus?.();
+  };
 
   const writing = useRef(false);
   const card = useRef<View>(null);
@@ -414,12 +429,20 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
     }
   });
 
+  /** Quita el «Deshacer» vivo del aviso flotante y de la banda, que ya no tiene a dónde volver. */
+  const dropUndo = () => {
+    toast.dismiss();
+    setFeedback((now) => (now?.onUndo ? { tone: now.tone, message: now.message } : now));
+  };
   const cancelQuote = async () => {
     if (writing.current) return false;
     writing.current = true;
     setBusy(true);
     try {
-      return await changeStatus('cancelada');
+      const done = await changeStatus('cancelada');
+      // Lo que se podía deshacer ya no existe: una cotización cancelada no vuelve a «Por responder» (QA R2 del #406, m6).
+      if (done) dropUndo();
+      return done;
     } catch {
       return false;
     } finally {
@@ -527,11 +550,11 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
       <ActionFooter figure={shared?.finalPrice} money="total" detail={shared && shared.deposit !== '' ? `Anticipo ${shared.deposit}` : undefined}
         action={footerAction} />
 
-      <SystemSheet open={sheet === 'menu'} title="Acciones de la cotización" onClose={closeSheet}>
+      <SystemSheet open={sheet === 'menu'} title="Acciones de la cotización" onClose={closeSheet} onClosed={sheetGone}>
         <CardOptions options={options} />
       </SystemSheet>
 
-      <SystemSheet open={sheet === 'list'} title="Lista de flores de la tarjeta" dismissible={!busy} onClose={closeSheet}
+      <SystemSheet open={sheet === 'list'} title="Lista de flores de la tarjeta" dismissible={!busy} onClose={closeSheet} onClosed={sheetGone}
         footer={(
           <>
             <SystemButton label="Listo" disabled={busy} onPress={() => { onChangeDescription?.(listText.trim()); closeSheet(); }} />
@@ -542,7 +565,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
           maxLength={NOTE_MAX} editable={!busy} />
       </SystemSheet>
 
-      <SystemSheet open={sheet === 'copy'} title="Guardar como ramo nuevo" dismissible={!busy} onClose={closeSheet}
+      <SystemSheet open={sheet === 'copy'} title="Guardar como ramo nuevo" dismissible={!busy} onClose={closeSheet} onClosed={sheetGone}
         footer={(
           <>
             <SystemButton label="Guardar" disabled={!copyName.trim()} reason={copyName.trim() ? undefined : 'Falta el nombre del ramo'}
@@ -550,10 +573,10 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
             <SystemButton label="Cancelar" level="terciario" disabled={busy} onPress={closeSheet} />
           </>
         )}>
-        <SystemField label="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName} autoFocus selectTextOnFocus editable={!busy} />
+        <SystemField label="Nombre del ramo nuevo" inputRef={copyField} value={copyName} onChangeText={setCopyName} autoFocus selectTextOnFocus editable={!busy} />
       </SystemSheet>
 
-      <SystemSheet open={sheet === 'sent'} title={sentWords.question} dismissible={!busy} onClose={closeSheet}
+      <SystemSheet open={sheet === 'sent'} title={sentWords.question} dismissible={!busy} onClose={closeSheet} onClosed={sheetGone}
         footer={(
           <>
             <SystemButton label={sentAfterAllAction.confirm} busy={busy} busyLabel="Guardando…" onPress={() => { closeSheet(); sentAfterAll(); }} />
@@ -565,8 +588,8 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
 
       <ConfirmSheet open={sheet === 'cancel'} question={cancelWords.question} consequence={cancelWords.consequence}
         confirmLabel={cancelQuoteAction.confirm} busyLabel="Cancelando…" failedLabel="No se pudo cancelar. Intenta de nuevo."
-        onConfirm={async () => { const done = await cancelQuote(); if (done) setSheet(null); return done; }}
-        onCancel={closeSheet} busy={busy} />
+        onConfirm={async () => { const done = await cancelQuote(); if (done) { restoreFocus.current = 'back'; setSheet(null); } return done; }}
+        onCancel={closeSheet} onClosed={sheetGone} busy={busy} />
     </View>
   );
 }

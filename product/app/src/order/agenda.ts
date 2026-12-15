@@ -1,7 +1,7 @@
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { compareDelivery } from '../../../shared/src/domain/order';
 import { addDays, localDate } from '../../../shared/src/domain/quote';
-import { formatShopDate, formatShopDateTime } from '../catalog/format';
+import { formatShopClockTime, formatShopDate, formatShopDateTime } from '../catalog/format';
 import type { OrderRecord } from './repository';
 
 export const AGENDA_TABS = ['hoy', 'manana', 'proximos', 'cancelados'] as const;
@@ -69,12 +69,12 @@ export function agendaDateTime(at: string, now: Date = new Date()): string {
   return formatShopDateTime(at, now);
 }
 
+/**
+ * Las horas de un turno con a. m. y p. m., como Reglas (§2.8, `p7-turnos.html`): «11:30 a. m. – 2:30 p. m.». Antes decía
+ * «3 – 6», sin mitad del día (Fable, lote 4). El campo «Hora acordada» sigue pidiendo 24 horas.
+ */
 export function shiftHours(start: string, end: string): string {
-  const hour = (value: string) => {
-    const [hours, minutes] = value.split(':').map(Number);
-    return String((hours ?? 0) % 12 || 12) + (minutes ? ':' + String(minutes).padStart(2, '0') : '');
-  };
-  return hour(start) + ' – ' + hour(end);
+  return formatShopClockTime(start) + ' – ' + formatShopClockTime(end);
 }
 
 export function groupAgenda(orders: OrderRecord[]) {
