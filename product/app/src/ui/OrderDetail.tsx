@@ -254,7 +254,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           </>}
           {!mode && paymentNotice !== null && <Notice tone="ok">{paymentNotice}</Notice>}
           {balance > 0n && state !== 'cancelado'
-            ? <><Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />{stale && <Body muted>Se activa al volver a leer el pedido.</Body>}</>
+            ? <><Button variant="ruled" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />{stale && <Body muted>Se activa al volver a leer el pedido.</Body>}</>
             : (state !== 'cancelado' || payments.length > 0) && <>
               <ActionRow label="Ver pagos" disabled={busy || stale} onPress={() => select('payment-history')} />
               {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}

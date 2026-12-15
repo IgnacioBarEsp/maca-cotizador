@@ -127,7 +127,7 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
             editable={!busy} value={name} onChangeText={setName} />
           <OrderWrite plainLabel label="Nota del pago" multiline maxLength={NOTE_MAX} editable={!busy} value={note} onChangeText={setNote} />
         </OrderDisclosure>
-        <Button variant="outline" wrapLabel label={busy ? 'Guardando…' : 'Registrar venta pagada y entregada'}
+        <Button variant="filled" wrapLabel label={busy ? 'Guardando…' : 'Registrar venta pagada y entregada'}
           disabled={busy || !api.ordersEnabled || !canRegisterStoreSale(total)} onPress={() => void save()} />
       </>}
       {api.message !== '' && <Notice tone="error">{api.message}</Notice>}

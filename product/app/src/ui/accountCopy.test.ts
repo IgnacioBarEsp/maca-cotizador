@@ -75,11 +75,13 @@ describe('«Iniciar sesión» y «Crear cuenta», una tarea por pantalla (Orques
 });
 
 describe('detalles de diseño (Orquestador m3, m4, #292)', () => {
-  it('un botón de contorno desactivado se lee: gris pleno sobre el crema, sin desvanecer', () => {
+  // P-53, tarea 3.6, sustituye a P-21: el contorno ya no existe; el apagado del lleno y del secundario es el del botón del
+  // sistema, relleno tonal sin opacidad (B3), y el kit les pasa su causa.
+  it('un botón apagado se lee: relleno tonal pleno, sin desvanecer, con su causa', () => {
     const kit = source('kit.tsx');
-    expect(kit).toContain("const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };");
+    expect(kit).not.toMatch(/OUTLINE_DISABLED|variant === 'outline'|outline: \{/);
+    expect(kit).toMatch(/<SystemButton label=\{label\} onPress=\{onPress\} level=\{variant === 'filled' \? 'primario' : 'secundario'\} disabled=\{disabled\}\s*reason=\{reason\} busy=\{busy\} busyLabel=\{label\}/);
     expect(kit).toContain("disabled && !solidDisabled && styles.disabled");
-    expect(kit).toContain("solidDisabled={busy || (disabled && variant === 'outline')}");
   });
 
   it('los interruptores miden 48 px o más', () => {

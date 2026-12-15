@@ -43,7 +43,9 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
   importe de `ListRow` va en Caslon y en `figure` (m1 de R2 del #410).
   Tareas 3.6 y 3.7: lo editable del kit se lee por el lápiz, sin subrayado (regla 7), con las regresiones de
   `designContract.test.ts` sustituidas; tres pruebas de forma nuevas (`shapeRules.test.ts`); el precio de la tarifa del
-  chip en Caslon y `figure`. El contorno de los botones del kit viejo espera la decisión de Fable.
+  chip en Caslon y `figure`. El contorno de los botones del kit viejo (29 usos) se reparte por papel, como decidió Fable:
+  lleno B3 o secundario con raya, dibujados por `SystemButton`, con una prueba de los papeles y sus casos negativos
+  ([capturas](../ux/propuestas/p53/pr2/botones-por-papel/README.md)).
 - **Revisión R2 de QA del PR 1** (`REVISION-P53-1-R2.md`, fuera del repositorio): 1 Major. M1 corregido (tarea 2.8): `t.money`
   ya no va en una frase; cada importe en su `<Text>` (`AmountText`), en Caslon y `figure`, con su prueba. n1 (cantidad del
   `Stepper`) lo decidió Fable para el PR 3: Franklin 600 con ancho fijo.

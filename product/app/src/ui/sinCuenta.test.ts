@@ -10,7 +10,7 @@ describe('modo sin cuenta', () => {
     const catalog = source('CatalogScreen.tsx');
     expect(catalog).toContain("export const NO_ACCOUNT_TITLE = 'Tu catálogo del taller está en tu cuenta';");
     expect(catalog).toContain('const withoutAccount = api.session !== null && !api.session.linkedCode;');
-    expect(catalog).toContain('<Button label="Entrar con mi cuenta" variant="outline" onPress={onOpenAccount} />');
+    expect(catalog).toContain('<Button label="Entrar con mi cuenta" variant="filled" onPress={onOpenAccount} />');
     expect(catalog).toContain('<TextAction label="Empezar uno aquí" onPress={() => openSheet({ kind: \'ramo\', model: null })} />');
     const root = source('../shell/Root.tsx');
     expect(root).toContain("initialOpen={accountPending ? 'cuenta' : null}");

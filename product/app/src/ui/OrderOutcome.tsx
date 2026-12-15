@@ -68,7 +68,7 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
           <View style={styles.collect}>
             <Body muted>Falta cobrar</Body>
             <Text style={styles.due}>{amountDue}</Text>
-            <Button variant="outline" label="Cobrar ahora" disabled={locked} onPress={onCollect} />
+            <Button variant="filled" label="Cobrar ahora" disabled={locked} onPress={onCollect} />
           </View>
           <Text style={type.strong} accessibilityRole="header">Datos de la entrega con saldo pendiente</Text>
         </>}
@@ -90,11 +90,11 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
           {!locked && missing && <Text nativeID={DELIVERY_HINT} style={type.small}>{hints[missing]}</Text>}
         </View>
         {stale
-          ? <><Button wrapLabel variant="outline" label="Confirmar entrega" disabled onPress={confirmDelivery} />
-            <Body muted>Se activa al volver a leer el pedido.</Body></>
+          // P-53 (B3): apagado, tonal y con su causa escrita debajo.
+          ? <Button wrapLabel variant="filled" label="Confirmar entrega" disabled reason="Se activa al volver a leer el pedido." onPress={confirmDelivery} />
           : amountDue
           ? <Button wrapLabel variant="quiet" label="Entregar con saldo pendiente" disabled={locked || missing !== null} onPress={confirmDelivery} />
-          : <Button wrapLabel variant="outline" label="Confirmar entrega" disabled={locked || missing !== null} onPress={confirmDelivery} />}
+          : <Button wrapLabel variant="filled" label="Confirmar entrega" disabled={locked || missing !== null} onPress={confirmDelivery} />}
       </> : <>
         <View>
           {/* Lote 1, punto 2: the sheet names what is being cancelled and what was already paid. */}

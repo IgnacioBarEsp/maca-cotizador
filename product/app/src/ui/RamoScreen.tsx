@@ -548,7 +548,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
       {active ? (
         <>
           <TextAction label={saving ? 'Guardando…' : 'Guardar ramo'} disabled={saving || pickingPhoto} onPress={() => void save()} />
-          <Button variant="outline" compact label="Guardar y cotizar" accessibilityLabel="Guardar y cotizar a partir de este ramo"
+          <Button variant="filled" compact label="Guardar y cotizar" accessibilityLabel="Guardar y cotizar a partir de este ramo"
             disabled={saving || pickingPhoto} onPress={() => void save('quote')} style={styles.footerQuote} />
         </>
       ) : (
@@ -557,7 +557,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     </View>
   ) : showQuote ? (
     <View style={styles.footerWide}>
-      <Button variant="outline" label="Cotizar a partir de este ramo" disabled={saving || pickingPhoto} onPress={startQuote} />
+      <Button variant="filled" label="Cotizar a partir de este ramo" disabled={saving || pickingPhoto} onPress={startQuote} />
     </View>
   ) : undefined;
 
