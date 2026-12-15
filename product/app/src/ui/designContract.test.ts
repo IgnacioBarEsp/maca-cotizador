@@ -24,7 +24,6 @@ const hasBouquetSheetInPlaceContract = (text: string) =>
   && !/\b(?:InsumoPicker|PriceBox|color\.softGold)\b|<(?:Chips|Eyebrow|PaperSegments|AmountPanel|Card|Tag)\b/.test(text);
 
 const orderScreens = {
-  'OrderWizard.tsx': ['<ShopDateWrite', '<OrderWrite', '<PaperRow'],
   'StoreSale.tsx': ['<OrderWrite', '<OrderPaymentMethods', 'type.bigPrice'],
   'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
   'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
@@ -256,10 +255,6 @@ function houseActionViolations(read: (name: string) => string): string[] {
   const insumo = read('InsumoScreen.tsx');
   if ((insumo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !insumo.includes("{ label: 'Descartar cambios', danger: true")
     || !insumo.includes('label: `Sí, borrar «${material.name}»`, danger: true')) violations.push('confirmaciones del insumo en la ventana');
-  const wizard = read('OrderWizard.tsx');
-  if (!wizard.includes('<ConfirmWindow open={confirmLeave}') || !wizard.includes("{ label: 'Descartar el pedido', danger: true")) {
-    violations.push('salida de la conversión en la ventana');
-  }
   return violations;
 }
 
@@ -453,7 +448,6 @@ function waveOneViolations(read: (name: string) => string): string[] {
   if (!read('CatalogScreen.tsx').includes('{keepTogether(` · ${detail}`)}')) violations.push('unidad sola en Insumos');
   const orderKit = read('OrderKit.tsx');
   if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
-    || !read('OrderWizard.tsx').includes("<TextAction label={'Usar anticipo de ' + formatMoney(advance)}")
     || !/footer:\s*\{[^}]*paddingHorizontal:\s*space\.xl\b/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
   if (!read('../shell/Root.tsx').includes("'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'")) violations.push('A-14 bienvenida');
   const ramo = read('RamoScreen.tsx');
@@ -714,7 +708,6 @@ describe('contrato visual', () => {
     ['cifra sola en PriceEditor.tsx', 'PriceEditor.tsx', "{keepTogether(gain < 0 ? 'pierdes '", "{(gain < 0 ? 'pierdes '"],
     ['título partido en Cotizar', 'HomeScreen.tsx', "<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>", '<Title>¿Qué cotizamos hoy?</Title>'],
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
-    ['margen de 20', 'OrderWizard.tsx', "<TextAction label={'Usar anticipo de '", "<Button compact variant=\"quiet\" label={'Usar anticipo de '"],
     ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
     ['margen de 20', 'OrderDetail.tsx', 'paddingHorizontal: space.xl, paddingVertical: space.sm', 'paddingHorizontal: space.xs, paddingVertical: space.sm'],
     ['A-14 bienvenida', '../shell/Root.tsx', "'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'", "'Crea una clave de 10 letras o más.'"],
@@ -737,7 +730,6 @@ describe('contrato visual', () => {
     ['línea nativa', 'kit.tsx', "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }", "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.muted }"],
     ['línea nativa', 'kit.tsx', 'style={[style, native ? null : editableLine]}', 'style={[style, editableLine]}'],
     ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...displayTitle },', "nameText: { ...displayTitle, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
-    ['subrayado propio en OrderWizard.tsx', 'OrderWizard.tsx', 'borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },', 'borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },'],
     ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
   ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
@@ -1006,7 +998,6 @@ describe('contrato visual', () => {
       ['kit.tsx', "outline: { bg: 'transparent', fg: color.ink, border: color.ink },", 'outline: { bg: color.ink, fg: color.paper },', 'contorno en Tu cuenta'],
       ['InsumoScreen.tsx', '<ConfirmWindow open={leaving}', '<LeaveBar open={leaving}', 'confirmaciones del insumo en la ventana'],
       ['InsumoScreen.tsx', '<ConfirmWindow open={confirmDelete}', '<DeleteBar open={confirmDelete}', 'confirmaciones del insumo en la ventana'],
-      ['OrderWizard.tsx', '<ConfirmWindow open={confirmLeave}', '<LeaveBar open={confirmLeave}', 'salida de la conversión en la ventana'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
     }
@@ -1055,22 +1046,33 @@ describe('contrato visual', () => {
     expect(source('QuoteShareScreen.tsx')).toContain("{ label: 'Apartar pedido', onPress: step(convert), disabled: busy }");
   });
 
-  it('P-02 muestra cada operación en una pantalla sin pasos ni panel de importe', () => {
-    const wizard = source('OrderWizard.tsx');
+  // P-52 (lote 4, variante A de Fable) reemplaza P-02 y el punto 6 del lote 1 en «Apartar»: una sola pantalla sobre el sistema
+  // base, la fecha en chips y una sola salida llena en el pie que cambia de nombre con el dinero.
+  it('P-02 muestra la venta en tienda en una pantalla sin pasos ni panel de importe', () => {
     const sale = source('StoreSale.tsx');
-    expect(hasOrderConversionSingleScreenContract(wizard)).toBe(true);
     expect(hasOrderConversionSingleScreenContract(sale)).toBe(true);
-    expect(wizard).toContain('<OrderWrite');
-    expect(wizard).toContain('<PaperRow');
-    expect(wizard).not.toMatch(/\bdepositPaper\b/);
-    expect(wizard.indexOf('<ShopDateWrite')).toBeLessThan(wizard.indexOf('label="Entrega"'));
-    // Lote 1, punto 6: «Confirmar pedido» is the one filled exit of the wizard.
-    expect(wizard).toContain("<Button label={busy ? 'Guardando…' : 'Confirmar pedido'} busy={busy}");
     expect(sale).toContain('variant="outline" wrapLabel');
-    expect(wizard + sale).not.toContain('<Photo');
+    expect(sale).not.toContain('<Photo');
     for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
-      expect(hasOrderConversionSingleScreenContract(wizard + regression)).toBe(false);
+      expect(hasOrderConversionSingleScreenContract(sale + regression)).toBe(false);
     }
+  });
+
+  it('P-52: apartar es una pantalla del sistema con el pie estándar y sin estilos propios', () => {
+    const handWritten = /['"]#[0-9a-fA-F]{3,8}\b|rgba?\(|borderRadius:\s*\d|fontFamily\s*:|fontSize\s*:\s*\d|fontWeight\s*:|families\.|toneColors\(|from '\.\/theme'/;
+    for (const file of ['OrderWizard.tsx', 'orderReserveView.ts']) expect(source(file)).not.toMatch(handWritten);
+    const screen = source('OrderWizard.tsx');
+    expect(screen).toContain("import { useBack } from './kit';");
+    expect(screen).toContain('<SystemProvider scheme={EDITOR_SCHEME}>');
+    expect(screen).toContain('<ActionFooter label={footer.label} figure={footer.figure} money={footer.money}');
+    expect(screen.match(/<ActionFooter\b/g)).toHaveLength(1);
+    expect(screen).not.toMatch(/<SystemButton label="(?:Apartar|Confirmar)/);
+    // Lo elegido es pizarra con palomita (Chip con rol radio), nunca tinta llena (Fable, punto 1).
+    expect(screen).not.toMatch(/level="primario"/);
+    expect(screen).toMatch(/<Chip key=\{date\} role="radio"/);
+    expect(screen.indexOf('label="Fecha de entrega · obligatoria"')).toBeLessThan(screen.indexOf('label="Anticipo para apartar"'));
+    expect(screen).toContain('<ConfirmSheet open={sheet === \'leave\'}');
+    withMutatedCopy('OrderWizard.tsx', '  identity: {', "  identity: { borderRadius: 12,", (read) => expect(read('OrderWizard.tsx')).toMatch(handWritten));
   });
 
   it('el historial y la agenda usan el título como filtro en el lugar, sin segmentos, eyebrows ni tarjetas repetidas', () => {
@@ -1102,7 +1104,7 @@ describe('contrato visual', () => {
     expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
   });
 
-  it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderWizard.tsx'])('%s evita los controles segmentados y el recuadro de saldo', (file) => {
+  it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx'])('%s evita los controles segmentados y el recuadro de saldo', (file) => {
     const screen = source(file);
     expect(hasOrderDetailInPlaceContract(screen)).toBe(true);
     for (const forbidden of ['<AmountPanel', '<PaperSegments', '<Eyebrow', '<Tag', '<Chips']) {

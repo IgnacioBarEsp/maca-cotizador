@@ -15,7 +15,7 @@ import { OrderDetail, orderStep, paymentSavedLine, paymentSavedNotice } from './
 import { floristError } from '../shell/floristError';
 import { REFRESH_FAILED } from '../shell/session-action';
 import { TextAction } from './kit';
-import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
+import { buildCleanDeliveryInput, isValidCalendarDate } from './orderReserveView';
 import { StoreSale } from './StoreSale';
 import { acceptedWithoutOrder, agendaAmount, AgendaResults, OrdersScreen } from './OrdersScreen';
 import { QuoteHistoryScreen } from './QuoteLists';
@@ -780,26 +780,9 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(detail).not.toContain('Pedido guardado');
   });
 
-  it('muestra la conversión y la venta en tienda en una sola pantalla sin pasos ni segmentos', () => {
-    const quote = { id: 'cotizacion-ficticia', status: 'aceptada', clientId: 'cliente-ficticia', modelId: null,
-      title: 'Rosas rojas', finalPriceCents: 1000, lines: [] };
-    const wizardApi = {
-      ...api,
-      quoteData: { ...api.quoteData!, quotes: [quote], clients: [{ id: 'cliente-ficticia', name: 'Mariana' }] },
-    } as unknown as SessionApi;
-    const fromQuote = renderToStaticMarkup(createElement(OrderWizard, {
-      api: wizardApi, source: { kind: 'quote', id: quote.id }, orderId: 'nuevo-pedido', onBack() {}, onSaved() {},
-    }));
-    expect(fromQuote).toContain('Apartar el pedido');
-    expect(fromQuote).toContain('Rosas rojas · Mariana');
-    expect(fromQuote).toContain('aria-label="Fecha de entrega · obligatoria" value=""');
-    // Lote 1, punto 6: one filled exit, and the suggested deposit named with its figure.
-    expect(fromQuote).toContain('<button disabled="">Confirmar pedido</button>');
-    expect(fromQuote).toContain('<span>Sugerido $5.00</span>');
-    expect(fromQuote).toContain('$10.00 total');
-    expect(fromQuote).not.toMatch(/Continuar al|Guardar pedido|Convertir en pedido|¿Cuándo lo entregas/);
-    expect(fromQuote).not.toContain('data-stacked');
-
+  // P-52 (lote 4): «Apartar pedido» se prueba con los dobles del sistema en OrderWizard.test.ts.
+  it('muestra la venta en tienda en una sola pantalla sin pasos ni segmentos', () => {
+    const wizardApi = { ...api, quoteData: { ...api.quoteData!, clients: [] } } as unknown as SessionApi;
     const counter = renderToStaticMarkup(createElement(StoreSale, {
       api: wizardApi,
       source: { kind: 'counter', id: 'venta-ficticia', draft: { title: 'Ramo de mostrador', modelId: null, clientId: null, finalPriceCents: 1000 } as never },
@@ -812,16 +795,6 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(counter).toContain('data-variant="outline">Registrar venta pagada y entregada</button>');
     expect(counter).not.toContain('Fecha de entrega');
     expect(counter).not.toContain('Escribir dirección');
-  });
-
-  it('pone el anticipo sugerido fuera del importe recibido vacío y sin texto de ayuda', () => {
-    const markup = renderToStaticMarkup(createElement(OrderDepositFields, {
-      deposit: '', onDeposit() {}, total: 1000, advance: 500, method: 'efectivo', onMethod() {},
-    }));
-    expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
-    expect(markup).toContain('de $10.00');
-    expect(markup).not.toContain('Escribe lo que recibiste.');
-    expect(markup).toContain('<button data-row="text">Usar anticipo de $5.00</button>');
   });
 
   it('valida fechas reales de calendario y sanea campos ocultos al preparar la conversión', () => {
