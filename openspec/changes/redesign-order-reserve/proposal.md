@@ -11,6 +11,8 @@ Issue: [#407](https://github.com/IgnacioBarEsp/maca-cotizador/issues/407). Galer
 - Piezas del lote 1 (#402) tal como están: «Sí, anotar de más» con `overpayment` (movida a `overpayment.ts` y reexportada desde `OrderPayments.tsx`, sin cambiar su regla), `StaleViewNotice` y `screenMessage`.
 - `flows/contract.ts`, `flows/registry.ts` y `10-flujos.md`: «Apartar con …» y «Apartar sin anticipo» son acciones con dinero vigiladas; se van «Confirmar pedido», «Pagó todo» y «Quitar excepción» del asistente (58 acciones declaradas).
 - `scripts/capturar-apartar-pedido.mjs` y `brokenWords` con la opción `slides`: capturas en Edge a 360 × 800 en Día, Noche y 200 %; las palabras de una fila que se desliza no cuentan como fuera de la pantalla.
+- `product-orders`: el requisito «Single-screen in-place order conversion and counter sale» deja las formas de P-37 («Confirmar pedido», filas con palomita de tinta, una sección abierta a la vez, interruptor de tarjeta) y describe P-52; la venta en tienda no cambia.
+- Mapa de aceptación: CA-PED-03 y su escenario citan la prueba de P-52 y la de la venta en tienda.
 
 ## Non-goals
 
