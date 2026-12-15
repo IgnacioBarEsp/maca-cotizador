@@ -12,7 +12,7 @@ import { Icon } from './art';
 import { QuestionLine, RuleSheet, sheetStyles, useDeliveryWrites } from './DeliverySheets';
 import { isZoneQuestion, rulesOf } from './deliveryRules';
 import { BackBar, Button, Notice, scalableSize, Screen, Tap, TextAction, Title, useBack } from './kit';
-import { SheetField } from './NewClientSheet';
+import { SheetField } from './SheetField';
 import { BowRule } from './OrderKit';
 import { pricingMoney } from './pricingPreview';
 import { color, space, TARGET, type } from './theme';

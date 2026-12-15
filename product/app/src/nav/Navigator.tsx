@@ -24,6 +24,8 @@ import { AjustesScreen } from '../ui/AjustesScreen';
 import { BackScope } from '../ui/back';
 import { BudgetScreen } from '../ui/BudgetScreen';
 import { CatalogScreen, type CatalogResult } from '../ui/CatalogScreen';
+import { ClientaFormScreen } from '../ui/ClientaFormScreen';
+import { ClientaScreen } from '../ui/ClientaScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { InsumoScreen } from '../ui/InsumoScreen';
@@ -206,8 +208,9 @@ function CatalogTab() {
 
 function ClientsTab() {
   const { api } = useShell();
-  const { newQuote, openOrder, openQuote } = useActions();
-  return <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={openOrder} onNewQuote={newQuote} />;
+  const { nav } = useActions();
+  return <ClientsScreen api={api} onOpen={(id) => { api.setMessage(''); nav.navigate('Clienta', { id }); }}
+    onNew={(start) => { api.setMessage(''); nav.navigate('DatosClienta', { id: null, ...start }); }} />;
 }
 
 function HomeTabs() {
@@ -380,26 +383,29 @@ function OrderRoute({ navigation, route }: Props<'Pedido'>) {
 
 /**
  * Una ficha con cambios pregunta antes de irse, venga de donde venga la salida: «‹», «atrás» de Android o el navegador.
- * `finish` sale sin preguntar, cuando la ficha ya guardó o borró.
+ * `finish` sale sin preguntar, cuando la ficha ya guardó o borró: regresa, o sigue a donde diga `next`.
  */
 function useLeaveGuard(navigation: { dispatch: (action: NavigationAction) => void; goBack: () => void }) {
   const [dirty, setDirty] = useState(false);
   const [action, setAction] = useState<NavigationAction | null>(null);
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState<{ next?: NavigationAction } | null>(null);
   usePreventRemove(dirty && !finished, ({ data }) => setAction(data.action));
-  useEffect(() => { if (finished) navigation.goBack(); }, [finished]);
+  useEffect(() => {
+    if (finished?.next) navigation.dispatch(finished.next);
+    else if (finished) navigation.goBack();
+  }, [finished]);
   return {
     onDirtyChange: setDirty,
     leaving: action !== null,
     onStay: () => setAction(null),
     onLeave: () => { setAction(null); if (action) navigation.dispatch(action); },
-    finish: () => { setAction(null); setFinished(true); },
+    finish: (next?: NavigationAction) => { setAction(null); setFinished({ next }); },
   };
 }
 
 /** Se borró en otro teléfono mientras su ficha estaba por abrirse. */
-const goneFromCatalog = (title: string, onBack: () => void) => (
-  <View style={styles.centered}><EmptyState kind="primer-uso" title={title} body="Puede que alguien del taller lo haya borrado." action={{ label: 'Volver', onPress: onBack }} /></View>
+const goneFile = (title: string, onBack: () => void) => (
+  <View style={styles.centered}><EmptyState kind="primer-uso" title={title} body="Puede que alguien del taller lo borrara." action={{ label: 'Volver', onPress: onBack }} /></View>
 );
 
 function BouquetRoute({ navigation, route }: Props<'Ramo'>) {
@@ -411,7 +417,7 @@ function BouquetRoute({ navigation, route }: Props<'Ramo'>) {
   // Se recuerda el último que se vio: al borrarlo, la ficha no parpadea mientras se va.
   const seen = useRef<ModelRecord | null>(null);
   seen.current = api.catalog?.models.find((model) => model.id === id) ?? seen.current;
-  if (id && !seen.current) return goneFromCatalog('Este ramo ya no está en tu catálogo.', navigation.goBack);
+  if (id && !seen.current) return goneFile('Este ramo ya no está en tu catálogo.', navigation.goBack);
   return (
     <ToastProvider>
       <RamoScreen {...guard} api={api} model={seen.current} initialName={name} backLabel={backLabel} onBack={navigation.goBack} onQuote={beginQuote}
@@ -428,9 +434,36 @@ function SupplyRoute({ navigation, route }: Props<'Insumo'>) {
   const { id, name } = route.params;
   const seen = useRef<MaterialRecord | null>(null);
   seen.current ??= api.catalog?.materials.find((material) => material.id === id) ?? null;
-  if (id && !seen.current) return goneFromCatalog('Esta flor o insumo ya no está en tu catálogo.', navigation.goBack);
+  if (id && !seen.current) return goneFile('Esta flor o insumo ya no está en tu catálogo.', navigation.goBack);
   return <InsumoScreen {...guard} api={api} material={seen.current} initialName={name} backLabel={backLabel} onBack={navigation.goBack}
     onDone={(text, undo) => { setCatalogResult({ text, undo, tab: 'insumos' }); finish(); }} />;
+}
+
+function ClientRoute({ navigation, route }: Props<'Clienta'>) {
+  const { api } = useShell();
+  const { newQuote, openOrder, openQuote } = useActions();
+  const backLabel = useBackLabel(route.key);
+  const { id } = route.params;
+  const client = api.quoteData?.clients.find((entry) => entry.id === id);
+  if (!client) return goneFile('Esta ficha ya no está.', navigation.goBack);
+  return (
+    <ToastProvider>
+      <ClientaScreen api={api} client={client} backLabel={backLabel} onBack={navigation.goBack} onOpenOrder={openOrder} onNewQuote={() => newQuote(id)}
+        onEdit={() => { api.setMessage(''); navigation.navigate('DatosClienta', { id }); }}
+        onOpenQuote={(quoteId) => { const quote = api.quoteData?.quotes.find((entry) => entry.id === quoteId); if (quote) openQuote(quote); }} />
+    </ToastProvider>
+  );
+}
+
+function ClientFormRoute({ navigation, route }: Props<'DatosClienta'>) {
+  const { api } = useShell();
+  const { finish, ...guard } = useLeaveGuard(navigation);
+  const backLabel = useBackLabel(route.key);
+  const { id, name, phone } = route.params;
+  const client = api.quoteData?.clients.find((entry) => entry.id === id) ?? null;
+  if (id && !client) return goneFile('Esta ficha ya no está.', navigation.goBack);
+  return <ClientaFormScreen {...guard} api={api} client={client} start={{ name, phone }} backLabel={backLabel} onBack={navigation.goBack}
+    onOpen={(other) => navigation.push('Clienta', { id: other })} onDone={(saved) => finish(id ? undefined : StackActions.replace('Clienta', { id: saved }))} />;
 }
 
 /** Precios a medio cambiar: salir de Ajustes los perdería, así que se pregunta, venga de donde venga la salida. */
@@ -471,6 +504,8 @@ function Routes() {
       <Stack.Screen name="Ajustes" component={SettingsRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Ramo" component={BouquetRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Insumo" component={SupplyRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Clienta" component={ClientRoute} />
+      <Stack.Screen name="DatosClienta" component={ClientFormRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="VentaRamos" component={SalePickRoute} />
       <Stack.Screen name="Venta" component={SaleRoute} />
       <Stack.Screen name="Pedido" component={OrderRoute} />

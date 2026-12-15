@@ -7,7 +7,7 @@ import type { SessionApi } from '../shell/useSession';
 import { formatSpecialDate } from '../specialDates/dates';
 import { Icon } from './art';
 import { BackBar, Body, Button, displayTitle, editableInputLine, Heading, Notice, scalableSize, Screen, TextAction, Tap, useBack } from './kit';
-import { SheetField } from './NewClientSheet';
+import { SheetField } from './SheetField';
 import {
   defaultSeason, GROUP_NAMES, readOtherSeason, SEASON_KINDS, SEASON_NAMES, seasonDatesLine, seasonOrdersOf, seasonResultsView,
   type SeasonKind,
