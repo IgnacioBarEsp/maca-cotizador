@@ -134,12 +134,12 @@ function priceAncestorStyles(text: string): string {
         }
       }
     }
-    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === 'FinalPrice') price = node;
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'FinalPrice') price = node;
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === 'PriceSummary') price = node;
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'PriceSummary') price = node;
     ts.forEachChild(node, read);
   }
   read(file);
-  if (!price) throw new Error('Falta FinalPrice en el editor.');
+  if (!price) throw new Error('Falta PriceSummary en el editor.');
 
   const ancestors: string[] = [];
   for (let node = price.parent; node && !ts.isFunctionDeclaration(node); node = node.parent) {
@@ -683,7 +683,9 @@ describe('contrato visual', () => {
     expect(contrast(color.switchOff, color.paper)).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow sin tarjeta alrededor', (file) => {
+  // P-50 (lote 4) reemplaza en el editor la receta de RecipeRow sin tarjeta: allí la receta va en la tarjeta de superficie
+  // del sistema base, con el selector en cada renglón (prueba de abajo). La ficha del ramo sigue igual.
+  it.each(['RamoScreen.tsx'])('%s arma la receta con RecipeRow sin tarjeta alrededor', (file) => {
     const text = source(file);
     expect(text).toContain('<RecipeRow');
     expect(text).toContain('style={styles.recipe}');
@@ -748,41 +750,37 @@ describe('contrato visual', () => {
     expect(styleOf('QuoteShareScreen.tsx', 'totalLabel')).toContain('...type.small');
   });
 
-  it('el editor usa el stepper de la casa, los nombres subrayados y el paso a lo ancho (P-37 A)', () => {
+  // P-50 (lote 4, variante A de Fable) reemplaza P-37 A en el editor: el editor vive sobre el sistema base, «Ver para
+  // enviar» es el primario del pie junto al precio y la ganancia, y la receta va en su tarjeta con el selector por renglón.
+  // Los nombres subrayados de la casa siguen en el kit para las pantallas que aún lo usan.
+  it('el editor usa el sistema base: barra con «Mostrador», precio héroe, tarifas en chips, receta en tarjeta y pie de acción (P-50)', () => {
     const editor = source('QuoteFlow.tsx');
-    expect(editor).toContain('<Title>Ajustar la cotización</Title>');
-    expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
+    expect(editor).toMatch(/<SystemProvider scheme=\{EDITOR_SCHEME\}>/);
+    expect(editor).toContain('<EditorTopBar');
+    expect(editor).toMatch(/<AmountField[^>]+label="Precio de la cotización"/);
+    expect(editor).toContain('<TariffChips');
+    expect(editor).toMatch(/<RecipeCard>[\s\S]*<RecipeLine[\s\S]*<AddLineButton[\s\S]*<\/RecipeCard>/);
+    expect(editor).toMatch(/<ActionFooter[\s\S]*?label: 'Ver para enviar'/);
+    for (const old of ['<BackBar', '<Title>', '<Tap ', '<Toggle', '<RecipeRow', '<FinalPrice', '<PriceChoices', "from './theme'"]) expect(editor).not.toContain(old);
     expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
-    expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver la cotización para enviar'/);
-    // P-37 A (#353): «Ver la cotización para enviar» is the only action of the editor, so it is a full-width outline, never filled.
-    expect(styleOf('QuoteFlow.tsx', 'send')).toMatch(/borderWidth: 1\.5, borderColor: color\.ink/);
-    expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor/);
-    expect(styleOf('QuoteFlow.tsx', 'footer')).toContain("alignItems: 'stretch'");
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
   });
 
-  it('rechaza chips, segmentos, eyebrows y recuadros en el precio y la ganancia', () => {
+  it('P-50: el precio es el campo héroe y la línea «Te cuesta · ganas» va sin recuadro', () => {
     const file = 'QuoteFlow.tsx';
     const check = (read: (name: string) => string) => {
       const editor = read(file);
-      const price = renderedKitSource(file, editor, ['FinalPrice']);
-      expect(editor).not.toMatch(/<(?:Chips|Segmented|PaperSegments|Eyebrow|Tag|Card|AmountPanel)\b|type\.(?:eyebrow|label)\b/);
-      expect(price).not.toMatch(/backgroundColor\s*:|border(?:Color|Radius|Width|Top|Right|Left)\w*\s*:/);
+      expect(editor).toMatch(/<AmountField[^>]+label="Precio de la cotización"/);
       expect(priceAncestorStyles(editor)).not.toMatch(/unresolvedStyle|(?:background\w*|border\w*)\s*:/);
     };
     check(source);
-    expect(styleOf(file, 'amountType')).toContain('fontAssets.serif');
-    for (const generic of ['Chips', 'Segmented', 'PaperSegments', 'Eyebrow']) {
-      withMutatedCopy(file, '<FinalPrice', '<' + generic + ' /><FinalPrice', (read) => expect(() => check(read)).toThrow());
-    }
-    const standalonePrice = /<FinalPrice[\s\S]*?\/>/.exec(source(file))?.[0];
-    expect(standalonePrice).toBeTruthy();
-    withMutatedCopy(file, standalonePrice!, '<View style={styles.footer}>' + standalonePrice + '</View>',
-      (read) => expect(() => check(read)).toThrow());
-    for (const panel of ['backgroundColor: color.softGold', 'borderWidth: 1']) {
+    expect(styleOf('quoteEditorParts.tsx', 'summary')).not.toMatch(/background|border/);
+    expect(styleOf('system/AmountField.tsx', 'input')).toBeTruthy();
+    const summary = /<PriceSummary[\s\S]*?\/>/.exec(source(file))?.[0];
+    expect(summary).toBeTruthy();
+    for (const panel of ['backgroundColor: c.surface', 'borderWidth: 1']) {
       withMutatedCopy(file, '  price: {', '  price: { ' + panel + ',', (read) => expect(() => check(read)).toThrow());
-      withMutatedCopy(file, standalonePrice!, '<View style={{ ' + panel + ' }}>' + standalonePrice + '</View>',
-        (read) => expect(() => check(read)).toThrow());
+      withMutatedCopy(file, summary!, '<View style={{ ' + panel + ' }}>' + summary + '</View>', (read) => expect(() => check(read)).toThrow());
     }
   });
 

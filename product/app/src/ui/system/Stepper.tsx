@@ -1,27 +1,49 @@
 // Selector de cantidad: − y + de 48 × 48 en relleno tonal (sin contorno), cifra tabular al centro. En el mínimo el −
 // queda al 38 % y no responde; en el máximo, el +. El lector oye «Quitar uno, Tallos» y «Agregar uno, Tallos», y la
 // cifra se anuncia al cambiar. Cuenta piezas, no dinero.
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+// Lote 4 (P-50, receta del editor de cotización): con `input` la cifra es un campo numérico que se escribe («½» de
+// paquete, 7 decimales), con anillo de foco visible y borde terracota si lo escrito no se lee; `step` da pasos de medio
+// paquete y `labelHidden` quita el nombre de arriba cuando ya lo dice la fila.
+import { useState, type Ref } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
+import { haloOf } from './TextField';
 import { tonalOf } from './tonal';
 import { DISABLED_OPACITY, heights, iconTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
+
+export interface StepperInput {
+  /** Lo escrito, tal cual: «4», «0.5». */
+  text: string;
+  onChangeText: (text: string) => void;
+  /** Lo escrito no se lee como cantidad: se marca en terracota. */
+  invalid?: boolean;
+  inputRef?: Ref<TextInput>;
+}
 
 export interface StepperProps {
   value: number;
   onChange: (value: number) => void;
   min?: number;
   max?: number;
-  /** «Tallos», «Ramos». */
+  /** De cuánto en cuánto: 1 pieza, 0.5 paquete. */
+  step?: number;
+  /** «Tallos», «Ramos», o el nombre de la flor en la receta. */
   label: string;
   /** «tallos», «pzas». */
   unit?: string;
+  /** El nombre ya lo dice la fila: no se escribe arriba, solo se oye. */
+  labelHidden?: boolean;
+  input?: StepperInput;
+  disabled?: boolean;
 }
 
 /** El siguiente valor, siempre dentro de [min, max]. */
-export function stepValue(value: number, delta: 1 | -1, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value + delta));
+export function stepValue(value: number, delta: 1 | -1, min: number, max: number, step = 1): number {
+  // En décimos de paso para que 0.5 + 0.5 no arrastre decimales de coma flotante.
+  const next = Math.round((value + delta * step) * 1e7) / 1e7;
+  return Math.min(max, Math.max(min, next));
 }
 
 function StepButton({ icon, spoken, disabled, onPress }: { icon: LucideIcon; spoken: string; disabled: boolean; onPress: () => void }) {
@@ -39,19 +61,45 @@ function StepButton({ icon, spoken, disabled, onPress }: { icon: LucideIcon; spo
   );
 }
 
-export function Stepper({ value, onChange, min = 0, max = Number.POSITIVE_INFINITY, label, unit }: StepperProps) {
+function QuantityInput({ label, unit, input, disabled }: { label: string; unit?: string; input: StepperInput; disabled: boolean }) {
   const { c, t } = useSystem();
-  const atMin = value <= min;
-  const atMax = value >= max;
+  const [focused, setFocused] = useState(false);
+  const ring = input.invalid ? c.terracota : focused ? c.ink : 'transparent';
+  const halo = focused && Platform.OS === 'web' ? { boxShadow: `0 0 0 3px ${haloOf(c.ink)}` } : null;
+  return (
+    <TextInput
+      ref={input.inputRef}
+      accessibilityLabel={unit ? `Cantidad de ${label}, en ${unit}` : `Cantidad de ${label}`}
+      aria-invalid={input.invalid ? true : undefined}
+      value={input.text}
+      onChangeText={input.onChangeText}
+      editable={!disabled}
+      keyboardType="decimal-pad"
+      inputMode="decimal"
+      enterKeyHint="done"
+      selectTextOnFocus
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[t.rowTitle, t.money, styles.input, { color: c.ink, borderColor: ring }, halo]}
+    />
+  );
+}
+
+export function Stepper({ value, onChange, min = 0, max = Number.POSITIVE_INFINITY, step = 1, label, unit, labelHidden = false, input, disabled = false }: StepperProps) {
+  const { c, t } = useSystem();
+  const atMin = disabled || value <= min;
+  const atMax = disabled || value >= max;
   const figure = unit ? `${value} ${unit}` : String(value);
   return (
     <View style={styles.wrap}>
-      <Text style={[t.label, { color: c.meta }]}>{label}</Text>
+      {labelHidden ? null : <Text style={[t.label, { color: c.meta }]}>{label}</Text>}
       <View style={styles.row}>
-        <StepButton icon={Minus} spoken={`Quitar uno, ${label}`} disabled={atMin} onPress={() => onChange(stepValue(value, -1, min, max))} />
-        <Text accessibilityLabel={`${label}: ${figure}`} accessibilityLiveRegion="polite"
-          style={[t.rowTitle, t.money, styles.figure, { color: c.ink }]}>{figure}</Text>
-        <StepButton icon={Plus} spoken={`Agregar uno, ${label}`} disabled={atMax} onPress={() => onChange(stepValue(value, 1, min, max))} />
+        <StepButton icon={Minus} spoken={`Quitar uno, ${label}`} disabled={atMin} onPress={() => onChange(stepValue(value, -1, min, max, step))} />
+        {input ? <QuantityInput label={label} unit={unit} input={input} disabled={disabled} /> : (
+          <Text accessibilityLabel={`${label}: ${figure}`} accessibilityLiveRegion="polite"
+            style={[t.rowTitle, t.money, styles.figure, { color: c.ink }]}>{figure}</Text>
+        )}
+        <StepButton icon={Plus} spoken={`Agregar uno, ${label}`} disabled={atMax} onPress={() => onChange(stepValue(value, 1, min, max, step))} />
       </View>
     </View>
   );
@@ -63,4 +111,9 @@ const styles = StyleSheet.create({
   step: { width: heights.touch, height: heights.touch, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   overlay: { backgroundColor: PRESSED_OVERLAY },
   figure: { minWidth: heights.touch, textAlign: 'center', flexShrink: 1 },
+  // 48 de alto y de ancho mínimo; el borde de 2 es el anillo de foco (tinta) o el error (terracota), transparente en reposo.
+  input: {
+    minWidth: heights.touch, minHeight: heights.touch, maxWidth: 96, paddingHorizontal: spacing.s4, paddingVertical: 0, textAlign: 'center',
+    borderWidth: 2, borderRadius: radii.field - spacing.s4, outlineStyle: 'none',
+  } as object,
 });

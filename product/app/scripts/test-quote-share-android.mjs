@@ -81,7 +81,7 @@ test('Android contesta CANCELED aunque se elija WhatsApp (P-06) en Edge', { time
       await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
       await page.getByRole('button', { name: /^Desde un ramo/ }).click();
       await page.getByRole('button', { name: /Ramo de rosas de muestra/ }).click();
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').click();
       await button('Lía Ficticia, Nueva').click();
       await heading('Lista para enviar').waitFor();
       await ready(captureFails ? 'Enviar texto' : 'Enviar');

@@ -54,7 +54,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
     const button = (name) => page.getByRole('button', { name, exact: true });
     const rules = page.getByRole('radiogroup', { name: 'Precios de tu regla' });
     const rulePrices = rules.getByRole('radio');
-    const price = page.getByRole('textbox', { name: 'Tu precio final, lo que vas a cobrar' });
+    const price = page.getByRole('textbox', { name: 'Precio de la cotización, en pesos' });
     const quantity = (name) => page.getByRole('textbox', { name: new RegExp('^Cantidad de ' + name + ' en ') });
     const season = page.getByRole('switch', { name: 'Precios de temporada' });
     const materials = page.getByRole('searchbox', { name: 'Buscar flor o insumo' }).or(page.getByRole('textbox', { name: 'Buscar flor o insumo' }));
@@ -97,7 +97,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       await page.getByRole('button', { name: /^Desde un ramo/ }).click();
       await page.getByRole('button', { name: /Ramo de rosas de muestra/ }).click();
       await price.waitFor();
-      await button('Para, Elige a la clienta').click();
+      await page.getByTestId('identidad').click();
       await button('Lía Ficticia, Nueva').click();
       await button('Para, Lía Ficticia').waitFor();
       await toTop();
@@ -146,7 +146,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       assert.deepEqual(await rulePrices.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().y))), before);
       assert.equal(Number(await price.inputValue()), secondPrice);
       await capture('p03-segundo-precio');
-      await tap(button('Ver la cotización para enviar'));
+      await tap(button('Ver para enviar'));
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
       counts.usual = taps;
       assert.ok(taps <= 7, String(taps));
@@ -180,7 +180,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       await button('Motivo, Cliente recurrente').waitFor();
       await noSideScroll();
       await capture('p03-motivo');
-      await tap(button('Ver la cotización para enviar'));
+      await tap(button('Ver para enviar'));
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
       counts.long = taps;
       const state = await page.evaluate(() => globalThis.editorState());

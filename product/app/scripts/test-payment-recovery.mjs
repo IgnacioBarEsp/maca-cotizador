@@ -262,7 +262,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 360), true);
   await capture('pedido-rechazado');
   await button('Recuperar en una cotización').click();
-  await button('Ver la cotización para enviar').waitFor();
+  await button('Ver para enviar').waitFor();
   await button('Nombre del ramo en la tarjeta, Ramo de peonias').waitFor();
 
   // Anotar el anticipo en otro pedido no se lleva la captura, y descartarla con el anticipo pendiente lo dice.

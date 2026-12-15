@@ -1,0 +1,234 @@
+// Lote 4 · P-50: las piezas del editor de cotización dibujadas con el sistema base, en Día y Noche y al 200 %. Datos
+// ficticios: rosa a $100.00 el tallo (×2.6 = $1,040.00 por 4 tallos), como en datos.js del prototipo.
+import { createElement, type ReactElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const textScale = vi.hoisted(() => ({ value: 1 }));
+vi.mock('react-native', async () => (await import('./system/testDoubles')).reactNativeDouble);
+vi.mock('react-native-reanimated', async () => (await import('./system/testDoubles')).reanimatedDouble);
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
+vi.mock('lucide-react-native', async () => {
+  const d = await import('./system/testDoubles');
+  return d.lucideDouble([...d.LUCIDE_NAMES, 'Eye', 'EyeOff', 'ChevronLeft']);
+});
+vi.mock('./kit', () => ({ useReducedMotion: () => false }));
+vi.mock('./sheet', () => ({
+  Modal: ({ visible, children }: { visible: boolean; children: ReactNode }) => visible ? createElement('section', { role: 'dialog' }, children) : null,
+  KeyboardRoom: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('./textScale', () => ({
+  LARGE_TEXT: 1.5, TITLE_MAX_SCALE: 1.3, ONE_LINE_MAX_SCALE: 1.2, useTextScale: () => textScale.value, cappedSize: (size: number) => size,
+}));
+
+import { recoverQuoteDraft } from '../quote/repository';
+import {
+  AddLineButton, CounterBanner, EditorTopBar, IdentityCard, IdentityForm, PriceSummary, RecipeHeader, RecipeLine, SeasonRow, TariffChips,
+} from './quoteEditorParts';
+import { manualPriceNote, tariffChips, type MaterialLine } from './quoteEditorView';
+import { SystemProvider } from './system/SystemProvider';
+import { readable } from './system/testDoubles';
+import { contrast, palettes } from './system/tokens';
+
+function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia') {
+  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: false }, node)));
+}
+
+/** El estilo aplanado del primer control con ese nombre, leído del HTML ya legible. */
+function styleOf(markup: string, label: string): Record<string, unknown> {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(`aria-label="${escaped}"[^>]*?data-style="(\\{.*?\\})"(?=[ >/])`).exec(markup);
+  return match ? JSON.parse(match[1]!) as Record<string, unknown> : {};
+}
+
+afterEach(() => { textScale.value = 1; });
+
+const FACTORS = [
+  { id: 'base', label: '100 %', multiplier: '2.6', isBase: true },
+  { id: 'f80', label: '80 %', multiplier: '1.8', isBase: false },
+  { id: 'f75', label: '75 %', multiplier: '1.75', isBase: false },
+];
+const ROSA: MaterialLine = {
+  type: 'material', materialId: 'rosa', name: 'Rosa roja', kind: 'flor', recipeUnit: 'tallo', measure: 'unidad', qty: '4',
+  packagePriceCents: 10000, unitsPerPackage: 1, applyFactor: true, seasonApplied: false, note: null,
+} as MaterialLine;
+
+function draft(finalPriceCents: number | null = 104000, budgetCents: number | null = null) {
+  const base = recoverQuoteDraft({ entry: 'modelo', modelId: null, variantId: null, clientId: null, title: 'Ramo Luna', lines: [ROSA], finalPriceCents }, FACTORS, 'independent');
+  return { ...base, budgetCents };
+}
+
+describe('P-50 · barra y mostrador', () => {
+  const bar = (counter: boolean) => createElement(EditorTopBar, { backLabel: 'Cotizar', onBack: () => undefined, counter, onToggleCounter: () => undefined });
+
+  it('«‹ Cotizar» y la cápsula «Mostrador» con nombre escrito, como interruptor', () => {
+    const off = draw(bar(false));
+    expect(off).toContain('aria-label="Regresar a Cotizar"');
+    expect(off).toMatch(/role="switch"[^>]*aria-checked="false"/);
+    expect(off).toContain('>Mostrador<');
+    expect(off).toContain('data-icon="Eye"');
+    const on = draw(bar(true));
+    expect(on).toMatch(/role="switch"[^>]*aria-checked="true"/);
+    expect(on).toContain('>Mostrador activo<');
+    expect(on).toContain('data-icon="EyeOff"');
+  });
+
+  it('la barra de mostrador dice qué se oculta y deja volver con «Mostrar» de 48', () => {
+    const markup = draw(createElement(CounterBanner, { onShow: () => undefined }));
+    expect(markup).toContain('Vista de mostrador · costo y ganancia ocultos');
+    expect(styleOf(markup, 'Mostrar costo y ganancia').minHeight).toBe(48);
+  });
+});
+
+describe('P-50 · identidad y precio', () => {
+  it('la tarjeta de identidad nombra el ramo y la clienta, o pide elegirla', () => {
+    const chosen = draw(createElement(IdentityCard, { title: 'Ramo Luna', clientName: 'Ana Ficticia', photo: null, onPress: () => undefined }));
+    expect(chosen).toContain('aria-label="Ramo Luna, Para: Ana Ficticia"');
+    expect(chosen).toContain('"minHeight":68');
+    const missing = draw(createElement(IdentityCard, { title: 'Ramo Luna', clientName: null, photo: null, onPress: () => undefined }));
+    expect(missing).toContain('Para: elige a la clienta');
+  });
+
+  it('«Te cuesta $400.00 · ganas $640.00», la ganancia en salvia', () => {
+    const markup = draw(createElement(PriceSummary, { draft: draft(), counter: false, depositPercent: 50 }));
+    expect(markup).toContain('Te cuesta $400.00 · ganas ');
+    expect(markup).toMatch(/"color":"#2F6B4F"\}">\$640\.00</);
+  });
+
+  it('una pérdida se dice «pierdes», en terracota y sin signo menos', () => {
+    const markup = draw(createElement(PriceSummary, { draft: draft(36000), counter: false, depositPercent: 50 }));
+    expect(markup).toContain('Te cuesta $400.00 · pierdes ');
+    expect(markup).toMatch(/"color":"#9B2C2C"\}">\$40\.00</);
+    expect(markup).not.toContain('-$');
+  });
+
+  it('en mostrador no hay costo ni ganancia: el anticipo para apartar', () => {
+    const markup = draw(createElement(PriceSummary, { draft: draft(), counter: true, depositPercent: 50 }));
+    expect(markup).toContain('Anticipo para apartar (50 %): ');
+    expect(markup).toContain('$520.00');
+    expect(markup).not.toMatch(/Te cuesta|ganas/);
+  });
+
+  it('el presupuesto de la clienta y cuánto se pasa', () => {
+    const markup = draw(createElement(PriceSummary, { draft: draft(104000, 80000), counter: false, depositPercent: 50 }));
+    expect(markup).toContain('Presupuesto $800.00');
+    expect(markup).toContain(' · te pasas $240.00');
+  });
+});
+
+describe('P-50 · tarifas de un toque', () => {
+  it('tres chips con su porcentaje real y su precio; solo la elegida con palomita', () => {
+    const value = draft();
+    const markup = draw(createElement(TariffChips, { chips: tariffChips(value), note: manualPriceNote(value), onChoose: () => undefined }));
+    expect(markup).toContain('role="radiogroup" aria-label="Precios de tu regla"');
+    expect(markup).toMatch(/role="radio" aria-label="Al 100 %, \$1,040\.00" aria-checked="true"/);
+    expect(markup).toMatch(/role="radio" aria-label="Al 69 %, \$720\.00" aria-checked="false"/);
+    expect(markup).toMatch(/role="radio" aria-label="Al 67 %, \$700\.00" aria-checked="false"/);
+    expect(markup.match(/data-icon="Check"/g)).toHaveLength(1);
+    expect(styleOf(markup, 'Al 100 %, $1,040.00')).toMatchObject({ minHeight: 52, backgroundColor: palettes.dia.pizarraSoft });
+    expect(markup).not.toContain('nota-precio-manual');
+  });
+
+  it('un precio escrito a mano no marca ninguna y dice el precio al 100 %', () => {
+    const value = draft(98000);
+    const markup = draw(createElement(TariffChips, { chips: tariffChips(value), note: manualPriceNote(value), onChoose: () => undefined }));
+    expect(markup).not.toContain('aria-checked="true"');
+    expect(markup).toContain('Precio ajustado a mano (regla al 100 %: $1,040.00)');
+  });
+
+  it('de tres en fondo; al 200 % en una columna', () => {
+    const value = draft();
+    const chips = () => createElement(TariffChips, { chips: tariffChips(value), note: null, onChoose: () => undefined });
+    expect(draw(chips())).toContain('"flexDirection":"row","flexWrap":"wrap"');
+    textScale.value = 2;
+    expect(draw(chips())).toContain('"flexDirection":"column"');
+  });
+});
+
+describe('P-50 · temporada y receta', () => {
+  it('el interruptor de temporada dice si se aplica', () => {
+    const off = draw(createElement(SeasonRow, { on: false, onChange: () => undefined }));
+    expect(off).toMatch(/role="switch" aria-label="Precios de temporada"[^>]*aria-checked="false"/);
+    expect(off).toContain('Hay insumos con precio en temporada');
+    expect(draw(createElement(SeasonRow, { on: true, onChange: () => undefined }))).toContain('Aplicado en insumos con precio en temporada');
+  });
+
+  it('«Receta» con lo que cuesta, que se oculta en mostrador', () => {
+    expect(draw(createElement(RecipeHeader, { cost: '$400.00', counter: false }))).toContain('Te cuesta $400.00');
+    expect(draw(createElement(RecipeHeader, { cost: '$400.00', counter: true }))).not.toContain('Te cuesta');
+  });
+
+  const line = (props: Record<string, unknown> = {}) => createElement(RecipeLine, {
+    line: ROSA, counter: false, text: '4', invalid: false, canRemove: true, disabled: false, first: true,
+    onStep: () => undefined, onType: () => undefined, onChange: () => undefined, ...props,
+  });
+
+  it('cada renglón dice el precio de la unidad y su subtotal; en mostrador solo la cantidad', () => {
+    const markup = draw(line());
+    expect(markup).toContain('>Rosa roja<');
+    expect(markup).toContain('>$100.00 el tallo<');
+    expect(markup).toContain('>4 tallos · $400.00<');
+    expect(markup).toContain('aria-label="Cambiar Rosa roja, $100.00 el tallo, 4 tallos · $400.00"');
+    const counter = draw(line({ counter: true }));
+    expect(counter).toContain('>4 tallos<');
+    expect(counter).not.toMatch(/\$100\.00|\$400\.00/);
+  });
+
+  it('− y + de 48 alrededor de la cifra escrita; el − de la última línea se detiene en uno', () => {
+    const markup = draw(line());
+    expect(styleOf(markup, 'Quitar uno, Rosa roja')).toMatchObject({ width: 48, height: 48 });
+    expect(markup).toContain('aria-label="Cantidad de Rosa roja, en tallos"');
+    expect(markup).not.toMatch(/aria-label="Quitar uno, Rosa roja"[^>]*disabled/);
+    const last = draw(line({ canRemove: false, line: { ...ROSA, qty: '1' }, text: '1' }));
+    expect(last).toMatch(/aria-label="Quitar uno, Rosa roja" aria-disabled="true"/);
+  });
+
+  it('al 200 % el renglón se apila: el nombre arriba, el selector debajo', () => {
+    textScale.value = 2;
+    expect(draw(line())).toContain('"flexDirection":"column","alignItems":"flex-start"');
+  });
+
+  it('«+ Agregar flor o insumo» en el color de enlace y con 52 de alto', () => {
+    const markup = draw(createElement(AddLineButton, { onPress: () => undefined, disabled: false }));
+    expect(styleOf(markup, 'Agregar flor o insumo').minHeight).toBe(52);
+    expect(markup).toContain(`"color":"${palettes.dia.link}"`);
+  });
+});
+
+describe('P-50 · hoja de nombre y clienta', () => {
+  const clients = [
+    { id: 'c1', name: 'Ana Ficticia', phone: '5550000001', channel: 'whatsapp' as const, notes: null, createdAt: '2026-12-01T00:00:00.000Z' },
+    { id: 'c2', name: 'Bea Prueba', phone: null, channel: 'whatsapp' as const, notes: null, createdAt: '2026-12-01T00:00:00.000Z' },
+  ];
+  const form = (query: string) => createElement(IdentityForm, {
+    title: 'Ramo Luna', titleError: null, onTitle: () => undefined, clients, clientId: 'c1', query, onQuery: () => undefined,
+    onPick: () => undefined, onCreate: () => undefined, creating: false, createError: null, counterSale: { onPress: () => undefined, disabled: false },
+  });
+
+  it('el nombre de la tarjeta, la búsqueda, la clienta elegida y «Venta en tienda»', () => {
+    const markup = draw(form(''));
+    expect(markup).toContain('Nombre del ramo en la tarjeta');
+    expect(markup).toContain('aria-label="Ana Ficticia, 5550000001, Elegida"');
+    expect(markup).toContain('aria-label="Bea Prueba"');
+    expect(markup).toContain('>Venta en tienda<');
+    expect(markup).not.toContain('Crear «');
+  });
+
+  it('un nombre nuevo se crea desde la búsqueda', () => {
+    const markup = draw(form('Carla Nueva'));
+    expect(markup).toContain('aria-label="Crear «Carla Nueva»"');
+    expect(markup).not.toContain('Bea Prueba');
+  });
+});
+
+describe('P-50 · contraste en Noche', () => {
+  it('ganancia, pérdida, pizarra de la barra y enlace leen sobre su fondo', () => {
+    const c = palettes.noche;
+    expect(contrast(c.salvia, c.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.terracota, c.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.pizarra, c.pizarraSoft)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.link, c.surface)).toBeGreaterThanOrEqual(4.5);
+    const markup = draw(createElement(PriceSummary, { draft: draft(), counter: false, depositPercent: 50 }), 'noche');
+    expect(markup).toContain(`"color":"${c.salvia}"`);
+  });
+});

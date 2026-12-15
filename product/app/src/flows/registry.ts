@@ -46,7 +46,7 @@ export const FLOWS: FlowRegistry = {
       steps: [
         { screen: 'HomeScreen', action: 'Desde un ramo', result: 'La lista de ramos', place: 'pantalla' },
         { screen: 'BouquetPicker', action: 'Elegir el ramo', result: 'El editor con la receta y el precio', place: 'pantalla' },
-        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver la cotización para enviar»', result: 'La tarjeta lista para enviar', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en la tarjeta de identidad («Para: …») y «Ver para enviar»', result: 'La tarjeta lista para enviar', place: 'dato' },
         { screen: 'QuoteShareScreen', action: '«Enviar» y, al volver de la app elegida, «Ya aceptó»', result: 'La cotización aceptada, con «Deshacer»', place: 'dato' },
       ],
       taps: { usual: 9, long: null, source: 'recorrido' },
@@ -58,12 +58,12 @@ export const FLOWS: FlowRegistry = {
       id: 'F-02', name: 'Ajustar la receta y fijar el precio', tab: 'cotizar',
       trigger: 'El editor de la cotización',
       steps: [
-        { screen: 'DraftEditor', action: '− y + por flor, «Quitar» en la línea con «Deshacer» en su lugar, y «Cambiar» con el nombre', result: 'La receta y el costo cambian en su lugar', place: 'dato' },
-        { screen: 'DraftEditor', action: 'Un precio de la regla, siempre a la vista, «Precios de temporada» o el precio final escrito', result: 'El precio final, con motivo si baja de lo habitual', place: 'dato' },
+        { screen: 'DraftEditor', action: '− y + por flor (el − desde un paso la quita, con «Deshacer» en el aviso), la cantidad escrita y «Cambiar» al tocar el nombre (P-50)', result: 'La receta y el costo cambian en su lugar', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Una tarifa de la regla en chips («Al 100 %» con su precio), «Precios de temporada» si algún insumo la tiene, o el precio escrito; «Mostrador» oculta costo y ganancia (P-50)', result: 'El precio final, con motivo si baja de lo habitual', place: 'dato' },
       ],
       taps: { usual: 6, long: 15, source: 'recorrido' },
       remember: 'Las cantidades, el precio elegido y el motivo',
-      exit: '«Deshacer» en el lugar de la línea quitada; − y + se revierten entre sí; otro precio de la regla reemplaza al elegido',
+      exit: '«Deshacer» en el aviso de la línea quitada, 5 s; − y + se revierten entre sí; otra tarifa reemplaza a la elegida; «Mostrar» sale de la vista de mostrador',
       endState: 'El precio final queda escrito en el borrador',
     },
     {
@@ -73,7 +73,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'HomeScreen', action: 'Ramo especial', result: 'Las flores e insumos del catálogo, con un buscador', place: 'pantalla' },
         { screen: 'SpecialScreen', action: 'Buscar cada flor y poner su cantidad', result: 'Lo elegido sube; el pie suma al 100 % y, con monto, dice cuánto queda o cuánto se pasa', place: 'dato' },
         { screen: 'SpecialScreen', action: '«Seguir»', result: 'El editor al 100 %, ligado a la regla, con su costo y los precios de la regla', place: 'pantalla' },
-        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver la cotización para enviar»', result: 'La tarjeta con la lista de flores, que se puede cambiar antes de enviar', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en la tarjeta de identidad («Para: …») y «Ver para enviar»', result: 'La tarjeta con la lista de flores, que se puede cambiar antes de enviar', place: 'dato' },
       ],
       taps: { usual: 15, long: 19, source: 'codigo' },
       remember: 'Las flores y sus cantidades; el monto de Por presupuesto, hasta la cotización guardada',
@@ -103,7 +103,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'HomeScreen', action: 'Por presupuesto', result: 'El monto, vacío y con el teclado abierto', place: 'pantalla' },
         { screen: 'BudgetScreen', action: 'Escribir el monto', result: 'Debajo, los ramos que entran del más cercano al más lejano; si ninguno entra, los 3 más cercanos', place: 'dato' },
         { screen: 'BudgetScreen', action: 'Elegir el ramo', result: 'El editor con el monto o el 100 %, lo que sea menor, y «Presupuesto»; si no entraba, al 100 % con «te pasas»', place: 'pantalla' },
-        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver la cotización para enviar»', result: 'La tarjeta lista para enviar', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en la tarjeta de identidad («Para: …») y «Ver para enviar»', result: 'La tarjeta lista para enviar', place: 'dato' },
       ],
       taps: { usual: 8, long: 10, source: 'codigo' },
       remember: 'El monto viaja hasta la cotización guardada y a «Hacer otra versión»; el ramo y su tamaño',
@@ -112,7 +112,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-05', name: 'Enviar y dar seguimiento', tab: 'cotizar',
-      trigger: '«Ver la cotización para enviar» en el editor; «Ver cotizaciones» en Cotizar (P-34)',
+      trigger: '«Ver para enviar» en el editor (P-50); «Ver cotizaciones» en Cotizar (P-34)',
       steps: [
         { screen: 'QuoteShareScreen', action: '«Enviar» y elegir la app; «Ya la mandé» si salió por otro medio', result: '«Por responder», con «No la mandé» disponible; si la hoja no abrió, sigue lista', place: 'dato' },
         { screen: 'HomeScreen', action: '«Ver cotizaciones», con cuántas están pendientes', result: 'La lista en «Pendientes», con el título como filtro', place: 'pantalla' },
@@ -139,7 +139,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-06b', name: 'Venta en tienda', tab: 'pedidos',
-      trigger: 'Pedidos › «Venta en tienda»; también «Venta en tienda» en «Para» del editor',
+      trigger: 'Pedidos › «Venta en tienda»; también «Venta en tienda» en la hoja «Nombre y clienta» del editor',
       steps: [
         { screen: 'OrdersScreen', action: 'Venta en tienda', result: 'La lista de ramos', place: 'pantalla' },
         { screen: 'BouquetPicker', action: 'Elegir el ramo', result: 'Total, pago completo y entrega a la vista', place: 'pantalla' },
@@ -416,9 +416,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Quitar', file: 'src/ui/PriceRuler.tsx', kind: 'borra', guard: 'deshacer', how: 'Precios y descuentos ofrece «Deshacer»; nada se guarda hasta «Guardar precios»' },
     { label: 'Quitar …', file: 'src/ui/PriceRuler.tsx', kind: 'borra', guard: 'deshacer', how: 'El nombre hablado del mismo «Quitar»' },
     { label: 'Descartar', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la respuesta a «¿Descartar este borrador?»' },
-    { label: 'Salir sin guardar los últimos cambios', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'confirmar', how: 'Está dentro de «¿Descartar este borrador?», junto a «Guardar borrador» y «Seguir editando»' },
-    { label: 'Quitar', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'deshacer', how: '«Deshacer» ocupa el lugar de la línea quitada durante 5 segundos' },
-    { label: 'Quitar …', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'deshacer', how: 'El nombre hablado del mismo «Quitar»' },
+    { label: 'Salir sin guardar los últimos cambios', file: 'src/ui/QuoteFlow.tsx', kind: 'borra', guard: 'confirmar', how: 'Está en la hoja «¿Descartar este borrador?», junto a «Guardar borrador», «Descartar» y «Seguir editando» (P-50)' },
     { label: 'Borrar ramo', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Desde ⋮, la ventana de la casa pide «Sí, borrar» (P-33)' },
     { label: 'Descartar cambios', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir sin guardar; «Seguir editando» la deja' },
     { label: 'Quitar', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita una línea o un tamaño de la ficha abierta; nada se guarda hasta «Guardar ramo»' },
@@ -430,6 +428,6 @@ export const FLOWS: FlowRegistry = {
     { label: 'Borrar búsqueda', file: 'src/ui/system/SearchField.tsx', kind: 'borra', guard: 'sin-guardar', how: 'La × del buscador del sistema base solo vacía el texto escrito; nada se guarda (lote 2, P-45)' },
     { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
-    { label: 'Quitar uno, …', file: 'src/ui/system/Stepper.tsx', kind: 'borra', guard: 'inverso', how: 'El − del selector del sistema base resta uno a la vista; el + lo devuelve, y en el mínimo queda al 38 % (lote 2, P-45)' },
+    { label: 'Quitar uno, …', file: 'src/ui/system/Stepper.tsx', kind: 'borra', guard: 'inverso', how: 'El − del selector del sistema base resta uno a la vista; el + lo devuelve, y en el mínimo queda al 38 % (lote 2, P-45). En la receta del editor de cotización, el − desde un paso quita la flor y el aviso ofrece «Deshacer» 5 s (P-50)' },
   ],
 };

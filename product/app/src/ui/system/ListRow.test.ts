@@ -105,6 +105,27 @@ describe('Stepper', () => {
     expect(draw(stepper({ value: 5, max: 5 }))).toMatch(/aria-label="Agregar uno, Tallos" aria-disabled="true"/);
   });
 
+  it('lote 4 (P-50): pasos de medio paquete sin salir de [min, max]', () => {
+    expect(stepValue(1, 1, 0, 10, 0.5)).toBe(1.5);
+    expect(stepValue(0.5, -1, 0, 10, 0.5)).toBe(0);
+    expect(stepValue(0.5, -1, 0.5, 10, 0.5)).toBe(0.5);
+  });
+
+  it('lote 4 (P-50): con `input`, la cantidad se escribe en un campo numérico con su nombre y su unidad', () => {
+    const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '4', onChangeText: () => undefined } }));
+    expect(markup).toContain('aria-label="Cantidad de Rosa ficticia, en tallos"');
+    expect(markup).toContain('value="4"');
+    expect(markup).toContain('inputMode="decimal"');
+    expect(markup).toContain('aria-label="Quitar uno, Rosa ficticia"');
+    // Con el nombre oculto no se repite arriba: lo dice la fila de la receta.
+    expect(markup).not.toMatch(/>Rosa ficticia<\/span>/);
+    // Caso negativo: lo escrito que no se lee queda marcado, con borde terracota y aria-invalid.
+    const wrong = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '1/2', onChangeText: () => undefined, invalid: true } }));
+    expect(wrong).toContain('aria-invalid="true"');
+    expect(wrong).toContain('"borderColor":"#9B2C2C"');
+    expect(markup).not.toContain('aria-invalid="true"');
+  });
+
   it('ícono y cifra a 4.5:1 en Día y Noche', () => {
     for (const scheme of ['dia', 'noche'] as const) {
       const c = palettes[scheme];

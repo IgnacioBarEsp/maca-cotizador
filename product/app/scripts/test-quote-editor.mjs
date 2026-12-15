@@ -42,7 +42,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
     const button = (name) => page.getByRole('button', { name, exact: true });
     const text = (value) => page.getByText(value, { exact: true }).filter({ visible: true });
     const title = page.getByRole('heading', { name: 'Ajustar la cotización' });
-    const price = page.getByRole('textbox', { name: 'Tu precio final, lo que vas a cobrar' });
+    const price = page.getByRole('textbox', { name: 'Precio de la cotización, en pesos' });
     const quantity = (name) => page.getByRole('textbox', { name: new RegExp('^Cantidad de ' + name + ' en ') });
     const search = (name) => page.getByRole('searchbox', { name }).or(page.getByRole('textbox', { name }));
     const materials = search('Buscar flor o insumo');
@@ -133,7 +133,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
         await amount.dispose();
       }
       for (const control of [price, button('Nombre del ramo en la tarjeta, Ramo de rosas de muestra'), button('Agregar uno de Rosas rojas'),
-        button('Tamaño, Original'), button('Para, Elige a la clienta'), button('Ver la cotización para enviar'), add]) {
+        button('Tamaño, Original'), page.getByTestId('identidad'), button('Ver para enviar'), add]) {
         await target(control);
       }
       // P-03: the rule prices and the cost are in sight without opening anything; the recipe follows below.
@@ -182,7 +182,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       assert.equal(await season.getAttribute('aria-checked'), 'true');
       await cents('season');
       await price.fill('480.15');
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').click();
       await text('Elige un motivo para continuar.').waitFor();
       await option('Cliente recurrente').click();
       await cents('manual');
@@ -204,7 +204,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       const name = page.getByRole('textbox', { name: 'Nombre del ramo en la tarjeta' });
       await name.fill('Rosas del patio');
       await name.press('Enter');
-      await button('Para, Elige a la clienta').click();
+      await page.getByTestId('identidad').click();
       await clientSearch.fill('5550000001');
       await button('Lía Ficticia, Nueva').waitFor();
       await clientSearch.fill('Vera Ficticia');
@@ -213,7 +213,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await capture('edge-clienta');
       await createClient.click();
       await button('Para, Vera Ficticia').waitFor();
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').click();
       await text('Para Vera Ficticia').waitFor();
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
       await text('Rosas del patio').waitFor();
@@ -240,10 +240,10 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await enter();
       const back = button('Regresar a Desde un ramo');
       assert.equal(await button('Descartar').count(), 0);
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').click();
       await clientSearch.waitFor();
       await title.waitFor();
-      await button('Para, Elige a la clienta').click();
+      await page.getByTestId('identidad').click();
       await back.click();
       assert.equal((await page.evaluate(() => globalThis.editorState())).writes.length, 0);
       await page.getByRole('button', { name: /Ramo de rosas de muestra/ }).click();
@@ -279,7 +279,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await enter();
       assert.equal(await button('Venta en tienda').count(), 0);
       await button('Agregar uno de Rosas rojas').click();
-      await button('Para, Elige a la clienta').click();
+      await page.getByTestId('identidad').click();
       await clientSearch.fill('Vera Ficticia');
       const sale = button('Venta en tienda');
       const addClient = button('Agregar «Vera Ficticia»');
@@ -326,7 +326,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       const ribbon = quantity('Listón de satén');
       await ribbon.fill('0');
       const less = button('Ver menos');
-      for (const trigger of [button('Ver la cotización para enviar'), button('Regresar a Desde un ramo')]) {
+      for (const trigger of [button('Ver para enviar'), button('Regresar a Desde un ramo')]) {
         await less.click();
         assert.equal(await ribbon.count(), 0);
         await trigger.click();
@@ -404,18 +404,18 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await focused(button('Tamaño, Grande'));
 
       await price.fill('480.15');
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').click();
       assert.equal(await option('Sin motivo').count(), 0);
       await focused(option('Cliente recurrente'));
       await page.keyboard.press('ArrowUp');
       await focused(option('Otro'));
       await page.keyboard.press('Escape');
-      await focused(button('Ver la cotización para enviar'));
+      await focused(button('Ver para enviar'));
       await button('Motivo, Elegir').press('Enter');
       await option('Cliente recurrente').press('Enter');
       await focused(button('Motivo, Cliente recurrente'));
 
-      const forClient = button('Para, Elige a la clienta');
+      const forClient = page.getByTestId('identidad');
       await forClient.press('Enter');
       await focused(clientSearch);
       await searchFrame(clientSearch);
