@@ -58,7 +58,7 @@ describe('ListRow', () => {
   it('lote 4 (P-50): miniatura antes del texto, varias líneas de meta y el nombre que se oye', () => {
     const markup = draw(row({ leading: createElement('span', null, 'foto'), meta: ['$9.00 el tallo', '12 tallos · $108.00'], value: undefined, accessibilityLabel: 'Cambiar Rosa' }));
     expect(markup.indexOf('foto')).toBeLessThan(markup.indexOf('Ana López'));
-    // §2.10 (QA del PR 3, m3): el importe de cada renglón en Caslon y `figure`; el resto del renglón en meta, en la sans.
+    // §2.10 (QA R2 del #411, M1, y R1 del #412, m3): el importe de cada renglón en Caslon y `figure`; el resto del renglón en meta, en la sans.
     expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$9\.00<\/span> el tallo<\/span>/);
     expect(markup).toMatch(/>12 tallos · <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$108\.00<\/span><\/span>/);
     // Caso negativo: el renglón entero no pasa a Caslon.
