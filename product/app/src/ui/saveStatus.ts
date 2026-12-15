@@ -31,23 +31,23 @@ export interface SaveStatus {
  * nothing is saved before its first sync report, which on the phone is also the first word about the network.
  */
 export function saveStatus({ linked, state, revoked, pending, notices, recovered = 0, online }: SaveInput): SaveStatus {
-  // Until the next pass the report stays 'revoked'; when only the account left, its own notice says why (rerevisión 2, m5).
-  if (state === 'revoked' && revoked === 'account') return { label: 'Tu cuenta ya no tiene acceso', tone: 'warn', needsAction: true };
-  if (state === 'revoked') return { label: 'Entra otra vez con tu cuenta', tone: 'warn', needsAction: true };
+  // R2 de Fable (punto 9): a closed list, the same one the showcase of lote 2 draws. «Guardado»; «Por guardar · N solo
+  // aquí», also while retrying; «Sin conexión · N solo aquí»; «N por resolver», with «Sin conexión ·» in front without
+  // network; «Comprobando…»; and, without an account, «Solo en este teléfono». Not one word more: a password, an update
+  // or a phone that lost its access is one more thing to resolve, and its line in «Guardado y avisos» says which
+  // (`savingDetail`), so «revoked» stays ahead of «Solo en este teléfono» as before (rerevisión 2, m5).
+  const blocked = state === 'revoked' || (linked && (state === 'needs_password' || state === 'update_required')) ? 1 : 0;
   // A rejected change still needs her on a phone without an account (it was linked when the account refused it), so
   // the rows to resolve outrank «Solo en este teléfono», as the old notice of Ajustes did (NUBE-174E).
-  const resolve = notices + recovered;
-  if (!linked) return resolve > 0 ? { label: `${resolve} por resolver`, tone: 'warn', needsAction: true } : { label: 'Solo en este teléfono', tone: 'calm', needsAction: false };
-  if (state === 'needs_password') return { label: 'Escribe otra vez tu contraseña', tone: 'warn', needsAction: true };
-  if (state === 'update_required') return { label: 'Actualiza la app para seguir guardando', tone: 'warn', needsAction: true };
+  const resolve = notices + recovered + blocked;
   // The engine only reports 'offline' after a NetworkError; the browser may know it earlier through navigator.onLine.
-  const offline = online === false || state === 'offline';
+  const offline = linked && (online === false || state === 'offline');
   if (resolve > 0) return { label: offline ? `Sin conexión · ${resolve} por resolver` : `${resolve} por resolver`, tone: 'warn', needsAction: true };
-  if (offline) return { label: pending > 0 ? `Sin conexión · ${pending} solo en este teléfono` : 'Sin conexión', tone: 'calm', needsAction: false };
-  // 'backoff' always follows an answer of the server (an error status or a cut batch), never a missing network.
-  if (state === 'backoff') return { label: pending > 0 ? `Reintentando · ${pending} por enviar` : 'Reintentando…', tone: 'calm', needsAction: false };
-  if (pending > 0) return { label: pending === 1 ? 'Guardando 1 cambio…' : `Guardando ${pending} cambios…`, tone: 'calm', needsAction: false };
-  if (state === null) return { label: 'Comprobando…', tone: 'calm', needsAction: false };
+  if (!linked) return { label: 'Solo en este teléfono', tone: 'calm', needsAction: false };
+  if (pending > 0) return { label: `${offline ? 'Sin conexión' : 'Por guardar'} · ${pending} solo aquí`, tone: 'calm', needsAction: false };
+  // Nothing waits on this phone. Without a word from the account yet (or after it asked to retry) that is not «Guardado»;
+  // after a pass that sent everything it is, also without network: what she did is in her account.
+  if (state === null || state === 'backoff') return { label: 'Comprobando…', tone: 'calm', needsAction: false };
   return { label: 'Guardado', tone: 'ok', needsAction: false };
 }
 
@@ -90,9 +90,15 @@ export function savingSummary(input: SavingSummaryInput): SaveStatus {
 export function savingDetail({ linked, state, revoked, pending, notices, recovered = 0, online }: SaveInput): string {
   const resolve = notices + recovered;
   const parts: string[] = [];
+  // R2 de Fable, punto 9: the headline counts a blocked account as one thing to resolve; this line says what to do.
+  const action = state === 'revoked' ? (revoked === 'account' ? 'Tu cuenta ya no tiene acceso a MACA.' : 'Entra otra vez con tu cuenta en «Cuenta».')
+    : linked && state === 'needs_password' ? 'Escribe otra vez tu contraseña en «Cuenta».'
+      : linked && state === 'update_required' ? 'Actualiza la app para seguir guardando.' : null;
+  if (action) parts.push(action);
   if (pending > 0) parts.push(`${pending} ${pending === 1 ? 'cambio' : 'cambios'} por enviar.`);
   if (resolve > 0) parts.push('Revisa abajo lo que falta resolver.');
   if (parts.length === 0) parts.push('No hay nada pendiente.');
+  if (action) return parts.join(' ');
   // Without an account an old report of it says nothing true, except that the session was closed.
   const shown = state === 'revoked' || (linked && state !== null) ? (online === false && state !== 'revoked' ? 'offline' : state) : null;
   if (shown === 'synced' && (pending > 0 || resolve > 0)) parts.push('Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');

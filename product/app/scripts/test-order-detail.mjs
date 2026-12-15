@@ -400,6 +400,10 @@ try {
   assert(await button('Guardar pago').isDisabled());
   assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
   await button('Ya revisé el importe').click();
+  // R2 de Fable, punto 4: $650.00 con $625.00 por cobrar deja $25.00 a favor, y eso se confirma antes de guardar.
+  await text('Es más de lo que falta: quedan $25.00 a favor de la clienta.').waitFor();
+  assert(await button('Guardar pago').isDisabled());
+  await button('Sí, anotar de más').click();
   assert(await button('Guardar pago').isEnabled());
   await page.evaluate(() => globalThis.pullPaymentFixture('sobrepago-de-socia', 70000));
   await text('Pagado de más: $75.00. Revisa el importe antes de guardar.').waitFor();

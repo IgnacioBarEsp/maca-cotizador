@@ -61,27 +61,45 @@ export default async function humo(env) {
   await expect(page, 'la hoja dice cuánto falta', new RegExp('Falta ' + exact(cents - half)));
   await expect(page, 'con el anticipo cubierto no se ofrece otro', /^(?![\s\S]*(Anticipo sugerido|Completar anticipo))/);
   await cap(page, 'cobrar-liquidar', 'Humo 10: «Liquidar restante» con su cifra', () => go(page, /^Liquidar restante/));
-  await cap(page, 'cobrado', 'Humo 11: «Guardar pago», el saldo en cero', () => go(page, 'Guardar pago', 1200));
+  // R2 de Fable, punto 5: doble toque y Enter repetido mientras dice «Registrando…» anotan un solo pago.
+  await cap(page, 'cobrado', 'Humo 11: «Guardar pago» con doble toque y Enter repetido, el saldo en cero', async () => {
+    const save = page.getByRole('button', { name: 'Guardar pago' }).filter({ visible: true }).last();
+    await save.focus();
+    await save.dblclick();
+    await page.keyboard.press('Enter').catch(() => undefined);
+    await page.keyboard.press('Enter').catch(() => undefined);
+    await page.waitForTimeout(1200);
+  });
   await expect(page, 'mensaje del cobro con saldo cero', new RegExp('Pago de ' + exact(cents - half) + ' anotado · Saldo \\$0\\.00'));
   await expect(page, 'saldo pagado', new RegExp('Saldo \\$0\\.00 Pagado ' + exact(cents) + ' de ' + exact(cents)));
   await expect(page, 'con red, el cobro ya está en la cuenta', /^(?![\s\S]*Por guardar en tu cuenta)/);
   await expect(page, 'el pago que anotó ella dice «tú»', /Lo anotaste tú/);
   await cap(page, 'historial', 'Humo 12: el historial con los dos pagos', () => go(page, 'Ver pagos'));
+  {
+    const live = await page.getByRole('button', { name: 'Anular pago' }).filter({ visible: true }).count();
+    figures.push(`- ${live === 2 ? 'PASS' : 'FAIL'} · doble toque y Enter: ${live} pagos en el historial (se esperan 2, anticipo y resto)`);
+    if (live !== 2) failures.push(`humo/doble-toque: ${live} pagos en el historial`);
+  }
   await expect(page, 'historial: anticipo y resto', new RegExp(exact(half) + '[\\s\\S]*' + exact(cents - half) + '|' + exact(cents - half) + '[\\s\\S]*' + exact(half)));
 
   // Guardado y avisos con la vista abierta: con red dice «Guardado»; al perder la red cambia sin salir de la pantalla.
   await cap(page, 'guardado-con-red', 'Humo 13: Guardado y avisos con red, después de cobrar', async () => { await dock(page, 'Ajustes'); await go(page, /^Guardado y avisos/); });
   await expect(page, 'con red dice Guardado y nada pendiente', /Guardado y avisos\s+Guardado( · |\s)[\s\S]*No hay nada pendiente/);
-  await expect(page, 'con red no dice Sin conexión', /^(?![\s\S]*(Sin conexión|solo en este teléfono|Comprobando))/);
+  const timeBefore = ((await page.locator('body').innerText()).match(/Guardado · ([^\n]+)/) ?? [])[1] ?? '';
+  await expect(page, 'con red no dice Sin conexión', /^(?![\s\S]*(Sin conexión|solo aquí|Comprobando))/);
   await page.context().setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
   await cap(page, 'sin-red-vista-abierta', 'Humo 14: se va la red con la vista abierta', () => page.waitForTimeout(500));
-  await expect(page, 'sin red, la vista abierta deja de decir Guardado', /Guardado y avisos\s+Sin conexión/);
+  // Lista cerrada (R2, punto 9): sin nada por enviar sigue «Guardado», y la explicación dice que no hay red.
+  await expect(page, 'sin red, la vista abierta lo dice abajo', /Guardado y avisos\s+Guardado[\s\S]*Estado: sin internet/);
 
   // Sin red: armar, listo y entregar quedan solo en este teléfono.
   await cap(page, 'agenda', 'Humo 15: la agenda, Próximos, con el pedido cobrado', async () => {
     await dock(page, 'Pedidos'); await go(page, /^Filtrar pedidos/); await go(page, /^Próximos/, 700);
   });
+  // R2 de Fable, punto 2: la fixture ya trae una Ramo Luna aceptada a $750.00 (settings-routes.tsx, «presupuesto»); la de
+  // esta prueba ya tiene pedido, así que queda una sola sin pedido.
+  await expect(page, 'una sola aceptada sin pedido, la de la fixture', /1 cotización aceptada sin pedido/);
   await expect(page, 'agenda: el pedido pagado', /Ramo Luna[\s\S]*Pagado/);
   {
     const card = await page.getByRole('button', { name: /^Ver pedido D1-0001/ }).count();
@@ -100,14 +118,20 @@ export default async function humo(env) {
   await cap(page, 'comprobante', 'Humo 18: el comprobante', () => go(page, /^Ver comprobante/, 1200));
   await expect(page, 'comprobante: folio, total, pagado y sin saldo', new RegExp('D1-0001[\\s\\S]*Total ' + exact(cents) + '[\\s\\S]*Pagado · ' + exact(cents) + '\\s+Pagado ✓'));
   await cap(page, 'guardado-sin-red', 'Humo 19: Ajustes sin red, con lo que falta enviar', async () => { await dock(page, 'Ajustes'); });
-  await expect(page, 'sin red cuenta lo que falta', /Sin conexión · \d+ solo en este teléfono/);
+  await expect(page, 'sin red cuenta lo que falta', /Sin conexión · \d+ solo aquí/);
 
   // Vuelve la red: «Guardar todo ahora» lo manda y el indicador lo dice.
   await page.context().setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await cap(page, 'guardado-de-vuelta', 'Humo 20: vuelve la red y «Guardar todo ahora»', async () => { await go(page, /^Guardado y avisos/); await go(page, 'Guardar todo ahora', 1000); });
   await expect(page, 'de vuelta dice Guardado y nada pendiente', /Guardado y avisos\s+Guardado( · |\s)[\s\S]*No hay nada pendiente/);
-  await expect(page, 'de vuelta no cuenta pendientes', /^(?![\s\S]*(Sin conexión|solo en este teléfono))/);
+  await expect(page, 'de vuelta no cuenta pendientes', /^(?![\s\S]*(Sin conexión|solo aquí))/);
+  {
+    const timeAfter = ((await page.locator('body').innerText()).match(/Guardado · ([^\n]+)/) ?? [])[1] ?? '';
+    const moved = timeBefore !== '' && timeAfter !== '' && timeAfter !== timeBefore;
+    figures.push(`- ${moved ? 'PASS' : 'FAIL'} · la hora de «Guardado» se movió: ${timeBefore} → ${timeAfter}`);
+    if (!moved) failures.push(`humo/hora: ${timeBefore} → ${timeAfter}`);
+  }
   await cap(page, 'ficha', 'Humo 21: la ficha de la clienta con el pedido', async () => { await dock(page, 'Clientes'); await go(page, /^Florista ficticia/, 900); });
   await expect(page, 'ficha: el pedido con su importe', new RegExp('Florista ficticia[\\s\\S]*(D1-0001|Ramo Luna)'));
   await close(page);

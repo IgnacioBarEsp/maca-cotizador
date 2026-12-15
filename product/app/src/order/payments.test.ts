@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { NetworkError, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { FailedOp } from '../../../shared/src/protocol/store';
 import { UnlinkedTransport } from '../sync/http-transport';
+import { saveStatus } from '../ui/saveStatus';
 import { paymentReviewLine, paymentReviews, paymentSummary, readPayments, reconcilePayment, reversePayment, savePayment } from './payments';
 
 async function fixture() {
@@ -25,6 +26,21 @@ describe('order payments', () => {
     expect(await deps.store.getRecord('payment', 'segundo')).toBeNull();
     await savePayment(deps, 'order', payment, 'segundo', 40n);
     expect(paymentSummary(100, readPayments(await deps.store.listRecords())).balance).toBe(-60n);
+  });
+
+  it('sin red, el pago se guarda en el teléfono, cuenta como «solo aquí» y no falla (lote 1, R2 de Fable, punto 3)', async () => {
+    const deps = await fixture();
+    const offline = { push: () => Promise.reject(new NetworkError('sin red')), pull: () => Promise.reject(new NetworkError('sin red')) };
+    const engine = new SyncEngine(deps.store, offline, { deviceId: 'local', deviceCode: 'L0' }, deps.newId);
+    await expect(savePayment({ ...deps, engine }, 'order', { ...payment, amountCents: 40 }, 'sin-red')).resolves.toBeTruthy();
+    const report = await engine.sync();
+    expect(report.state).toBe('offline');
+    expect(await deps.store.getRecord('payment', 'sin-red')).toMatchObject({ deleted: false, fields: { amountCents: 40 } });
+    expect(paymentSummary(100, readPayments(await deps.store.listRecords())).balance).toBe(60n);
+    const pending = (await deps.store.listPending()).length;
+    expect(pending).toBe(1);
+    expect(await deps.store.listFailed()).toEqual([]);
+    expect(saveStatus({ linked: true, state: report.state, pending, notices: 0 }).label).toBe('Sin conexión · 1 solo aquí');
   });
 
   it('no anota un pago nuevo en un pedido cancelado y sí deja anular el anterior (lote 1, V2)', async () => {

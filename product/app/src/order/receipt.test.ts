@@ -136,6 +136,13 @@ describe('comprobante de un pedido cancelado (lote 1, Blocker 4 de Astra)', () =
     expect(text).toContain('Pagado · $4.00');
   });
 
+  it('con «Ninguno» y lo pagado, el dinero queda anotado como pagado y nada se debe ni se devuelve (R2 de Fable, punto 8)', () => {
+    const receipt = projectReceipt({ ...cancelled, fields: { ...order.fields, cancelOutcome: 'ninguno' } }, [pago]);
+    expect(receipt.paid).toBe('Pagado · $4.00');
+    expect(receipt.balance).toBe('Cancelado · Acuerdo: Ninguno');
+    expect(receiptText(receipt)).not.toMatch(/Saldo|a favor|devuel/i);
+  });
+
   it('sin acuerdo anotado dice solo «Cancelado»', () => {
     expect(projectReceipt({ ...cancelled, fields: { ...order.fields } }, [pago]).balance).toBe('Cancelado');
   });

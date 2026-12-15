@@ -233,7 +233,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       onOpenQuote() {},
     }));
     expect(needsPassword).toContain('Guardado y avisos');
-    expect(needsPassword).toContain('Escribe otra vez tu contraseña');
+    expect(needsPassword).toContain('Guardado y avisos. 1 por resolver');
     expect(needsPassword).not.toContain('Hay un aviso en «Cuenta».');
   });
 });

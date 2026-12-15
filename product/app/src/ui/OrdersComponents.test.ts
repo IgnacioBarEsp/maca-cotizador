@@ -9,7 +9,7 @@ import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
-import { OrderPayments, PaymentReview, paymentGuard } from './OrderPayments';
+import { OrderPayments, overpayment, PaymentReview, paymentGuard } from './OrderPayments';
 import { OrderDetail, orderStep, paymentSavedLine } from './OrderDetail';
 import { REFRESH_FAILED } from '../shell/session-action';
 import { TextAction } from './kit';
@@ -461,6 +461,22 @@ describe('Pedidos en el árbol renderizado', () => {
     // Desde Entrega, sin escribir nada, el importe es el saldo y se coteja con él.
     expect(paymentGuard(null, 48000n, true)).toEqual({ stale: false, reviewedBalance: 48000n });
     expect(paymentGuard(null, 48000n, false)).toEqual({ stale: false, reviewedBalance: undefined });
+  });
+
+  it('un importe mayor que lo que falta se confirma como saldo a favor antes de guardar (lote 1, R2 de Fable, punto 4)', () => {
+    // Falta $5.00 y escribe $8.00: quedan $3.00 a favor de la clienta y el botón espera su confirmación.
+    expect(overpayment(800, 500n, null)).toEqual({ excess: 300n, needsConfirm: true });
+    expect(overpayment(800, 500n, 800)).toEqual({ excess: 300n, needsConfirm: false });
+    // Si cambia el importe después de confirmar, se vuelve a confirmar.
+    expect(overpayment(900, 500n, 800)).toEqual({ excess: 400n, needsConfirm: true });
+    // Ya liquidado o ya pagado de más: todo el pago queda a favor.
+    expect(overpayment(200, 0n, null)).toEqual({ excess: 200n, needsConfirm: true });
+    expect(overpayment(200, -100n, null)).toEqual({ excess: 200n, needsConfirm: true });
+    expect(overpayment(500, 500n, null)).toEqual({ excess: 0n, needsConfirm: false });
+    expect(overpayment(null, 500n, null)).toEqual({ excess: 0n, needsConfirm: false });
+    const sheet = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [], advance: false,
+      onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(sheet).not.toContain('a favor de la clienta');
   });
 
   it('el atajo del anticipo descuenta lo pagado y se oculta cuando ya está cubierto (lote 1, veredicto de Fable)', () => {

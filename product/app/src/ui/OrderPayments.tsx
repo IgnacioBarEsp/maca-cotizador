@@ -27,6 +27,18 @@ export function paymentGuard(draft: { amount: string; balance: bigint } | null, 
   return { stale: false, reviewedBalance: settleBalance ? balance : undefined };
 }
 
+/**
+ * Lote 1 (R2 de Fable, punto 4): a payment larger than what is owed is kept, as the spec keeps two offline deposits that
+ * add up to more than the total, but only after she confirms the excess as a balance in the client's favour. A change of
+ * the amount after confirming asks again.
+ */
+export function overpayment(cents: number | null, balance: bigint, confirmed: number | null): { excess: bigint; needsConfirm: boolean } {
+  if (!cents || cents <= 0) return { excess: 0n, needsConfirm: false };
+  const owed = balance > 0n ? balance : 0n;
+  const excess = BigInt(cents) > owed ? BigInt(cents) - owed : 0n;
+  return { excess, needsConfirm: excess > 0n && confirmed !== cents };
+}
+
 export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, saving = false, onBack, onPaymentSaved, onSavingChange }: {
   api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
   settleBalance?: boolean; historyFirst?: boolean; saving?: boolean; onPaymentSaved: (cents: number) => void; onSavingChange: (saving: boolean) => void;
@@ -41,6 +53,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const [date, setDate] = useSheetState('payment.date', () => localDate(today));
   const [note, setNote] = useSheetState('payment.note', '');
   const [reversing, setReversing] = useSheetState<string | null>('payment.reversing', null);
+  const [overConfirmed, setOverConfirmed] = useSheetState<number | null>('payment.overpay', null);
   // `saving` is the order's: a write that started before the lock still blocks the buttons when the sheet opens again.
   const [writingHere, setBusy] = useState(false);
   const busy = writingHere || saving;
@@ -59,6 +72,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const balanceMessage = balance < 0n ? 'Pagado de más: ' + formatMoney(-balance) + '.'
     : balance === 0n ? 'El pedido ya está liquidado.' : 'El saldo cambió a ' + formatMoney(balance) + '.';
   const cents = parseMoney(amount);
+  const { excess, needsConfirm } = overpayment(cents, balance, overConfirmed);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
   const locked = busy || !api.ordersEnabled;
   const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
@@ -77,6 +91,7 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
         } else {
           // If MACA locked while it was being saved, the sheet must not open again with a payment already written.
           setDraft(null);
+          setOverConfirmed(null);
           setNote('');
           onPaymentSaved(savedCents.current);
         }
@@ -112,6 +127,10 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
           onPress={() => setDraft((current) => current && { ...current, balance })} />
       </>}
       {settleBalance && !balanceChanged && balance <= 0n && <Notice>{balanceMessage}</Notice>}
+      {!balanceChanged && excess > 0n && <>
+        <Notice>{'Es más de lo que falta: quedan ' + formatMoney(excess) + ' a favor de la clienta.'}</Notice>
+        {needsConfirm && <Button compact variant="quiet" label="Sí, anotar de más" disabled={locked} onPress={() => setOverConfirmed(cents)} />}
+      </>}
       <Heading>Forma de pago</Heading>
       <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
         {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}
@@ -121,12 +140,12 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
         <ShopDateWrite plainLabel inkControl label="Fecha en que se recibió" now={today} editable={!locked} value={date} onDate={setDate} />
         <OrderWrite plainLabel inkControl label="Nota del pago" accessibilityHint="Opcional" editable={!locked} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
-      <Button label={advance ? 'Guardar anticipo' : 'Guardar pago'} busy={busy} disabled={locked || balanceChanged || cents === null || cents <= 0}
+      <Button label={advance ? 'Guardar anticipo' : 'Guardar pago'} busy={busy} disabled={locked || balanceChanged || needsConfirm || cents === null || cents <= 0}
         onPress={() => {
-          if (!cents || balanceChanged) return;
+          if (!cents || balanceChanged || needsConfirm) return;
           savedCents.current = cents;
           void run(() => api.change((deps) => savePayment(deps, order.id,
-            { amountCents: cents, method, effectiveDate: date, note }, undefined, reviewedBalance)), paymentCue(balance, cents));
+            { amountCents: cents, method, effectiveDate: date, note }, undefined, reviewedBalance ?? (excess > 0n ? balance : undefined))), paymentCue(balance, cents));
         }} />
       {error}
     </View>}

@@ -40,7 +40,16 @@ A 360 × 800, con datos ficticios de la fixture. «Antes» es la toma del paquet
 
 ## Prueba de humo del piloto
 
-Una sola sesión con la cuenta de Ana Ficticia, como en el piloto: cotizar Ramo Luna (en la fixture cuesta $780.00, no $1,040.00), enviarla, aceptarla y apartar con el anticipo sugerido. Luego cobrar el resto y revisar el historial, «Guardado y avisos» con red y sin red con la vista abierta, la agenda, entregar sin red, el comprobante, Ajustes sin red, la vuelta de la red con «Guardar todo ahora» y la ficha de la clienta. Las cifras salen del total: mitad sugerida, falta, saldo cero, «Pagado · $780.00» y «Pagado ✓». También se rechaza un «Guardado» falso. Se corre con `MACA_ASPECTO_SOLO=humo node scripts/capturar-aspecto.mjs <carpeta>`. Dio 22 de 22 PASS, sin tomas fallidas.
+Una sola sesión con la cuenta de Ana Ficticia, como en el piloto:
+- cotizar Ramo Luna (en la fixture cuesta $780.00, no $1,040.00), enviarla, aceptarla y apartar con el anticipo sugerido;
+- cobrar el resto con doble toque y Enter repetido sobre «Guardar pago»: queda un solo pago;
+- ver el historial, «Guardado y avisos» con red y luego sin red con la vista abierta;
+- revisar la agenda, donde queda 1 aceptada sin pedido, la de la fixture;
+- entregar sin red, abrir el comprobante y volver a Ajustes sin red;
+- recuperar la red con «Guardar todo ahora», y comprobar que la hora de «Guardado» se mueve;
+- abrir la ficha de la clienta.
+
+Las cifras salen del total. La prueba también rechaza los textos fuera de la lista cerrada. Se corre con `MACA_ASPECTO_SOLO=humo node scripts/capturar-aspecto.mjs <carpeta>`. Dio 25 de 25 PASS, sin tomas fallidas.
 
 - [humo-600-cotizar-ramo-luna](humo-600-cotizar-ramo-luna.png)
 - [humo-601-para-la-clienta](humo-601-para-la-clienta.png)

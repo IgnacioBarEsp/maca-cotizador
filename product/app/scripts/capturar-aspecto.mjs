@@ -50,9 +50,11 @@ async function customize(project) {
     .replace('  const [pending, setPending] = useState(0);', "  const [pending, setPending] = useState(0);\n  const [, setNetwork] = useState(0);\n  useEffect(() => { const redraw = () => setNetwork((n) => n + 1); addEventListener('offline', redraw); addEventListener('online', redraw); return () => { removeEventListener('offline', redraw); removeEventListener('online', redraw); }; }, []);")
     // Lote 1, V14: ids that repeat on every fresh page, so the same order keeps the same drawing between takes.
     .replace('const newId = () => crypto.randomUUID();', "let fixtureIds = 0;\nconst newId = () => keepsRecords ? crypto.randomUUID() : '00000000-0000-4000-8000-' + String(++fixtureIds).padStart(12, '0');\n"
-      + 'let fakeSeq = 1000;\n'
+      + 'let fakeSeq = 1000;\nlet fakePulls = 0;\n'
       + 'async function fakePush() {\n'
       + '  if (!SELF || !navigator.onLine) return;\n'
+      // R2 de Fable, punto 1: como el motor (engine.ts, META.lastPullAt), cada pasada completa con red mueve la hora de «Guardado · hora»; aquí avanza un minuto por pasada para que la captura lo demuestre.
+      + '  lastPull.set(new Date(Date.parse(FIXTURE_LAST_PULL) + (++fakePulls) * 60000).toISOString());\n'
       + '  const sent = await store.listPending();\n'
       + '  if (!sent.length) return;\n'
       + '  const records = [];\n'
