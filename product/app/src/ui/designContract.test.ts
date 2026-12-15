@@ -134,12 +134,12 @@ function priceAncestorStyles(text: string): string {
         }
       }
     }
-    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === 'FinalPrice') price = node;
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'FinalPrice') price = node;
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === 'PriceSummary') price = node;
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'PriceSummary') price = node;
     ts.forEachChild(node, read);
   }
   read(file);
-  if (!price) throw new Error('Falta FinalPrice en el editor.');
+  if (!price) throw new Error('Falta PriceSummary en el editor.');
 
   const ancestors: string[] = [];
   for (let node = price.parent; node && !ts.isFunctionDeclaration(node); node = node.parent) {
@@ -219,7 +219,8 @@ function houseActionViolations(read: (name: string) => string): string[] {
   for (const file of SCREENS) {
     if (boxedButtons(file, read(file)).length > 0) violations.push(`caja blanca en ${file}`);
   }
-  if (!/outlinePrimary:\s*\{[^}]*backgroundColor: 'transparent'/.test(read('QuoteShareScreen.tsx'))) violations.push('contorno de la vista previa');
+  // P-51: la tarjeta no dibuja botones de la casa; su acción es el primario del pie del sistema.
+  if (/<(?:Button|Tap)\b/.test(read('QuoteShareScreen.tsx'))) violations.push('contorno de la vista previa');
   const kit = read('kit.tsx');
   const variants = kit.split('type ButtonVariant =')[1]?.split(';')[0] ?? '';
   if (/'danger'/.test(variants) || /^\s*danger:\s*\{\s*bg:/m.test(kit)) violations.push('variante danger');
@@ -323,20 +324,18 @@ function largeTextViolations(read: (name: string) => string): string[] {
     || !home.includes('style={[styles.heroWay, stacked && styles.stackedWay]}')
     || !home.includes('style={[styles.soonWay, stacked && styles.stackedWay]}')
     || !styleIn(home, 'stackedWay').includes("flexDirection: 'column'")) violations.push('modos apilados');
+  // P-51: el total vive en el pie del sistema, que se apila solo al 200 %, y el precio del documento crece hasta 1.3×.
   const share = read('QuoteShareScreen.tsx');
-  if (!share.includes('const stackedTotal = useTextScale() >= LARGE_TEXT;')
-    || !share.includes('style={[styles.total, stackedTotal && styles.totalStacked]}')
-    || !styleIn(share, 'totalStacked').includes("flexDirection: 'column'")) violations.push('total apilado');
-  if (!share.includes('<Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.finalPrice}>')
-    || !styleIn(share, 'finalPrice').includes('fontSize: cappedSize(type.bigPrice.fontSize, ONE_LINE_MAX_SCALE)')
-    || !styleIn(share, 'finalPrice').includes('lineHeight: cappedSize(type.bigPrice.lineHeight, ONE_LINE_MAX_SCALE)')) violations.push('precio en una línea');
+  if (!share.includes('<ActionFooter figure={shared?.finalPrice}')) violations.push('total apilado');
+  const card = read('quoteCardParts.tsx');
+  if (!card.includes('<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.hero, styles.center')) violations.push('precio en una línea');
   const catalog = read('CatalogScreen.tsx');
   if (!catalog.includes('<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}')
     || !styleIn(catalog, 'title').includes('...displayTitle')) violations.push('título de Catálogo en una línea');
   const ways = home.split('{ways.map(')[1]?.split('{pending.length > 0')[0] ?? '';
-  const total = share.split('<View style={[styles.total')[1]?.split('{shared.promo && <Text style={styles.promoLabel}>')[0] ?? '';
+  const total = card.split('testID="bloque-precio"')[1]?.split('<View style={styles.shop}>')[0] ?? '';
   if (!ways || !total) violations.push('piezas de #190');
-  for (const [file, text] of [['HomeScreen.tsx', ways], ['QuoteShareScreen.tsx', total], ['kit.tsx', nav]] as const) {
+  for (const [file, text] of [['HomeScreen.tsx', ways], ['quoteCardParts.tsx', total], ['kit.tsx', nav]] as const) {
     if (/\b(?:numberOfLines|ellipsizeMode|adjustsFontSizeToFit)\s*=/.test(text)) violations.push(`texto cortado en ${file}`);
   }
   return violations;
@@ -683,7 +682,9 @@ describe('contrato visual', () => {
     expect(contrast(color.switchOff, color.paper)).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow sin tarjeta alrededor', (file) => {
+  // P-50 (lote 4) reemplaza en el editor la receta de RecipeRow sin tarjeta: allí la receta va en la tarjeta de superficie
+  // del sistema base, con el selector en cada renglón (prueba de abajo). La ficha del ramo sigue igual.
+  it.each(['RamoScreen.tsx'])('%s arma la receta con RecipeRow sin tarjeta alrededor', (file) => {
     const text = source(file);
     expect(text).toContain('<RecipeRow');
     expect(text).toContain('style={styles.recipe}');
@@ -745,44 +746,106 @@ describe('contrato visual', () => {
   it('los rótulos van en minúsculas con mayúscula inicial: type.label ya no existe (A-08)', () => {
     expect(Object.keys(typeStyles)).not.toContain('label');
     for (const file of ['kit.tsx', 'QuoteShareScreen.tsx', 'OrderKit.tsx', 'DeviceScreen.tsx']) expect(source(file)).not.toMatch(/type\.label/);
-    expect(styleOf('QuoteShareScreen.tsx', 'totalLabel')).toContain('...type.small');
   });
 
-  it('el editor usa el stepper de la casa, los nombres subrayados y el paso a lo ancho (P-37 A)', () => {
+  // P-50 (lote 4, variante A de Fable) reemplaza P-37 A en el editor: el editor vive sobre el sistema base, «Ver para
+  // enviar» es el primario del pie junto al precio y la ganancia, y la receta va en su tarjeta con el selector por renglón.
+  // Los nombres subrayados de la casa siguen en el kit para las pantallas que aún lo usan.
+  it('el editor usa el sistema base: barra con «Mostrador», precio héroe, tarifas en chips, receta en tarjeta y pie de acción (P-50)', () => {
     const editor = source('QuoteFlow.tsx');
-    expect(editor).toContain('<Title>Ajustar la cotización</Title>');
-    expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
+    expect(editor).toMatch(/<SystemProvider scheme=\{EDITOR_SCHEME\}>/);
+    expect(editor).toContain('<EditorTopBar');
+    expect(editor).toMatch(/<AmountField[^>]+label="Precio de la cotización"/);
+    expect(editor).toContain('<TariffChips');
+    expect(editor).toMatch(/<RecipeCard>[\s\S]*<RecipeLine[\s\S]*<AddLineButton[\s\S]*<\/RecipeCard>/);
+    expect(editor).toMatch(/<ActionFooter[\s\S]*?label: 'Ver para enviar'/);
+    for (const old of ['<BackBar', '<Title>', '<Tap ', '<Toggle', '<RecipeRow', '<FinalPrice', '<PriceChoices', "from './theme'"]) expect(editor).not.toContain(old);
     expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
-    expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver la cotización para enviar'/);
-    // P-37 A (#353): «Ver la cotización para enviar» is the only action of the editor, so it is a full-width outline, never filled.
-    expect(styleOf('QuoteFlow.tsx', 'send')).toMatch(/borderWidth: 1\.5, borderColor: color\.ink/);
-    expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor/);
-    expect(styleOf('QuoteFlow.tsx', 'footer')).toContain("alignItems: 'stretch'");
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
   });
 
-  it('rechaza chips, segmentos, eyebrows y recuadros en el precio y la ganancia', () => {
+  // Lote 4 (orquestador, 15 dic): Fable rediseña el aspecto de píldoras, fondos de color y botones en el sistema base. Para
+  // que llegue solo al editor, el editor no escribe a mano colores, radios ni fuentes, y no dibuja chips, botones ni bandas
+  // de color propios: usa Chip, SystemButton y Notice, y pide una variante como prop cuando le falta.
+  it('P-50: el editor no dibuja estilos propios: colores, radios y fuentes salen del sistema', () => {
+    const handWritten = /#[0-9a-fA-F]{3,8}\b|rgba?\(|borderRadius:\s*\d|fontFamily\s*:|fontSize\s*:\s*\d|fontWeight\s*:|families\.|chipLook\(|toneColors\(|c\.pizarraSoft/;
+    for (const file of ['QuoteFlow.tsx', 'quoteEditorParts.tsx']) expect(source(file)).not.toMatch(handWritten);
+    const parts = source('quoteEditorParts.tsx');
+    expect(parts).toMatch(/<Chip role="switch"/);
+    expect(parts).toMatch(/<Chip key=\{chip\.key\} role="radio"/);
+    expect(parts.match(/<Notice /g)?.length).toBe(2);
+    expect(parts).not.toMatch(/accessibilityRole="(?:radio|switch)"/);
+    for (const literal of ['borderRadius: 10', 'fontFamily: families.sansBold', "backgroundColor: '#E6EDF3'"]) {
+      withMutatedCopy('quoteEditorParts.tsx', '  summary: {', `  summary: { ${literal},`, (read) => expect(read('quoteEditorParts.tsx')).toMatch(handWritten));
+    }
+  });
+
+  it('P-51: la tarjeta no dibuja estilos propios y su documento sale siempre en papel de Día', () => {
+    const handWritten = /['"]#[0-9a-fA-F]{3,8}\b|rgba?\(|borderRadius:\s*\d|fontFamily\s*:|fontSize\s*:\s*\d|fontWeight\s*:|families\.|toneColors\(|from '\.\/theme'/;
+    for (const file of ['QuoteShareScreen.tsx', 'quoteCardParts.tsx']) expect(source(file)).not.toMatch(handWritten);
+    const screen = source('QuoteShareScreen.tsx');
+    // De la casa solo queda el gesto «atrás» del teléfono.
+    expect(screen).toContain("import { useBack } from './kit';");
+    expect(screen).toContain('<SystemProvider scheme={EDITOR_SCHEME}>');
+    expect(screen).toMatch(/<ActionFooter figure=\{shared\?\.finalPrice\}[\s\S]*?action=\{footerAction\}/);
+    expect(screen).toMatch(/<SystemSheet open=\{sheet === 'menu'\} title="Acciones de la cotización"/);
+    expect(screen).toContain('<ConfirmSheet open={sheet === \'cancel\'}');
+    expect(source('quoteCardParts.tsx')).toContain('<SystemProvider scheme="dia"><DocumentBody');
+    for (const literal of ['borderRadius: 12', 'fontFamily: families.serif', "backgroundColor: '#FFFDF9'"]) {
+      withMutatedCopy('quoteCardParts.tsx', '  price: {', `  price: { ${literal},`, (read) => expect(read('quoteCardParts.tsx')).toMatch(handWritten));
+    }
+    // Los anchos de borde también son estilo escrito a mano (QA, n1 del #406). La única excepción es el documento de la
+    // clienta (`DocumentBody`): las dos líneas del bloque de precio son parte de la imagen que se exporta, no de la app.
+    const borderWidths = (text: string) => text.split('\n').filter((line) => /border\w*Width\s*:/.test(line));
+    const documentOnly = (text: string) => borderWidths(text).every((line) => line.trimStart().startsWith('price: {'));
+    expect(borderWidths(source('QuoteShareScreen.tsx'))).toEqual([]);
+    expect(documentOnly(source('quoteCardParts.tsx'))).toBe(true);
+    withMutatedCopy('quoteCardParts.tsx', '  document: {', '  document: { borderWidth: 1,', (read) => expect(documentOnly(read('quoteCardParts.tsx'))).toBe(false));
+    withMutatedCopy('quoteCardParts.tsx', '<SystemProvider scheme="dia"><DocumentBody', '<SystemProvider scheme={EDITOR_SCHEME}><DocumentBody',
+      (read) => expect(read('quoteCardParts.tsx')).not.toContain('<SystemProvider scheme="dia"><DocumentBody'));
+  });
+
+  // Revisión de QA del PR A (M3): tampoco arma filas, tarjetas ni botones propios con tokens del sistema, porque un cambio
+  // de Fable en ListRow, Surface o SystemButton no llegaría. Las partes no tocan Pressable, fondos ni bordes, y las
+  // medidas salen de la escala (`spacing`, `heights`), nunca un número suelto ni un radio calculado.
+  it('P-50: las partes del editor usan filas, superficies y botones del sistema, con medidas de la escala', () => {
+    const ownPieces = /<Pressable\b|backgroundColor|border\w*\s*:|radii\.\w+\s*-/;
+    const offScale = /\b(?:gap|columnGap|rowGap|padding\w*|margin\w*|minHeight)\s*:\s*[1-9]/;
+    const check = (read: (name: string) => string) => {
+      expect(read('quoteEditorParts.tsx')).not.toMatch(ownPieces);
+      for (const file of ['QuoteFlow.tsx', 'quoteEditorParts.tsx']) expect(read(file)).not.toMatch(offScale);
+      const parts = read('quoteEditorParts.tsx');
+      expect(parts).toMatch(/<ListRow testID="identidad"[^>]*leading=\{photo\}/);
+      expect(parts).toMatch(/<ListRow testID="renglon-receta"[\s\S]*?trailing=/);
+      expect(parts).toMatch(/<SystemButton level="terciario" icon=\{Plus\} label="Agregar flor o insumo"/);
+      expect(parts.match(/<Surface\b/g)?.length).toBe(2);
+    };
+    check(source);
+    const mutations: [string, string, string][] = [
+      ['quoteEditorParts.tsx', '  summary: {', '  summary: { backgroundColor: c.surface,'],
+      ['quoteEditorParts.tsx', '  summary: {', '  summary: { borderTopWidth: 1,'],
+      ['quoteEditorParts.tsx', '  summary: {', '  summary: { paddingVertical: 10,'],
+      ['QuoteFlow.tsx', '  price: {', '  price: { marginTop: 6,'],
+      ['quoteEditorParts.tsx', '<SystemButton level="terciario" icon={Plus}', '<Pressable onPress={onPress}><SystemButton level="terciario" icon={Plus}'],
+    ];
+    for (const [file, from, to] of mutations) withMutatedCopy(file, from, to, (read) => expect(() => check(read)).toThrow());
+  });
+
+  it('P-50: el precio es el campo héroe y la línea «Te cuesta · ganas» va sin recuadro', () => {
     const file = 'QuoteFlow.tsx';
     const check = (read: (name: string) => string) => {
       const editor = read(file);
-      const price = renderedKitSource(file, editor, ['FinalPrice']);
-      expect(editor).not.toMatch(/<(?:Chips|Segmented|PaperSegments|Eyebrow|Tag|Card|AmountPanel)\b|type\.(?:eyebrow|label)\b/);
-      expect(price).not.toMatch(/backgroundColor\s*:|border(?:Color|Radius|Width|Top|Right|Left)\w*\s*:/);
+      expect(editor).toMatch(/<AmountField[^>]+label="Precio de la cotización"/);
       expect(priceAncestorStyles(editor)).not.toMatch(/unresolvedStyle|(?:background\w*|border\w*)\s*:/);
     };
     check(source);
-    expect(styleOf(file, 'amountType')).toContain('fontAssets.serif');
-    for (const generic of ['Chips', 'Segmented', 'PaperSegments', 'Eyebrow']) {
-      withMutatedCopy(file, '<FinalPrice', '<' + generic + ' /><FinalPrice', (read) => expect(() => check(read)).toThrow());
-    }
-    const standalonePrice = /<FinalPrice[\s\S]*?\/>/.exec(source(file))?.[0];
-    expect(standalonePrice).toBeTruthy();
-    withMutatedCopy(file, standalonePrice!, '<View style={styles.footer}>' + standalonePrice + '</View>',
-      (read) => expect(() => check(read)).toThrow());
-    for (const panel of ['backgroundColor: color.softGold', 'borderWidth: 1']) {
+    expect(styleOf('quoteEditorParts.tsx', 'summary')).not.toMatch(/background|border/);
+    expect(styleOf('system/AmountField.tsx', 'input')).toBeTruthy();
+    const summary = /<PriceSummary[\s\S]*?\/>/.exec(source(file))?.[0];
+    expect(summary).toBeTruthy();
+    for (const panel of ['backgroundColor: c.surface', 'borderWidth: 1']) {
       withMutatedCopy(file, '  price: {', '  price: { ' + panel + ',', (read) => expect(() => check(read)).toThrow());
-      withMutatedCopy(file, standalonePrice!, '<View style={{ ' + panel + ' }}>' + standalonePrice + '</View>',
-        (read) => expect(() => check(read)).toThrow());
+      withMutatedCopy(file, summary!, '<View style={{ ' + panel + ' }}>' + summary + '</View>', (read) => expect(() => check(read)).toThrow());
     }
   });
 
@@ -938,10 +1001,9 @@ describe('contrato visual', () => {
       ['HomeScreen.tsx', "stackedWay: { flexDirection: 'column'", "stackedWay: { flexDirection: 'row'", 'modos apilados'],
       ['HomeScreen.tsx', 'style={[styles.soonWay, stacked && styles.stackedWay]}', 'style={styles.soonWay}', 'modos apilados'],
       ['HomeScreen.tsx', '<Text style={styles.heroTitle}>', '<Text numberOfLines={1} style={styles.heroTitle}>', 'texto cortado en HomeScreen.tsx'],
-      ['QuoteShareScreen.tsx', 'style={[styles.total, stackedTotal && styles.totalStacked]}', 'style={styles.total}', 'total apilado'],
-      ['QuoteShareScreen.tsx', '<Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.finalPrice}>', '<Text adjustsFontSizeToFit style={styles.finalPrice}>', 'precio en una línea'],
-      ['QuoteShareScreen.tsx', 'fontSize: cappedSize(type.bigPrice.fontSize, ONE_LINE_MAX_SCALE)', 'fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT)', 'precio en una línea'],
-      ['QuoteShareScreen.tsx', 'lineHeight: cappedSize(type.bigPrice.lineHeight, ONE_LINE_MAX_SCALE)', 'lineHeight: type.bigPrice.lineHeight', 'precio en una línea'],
+      ['QuoteShareScreen.tsx', '<ActionFooter figure={shared?.finalPrice}', '<View figure={shared?.finalPrice}', 'total apilado'],
+      ['quoteCardParts.tsx', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.hero', '<Text style={[t.hero', 'precio en una línea'],
+      ['quoteCardParts.tsx', '{shared.finalPrice}</Text>', '{shared.finalPrice}</Text><Text numberOfLines={1}>…</Text>', 'texto cortado en quoteCardParts.tsx'],
       ['CatalogScreen.tsx', 'title: { ...displayTitle,', 'title: { ...type.display, fontSize: scalableSize(type.display.fontSize),', 'título de Catálogo en una línea'],
       ['CatalogScreen.tsx', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}', '<Text style={styles.title}', 'título de Catálogo en una línea'],
     ] as const) {
@@ -958,7 +1020,7 @@ describe('contrato visual', () => {
       ['DeviceScreen.tsx', '<ActionRow icon="cloud" label="Guardar todo ahora"', '<Button variant="secondary" icon="cloud" label="Guardar todo ahora"', 'caja blanca en DeviceScreen.tsx'],
       ['OrderOutcome.tsx', '<ActionRow label="Confirmar cancelación" tone="danger"', '<Button label="Confirmar cancelación" variant="danger"', 'caja blanca en OrderOutcome.tsx'],
       ['SettingsScreen.tsx', '{!selected?.isPromo && <Button label=', "{!selected?.isPromo && <Button variant={selected ? 'primary' : 'secondary'} label=", 'caja blanca en SettingsScreen.tsx'],
-      ['QuoteShareScreen.tsx', "borderColor: color.ink, backgroundColor: 'transparent' }", 'borderColor: color.ink, backgroundColor: color.paper }', 'contorno de la vista previa'],
+      ['QuoteShareScreen.tsx', '      <ActionFooter figure', '      <Button label="Compartir" onPress={send} />\n      <ActionFooter figure', 'contorno de la vista previa'],
       ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'outline';", 'variante danger'],
       ['kit.tsx', 'warn: { text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
       ['kit.tsx', 'noticeLine: { ...type.small,', 'noticeLine: { borderRadius: radius.md, paddingHorizontal: 14, ...type.small,', 'aviso con fondo'],
@@ -1023,7 +1085,7 @@ describe('contrato visual', () => {
     const root = source('../shell/Root.tsx');
     const tabs = root.split('const TABS:')[1]?.split('];')[0] ?? '';
     expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Clientes', 'Catálogo', 'Ajustes']);
-    expect(source('QuoteShareScreen.tsx')).toContain("nextStep('Apartar el pedido', convert)");
+    expect(source('QuoteShareScreen.tsx')).toContain("{ label: 'Apartar pedido', onPress: step(convert), disabled: busy }");
   });
 
   it('P-02 muestra cada operación en una pantalla sin pasos ni panel de importe', () => {

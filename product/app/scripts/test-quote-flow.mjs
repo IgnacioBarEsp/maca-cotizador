@@ -112,9 +112,9 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await tap(page.getByRole('tab', { name: 'Cotizar', exact: true }));
       await tap(page.getByRole('button', { name: /^Desde un ramo/ }));
       await tap(page.getByRole('button', { name: /Ramo de rosas de muestra/ }));
-      await button('Ver la cotización para enviar').waitFor();
+      await button('Ver para enviar').waitFor();
       // P-37 A (#353): the next step is a full-width outline inside the margins, not loose text at the right.
-      const send = await target(button('Ver la cotización para enviar'));
+      const send = await target(button('Ver para enviar'));
       assert.ok(send.x >= 19 && send.width >= page.viewportSize().width - 42, JSON.stringify(send));
       await capture('00-editor-' + page.viewportSize().width);
     };
@@ -122,7 +122,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
     const openCard = async () => {
       await openEditor();
       taps = 0;
-      await tap(button('Ver la cotización para enviar'));
+      await tap(button('Ver para enviar'));
       await tap(button('Lía Ficticia, Nueva'));
       await heading('Lista para enviar').waitFor();
       await ready('Enviar');
@@ -137,13 +137,13 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
 
     await suite.test('F-01: del ramo a la cotización aceptada', async () => {
       await openEditor();
-      await tap(button('Para, Elige a la clienta'));
+      await tap(page.getByTestId('identidad'));
       const search = page.getByRole('searchbox').or(page.getByRole('textbox', { name: /clienta|nombre/i })).filter({ visible: true }).first();
       taps += 1;
       await search.fill('lía');
       await tap(page.getByRole('button', { name: /^Lía Ficticia/ }).first());
       await button('Para, Lía Ficticia').waitFor();
-      await tap(button('Ver la cotización para enviar'));
+      await tap(button('Ver para enviar'));
       await heading('Lista para enviar').waitFor();
       await ready('Enviar');
       for (const name of ['Enviar', 'Ya la mandé', 'Guardar como ramo nuevo']) await target(button(name));
@@ -210,7 +210,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await scrollTo(true);
       await capture('05-por-responder-despues-abajo');
       await tap(button('Hacer otra versión'));
-      await button('Ver la cotización para enviar').waitFor();
+      await button('Ver para enviar').waitFor();
       await tap(button('Regresar a Tus cotizaciones'));
       counts.f05largo = taps;
       const quotes = (await state()).quotes;
@@ -278,8 +278,8 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await ready('Enviar');
       await capture('07-no-la-mande');
       await button('Regresar a Ajustar la cotización').click();
-      await button('Ver la cotización para enviar').waitFor();
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').waitFor();
+      await button('Ver para enviar').click();
       await heading('Lista para enviar').waitFor();
     });
 
@@ -305,8 +305,8 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await fromMenu('No la mandé');
       await heading('Lista para enviar').waitFor();
       await button('Regresar a Ajustar la cotización').click();
-      await button('Ver la cotización para enviar').waitFor();
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').waitFor();
+      await button('Ver para enviar').click();
       await ready('Enviar');
       await button('Enviar').click();
       await sheet(true);
@@ -443,7 +443,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
         // The editor shows the same notice and its decision; sending with the old price is still hers to choose.
         await button('Usar los precios de hoy').waitFor();
         await text('Hay un precio para revisar en tu cotización.').waitFor();
-        await button('Ver la cotización para enviar').click();
+        await button('Ver para enviar').click();
         await heading('Lista para enviar').waitFor();
         await ready('Enviar');
       }
@@ -562,7 +562,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await noSideScroll();
       await scrollTo(true);
       const lastControl = await button(/Agregar flor o insumo/).boundingBox();
-      const foot = await button('Ver la cotización para enviar').boundingBox();
+      const foot = await button('Ver para enviar').boundingBox();
       assert.ok(lastControl && foot && lastControl.y + lastControl.height <= foot.y + 1, JSON.stringify({ lastControl, foot }));
       await capture('00-editor-200-abajo');
       await setTextSize(page, 100);

@@ -11,7 +11,8 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ListRow, rowStacks } from './ListRow';
-import { Stepper, stepValue } from './Stepper';
+import { Surface } from './Surface';
+import { quantityFieldWidth, Stepper, stepValue } from './Stepper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, DISABLED_OPACITY, palettes } from './tokens';
@@ -42,6 +43,31 @@ describe('ListRow', () => {
     expect(markup).toContain('data-icon="ChevronRight"');
     expect(markup).toContain('role="button"');
     expect(markup).toContain('aria-label="Ana López, Entrega hoy 16:00, $480.00"');
+  });
+
+  it('lote 4 (P-50): miniatura antes del texto, varias líneas de meta y el nombre que se oye', () => {
+    const markup = draw(row({ leading: createElement('span', null, 'foto'), meta: ['$9.00 el tallo', '12 tallos · $108.00'], value: undefined, accessibilityLabel: 'Cambiar Rosa' }));
+    expect(markup.indexOf('foto')).toBeLessThan(markup.indexOf('Ana López'));
+    expect(markup).toContain('>$9.00 el tallo</span>');
+    expect(markup).toContain('>12 tallos · $108.00</span>');
+    expect(markup).toContain('aria-label="Cambiar Rosa"');
+  });
+
+  it('lote 4 (P-50): el control de la derecha queda fuera del botón (nunca un botón dentro de otro) y baja al 200 %', () => {
+    const control = createElement('button', { 'aria-label': 'Sumar uno' });
+    const markup = draw(row({ trailing: control }));
+    const press = markup.indexOf('role="button" aria-label="Ana López');
+    const pressEnd = markup.indexOf('</div>', markup.indexOf('$480.00'));
+    expect(press).toBeGreaterThan(-1);
+    expect(markup.indexOf('aria-label="Sumar uno"')).toBeGreaterThan(pressEnd);
+    expect(markup).toContain('"minHeight":48');
+    textScale.value = 2;
+    expect(draw(row({ trailing: control }))).toContain('"flexDirection":"column"');
+  });
+
+  it('lote 4 (P-50): apagada no responde ni se tiñe; caso negativo: encendida sí es botón activo', () => {
+    expect(draw(row({ disabled: true }))).toMatch(/aria-disabled="true"/);
+    expect(draw(row())).not.toMatch(/aria-disabled="true"/);
   });
 
   it('caso negativo: sin onPress no es botón ni lleva chevrón', () => {
@@ -105,11 +131,62 @@ describe('Stepper', () => {
     expect(draw(stepper({ value: 5, max: 5 }))).toMatch(/aria-label="Agregar uno, Tallos" aria-disabled="true"/);
   });
 
+  it('lote 4 (P-50): pasos de medio paquete sin salir de [min, max]', () => {
+    expect(stepValue(1, 1, 0, 10, 0.5)).toBe(1.5);
+    expect(stepValue(0.5, -1, 0, 10, 0.5)).toBe(0);
+    expect(stepValue(0.5, -1, 0.5, 10, 0.5)).toBe(0.5);
+  });
+
+  it('lote 4 (P-50): con `input`, la cantidad se escribe en un campo numérico con su nombre y su unidad', () => {
+    const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '4', onChangeText: () => undefined } }));
+    expect(markup).toContain('aria-label="Cantidad de Rosa ficticia, en tallos"');
+    expect(markup).toContain('value="4"');
+    expect(markup).toContain('inputMode="decimal"');
+    expect(markup).toContain('aria-label="Quitar uno, Rosa ficticia"');
+    // Con el nombre oculto no se repite arriba: lo dice la fila de la receta.
+    expect(markup).not.toMatch(/>Rosa ficticia<\/span>/);
+    // Caso negativo: lo escrito que no se lee queda marcado, con borde terracota y aria-invalid.
+    const wrong = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '1/2', onChangeText: () => undefined, invalid: true } }));
+    expect(wrong).toContain('aria-invalid="true"');
+    expect(wrong).toContain('"borderColor":"#9B2C2C"');
+    expect(markup).not.toContain('aria-invalid="true"');
+  });
+
+  it('lote 4 (P-50): con `input`, el campo mide lo que su cifra (48 de mínimo, crece con lo escrito y con el texto) y los pasos van a 4, como el prototipo', () => {
+    expect(quantityFieldWidth('18', 1)).toBe(48);
+    expect(quantityFieldWidth('12.5', 1)).toBeGreaterThan(48);
+    expect(quantityFieldWidth('18', 2)).toBeGreaterThan(48);
+    expect(quantityFieldWidth('0.1234567', 2)).toBe(96);
+    const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '18', onChangeText: () => undefined } }));
+    expect(markup).toContain('"width":48');
+    expect(markup).toMatch(/"flexDirection":"row","alignItems":"center","gap":4/);
+  });
+
   it('ícono y cifra a 4.5:1 en Día y Noche', () => {
     for (const scheme of ['dia', 'noche'] as const) {
       const c = palettes[scheme];
       expect(contrast(c.ink, c.skeleton), `${scheme} ícono sobre tonal`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(c.ink, c.surface), `${scheme} cifra`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('Surface (lote 4, P-50)', () => {
+  it('superficie con radio de tarjeta y 16 a los lados, sin borde; en Noche cambia con el tema', () => {
+    const dia = draw(createElement(Surface, { testID: 'receta', children: 'x' }));
+    expect(dia).toContain(`"backgroundColor":"${palettes.dia.surface}"`);
+    expect(dia).toContain('"borderRadius":16');
+    expect(dia).toContain('"paddingHorizontal":16');
+    expect(dia).not.toMatch(/"borderWidth"/);
+    expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"backgroundColor":"${palettes.noche.surface}"`);
+  });
+});
+
+describe('ListRow · cifras (lote 4, Fable)', () => {
+  it('el valor con dinero lleva cifras tabulares; «+ 1» no, para que su «1» no cambie de letra', () => {
+    const money = draw(createElement(ListRow, { title: 'Rosa', value: '$480.00' }));
+    expect(money).toMatch(/"fontVariant":\["tabular-nums"\][^>]*>\$480\.00</);
+    const plain = draw(createElement(ListRow, { title: 'Rosa', value: '+ 1' }));
+    expect(plain).not.toContain('tabular-nums');
   });
 });

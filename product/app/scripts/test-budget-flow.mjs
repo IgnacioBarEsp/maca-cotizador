@@ -77,7 +77,7 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async (t) => {
       const budgetLine = async () => (await page.getByTestId('quote-budget').textContent()).replace(/\u00a0/g, ' ').trim();
       // The price field shows every figure, and each amount of the budget line sits whole on one line.
       const editorWhole = async (name) => {
-        const price = page.getByLabel('Tu precio final, lo que vas a cobrar');
+        const price = page.getByLabel('Precio de la cotización, en pesos');
         assert.ok(await price.evaluate((input) => input.scrollWidth <= input.clientWidth + 1),
           `${name}: el precio final se corta (${size})`);
         const amounts = await page.getByTestId('quote-budget').evaluate((line) => {
@@ -133,7 +133,7 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async (t) => {
       await text('Ajustar la cotización').waitFor();
       assert.equal(taps, 4, `F-04 llega al editor en 4 toques (${size})`);
       await button('Regresar a Por presupuesto').waitFor();
-      assert.equal(await page.getByLabel('Tu precio final, lo que vas a cobrar').inputValue(), '900.00');
+      assert.equal(await page.getByLabel('Precio de la cotización, en pesos').inputValue(), '900.00');
       assert.equal(await budgetLine(), 'Presupuesto $900.00');
       await editorWhole('Editor con presupuesto');
       assert.equal(await page.getByText(/cambió a/).count(), 0, `sin «El precio al 100 % cambió a…» (${size})`);
@@ -142,7 +142,7 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async (t) => {
       // Changing the recipe keeps the $900.00 amount: quiet while $900 stays between normal floor and 100 %, warning outside (m1).
       const roseQty = page.locator('input[aria-label^="Cantidad de Rosa ficticia"]').first();
       await roseQty.fill('4.5');
-      assert.equal(await page.getByLabel('Tu precio final, lo que vas a cobrar').inputValue(), '900.00', `el monto escrito se queda al cambiar la receta (${size})`);
+      assert.equal(await page.getByLabel('Precio de la cotización, en pesos').inputValue(), '900.00', `el monto escrito se queda al cambiar la receta (${size})`);
       assert.equal(await page.getByText(/cambió a/).count(), 0, `sigue callado dentro del piso normal (${size})`);
       await roseQty.fill('6');
       await text('El precio al 100 % cambió a $1,560.00.').waitFor();
@@ -184,7 +184,7 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async (t) => {
       await capture('presupuesto-cinco-cifras');
       await button(/^Ramo Jardín,/).click();
       await text('Ajustar la cotización').waitFor();
-      assert.equal(await page.getByLabel('Tu precio final, lo que vas a cobrar').inputValue(), '10400.00');
+      assert.equal(await page.getByLabel('Precio de la cotización, en pesos').inputValue(), '10400.00');
       assert.equal(await budgetLine(), 'Presupuesto $12,500.00');
       await editorWhole('Editor con Ramo Jardín');
       await fits('Editor con Ramo Jardín');
@@ -225,7 +225,7 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async (t) => {
       await capture('presupuesto-ninguno');
       await button(/^Ramo ficticio,/).click();
       await text('Ajustar la cotización').waitFor();
-      assert.equal(await page.getByLabel('Tu precio final, lo que vas a cobrar').inputValue(), '520.00');
+      assert.equal(await page.getByLabel('Precio de la cotización, en pesos').inputValue(), '520.00');
       assert.equal(await budgetLine(), 'Presupuesto $300.00 · te pasas $220.00');
       await editorWhole('Editor que se pasa');
       await fits('Editor que se pasa');
@@ -237,7 +237,7 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async (t) => {
       await amount().fill('900');
       await button(/^Ramo Sol,/).click();
       await text('Ajustar la cotización').waitFor();
-      await button('Ver la cotización para enviar').click();
+      await button('Ver para enviar').click();
       await page.getByRole('button', { name: /Florista ficticia/ }).filter({ visible: true }).first().click();
       await text('Lista para enviar').waitFor();
       await button('Ya la mandé').click();

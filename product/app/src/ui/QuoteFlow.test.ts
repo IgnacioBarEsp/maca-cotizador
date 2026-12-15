@@ -1,125 +1,154 @@
+// Editor de cotización (lote 4, P-50, variante A de Fable) dibujado entero con el sistema base: lo que la florista ve y
+// lo que oye el lector. Datos ficticios: tres o más flores de muestra a $10.01 el paquete de 3.
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
-import { recoverQuoteDraft, type QuoteRecord } from '../quote/repository';
-import type { SessionApi } from '../shell/useSession';
-import { QuoteFlow, scratchDraftChanged } from './QuoteFlow';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native', () => {
-  const block = ({ children }: { children: ReactNode }) => createElement('div', null, children);
-  return {
-    StyleSheet: { create: (styles: object) => styles }, Text: block, View: block, AppState: {}, Platform: { OS: 'web' },
-    TextInput: ({ value, accessibilityLabel }: { value: string; accessibilityLabel: string }) =>
-      createElement('input', { value, readOnly: true, 'aria-label': accessibilityLabel }),
-  };
+vi.mock('react-native', async () => ({
+  ...(await import('./system/testDoubles')).reactNativeDouble,
+  AppState: { addEventListener: () => ({ remove() {} }) },
+  findNodeHandle: () => null,
+}));
+vi.mock('react-native-reanimated', async () => (await import('./system/testDoubles')).reanimatedDouble);
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
+vi.mock('lucide-react-native', async () => {
+  const d = await import('./system/testDoubles');
+  return d.lucideDouble([...d.LUCIDE_NAMES, 'Eye', 'EyeOff', 'ChevronLeft']);
 });
-vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({}) }));
-vi.mock('./ClientsScreen', () => ({ ClientPicker: () => null }));
+vi.mock('./sheet', () => ({
+  Modal: ({ visible, children }: { visible: boolean; children: ReactNode }) => visible ? createElement('section', { role: 'dialog' }, children) : null,
+  KeyboardRoom: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('./textScale', () => ({
+  LARGE_TEXT: 1.5, TITLE_MAX_SCALE: 1.3, ONE_LINE_MAX_SCALE: 1.2, useTextScale: () => 1, cappedSize: (size: number) => size,
+}));
+vi.mock('./art', () => ({ bouquetFor: () => ({}) }));
 const shareProps = vi.hoisted(() => ({ last: null as null | { description?: string | null; onChangeDescription?: (text: string) => void } }));
 vi.mock('./QuoteShareScreen', () => ({ QuoteShareScreen: (props: typeof shareProps.last) => { shareProps.last = props; return null; } }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
-vi.mock('./kit', () => {
-  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
-  const empty = () => null;
-  return {
-    BackBar: empty, Button: empty, Notice: block, Photo: empty, RecipeAddRow: () => 'Agregar flor o insumo',
-    RecipeRow: ({ name, remove }: { name: string; remove?: { label: string; accessibilityLabel: string } }) =>
-      createElement('div', null, name, remove ? createElement('button', { 'aria-label': remove.accessibilityLabel }, remove.label) : null),
-    Row: block, SearchBox: empty, Stepper: empty,
-    Tap: ({ children, accessibilityRole, accessibilityLabel, checked }: { children?: ReactNode; accessibilityRole?: string; accessibilityLabel?: string; checked?: boolean }) =>
-      createElement('div', { role: accessibilityRole, 'aria-label': accessibilityLabel, 'aria-checked': accessibilityRole === 'radio' ? String(Boolean(checked)) : undefined }, children), TextAction: empty, Title: block, Toggle: ({ label }: { label: string }) => createElement('div', null, label),
-    useBack: empty, styles: {}, editableLine: {}, editableInputLine: {},
-    Screen: ({ children, footer }: { children: ReactNode; footer: ReactNode }) => createElement('div', null, children, footer),
-  };
-});
+vi.mock('./kit', () => ({ useReducedMotion: () => false, useBack: () => undefined, Photo: () => null }));
+// Monta el editor ya en mostrador sin un atajo en la pantalla (revisión de QA del PR A, m3).
+const counterView = vi.hoisted(() => ({ on: false }));
+vi.mock('./counterView', () => ({ useCounterView: () => [counterView.on, () => undefined] }));
+
+import { recoverQuoteDraft, type QuoteRecord } from '../quote/repository';
+import type { SessionApi } from '../shell/useSession';
+import { QuoteFlow, scratchDraftChanged } from './QuoteFlow';
+import { readable } from './system/testDoubles';
 
 const FACTORS = [
-  { id: 'base', label: 'Al 100 %', multiplier: '2.6', isBase: true },
-  { id: 'mayoreo', label: 'Mayoreo', multiplier: '1.8', isBase: false },
-  { id: 'evento', label: 'Evento', multiplier: '1.75', isBase: false },
+  { id: 'base', label: '100 %', multiplier: '2.6', isBase: true },
+  { id: 'f80', label: '80 %', multiplier: '1.8', isBase: false },
+  { id: 'f75', label: '75 %', multiplier: '1.75', isBase: false },
 ];
+const P = ' %';
 
-function renderEditor(count: number, finalPriceCents: number | null = 2000, factors = FACTORS.slice(0, 1)) {
+function renderEditor(count: number, finalPriceCents: number | null = 2603, options: { materials?: object[]; clients?: object[]; clientId?: string } = {}) {
   const lines = Array.from({ length: count }, (_, index) => ({
     type: 'material' as const, materialId: 'flor-' + index, name: 'Flor de muestra ' + (index + 1),
     kind: 'flor', recipeUnit: 'tallo', measure: 'unidad' as const, qty: '1', packagePriceCents: 1001,
     unitsPerPackage: 3, applyFactor: true, seasonApplied: false, note: null,
   }));
   const draft = recoverQuoteDraft({
-    entry: 'modelo', modelId: null, variantId: null, clientId: null, title: 'Ramo de prueba',
+    entry: 'modelo', modelId: null, variantId: null, clientId: options.clientId ?? null, title: 'Ramo de prueba',
     lines, finalPriceCents,
-  }, factors, 'independent');
-  const api = { phase: 'lista', catalog: null, quoteData: null, message: '', change: vi.fn() } as unknown as SessionApi;
-  return renderToStaticMarkup(createElement(QuoteFlow, {
+  }, FACTORS, 'independent');
+  const api = {
+    phase: 'lista', message: '', change: vi.fn(), ordersEnabled: true,
+    catalog: options.materials ? { materials: options.materials, models: [], factors: FACTORS, pricing: { mode: 'independent' } } : null,
+    quoteData: { quotes: [], clients: options.clients ?? [], depositPercent: 50 },
+  } as unknown as SessionApi;
+  return readable(renderToStaticMarkup(createElement(QuoteFlow, {
     api, initial: draft, backLabel: 'Cotizar', onBack() {}, onConvert() {}, onCounter() {}, onOrder() {},
-  }));
+  })));
 }
 
-describe('render del editor de cotización', () => {
-  it('muestra cuatro flores completas y recorta a tres desde la quinta', () => {
-    expect(renderEditor(4)).toContain('Flor de muestra 4');
-    expect(renderEditor(4)).not.toContain('Ver las');
-    const long = renderEditor(5);
-    expect(long).toContain('Flor de muestra 3');
-    expect(long).toContain('Ver las 5 flores e insumos');
-    expect(long).not.toContain('Flor de muestra 4');
-  });
+describe('P-50 · editor de cotización', () => {
+  afterEach(() => { counterView.on = false; });
 
-  it('muestra precio, ganancia exacta, receta y acción en reposo', () => {
+  it('montado en mostrador no enseña costos ni tarifas: la receta dice cantidades y el pie el anticipo (M1)', () => {
+    counterView.on = true;
     const markup = renderEditor(3);
-    expect(markup).toContain('Ajustar la cotización');
-    expect(markup).toContain('value="20.00"');
-    expect(markup).toContain('ganas <div>$9.99</div>');
-    expect(markup).toContain('Agregar flor o insumo');
-    expect(markup).toContain('Ver la cotización para enviar');
-    expect(markup).not.toMatch(/Descartar|Guardar como ramo nuevo/);
+    expect(markup).toContain('Mostrador activo');
+    expect(markup).not.toMatch(/Te cuesta|ganas|el tallo|\$3\.3/);
+    expect(markup).not.toContain('role="radio"');
+    expect(markup).toContain('>1 tallo<');
+    expect(markup).toContain('Anticipo para apartar (50' + P + '): ');
+    // Caso negativo: fuera de mostrador sí se ven.
+    counterView.on = false;
+    expect(renderEditor(3)).toContain('Te cuesta $10.01');
   });
 
-  it('P-03: los precios de la regla y el costo están a la vista, con un check solo en el elegido', () => {
-    // Three lines of 1 tallo at $10.01 the package of 3 cost $10.01; Al 100 % is ×2.6 = $26.03 (fictitious).
-    const markup = renderEditor(3, 2603, FACTORS);
-    expect(markup).toContain('Precios de tu regla · te cuesta $10.01');
-    expect(markup).toContain('aria-label="al 100 %, $26.03" aria-checked="true"');
-    expect(markup).toContain('aria-label="Mayoreo, $18.02" aria-checked="false"');
-    expect(markup).toContain('aria-label="Evento, $17.52" aria-checked="false"');
+  it('montado en mostrador con un precio rebajado pide el motivo ahí mismo, sin enseñar costos (M2)', () => {
+    counterView.on = true;
+    const low = renderEditor(3, 100);
+    expect(low).toMatch(/aria-label="Cliente recurrente"/);
+    expect(low).not.toMatch(/Te cuesta|role="radio" aria-label="Al /);
+    // Caso negativo: al precio de la regla no hay nada que explicar y el selector no aparece.
+    expect(renderEditor(3)).not.toContain('Cliente recurrente');
+  });
+
+  it('«Deshacer» del aviso devuelve la línea a su lugar (m3)', () => {
+    const flow = readFileSync(join(__dirname, 'QuoteFlow.tsx'), 'utf8');
+    expect(flow).toMatch(/onUndo: \(\) => undoRemoval\(removed\)/);
+    expect(flow).toMatch(/const undoRemoval = [\s\S]*?restoreQuoteLine\(current\.lines, entry\)[\s\S]*?update\(/);
+    expect(flow).toMatch(/<MaterialList [^>]*counter=\{counter\}/);
+  });
+
+  // Three lines of 1 tallo at $10.01 the package of 3 cost $10.01; al 100 % is ×2.6 = $26.03 (fictitious).
+  it('título, identidad, precio héroe, «Te cuesta · ganas» y las tres tarifas con su porcentaje real', () => {
+    const markup = renderEditor(3);
+    expect(markup).toMatch(/role="header"[^>]*>Ajustar la cotización</);
+    expect(markup).toContain('aria-label="Ramo de prueba, Para: elige a la clienta"');
+    expect(markup).toContain('aria-label="Precio de la cotización, en pesos"');
+    expect(markup).toContain('value="26.03"');
+    expect(markup).toContain('Te cuesta $10.01 · ganas ');
+    expect(markup).toMatch(new RegExp(`role="radio" aria-label="Al 100${P}, \\$26\\.03" aria-checked="true"`));
+    expect(markup).toMatch(new RegExp(`role="radio" aria-label="Al 69${P}, \\$18\\.02" aria-checked="false"`));
+    expect(markup).toMatch(new RegExp(`role="radio" aria-label="Al 67${P}, \\$17\\.52" aria-checked="false"`));
     expect(markup.match(/aria-checked="true"/g)).toHaveLength(1);
-    // Lote 1, V6: no supply of this test has a season price, so the switch that would change nothing is not shown.
-    expect(markup).not.toContain('Precios de temporada');
-    expect(markup).not.toMatch(/Precio de lista|Tu costo ×/);
   });
 
-  it('P-03: un precio escrito a mano no marca ningún precio de la regla y dice dónde queda', () => {
-    const markup = renderEditor(3, 2200, FACTORS);
+  it('el pie: la cifra con «Ganas» y «Ver para enviar»; la vista de mostrador está a un toque', () => {
+    const markup = renderEditor(3);
+    expect(markup).toContain('aria-label="$26.03 Ganas $16.02"');
+    expect(markup).toMatch(/<button[^>]*aria-label="Ver para enviar"/);
+    expect(markup).toMatch(/role="switch"[^>]*aria-checked="false"[^>]*>.*?>Mostrador</);
+    expect(markup).not.toMatch(/Descartar|Ver la cotización para enviar|Precios de tu regla · te cuesta/);
+  });
+
+  it('la clienta elegida se nombra en la identidad', () => {
+    const clients = [{ id: 'c1', name: 'Ana Ficticia', phone: null, channel: 'whatsapp', notes: null, createdAt: '2026-12-01T00:00:00.000Z' }];
+    expect(renderEditor(3, 2603, { clients, clientId: 'c1' })).toContain('aria-label="Ramo de prueba, Para: Ana Ficticia"');
+  });
+
+  it('la receta entera a la vista, con subtotal por renglón y «+ Agregar flor o insumo»', () => {
+    const markup = renderEditor(6);
+    for (const index of [1, 2, 3, 4, 5, 6]) expect(markup).toContain(`>Flor de muestra ${index}<`);
+    expect(markup).not.toContain('Ver las');
+    expect(markup).toContain('>1 tallo · $3.34<');
+    expect(markup).toContain('Te cuesta $20.02');
+    expect(markup).toContain('aria-label="Agregar flor o insumo"');
+  });
+
+  it('el − de cada flor la puede quitar con «Deshacer»; con una sola línea se detiene en uno', () => {
+    const markup = renderEditor(3);
+    for (const index of [1, 2, 3]) expect(markup).not.toMatch(new RegExp(`aria-label="Quitar uno, Flor de muestra ${index}" aria-disabled`));
+    expect(renderEditor(1)).toMatch(/aria-label="Quitar uno, Flor de muestra 1" aria-disabled="true"/);
+  });
+
+  it('un precio escrito a mano no marca tarifa y dice el precio al 100 %', () => {
+    const markup = renderEditor(3, 2200);
     expect(markup).not.toContain('aria-checked="true"');
-    expect(markup).toContain('Tu costo ×2.20 · Entre Mayoreo y al 100 %');
+    expect(markup).toContain(`Precio ajustado a mano (regla al 100${P}: $26.03)`);
   });
 
-  it('P-03: un borrador antiguo con promoción marca la promoción que mostrará la tarjeta', () => {
-    const promo = { id: 'promo', label: 'Promoción de prueba', multiplier: '1.5', isBase: false, isPromo: true };
-    const fresh = recoverQuoteDraft({
-      entry: 'modelo', modelId: null, variantId: null, clientId: null, title: 'Ramo de prueba', finalPriceCents: null,
-      lines: [{ type: 'material', materialId: 'flor', name: 'Flor de muestra', kind: 'flor', recipeUnit: 'tallo', measure: 'unidad',
-        qty: '1', packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, seasonApplied: false, note: null }],
-    }, [...FACTORS, promo], 'independent');
-    const promoPrice = fresh.references.find((reference) => reference.isPromo)!.priceCents;
-    // Older drafts stored no choice: no `selected` on any reference.
-    const legacy = { ...fresh, finalPriceCents: promoPrice, manualPriceReferenceCents: fresh.references[0]!.priceCents,
-      references: fresh.references.map(({ selected, ...reference }) => reference) };
-    const api = { phase: 'lista', catalog: null, quoteData: null, message: '', change: vi.fn() } as unknown as SessionApi;
-    const markup = renderToStaticMarkup(createElement(QuoteFlow, {
-      api, initial: legacy, backLabel: 'Cotizar', onBack() {}, onConvert() {}, onCounter() {}, onOrder() {},
-    }));
-    expect(markup).toMatch(/aria-label="[^"]*Promoción de prueba[^"]*" aria-checked="true"/);
-    expect(markup.match(/aria-checked="true"/g)).toHaveLength(1);
-    expect(markup).not.toContain('Tu costo ×');
-  });
-
-  it('P-03: «Quitar» vive en cada línea, salvo cuando queda una sola', () => {
-    const markup = renderEditor(3);
-    for (const index of [1, 2, 3]) expect(markup).toContain(`aria-label="Quitar Flor de muestra ${index}">Quitar</button>`);
-    expect(renderEditor(1)).not.toContain('>Quitar</button>');
+  it('«Precios de temporada» solo aparece si algún insumo tiene precio de temporada (V6)', () => {
+    const plain = { id: 'flor-0', name: 'Flor de muestra 1', active: true, seasonPriceCents: null };
+    expect(renderEditor(3, 2603, { materials: [plain] })).not.toContain('Precios de temporada');
+    expect(renderEditor(3, 2603, { materials: [{ ...plain, seasonPriceCents: 1500 }] })).toMatch(/role="switch" aria-label="Precios de temporada"/);
   });
 });
 
@@ -155,7 +184,7 @@ describe('tarjeta de un Ramo especial (#49)', () => {
   // Revisión nube #49, B1: al enviar, la lista que vio la clienta llega a lo que se guarda.
   it('al enviar, la pantalla de la tarjeta pasa la lista que mostró', () => {
     const source = readFileSync(join(__dirname, 'QuoteShareScreen.tsx'), 'utf8');
-    expect(source).toMatch(/transitionQuote\(deps, current\.id, status, \{[^}]*description: sharedDescription/);
+    expect(source).toMatch(/transitionQuote\(deps, current\.id, \w+, \{[^}]*description: sharedDescription/);
   });
 });
 

@@ -156,7 +156,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await noSideScroll();
       await capture('p04-ficha');
       await tap(quote);
-      await page.getByRole('textbox', { name: 'Tu precio final, lo que vas a cobrar' }).waitFor();
+      await page.getByRole('textbox', { name: 'Precio de la cotización, en pesos' }).waitFor();
       counts.long = taps;
       assert.equal(taps, 9);
     });
@@ -215,7 +215,7 @@ test('F-11 Catálogo y F-11b (P-04) en Edge', { timeout: 300_000 }, async (suite
       await button('Guardar ramo').waitFor();
       await capture('p04-ficha-con-cambios');
       await saveAndQuote.click();
-      await page.getByRole('textbox', { name: 'Tu precio final, lo que vas a cobrar' }).waitFor();
+      await page.getByRole('textbox', { name: 'Precio de la cotización, en pesos' }).waitFor();
       assert.equal(await page.getByRole('textbox', { name: /^Cantidad de Girasol en / }).first().inputValue(), '11');
     });
 

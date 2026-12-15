@@ -6,7 +6,7 @@
 // - destructivo: texto terracota (terciario) en menús; lleno terracota solo dentro de su confirmación.
 // Deshabilitado: la misma variante al 38 %, con la causa escrita debajo. Ocupado: «Registrando…» con indicador, y un
 // segundo toque no hace nada. Presión: escala 0.97 en 90 ms y 8 % más oscuro.
-import { useRef, useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
@@ -34,6 +34,8 @@ export interface ButtonProps {
   /** Terciario a lo ancho del contenido en lugar de todo el ancho. */
   inline?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** El control que toca la persona, para devolverle el foco (lote 4: «‹ Cotizar» del editor). */
+  controlRef?: Ref<View>;
 }
 
 export interface ButtonLook { background: string; text: string; border: string | null; height: number; }
@@ -152,7 +154,7 @@ export function useSingleFlight(onPress: ButtonProps['onPress'], busy: boolean) 
   return { press, pending, onKeyDown, onKeyUp };
 }
 
-export function SystemButton({ label, onPress, level = 'primario', destructive = false, disabled = false, reason, busyLabel = 'Registrando…', busy = false, icon, accessibilityLabel, inline, style }: ButtonProps) {
+export function SystemButton({ label, onPress, level = 'primario', destructive = false, disabled = false, reason, busyLabel = 'Registrando…', busy = false, icon, accessibilityLabel, inline, style, controlRef }: ButtonProps) {
   const { c, t, reduced } = useSystem();
   const { press, pending, onKeyDown, onKeyUp } = useSingleFlight(onPress, busy);
   const working = busy || pending;
@@ -172,6 +174,7 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
     <View style={[inline ? styles.inline : styles.block, style]}>
       <Animated.View style={[scaleStyle, { opacity: disabled ? DISABLED_OPACITY : 1 }]}>
         <Pressable
+          ref={controlRef}
           accessibilityRole="button"
           accessibilityLabel={working ? busyLabel : accessibilityLabel ?? label}
           accessibilityState={{ disabled: off, busy: working }}

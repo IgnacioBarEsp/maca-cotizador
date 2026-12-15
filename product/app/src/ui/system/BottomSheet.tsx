@@ -144,9 +144,14 @@ export function SheetPanel({ title, onClose, children, footer, accessibilityLabe
 
 export interface SystemSheetProps extends Omit<SheetPanelProps, 'onDrag'> {
   open: boolean;
+  /**
+   * Cuando la hoja ya se fue (terminó su salida y se desmontó la ventana). En la web la ventana devuelve el foco a quien
+   * la abrió al desmontarse, y eso pisaría el foco que pide la pantalla: aquí se pide de nuevo (lote 4, R-07 del editor).
+   */
+  onClosed?: () => void;
 }
 
-export function SystemSheet({ open, title, onClose, children, footer, accessibilityLabel, dismissible = true }: SystemSheetProps) {
+export function SystemSheet({ open, title, onClose, onClosed, children, footer, accessibilityLabel, dismissible = true }: SystemSheetProps) {
   const [roomHeight, setRoomHeight] = useState<number | undefined>(undefined);
   const close = () => { if (dismissible) onClose(); };
   const { c, reduced } = useSystem();
@@ -177,6 +182,17 @@ export function SystemSheet({ open, title, onClose, children, footer, accessibil
   const panelStyle = useAnimatedStyle(() => (slide
     ? { opacity: 1, transform: [{ translateY: (1 - progress.value) * 640 + dragY.value }] }
     : { opacity: progress.value, transform: [{ translateY: dragY.value }] }));
+  const closedRef = useRef(onClosed);
+  closedRef.current = onClosed;
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (shown || open) { wasShown.current = true; return undefined; }
+    if (!wasShown.current) return undefined;
+    wasShown.current = false;
+    // Después de que la ventana devolvió el foco al desmontarse.
+    const timer = setTimeout(() => closedRef.current?.(), 0);
+    return () => clearTimeout(timer);
+  }, [shown, open]);
   if (!shown && !open) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
@@ -184,7 +200,7 @@ export function SystemSheet({ open, title, onClose, children, footer, accessibil
         <Animated.View style={[StyleSheet.absoluteFill, veilStyle]}>
           {/* El velo es para el dedo y el ratón: con teclado y lector se cierra con la × o con Escape, que ya están en la hoja.
               Fuera del orden de Tab, así el foco no sale a un botón invisible (Fable lote 7 R2). */}
-          <Pressable testID="velo" focusable={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
+          <Pressable testID="velo" focusable={false} tabIndex={-1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
             accessibilityRole="button" accessibilityLabel="Cerrar" accessibilityState={{ disabled: !dismissible }} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: c.veil }]} />
         </Animated.View>
         {/* El espacio que deja el teclado: aquí se mide cuánto alto tiene la hoja. */}

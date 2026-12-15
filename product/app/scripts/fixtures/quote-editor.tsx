@@ -46,7 +46,7 @@ async function seed() {
   await store.setMeta({ ['img:' + photoKey]: 'image/webp;' + btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')) });
   const count = Number(new URL(location.href).searchParams.get('lines') ?? 5);
   await saveModel(deps, null, {
-    name: 'Ramo de rosas de muestra', description: '', photoKey, active: true,
+    name: 'Ramo de rosas de muestra', description: '', photoKey: new URL(location.href).searchParams.has('sinfoto') ? null : photoKey, active: true,
     variants: [{ id: 'mediano', label: 'Mediano', multiplier: '1.5' }, { id: 'grande', label: 'Grande', multiplier: '2' }],
     recipe: [roses, ...extras.slice(0, 4)].slice(0, count).map(({ id }, index) => ({
       materialId: id, measure: 'unidad', qty: ['12', '3', '2', '2', '1'][index]!,
