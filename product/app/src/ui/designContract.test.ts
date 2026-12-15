@@ -371,11 +371,12 @@ function clientRelationshipViolations(text: string): string[] {
   }
   if (!['listName', 'profileName', 'historyName'].every((style) =>
     new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
-  // One underline for what is edited in place (A-07, #208): the kit's line while reading and while writing, never 1.5 px.
+  // What is edited in place (A-07, #208; P-53, rule 7): read with the kit's pencil and no underline; while writing, the
+  // field's own 1 px line, never 1.5 px.
   if (/borderBottomWidth: 1\.5|textDecorationLine/.test(text)
     || !text.includes('<View pointerEvents="none" style={[editableInputLine, styles.writingLine, { top: height - inset + 3 }]} />')
-    || !/<EditableUnderline accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
-    || !profile.includes('<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>')) {
+    || !/<EditableValue accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
+    || !profile.includes('<EditableValue style={styles.detail}>{channelLabel}</EditableValue>')) {
     violations.push('subrayado de edición');
   }
   // P-05 (#250): every input of the file is itself the 48 px target, and the note the florist wrote reads in sans (08).
@@ -404,20 +405,23 @@ function clientRelationshipViolations(text: string): string[] {
   return violations;
 }
 
-/** One underline for every value edited in place (A-07, #208): the kit owns it and no screen draws its own. */
+/**
+ * P-53, rule 7 of 08 (replaces A-07's reading underline): a value edited in place is read with the pencil at the end and no
+ * underline, because the thin line under a text means only «secondary button». The kit owns it and no screen draws its
+ * own. While writing, the field keeps its 1 px line (rol Campo, delta §6).
+ */
 function editableLineViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
   const kit = read('kit.tsx');
-  if (!/export const editableLine = \{\s*textDecorationLine: 'underline', textDecorationColor: color\.clientEditable,\s*\.\.\.\(Platform\.OS === 'web' \? \{ textUnderlineOffset: '3px', textDecorationThickness: '1px' \}/.test(kit)) {
-    violations.push('línea de lectura');
+  const value = kit.split('export function EditableValue')[1]?.split('\nexport ')[0] ?? '';
+  const recipe = /^\s*recipeEditableText:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  if (/export const editableLine\b|textDecorationLine|textUnderlineOffset|underlineLines|editableNativeLine/.test(value + recipe)
+    || /export const editableLine\b|editableNativeLine/.test(kit)) {
+    violations.push('subrayado de lectura');
   }
+  if (!value.includes('<Icon name="pencil" size={14} />')) violations.push('lápiz al final');
   if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
     violations.push('línea de escritura');
-  }
-  if (!kit.includes('onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}')
-    || !kit.includes("editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }")
-    || !kit.includes('style={[style, native ? null : editableLine]}')) {
-    violations.push('línea nativa');
   }
   for (const file of ['ClientRelationships.tsx', 'RamoScreen.tsx', 'InsumoScreen.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
     if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
@@ -425,7 +429,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
     }
   }
   for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx']) {
-    if (!read(file).includes('<EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>')) violations.push(`nombre sin subrayado en ${file}`);
+    if (!read(file).includes('<EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>')) violations.push(`nombre sin subrayado en ${file}`);
   }
   return violations;
 }
@@ -481,7 +485,7 @@ describe('contrato visual', () => {
     ['campo de 48', 'Math.max(text, TARGET)', 'text + 4'],
     ['nota en sans', 'note: { ...type.body,', 'note: { ...type.heading,'],
     ['subrayado de edición', 'writingLine: { position:', 'writingLine: { borderBottomWidth: 1.5, position:'],
-    ['subrayado de edición', '<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
+    ['subrayado de edición', '<EditableValue style={styles.detail}>{channelLabel}</EditableValue>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
     ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
     ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
     ['acciones retiradas de la ficha', '{history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{history.map'],
@@ -494,7 +498,7 @@ describe('contrato visual', () => {
     ['etiqueta sobre el título', '<RelationshipBow />', '<Eyebrow>Contacto</Eyebrow><RelationshipBow />'],
     ['color no sólido', 'divider: { borderBottomWidth: 1, borderBottomColor: color.line }', "divider: { borderBottomWidth: 1, borderBottomColor: 'rgba(46,74,99,0.5)' }"],
     ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
-    ['título con punto', '{value || example}</EditableUnderline>', '<Title>Clientes.</Title></EditableUnderline>'],
+    ['título con punto', '{value || example}</EditableValue>', '<Title>Clientes.</Title></EditableValue>'],
     ['texto cortado', '<Text style={[styles.listName,', '<Text numberOfLines={1} style={[styles.listName,'],
     ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
     ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
@@ -720,17 +724,17 @@ describe('contrato visual', () => {
     withMutatedCopy(file, before, after, (read) => expect(waveOneViolations(read)).toContain(rule));
   });
 
-  it('lo editable lleva un solo subrayado de 1 px en lectura y en escritura (A-07)', () => {
+  it('P-53 (regla 7): lo editable se lee por el lápiz, sin subrayado; al escribir, el campo conserva su línea de 1 px', () => {
     expect(editableLineViolations(source)).toEqual([]);
   });
 
   it.each([
-    ['línea de lectura', 'kit.tsx', "textUnderlineOffset: '3px'", "textUnderlineOffset: '6px'"],
+    ['subrayado de lectura', 'kit.tsx', 'maxFontSizeMultiplier={maxFontSizeMultiplier} style={style}>', "maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style, { textDecorationLine: 'underline' }]}>"],
+    ['subrayado de lectura', 'kit.tsx', 'recipeEditableText: { flexShrink: 1 },', "recipeEditableText: { flexShrink: 1, textDecorationLine: 'underline' },"],
+    ['lápiz al final', 'kit.tsx', '<Icon name="pencil" size={14} />\n      </View>\n    </View>\n  );\n}\n\n/** An action written', '</View>\n    </View>\n  );\n}\n\n/** An action written'],
     ['línea de escritura', 'kit.tsx', '{ borderBottomWidth: 1, borderBottomColor: color.clientEditable }', '{ borderBottomWidth: 1.5, borderBottomColor: color.clientEditable }'],
-    ['línea nativa', 'kit.tsx', "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }", "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.muted }"],
-    ['línea nativa', 'kit.tsx', 'style={[style, native ? null : editableLine]}', 'style={[style, editableLine]}'],
     ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...displayTitle },', "nameText: { ...displayTitle, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
-    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
+    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>', '<Text style={styles.nameText}>{name}</Text>'],
   ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
   });
@@ -742,7 +746,7 @@ describe('contrato visual', () => {
 
   // P-50 (lote 4, variante A de Fable) reemplaza P-37 A en el editor: el editor vive sobre el sistema base, «Ver para
   // enviar» es el primario del pie junto al precio y la ganancia, y la receta va en su tarjeta con el selector por renglón.
-  // Los nombres subrayados de la casa siguen en el kit para las pantallas que aún lo usan.
+  // P-53 (regla 7): los nombres editables de la casa se leen por su lápiz, sin subrayado.
   it('el editor usa el sistema base: barra con «Mostrador», precio héroe, tarifas en chips, receta en tarjeta y pie de acción (P-50)', () => {
     const editor = source('QuoteFlow.tsx');
     expect(editor).toMatch(/<SystemProvider scheme=\{EDITOR_SCHEME\}>/);
@@ -752,7 +756,8 @@ describe('contrato visual', () => {
     expect(editor).toMatch(/<RecipeCard>[\s\S]*<RecipeLine[\s\S]*<AddLineButton[\s\S]*<\/RecipeCard>/);
     expect(editor).toMatch(/<ActionFooter[\s\S]*?label: 'Ver para enviar'/);
     for (const old of ['<BackBar', '<Title>', '<Tap ', '<Toggle', '<RecipeRow', '<FinalPrice', '<PriceChoices', "from './theme'"]) expect(editor).not.toContain(old);
-    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
+    // P-53 (regla 7): el nombre editable de la receta se lee por su lápiz, sin subrayado.
+    expect(source('kit.tsx')).toMatch(/recipeEditableText:\s*\{\s*flexShrink: 1\s*\}/);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
   });
 

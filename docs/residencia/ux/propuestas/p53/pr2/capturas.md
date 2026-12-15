@@ -13,6 +13,9 @@ Notas de la revisión de estas tomas:
 - A × 2, «Registrar $480.00 en efectivo» ocupa dos renglones y 92 px (antes tres y 148): la etiqueta del lleno llega a
   32/38 (QA #411, m1).
 - El campo de importe de la hoja todavía es el de #401; su forma (relleno de «editable») no entra en este PR.
+- Tareas 3.6 y 3.7: [la ficha de la clienta](editable-con-lapiz-clientas.png) (`scripts/capturar-aspecto.mjs`) lee el
+  nombre, el canal, el teléfono y la nota por su lápiz, sin subrayado (regla 7). [El editor](tarifas-en-caslon-editor.png)
+  (`scripts/capturar-editor-cotizacion.mjs`, sin hallazgos) muestra el precio de cada tarifa en Caslon y `figure`.
 
 ## Informe del script
 
