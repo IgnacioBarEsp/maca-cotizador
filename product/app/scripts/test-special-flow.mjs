@@ -131,7 +131,12 @@ test('Ramo especial en Edge (#49, F-03)', { timeout: 400_000 }, async (t) => {
       const plusRibbonAfter = await button('Agregar uno de Cinta de satín ficticia').boundingBox();
       console.log(`Q-a Cinta «0.5» → «${halfValue}», Δx(+) = ${Math.round((plusRibbonAfter.x - plusRibbonBefore.x) * 10) / 10}px (${size})`);
       await fits('Medio metro en Cinta');
-      for (const bad of ['1.23456789', 'abc']) {
+      // Lote 1, punto 8: the field filters letters, so «abc» never gets in; it stays empty and doesn't count.
+      await ribbonBox.fill('abc');
+      assert.equal(await ribbonBox.inputValue(), '', `«abc» no entra (${size})`);
+      assert.equal(await ribbonBox.getAttribute('aria-invalid'), 'false', `«abc» queda vacío, sin marca (${size})`);
+      assert.equal(await footer(), '$0.00 al 100 % Seguir', `«abc» no suma (${size})`);
+      for (const bad of ['1.23456789']) {
         await ribbonBox.fill(bad);
         assert.equal(await ribbonBox.getAttribute('aria-invalid'), 'true', `marca «${bad}» (${size})`);
         assert.match(await ribbonBox.getAttribute('aria-label'), /no se entiende\. Escribe un número/, `lector de pantalla en «${bad}» (${size})`);

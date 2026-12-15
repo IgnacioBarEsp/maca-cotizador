@@ -162,7 +162,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       const ruler = slider('Décimo precio');
       await ruler.focus();
       await page.keyboard.press('ArrowRight');
-      await page.getByLabel('ganas $160', { exact: true }).last().waitFor();
+      await page.getByLabel('ganas $160.00', { exact: true }).last().waitFor();
       assert.equal(await button('Agregar precio').count(), 0);
       await button('Guardar precios').click();
       await text('Guardé tus precios en este teléfono.').waitFor();
@@ -173,7 +173,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await prices();
       await select('Al 69 %');
       const name = box('Nombre de Al 69 %');
-      await page.getByLabel('ganas $160', { exact: true }).waitFor();
+      await page.getByLabel('ganas $160.00', { exact: true }).waitFor();
       await name.focus();
       await name.fill('Eventos ficticios');
       const proposed = box('Nombre de Eventos ficticios');
@@ -238,9 +238,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       // P-39 (#352): no photo; the caption names her own bouquet.
       assert.equal(await page.getByRole('slider').count(), 0);
       for (const oldText of ['Forma de calcular', 'Porcentajes corregidos']) assert.equal(await text(oldText).count(), 0);
-      await text('Con tu ramo «Ramo ficticio» · te cuesta $200').waitFor();
+      await text('Con tu ramo «Ramo ficticio» · te cuesta $200.00').waitFor();
       await text('2.60').waitFor();
-      await page.getByLabel('ganas $160', { exact: true }).waitFor();
+      await page.getByLabel('ganas $160.00', { exact: true }).waitFor();
       if (captures) {
         await mkdir(resolve(captures), { recursive: true });
         await page.screenshot({ path: join(resolve(captures), 'edge-e1-nombres.png'), animations: 'disabled' });
@@ -257,14 +257,15 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await ruler.focus();
       await page.keyboard.press('ArrowRight');
       await text('1.85').waitFor();
-      await page.getByLabel('ganas $170', { exact: true }).waitFor();
-      const grip = await ruler.boundingBox();
+      await page.getByLabel('ganas $170.00', { exact: true }).waitFor();
+      // Lote 1 (V5): an «Al N %» row shows its real percentage while it is edited: × 1.85 of × 2.60 is «Al 71 %».
+      const grip = await slider('Al 71 %').boundingBox();
       await page.mouse.move(grip.x + 80, grip.y + 24);
       await page.mouse.down();
       await page.mouse.move(grip.x + 56, grip.y + 24, { steps: 6 });
       await page.mouse.up();
       await text('2.00').waitFor();
-      await page.getByLabel('ganas $200', { exact: true }).waitFor();
+      await page.getByLabel('ganas $200.00', { exact: true }).waitFor();
 
       await select('Al 100 %');
       await slider('Al 100 %').waitFor();
@@ -282,7 +283,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await newName.getAttribute('placeholder'), 'Nombre');
       const added = slider('precio nuevo');
       assert.equal(await added.getAttribute('aria-valuetext'), 'costo × 1.75');
-      await text('Con tu ramo «Ramo ficticio» · te cuesta $200').click();
+      await text('Con tu ramo «Ramo ficticio» · te cuesta $200.00').click();
       assert.equal(await newName.count(), 0);
       const row = button('Seleccionar Al 67 %');
       const point = await row.boundingBox();
@@ -291,7 +292,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await page.waitForTimeout(550);
       await page.mouse.up();
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre de Al 67 %');
-      await text('Con tu ramo «Ramo ficticio» · te cuesta $200').click();
+      await text('Con tu ramo «Ramo ficticio» · te cuesta $200.00').click();
       const swipe = await row.boundingBox();
       await page.mouse.move(swipe.x + swipe.width - 32, swipe.y + swipe.height / 2);
       await page.mouse.down();
@@ -308,7 +309,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       const percentScale = page.getByRole('slider', { name: 'Porcentaje de tu precio completo' });
       const at80 = button('Agregar «Al 80 %» con × 2.08');
       await at80.waitFor();
-      await page.getByLabel('ganas $216', { exact: true }).waitFor();
+      await page.getByLabel('ganas $216.00', { exact: true }).waitFor();
       if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-g1-80.png'), animations: 'disabled' });
 
       // The complete factor is plain text in G1: one ruler and no control for the base.
@@ -393,7 +394,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await at80.click();
       await inserted.waitFor();
       assert.deepEqual(await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute('aria-label'))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 67 %', 'Seleccionar Al 69 %']);
+        nodes.map((node) => node.getAttribute('aria-label'))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 67 %', 'Seleccionar Al 65 %']);
       await page.waitForFunction(() => {
         const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement?.parentElement;
         if (!row) return false;
@@ -425,7 +426,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         await button('Editar porcentaje 80').waitFor();
         assert.equal(await scale.getAttribute('aria-valuenow'), '80');
         await text('2.08').waitFor();
-        await page.getByLabel('ganas $216', { exact: true }).waitFor();
+        await page.getByLabel('ganas $216.00', { exact: true }).waitFor();
         assert.equal(await add.isEnabled(), true);
       }
 
@@ -440,9 +441,10 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await button('Ver tus 5 precios').click();
       await button('Seleccionar Al 69 %').waitFor();
       await button('Seleccionar Al 67 %').waitFor();
-      await button('Seleccionar Al 85 %').waitFor();
+      // Lote 1 (V5): the old «Al 85 %» at × 1.60 of × 2.60 shows its real percentage.
+      await button('Seleccionar Al 62 %').waitFor();
       await button('Seleccionar Clienta ficticia frecuente').waitFor();
-      await page.getByLabel('ganas $160', { exact: true }).waitFor();
+      await page.getByLabel('ganas $160.00', { exact: true }).waitFor();
       await page.getByLabel('Promoción de fecha especial', { exact: true }).waitFor();
       await button('Calcular porcentaje').click();
       assert.equal(await button('Agregar «Al 80 %» con × 2.08').isEnabled(), true);
@@ -538,7 +540,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
           if (count < 10) await withinViewport(button('Agregar precio'));
           await withinViewport(button('Calcular porcentaje'));
           if (withPhoto && captures) {
-            await text('Con tu ramo «Ramo ficticio» · te cuesta $200').waitFor();
+            await text('Con tu ramo «Ramo ficticio» · te cuesta $200.00').waitFor();
             await page.evaluate(() => document.fonts.ready.then(() => true));
             await mkdir(resolve(captures), { recursive: true });
             await page.screenshot({ path: join(resolve(captures), 'edge-e1-lista-larga.png'), animations: 'disabled' });

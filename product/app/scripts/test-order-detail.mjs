@@ -411,7 +411,7 @@ try {
   assert(await button('Guardar pago').isEnabled());
   await page.evaluate(() => globalThis.pullPaymentFixture('anulacion-del-sobrepago', -70000, 'sobrepago-de-socia'));
   await text('El saldo cambió a $625.00. Revisa el importe antes de guardar.').waitFor();
-  await button('Liquidar restante').click();
+  await button('Liquidar restante · $625.00').click();
   await button('Guardar pago').click();
   await singleDialog('Entrega del ramo');
   await delivery.getByRole('button', { name: 'Confirmar entrega' }).waitFor();
