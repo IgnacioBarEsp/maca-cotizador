@@ -24,9 +24,9 @@
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente en CI.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-080-lote1-verdad-p44.md · Enlaces relativos al change, a la lista V, al README del lote y a la galería; npm run project-os:check en verde.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -84,6 +84,34 @@
       "evidence": "docs/residencia/ux/propuestas/aspecto-general/lote1/README.md · A 360 × 800; sin cambios de estructura.",
       "justification": null,
       "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-080-lote1-verdad-p44.md · Sin migración: no cambia el esquema local ni el del servidor; app 1416 y shared 337 en verde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-080-lote1-verdad-p44.md · Sin migración que revertir; revertir el PR basta. Los pagos son de solo anexar y no cambian de forma.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/app/src/order/payments.test.ts · Un pago en un pedido cancelado se rechaza; el excedente se confirma por importe y saldo (OrdersComponents.test.ts, N y O); el pago se escribe antes de animar (lote 7).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "product/app/src/shell/useSession.test.ts · Lectura fallida que se repite, lectura tardía que no borra un pedido y «Volver a leer» con fallo y éxito; reviewedBalance bajo el lock del motor.",
+      "justification": null,
+      "profileCondition": null
     }
   ],
   "evidence": [
@@ -106,9 +134,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/fix-lote1-verdad/tasks.md",
-      "justification": "Revisión de Astra y Fable pendiente.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "justification": "E-080, TLDR, tareas y lista V revisados al preparar el archivo; dueño del cambio: el orquestador por delegación (D-051).",
       "profileCondition": null
     },
     {
@@ -150,6 +178,38 @@
       "ref": "product/app/src/order/payments.test.ts",
       "justification": "Un pago nuevo en un pedido cancelado se rechaza y no se guarda; anular sigue permitido.",
       "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "justification": "Fable y Astra (R1, R2), Reemplazo Astra (R3) y QA del PR (R4): 0 Blocker y 0 Major sobre 1a970b5f; código y diseño.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "justification": "No cambia el esquema ni el formato de los registros: el respaldo existente los cubre igual; pagos solo anexados.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "P-44 por delegación de Ignacio (D-051) a la especificación del equipo; textos decididos por Fable.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "justification": "Solo datos ficticios de la fixture; no agrega datos personales, ni envíos nuevos, ni cambia la retención.",
+      "profileCondition": null
     }
   ],
   "rollback": {
@@ -159,8 +219,8 @@
     "justification": "Solo cambia textos, formatos y una comprobación local antes de anotar un pago."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/fix-lote1-verdad/tasks.md",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
     "blockers": 0,
     "majors": 0
   },
