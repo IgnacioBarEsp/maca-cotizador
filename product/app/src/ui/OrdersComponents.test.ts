@@ -15,11 +15,11 @@ import { OrderDetail, paymentSavedLine, paymentSavedNotice } from './OrderDetail
 import { floristError } from '../shell/floristError';
 import { REFRESH_FAILED } from '../shell/session-action';
 import { SystemButton } from './system/Button';
-import { StoreSale } from './StoreSale';
 import { acceptedWithoutOrder, agendaAmount, AgendaResults, OrdersScreen } from './OrdersScreen';
 import { QuoteHistoryScreen } from './QuoteLists';
 
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => ({
+  ...(await import('./system/testDoubles')).reactNativeDouble,
   AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
   Linking: { openURL: vi.fn().mockResolvedValue(undefined) },
   findNodeHandle: () => null,
@@ -798,22 +798,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(detail).not.toContain('Pedido guardado');
   });
 
-  // P-52 (lote 4): «Apartar pedido» se prueba con los dobles del sistema en ReserveSteps.test.ts.
-  it('muestra la venta en tienda en una sola pantalla sin pasos ni segmentos', () => {
-    const wizardApi = { ...api, quoteData: { ...api.quoteData!, clients: [] } } as unknown as SessionApi;
-    const counter = renderToStaticMarkup(createElement(StoreSale, {
-      api: wizardApi,
-      source: { kind: 'counter', id: 'venta-ficticia', draft: { title: 'Ramo de mostrador', modelId: null, clientId: null, finalPriceCents: 1000 } as never },
-      orderId: 'nueva-venta', backLabel: 'Ramos', onBack() {}, onFinished() {},
-    }));
-    expect(counter).toContain('Ramo de mostrador');
-    expect(counter).toContain('Pago recibido');
-    expect(counter).toContain('Ya entregado');
-    expect(counter).toContain('Forma de pago: Efectivo');
-    expect(counter).toContain('data-variant="filled">Registrar venta pagada y entregada</button>');
-    expect(counter).not.toContain('Fecha de entrega');
-    expect(counter).not.toContain('Escribir dirección');
-  });
+  // «Apartar pedido» se prueba en ReserveSteps.test.ts y la venta en tienda, en StoreSaleScreen.test.ts.
 
   it('renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen', () => {
     const privateFields = { address: 'DOMICILIO_CENTINELA', recipientPhone: 'TELEFONO_CENTINELA',
