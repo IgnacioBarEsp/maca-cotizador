@@ -157,13 +157,15 @@ afterEach(async () => {
 });
 
 // ── Montar y manejar la pantalla.
-async function mount({ depositPercent = 50, change }: { depositPercent?: number; change?: SessionApi['change'] } = {}) {
+async function mount({ depositPercent = 50, shareDepositPercent, change }: {
+  depositPercent?: number; shareDepositPercent?: number; change?: SessionApi['change'];
+} = {}) {
   const onBack = vi.fn();
   const onSaved = vi.fn();
   const api = {
     phase: 'lista', message: '', setMessage() {}, ordersEnabled: true, viewStale: false, busy: false, reread: async () => true, conflicts: [],
     change: change ?? vi.fn(async (task: (deps: unknown) => unknown) => task({ deps: 'ficticios' })),
-    quoteData: { depositPercent, quotes: [quote], clients: [{ id: 'cli-1', name: 'Lía Ficticia' }] },
+    quoteData: { depositPercent, quotes: [{ ...quote, shareDepositPercent }], clients: [{ id: 'cli-1', name: 'Lía Ficticia' }] },
     orderData: { orders: [], payments: [], shifts: [shift], zones: [zone], noDeliveryDates: [] },
   } as unknown as SessionApi;
   const container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
@@ -199,11 +201,15 @@ const saved = (): DeliveryInput => {
 const selected = () => [...ui.chips.values()].filter((props) => props.selected).map((props) => props.label as string);
 
 describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
-  it('con el anticipo sugerido guarda el 50 % en efectivo, la fecha elegida y sin motivo', async () => {
+  it('no anota dinero hasta elegir la forma de pago, incluso con anticipo sugerido', async () => {
     const { onSaved } = await mount();
-    expect(selected()).toEqual(['Anticipo 50 % · $520.00', 'Efectivo']);
+    expect(selected()).toEqual(['Anticipo 50 % · $520.00']);
     expect(reason()).toBe('Elige la fecha de entrega para apartar el pedido.');
     await tap('Mañana 16 dic');
+    expect(reason()).toBe('Elige la forma de pago.');
+    await save();
+    expect(convert).not.toHaveBeenCalled();
+    await tap('Efectivo');
     expect(reason()).toBeNull();
     expect(ui.footer!.action.label).toBe('Apartar con $520.00');
     await save();
@@ -235,13 +241,14 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     await mount();
     await tap('Hoy 15 dic');
     await tap('Todo · $1,040.00');
+    await tap('Tarjeta');
     expect(ui.footer!.label).toBe('Quedará pagado');
     await save();
     expect(saved().payment?.amountCents).toBe(104000);
   });
 
   it('a domicilio pide turno y domicilio; la zona pone su costo y el envío se suma al total guardado', async () => {
-    await mount();
+    await mount({ depositPercent: 75, shareDepositPercent: 50 });
     await tap('Mañana 16 dic');
     await deliver();
     expect(reason()).toBe('Elige el turno de envío.');
@@ -250,6 +257,7 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     await save();
     expect(convert).not.toHaveBeenCalled();
     await write('Domicilio de entrega', 'Calle Ficticia 12, Centro');
+    await tap('Transferencia');
     expect(reason()).toBeNull();
     await write('Costo del envío', 'veinte');
     expect(reason()).toBe('Revisa el costo del envío.');
@@ -259,15 +267,15 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     await tap('Centro');
     expect(field('Costo del envío').value).toBe('80.00');
     expect(reason()).toBeNull();
-    expect(selected()).toContain('Anticipo 50 % · $560.00');
+    expect(selected()).toContain('Anticipo 50 % · $520.00');
     expect(ui.chips.has('Todo · $1,120.00')).toBe(true);
-    expect(ui.footer!.figure).toBe('$560.00');
+    expect(ui.footer!.figure).toBe('$600.00');
     await save();
     const input = saved();
     expect(input).toMatchObject({
       modality: 'envio', deliveryDate: '2026-12-16', shiftId: 'turno-tarde', zoneId: 'zona-centro', shippingCents: 8000, address: 'Calle Ficticia 12, Centro',
     });
-    expect(input.payment?.amountCents).toBe(56000);
+    expect(input.payment).toEqual({ amountCents: 52000, method: 'transferencia', effectiveDate: '2026-12-15' });
   });
 
   it('cambiar la fecha borra el turno elegido', async () => {
@@ -302,11 +310,24 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     expect(input.payment).toBeUndefined();
   });
 
+  it('descarta la forma anterior al pasar por «Sin anticipo»', async () => {
+    await mount();
+    await tap('Hoy 15 dic');
+    await tap('Transferencia');
+    await tap('Sin anticipo');
+    await tap('Anticipo 50 % · $520.00');
+    expect(chip('Transferencia').selected).toBe(false);
+    expect(reason()).toBe('Elige la forma de pago.');
+    await save();
+    expect(convert).not.toHaveBeenCalled();
+  });
+
   it('un importe de más pide «Sí, anotar de más» antes de guardar, y cambiarlo vuelve a pedirlo', async () => {
     await mount();
     await tap('Hoy 15 dic');
     await tap('Otro importe');
     await write('Importe del anticipo', '1500');
+    await tap('Depósito');
     expect(reason()).toBe('Confirma el importe de más.');
     const extra = () => ui.notices.find((notice) => notice.action?.label === 'Sí, anotar de más');
     expect(extra()?.text).toBe('Es más de lo que falta: quedan $460.00 a favor de la clienta.');
@@ -342,6 +363,7 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     await tap('Otra fecha…');
     await write('Fecha de entrega', '20 de diciembre');
     await act(async () => { ui.buttons.get('Listo')!.onPress(); });
+    await tap('Efectivo');
     await save();
     expect(saved().deliveryDate).toBe('2026-12-20');
   });
@@ -349,6 +371,7 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
   it('si pasa la medianoche con «Hoy» elegido, guardar no aparta con una fecha ya pasada', async () => {
     await mount();
     await tap('Hoy 15 dic');
+    await tap('Efectivo');
     expect(reason()).toBeNull();
     vi.setSystemTime(new Date('2026-12-16T18:00:00Z'));
     await save();
@@ -360,6 +383,7 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     const change = vi.fn((task: (deps: unknown) => unknown) => new Promise((resolve) => { finish = resolve; }).then(() => task({ deps: 'ficticios' })));
     await mount({ change: change as unknown as SessionApi['change'] });
     await tap('Hoy 15 dic');
+    await tap('Transferencia');
     await act(async () => {
       const press = ui.footer!.action.onPress;
       void press();
@@ -372,7 +396,7 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
   });
 
   it('con 0 % no hay sugerido ni nada elegido: el botón pide elegir el anticipo', async () => {
-    await mount({ depositPercent: 0 });
+    await mount({ shareDepositPercent: 0 });
     await tap('Hoy 15 dic');
     expect([...ui.chips.keys()].some((label) => label.startsWith('Anticipo'))).toBe(false);
     expect(selected()).toEqual(['Hoy 15 dic']);
@@ -382,13 +406,25 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     await save();
     expect(convert).not.toHaveBeenCalled();
     await tap('Todo · $1,040.00');
+    expect(reason()).toBe('Elige la forma de pago.');
+    await tap('Efectivo');
     expect(reason()).toBeNull();
   });
 
   it('con 100 % el sugerido es «Todo», sin un chip repetido', async () => {
     await mount({ depositPercent: 100 });
     expect([...ui.chips.keys()].some((label) => label.startsWith('Anticipo'))).toBe(false);
-    expect(selected()).toEqual(['Todo · $1,040.00', 'Efectivo']);
+    expect(selected()).toEqual(['Todo · $1,040.00']);
+    await tap('Mañana 16 dic');
+    await deliver();
+    await tap('Tarde');
+    await write('Domicilio de entrega', 'Calle Ficticia 12');
+    await tap('Centro');
+    expect(selected()).toContain('Anticipo 100 % · $1,040.00');
+    expect(chip('Todo · $1,120.00').selected).toBe(false);
+    await tap('Transferencia');
+    await save();
+    expect(saved().payment?.amountCents).toBe(104000);
   });
 
   it('salir sin cambios vuelve; con cambios pregunta «¿Salir sin guardar este pedido?» y solo descartar sale', async () => {
@@ -420,6 +456,7 @@ describe('P-52 · lo que la pantalla de apartar manda a guardar', () => {
     const saveError = () => ui.notices.find((notice) => notice.where.ids.includes('error-apartar'));
     expect(saveError()).toBeUndefined();
     await tap('Hoy 15 dic');
+    await tap('Tarjeta');
     await save();
     expect(change).toHaveBeenCalledTimes(1);
     expect(onSaved).not.toHaveBeenCalled();

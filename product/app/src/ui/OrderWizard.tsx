@@ -97,13 +97,10 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const [initialInput] = useState(() => ({ ...defaultDelivery(today), deliveryDate: '' }));
   const [input, setInput] = useState<DeliveryInput>(initialInput);
   const [shipping, setShipping] = useState('');
-  // Con 100 % el sugerido es «Todo»: se elige «Todo» y no hay dos chips iguales (QA n2). Con 0 % no hay sugerido: nada
-  // queda elegido hasta que ella elija (QA m2; design.md, decisión 3).
-  const [initialMode] = useState<AdvanceMode>(() => ((api.quoteData?.depositPercent ?? 0) >= 100 ? 'todo' : 'sugerido'));
-  const [mode, setMode] = useState<AdvanceMode>(initialMode);
+  const [mode, setMode] = useState<AdvanceMode>('sugerido');
   const [other, setOther] = useState('');
   const [extraConfirmed, setExtraConfirmed] = useState<{ cents: number; balance: bigint } | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>('efectivo');
+  const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [reasonTouched, setReasonTouched] = useState(false);
   const [sheet, setSheet] = useState<'date' | 'leave' | null>(null);
   const [dateText, setDateText] = useState('');
@@ -116,7 +113,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const quote = api.quoteData?.quotes.find((entry) => entry.id === source.id);
   const title = quote?.title ?? 'Pedido';
   const client = api.quoteData?.clients.find((entry) => entry.id === quote?.clientId);
-  const depositPercent = api.quoteData?.depositPercent ?? 0;
+  const depositPercent = quote?.shareDepositPercent ?? api.quoteData?.depositPercent ?? 0;
 
   const validDate = isValidCalendarDate(input.deliveryDate);
   const pastDate = validDate && input.deliveryDate < localDate(today);
@@ -146,6 +143,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
     badAmount: mode === 'otro' && (otherCents === null || otherCents <= 0),
     confirmExtra: needsConfirm,
     noReason: missingReason,
+    noMethod: summary.advance > 0 && method === null,
   };
   const action = reserveAction(summary, gaps);
   const footer = reserveFooter(summary);
@@ -156,7 +154,7 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
   const dirty = input.modality !== initialInput.modality || input.deliveryDate !== ''
     || Boolean(input.deliveryTime?.trim() || input.shiftId || input.zoneId || input.address?.trim() || input.addressRefs?.trim()
       || shipping.trim() || input.recipientName?.trim() || input.recipientPhone?.trim() || input.pickupByOther || input.cardMessage?.trim()
-      || other.trim() || mode !== initialMode || input.advanceReason?.trim());
+      || other.trim() || mode !== 'sugerido' || method || input.advanceReason?.trim());
 
   const set = <K extends keyof DeliveryInput>(key: K, value: DeliveryInput[K]) => setInput((old) => ({ ...old, [key]: value }));
   const setDate = (date: string) => setInput((old) => date === old.deliveryDate ? old : { ...old, deliveryDate: date, shiftId: undefined });
@@ -210,8 +208,11 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
 
   const zones = api.orderData?.zones ?? [];
   const message = screenMessage(api.message);
+  // Un 100 % prometido coincide con «Todo» solo mientras no se añada el envío.
+  const sameAsTotal = summary.suggested > 0 && summary.suggested === summary.total;
+  const selectedMode = sameAsTotal && mode === 'sugerido' ? 'todo' : mode;
   const advanceChips: { value: AdvanceMode; label: string }[] = [
-    ...(summary.suggested > 0 && depositPercent < 100 ? [{ value: 'sugerido' as const, label: `Anticipo ${depositPercent} % · ${formatMoney(summary.suggested)}` }] : []),
+    ...(summary.suggested > 0 && !sameAsTotal ? [{ value: 'sugerido' as const, label: `Anticipo ${depositPercent} % · ${formatMoney(summary.suggested)}` }] : []),
     { value: 'todo', label: 'Todo · ' + formatMoney(summary.total) },
     { value: 'otro', label: 'Otro importe' },
     { value: 'ninguno', label: 'Sin anticipo' },
@@ -283,8 +284,12 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
         <Section label="Anticipo para apartar">
           <ChipRow label="Anticipo para apartar">
             {advanceChips.map((chip) => (
-              <Chip key={chip.value} role="radio" label={chip.label} selected={mode === chip.value} disabled={busy}
-                onPress={() => { setMode(chip.value); setExtraConfirmed(null); }} />
+              <Chip key={chip.value} role="radio" label={chip.label} selected={selectedMode === chip.value} disabled={busy}
+                onPress={() => {
+                  setMode(chip.value);
+                  setExtraConfirmed(null);
+                  if (chip.value === 'ninguno') setMethod(null);
+                }} />
             ))}
           </ChipRow>
           {mode === 'otro' && (

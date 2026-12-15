@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, agendaWeek, nextDelivery, shiftHours } from './agenda';
+import {
+  agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, agendaWeek,
+  balanceDueOrders, leadTimeWarning, nextDelivery, overdueOrders, shiftHours,
+} from './agenda';
 import type { OrderRecord } from './repository';
 
 const now = new Date('2026-11-30T05:59:59Z');
@@ -10,6 +13,46 @@ const clients = new Map([['client', 'Lía Ficticia']]);
 const shifts = ['t1', 't2'];
 
 describe('order agenda', () => {
+  it('pone los atrasados abiertos antes de hoy y conserva la búsqueda de los ya resueltos', () => {
+    const today = order('D1-0010', '2026-11-29');
+    const late = order('D1-0008', '2026-11-28', { state: 'en_camino' });
+    const pending = order('D1-0007', '2026-11-27', { state: 'pendiente_anticipo' });
+    const done = order('D1-0006', '2026-11-26', { state: 'entregado' });
+    const sale = order('D1-0005', '2026-11-26', { state: 'entregado', origin: 'mostrador' });
+    const cancelled = order('D1-0004', '2026-11-26', { state: 'cancelado' });
+    const all = [today, done, late, sale, pending, cancelled];
+    expect(overdueOrders(all, now)).toEqual([late, pending]);
+    expect(agendaOrders(all, 'hoy', now, '', clients, shifts)).toEqual({ total: 3, orders: [pending, late, today] });
+    expect(agendaOrders(all, 'hoy', now, sale.folio, clients, shifts).orders).toEqual([sale]);
+    expect(agendaOrders(all, 'cancelados', now, '', clients, shifts).orders).toEqual([cancelled]);
+    expect(overdueOrders([today], new Date('2026-11-30T06:00:00Z'))).toEqual([today]);
+  });
+
+  it('Por cobrar incluye entregados con saldo y pagos anulados, sin cruzar pedidos ni contar créditos', () => {
+    const due = order('parcial', '2026-11-20', { state: 'entregado', totalCents: 100 });
+    const reversed = order('anulado', '2026-11-29', { totalCents: 100 });
+    const unpaid = order('sin-pago', '2026-12-30', { totalCents: 100 });
+    const all = [due, reversed, unpaid, order('pagado', '2026-11-29', { totalCents: 100 }),
+      order('credito', '2026-11-29', { totalCents: 100 }), order('cancelado', '2026-11-29', { state: 'cancelado', totalCents: 100 })];
+    expect(balanceDueOrders(all, [
+      { orderId: 'parcial', amountCents: 99 }, { orderId: 'pagado', amountCents: 100 },
+      { orderId: 'anulado', amountCents: 100 }, { orderId: 'anulado', amountCents: -100 },
+      { orderId: 'credito', amountCents: 101 }, { orderId: 'otro', amountCents: 100 },
+    ])).toEqual([due, reversed, unpaid]);
+  });
+
+  it('avisa antes de 48 h según la tienda, incluso entre años, sin avisar justo en el límite', () => {
+    const instant = new Date('2026-12-31T17:30:00Z');
+    const day = '2027-01-02';
+    expect(leadTimeWarning(day, { start: '11:30' }, instant)).toBeNull();
+    expect(leadTimeWarning(day, { start: '11:31' }, instant)).toBeNull();
+    expect(leadTimeWarning(day, { start: '11:30' }, new Date(instant.getTime() + 1))).toContain('48 horas');
+    expect(leadTimeWarning(day, null, instant)).toContain('48 horas');
+    expect(leadTimeWarning('2027-01-03', undefined, instant)).toBeNull();
+    expect(leadTimeWarning('', null, instant)).toBeNull();
+    expect(leadTimeWarning('2026-11-31', null, instant)).toBeNull();
+  });
+
   it('uses Monday–Sunday and separates today, tomorrow and upcoming days strictly while keeping dates on cancelled orders', () => {
     expect(agendaWeek(now)).toEqual({ start: '2026-11-23', end: '2026-11-29' });
     expect(agendaWeek(new Date('2026-11-30T06:00:00Z'))).toEqual({ start: '2026-11-30', end: '2026-12-06' });
