@@ -790,6 +790,32 @@ describe('contrato visual', () => {
       (read) => expect(read('quoteCardParts.tsx')).not.toContain('<SystemProvider scheme="dia"><DocumentBody'));
   });
 
+  // Revisión de QA del PR A (M3): tampoco arma filas, tarjetas ni botones propios con tokens del sistema, porque un cambio
+  // de Fable en ListRow, Surface o SystemButton no llegaría. Las partes no tocan Pressable, fondos ni bordes, y las
+  // medidas salen de la escala (`spacing`, `heights`), nunca un número suelto ni un radio calculado.
+  it('P-50: las partes del editor usan filas, superficies y botones del sistema, con medidas de la escala', () => {
+    const ownPieces = /<Pressable\b|backgroundColor|border\w*\s*:|radii\.\w+\s*-/;
+    const offScale = /\b(?:gap|columnGap|rowGap|padding\w*|margin\w*|minHeight)\s*:\s*[1-9]/;
+    const check = (read: (name: string) => string) => {
+      expect(read('quoteEditorParts.tsx')).not.toMatch(ownPieces);
+      for (const file of ['QuoteFlow.tsx', 'quoteEditorParts.tsx']) expect(read(file)).not.toMatch(offScale);
+      const parts = read('quoteEditorParts.tsx');
+      expect(parts).toMatch(/<ListRow testID="identidad"[^>]*leading=\{photo\}/);
+      expect(parts).toMatch(/<ListRow testID="renglon-receta"[\s\S]*?trailing=/);
+      expect(parts).toMatch(/<SystemButton level="terciario" icon=\{Plus\} label="Agregar flor o insumo"/);
+      expect(parts.match(/<Surface\b/g)?.length).toBe(2);
+    };
+    check(source);
+    const mutations: [string, string, string][] = [
+      ['quoteEditorParts.tsx', '  summary: {', '  summary: { backgroundColor: c.surface,'],
+      ['quoteEditorParts.tsx', '  summary: {', '  summary: { borderTopWidth: 1,'],
+      ['quoteEditorParts.tsx', '  summary: {', '  summary: { paddingVertical: 10,'],
+      ['QuoteFlow.tsx', '  price: {', '  price: { marginTop: 6,'],
+      ['quoteEditorParts.tsx', '<SystemButton level="terciario" icon={Plus}', '<Pressable onPress={onPress}><SystemButton level="terciario" icon={Plus}'],
+    ];
+    for (const [file, from, to] of mutations) withMutatedCopy(file, from, to, (read) => expect(() => check(read)).toThrow());
+  });
+
   it('P-50: el precio es el campo héroe y la línea «Te cuesta · ganas» va sin recuadro', () => {
     const file = 'QuoteFlow.tsx';
     const check = (read: (name: string) => string) => {
