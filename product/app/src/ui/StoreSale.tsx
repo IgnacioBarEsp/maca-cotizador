@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useNavigation, usePreventRemove } from '@react-navigation/native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
-import { orderLabel, type PaymentMethod } from '../../../shared/src/domain/order';
+import { orderLabel, PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDateTime } from '../catalog/format';
@@ -11,21 +12,32 @@ import { canRegisterStoreSale, continueStoreSale, recoverableStoreSales, registe
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, BackBar, BackCopy, Body, Button, ConfirmWindow, Notice, Screen, Tap, Title, useBack } from './kit';
-import { OrderDisclosure, OrderPaymentMethods, OrderWrite } from './OrderKit';
-import { color, space, TARGET, type } from './theme';
+import { useBack } from './kit';
+import { ActionFooter } from './system/ActionFooter';
+import { Amount } from './system/AmountText';
+import { SystemButton } from './system/Button';
+import { Chip } from './system/Chips';
+import { ConfirmSheet } from './system/ConfirmSheet';
+import { Notice } from './system/Notice';
+import { Paper } from './system/Paper';
+import { useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { TopBar as BackBar } from './system/TopBar';
+import { spacing } from './system/tokens';
 
 export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished }: {
   api: SessionApi; source: Extract<OrderSource, { kind: 'counter' }>; orderId: string; backLabel: string;
   onBack: () => void; onFinished: (order: OrderRecord, notice?: string) => void;
 }) {
+  const { c, t } = useSystem();
+  const navigation = useNavigation();
   const { finalPriceCents: total, title } = source.draft;
+  const figure = total === null ? null : formatMoney(total);
   const backControl = useRef<View>(null);
-  const methodControl = useRef<View>(null);
   const saving = useRef(false);
+  const canLeave = useRef(false);
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [section, setSection] = useState<'methods' | 'note' | null>(null);
   const [newSale, setNewSale] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
   const [name, setName] = useState('');
@@ -35,30 +47,32 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
   const candidates = recorded
     ? [{ order: recorded, payment: book?.payments.find((payment) => payment.orderId === recorded.id) }]
     : !newSale && book ? recoverableStoreSales(source.draft, book.orders, book.payments, book.openStoreSales ?? [], localDate(new Date())) : [];
-  const toggle = (next: NonNullable<typeof section>) => setSection((current) => current === next ? null : next);
-  const closeMethods = () => {
-    setSection(null);
-    methodControl.current?.focus();
-  };
+  const dirty = method !== 'efectivo' || Boolean(name.trim() || note.trim());
+  const validPrice = canRegisterStoreSale(total);
 
   const leave = () => {
     api.setMessage('');
+    canLeave.current = true;
     onBack();
   };
-  const closeConfirm = () => {
-    setConfirmLeave(false);
-    backControl.current?.focus();
+  const finish = (order: OrderRecord, notice?: string) => {
+    canLeave.current = true;
+    onFinished(order, notice);
   };
   const back = () => {
     if (saving.current) return;
-    if (confirmLeave) closeConfirm();
+    if (confirmLeave) setConfirmLeave(false);
     else if (recorded) {
       api.setMessage('');
-      onFinished(recorded);
-    } else if (method !== 'efectivo' || name.trim() || note.trim()) setConfirmLeave(true);
+      finish(recorded);
+    } else if (dirty) setConfirmLeave(true);
     else leave();
   };
   useBack(back, api.phase === 'lista');
+  usePreventRemove(busy || dirty || Boolean(recorded), ({ data }) => {
+    if (canLeave.current) navigation.dispatch(data.action);
+    else back();
+  });
 
   const save = async (previous?: OrderRecord) => {
     if (saving.current || !api.ordersEnabled || (!previous && !canRegisterStoreSale(total))) return;
@@ -71,7 +85,7 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
       if (order) {
         successHaptic();
         playSound('liston');
-        onFinished(order, 'Venta registrada. Pagada y entregada.');
+        finish(order, 'Venta registrada. Pagada y entregada.');
       }
     } finally {
       saving.current = false;
@@ -79,65 +93,68 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
     }
   };
 
-  return <View style={styles.root}>
-    <BackBar label={backLabel} onPress={back} controlRef={backControl} />
-    <ConfirmWindow open={confirmLeave} anchor={() => backControl.current} label="¿Salir sin guardar esta venta?"
-      disabled={busy} raised={<BackCopy label={backLabel} />} onClose={closeConfirm}
-      choices={[{ label: 'Descartar la venta', danger: true, onPress: leave }, { label: 'Seguir aquí', onPress: () => undefined }]} />
-    <Screen contentStyle={styles.content}>
-      <View>
-        <Title>Venta en tienda</Title>
-        <Body muted>{title}</Body>
+  return <Paper style={styles.root}>
+    <BackBar backLabel={backLabel} onBack={back} backRef={backControl} />
+    <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={styles.group}>
+        <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>Venta en tienda</Text>
+        <Text style={[t.bouquetName, { color: c.ink }]}>{title}</Text>
       </View>
-      {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
       {candidates.length > 0 ? <>
-        {candidates.map(({ order, payment }) => <View key={order.id}>
-          <Body>{order.folio} · {orderLabel(order.state, order.modality)}</Body>
-          <Body muted>{formatShopDateTime(order.createdAt, new Date())}</Body>
-          {payment && <Body muted>{formatMoney(payment.amountCents)} · {PAYMENT_NAMES[payment.method]}</Body>}
-          <ActionRow label={busy ? 'Guardando…' : 'Continuar la venta anterior'}
-            accessibilityLabel={busy ? 'Guardando…' : candidates.length > 1 ? 'Continuar la venta anterior · ' + order.folio : undefined}
-            disabled={busy || !api.ordersEnabled} onPress={() => void save(order)} />
+        {!api.ordersEnabled && <Notice tone="ocre" text={ORDERS_PAUSED} />}
+        {candidates.map(({ order, payment }) => <View key={order.id} style={styles.group}>
+          <Text style={[t.rowTitle, { color: c.ink }]}>{order.folio} · {orderLabel(order.state, order.modality)}</Text>
+          <Text style={[t.meta, { color: c.meta }]}>{formatShopDateTime(order.createdAt, new Date())}</Text>
+          {payment && <Text style={[t.meta, { color: c.meta }]}>
+            <Amount>{formatMoney(payment.amountCents)}</Amount> · {PAYMENT_NAMES[payment.method]}
+          </Text>}
+          <SystemButton level="terciario" inline label={busy ? 'Guardando…' : 'Continuar la venta anterior'}
+            accessibilityLabel={!busy && candidates.length > 1 ? 'Continuar la venta anterior · ' + order.folio : undefined}
+            disabled={busy || !api.ordersEnabled} onPress={() => save(order)} />
         </View>)}
-        {!recorded && <ActionRow label="Venta nueva" tone="blue" disabled={busy} onPress={() => {
+        {!recorded && <SystemButton level="terciario" inline label="Venta nueva" disabled={busy} onPress={() => {
           api.setMessage('');
           setNewSale(true);
         }} />}
+        {api.message !== '' && <Notice tone="terracota" text={api.message} />}
       </> : <>
-        <View>
-          <Body muted>Total</Body>
-          <Text style={type.bigPrice}>{total === null ? 'Sin precio' : formatMoney(total)}</Text>
+        <View style={styles.group}>
+          <Text style={[t.label, { color: c.meta }]}>Total</Text>
+          {figure === null ? <Text style={[t.body, { color: c.meta }]}>Sin precio</Text>
+            : <Text style={[t.hero, t.money, { color: c.figure }]}>{figure}</Text>}
+          <Text style={[t.body, { color: c.ink }]}>Pago recibido completo · Ya entregado</Text>
         </View>
-        <View style={styles.row}>
-          <Body>Pago recibido</Body>
-          <Body>Todo</Body>
+        <View style={styles.group}>
+          <Text style={[t.label, { color: c.meta }]}>Forma de pago</Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago" style={styles.methods}>
+            {PAYMENT_METHODS.map((item) => <Chip key={item} role="radio" label={PAYMENT_NAMES[item]}
+              selected={method === item} disabled={busy} onPress={() => setMethod(item)} />)}
+          </View>
         </View>
-        <Tap ref={methodControl} wide instant disabled={busy} expanded={section === 'methods'} style={styles.row}
-          accessibilityLabel={`Forma de pago: ${PAYMENT_NAMES[method]}`} onPress={() => toggle('methods')}>
-          <Body>Forma de pago</Body>
-          <Text style={styles.method}>{PAYMENT_NAMES[method]}</Text>
-        </Tap>
-        {section === 'methods' && <OrderPaymentMethods value={method} onChange={setMethod} onClose={closeMethods} disabled={busy} />}
-        <View style={styles.row}>
-          <Body>Entrega</Body>
-          <Body>Ya entregado</Body>
-        </View>
-        <OrderDisclosure label="Agregar nombre o nota de pago" inkSign expanded={section === 'note'} onToggle={() => toggle('note')}>
-          <OrderWrite plainLabel label="Nombre de quien recibe" emphasis="name" maxLength={SHORT_TEXT_MAX}
-            editable={!busy} value={name} onChangeText={setName} />
-          <OrderWrite plainLabel label="Nota del pago" multiline maxLength={NOTE_MAX} editable={!busy} value={note} onChangeText={setNote} />
-        </OrderDisclosure>
-        <Button variant="filled" wrapLabel label={busy ? 'Guardando…' : 'Registrar venta pagada y entregada'}
-          disabled={busy || !api.ordersEnabled || !canRegisterStoreSale(total)} onPress={() => void save()} />
+        <SystemField label="Nombre de quien recibe (opcional)" maxLength={SHORT_TEXT_MAX}
+          editable={!busy} value={name} onChangeText={setName} />
+        <SystemField label="Nota del pago (opcional)" multiline maxLength={NOTE_MAX}
+          editable={!busy} value={note} onChangeText={setNote} />
       </>}
-      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-    </Screen>
-  </View>;
+    </ScrollView>
+    {candidates.length === 0 && <>
+      {api.message !== '' && <View style={styles.feedback}><Notice tone="terracota" text={api.message} /></View>}
+      <ActionFooter action={{
+        label: 'Registrar venta', busy, busyLabel: 'Guardando…', disabled: !api.ordersEnabled || !validPrice,
+        reason: !api.ordersEnabled ? ORDERS_PAUSED : !validPrice ? 'Revisa el precio de la venta.' : undefined,
+        onPress: () => save(),
+      }} />
+    </>}
+    <ConfirmSheet open={confirmLeave} question="¿Salir sin guardar esta venta?"
+      consequence="Se pierden los cambios de esta venta." confirmLabel="Descartar la venta"
+      onConfirm={leave} onCancel={() => setConfirmLeave(false)} onClosed={() => backControl.current?.focus()} busy={busy} />
+  </Paper>;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.cream },
-  content: { gap: space.sm },
-  row: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: space.md },
-  method: { ...type.body, color: color.ink, textDecorationLine: 'underline' },
+  root: { flex: 1 },
+  content: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: spacing.s16, padding: spacing.page },
+  group: { gap: spacing.s4 },
+  methods: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
+  feedback: { paddingHorizontal: spacing.page, paddingBottom: spacing.s8 },
 });
