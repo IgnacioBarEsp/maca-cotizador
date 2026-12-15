@@ -3,7 +3,7 @@
 // «Cancelar». Exactamente dos salidas. Las pantallas aún no la usan: la migración es de lotes posteriores.
 // Mientras borra («Borrando…»), un solo bloqueo apaga las dos salidas y todas las de la hoja: «Cancelar», ×, velo, atrás y
 // arrastre. Se libera cuando la promesa de `onConfirm` se cumple o falla.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { SheetPanel, SystemSheet } from './BottomSheet';
 import { createSingleFlight, SystemButton } from './Button';
@@ -22,13 +22,22 @@ export interface ConfirmProps {
   busyLabel?: string;
 }
 
-/** Un solo bloqueo para toda la confirmación: el borrado en curso (propio o el que dice `busy`). */
-export function useConfirmLock(onConfirm: ConfirmProps['onConfirm'], busy = false) {
+/**
+ * Un solo bloqueo para toda la confirmación: el borrado en curso (propio o el que dice `busy`), y después. Un borrado que
+ * salió bien no se repite: la hoja sigue bloqueada mientras sale y hasta que se abra otra vez (Astra R2, F). Si falla, se
+ * libera para reintentar. Con la hoja cerrándose (`open` falso) tampoco acepta nada.
+ */
+export function useConfirmLock(onConfirm: ConfirmProps['onConfirm'], busy = false, open = true) {
   const [pending, setPending] = useState(false);
   const flight = useRef<ReturnType<typeof createSingleFlight> | null>(null);
-  flight.current ??= createSingleFlight(setPending);
-  const locked = busy || pending;
-  const confirm = () => { void flight.current?.press(onConfirm, busy); };
+  flight.current ??= createSingleFlight(setPending, { holdOnSuccess: true });
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpen.current) flight.current?.reset();
+    wasOpen.current = open;
+  }, [open]);
+  const locked = busy || pending || !open;
+  const confirm = () => { if (open) void flight.current?.press(onConfirm, busy); };
   return { locked, confirm };
 }
 
@@ -47,7 +56,7 @@ function Consequence({ text }: { text: string }) {
 }
 
 export function ConfirmSheet({ open, question, consequence, confirmLabel, onConfirm, onCancel, busy, busyLabel }: ConfirmProps & { open: boolean }) {
-  const { locked, confirm } = useConfirmLock(onConfirm, busy);
+  const { locked, confirm } = useConfirmLock(onConfirm, busy, open);
   return (
     <SystemSheet open={open} title={question} onClose={onCancel} dismissible={!locked}
       footer={<ConfirmFooter confirmLabel={confirmLabel} confirm={confirm} onCancel={onCancel} locked={locked} busyLabel={busyLabel} />}>

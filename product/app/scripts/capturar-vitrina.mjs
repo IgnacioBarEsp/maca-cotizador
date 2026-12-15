@@ -36,7 +36,23 @@ async function boxProblems(page) {
     for (const el of root.querySelectorAll('*')) {
       if (hidden(el) || el.getClientRects().length === 0) continue;
       const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) continue;
+      const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      // Astra R2, Minor 9: una caja de ancho o alto 0 con texto propio esconde ese texto.
+      if (rect.width === 0 || rect.height === 0) {
+        if (ownText) outside.push(`${el.textContent.trim().slice(0, 30)} (caja de ${Math.round(rect.width)} × ${Math.round(rect.height)})`);
+        continue;
+      }
+      // Astra R2, Minor 9: texto truncado con «…» o con líneas cortadas. La clienta de la agenda puede cortarse la última
+      // (Fable R2, ajuste 1): se anota, no es un problema.
+      if (ownText && el.tagName !== 'INPUT') {
+        const style = getComputedStyle(el);
+        const clamps = style.textOverflow === 'ellipsis' || (style.webkitLineClamp && style.webkitLineClamp !== 'none');
+        const cut = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+        if (clamps && cut) {
+          const shown = `«${el.textContent.trim().slice(0, 30)}» (truncado)`;
+          if (el.closest('[data-testid="agenda-quien"]')) clipped.push(shown); else outside.push(shown);
+        }
+      }
       const name = el.getAttribute('aria-label') || el.getAttribute('placeholder') || (el.textContent || '').trim().slice(0, 30) || el.tagName.toLowerCase();
       if (rect.right > innerWidth + 1 || rect.left < -1) outside.push(`${name} (se sale de la pantalla)`);
       const role = el.getAttribute('role');
@@ -129,13 +145,13 @@ try {
     }
   }
 
-  async function openPage({ scheme = 'dia', section, large = false, motion = 'reduce' }) {
-    const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: scheme === 'noche' ? 'dark' : 'light',
+  async function openPage({ scheme = 'dia', section, large = false, motion = 'reduce', height = 800, query = '' }) {
+    const context = await browser.newContext({ viewport: { width: 360, height }, colorScheme: scheme === 'noche' ? 'dark' : 'light',
       reducedMotion: motion, hasTouch: true, isMobile: true });
     await scaleEveryText(context);
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
-    await page.goto(`${base}?vitrina&controles=0&tema=${scheme}&seccion=${section}`);
+    await page.goto(`${base}?vitrina&controles=0&tema=${scheme}&seccion=${section}${query}`);
     await page.getByTestId('vitrina').waitFor({ timeout: 60_000 });
     if (large) await setTextSize(page, 200);
     await page.waitForTimeout(500);
@@ -278,25 +294,30 @@ try {
     await context.close();
   }
 
-  // Fable R2, ajuste 1: con «Sin anticipo» la fila conserva el nombre de la clienta; la modalidad se quita entera.
-  {
+  // Fable R2, ajuste 1: con «Sin anticipo» la fila conserva el nombre de la clienta; la modalidad se quita entera. También
+  // en los tamaños intermedios (Astra R2, I y Minor 9): al 140 % la clienta quedaba en 9 px.
+  for (const percent of [100, 110, 140, 145, 200]) {
     const { context, page } = await openPage({ section: 'pildoras' });
+    if (percent !== 100) await setTextSize(page, percent);
+    await page.waitForTimeout(300);
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="agenda-quien"]')].map((who) => {
       const box = who.getBoundingClientRect();
       const [client, mode] = who.children;
       const shown = (el) => { if (!el) return 'sin'; const r = el.getBoundingClientRect(); return r.top < box.bottom - 1 ? 'visible' : 'quitada'; };
-      return { client: client.textContent, clientCut: client.scrollWidth > client.clientWidth + 1, clientWidth: Math.round(client.getBoundingClientRect().width), mode: shown(mode) };
+      const r = client.getBoundingClientRect();
+      return { client: client.textContent, clientCut: client.scrollWidth > client.clientWidth + 1 || client.scrollHeight > client.clientHeight + 1 || r.bottom > box.bottom + 1, clientWidth: Math.round(r.width), mode: shown(mode) };
     }));
     // La regla: la modalidad se quita antes de cortar el nombre; el nombre, si se corta, es lo último y conserva su ancho.
     const ok = rows.length === 3 && rows.every((r) => !r.clientCut || (r.mode !== 'visible' && r.clientWidth >= 40));
-    check('Agenda: la modalidad se quita antes que el nombre', ok,
+    check(`Agenda al ${percent} %: la modalidad se quita antes que el nombre`, ok,
       rows.map((r) => `«${r.client}» ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}, modalidad ${r.mode}`).join('; '));
     await context.close();
   }
 
-  // Fable R2, ajuste 2: un aviso ocupa como máximo dos renglones completos, sin «…».
-  for (const scheme of ['dia', 'noche']) {
-    const { context, page } = await openPage({ scheme, section: 'aviso' });
+  // Fable R2, ajuste 2: un aviso ocupa como máximo dos renglones completos, sin «…». El de muestra que pasa de 44
+  // caracteres puede ocupar más, pero tampoco se corta (Astra R2, M), al 100 % ni al 200 %.
+  for (const [scheme, large] of [['dia', false], ['noche', false], ['dia', true]]) {
+    const { context, page } = await openPage({ scheme, section: 'aviso', large });
     const toasts = await page.evaluate(() => [...document.querySelectorAll('[aria-live="polite"]')].map((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
@@ -304,8 +325,8 @@ try {
       const style = getComputedStyle(el);
       return { text: el.textContent, lines, clipped: style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none' || el.scrollHeight > el.clientHeight + 1 };
     }));
-    check(`Avisos en ${scheme === 'dia' ? 'Día' : 'Noche'}`, toasts.length > 0 && toasts.every((t) => t.lines <= 2 && !t.clipped),
-      toasts.map((t) => `«${t.text}» ${t.lines} renglón${t.lines > 1 ? 'es' : ''}${t.clipped ? ', recortado' : ''}`).join('; '));
+    check(`Avisos en ${scheme === 'dia' ? 'Día' : 'Noche'}${large ? ' al 200 %' : ''}`, toasts.length > 0 && toasts.every((t) => !t.clipped && (large || t.text.length > 44 || t.lines <= 2)),
+      toasts.map((t) => `«${t.text}» ${t.lines} ${t.lines > 1 ? 'renglones' : 'renglón'}${t.clipped ? ', recortado' : ''}`).join('; '));
     await context.close();
   }
 
@@ -325,6 +346,139 @@ try {
     const after = await page.getByText(/^Pagos anotados: \d+$/).textContent();
     check('Enter repetido durante el guardado', during === 'Pagos anotados: 1' && after === 'Pagos anotados: 2',
       `seis Enter seguidos → «${during}»; al terminar, otro Enter → «${after}»`);
+    await context.close();
+  }
+
+  // Astra R2, F: terminado el borrado, la hoja que sale no acepta otro «Borrar» (clic a los 4,008 ms y después).
+  {
+    const { context, page } = await openPage({ section: 'confirmacion' });
+    await page.getByRole('button', { name: 'Abrir la confirmación' }).click();
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { window.__borrados = 0; const t = window.setTimeout; window.setTimeout = (fn, ms, ...rest) => { if (ms === 4000) window.__borrados += 1; return t(fn, ms, ...rest); }; });
+    const started = Date.now();
+    await page.getByRole('button', { name: 'Borrar Ramo Luna' }).last().click();
+    await page.waitForTimeout(Math.max(0, 4008 - (Date.now() - started)));
+    for (let i = 0; i < 3; i += 1) {
+      await page.mouse.click(180, 706);
+      await page.waitForTimeout(60);
+    }
+    await page.waitForTimeout(800);
+    const deletes = await page.evaluate(() => window.__borrados);
+    check('Confirmación que sale (F)', deletes === 1, `borrados programados: ${deletes} (clics en y=706 a partir de los 4,008 ms)`);
+    await context.close();
+  }
+
+  // Astra R2, G: campo enfocado, texto al 200 % y 360 × 400 (teclado): el pie de la hoja se ve entero o se llega a él.
+  for (const height of [400, 800]) {
+    const { context, page } = await openPage({ section: 'hoja', large: true, height });
+    await page.getByRole('button', { name: 'Abrir la hoja con velo y resorte' }).click();
+    await page.waitForTimeout(800);
+    const field = page.locator('[aria-modal="true"] input').last();
+    if (await field.count()) await field.focus();
+    const button = page.getByRole('button', { name: 'Registrar $480.00 en efectivo' }).last();
+    await button.scrollIntoViewIfNeeded().catch(() => undefined);
+    await page.waitForTimeout(300);
+    const box = await button.boundingBox();
+    const whole = box && box.y >= 0 && box.y + box.height <= height + 0.5 && box.x >= 0 && box.x + box.width <= 360.5;
+    check(`Hoja con poco alto (G), 360 × ${height} al 200 %`, Boolean(whole),
+      box ? `«Registrar $480.00 en efectivo» de y=${Math.round(box.y)} a ${Math.round(box.y + box.height)}` : 'botón no encontrado');
+    await shot(page, `hoja-teclado-${height}-200`, { scheme: 'dia', section: 'hoja', large: true, extra: `360 × ${height}, campo enfocado, botón llevado a la vista` });
+    await context.close();
+  }
+
+  // Astra R2, H: Enter mantenido sobre una acción síncrona cuenta una vez. Dos formas: la repetición de Edge y la de Astra
+  // (cuatro pares pulsar-soltar, los tres últimos con repeat).
+  {
+    const { context, page } = await openPage({ section: 'botones' });
+    const button = page.getByRole('button', { name: 'Sumar un ramo' });
+    await button.focus();
+    for (let i = 0; i < 4; i += 1) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await page.waitForTimeout(200);
+    const held = await page.getByText(/^Ramos sumados: \d+$/).textContent();
+    await button.focus();
+    await page.evaluate(() => {
+      const el = document.activeElement;
+      for (let i = 0; i < 4; i += 1) {
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, repeat: i > 0 }));
+        el.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+      }
+    });
+    await page.waitForTimeout(200);
+    const pairs = await page.getByText(/^Ramos sumados: \d+$/).textContent();
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    const again = await page.getByText(/^Ramos sumados: \d+$/).textContent();
+    // Los pares sintéticos no son de confianza y Edge no los convierte en click: no deben sumar nada.
+    check('Enter mantenido en una acción síncrona (H)', held === 'Ramos sumados: 1' && pairs === 'Ramos sumados: 1' && again === 'Ramos sumados: 2',
+      `tecla mantenida → «${held}»; cuatro pares con repeat → «${pairs}»; otra pulsación → «${again}»`);
+    await context.close();
+  }
+
+  // Astra R2, Minor 10: el fundido de 120 ms existe con la preferencia del sistema y con la de la URL.
+  for (const [label, motion, query] of [['sistema', 'reduce', ''], ['URL', 'no-preference', '&reducido=1']]) {
+    const { context, page } = await openPage({ section: 'hoja', motion, query });
+    // Se mide dentro de la página, cuadro a cuadro, la hoja de la ventana (la última: la de la vitrina en línea se llama igual).
+    const samples = await page.evaluate(() => new Promise((done) => {
+      const open = [...document.querySelectorAll('[role="button"]')].find((b) => b.getAttribute('aria-label') === 'Abrir la hoja con velo y resorte');
+      const panels = () => [...document.querySelectorAll('[aria-modal="true"][aria-label="Anotar pago"]')];
+      const before = panels().length;
+      open.click();
+      const t0 = performance.now();
+      const rows = [];
+      const tick = () => {
+        const list = panels();
+        if (list.length > before) {
+          let el = list.at(-1); let o = 1;
+          while (el) { o *= Number(getComputedStyle(el).opacity); el = el.parentElement; }
+          rows.push([Math.round(performance.now() - t0), o]);
+        }
+        if (performance.now() - t0 < 320) requestAnimationFrame(tick); else done(rows);
+      };
+      requestAnimationFrame(tick);
+    }));
+    const middle = samples.filter(([, o]) => o > 0.05 && o < 0.95);
+    const end = samples.find(([, o]) => o >= 0.99);
+    check(`Fundido reducido (${label})`, middle.length > 0 && Boolean(end) && end[0] >= 80,
+      `${middle.length} cuadros intermedios; opaca a los ${end ? end[0] : '—'} ms (${samples.filter((_, i) => i % 4 === 0).map(([t, o]) => `${t}:${o.toFixed(2)}`).join(' ')})`);
+    await context.close();
+  }
+
+  // Fable lote 7 R2: con teclado físico, Tab no sale de la hoja abierta.
+  for (const section of ['hoja', 'confirmacion']) {
+    const { context, page } = await openPage({ section });
+    await page.getByRole('button', { name: section === 'hoja' ? 'Abrir la hoja con velo y resorte' : 'Abrir la confirmación' }).click();
+    await page.waitForTimeout(600);
+    let outside = 0;
+    const visited = new Set();
+    for (let i = 0; i < 16; i += 1) {
+      await page.keyboard.press(i % 5 === 4 ? 'Shift+Tab' : 'Tab');
+      const where = await page.evaluate(() => {
+        const el = document.activeElement;
+        const sheet = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
+        return { inside: Boolean(sheet && el && sheet.contains(el)), name: el?.getAttribute('aria-label') || el?.tagName };
+      });
+      if (!where.inside) { outside += 1; visited.add(`fuera: ${where.name}`); } else visited.add(where.name);
+    }
+    check(`Foco dentro de la hoja (${section})`, outside === 0, `16 Tab y Shift+Tab: ${outside} fuera; recorrió ${[...visited].join(', ')}`);
+    await context.close();
+  }
+
+  // Excepción medida del importe héroe: con tope 1.3× cabe; a ×2 su ancho crecería en proporción.
+  {
+    const { context, page } = await openPage({ section: 'tokens', large: true });
+    const hero = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('div,span')].find((n) => n.childNodes.length === 1 && /^\$1,040\.00$/.test(n.textContent));
+      if (!el) return null;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return { width: range.getBoundingClientRect().width, size: parseFloat(getComputedStyle(el).fontSize) };
+    });
+    if (hero) {
+      const atTwo = hero.width * 68 / hero.size;
+      notes.push(`importe héroe al 200 %: ${hero.size} px y ${Math.round(hero.width)} px de ancho; sin tope (68 px) mediría unos ${Math.round(atTwo)} px de los 320 disponibles`);
+    }
     await context.close();
   }
 

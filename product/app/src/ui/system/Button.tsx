@@ -8,7 +8,7 @@
 // segundo toque no hace nada. Presión: escala 0.97 en 90 ms y 8 % más oscuro.
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
 import { pressScale } from './motion';
 import { SystemIcon } from './Icon';
@@ -53,42 +53,95 @@ export type PressResult = void | Promise<unknown>;
  * El error es de quien llamó, que lo muestra (E9): el botón solo se libera y no deja una promesa rechazada sin atender.
  * Devuelve la promesa del toque aceptado, o `null` si lo ignoró.
  */
-export function createSingleFlight(onChange: (pending: boolean) => void) {
+export function createSingleFlight(onChange: (pending: boolean) => void, { holdOnSuccess = false } = {}) {
   let running = false;
   return {
     get running() { return running; },
-    press(onPress: () => PressResult, busy: boolean): Promise<void> | null {
+    /** Devuelve si la acción salió bien (`true`), falló (`false`), o `null` si el toque se ignoró. */
+    press(onPress: () => PressResult, busy: boolean): Promise<boolean> | null {
       if (running || busy) return null;
       const result = onPress();
-      if (!result || typeof (result as Promise<unknown>).then !== 'function') return Promise.resolve();
+      if (!result || typeof (result as Promise<unknown>).then !== 'function') return Promise.resolve(true);
       running = true;
       onChange(true);
       const release = () => { running = false; onChange(false); };
-      return (result as Promise<unknown>).then(release, release);
+      // Con `holdOnSuccess` (la confirmación que se va), lo que salió bien no se repite: sigue bloqueado hasta `reset()`.
+      return (result as Promise<unknown>).then(() => { if (!holdOnSuccess) release(); return true; }, () => { release(); return false; });
+    },
+    /** Vuelve a aceptar toques: la confirmación se abrió otra vez. */
+    reset() { if (running) { running = false; onChange(false); } },
+  };
+}
+
+/**
+ * Enter o espacio mantenidos (web y escritorio): el teclado repite `keydown` mientras la tecla sigue abajo. Solo la
+ * primera pulsación desde que se soltó la tecla puede llamar a la acción, también si es síncrona; las repeticiones se
+ * ignoran hasta soltarla (Astra R2, H). Los toques con el dedo o el ratón no pasan por aquí.
+ */
+export function createKeyGate(holdMs = 600) {
+  let held = false;
+  let armed = false;
+  let last = -Infinity;
+  return {
+    down(repeat: boolean, now = Date.now()) {
+      // Un keydown sin repeat es siempre una pulsación nueva, aunque se haya perdido el keyup (el botón ocupado soltó el
+      // foco y la tecla se soltó en otro lado).
+      if (!repeat) armed = true;
+      held = true;
+      last = now;
+    },
+    up() { held = false; },
+    /**
+     * ¿La activación que llega viene de la tecla? En Edge, cada `keydown` (también los repetidos) produce un `click` sin
+     * tecla; mientras la tecla esté abajo, ese click es del teclado. Si se pierde el `keyup` (el foco se fue), deja de
+     * contar a los `holdMs` del último `keydown`, así el ratón nunca queda bloqueado.
+     */
+    fromKeyboard(now = Date.now()) { return held && now - last < holdMs; },
+    /** ¿Esta activación por teclado cuenta? Consume la pulsación. */
+    allow(): boolean {
+      if (!armed) return false;
+      armed = false;
+      return true;
     },
   };
 }
+
+// react-native-web llama a onPress con el `keyup` del documento (sin `nativeEvent`); onKeyDown recibe el evento de React.
+type KeyEventish = object | undefined;
+type KeyFields = { key?: string; repeat?: boolean; nativeEvent?: { key?: string; repeat?: boolean } };
+const keyOf = (event: KeyEventish) => (event as KeyFields | undefined)?.key ?? (event as KeyFields | undefined)?.nativeEvent?.key;
+const repeatOf = (event: KeyEventish) => Boolean((event as KeyFields | undefined)?.repeat ?? (event as KeyFields | undefined)?.nativeEvent?.repeat);
+const isActivationKey = (key?: string) => key === 'Enter' || key === ' ' || key === 'Spacebar';
 
 export function useSingleFlight(onPress: ButtonProps['onPress'], busy: boolean) {
   const [pending, setPending] = useState(false);
   const flight = useRef<ReturnType<typeof createSingleFlight> | null>(null);
   flight.current ??= createSingleFlight(setPending);
-  const press = () => { void flight.current?.press(onPress, busy); };
-  return { press, pending };
+  const keys = useRef<ReturnType<typeof createKeyGate> | null>(null);
+  keys.current ??= createKeyGate();
+  const press = (event?: KeyEventish) => {
+    const fromKeyboard = isActivationKey(keyOf(event)) || Boolean(keys.current?.fromKeyboard());
+    if (fromKeyboard && !keys.current?.allow()) return;
+    void flight.current?.press(onPress, busy);
+  };
+  const onKeyDown = (event: KeyEventish) => { if (isActivationKey(keyOf(event))) keys.current?.down(repeatOf(event)); };
+  const onKeyUp = (event: KeyEventish) => { if (isActivationKey(keyOf(event))) keys.current?.up(); };
+  return { press, pending, onKeyDown, onKeyUp };
 }
 
 export function SystemButton({ label, onPress, level = 'primario', destructive = false, disabled = false, reason, busyLabel = 'Registrando…', busy = false, icon, accessibilityLabel, inline, style }: ButtonProps) {
   const { c, t, reduced } = useSystem();
-  const { press, pending } = useSingleFlight(onPress, busy);
+  const { press, pending, onKeyDown, onKeyUp } = useSingleFlight(onPress, busy);
   const working = busy || pending;
   const [pressed, setPressed] = useState(false);
   const look = buttonLook(c, level, destructive);
   // Los números se calculan aquí, en JS: el worklet solo recibe valores, nunca una función común (en Android no existiría
   // en el hilo de la UI; lo prueba worklets.test.ts).
   const scaleTarget = pressScale(pressed, reduced);
+  const never = ReduceMotion.Never;
   const pressMs = motionTokens.press;
   const scaleStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: withTiming(scaleTarget, { duration: pressMs, easing: Easing.out(Easing.ease) }) }],
+    transform: [{ scale: withTiming(scaleTarget, { duration: pressMs, easing: Easing.out(Easing.ease), reduceMotion: never }) }],
   }));
   const shown = working ? busyLabel : label;
   const off = disabled || working;
@@ -102,6 +155,8 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
           accessibilityHint={disabled && reason ? reason : undefined}
           disabled={off}
           onPress={press}
+          // Solo en la web: react-native-web pasa estos eventos del teclado al elemento.
+          {...({ onKeyDown, onKeyUp } as object)}
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
           style={[styles.base, {

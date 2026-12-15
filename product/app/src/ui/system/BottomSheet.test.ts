@@ -13,7 +13,7 @@ vi.mock('../sheet', () => ({
   KeyboardRoom: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { SheetPanel, SystemSheet } from './BottomSheet';
+import { footerScrolls, keepTabInside, OURS, SheetPanel, SystemSheet } from './BottomSheet';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 
@@ -42,6 +42,13 @@ describe('SystemSheet', () => {
 
   it('cerrada desde el principio no dibuja nada', () => {
     expect(draw(sheet(false))).toBe('');
+  });
+
+  it('el velo queda fuera del teclado y del lector: Tab no sale a un botón invisible (Fable lote 7 R2)', () => {
+    const markup = draw(sheet(true));
+    const veil = markup.slice(markup.lastIndexOf('<', markup.indexOf('data-testid="velo"')), markup.indexOf('>', markup.indexOf('data-testid="velo"')));
+    expect(veil).toMatch(/aria-hidden="true"/);
+    // El doble de Pressable no dibuja `focusable`; que Tab no lo alcance lo mide Edge en `capturar-vitrina.mjs`.
   });
 
   it('en Noche: velo negro al 60 % y superficie alta', () => {
@@ -76,5 +83,57 @@ describe('SheetPanel', () => {
   it('sin pie no deja franja vacía', () => {
     const markup = draw(createElement(SheetPanel, { title: 'Acciones', onClose: () => undefined }));
     expect(markup).not.toContain('pie-de-hoja');
+  });
+});
+
+describe('poco alto: teclado abierto y texto al 200 % (Astra R2, G y Minor 10)', () => {
+  it('el pie se queda fijo mientras deja lugar; si pasa del 45 % del espacio, se desplaza con el contenido', () => {
+    expect(footerScrolls(96, 800)).toBe(false);
+    // Lo que midió Astra: 360 × 400 y un primario de 136 de alto más su margen.
+    expect(footerScrolls(190, 400)).toBe(true);
+    expect(footerScrolls(180, 400)).toBe(false);
+    // Sin medir todavía, no mueve nada.
+    expect(footerScrolls(190, undefined)).toBe(false);
+  });
+
+  it('el contenido se encoge y se desplaza dentro de la hoja; la hoja no pasa de su espacio', () => {
+    const markup = draw(createElement(SheetPanel, { title: 'Anotar pago', onClose: () => undefined, footer: createElement('b', null, 'pie') }));
+    expect(markup).toMatch(/"maxHeight":"100%","flexShrink":1/);
+    expect(markup).toMatch(/"flexGrow":0,"flexShrink":1/);
+  });
+
+  it('«Reducir movimiento» lo aplica el sistema base, no Reanimated: sus animaciones nunca saltan a 0 ms', () => {
+    expect(OURS).toBe('never');
+  });
+});
+
+describe('Tab no sale de la hoja (Fable lote 7 R2)', () => {
+  function fakePanel() {
+    const focused: string[] = [];
+    const item = (name: string) => ({ name, getClientRects: () => [1], closest: () => null, focus: () => { focused.push(name); (globalThis as { document?: { activeElement: unknown } }).document!.activeElement = item; } });
+    const items = [item('Cerrar'), item('Importe'), item('Registrar')];
+    const panel = { querySelectorAll: () => items, contains: (el: unknown) => items.includes(el as never) };
+    return { panel, items, focused };
+  }
+
+  it('Tab en el último vuelve al primero y Shift+Tab en el primero va al último; en medio no se mete', () => {
+    const { panel, items, focused } = fakePanel();
+    const doc = { activeElement: items[2] as unknown };
+    (globalThis as { document?: unknown }).document = doc;
+    try {
+      let prevented = 0;
+      keepTabInside({ key: 'Tab', currentTarget: panel, preventDefault: () => { prevented += 1; } });
+      expect(focused).toEqual(['Cerrar']);
+      doc.activeElement = items[0];
+      keepTabInside({ key: 'Tab', shiftKey: true, currentTarget: panel, preventDefault: () => { prevented += 1; } });
+      expect(focused).toEqual(['Cerrar', 'Registrar']);
+      doc.activeElement = items[1];
+      keepTabInside({ key: 'Tab', currentTarget: panel, preventDefault: () => { prevented += 1; } });
+      keepTabInside({ key: 'Enter', currentTarget: panel });
+      expect(focused).toEqual(['Cerrar', 'Registrar']);
+      expect(prevented).toBe(2);
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+    }
   });
 });

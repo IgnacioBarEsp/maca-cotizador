@@ -8,7 +8,7 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
-import { buttonLook, createSingleFlight, SystemButton, type ButtonProps } from './Button';
+import { buttonLook, createKeyGate, createSingleFlight, SystemButton, type ButtonProps } from './Button';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, DISABLED_OPACITY, palettes } from './tokens';
@@ -124,7 +124,7 @@ describe('bloqueo del segundo toque (E5; Astra #401, Major 4 y Minor 5)', () => 
       const save = deferred();
       const first = flight.press(() => save.promise, false);
       save.reject(new Error('sin red'));
-      await expect(first).resolves.toBeUndefined();
+      await expect(first).resolves.toBe(false);
       await new Promise((done) => setTimeout(done, 0));
       expect(unhandled).not.toHaveBeenCalled();
       expect(states).toEqual([true, false]);
@@ -158,5 +158,72 @@ describe('bloqueo del segundo toque (E5; Astra #401, Major 4 y Minor 5)', () => 
     flight.press(write, false);
     flight.press(write, false);
     expect(write).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('confirmación que sale y tecla mantenida (Astra R2, F y H)', () => {
+  it('con holdOnSuccess, un borrado que salió bien no se repite hasta reset(); si falla, se puede reintentar', async () => {
+    const flight = createSingleFlight(() => undefined, { holdOnSuccess: true });
+    const write = vi.fn(() => Promise.resolve());
+    await flight.press(write, false);
+    // La hoja sigue saliendo: el clic a los 4,008 ms de Astra ya no programa otro borrado.
+    expect(flight.press(write, false)).toBeNull();
+    expect(write).toHaveBeenCalledTimes(1);
+    flight.reset();
+    await flight.press(write, false);
+    expect(write).toHaveBeenCalledTimes(2);
+    const failing = createSingleFlight(() => undefined, { holdOnSuccess: true });
+    const broken = vi.fn(() => Promise.reject(new Error('sin red')));
+    await expect(failing.press(broken, false)).resolves.toBe(false);
+    await failing.press(broken, false);
+    expect(broken).toHaveBeenCalledTimes(2);
+  });
+
+  it('Enter mantenido: las repeticiones no cuentan hasta soltar la tecla, también con acción síncrona', () => {
+    const gate = createKeyGate();
+    const toggle = vi.fn();
+    const keyupPress = () => { if (gate.allow()) toggle(); };
+    // Lo que midió Astra: cuatro eventos de una pulsación sostenida (el primero real, los demás con repeat).
+    gate.down(false); keyupPress();
+    for (let i = 0; i < 3; i += 1) { gate.down(true); keyupPress(); }
+    expect(toggle).toHaveBeenCalledTimes(1);
+    gate.up();
+    // Soltar y volver a pulsar sí cuenta.
+    gate.down(false); keyupPress(); gate.up();
+    expect(toggle).toHaveBeenCalledTimes(2);
+  });
+
+  it('en Edge cada keydown repetido produce un click sin tecla: mientras la tecla está abajo, cuenta como teclado', () => {
+    const gate = createKeyGate(600);
+    const toggle = vi.fn();
+    const click = (now: number) => { if (!gate.fromKeyboard(now) || gate.allow()) toggle(); };
+    gate.down(false, 0); click(1);
+    gate.down(true, 500); click(501);
+    gate.down(true, 533); click(534);
+    gate.up();
+    expect(toggle).toHaveBeenCalledTimes(1);
+    // Un clic de ratón después de soltar sí cuenta.
+    click(900);
+    expect(toggle).toHaveBeenCalledTimes(2);
+    // Si se pierde el keyup, el ratón vuelve a funcionar a los 600 ms del último keydown.
+    gate.down(false, 1000); click(1001);
+    click(1700);
+    expect(toggle).toHaveBeenCalledTimes(4);
+  });
+
+  it('si el keyup se perdió (el botón ocupado soltó el foco), la siguiente pulsación real sí cuenta', () => {
+    const gate = createKeyGate();
+    gate.down(false, 0);
+    expect(gate.allow()).toBe(true);
+    // Sin keyup: la tecla se soltó fuera del botón.
+    gate.down(false, 2000);
+    expect(gate.allow()).toBe(true);
+  });
+
+  it('caso negativo: sin una pulsación nueva, una activación por teclado no pasa', () => {
+    const gate = createKeyGate();
+    expect(gate.allow()).toBe(false);
+    gate.down(true);
+    expect(gate.allow()).toBe(false);
   });
 });

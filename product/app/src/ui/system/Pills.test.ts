@@ -12,7 +12,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ActionFooter, footerFigureColor, footerMoney, footerStacks } from './ActionFooter';
-import { AgendaRow, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
+import { AGENDA_STACK_TEXT, AgendaRow, agendaLineHeight, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -86,7 +86,7 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     const who = markup.slice(markup.indexOf('data-testid="agenda-quien"'));
     expect(who.indexOf('Destinataria ficticia')).toBeLessThan(who.indexOf('· Recoge en tienda'));
     // El renglón mide uno de alto y oculta lo que pasa al segundo: ahí cae la modalidad.
-    expect(markup).toMatch(/"flexWrap":"wrap"[^}]*"height":18[^}]*"overflow":"hidden"/);
+    expect(markup).toMatch(/"flexWrap":"wrap"[^}]*"overflow":"hidden"[^}]*"height":18/);
     expect(markup).toMatch(/data-testid="agenda-modalidad"[^>]*"flexShrink":0/);
     expect(markup).toContain('>Sin anticipo<');
   });
@@ -95,11 +95,27 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(agendaSpoken(row)).toBe('Sin hora. Ramo Atardecer. Estado: Apartado. Falta $520.00. Sin anticipo. Destinataria ficticia. Recoge en tienda');
   });
 
+  it('se apila desde 115 %: al 140 % la clienta ya no queda en 9 px (Astra R2, I); el renglón crece con el texto', () => {
+    expect(AGENDA_STACK_TEXT).toBe(1.15);
+    expect(agendaLineHeight(1)).toBe(18);
+    expect(agendaLineHeight(1.1)).toBe(20);
+    for (const scale of [1.15, 1.4, 1.45]) {
+      textScale.value = scale;
+      const markup = draw(createElement(AgendaRow, row));
+      expect(markup, String(scale)).toMatch(/"overflow":"visible"/);
+    }
+    textScale.value = 1.1;
+    expect(draw(createElement(AgendaRow, row))).toMatch(/"overflow":"hidden"[^}]*"height":20/);
+    textScale.value = 1;
+  });
+
   it('al 200 % no oculta nada: el renglón crece', () => {
     textScale.value = 2;
     const markup = draw(createElement(AgendaRow, row));
     textScale.value = 1;
-    expect(markup).toMatch(/"height":"auto"[^}]*"overflow":"visible"/);
+    const who = markup.slice(markup.indexOf('data-testid="agenda-quien"'));
+    expect(who.slice(0, who.indexOf('>'))).toMatch(/"height":"auto"/);
+    expect(who.slice(0, who.indexOf('>'))).toMatch(/"overflow":"visible"/);
     expect(markup).not.toMatch(/numberOfLines|text-overflow/);
   });
 });

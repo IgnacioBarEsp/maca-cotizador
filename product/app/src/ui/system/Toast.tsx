@@ -6,7 +6,7 @@
 // incluida) con `useReserveToastSpace`, y el aviso se coloca 8 px por encima. Nunca tapa «Cobrar» (Astra #401, Major 3).
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LARGE_TEXT, useTextScale } from '../textScale';
 import { toastEnter } from './motion';
@@ -44,7 +44,8 @@ export function UndoToast({ text, onUndo, onDone }: UndoToastProps) {
   const large = useTextScale() >= LARGE_TEXT;
   const enter = toastEnter(reduced);
   const shown = useSharedValue(0);
-  useEffect(() => { shown.value = withTiming(1, { duration: enter.duration }); }, [shown, enter.duration]);
+  // «Reducir movimiento» ya lo aplica `toastEnter` (fundido sin subida); Reanimated no debe saltarlo a 0 ms (Astra R2, Minor 10).
+  useEffect(() => { shown.value = withTiming(1, { duration: enter.duration, reduceMotion: ReduceMotion.Never }); }, [shown, enter.duration]);
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: enter.rise * (1 - shown.value) }] }));
   return (
     <Animated.View style={[styles.toast, large && styles.toastLarge, style, { backgroundColor: look.background }]}>

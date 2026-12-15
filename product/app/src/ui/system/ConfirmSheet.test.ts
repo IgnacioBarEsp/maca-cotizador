@@ -13,7 +13,7 @@ vi.mock('../sheet', () => ({
   KeyboardRoom: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { ConfirmPanel, ConfirmSheet, type ConfirmProps } from './ConfirmSheet';
+import { ConfirmPanel, ConfirmSheet, useConfirmLock, type ConfirmProps } from './ConfirmSheet';
 import { SystemProvider } from './SystemProvider';
 import { readable, styleOf } from './testDoubles';
 
@@ -72,6 +72,15 @@ describe('ConfirmSheet', () => {
     for (const close of closes) expect(close).toContain('aria-disabled="true"');
     const idle = draw(createElement(ConfirmPanel, props));
     expect(idle.match(/aria-label="Cerrar"[^>]*/)?.[0]).not.toContain('aria-disabled="true"');
+  });
+
+  it('mientras la hoja sale (open falso) el botón sigue bloqueado: «Borrando…» y sin salidas (Astra R2, F)', () => {
+    const Probe = ({ open }: { open: boolean }) => {
+      const { locked } = useConfirmLock(props.onConfirm, false, open);
+      return createElement('i', null, locked ? 'bloqueada' : 'libre');
+    };
+    expect(renderToStaticMarkup(createElement(Probe, { open: false }))).toContain('bloqueada');
+    expect(renderToStaticMarkup(createElement(Probe, { open: true }))).toContain('libre');
   });
 
   it('cerrada no dibuja nada', () => {

@@ -8,6 +8,8 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
+const textScale = vi.hoisted(() => ({ value: 1 }));
+vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
@@ -46,7 +48,13 @@ describe('UndoToast', () => {
 
   it('nunca trunca: sin límite de líneas ni «…», y el texto se escribe para dos renglones (Fable R2, ajuste 2)', () => {
     const markup = draw({ text: 'Ramo Luna archivado con 2 cotizaciones' });
-    expect(markup).not.toMatch(/numberOfLines|-webkit-line-clamp|text-overflow|"overflow":"hidden"/);
+    expect(markup).not.toMatch(/data-number-of-lines|numberOfLines|-webkit-line-clamp|text-overflow|"overflow":"hidden"/);
+    // También con el texto largo que Fable vio cortado, y al 200 %.
+    for (const scale of [1, 2]) {
+      textScale.value = scale;
+      expect(draw({ text: 'Ramo Luna archivado con sus 2 cotizaciones enviadas' }), String(scale)).not.toMatch(/data-number-of-lines/);
+    }
+    textScale.value = 1;
     expect(toastCopyFits('Ramo Luna archivado con 2 cotizaciones')).toBe(true);
     expect(toastCopyFits('Pago de $480.00 anotado · Saldo $0.00')).toBe(true);
     // El que Fable vio cortado con «…» y una tercera línea asomando.

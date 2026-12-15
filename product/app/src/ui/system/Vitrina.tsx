@@ -192,6 +192,7 @@ function Tokens() {
 
 function Buttons() {
   const [saves, setSaves] = useState(0);
+  const [taps, setTaps] = useState(0);
   // Guardado de muestra de 1.5 s: cuenta cada llamada al empezar, para ver que ni dos toques ni Enter repetido escriben dos veces.
   const slowSave = () => { setSaves((n) => n + 1); return new Promise<void>((done) => setTimeout(done, 1500)); };
   return (
@@ -211,6 +212,9 @@ function Buttons() {
       <Caption>Registrando: un guardado de 1.5 s; tocar otra vez o repetir Enter no escribe dos veces</Caption>
       <SystemButton label="Registrar $480.00 en efectivo" accessibilityLabel="Registrar $480.00 en efectivo, muestra lenta" onPress={slowSave} />
       <Caption>{`Pagos anotados: ${saves}`}</Caption>
+      <Caption>Acción inmediata: mantener Enter apretado cuenta una sola vez</Caption>
+      <SystemButton level="secundario" label="Sumar un ramo" onPress={() => setTaps((n) => n + 1)} />
+      <Caption>{`Ramos sumados: ${taps}`}</Caption>
       <Caption>Con ícono</Caption>
       <SystemButton level="secundario" icon={Plus} label="Pedido" accessibilityLabel="Nuevo pedido" onPress={noop} />
     </View>
@@ -328,6 +332,8 @@ function Toasts() {
       <UndoToast text="Ramo Luna archivado" onUndo={noop} />
       <Caption>Mensaje largo: dos renglones completos, sin «…», y «Deshacer» a la derecha</Caption>
       <UndoToast text="Ramo Luna archivado con 2 cotizaciones" onUndo={noop} />
+      <Caption>Texto que no respeta los dos renglones: no se corta; se corrige el texto</Caption>
+      <UndoToast text="Ramo Luna archivado con sus 2 cotizaciones enviadas" onUndo={noop} />
       <SystemButton level="secundario" label="Mostrar el aviso flotante" onPress={() => toast.show({ text: 'Ramo Luna archivado', onUndo: noop })} />
     </View>
   );

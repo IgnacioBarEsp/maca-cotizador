@@ -5,7 +5,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { formatMoney } from '../../catalog/format';
-import { LARGE_TEXT, useTextScale } from '../textScale';
+import { useTextScale } from '../textScale';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { heights, radii, spacing, type Palette } from './tokens';
@@ -86,6 +86,17 @@ export function StatusRow({ state, onPress }: { state: OrderState; onPress: () =
  * de estado y dato a la izquierda; «Sin anticipo» a la derecha, bajo la cifra. La hora va en su columna.
  * Al 200 % nada se corta: la hora sube a su propio renglón y cada renglón parte donde haga falta (E13).
  */
+/**
+ * La fila de agenda se apila antes que el resto (Astra R2, I): desde 115 %. Al 140 %, con las dos píldoras en el segundo
+ * renglón, a la clienta le quedaban 9 px; al 110 % aún le quedan unos 45 y se corta la última, como pide Fable (R2, 1).
+ */
+export const AGENDA_STACK_TEXT = 1.15;
+
+/** Alto del renglón de clienta y modalidad: el renglón de 18 crece con el texto, así no se come la parte de abajo. */
+export function agendaLineHeight(scale: number): number {
+  return Math.ceil(18 * Math.max(1, scale));
+}
+
 /** Lo que la fila de agenda dice en voz alta: todo, también lo que la pantalla quitó por falta de lugar. */
 export function agendaSpoken({ hour, name, state, money, client, mode, noDeposit }: AgendaRowProps): string {
   return [hour, name, `Estado: ${state}`, moneyLook(money).text, noDeposit ? 'Sin anticipo' : null, client, mode].filter(Boolean).join('. ');
@@ -107,7 +118,8 @@ export interface AgendaRowProps {
 export function AgendaRow(props: AgendaRowProps) {
   const { hour, name, state, money, client, mode, noDeposit, onPress } = props;
   const { c, t } = useSystem();
-  const large = useTextScale() >= LARGE_TEXT;
+  const scale = useTextScale();
+  const large = scale >= AGENDA_STACK_TEXT;
   const lines = large ? undefined : 1;
   const spoken = agendaSpoken(props);
   return (
@@ -124,7 +136,7 @@ export function AgendaRow(props: AgendaRowProps) {
             <StatusPill state={state} />
             {/* Un renglón de alto con lo que sobra oculto: si clienta y modalidad no caben, la modalidad pasa al segundo
                 renglón, que no se ve, y la clienta se queda; si ni la clienta cabe, solo ella se corta con «…». */}
-            <View testID="agenda-quien" style={[styles.who, large && styles.whoLarge]}>
+            <View testID="agenda-quien" style={[styles.who, { height: agendaLineHeight(scale) }, large && styles.whoLarge]}>
               <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{client}</Text>
               {mode ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
             </View>
@@ -147,7 +159,7 @@ const styles = StyleSheet.create({
   agendaTextLarge: { flex: 0, alignSelf: 'stretch' },
   wrapLine: { flexWrap: 'wrap', rowGap: spacing.s4 },
   agendaLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.s8 },
-  who: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s4, height: 18, overflow: 'hidden' },
+  who: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s4, overflow: 'hidden' },
   whoLarge: { height: 'auto', overflow: 'visible' },
   mode: { flexShrink: 0 },
   grow: { flexShrink: 1, minWidth: 0 },

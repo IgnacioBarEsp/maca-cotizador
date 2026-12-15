@@ -30,6 +30,9 @@ function attributes(props: Props, extra: Record<string, unknown> = {}): Record<s
     'data-testid': props.testID,
     'data-hint': props.accessibilityHint,
     'data-style': Object.keys(style).length ? JSON.stringify(style) : undefined,
+    // Visible en el marcado para que una prueba vea un límite de líneas (Astra R2, M).
+    'data-number-of-lines': typeof props.numberOfLines === 'number' ? String(props.numberOfLines) : undefined,
+    'data-max-font-scale': typeof props.maxFontSizeMultiplier === 'number' ? String(props.maxFontSizeMultiplier) : undefined,
     ...extra,
   };
 }
@@ -71,6 +74,7 @@ export const reanimatedDouble = {
   cancelAnimation: () => undefined,
   runOnJS: <F,>(fn: F) => fn,
   interpolate: (_v: number, _i: number[], output: number[]) => output[0],
+  ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
   Easing: { bezier: () => (t: number) => t, linear: (t: number) => t, inOut: (f: unknown) => f, out: (f: unknown) => f, in: (f: unknown) => f, ease: (t: number) => t },
 };
 

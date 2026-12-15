@@ -34,4 +34,13 @@
   - Indicador: lista cerrada `SAVE_TEXTS` («Guardado»; «Por guardar · N solo aquí», también al reintentar; «Sin conexión · N solo aquí»; «[Sin conexión · ]N por resolver»; «Comprobando…»; «Solo en este teléfono»); la vitrina muestra esos y ninguno más. Sin red y sin nada pendiente dice «Guardado». `saveStatus.ts` (lote 1) sin tocar.
   - 200 % real: Edge mide ×2.00 (13 → 26 px y 16 → 32 px); los topes escritos (título, importe héroe, barra) son a propósito.
   - Enter repetido: prueba unitaria (12 pulsaciones, una escritura) y Edge (seis Enter → «Pagos anotados: 1»; al terminar, otro → 2).
-- [ ] 3.8 Revisión adversarial de otro asiento sobre esta ronda, con sus dos mitades (código y diseño).
+- [x] 3.8 Segunda revisión de Astra (`REVISION-ASTRA-R2.md`, corte de las 00:02 del 15 dic) y comprobaciones de Fable (lote 7, R2), cada una con su prueba y su medida en Edge:
+  - F: la confirmación que salió bien no repite el borrado hasta abrirse otra vez (`holdOnSuccess`); con `open` falso queda bloqueada. Edge: clics en y=706 desde los 4,008 ms → 1 borrado.
+  - G: la hoja no pasa de su espacio, el contenido se desplaza y el pie va al contenido si pasa del 45 % (`footerScrolls`). Edge 360 × 400 al 200 % con el campo enfocado: el botón entero en y=252–388.
+  - H: `createKeyGate`: Edge convierte cada keydown repetido en click; mientras la tecla está abajo solo cuenta la primera. Edge: tecla mantenida → 1 en la acción síncrona y en la asíncrona.
+  - I: la agenda se apila desde 115 % y su renglón crece con el texto. Edge al 100, 110, 140, 145 y 200 %.
+  - J: lista cerrada igual a #402 (sin red y sin pendientes, «Guardado»), especificación corregida.
+  - M: el doble de `Text` muestra `numberOfLines`; la prueba falla si vuelve el límite (mutación comprobada); Edge mide el aviso largo al 100 % y al 200 % sin recorte.
+  - Minor 9: el detector marca cajas de 0 con texto y texto truncado (la clienta, anotada). Minor 10: Reanimated ya no salta el fundido; Edge mide 26 cuadros intermedios con la preferencia del sistema y con la de la URL.
+  - Fable: `textRules.test.ts` (tope bajo 2 solo en la barra y en el importe héroe, que sin tope mediría 326 de 320 px; sin `wordBreak`); Tab no sale de la hoja (`keepTabInside`, velo fuera del orden de Tab), Edge: 16 Tab y Shift+Tab, 0 fuera.
+- [ ] 3.9 Revisión adversarial de otro asiento sobre esta ronda, con sus dos mitades (código y diseño).
