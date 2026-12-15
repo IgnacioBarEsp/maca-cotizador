@@ -66,6 +66,9 @@ function renderEditor(count: number, finalPriceCents: number | null = 2603, opti
   })));
 }
 
+/** El texto que se lee, sin etiquetas: una frase con su importe anidado se lee entera (P-53). */
+const plain = (markup: string) => markup.replace(/<[^>]+>/g, '');
+
 describe('P-50 · editor de cotización', () => {
   afterEach(() => { counterView.on = false; });
 
@@ -79,7 +82,7 @@ describe('P-50 · editor de cotización', () => {
     expect(markup).toContain('Anticipo para apartar (50' + P + '): ');
     // Caso negativo: fuera de mostrador sí se ven.
     counterView.on = false;
-    expect(renderEditor(3)).toContain('Te cuesta $10.01');
+    expect(plain(renderEditor(3))).toContain('Te cuesta $10.01');
   });
 
   it('montado en mostrador con un precio rebajado pide el motivo ahí mismo, sin enseñar costos (M2)', () => {
@@ -105,7 +108,7 @@ describe('P-50 · editor de cotización', () => {
     expect(markup).toContain('aria-label="Ramo de prueba, Para: elige a la clienta"');
     expect(markup).toContain('aria-label="Precio de la cotización, en pesos"');
     expect(markup).toContain('value="26.03"');
-    expect(markup).toContain('Te cuesta $10.01 · ganas ');
+    expect(plain(markup)).toContain('Te cuesta $10.01 · ganas ');
     expect(markup).toMatch(new RegExp(`role="radio" aria-label="Al 100${P}, \\$26\\.03" aria-checked="true"`));
     expect(markup).toMatch(new RegExp(`role="radio" aria-label="Al 69${P}, \\$18\\.02" aria-checked="false"`));
     expect(markup).toMatch(new RegExp(`role="radio" aria-label="Al 67${P}, \\$17\\.52" aria-checked="false"`));
@@ -130,7 +133,7 @@ describe('P-50 · editor de cotización', () => {
     for (const index of [1, 2, 3, 4, 5, 6]) expect(markup).toContain(`>Flor de muestra ${index}<`);
     expect(markup).not.toContain('Ver las');
     expect(markup).toContain('>1 tallo · $3.34<');
-    expect(markup).toContain('Te cuesta $20.02');
+    expect(plain(markup)).toContain('Te cuesta $20.02');
     expect(markup).toContain('aria-label="Agregar flor o insumo"');
   });
 
@@ -143,7 +146,7 @@ describe('P-50 · editor de cotización', () => {
   it('un precio escrito a mano no marca tarifa y dice el precio al 100 %', () => {
     const markup = renderEditor(3, 2200);
     expect(markup).not.toContain('aria-checked="true"');
-    expect(markup).toContain(`Precio ajustado a mano (regla al 100${P}: $26.03)`);
+    expect(plain(markup)).toContain(`Precio ajustado a mano (regla al 100${P}: $26.03)`);
   });
 
   it('«Precios de temporada» solo aparece si algún insumo tiene precio de temporada (V6)', () => {

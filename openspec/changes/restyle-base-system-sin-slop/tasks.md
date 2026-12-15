@@ -12,6 +12,7 @@
 - [x] 2.5 Capturas de la vitrina en Edge a 360 × 800, Día, Noche y 200 % (`docs/residencia/ux/propuestas/p53/pr1/`): 0 palabras partidas, 0 cajas fuera de la pantalla, zonas táctiles de 48; comparación con P3 de la R8 en `comparacion-pr1.png`.
 - [x] 2.6 Vitest app 1643/1643, `tsc --noEmit` sin errores y las pruebas de `scripts/` 25/25.
 - [x] 2.7 Revisión R1 de QA (#410, m1 y Nits): `t.money` lleva la Caslon tabular (cifra sola, en columna o en vivo) y sale de las cifras dentro de un texto y del chip de tarifa (3A); la hora de la agenda de `OrdersScreen` en Caslon; `tabularFigures.test.ts` ve `t.money` tapado por otro estilo y `tabular-nums` en la sans. Integrado con main (#404 y #406): `Stepper` con radio de control 4 en el paso y el campo. Vitrina con radio «control 4» y los tipos nuevos; segmento en 500; el recorrido de QA comprueba Franklin 500. Vitest 1737/1737, `tsc` sin errores, `scripts/` 25/25.
+- [x] 2.8 Revisión R2 de QA (#410, M1): `t.money` sale de las cinco frases que pasaba enteras a Caslon (anticipo, «Te cuesta · ganas», presupuesto, nota del precio a mano y detalle del pie). Cada importe va en su propio `<Text>` (`system/AmountText.tsx`: `Amount`, `AmountText`), en Caslon y `figure`; la frase conserva su letra, y «ganas», «pierdes» y «te pasas» su color (§2.10). `tabularFigures.test.ts` ve `t.money` en un `<Text>` con texto propio, con casos negativos.
 
 ## 3. PR 2 · componentes
 
