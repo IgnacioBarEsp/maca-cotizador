@@ -786,6 +786,13 @@ describe('contrato visual', () => {
     for (const literal of ['borderRadius: 12', 'fontFamily: families.serif', "backgroundColor: '#FFFDF9'"]) {
       withMutatedCopy('quoteCardParts.tsx', '  price: {', `  price: { ${literal},`, (read) => expect(read('quoteCardParts.tsx')).toMatch(handWritten));
     }
+    // Los anchos de borde también son estilo escrito a mano (QA, n1 del #406). La única excepción es el documento de la
+    // clienta (`DocumentBody`): las dos líneas del bloque de precio son parte de la imagen que se exporta, no de la app.
+    const borderWidths = (text: string) => text.split('\n').filter((line) => /border\w*Width\s*:/.test(line));
+    const documentOnly = (text: string) => borderWidths(text).every((line) => line.trimStart().startsWith('price: {'));
+    expect(borderWidths(source('QuoteShareScreen.tsx'))).toEqual([]);
+    expect(documentOnly(source('quoteCardParts.tsx'))).toBe(true);
+    withMutatedCopy('quoteCardParts.tsx', '  document: {', '  document: { borderWidth: 1,', (read) => expect(documentOnly(read('quoteCardParts.tsx'))).toBe(false));
     withMutatedCopy('quoteCardParts.tsx', '<SystemProvider scheme="dia"><DocumentBody', '<SystemProvider scheme={EDITOR_SCHEME}><DocumentBody',
       (read) => expect(read('quoteCardParts.tsx')).not.toContain('<SystemProvider scheme="dia"><DocumentBody'));
   });

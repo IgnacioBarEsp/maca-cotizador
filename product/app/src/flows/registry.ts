@@ -61,7 +61,7 @@ export const FLOWS: FlowRegistry = {
         { screen: 'DraftEditor', action: '− y + por flor (el − desde un paso la quita, con «Deshacer» en el aviso), la cantidad escrita y «Cambiar» al tocar el nombre (P-50)', result: 'La receta y el costo cambian en su lugar', place: 'dato' },
         { screen: 'DraftEditor', action: 'Una tarifa de la regla en chips («Al 100 %» con su precio), «Precios de temporada» si algún insumo la tiene, o el precio escrito; «Mostrador» oculta costo y ganancia (P-50)', result: 'El precio final, con motivo si baja de lo habitual', place: 'dato' },
       ],
-      taps: { usual: 6, long: 15, source: 'recorrido' },
+      taps: { usual: 8, long: 16, source: 'recorrido' },
       remember: 'Las cantidades, el precio elegido y el motivo',
       exit: '«Deshacer» en el aviso de la línea quitada, 5 s; − y + se revierten entre sí; otra tarifa reemplaza a la elegida; «Mostrar» sale de la vista de mostrador',
       endState: 'El precio final queda escrito en el borrador',

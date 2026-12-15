@@ -1,5 +1,5 @@
 // Lote 4 · P-51: captura la tarjeta de cotización en Edge a 360 × 800, en Día y en Noche, al 100 % y al 200 % de texto, en
-// los estados de la especificación (lista, enviada y sin foto) y con «⋮» abierto. Revisa que nada salga de la pantalla,
+// los estados de la especificación (lista, enviada y sin foto), aceptada y cancelada y con «⋮» abierto. Revisa que nada salga de la pantalla,
 // que ningún control mida menos de 48 y que ninguna palabra se parta. Datos ficticios de la fixture quote-editor; no
 // cambia código de producto.
 // Uso: node scripts/capturar-tarjeta-cotizacion.mjs [carpeta-de-salida]
@@ -97,6 +97,25 @@ const STATES = {
     await page.getByText('Quedó por responder.').first().waitFor();
   } },
   'sin-foto': { query: 'sinfoto', act: async () => {} },
+  aceptada: { query: '', act: async (page) => {
+    await button(page, 'Acciones de la cotización').click();
+    await button(page, 'Ya la mandé').click();
+    await page.getByRole('heading', { name: 'Por responder' }).waitFor();
+    // El pie acaba de cambiar de nombre: un toque antes de 400 ms se toma por doble toque (STEP_SETTLE_MS).
+    await page.waitForTimeout(600);
+    await button(page, 'Ya aceptó').click();
+    await page.getByRole('heading', { name: 'Aceptada' }).waitFor();
+  } },
+  cancelada: { query: '', act: async (page) => {
+    await button(page, 'Acciones de la cotización').click();
+    await button(page, 'Ya la mandé').click();
+    await page.getByRole('heading', { name: 'Por responder' }).waitFor();
+    await page.waitForTimeout(600);
+    await button(page, 'Acciones de la cotización').click();
+    await button(page, 'Cancelar cotización').click();
+    await button(page, 'Sí, cancelar cotización').click();
+    await page.getByRole('heading', { name: 'Cancelada' }).waitFor();
+  } },
 };
 
 const report = [];

@@ -14,14 +14,14 @@
 - [x] 2.6 Contrato de diseño: las formas de P-37 A y P-03 del editor se reemplazan por las de P-50 y se agrega «el editor no dibuja estilos propios», con mutaciones que fallan.
 - [x] 2.7 Integra `main` (#402) sin perder sus cambios: formato al salir del campo, temporada condicional y porcentaje real.
 - [x] 2.8 Ronda 1 de QA PR (M1, M2, M3, m1, m2, m3): mostrador sin costos en las hojas y con motivo, piezas del sistema (`ListRow` con `leading`/`trailing`, `Surface`, `SystemButton`), medidas de la escala, subtotales que suman y botones apagados con causa (E-082).
-- [ ] 2.9 Recorridos de Edge `test-quote-editor.mjs` y `test-price-flow.mjs` sobre P-50 (m4), antes de archivar.
+- [x] 2.9 Recorridos de Edge `test-quote-editor.mjs` (14 de 14) y `test-price-flow.mjs` sobre P-50 (m4); R-07 del foco al cerrar una hoja corregido con `SystemSheet.onClosed` (E-082).
 
 ## 3. Evidencia
 
 - [x] 3.1 Vitest app 1690 de 1690; `tsc --noEmit` sin errores.
 - [x] 3.2 Edge a 360 × 800 con `scripts/capturar-editor-cotizacion.mjs`: 20 tomas, 0 hallazgos, tras corregir tres roturas con su prueba fallando antes (E-082).
-- [ ] 3.3 `npm run project-os:check` y CI del PR en verde.
-- [ ] 3.4 Revisión adversarial de QA PR con sus dos mitades, 0 Blocker y 0 Major.
-- [ ] 3.5 Archivo del change y filas del mapa de aceptación.
+- [x] 3.3 `npm run project-os:check` y CI del PR en verde: exit 0 y 12/12 en `30c12321`.
+- [x] 3.4 Revisión adversarial de QA PR con sus dos mitades, 0 Blocker y 0 Major: R1 (3 Major, corregidos) y R2 fusionable (E-082).
+- [x] 3.5 Archivo del change con el OpenSpec local y cinco filas del mapa de aceptación (`docs/residencia/12-acceptance-coverage.md`).
 
 SKIP: teléfono físico y TalkBack (van con el lote de APK); los recorridos locales `test-quote-editor.mjs` y `test-price-flow.mjs` aún afirman P-37 (solo etiquetas cambiadas; fuera de la CI).

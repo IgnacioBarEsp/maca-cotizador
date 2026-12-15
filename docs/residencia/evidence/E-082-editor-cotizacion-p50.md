@@ -45,8 +45,12 @@ Sobre la rama `claude/lote4-editor` (15 de diciembre de 2026):
 - **m1 · subtotales que no sumaban «Te cuesta».** `recipeSubtotalCents` reparte los centavos del redondeo entre los renglones de mayor residuo: los subtotales a la vista suman el costo (prueba con tres tercios de centavo).
 - **m2 · botones apagados sin causa.** «Agregar flor o insumo» en el tope dice «La receta llegó a su tope de N renglones.» y «Venta en tienda» dice qué falta (`counterSaleReason`, con prueba).
 - **m3 · editor montado sin pruebas de mostrador.** `useCounterView` en su módulo permite montar el editor ya en mostrador; dos pruebas nuevas, y otra de la fuente para «Deshacer».
-- **m4 · recorridos de Edge que afirman P-37.** Pendiente: se rehacen antes de archivar el change.
+- **m4 · recorridos de Edge que afirman P-37.** Rehechos sobre P-50 (`test-quote-editor.mjs` y `test-price-flow.mjs`): el dinero de cada estado, la receta con − y +, «Cambiar», «Agregar», «Deshacer», el precio a mano, el motivo, mostrador sin costos, el guardado y 320 px al 200 %. Encontraron un error real (R-07): al cerrar una hoja el foco caía en el cuerpo de la página, porque la ventana de la web devuelve el foco a quien la abrió al desmontarse y el renglón cambiado ya es otro. `SystemSheet` gana `onClosed` y el editor pide el foco otra vez cuando la hoja ya se fue; el velo sale del orden de Tab (`tabIndex={-1}`). F-02 mide 8 · 16 toques: quitar Eucalipto, de 3 varitas, cuesta tres «−».
 - **m5 · «Desde un ramo» en dos renglones con «Mostrador activo».** Anotado sin cambio: baja entero, sin palabra partida, y caber en uno pide quitar el ojo o el nombre escrito que pidió Fable; lo decide el rediseño de la barra.
 - Anotado, sin cambio: «$9.00 el tallo» × 12 da «$108.01» porque el tallo cuesta $9.001; la cifra por unidad se redondea a centavos.
 
-Ronda 2: pendiente, QA PR sobre la punta nueva.
+### Ronda 2 (QA PR, `30c12321`): fusionable, 0 Blocker, 0 Major, 2 Nit
+
+M1 a M3 y m1 a m3 verificados en Edge y con alteraciones (de 10 nuevas, 8 rompen pruebas). m5 aceptado como Minor anotado. Nit sin cambio en este PR: n1, la miniatura de identidad conserva 44 × 55 con `radii.thumb` (el contrato no mide anchos ni altos); n2, quitar la causa de «Venta en tienda» o el `disabled` del `Pressable` de `ListRow` no rompe pruebas. Quedan para el rediseño de la barra y de la fila del sistema.
+
+Nit de Fable corregido: en «+ 1» de la hoja de insumos el «1» salía en otra letra porque `ListRow` ponía cifras tabulares a todo valor, y el «1» tabular de Plus Jakarta Sans lleva pie. Ahora solo el dinero lleva cifras tabulares (`isMoney`, con prueba).

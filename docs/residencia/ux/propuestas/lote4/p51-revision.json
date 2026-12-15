@@ -20,6 +20,16 @@
     "errors": []
   },
   {
+    "name": "p51-aceptada-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p51-cancelada-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
     "name": "p51-lista-dia-200",
     "problems": [],
     "errors": []
@@ -36,6 +46,16 @@
   },
   {
     "name": "p51-sin-foto-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p51-aceptada-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p51-cancelada-dia-200",
     "problems": [],
     "errors": []
   },
@@ -60,6 +80,16 @@
     "errors": []
   },
   {
+    "name": "p51-aceptada-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p51-cancelada-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
     "name": "p51-lista-noche-200",
     "problems": [],
     "errors": []
@@ -76,6 +106,16 @@
   },
   {
     "name": "p51-sin-foto-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p51-aceptada-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p51-cancelada-noche-200",
     "problems": [],
     "errors": []
   }

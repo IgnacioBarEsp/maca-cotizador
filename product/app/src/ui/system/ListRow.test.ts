@@ -181,3 +181,12 @@ describe('Surface (lote 4, P-50)', () => {
     expect(draw(createElement(Surface, { children: 'x' }), 'noche')).toContain(`"backgroundColor":"${palettes.noche.surface}"`);
   });
 });
+
+describe('ListRow · cifras (lote 4, Fable)', () => {
+  it('el valor con dinero lleva cifras tabulares; «+ 1» no, para que su «1» no cambie de letra', () => {
+    const money = draw(createElement(ListRow, { title: 'Rosa', value: '$480.00' }));
+    expect(money).toMatch(/"fontVariant":\["tabular-nums"\][^>]*>\$480\.00</);
+    const plain = draw(createElement(ListRow, { title: 'Rosa', value: '+ 1' }));
+    expect(plain).not.toContain('tabular-nums');
+  });
+});

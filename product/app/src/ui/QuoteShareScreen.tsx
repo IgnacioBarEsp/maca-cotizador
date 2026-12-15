@@ -31,7 +31,7 @@ import { ConfirmSheet } from './system/ConfirmSheet';
 import { Notice } from './system/Notice';
 import { SystemProvider, useSystem } from './system/SystemProvider';
 import { SystemField } from './system/TextField';
-import { ToastProvider, toastCopyFits, useToast } from './system/Toast';
+import { TOAST_LIFE_MS, ToastProvider, toastCopyFits, useToast } from './system/Toast';
 import { spacing } from './system/tokens';
 import { quoteStaleNotice } from './pricingPreview';
 import { useImageSource } from './useImage';
@@ -60,7 +60,8 @@ export const STATUS_TITLES: Record<QuoteStatus | 'vencida', string> = {
   cancelada: 'Cancelada',
 };
 
-type Feedback = { tone: 'pizarra' | 'terracota'; message: string };
+// `onUndo`: el aviso que no cabe en el flotante conserva su «Deshacer» en la banda, el mismo tiempo (QA, m3 del #406).
+type Feedback = { tone: 'pizarra' | 'terracota'; message: string; onUndo?: () => void };
 type CardSheet = 'menu' | 'list' | 'copy' | 'sent' | 'cancel' | null;
 // No text here says that the message went out: the phone cannot know it (P-06).
 const SENT_NOTE = 'Quedó por responder.';
@@ -75,6 +76,14 @@ function onDay(instant: string | null, now: Date): string {
 }
 
 /** «¿Cancelar esta cotización? Ya no podrás enviarla.» → la pregunta y su consecuencia, para la hoja. */
+/**
+ * Lo que se hizo bien va al aviso flotante; si no cabe en él, a la banda. En los dos caminos conserva su «Deshacer»
+ * (QA, m3 del #406: sin hoja de compartir, el aviso largo perdía la vuelta).
+ */
+export function routeNotice(text: string, onUndo?: () => void): { toast: { text: string; onUndo?: () => void } } | { band: Feedback } {
+  return toastCopyFits(text) ? { toast: { text, onUndo } } : { band: { tone: 'pizarra', message: text, onUndo } };
+}
+
 function splitQuestion(text: string): { question: string; consequence: string } {
   const at = text.indexOf('?');
   return at < 0 ? { question: text, consequence: '' } : { question: text.slice(0, at + 1), consequence: text.slice(at + 1).trim() };
@@ -246,11 +255,18 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
     });
   };
 
-  /** Lo que se hizo bien se dice en el aviso flotante; si no cabe en él, en la banda. */
   const tell = (text: string, onUndo?: () => void) => {
-    if (toastCopyFits(text)) toast.show({ text, onUndo });
-    else setFeedback({ tone: 'pizarra', message: text });
+    const route = routeNotice(text, onUndo);
+    if ('toast' in route) toast.show(route.toast);
+    else setFeedback(route.band);
   };
+  // «Deshacer» de la banda dura lo mismo que el del aviso flotante; después queda solo el texto.
+  const feedbackUndo = feedback?.onUndo;
+  useEffect(() => {
+    if (!feedbackUndo) return undefined;
+    const timer = setTimeout(() => setFeedback((now) => (now?.onUndo === feedbackUndo ? { tone: now.tone, message: now.message } : now)), TOAST_LIFE_MS);
+    return () => clearTimeout(timer);
+  }, [feedbackUndo]);
 
   // Sharing as an image never touches `shareImage`: that field is the client's consent for her reference image (D-022).
   const changeStatus = async (next: QuoteStatus, { expected = current, at, restore }: { expected?: QuoteRecord; at?: string; restore?: QuoteRecord } = {}) => {
@@ -469,7 +485,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
     options.push({ key: 'another-version', label: 'Hacer otra versión', onPress: choose(copyForEditing) });
   }
 
-  const notices: Array<{ key: string; text: string; tone: Feedback['tone'] | 'ocre' }> = [];
+  const notices: Array<{ key: string; text: string; tone: Feedback['tone'] | 'ocre'; onUndo?: () => void }> = [];
   if (scheme === 'noche') notices.push({ key: 'papel', text: NOCHE_PREVIEW_NOTE, tone: 'pizarra' });
   if (context) notices.push({ key: 'estado', text: context, tone: 'pizarra' });
   if (toReview && staleNotice) notices.push({ key: 'revisar', text: staleNotice, tone: 'ocre' });
@@ -477,7 +493,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
   if (draft && !current.clientId) notices.push({ key: 'sin-clienta', text: 'Falta elegir a la clienta. Ajusta la cotización para compartirla.', tone: 'ocre' });
   if (draft && imageProblem && !toReview) notices.push({ key: 'imagen', text: 'No pude preparar la imagen. Puedes compartir el texto.', tone: 'terracota' });
   if (footerNotice) notices.push({ key: 'pedido', text: footerNotice, tone: 'pizarra' });
-  if (feedback) notices.push({ key: 'aviso', text: feedback.message, tone: feedback.tone });
+  if (feedback) notices.push({ key: 'aviso', text: feedback.message, tone: feedback.tone, onUndo: feedback.onUndo });
   if (api.message !== '') notices.push({ key: 'mensaje', text: api.message, tone: 'terracota' });
 
   const cancelWords = splitQuestion(cancelQuoteAction.question);
@@ -491,7 +507,8 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {notices.length > 0 ? (
           <View style={styles.notices}>
-            {notices.map((notice) => <Notice key={notice.key} testID={`aviso-${notice.key}`} text={notice.text} tone={notice.tone} />)}
+            {notices.map((notice) => <Notice key={notice.key} testID={`aviso-${notice.key}`} text={notice.text} tone={notice.tone}
+              action={notice.onUndo ? { label: 'Deshacer', accessibilityLabel: `Deshacer: ${notice.text}`, onPress: () => { const undo = notice.onUndo; setFeedback(null); undo?.(); } } : undefined} />)}
           </View>
         ) : null}
         {shared ? (

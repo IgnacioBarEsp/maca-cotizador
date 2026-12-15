@@ -19,7 +19,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | Flujo | Pestaña | Pantallas, en orden | Toques usual · largo | Termina en |
 |---|---|---|---|---|
 | F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 9 | Cotización aceptada |
-| F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 6 · 15 | Precio final escrito |
+| F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 8 · 16 | Precio final escrito |
 | F-03 Cotizar un ramo especial | Cotizar | Cotizar → Ramo especial → Ajustar la cotización → Lista para enviar | 15 · 19 (código) | Borrador con la lista de flores en su tarjeta |
 | F-03b Fotos de referencia (integración pendiente) | Cotizar | Previsto: Ajustar la cotización › Fotos de referencia → visor; consulta en Detalle del pedido | 2 · 4 (componente aislado) | Previsto: hasta 3 fotos con nota que pasan al pedido y quedan privadas (P-26 A2, #92) |
 | F-04 Cotizar por presupuesto | Cotizar | Cotizar → Por presupuesto → Ajustar la cotización | 8 · 10 (código) | Borrador con su presupuesto |
@@ -73,6 +73,8 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - «Precios de temporada», un interruptor que solo aparece si algún insumo tiene precio de temporada;
 - el motivo, en chips, cuando el precio baja de lo habitual;
 - «Mostrador» arriba a la derecha oculta costo, ganancia, tarifas y temporada para enseñar la pantalla a la clienta, y muestra el anticipo para apartar (P-50).
+
+El recorrido de Edge (`test-price-flow.mjs`, P-50) mide 8 toques en el caso usual y 16 en el largo: quitar Eucalipto, de 3 varitas, cuesta tres «−», donde P-03 lo quitaba de un toque.
 
 **F-03 Cotizar un ramo especial.** Empieza en Cotizar › «Ramo especial», o en «Armar uno desde cero» de Por presupuesto (#49, P-09 variante A).
 
