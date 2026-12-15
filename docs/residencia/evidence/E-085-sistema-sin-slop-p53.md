@@ -32,3 +32,6 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
 - **Revisión R1 de QA del PR 1** (`REVISION-P53-1-R1.md`, fuera del repositorio): fusionable, 0 Blocker, 0 Major, 2 Minor
   y 6 Nit. m1 corregido (cifras tabulares solo en la Caslon, hora de la agenda en Caslon y una prueba que lo vigila); m2
   pasa a las tareas 3.6, 3.7 y 5.4; Nits n1, n2, n4, n5 y n6 corregidos, n3 (radio del flotante) en el PR 3.
+- **Revisión R2 de QA del PR 1** (`REVISION-P53-1-R2.md`, fuera del repositorio): 1 Major. M1 corregido (tarea 2.8): `t.money`
+  ya no va en una frase; cada importe en su `<Text>` (`AmountText`), en Caslon y `figure`, con su prueba. n1 (cantidad del
+  `Stepper`) lo decidió Fable para el PR 3: Franklin 600 con ancho fijo.

@@ -172,3 +172,8 @@ No se sale de la pantalla: el campo lo corta con «…». Se anota para que se v
 - campo-dia-200: «Destinataria ficticia» (recortado dentro del campo)
 - campo-noche-200: «Destinataria ficticia» (recortado dentro del campo)
 - importe héroe al 200 %: 44.2 px y 212 px de ancho; sin tope (68 px) mediría unos 326 px de los 320 disponibles
+
+## Revisión R2 de QA (M1)
+
+[El editor](r2-m1-importes-en-frase-editor.png) (`scripts/capturar-editor-cotizacion.mjs`, sin hallazgos): «Te cuesta»,
+«Anticipo para apartar» y el detalle del pie siguen en Franklin; solo sus importes pasan a Caslon y `figure`, y «ganas» va en salvia.

@@ -37,6 +37,9 @@ function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia') {
 }
 
 /** El estilo aplanado del primer control con ese nombre, leído del HTML ya legible. */
+/** El texto que se lee, sin etiquetas: una frase con su importe anidado se lee entera. */
+const plain = (markup: string) => markup.replace(/<[^>]+>/g, '');
+
 function styleOf(markup: string, label: string): Record<string, unknown> {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = new RegExp(`aria-label="${escaped}"[^>]*?data-style="(\\{.*?\\})"(?=[ >/])`).exec(markup);
@@ -109,14 +112,19 @@ describe('P-50 · identidad y precio', () => {
 
   it('«Te cuesta $400.00 · ganas $640.00», la ganancia en salvia', () => {
     const markup = draw(createElement(PriceSummary, { draft: draft(), counter: false, depositPercent: 50 }));
-    expect(markup).toContain('Te cuesta $400.00 · ganas ');
-    expect(markup).toMatch(/"color":"#2F6B4F"\}">\$640\.00</);
+    expect(plain(markup)).toContain('Te cuesta $400.00 · ganas $640.00');
+    // P-53 (§2.10; QA #410 R2, M1): «ganas» en salvia; las cifras en Caslon y `figure`; la frase sigue en la sans.
+    expect(markup).toMatch(/"color":"#2F6B4F"\}">ganas</);
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$640\.00</);
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$400\.00</);
+    expect(markup).toMatch(/data-testid="linea-ganancia"[^>]*"fontFamily":"LibreFranklin_400Regular"/);
   });
 
   it('una pérdida se dice «pierdes», en terracota y sin signo menos', () => {
     const markup = draw(createElement(PriceSummary, { draft: draft(36000), counter: false, depositPercent: 50 }));
-    expect(markup).toContain('Te cuesta $400.00 · pierdes ');
-    expect(markup).toMatch(/"color":"#9B2C2C"\}">\$40\.00</);
+    expect(plain(markup)).toContain('Te cuesta $400.00 · pierdes $40.00');
+    expect(markup).toMatch(/"color":"#9B2C2C"\}">pierdes</);
+    expect(markup).toMatch(/"color":"#1C2630"\}">\$40\.00</);
     expect(markup).not.toContain('-$');
   });
 
@@ -129,8 +137,9 @@ describe('P-50 · identidad y precio', () => {
 
   it('el presupuesto de la clienta y cuánto se pasa', () => {
     const markup = draw(createElement(PriceSummary, { draft: draft(104000, 80000), counter: false, depositPercent: 50 }));
-    expect(markup).toContain('Presupuesto $800.00');
-    expect(markup).toContain(' · te pasas $240.00');
+    expect(plain(markup)).toContain('Presupuesto $800.00 · te pasas $240.00');
+    expect(markup).toMatch(/"color":"#9B2C2C"\}"> · te pasas </);
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$240\.00</);
   });
 });
 
@@ -151,7 +160,10 @@ describe('P-50 · tarifas de un toque', () => {
     const value = draft(98000);
     const markup = draw(createElement(TariffChips, { chips: tariffChips(value), note: manualPriceNote(value), onChoose: () => undefined }));
     expect(markup).not.toContain('aria-checked="true"');
-    expect(markup).toContain('Precio ajustado a mano (regla al 100 %: $1,040.00)');
+    expect(plain(markup)).toContain('Precio ajustado a mano (regla al 100 %: $1,040.00)');
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$1,040\.00<\/span>\)/);
+    // La nota es una frase: sigue en la sans, solo su importe pasa a Caslon (QA #410 R2, M1).
+    expect(markup).toMatch(/data-testid="nota-precio-manual"[^>]*"fontFamily":"LibreFranklin_400Regular"/);
   });
 
   it('de tres en fondo; al 200 % en una columna', () => {
