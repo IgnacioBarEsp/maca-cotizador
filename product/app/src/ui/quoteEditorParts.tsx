@@ -169,7 +169,7 @@ export function RecipeHeader({ cost, counter }: { cost: string; counter: boolean
   return (
     <View style={styles.recipeHeader}>
       <Text accessibilityRole="header" style={[t.label, { color: c.meta }]}>Receta</Text>
-      {counter ? null : <Text style={[t.meta, t.money, { color: c.meta }]}>{`Te cuesta ${cost}`}</Text>}
+      {counter ? null : <Text style={[t.meta, { color: c.meta }]}>{`Te cuesta ${cost}`}</Text>}
     </View>
   );
 }

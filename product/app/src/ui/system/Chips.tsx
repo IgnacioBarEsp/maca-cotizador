@@ -69,9 +69,10 @@ export function Chip({ label, selected, onPress, detail, role = 'button', icon, 
           <Overlay on={pressed && !disabled} />
           <View style={styles.chipName}>
             {mark ? <SystemIcon icon={mark} color={look.text} size={SMALL_ICON} /> : null}
-            <Text style={[t.metaStrong, styles.text, detail ? t.money : null, { color: look.text }]}>{label}</Text>
+            <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{label}</Text>
           </View>
-          {detail ? <Text style={[t.metaStrong, t.money, styles.text, { color: look.text }]}>{detail}</Text> : null}
+          {/* P-53 (3A): la tarifa es un dato en Libre Franklin, nombre y precio; sin cifras tabulares, que la sans no trae. */}
+          {detail ? <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{detail}</Text> : null}
         </>
       )}
     </Pressable>
@@ -124,7 +125,8 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
               onPress={() => { if (!selected) onChange(option.value); }}
               style={[styles.segment, stacked ? styles.segmentStacked : styles.segmentRow, { backgroundColor: look.background }]}>
               {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}
-              <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{option.label}</Text>
+              {/* F2: el segmento es una etiqueta, en 500 (QA #410, n4); el chip sigue en 600, como el prototipo. */}
+              <Text style={[t.meta, styles.text, { fontFamily: t.label.fontFamily, color: look.text }]}>{option.label}</Text>
             </Pressable>
           );
         })}

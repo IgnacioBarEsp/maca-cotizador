@@ -110,7 +110,7 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
       {parts ? (
         <Text testID="pie-detalle" style={[t.meta, { color: footerDetailColor(c, detailTone) }]}>
           {parts.word}
-          {parts.figure ? <Text style={[t.meta, t.money, { fontFamily: t.rowFigure.fontFamily, color: c.figure }]}>{parts.figure}</Text> : null}
+          {parts.figure ? <Text style={[t.meta, t.money, { color: c.figure }]}>{parts.figure}</Text> : null}
         </Text>
       ) : null}
     </>
