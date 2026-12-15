@@ -27,6 +27,7 @@ import { SystemButton } from './system/Button';
 import { Chip, Segmented } from './system/Chips';
 import { ConfirmSheet } from './system/ConfirmSheet';
 import { Notice } from './system/Notice';
+import { Paper } from './system/Paper';
 import { Surface } from './system/Surface';
 import { SystemSwitch } from './system/Switch';
 import { SystemProvider, useSystem } from './system/SystemProvider';
@@ -50,9 +51,9 @@ export function OrderWizard(props: Props) {
   );
 }
 
+// P-53 (5A): la página de apartar va sobre el papel con luz, como el editor y la tarjeta de la cotización.
 function ReservePage({ children }: { children: ReactNode }) {
-  const { c } = useSystem();
-  return <View style={[styles.page, { backgroundColor: c.bg }]}>{children}</View>;
+  return <Paper style={styles.page}>{children}</Paper>;
 }
 
 function Section({ label, missing, children }: { label: string; missing?: string | null; children: ReactNode }) {

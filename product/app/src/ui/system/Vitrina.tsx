@@ -25,6 +25,7 @@ import { IconButton } from './IconButton';
 import { ListRow } from './ListRow';
 import { NavBar } from './NavBar';
 import { Notice } from './Notice';
+import { Paper } from './Paper';
 import { AgendaRow, MoneyLabel, ORDER_STATES, StatusPill, StatusRow, type OrderState } from './Pills';
 import { SaveIndicator, saveIndicatorLook } from './SaveIndicator';
 import { SearchCreateRow, SystemSearch } from './SearchField';
@@ -73,11 +74,12 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
   // En la web el fondo de la página también toma el tema: sin esto, bajo el contenido quedaba una franja crema en Noche.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    document.documentElement.style.backgroundColor = c.bg;
-    document.body.style.backgroundColor = c.bg;
-  }, [c.bg]);
+    document.documentElement.style.backgroundColor = c.paperBottom;
+    document.body.style.backgroundColor = c.paperBottom;
+  }, [c.paperBottom]);
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]} edges={['top', 'left', 'right']}>
+    <Paper style={styles.root}>
+    <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.page} testID="vitrina">
         {state.controls ? (
           <>
@@ -99,6 +101,7 @@ function Page({ state, onChange }: { state: VitrinaState; onChange: (next: Vitri
       </ScrollView>
       {footerSection ? <ActionFooter label="Falta" figure="$480.00" action={{ label: 'Cobrar', onPress: () => undefined }} /> : null}
     </SafeAreaView>
+    </Paper>
   );
 }
 
@@ -170,7 +173,7 @@ function Tokens() {
       <Text style={[t.hero, { color: c.ink, fontSize: cappedSize(34, TITLE_MAX_SCALE), lineHeight: undefined }]} maxFontSizeMultiplier={TITLE_MAX_SCALE}>$1,040.00</Text>
       <Text style={[t.screenTitle, { color: c.ink }]}>Pedidos de hoy</Text>
       <Text style={[t.cardTitle, { color: c.ink }]}>Ramo Luna · Chico</Text>
-      <Text style={[t.footerFigure, { color: c.ink }]}>$480.00</Text>
+      <Text style={[t.footerFigure, { color: c.figure }]}>$480.00</Text>
       <Text style={[t.sheetTitle, { color: c.ink }]}>Anotar pago</Text>
       <Text style={[t.rowTitle, { color: c.ink }]}>Ramo Luna · título de fila 16</Text>
       <Text style={[t.body, { color: c.ink }]}>Cuerpo 15/21: 4 rosas rojas en papel kraft.</Text>
@@ -290,10 +293,9 @@ function Searches() {
 }
 
 function PaymentBody() {
-  const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Text style={[t.body, { color: c.meta }]}>Falta <Text style={[t.rowTitle, { color: c.ocre }]}>$480.00</Text></Text>
+      <View style={styles.alignStart}><MoneyLabel money={{ kind: 'falta', cents: 48000 }} /></View>
       <SystemField label="Importe" value="480.00" onChangeText={noop} prefix="$" inputMode="decimal" hint="Quedará saldo $0.00" />
     </View>
   );
@@ -384,9 +386,9 @@ function PillsShow() {
   const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Caption>Estado: una píldora pizarra, siempre igual, Cancelado incluido</Caption>
+      <Caption>Estado: glifo y palabra en tinta, sin caja; Cancelado con trazo punteado</Caption>
       <View style={styles.wrap}>{ORDER_STATES.map((s) => <StatusPill key={s} state={s} />)}</View>
-      <Caption>Dinero: texto con color; «Sin anticipo» es la única píldora ocre</Caption>
+      <Caption>Dinero: la palabra lleva el color y la cifra va en Caslon; «Sin anticipo» en ocre, sin caja</Caption>
       <View style={styles.wrap}>
         <MoneyLabel money={{ kind: 'falta', cents: 48000 }} />
         <MoneyLabel money={{ kind: 'pagado' }} />
@@ -555,6 +557,7 @@ function Amounts() {
 }
 
 const styles = StyleSheet.create({
+  alignStart: { alignSelf: 'flex-start' },
   root: { flex: 1 },
   page: { padding: spacing.page, paddingBottom: heights.listBottom + 72, gap: spacing.s12 },
   switch: { gap: spacing.s4 },

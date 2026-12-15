@@ -63,7 +63,7 @@ describe('NavBar', () => {
   });
 
   it('caso negativo: las inactivas no llevan cápsula ni seminegrita', () => {
-    expect(navItemLook(palettes.dia, false)).toEqual({ capsule: 'transparent', icon: '#5E6873', label: '#5E6873', weight: 'regular' });
+    expect(navItemLook(palettes.dia, false)).toEqual({ capsule: 'transparent', icon: '#525C66', label: '#525C66', weight: 'regular' });
   });
 
   it('punto de aviso ocre o terracota, y el lector lo dice', () => {

@@ -5,7 +5,8 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSystem } from './SystemProvider';
 import { tonalOf } from './tonal';
-import { families, PRESSED_OVERLAY, radii, spacing } from './tokens';
+import { AmountText } from './AmountText';
+import { PRESSED_OVERLAY, radii, spacing } from './tokens';
 
 export const PHOTO_ASPECT = 4 / 5;
 
@@ -47,7 +48,8 @@ export function PhotoCard({ title, figure, warning, uri, pending = false, onPres
           )}
           <View style={styles.texts}>
             <Text style={[t.rowTitle, { color: c.ink }]}>{title}</Text>
-            {figure ? <Text style={[styles.figure, { color: c.ink }]}>{figure}</Text> : null}
+            {/* P-53 §2.10 (QA R1 del #414, m2): «Desde» en la letra del texto y el importe en Caslon tabular y `figure`. */}
+            {figure ? <Text style={[t.value, { color: c.ink }]}><AmountText text={figure} /></Text> : null}
             {!figure && warning ? <Text style={[t.metaStrong, { color: c.terracota }]}>{warning}</Text> : null}
           </View>
           {pressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null}
@@ -62,7 +64,5 @@ const styles = StyleSheet.create({
   photo: { width: '100%', aspectRatio: PHOTO_ASPECT },
   empty: { alignItems: 'center', justifyContent: 'center' },
   texts: { paddingHorizontal: spacing.s12, paddingTop: spacing.s8, paddingBottom: spacing.s12, gap: spacing.s4 },
-  // La cifra de la tarjeta: Caslon 400 de 17, entre el valor (16) y el título de hoja (20), con cifras tabulares.
-  figure: { fontFamily: families.serif, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
   overlay: { backgroundColor: PRESSED_OVERLAY },
 });

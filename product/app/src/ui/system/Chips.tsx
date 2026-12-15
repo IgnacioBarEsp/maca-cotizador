@@ -9,6 +9,7 @@ import type { Ref } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Check, type LucideIcon } from 'lucide-react-native';
 import { LARGE_TEXT, useTextScale } from '../textScale';
+import { AmountText } from './AmountText';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { tonalOf } from './tonal';
@@ -16,6 +17,11 @@ import { DISABLED_OPACITY, heights, PRESSED_OVERLAY, radii, spacing, type Palett
 
 const SMALL_ICON = 18;
 
+
+/** ¿El texto es un importe solo, «$720.00» o «-$40.00»? Va en Caslon tabular y en `figure` (P-53, §2.10). */
+export function isAmount(text: string): boolean {
+  return /^\s*-?\$\s?[\d,]+(\.\d+)?\s*$/.test(text);
+}
 export interface ChoiceLook { background: string; text: string; check: boolean; }
 
 /** Chip elegible: tinta sobre tonal, o pizarra sobre pizarra tenue con palomita. */
@@ -72,10 +78,12 @@ export function Chip({ label, selected, onPress, detail, role = 'button', icon, 
           <Overlay on={pressed && !disabled} />
           <View style={styles.chipName}>
             {mark ? <SystemIcon icon={mark} color={look.text} size={SMALL_ICON} /> : null}
-            <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{label}</Text>
+            {/* §2.10: un importe dentro de la opción («Todo · $488.23») en Caslon y `figure`. */}
+            <Text style={[t.metaStrong, styles.text, { color: look.text }]}><AmountText text={label} /></Text>
           </View>
-          {/* P-53 (3A): la tarifa es un dato en Libre Franklin, nombre y precio; sin cifras tabulares, que la sans no trae. */}
-          {detail ? <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{detail}</Text> : null}
+          {/* P-53 (3A y §2.10): el nombre de la tarifa va en Libre Franklin 600; su precio, como todo importe, en Caslon
+              tabular y en `figure`. Un detalle que no es importe («9:00 a 13:00») sigue en la letra del chip. */}
+          {detail ? <Text style={[t.metaStrong, styles.text, isAmount(detail) ? [t.money, { color: c.figure }] : { color: look.text }]}>{detail}</Text> : null}
         </>
       )}
     </Pressable>
@@ -129,7 +137,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
               style={[styles.segment, stacked ? styles.segmentStacked : styles.segmentRow, { backgroundColor: look.background }]}>
               {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}
               {/* F2: el segmento es una etiqueta, en 500 (QA #410, n4); el chip sigue en 600, como el prototipo. */}
-              <Text style={[t.meta, styles.text, { fontFamily: t.label.fontFamily, color: look.text }]}>{option.label}</Text>
+              <Text style={[t.meta, styles.text, { fontFamily: t.label.fontFamily, color: look.text }]}><AmountText text={option.label} /></Text>
             </Pressable>
           );
         })}

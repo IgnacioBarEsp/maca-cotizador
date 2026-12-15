@@ -22,14 +22,16 @@ function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia') {
 describe('PhotoCard', () => {
   const card = (props: Record<string, unknown> = {}) => createElement(PhotoCard, { title: 'Ramo ficticio', figure: 'Desde $520.00', onPress: () => undefined, ...props });
 
-  it('foto 4:5 en la superficie con radio de tarjeta; la cifra en Caslon con cifras tabulares', () => {
+  it('foto 4:5 en la superficie con radio de tarjeta; «Desde» en la letra del texto y el importe en Caslon y figure (P-53)', () => {
     const markup = draw(card({ uri: 'data:image/png;base64,AAAA' }));
     expect(PHOTO_ASPECT).toBe(0.8);
     expect(markup).toContain('src="data:image/png;base64,AAAA"');
     expect(markup).toContain('"aspectRatio":0.8');
     expect(markup).toContain(`"backgroundColor":"${palettes.dia.surface}"`);
     expect(markup).toContain('"borderRadius":16');
-    expect(markup).toMatch(new RegExp(`"fontFamily":"${families.serif}"[^>]*"tabular-nums"[^>]*>Desde \\$520\\.00<`));
+    expect(markup).toMatch(/>Desde <span/);
+    expect(markup).toMatch(new RegExp(`"fontFamily":"${families.sans}"[^>]*>Desde <`));
+    expect(markup).toMatch(new RegExp(`<span[^>]*"fontFamily":"${families.serif}"[^>]*"tabular-nums"[^>]*"color":"${palettes.dia.figure}"[^>]*>\\$520\\.00<`));
     expect(markup).toContain('aria-label="Ramo ficticio, Desde $520.00"');
     expect(markup).not.toMatch(/data-number-of-lines/);
   });

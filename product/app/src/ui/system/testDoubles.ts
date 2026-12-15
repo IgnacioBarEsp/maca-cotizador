@@ -37,6 +37,8 @@ function attributes(props: Props, extra: Record<string, unknown> = {}): Record<s
     'data-max-font-scale': typeof props.maxFontSizeMultiplier === 'number' ? String(props.maxFontSizeMultiplier) : undefined,
     // Que el orden de Tab se vea en el marcado (QA R1 del #414, m3).
     tabIndex: typeof props.tabIndex === 'number' ? props.tabIndex : undefined,
+    // Que una capa no atrapa los toques (QA #412, m5, P4).
+    'data-pointer-events': typeof props.pointerEvents === 'string' ? props.pointerEvents : undefined,
     ...extra,
   };
 }
@@ -53,7 +55,7 @@ export const reactNativeDouble = {
   View: block('div'),
   Text: block('span'),
   ScrollView: block('div'),
-  Image: (props: Props) => createElement('img', attributes(props, { src: (props.source as { uri?: string } | undefined)?.uri })),
+  Image: (props: Props) => createElement('img', attributes(props, { src: (props.source as { uri?: string } | undefined)?.uri, 'data-resize': props.resizeMode })),
   ActivityIndicator: (props: Props) => createElement('progress', attributes(props, { 'data-color': props.color })),
   Pressable: (props: Props) => createElement('button', attributes(props, { disabled: props.disabled ? true : undefined, type: 'button' }), children(props)),
   TextInput: (props: Props) => createElement('input', attributes(props, {
@@ -91,7 +93,7 @@ export function lucideDouble(names: readonly string[]) {
 }
 
 export const LUCIDE_NAMES = [
-  'Search', 'X', 'Check', 'ChevronRight', 'CloudOff', 'CircleAlert', 'CircleCheck', 'Inbox', 'SearchX', 'CalendarX', 'Plus', 'Trash2', 'Undo2', 'Flower2', 'Minus', 'Calculator', 'Users',
+  'Search', 'X', 'Check', 'ChevronRight', 'CloudOff', 'CircleAlert', 'CircleCheck', 'Inbox', 'SearchX', 'CalendarX', 'Plus', 'Trash2', 'Undo2', 'Flower2', 'Minus', 'Calculator', 'Users', 'ArrowUp', 'TriangleAlert',
 ] as const;
 
 /** Lee el estilo aplanado del primer elemento con ese nombre accesible. */
@@ -109,5 +111,10 @@ export function readable(markup: string): string {
 /** react-native-svg como SVG del navegador, para ver que el moño se dibuja y queda oculto al lector. */
 export const svgDouble = {
   default: (props: Props) => createElement('svg', { 'data-svg': 'moño', 'aria-hidden': props['aria-hidden'] ? 'true' : undefined, width: props.width }, children(props)),
-  Path: (props: Props) => createElement('path', { d: props.d, stroke: props.stroke }),
+  Path: (props: Props) => createElement('path', { d: props.d, stroke: props.stroke, fill: props.fill }),
+  Circle: (props: Props) => createElement('circle', { r: props.r, fill: props.fill, stroke: props.stroke, 'stroke-dasharray': props.strokeDasharray }),
+  Defs: (props: Props) => createElement('defs', null, children(props)),
+  LinearGradient: (props: Props) => createElement('linearGradient', { id: props.id, x1: props.x1, y1: props.y1, x2: props.x2, y2: props.y2 }, children(props)),
+  Stop: (props: Props) => createElement('stop', { offset: props.offset, 'stop-color': props.stopColor }),
+  Rect: (props: Props) => createElement('rect', { fill: props.fill, width: props.width, height: props.height }),
 };

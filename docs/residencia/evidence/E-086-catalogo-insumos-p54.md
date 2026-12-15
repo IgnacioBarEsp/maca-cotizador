@@ -47,3 +47,15 @@ Issue [#413](https://github.com/IgnacioBarEsp/maca-cotizador/issues/413) · chan
 - **«Pellón» en /usr/bin/bash.00:** es el dato de la fixture (paquete de /usr/bin/bash.00). La app acepta 0 como precio (`hasPackagePrice`); si un insumo sin precio debe decir que falta es una pregunta de datos, anotada para Ignacio.
 - **Recorridos de Edge** `test-catalog-flow` y `test-catalog-tabs`: 10 de 10; vitest 1796.
 
+
+## Integración de P-53 (#410, #411 y #412 en main, `6aa93ed3`)
+
+- **Choques resueltos** según la tabla de QA R1:
+  - `ListRow`: `status` y `valueMeta` de P-54 sobre la fila de P-53 (importe en `figure`, `AmountText` en los renglones, `divider` y `liftLeading`).
+  - `Fab`: `accessibilityLabel` de P-54 con `reduced` de P-53.
+  - `testDoubles`: `tabindex` (m3) junto a `data-pointer-events`; `Image` muestra `src` y `data-resize`.
+  - `InsumoScreen` y el vacío de Catálogo: se queda la versión de P-54 (hoja del sistema, sin `EditableValue`; vacío con `EmptyState`).
+  - `designContract`: «lleno en Tu cuenta» de P-53; la ficha del ramo con `EditableValue`; el insumo, campo del sistema.
+  - `Surface` queda la de P-53 (4B); Catálogo ya no la usa.
+- **m2 · cifras.** `PhotoCard` deja su estilo propio: «Desde» va en la letra del texto y el importe, con `AmountText`, en Caslon tabular y `figure`, con prueba. En `ListRow`, el valor en dinero va en `figure` y «c/tallo» debajo en meta.
+- **Pruebas:** tsc limpio; vitest 1832 de 1832; recorridos de Edge del catálogo 10 de 10. Las 18 tomas se repitieron con P-53, con 0 hallazgos.

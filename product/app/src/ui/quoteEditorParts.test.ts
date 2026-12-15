@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const textScale = vi.hoisted(() => ({ value: 1 }));
 vi.mock('react-native', async () => (await import('./system/testDoubles')).reactNativeDouble);
 vi.mock('react-native-reanimated', async () => (await import('./system/testDoubles')).reanimatedDouble);
+vi.mock('react-native-svg', async () => (await import('./system/testDoubles')).svgDouble);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 vi.mock('lucide-react-native', async () => {
   const d = await import('./system/testDoubles');
@@ -30,7 +31,7 @@ import {
 import { manualPriceNote, tariffChips, type MaterialLine } from './quoteEditorView';
 import { SystemProvider } from './system/SystemProvider';
 import { readable } from './system/testDoubles';
-import { contrast, palettes } from './system/tokens';
+import { contrast, palettes, SHADOWS } from './system/tokens';
 
 function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia') {
   return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: false }, node)));
@@ -110,6 +111,19 @@ describe('P-50 · identidad y precio', () => {
     expect(missing).toContain('Para: elige a la clienta');
   });
 
+  it('P-53 (4B, QA #412 M1): la ficha va entre dos filetes en `rule`, sin divisor fino, y la foto con la sombra baja en Día', () => {
+    const card = (scheme: 'dia' | 'noche') => draw(createElement(IdentityCard, { title: 'Ramo Luna', clientName: null, photo: 'foto', onPress: () => undefined }), scheme);
+    for (const scheme of ['dia', 'noche'] as const) {
+      const markup = card(scheme);
+      expect(markup).toMatch(new RegExp(`data-testid="identidad-filetes" data-style="\\{"borderTopWidth":1,"borderBottomWidth":1,[^"]*"paddingVertical":4,"alignSelf":"stretch","borderColor":"${palettes[scheme].rule}"\\}"`));
+      // Caso negativo: el divisor fino de la fila ya no se dibuja dentro de los filetes.
+      expect(markup).toContain('"borderBottomWidth":0');
+      expect(markup).not.toContain(`"borderBottomColor":"${palettes[scheme].line}"`);
+    }
+    expect(card('dia')).toMatch(new RegExp(`data-testid="fila-foto" data-style="\\{"flexShrink":0,"borderRadius":14,"boxShadow":"${SHADOWS.baja.replace(/[()]/g, '\\$&')}"\\}"`));
+    expect(card('noche')).toMatch(/data-testid="fila-foto" data-style="\{"flexShrink":0,"borderRadius":14\}"/);
+  });
+
   it('«Te cuesta $400.00 · ganas $640.00», la ganancia en salvia', () => {
     const markup = draw(createElement(PriceSummary, { draft: draft(), counter: false, depositPercent: 50 }));
     expect(plain(markup)).toContain('Te cuesta $400.00 · ganas $640.00');
@@ -184,7 +198,10 @@ describe('P-50 · temporada y receta', () => {
   });
 
   it('«Receta» con lo que cuesta, que se oculta en mostrador', () => {
-    expect(draw(createElement(RecipeHeader, { cost: '$400.00', counter: false }))).toContain('Te cuesta $400.00');
+    const header = draw(createElement(RecipeHeader, { cost: '$400.00', counter: false }));
+    expect(plain(header)).toContain('Te cuesta $400.00');
+    // §2.10: «Te cuesta» en meta; su importe en Caslon y `figure`.
+    expect(header).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$400\.00</);
     expect(draw(createElement(RecipeHeader, { cost: '$400.00', counter: true }))).not.toContain('Te cuesta');
   });
 
@@ -196,8 +213,11 @@ describe('P-50 · temporada y receta', () => {
   it('cada renglón dice el precio de la unidad y su subtotal; en mostrador solo la cantidad', () => {
     const markup = draw(line());
     expect(markup).toContain('>Rosa roja<');
-    expect(markup).toContain('>$100.00 el tallo<');
-    expect(markup).toContain('>4 tallos · $400.00<');
+    expect(plain(markup)).toContain('$100.00 el tallo');
+    expect(plain(markup)).toContain('4 tallos · $400.00');
+    // §2.10: los importes del renglón en Caslon y `figure`; «el tallo» y «4 tallos» siguen en meta, en la sans.
+    expect(markup).toMatch(/"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$100\.00<\/span> el tallo</);
+    expect(markup).toMatch(/>4 tallos · <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*>\$400\.00</);
     expect(markup).toContain('aria-label="Cambiar Rosa roja, $100.00 el tallo, 4 tallos · $400.00"');
     const counter = draw(line({ counter: true }));
     expect(counter).toContain('>4 tallos<');

@@ -46,10 +46,11 @@ describe('IconButton', () => {
     expect(draw(button())).toContain('"backgroundColor":"#EAE3D6"');
   });
 
-  it('caso negativo: deshabilitado al 38 %, sin relleno aunque se presione', () => {
+  it('caso negativo: deshabilitado (P-53: ícono en offLabel, sin opacidad), sin relleno aunque se presione', () => {
     pressedState.value = true;
     const markup = draw(button({ disabled: true }));
-    expect(markup).toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).not.toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).toContain('data-color="#525C66"');
     expect(markup).toContain('aria-disabled="true"');
     expect(markup).not.toContain('#EAE4D8');
   });
@@ -67,13 +68,17 @@ describe('IconButton', () => {
 describe('Fab', () => {
   const fab = (props: Record<string, unknown> = {}) => createElement(Fab, { icon: Plus, label: 'Nuevo pedido', onPress: () => undefined, ...props });
 
-  it('extendido: 56 de alto, cápsula, lleno tinta con texto marfil y sombra', () => {
+  it('extendido (P-53): 56 de alto, radio 4, lleno tinta con texto marfil, brillo y sombra baja teñida de tinta', () => {
     const markup = draw(fab());
     expect(markup).toContain('"minHeight":56');
-    expect(markup).toContain('"borderRadius":9999');
+    expect(markup).toContain('"borderRadius":4');
+    expect(markup).not.toContain('"borderRadius":9999');
     expect(markup).toContain('"backgroundColor":"#2E4A63"');
     expect(markup).toContain('"color":"#FFFDF9"');
-    expect(markup).toContain('"shadowOpacity":0.22');
+    expect(markup).toContain('"boxShadow":"inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 1px rgba(46, 74, 99, 0.10), 0 2px 4px rgba(46, 74, 99, 0.08)"');
+    expect(markup).not.toContain('shadowOpacity');
+    // Presionado se queda solo con el brillo.
+    expect(fabShadow('dia', true)).toEqual({ boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14)' });
     expect(markup).toContain('>Nuevo pedido</span>');
     expect(markup).not.toMatch(/"borderWidth"/);
   });
@@ -103,10 +108,11 @@ describe('Fab', () => {
     expect(draw(fab())).toContain('>Nuevo pedido</span>');
   });
 
-  it('en Noche se invierte (marfil con texto oscuro) y la sombra es negra al 40 %', () => {
+  it('en Noche se invierte (marfil con texto oscuro), sin sombra y con un filete claro de 1 px', () => {
     const markup = draw(fab(), 'noche');
     expect(markup).toContain('"backgroundColor":"#F2ECE1"');
-    expect(fabShadow('noche')).toMatchObject({ shadowColor: '#000000', shadowOpacity: 0.4 });
+    expect(markup).not.toContain('boxShadow');
+    expect(fabShadow('noche')).toEqual({ borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.14)' });
   });
 
   it('el texto contrasta 4.5:1 en Día y Noche', () => {

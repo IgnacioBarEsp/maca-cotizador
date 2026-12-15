@@ -15,7 +15,7 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
-  BackBar, Body, Button, ConfirmWindow, displayTitle, EditableUnderline, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
+  BackBar, Body, Button, ConfirmWindow, displayTitle, EditableValue, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
   scalableSize, useBack, styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
@@ -550,7 +550,7 @@ export function RamoScreen({ api, model, initialName = '', onDone, onQuote, onGu
       {active ? (
         <>
           <TextAction label={saving ? 'Guardando…' : 'Guardar ramo'} disabled={saving || pickingPhoto} onPress={() => void save()} />
-          <Button variant="outline" compact label="Guardar y cotizar" accessibilityLabel="Guardar y cotizar a partir de este ramo"
+          <Button variant="filled" compact label="Guardar y cotizar" accessibilityLabel="Guardar y cotizar a partir de este ramo"
             disabled={saving || pickingPhoto} onPress={() => void save('quote')} style={styles.footerQuote} />
         </>
       ) : (
@@ -559,7 +559,7 @@ export function RamoScreen({ api, model, initialName = '', onDone, onQuote, onGu
     </View>
   ) : showQuote ? (
     <View style={styles.footerWide}>
-      <Button variant="outline" label="Cotizar a partir de este ramo" disabled={saving || pickingPhoto} onPress={startQuote} />
+      <Button variant="filled" label="Cotizar a partir de este ramo" disabled={saving || pickingPhoto} onPress={startQuote} />
     </View>
   ) : undefined;
 
@@ -667,7 +667,7 @@ export function RamoScreen({ api, model, initialName = '', onDone, onQuote, onGu
             ) : (
               <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre del ramo, ${name}`}
                 onPress={() => setPanel('name')} style={styles.nameRow}>
-                <EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>
+                <EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>
               </Tap>
             )}
           </View>

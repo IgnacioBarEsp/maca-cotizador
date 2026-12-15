@@ -65,6 +65,8 @@ vi.mock('./quoteCardParts', () => ({ CardTopBar: (props: Props) => { ui.topBar =
 vi.mock('./quoteScheme', () => ({ EDITOR_SCHEME: 'claro' }));
 vi.mock('./StaleViewNotice', () => ({ StaleViewNotice: () => null, screenMessage: (message: string) => message }));
 vi.mock('./system/tokens', () => ({ spacing: new Proxy({}, { get: () => 8 }) }));
+// P-53 (5A): el papel es solo fondo; aquí basta con su contenido.
+vi.mock('./system/Paper', async () => { const { createElement, Fragment } = await import('react'); return { Paper: ({ children }: { children?: unknown }) => createElement(Fragment, null, children as never) }; });
 vi.mock('./system/SystemProvider', () => ({
   SystemProvider: ({ children }: { children?: ReactNode }) => children ?? null,
   useSystem: () => ({ c: new Proxy({}, { get: () => '#000' }), t: new Proxy({}, { get: () => ({}) }) }),

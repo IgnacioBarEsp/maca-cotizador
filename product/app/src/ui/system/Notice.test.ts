@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', async () => (await import('./testDoubles')).reactNativeDouble);
 vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).reanimatedDouble);
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
+vi.mock('react-native-svg', async () => (await import('./testDoubles')).svgDouble);
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => 1 }));
 

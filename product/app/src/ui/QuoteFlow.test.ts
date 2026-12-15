@@ -12,6 +12,8 @@ vi.mock('react-native', async () => ({
   findNodeHandle: () => null,
 }));
 vi.mock('react-native-reanimated', async () => (await import('./system/testDoubles')).reanimatedDouble);
+vi.mock('./system/paperGrain', () => ({ PAPER_GRAIN: 1 }));
+vi.mock('react-native-svg', async () => (await import('./system/testDoubles')).svgDouble);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 vi.mock('lucide-react-native', async () => {
   const d = await import('./system/testDoubles');
@@ -131,7 +133,7 @@ describe('P-50 · editor de cotización', () => {
     const markup = renderEditor(6);
     for (const index of [1, 2, 3, 4, 5, 6]) expect(markup).toContain(`>Flor de muestra ${index}<`);
     expect(markup).not.toContain('Ver las');
-    expect(markup).toContain('>1 tallo · $3.34<');
+    expect(plain(markup)).toContain('1 tallo · $3.34');
     expect(plain(markup)).toContain('Te cuesta $20.02');
     expect(markup).toContain('aria-label="Agregar flor o insumo"');
   });

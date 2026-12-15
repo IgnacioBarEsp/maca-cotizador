@@ -14,7 +14,7 @@ vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { TOAST_LIFE_MS, TOAST_MAX_CHARS, toastBottom, toastCopyFits, toastLook, toastQueue, UndoToast } from './Toast';
-import { contrast, palettes } from './tokens';
+import { contrast, palettes, SHADOWS } from './tokens';
 
 const TEXT = 'Pago de $480.00 anotado · Saldo $0.00';
 
@@ -37,6 +37,14 @@ describe('UndoToast', () => {
     expect(markup).toContain('"backgroundColor":"#2E4A63"');
     expect(markup).not.toContain('"backgroundColor":"#FFFDF9"');
     expect(markup).not.toContain('"borderWidth":1');
+  });
+
+  it('QA #412, m1: sombra media teñida de tinta en Día, ninguna en Noche, nunca negra', () => {
+    const day = draw({});
+    expect(day).toContain(`"boxShadow":"${SHADOWS.media}"`);
+    const night = draw({}, 'noche');
+    expect(night).not.toContain('boxShadow');
+    for (const markup of [day, night]) expect(markup).not.toMatch(/shadowColor|"elevation"|rgba\(0, 0, 0/);
   });
 
   it('mensaje largo: el texto parte en dos renglones y «Deshacer» se queda a la derecha, sin renglón propio', () => {

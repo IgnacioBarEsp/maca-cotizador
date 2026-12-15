@@ -120,6 +120,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
   const showSignIn = (needsLink || switching) && !prompt && (linked !== null || mode === 'entrar');
   const showSignUp = !linked && !prompt && mode === 'crear';
+  const formAction = showSignIn || showSignUp || Boolean(prompt);
   const signUpReady = name.trim() !== '' && email.trim() !== '' && password !== '' && password === repeat;
   // Orquestador M2 (#292): «Iniciar sesión» and «Crear cuenta» are one task each (rule 1). While a form is open the
   // screen shows only it: no «Este teléfono», no «Personas», no «Borrar mi cuenta», and what it answers sits under its
@@ -274,7 +275,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
               <Field label="Correo de tu cuenta" value={email} onChangeText={(value) => { setEmail(value); clearError(); }} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={(value) => { setPassword(value); clearError(); }} secureTextEntry onSubmitEditing={() => void link()} />
               <View ref={enterButton} collapsable={false}>
-              <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              <Button variant="filled" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
               </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
@@ -294,7 +295,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
               <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
                 error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
               <View ref={signUpButton} collapsable={false}>
-              <Button variant="outline" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />
+              <Button variant="filled" wrapLabel label={api.busy ? 'Enviando…' : 'Crear cuenta y pedir acceso'} onPress={() => void register()} disabled={api.busy || !signUpReady} />
               </View>
               {showMessage && <Notice tone="error">{api.message}</Notice>}
               {api.accountNote !== '' && <Notice>{api.accountNote}</Notice>}
@@ -309,7 +310,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
             <ConfirmWindow open anchor={() => enterButton.current ?? signUpButton.current} side="below" nearFirst disabled={api.busy}
               label={api.localPrompt.canCarry ? LOCAL_COPY.carryLabel(api.localPrompt.unsent) : LOCAL_COPY.label(api.localPrompt.unsent)}
               note={api.localPrompt.canCarry ? LOCAL_COPY.carryNote(api.localPrompt.carried, api.localPrompt.left) : LOCAL_COPY.note(api.localPrompt.unsent)}
-              raised={<Button variant="outline" label={mode === 'crear' ? 'Crear cuenta y pedir acceso' : 'Entrar con mi cuenta'} onPress={() => undefined} disabled />}
+              raised={<Button variant="filled" label={mode === 'crear' ? 'Crear cuenta y pedir acceso' : 'Entrar con mi cuenta'} onPress={() => undefined} disabled />}
               choices={[
                 // P-43 ronda 2 (Gemini M-3, P-40 M-3): the choice nearest the thumb changes nothing; the two that cannot be
                 // undone come after it, taking it first and erasing last.
@@ -367,7 +368,7 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
                   {prompt.needsEmail && <Field label="Correo de la cuenta anterior" value={previousEmail} onChangeText={setPreviousEmail} autoCapitalize="none" keyboardType="email-address" />}
                   <Field label={SWITCH_COPY.backPassword} value={previousPassword} onChangeText={setPreviousPassword} secureTextEntry autoFocus
                     onSubmitEditing={() => void goBack()} />
-                  <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.backEnter} onPress={() => void goBack()}
+                  <Button variant="filled" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.backEnter} onPress={() => void goBack()}
                     disabled={api.busy || previousPassword === '' || (prompt.needsEmail && previousEmail.trim() === '')} />
                 </>
               )}
@@ -430,7 +431,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
                       keyboardType="email-address" autoFocus />}
                     <Field label={SWITCH_COPY.parkedPassword} value={ownerPassword} onChangeText={setOwnerPassword} secureTextEntry autoFocus={!entry.needsEmail}
                       onSubmitEditing={() => { if (ownerReady(entry)) void enterParked(entry.uid); }} />
-                    <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : words.enter} onPress={() => void enterParked(entry.uid)}
+                    {/* P-53, 3.6: lleno solo si no hay otro lleno a la vista (el de entrar, crear cuenta o volver). */}
+                    <Button variant={formAction ? 'ruled' : 'filled'} wrapLabel label={api.busy ? 'Entrando…' : words.enter} onPress={() => void enterParked(entry.uid)}
                       disabled={api.busy || !ownerReady(entry)} />
                     <ActionRows>
                       <ActionRow tone="danger" label={words.erase} disabled={api.busy || !ownerReady(entry)}

@@ -413,15 +413,15 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
   // cannot load at all.
   const footer = pasting ? (
     <View style={styles.footer}>
-      <Button variant="outline" wrapLabel label="Revisar la lista" onPress={reviewPaste} disabled={pasteText.trim() === ''} />
+      <Button variant="filled" wrapLabel label="Revisar la lista" onPress={reviewPaste} disabled={pasteText.trim() === ''} />
     </View>
   ) : isRecovery ? (
     <View style={styles.footer}>
-      <Button variant="outline" wrapLabel label="Elegir archivo o pegar celdas" onPress={clear} />
+      <Button variant="filled" wrapLabel label="Elegir archivo o pegar celdas" onPress={clear} />
     </View>
   ) : canLoad && !failed ? (
     <View style={styles.footer}>
-      <Button variant="outline" wrapLabel label={importing ? 'Cargando…' : loadLabel} onPress={() => void confirm()} disabled={importing} />
+      <Button variant="filled" wrapLabel label={importing ? 'Cargando…' : loadLabel} onPress={() => void confirm()} disabled={importing} />
     </View>
   ) : undefined;
 
