@@ -111,8 +111,12 @@ export function typeScale() {
     /** P-53 (ronda 9): la cifra de dinero de una fila, en serif tabular; su palabra («Falta») sigue en sans. */
     rowFigure: { fontFamily: serif, fontSize: 16, lineHeight: 22, ...tabular },
     value: { fontFamily: families.sans, fontSize: 16, lineHeight: 22 },
-    /** Cifras tabulares: solo sirven en la serif (Libre Franklin no trae `tnum`). */
-    money: tabular,
+    /**
+     * Una cifra sola, en columna o que cambia en vivo (P-53, «Un dato, una letra»): Caslon tabular. Lleva la familia
+     * porque Libre Franklin no trae `tnum` y `tabular-nums` no hace nada en la sans (QA #410, m1). Una cifra dentro de un
+     * texto («Te cuesta $302.07») no lo usa: conserva la letra del texto.
+     */
+    money: { fontFamily: serif, ...tabular },
   } as const;
 }
 
