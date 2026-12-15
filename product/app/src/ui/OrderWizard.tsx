@@ -27,6 +27,7 @@ import { SystemButton } from './system/Button';
 import { Chip, Segmented } from './system/Chips';
 import { ConfirmSheet } from './system/ConfirmSheet';
 import { Notice } from './system/Notice';
+import { Surface } from './system/Surface';
 import { SystemSwitch } from './system/Switch';
 import { SystemProvider, useSystem } from './system/SystemProvider';
 import { SystemField } from './system/TextField';
@@ -314,12 +315,14 @@ function ReserveOrder({ api, source, orderId, onBack, onSaved }: Props) {
         )}
         <SystemField label="Tarjeta dedicatoria (opcional)" multiline placeholder="Sin tarjeta" editable={!busy} value={input.cardMessage ?? ''} onChangeText={(text) => set('cardMessage', text)} />
 
-        <View style={[styles.summary, { borderColor: c.line }]} testID="resumen-apartar" accessibilityLabel="Resumen del pedido">
+        <Surface>
+        <View style={styles.summary} testID="resumen-apartar" accessibilityLabel="Resumen del pedido">
           <SummaryLine label={title} value={formatMoney(quote?.finalPriceCents ?? 0)} />
           {shippingOrder && <SummaryLine label="Envío" value={formatMoney(shippingAmount ?? 0)} />}
           <SummaryLine label="Total" value={formatMoney(summary.total)} strong />
           <SummaryLine label="Se anota hoy" value={formatMoney(summary.advance)} tone={summary.advance > 0 ? 'salvia' : 'meta'} />
         </View>
+        </Surface>
         {message !== '' && <Notice tone="terracota" text={message} />}
       </ScrollView>
 
@@ -355,7 +358,7 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1, flexShrink: 1 },
   chipScroll: { marginHorizontal: -spacing.page },
   chipRow: { flexDirection: 'row', gap: spacing.s8, paddingHorizontal: spacing.page },
-  summary: { gap: spacing.s8, paddingTop: spacing.s12, borderTopWidth: 1 },
+  summary: { gap: spacing.s8, paddingVertical: spacing.s12 },
   summaryLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s12 },
   money: { fontVariant: ['tabular-nums'] },
 });

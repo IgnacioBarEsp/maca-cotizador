@@ -1098,6 +1098,12 @@ describe('contrato visual', () => {
     expect(screen).toMatch(/<Chip key=\{date\} role="radio"/);
     expect(screen.indexOf('label="Fecha de entrega · obligatoria"')).toBeLessThan(screen.indexOf('label="Anticipo para apartar"'));
     expect(screen).toContain('<ConfirmSheet open={sheet === \'leave\'}');
+    // Como el editor tras la revisión de QA del PR A (M3): sin Pressable, fondos ni bordes propios (el resumen va en Surface)
+    // y medidas de la escala.
+    const ownPieces = /<Pressable\b|border\w*\s*:|radii\.\w+\s*-|\b(?:gap|columnGap|rowGap|padding\w*|margin\w*|minHeight)\s*:\s*[1-9]/;
+    expect(screen).not.toMatch(ownPieces);
+    expect(screen).toMatch(/<Surface>\s*<View style={styles.summary} testID="resumen-apartar"/);
+    withMutatedCopy('OrderWizard.tsx', '  summary: {', '  summary: { borderTopWidth: 1,', (read) => expect(read('OrderWizard.tsx')).toMatch(ownPieces));
     withMutatedCopy('OrderWizard.tsx', '  identity: {', "  identity: { borderRadius: 12,", (read) => expect(read('OrderWizard.tsx')).toMatch(handWritten));
   });
 

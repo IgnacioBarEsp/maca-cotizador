@@ -8,7 +8,7 @@ Issue [#407](https://github.com/IgnacioBarEsp/maca-cotizador/issues/407), change
 
 El script revisa cajas fuera de la pantalla, controles de menos de 48, palabras partidas y texto tapado en la barra, el resumen y el pie. Las filas que se deslizan de lado (fechas, anticipo, forma de pago, turnos) se recorren deslizando: sus palabras pasado el borde no cuentan (`brokenWords` con `slides`). Resultado: 16 de 16 en PASS, 0 hallazgos.
 
-Antes de cerrar, la hoja de contacto mostró «Entrega» dos veces (título de sección y etiqueta de los segmentos): quedó solo la etiqueta.
+Antes de cerrar, la hoja de contacto mostró «Entrega» dos veces (título de sección y etiqueta de los segmentos): quedó solo la etiqueta. Tras la ronda 1 de QA del PR A (M3), el resumen deja su línea dibujada a mano y va en la pieza `Surface` del sistema; recapturado, 16 de 16 sin hallazgos.
 
 Lo que se ve: a 100 % el anticipo con su cifra está arriba del doblez y el pie dice lo que faltará; sin fecha, nada viene elegido y el botón dice por qué está apagado; con envío, el turno pide elegirse y el botón lo dice; sin anticipo, el botón cambia a «Apartar sin anticipo» y pide el motivo. Al 200 % todo se apila sin palabras partidas.
 
