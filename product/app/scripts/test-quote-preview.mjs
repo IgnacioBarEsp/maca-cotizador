@@ -126,7 +126,7 @@ try {
   await tab('Clientes').click();
   await page.getByRole('button', { name: /Florista ficticia/ }).click();
   await page.getByRole('button', { name: /Cotización de prueba/ }).click();
-  await button('Ver la cotización para enviar').click();
+  await button('Ver para enviar').click();
   await text('Lista para enviar').waitFor();
   await text('Para Florista ficticia').waitFor();
   await page.getByLabel('Foto del ramo del catálogo').waitFor();
@@ -252,7 +252,7 @@ try {
   await tab('Clientes').click();
   await page.getByRole('button', { name: /Florista ficticia/ }).click();
   await page.getByRole('button', { name: /Cotización de prueba/ }).click();
-  await button('Ver la cotización para enviar').click();
+  await button('Ver para enviar').click();
   await text('No pude preparar la imagen.').waitFor();
   const textShareBtn = button('Enviar texto');
   await textShareBtn.waitFor();
@@ -267,7 +267,7 @@ try {
   await tab('Clientes').click();
   await page.getByRole('button', { name: /Florista ficticia/ }).click();
   await page.getByRole('button', { name: /Cotización de prueba/ }).click();
-  await button('Ver la cotización para enviar').click();
+  await button('Ver para enviar').click();
   await button('Enviar').waitFor();
   const normalLongBox = await button('Enviar').boundingBox();
   assert(normalLongBox && Math.abs(normalLongBox.y - textShareBox.y) <= 1, 'Enviar texto debe conservar el mismo sitio vertical que Enviar');
@@ -309,7 +309,7 @@ try {
     await tab('Clientes').click();
     await page.getByRole('button', { name: /Florista ficticia/ }).click();
     await page.getByRole('button', { name: /Cotización de prueba/ }).click();
-    await button('Ver la cotización para enviar').click();
+    await button('Ver para enviar').click();
     await page.getByLabel('Foto del ramo del catálogo').waitFor();
   };
   await openCard();

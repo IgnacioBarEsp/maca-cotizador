@@ -19,7 +19,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | Flujo | Pestaña | Pantallas, en orden | Toques usual · largo | Termina en |
 |---|---|---|---|---|
 | F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 9 | Cotización aceptada |
-| F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 6 · 15 | Precio final escrito |
+| F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 8 · 16 | Precio final escrito |
 | F-03 Cotizar un ramo especial | Cotizar | Cotizar → Ramo especial → Ajustar la cotización → Lista para enviar | 15 · 19 (código) | Borrador con la lista de flores en su tarjeta |
 | F-03b Fotos de referencia (integración pendiente) | Cotizar | Previsto: Ajustar la cotización › Fotos de referencia → visor; consulta en Detalle del pedido | 2 · 4 (componente aislado) | Previsto: hasta 3 fotos con nota que pasan al pedido y quedan privadas (P-26 A2, #92) |
 | F-04 Cotizar por presupuesto | Cotizar | Cotizar → Por presupuesto → Ajustar la cotización | 8 · 10 (código) | Borrador con su presupuesto |
@@ -60,18 +60,21 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 |---|---|---|---|
 | Cotizar | Desde un ramo | pantalla | La lista de ramos |
 | Desde un ramo | Elegir el ramo | pantalla | El editor |
-| Ajustar la cotización | «Para» y «Ver la cotización para enviar» | dato | La tarjeta |
-| Lista para enviar | «Enviar» y, al volver de la app elegida, «Ya aceptó» | dato | Aceptada, con «Deshacer» y «Apartar el pedido» |
+| Ajustar la cotización | La clienta en «Para: …» y «Ver para enviar» | dato | La tarjeta |
+| Lista para enviar | «Compartir» en el pie y, al volver de la app elegida, «Ya aceptó» en el mismo lugar (P-51) | dato | Aceptada, con «Deshacer» y «Apartar pedido» |
 
 - Viaja: el ramo y la clienta.
 - Salida: ‹ Atrás en cada paso y, ya enviada, a Cotizar; el borrador se guarda solo y «Descartar» pide confirmar.
 
 **F-02 Ajustar la receta y fijar el precio.** Todo ocurre en el editor, sobre el dato:
-- − y + por flor;
-- «Quitar» en la línea, con «Deshacer» en su lugar, y «Cambiar» con el nombre;
-- los precios de la regla y el costo, siempre a la vista bajo el precio final;
-- «Precios de temporada», un interruptor;
-- el precio final escrito y su motivo, bajo los precios.
+- − y + por flor, con la cantidad escrita entre ellos; el − desde un paso quita la flor y el aviso ofrece «Deshacer» 5 s;
+- «Cambiar» al tocar el nombre de la flor, en una hoja con las alternativas del ramo primero;
+- el precio de la cotización arriba, con «Te cuesta · ganas» debajo, y las tarifas de la regla en chips de un toque con su porcentaje real («Al 100 %», «Al 69 %»);
+- «Precios de temporada», un interruptor que solo aparece si algún insumo tiene precio de temporada;
+- el motivo, en chips, cuando el precio baja de lo habitual;
+- «Mostrador» arriba a la derecha oculta costo, ganancia, tarifas y temporada para enseñar la pantalla a la clienta, y muestra el anticipo para apartar (P-50).
+
+El recorrido de Edge (`test-price-flow.mjs`, P-50) mide 8 toques en el caso usual y 16 en el largo: quitar Eucalipto, de 3 varitas, cuesta tres «−», donde P-03 lo quitaba de un toque.
 
 **F-03 Cotizar un ramo especial.** Empieza en Cotizar › «Ramo especial», o en «Armar uno desde cero» de Por presupuesto (#49, P-09 variante A).
 
@@ -80,7 +83,7 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Cotizar | Ramo especial | pantalla | Las flores e insumos del catálogo, con un buscador |
 | Ramo especial | Buscar y poner la cantidad | dato | Lo elegido sube al entrar o al buscar, nunca bajo el dedo; el pie suma al 100 % |
 | Ramo especial | «Seguir» | pantalla | El editor al 100 %, ligado a la regla |
-| Ajustar la cotización | «Para» y «Ver la cotización para enviar» | dato | La tarjeta con la lista de flores |
+| Ajustar la cotización | La clienta en «Para: …» y «Ver para enviar» | dato | La tarjeta con la lista de flores |
 
 - La app no elige flores ni propone cantidades. Desde Por presupuesto, el pie dice «Quedan $…» o «Te pasas $…» y el monto viaja hasta la cotización guardada.
 - La tarjeta lleva lo que la clienta ve en el ramo (flores, surtidos y follaje) con su cantidad, sin precios ni insumos. «Cambiar la lista de flores» la corrige antes de enviar, y al enviar se guarda la lista que vio la clienta (revisión nube #49, B1).
@@ -95,24 +98,24 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Por presupuesto | Escribir el monto | dato | Debajo, los ramos que entran, del más cercano al más lejano, con «ganas» y el último precio cobrado |
 | Por presupuesto | Elegir el ramo | pantalla | El editor con el monto o el 100 %, lo que sea menor, y «Presupuesto» |
 | Por presupuesto | Ninguno entra: elegir uno de los 3 más cercanos | pantalla | El editor al 100 % con «te pasas», que baja al quitar flores |
-| Ajustar la cotización | «Para» y «Ver la cotización para enviar» | dato | La tarjeta |
+| Ajustar la cotización | La clienta en «Para: …» y «Ver para enviar» | dato | La tarjeta |
 
 - Entra un ramo, y cada tamaño por separado, si el monto alcanza su precio más bajo de la regla **sin promociones**. Se cobra el monto o el 100 %, lo que sea menor; nunca menos que la regla.
 - Viaja: el monto (`budgetCents`) hasta la cotización guardada y a «Hacer otra versión»; el ramo y su tamaño.
-- Salida: ‹ Por presupuesto conserva el monto y la lista; − y + se revierten entre sí y «Quitar» ofrece «Deshacer». Nada mueve dinero ni borra.
+- Salida: ‹ Por presupuesto conserva el monto y la lista; − y + se revierten entre sí y quitar una flor ofrece «Deshacer». Nada mueve dinero ni borra.
 - Toques estimados con el código: 8 en el caso usual y 10 en el largo. Falta medirlos con el recorrido.
 
-**F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Ver cotizaciones», que abre en «Pendientes» con el título como filtro (P-34):
-- «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
-- «Ya la mandé» la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta y la deja como estaba, sin cambiar su fecha ni su vigencia;
-- «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció. Si los precios cambiaron, queda «Por revisar» y el botón es «Ajustar la cotización»;
+**F-05 Enviar y dar seguimiento.** En la tarjeta, el único botón lleno está en el pie, junto al precio y el anticipo, y es siempre el siguiente paso: «Compartir», «Ya aceptó» y «Apartar pedido»; lo demás vive en «⋮» y sus hojas (P-51). Después se vuelve desde «Ver cotizaciones», que abre en «Pendientes» con el título como filtro (P-34):
+- «Compartir» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. El aviso dice «Quedó por responder.» con «Deshacer» de 5 s. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
+- «Ya la mandé», en «⋮», la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta en una hoja y la deja como estaba, sin cambiar su fecha ni su vigencia;
+- «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: como «Deshacer» del aviso al compartir y, después, en «⋮». Si los precios cambiaron, queda «Por revisar» y el botón es «Ajustar la cotización»;
 - «Ya aceptó» y «No le interesó» ofrecen «Deshacer»; la respuesta se guarda al salir, al seguir o al pasar la app a segundo plano;
-- «Cancelar cotización» pide confirmar en su lugar; mientras espera, ella y la fila «No la mandé» viven en el ⋮ y a la vista queda «No le interesó» (P-37, ronda 2);
+- «No le interesó», «Compartir otra vez», «Hacer otra versión», «No la mandé» y «Cancelar cotización» viven en «⋮»; cancelar pide confirmar en una hoja (P-51);
 - «Hacer otra versión» crea un borrador y es el botón principal cuando ya venció.
 
-El caso usual cuenta 3 toques: «Ver la cotización para enviar», la clienta y «Enviar». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.
+El caso usual cuenta 3 toques: «Ver para enviar», la clienta y «Compartir». El largo cuenta 10: además, volver a Cotizar, «Ver todas», filtrar, abrir la cotización, hacer otra versión y regresar. Cuando la clienta contesta, de Cotizar a «Apartar el pedido» son 3.
 
-**F-06 Apartar el pedido.** «Apartar el pedido», en la cotización aceptada, abre el formulario con la fecha vacía. Desde Pedidos, la fila «Apartar un pedido ›», con «N cotizaciones aceptadas sin pedido», junto a «Venta en tienda» y sobre la lista (P-41), abre «Aceptadas» sin las que ya tienen pedido y vuelve con ‹ Pedidos; sin aceptadas lleva a Cotizar. De Pedidos al formulario son 3 toques, antes 6 por Cotizar, «Ver cotizaciones» y el filtro (P-37). En el editor, «Ver la cotización para enviar» es el botón de contorno a lo ancho del pie (P-37). Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
+**F-06 Apartar el pedido.** «Apartar el pedido», en la cotización aceptada, abre el formulario con la fecha vacía. Desde Pedidos, la fila «Apartar un pedido ›», con «N cotizaciones aceptadas sin pedido», junto a «Venta en tienda» y sobre la lista (P-41), abre «Aceptadas» sin las que ya tienen pedido y vuelve con ‹ Pedidos; sin aceptadas lleva a Cotizar. De Pedidos al formulario son 3 toques, antes 6 por Cotizar, «Ver cotizaciones» y el filtro (P-37). En el editor, «Ver para enviar» es el primario del pie, junto al precio y la ganancia (P-50). Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
 
 El caso usual cuenta 6 toques desde la cotización aceptada, incluida la fecha y un anticipo con forma de pago. El largo cuenta 22 con hora, envío, turno, domicilio, referencias, costo, teléfono, destinataria, tarjeta y anticipo.
 
@@ -173,7 +176,7 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-16 Recuperar lo que no se guardó.** Un pedido que la cuenta no tomó, porque se borró o cambió su cotización o por otro rechazo, sigue completo en el teléfono, y su anticipo sale en «Pagos por revisar» para anotarlo en el nuevo. Se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Cuenta, cada ficha tiene un solo aviso. Se quita con «Quitar aviso». «Borrar …» toma su lugar solo cuando la cuenta nunca tuvo ese registro, no le queda otro aviso ni cambio por enviar y nada más lo usa, como una cotización que nombra a esa clienta; entonces se borra de este teléfono. Las dos dejan «Deshacer» hasta salir de Cuenta. Precios y reglas nunca se borran. Si la cuenta volvió a una copia anterior, «Se perdió al restaurar tu cuenta» lista lo que solo quedó en este teléfono, cada registro con lo que ella escribe en la app y solo tiene esa copia, para recapturarlo: de un pedido, también la tarjeta, el teléfono de quien recibe, las referencias, la zona, quién recoge y la receta; de una cotización, su estado, tamaño, receta, si usa precios de temporada, el precio, el monto de la clienta cuando vino «Por presupuesto» y el texto para la clienta; de un ramo, su receta con las opciones de cada línea; de un insumo, su precio, sus unidades y los nombres de «También le dicen»; de un pago, su nota; de un ajuste, lo que cambió. Lo que esta versión no deja escribir y lo que la app llena sola no se muestra. Su acción dice «Borrar …» con su nombre y «Solo está en este teléfono.», porque borra la única copia. Si la cuenta tiene ese registro en otra versión, la fila dice dónde compararla (un ajuste, en Precios y descuentos, Reglas de tus cotizaciones, «Ajustes › Reglas de tus cotizaciones › Días y horas de envío», «Ajustes › Reglas de tus cotizaciones › Zonas de envío» o Ajustes, según lo que cambió; con turnos, fechas sin envío o zonas, también los muestra) y su acción es «Quitar la copia de …», que borra solo la versión de este teléfono. Mientras el teléfono no haya leído la cuenta completa tras restaurar, la fila de lo que no tiene dice «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción; si la pantalla muestra el formulario para entrar (sin cuenta o con la contraseña vencida), dice «… escribe tu correo y contraseña y toca «Entrar con mi cuenta».». Si arriba está la pregunta «Esta cuenta es otra», dice «Falta revisar si tu cuenta lo tiene: primero contesta «Esta cuenta es otra», arriba.», porque «Guardar todo ahora» espera esa respuesta. Las dos dejan «Deshacer» hasta salir de Cuenta ([P-18](11-galeria.md), #262). Un pedido que ya no existe muestra un aviso y «Volver».
 
-**F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
+**F-17 Guardar como ramo nuevo.** Está en «⋮» de la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 3 toques: «⋮», «Guardar como ramo nuevo», que abre una hoja con el nombre ya escrito, y «Guardar» (P-51).
 
 **F-18 Turnos, días sin envío y zonas.** P-11, [#95](https://github.com/IgnacioBarEsp/maca-cotizador/issues/95), B′ con las rondas 2 y 2b. Reglas tiene dos filas nuevas: «Días y horas de envío» y «Zonas de envío». La semana va primero y cada día nombra sus turnos o dice «Sin envío». Un día se cambia solo en su hoja: un interruptor por turno, «Agregar turno» y «Copiar a otros días», que deja los días elegidos iguales al de origen y nombra antes del toque lo que cada uno deja de tener. La hoja del turno cambia nombre y horas. Si hay pedidos apartados, las horas nuevas crean un turno nuevo y esos pedidos conservan las que se les prometieron; si una fila anterior de ese turno ya tenía esas horas, vuelve ella en lugar de crear otra. «Apagar turno» siempre se puede; «Quitar turno» solo aparece si ningún pedido lo usa. Las fechas sin envío y las zonas se quitan con «Deshacer» en su línea. Si el otro teléfono cambió el mismo turno o la misma zona, queda una pregunta bajo su fila: «Conservar la otra» o «Usar la mía». Cuesta 6 toques en el caso usual y 16 en el largo, contados en el código.
 
@@ -183,14 +186,14 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 61. Cada una tiene una vuelta atrás:
+El registro declara 59. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
 | Confirmar en su lugar | 28 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
-| «Deshacer» | 17 | Quitar una flor de la cotización, «Quitar» una foto de referencia (P-26), quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Cuenta, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
+| «Deshacer» | 15 | «Quitar» una foto de referencia (P-26), quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Cuenta, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
 | Sin guardar hasta otra acción | 9 | «Liquidar restante», «Pagó todo», los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
-| Inversa a la vista | 7 | − y +, también el selector − y + del sistema base (P-45); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
+| Inversa a la vista | 7 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
 | **Sin vuelta atrás** | 0 | — |
 
 De las cuatro que quedaban sin vuelta atrás para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141), tres tienen «Deshacer» desde P-07 ([#256](https://github.com/IgnacioBarEsp/maca-cotizador/issues/256)): «Quitar fecha», «Quitar aviso» y «Descartar cambios» de Precios. La cuarta, «Restaurar fechas de México», ya no existe: cada fecha de México se apaga con su interruptor. «Borrar …» de Tu cuenta es nueva en P-07 y nace con «Deshacer».

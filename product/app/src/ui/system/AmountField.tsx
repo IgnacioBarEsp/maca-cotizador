@@ -2,7 +2,7 @@
 // que crece hasta 1.3× (`cappedSize` y TITLE_MAX_SCALE) para que «$10,040.00» quepa al 200 % en 360 px. «$» fijo a la
 // izquierda en meta, sin «MXN» (veredicto §2.6), teclado decimal. Caja de superficie con el borde de campo de 1 px; foco
 // de 2 px en tinta con halo y error en terracota, igual que el campo único (reutiliza `fieldLook` y su halo).
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { cappedSize, TITLE_MAX_SCALE } from '../textScale';
 import { useSystem } from './SystemProvider';
@@ -16,6 +16,10 @@ export interface AmountFieldProps {
   onChangeText: (text: string) => void;
   hint?: string;
   error?: string | null;
+  /** Al salir del campo (lote 4, P-50): el editor reescribe la cifra con su formato, «1,040.00» (E2). */
+  onBlur?: () => void;
+  /** Para llevar el foco al precio cuando falta antes de seguir. */
+  inputRef?: Ref<TextInput>;
   /** Dibuja el foco sin foco real, para la vitrina. */
   showFocus?: boolean;
 }
@@ -23,7 +27,7 @@ export interface AmountFieldProps {
 /** Alto mínimo de la caja: 64, más que un campo normal (52) porque la cifra mide 34. */
 export const AMOUNT_FIELD_HEIGHT = 64;
 
-export function AmountField({ label, value, onChangeText, hint, error, showFocus = false }: AmountFieldProps) {
+export function AmountField({ label, value, onChangeText, hint, error, onBlur, inputRef, showFocus = false }: AmountFieldProps) {
   const { c, t } = useSystem();
   const [focused, setFocused] = useState(false);
   const look = fieldLook(c, { focused: focused || showFocus, error: Boolean(error), disabled: false });
@@ -39,6 +43,7 @@ export function AmountField({ label, value, onChangeText, hint, error, showFocus
           <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" maxFontSizeMultiplier={TITLE_MAX_SCALE}
             style={[t.hero, hero, { color: c.meta }]}>$</Text>
           <TextInput
+            ref={inputRef}
             accessibilityLabel={error ? `${label}, en pesos. ${error}` : `${label}, en pesos`}
             aria-invalid={error ? true : undefined}
             value={value}
@@ -49,7 +54,7 @@ export function AmountField({ label, value, onChangeText, hint, error, showFocus
             inputMode="decimal"
             maxFontSizeMultiplier={TITLE_MAX_SCALE}
             onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onBlur={() => { setFocused(false); onBlur?.(); }}
             style={[t.hero, hero, styles.input, { color: c.ink }]}
           />
         </View>

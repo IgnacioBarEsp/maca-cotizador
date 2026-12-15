@@ -22,9 +22,24 @@ export interface ActionFooterProps {
   figure?: string;
   /** El color de la cifra; por omisión se deduce de la etiqueta. */
   money?: FooterMoney;
+  /**
+   * Un renglón de 13 bajo la cifra (lote 4, P-50): «Ganas $640.00» en el editor, «Anticipo $520.00» en la tarjeta. Se
+   * oye junto con la cifra.
+   */
+  detail?: string;
+  detailTone?: FooterDetailTone;
   action: ButtonProps;
   /** Muestra dibujada en línea (vitrina): no es el pie fijo de la pantalla y no reserva lugar al aviso. */
   inline?: boolean;
+}
+
+/** El color de la palabra del detalle: la ganancia en salvia, la pérdida en terracota y lo demás en meta. */
+export type FooterDetailTone = 'salvia' | 'terracota' | 'meta';
+
+export function footerDetailColor(c: Palette, tone: FooterDetailTone): string {
+  if (tone === 'salvia') return toneColors(c, 'salvia').text;
+  if (tone === 'terracota') return toneColors(c, 'terracota').text;
+  return c.meta;
 }
 
 export function footerMoney(label: string | undefined, money?: FooterMoney): FooterMoney {
@@ -46,6 +61,15 @@ export function footerWordColor(c: Palette, money: FooterMoney): string {
   return c.meta;
 }
 
+/**
+ * P-53 (ronda 9, 1A) en el detalle: la palabra («Ganas», «Pierdes», «Anticipo») lleva el tono y la cifra va en Caslon
+ * tabular y en `figure` (Libre Franklin no trae cifras tabulares). El texto no cambia: palabra + separador + cifra.
+ */
+export function detailParts(detail: string): { word: string; figure: string } {
+  const match = /^(.*?)(\s*-?\$[\d.,]+)$/.exec(detail);
+  return match ? { word: match[1] ?? detail, figure: match[2] ?? '' } : { word: detail, figure: '' };
+}
+
 /** Anchos naturales medidos: el pie, la etiqueta del botón en un renglón y el resumen. */
 export interface FooterWidths { bar: number; button: number; summary: number; }
 
@@ -61,7 +85,7 @@ export function footerStacks(textScale: number, widths?: FooterWidths | null): b
   return summary + widths.button + 2 * spacing.page > room;
 }
 
-export function ActionFooter({ label, figure, money, action, inline = false }: ActionFooterProps) {
+export function ActionFooter({ label, figure, money, detail, detailTone = 'meta', action, inline = false }: ActionFooterProps) {
   const { c, t } = useSystem();
   const insets = useSafeAreaInsets();
   const scale = useTextScale();
@@ -76,11 +100,18 @@ export function ActionFooter({ label, figure, money, action, inline = false }: A
   const kind = footerMoney(label, money);
   const figureColor = footerFigureColor(c, kind);
   const wordColor = footerWordColor(c, kind);
-  const hasSummary = Boolean(label || figure);
+  const hasSummary = Boolean(label || figure || detail);
+  const parts = detail ? detailParts(detail) : null;
   const summaryBody = (
     <>
       {label ? <Text style={[kind === 'total' ? t.label : t.metaStrong, { color: wordColor }]}>{label}</Text> : null}
       {figure ? <Text style={[t.footerFigure, { color: figureColor }]} numberOfLines={1}>{figure}</Text> : null}
+      {parts ? (
+        <Text testID="pie-detalle" style={[t.meta, { color: footerDetailColor(c, detailTone) }]}>
+          {parts.word}
+          {parts.figure ? <Text style={[t.meta, t.money, { fontFamily: t.rowFigure.fontFamily, color: c.figure }]}>{parts.figure}</Text> : null}
+        </Text>
+      ) : null}
     </>
   );
   return (
@@ -96,7 +127,7 @@ export function ActionFooter({ label, figure, money, action, inline = false }: A
         {hasSummary ? <View onLayout={measure('summary')} style={styles.nowrapBox}>{summaryBody}</View> : null}
       </View>
       {hasSummary ? (
-        <View style={stacked ? styles.summaryStacked : styles.summary} accessible accessibilityLabel={[label, figure].filter(Boolean).join(' ')}>
+        <View style={stacked ? styles.summaryStacked : styles.summary} accessible accessibilityLabel={[label, figure, detail].filter(Boolean).join(' ')}>
           {summaryBody}
         </View>
       ) : null}

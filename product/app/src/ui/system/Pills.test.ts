@@ -12,7 +12,7 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
-import { ActionFooter, footerFigureColor, footerMoney, footerStacks, footerWordColor } from './ActionFooter';
+import { ActionFooter, detailParts, footerDetailColor, footerFigureColor, footerMoney, footerStacks, footerWordColor } from './ActionFooter';
 import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, hourParts, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
@@ -355,6 +355,32 @@ describe('pie de acción', () => {
     expect(footerStacks(1, { bar: 360, button: 190, summary: 84 })).toBe(true);
     expect(footerStacks(1, { bar: 360, button: 260, summary: 0 })).toBe(false);
     expect(footerStacks(1, null)).toBe(false);
+  });
+
+  it('lote 4 (P-50) con P-53 (1A): bajo la cifra, «Ganas» en salvia y «$640.00» en Caslon tabular; se oye entero', () => {
+    textScale.value = 1;
+    const markup = draw(createElement(ActionFooter, {
+      figure: '$1,040.00', detail: 'Ganas $640.00', detailTone: 'salvia', action: { label: 'Ver para enviar', onPress: () => undefined },
+    }));
+    expect(markup).toContain('aria-label="$1,040.00 Ganas $640.00"');
+    // La cifra va arriba (serif 22) y el detalle debajo, en 13: la palabra en su tono y la cifra en `figure`.
+    expect(markup.indexOf('>$1,040.00</span>')).toBeLessThan(markup.indexOf('>Ganas<'));
+    expect(markup).toMatch(/"fontSize":13,"lineHeight":18,"color":"#2F6B4F"\}"[^>]*>Ganas<span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}"[^>]*> \$640\.00</);
+    const loss = draw(createElement(ActionFooter, { figure: '$360.00', detail: 'Pierdes $40.00', detailTone: 'terracota', action: { label: 'Ver para enviar', onPress: () => undefined } }));
+    expect(loss).toMatch(/"color":"#9B2C2C"\}"[^>]*>Pierdes<span[^>]*> \$40\.00</);
+    // El texto no cambia: palabra + separador + cifra; sin cifra, todo es palabra.
+    expect(detailParts('Anticipo $520.00')).toEqual({ word: 'Anticipo', figure: ' $520.00' });
+    expect(detailParts('Sin anticipo')).toEqual({ word: 'Sin anticipo', figure: '' });
+    const plain = draw(createElement(ActionFooter, { figure: '$1.00', detail: 'Sin anticipo', action: { label: 'Ver', onPress: () => undefined } }));
+    expect(plain).toMatch(/>Sin anticipo<\/span>/);
+    // Caso negativo: sin detalle no aparece ningún renglón vacío.
+    expect(draw(footer())).not.toContain('pie-detalle');
+    for (const scheme of ['dia', 'noche'] as const) {
+      const c = palettes[scheme];
+      for (const tone of ['salvia', 'terracota', 'meta'] as const) {
+        expect(contrast(footerDetailColor(c, tone), c.surface), `${scheme} ${tone}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it('el botón del pie siempre es primario, aunque se pida otro nivel', () => {

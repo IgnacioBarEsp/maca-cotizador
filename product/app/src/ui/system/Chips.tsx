@@ -5,13 +5,13 @@
 // - Segmented: 2 o 3 opciones de 48 sobre tonal; la elegida en superficie con palomita y texto pizarra. Al 200 % (texto
 //   ≥ 1.5×) se apila en columna para que nada se salga de 360 px.
 // Ningún texto se corta: sin límite de líneas, parte en renglones si no cabe.
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Check, type LucideIcon } from 'lucide-react-native';
 import { LARGE_TEXT, useTextScale } from '../textScale';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { tonalOf } from './tonal';
-import { heights, PRESSED_OVERLAY, radii, spacing, type Palette } from './tokens';
+import { DISABLED_OPACITY, heights, PRESSED_OVERLAY, radii, spacing, type Palette } from './tokens';
 
 const SMALL_ICON = 18;
 
@@ -37,19 +37,41 @@ function Overlay({ on }: { on: boolean }) {
   return on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null;
 }
 
-export interface ChipProps { label: string; selected: boolean; onPress: () => void; }
+export interface ChipProps {
+  label: string; selected: boolean; onPress: () => void;
+  // Variantes del lote 4 (P-50), como props para que el aspecto siga saliendo de aquí:
+  /** Segunda línea bajo el nombre, en cifras tabulares: el precio de una tarifa. */
+  detail?: string;
+  /** «button» por omisión; «radio» dentro de un radiogroup; «switch» para un modo que se enciende (Mostrador). */
+  role?: 'button' | 'radio' | 'switch';
+  /** Ícono propio en lugar de la palomita (Mostrador: el ojo). */
+  icon?: LucideIcon;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  /** Solo acomodo (ancho, crecimiento): nunca color, radio ni fuente. */
+  style?: StyleProp<ViewStyle>;
+}
 
-export function Chip({ label, selected, onPress }: ChipProps) {
+export function Chip({ label, selected, onPress, detail, role = 'button', icon, disabled = false, accessibilityLabel, accessibilityHint, style }: ChipProps) {
   const { c, t } = useSystem();
   const look = chipLook(c, selected);
+  const mark = icon ?? (look.check ? Check : null);
+  const state = role === 'button' ? { selected, disabled } : { checked: selected, disabled };
+  // react-native-web 0.21 no lee accessibilityState: en la web el estado viaja también en aria-* (Android lee los dos).
+  const aria = role === 'button' ? { 'aria-selected': selected } : { 'aria-checked': selected };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress}
-      style={[styles.chip, { backgroundColor: look.background }]}>
+    <Pressable accessibilityRole={role} accessibilityLabel={accessibilityLabel ?? (detail ? `${label}, ${detail}` : label)}
+      accessibilityState={state} accessibilityHint={accessibilityHint} disabled={disabled} onPress={onPress} {...aria}
+      style={[styles.chip, detail ? styles.chipTwoLines : null, { backgroundColor: look.background, opacity: disabled ? DISABLED_OPACITY : 1 }, style]}>
       {({ pressed }) => (
         <>
-          <Overlay on={pressed} />
-          {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}
-          <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{label}</Text>
+          <Overlay on={pressed && !disabled} />
+          <View style={styles.chipName}>
+            {mark ? <SystemIcon icon={mark} color={look.text} size={SMALL_ICON} /> : null}
+            <Text style={[t.metaStrong, styles.text, detail ? t.money : null, { color: look.text }]}>{label}</Text>
+          </View>
+          {detail ? <Text style={[t.metaStrong, t.money, styles.text, { color: look.text }]}>{detail}</Text> : null}
         </>
       )}
     </Pressable>
@@ -98,7 +120,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
           const look = segmentLook(c, selected);
           return (
             <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label}
-              accessibilityState={{ checked: selected, selected }}
+              accessibilityState={{ checked: selected, selected }} aria-checked={selected}
               onPress={() => { if (!selected) onChange(option.value); }}
               style={[styles.segment, stacked ? styles.segmentStacked : styles.segmentRow, { backgroundColor: look.background }]}>
               {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}
@@ -117,6 +139,8 @@ const styles = StyleSheet.create({
     gap: 6, paddingHorizontal: spacing.s16, paddingVertical: spacing.s8, overflow: 'hidden', alignSelf: 'flex-start', maxWidth: '100%',
   },
   overlay: { backgroundColor: PRESSED_OVERLAY },
+  chipTwoLines: { minHeight: heights.field, flexDirection: 'column', gap: 0, paddingHorizontal: spacing.s8, borderRadius: radii.field },
+  chipName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: '100%' },
   text: { textAlign: 'center', flexShrink: 1 },
   group: { alignSelf: 'stretch', gap: spacing.s4 },
   // P-53: el grupo y el segmento llevan el mismo radio de control (4 px), como un campo.

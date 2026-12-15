@@ -1,4 +1,6 @@
 // Chips elegibles, chips de acción y control segmentado (lote 2, tokens.css §14 y `.proto-seg`).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -65,6 +67,26 @@ describe('Chip', () => {
   });
 });
 
+describe('Chip · variantes del lote 4 (P-50)', () => {
+  it('«radio» con detalle: dos líneas en cifras tabulares, 52 de alto, el lector oye nombre y precio y «marcado»', () => {
+    const markup = draw(createElement(Chip, { role: 'radio', label: 'Al 69 %', detail: '$720.00', selected: true, onPress: () => undefined }));
+    expect(markup).toContain('role="radio" aria-label="Al 69 %, $720.00" aria-checked="true"');
+    expect(markup).toContain('"minHeight":52');
+    expect(markup).toContain('"fontVariant":["tabular-nums"]');
+    expect(markup).toContain('data-icon="Check"');
+  });
+
+  it('«switch» con ícono propio en lugar de la palomita, y apagado con la opacidad del sistema', () => {
+    const on = draw(createElement(Chip, { role: 'switch', icon: Search, label: 'Mostrador activo', selected: true, onPress: () => undefined }));
+    expect(on).toContain('role="switch" aria-label="Mostrador activo" aria-checked="true"');
+    expect(on).toContain('data-icon="Search"');
+    expect(on).not.toContain('data-icon="Check"');
+    const off = draw(createElement(Chip, { label: 'Hoy', selected: false, disabled: true, onPress: () => undefined }));
+    expect(off).toContain('"opacity":0.38');
+    expect(off).toContain('aria-disabled="true"');
+  });
+});
+
 describe('ActionChip', () => {
   it('tonal con ícono y nombre, 48 de alto, sin contorno ni color de dinero', () => {
     const markup = draw(createElement(ActionChip, { label: 'Llamar', icon: Search, onPress: () => undefined }));
@@ -112,5 +134,17 @@ describe('Segmented', () => {
     const markup = draw(segmented());
     expect(markup).toContain('"flexDirection":"column"');
     expect(markup).toContain('"alignSelf":"stretch"');
+  });
+});
+
+describe('estado en la web', () => {
+  // react-native-web 0.21 no traduce accessibilityState a aria-* (solo lee aria-*); el doble de pruebas sí lo traduce,
+  // así que esto se revisa en la fuente: sin aria-checked, un radio o un interruptor no dicen en la web si están marcados.
+  it.each([
+    ['Chips.tsx', /'aria-checked': selected/],
+    ['Chips.tsx', /accessibilityRole="radio"[^>]*aria-checked=\{selected\}/],
+    ['Switch.tsx', /aria-checked=\{value\}/],
+  ])('%s pasa aria-checked junto a accessibilityState', (file, pattern) => {
+    expect(readFileSync(join(__dirname, file), 'utf8')).toMatch(pattern);
   });
 });
