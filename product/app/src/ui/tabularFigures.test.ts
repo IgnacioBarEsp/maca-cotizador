@@ -23,6 +23,17 @@ function moneyOverridden(text: string): string[] {
     .filter((styles) => /\bt\.money\b[^\]]*\bt\.(?!money\b)\w+/.test(styles));
 }
 
+/**
+ * `t.money` en un `<Text>` que es una frase (QA #410 R2, M1): su contenido no es una sola expresión (`{deposit.amount}`)
+ * sino texto propio, una plantilla o un `<Text>` anidado. Toda la frase pasaría a Caslon; el importe va en su propio
+ * `<Text>` (`Amount`, `AmountText`).
+ */
+function moneyOnPhrase(text: string): string[] {
+  return [...text.matchAll(/<Text\b[^>]*\bstyle=\{\[[^\]]*\bt\.money\b[^\]]*\]\}[^>]*>([\s\S]*?)<\/Text>/g)]
+    .filter((match) => !/^\s*\{[\w.?!]+\}\s*$/.test(match[1] ?? ''))
+    .map((match) => match[0].replace(/\s+/g, ' ').slice(0, 160));
+}
+
 /** Un objeto de estilo de una línea que pide `tabular-nums` con una familia sans de la app. */
 function sansTabular(text: string): string[] {
   return text.split('\n').filter((line) => /tabular-nums/.test(line) && /fontFamily:\s*fontAssets\.sans\w*/.test(line));
@@ -36,6 +47,11 @@ describe('Cifras tabulares solo en la serif (P-53, QA #410 m1)', () => {
     expect(found).toEqual([]);
   });
 
+  it('`t.money` va solo en el `<Text>` de la cifra, nunca en una frase (QA #410 R2, M1)', () => {
+    const found = files.flatMap((file) => moneyOnPhrase(readFileSync(file, 'utf8')).map((hit) => `${file.slice(ROOT.length + 1)}: ${hit}`));
+    expect(found).toEqual([]);
+  });
+
   it('ningún estilo propio pide `tabular-nums` en Libre Franklin (la hora de la agenda va en Caslon)', () => {
     const found = files.flatMap((file) => sansTabular(readFileSync(file, 'utf8')).map((hit) => `${file.slice(ROOT.length + 1)}: ${hit.trim()}`));
     expect(found).toEqual([]);
@@ -45,6 +61,11 @@ describe('Cifras tabulares solo en la serif (P-53, QA #410 m1)', () => {
   it('casos negativos: las dos búsquedas ven la regresión', () => {
     expect(moneyOverridden('<Text style={[t.money, t.meta, { color }]}>')).toHaveLength(1);
     expect(moneyOverridden('<Text style={[t.rowTitle, t.money, styles.figure]}>')).toEqual([]);
+    // La regresión de R2: `t.money` al final de los estilos de una frase.
+    expect(moneyOnPhrase('<Text testID="linea-anticipo" style={[t.body, t.money, { color: c.meta }]}>\n  {`Anticipo (${p} %): `}<Text>{amount}</Text>\n</Text>')).toHaveLength(1);
+    expect(moneyOnPhrase('<Text style={[t.meta, t.money, { color }]}>{note}</Text>')).toEqual([]);
+    expect(moneyOnPhrase('<Text style={[t.meta, t.money, { color }]}>Falta {figure}</Text>')).toHaveLength(1);
+    expect(moneyOnPhrase('<Text style={[t.money, { color: c.figure }]}>{children}</Text>')).toEqual([]);
     expect(sansTabular("  agendaTime: { fontFamily: fontAssets.sansSemibold, fontVariant: ['tabular-nums'] },")).toHaveLength(1);
   });
 });

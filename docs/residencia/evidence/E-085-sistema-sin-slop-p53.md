@@ -44,6 +44,9 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
   Tareas 3.6 y 3.7: lo editable del kit se lee por el lápiz, sin subrayado (regla 7), con las regresiones de
   `designContract.test.ts` sustituidas; tres pruebas de forma nuevas (`shapeRules.test.ts`); el precio de la tarifa del
   chip en Caslon y `figure`. El contorno de los botones del kit viejo espera la decisión de Fable.
+- **Revisión R2 de QA del PR 1** (`REVISION-P53-1-R2.md`, fuera del repositorio): 1 Major. M1 corregido (tarea 2.8): `t.money`
+  ya no va en una frase; cada importe en su `<Text>` (`AmountText`), en Caslon y `figure`, con su prueba. n1 (cantidad del
+  `Stepper`) lo decidió Fable para el PR 3: Franklin 600 con ancho fijo.
 - **PR 3 (superficies y profundidad).** Papel con luz (`Paper`: degradado y grano fijo) en el editor, la tarjeta y la
   vitrina; sombras de dos capas teñidas de tinta solo en lo que flota, en Día; Noche con superficie y filete; `Surface`
   entre filetes (4B); apagado de `Stepper` e `IconButton` en `offLabel`. Vitest 1748/1748, `tsc` sin errores. Edge:
