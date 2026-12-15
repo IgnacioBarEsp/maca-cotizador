@@ -1,0 +1,48 @@
+## F0 Motor
+
+- [ ] 0.1 Incluir atrasados al principio de Hoy hasta entrega o cancelación. Probar medianoche, mostrador, búsqueda y orden en `agenda.test.ts`.
+- [ ] 0.2 Derivar Por cobrar del saldo por pedido. Probar pagos, anulaciones, entrega, cancelación y crédito en `agenda.test.ts`.
+- [ ] 0.3 Conservar el anticipo enviado al sumar envío o cambiar la regla. Probar 0 %, 50 %, 100 % y pago total en `orderReserveView.test.ts` y `OrderWizard.save.test.ts`.
+- [ ] 0.4 Exigir forma explícita si hubo pago, guardar su fecha efectiva y permitir apartar sin pago. Probar rechazo, captura anterior y reapertura en `order/repository.test.ts` y reserva sin efectivo preseleccionado en `OrderWizard.save.test.ts`.
+- [ ] 0.5 Avisar sin bloquear por debajo de 48 horas. Probar el límite y la hora de la tienda en `agenda.test.ts`.
+- [ ] 0.6 Guardar la clienta escrita sin atribuirle WhatsApp. Comprobar teléfono, canal explícito y duplicados en `quote/repository.test.ts`.
+
+## F1 Base
+
+- [ ] 1.1 Montar Hoy, Pedidos, Catálogo y Clientas con Ajustes en el icono, pila, hojas, gesto de regreso y posición por pestaña.
+- [ ] 1.2 Unificar tipografía, fotos, color, radios, botones, campos y transiciones con movimiento reducido según P-55. Medir mínimos de 08, teclado, lector y texto al 200 %.
+- [ ] 1.3 Compartir calendario mensual, carga por día, días sin envío y selector Hoy, Ayer u Otro día. Verificar fecha local y cambio de mes.
+
+## F2 Cotizar → enviar
+
+- [ ] 2.1 Pasos 1 y 2. En Hoy mostrar atrasados, entregas, mañana y respuestas pendientes. Abrir «Nueva cotización» también desde Pedidos. Buscar ramo, filtrar por presupuesto o empezar de cero.
+- [ ] 2.2 Paso 3. Ajustar receta y precio en hoja. Reservar costo y ganancia para la hoja y dar a la foto la transición disponible.
+- [ ] 2.3 Paso 4. Buscar o crear con nombre y teléfono. Al pulsar «Listo», guardar y vincular lo escrito antes de cerrar. Conservarlo si falla. Ofrecer Después, foto privada y envío conocido.
+- [ ] 2.4 Paso 5. Revisar la tarjeta real, compartir imagen y texto sin datos internos y volver a la respuesta pendiente.
+
+## F3 Apartar
+
+- [ ] 3.1 Pasos 6 y 7. Pasar de «Ya aceptó» al calendario. Mostrar carga, restricciones y aviso de 48 horas que deja seguir.
+- [ ] 3.2 Paso 8. Elegir recogida o domicilio. Para envío pedir turno, calle, referencias, destinatario y mensaje.
+- [ ] 3.3 Paso 9. Preguntar si recibió el anticipo prometido. Con «Todavía no» guardar sin pago. Si llegó, elegir forma y fecha sin escribir. Comprobar total y saldo con envío.
+- [ ] 3.4 Paso 10. Confirmar día y turno, ofrecer «Mandar comprobante» y comprobar que el pedido aparece en su día.
+- [ ] 3.5 Recorrer los pasos 1 a 10 en teléfono con Ignacio y, si es posible, una florista. Corregir las dudas en los tres encargos de la auditoría antes de extender el estilo.
+
+## F4 Entregar y cobrar
+
+- [ ] 4.1 Paso 11. Desde Hoy abrir dirección, mapa, receta y saldo. Avanzar de Apartado a Armando, Listo y Entregado con salida opcional para envío.
+- [ ] 4.2 Paso 12. Cobrar ahí mismo, permitir anular y registrar recepción opcional. Ofrecer avisar a la clienta y verificar Por cobrar tras entregar.
+
+## F5 Resto de la app
+
+- [ ] 5.1 Reunir por entregar, cotizaciones, entregados, Por cobrar, buscador y calendario en Pedidos. Probar vencidos y búsquedas vacías.
+- [ ] 5.2 Adaptar Catálogo, guardar al salir de un insumo y conservar el aviso de cambio de precio. Adaptar Clientas con llamada, mensaje e historial y trasladar Ajustes al icono.
+- [ ] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
+
+## F6 Venta en tienda y cierre
+
+- [ ] 6.1 Adaptar la venta desde «+» en Pedidos. Probar pago, entrega, recuperación y reversión. Revisar los recorridos restantes.
+- [ ] 6.2 Completar sin ayuda ramo conocido, presupuesto y foto. Verificar todos los pendientes visibles, fechas sin escribir y controles comunes. Actualizar mapa, cobertura y guías.
+- [ ] 6.3 Repetir `npm run sdd:ready:propose -- --issue 416` y verificar Project. Registrar evidencia de documentación, drift y superficies en readiness. Añadir los deltas de cada flujo antes de aplicarlo.
+- [ ] 6.4 Por PR ejecutar Vitest y typecheck de app y shared, flujos, OpenSpec estricto, project-os y CI. Revisar cada flujo completo una vez en teléfono con 6 a 8 capturas ficticias, accesibilidad, carga, vacío, error y sin conexión.
+- [ ] 6.5 Revisión adversarial de código y diseño por flujo, sin Blocker ni Major abiertos. Verificar rollback, ejecutar `npm run sdd:ready:archive -- --change rehacer-experiencia-app --run-local`, resolver fallos y archivar con OpenSpec local. Fusionar con CI verde y cerrar #416.
