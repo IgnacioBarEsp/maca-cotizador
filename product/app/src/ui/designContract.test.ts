@@ -20,7 +20,6 @@ const hasAgendaListFilterContract = (screen: string) =>
   && !/<(?:PaperSegments|Eyebrow|GoldDrawing|OrderEmpty|Chips|Tag|Card|AmountPanel)\b/.test(screen);
 
 const orderScreens = {
-  'StoreSale.tsx': ['<OrderWrite', '<OrderPaymentMethods', 'type.bigPrice'],
   'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
   'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
   'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
@@ -998,10 +997,14 @@ describe('contrato visual', () => {
 
   // P-52 (lote 4, variante A de Fable) reemplaza P-02 y el punto 6 del lote 1 en «Apartar»: una sola pantalla sobre el sistema
   // base, la fecha en chips y una sola salida llena en el pie que cambia de nombre con el dinero.
-  it('P-02 muestra la venta en tienda en una pantalla sin pasos ni panel de importe', () => {
+  it('P-55 muestra la venta en tienda en una pantalla con el pie, los chips y los campos del sistema', () => {
     const sale = source('StoreSale.tsx');
     expect(hasOrderConversionSingleScreenContract(sale)).toBe(true);
-    expect(sale).toContain('variant="filled" wrapLabel');
+    expect(sale.match(/<ActionFooter\b/g)).toHaveLength(1);
+    expect(sale).toContain('<SystemField');
+    expect(sale).toContain('<Chip');
+    expect(sale).toContain('t.money');
+    expect(sale).not.toMatch(/from '\.\/(?:theme|OrderKit)'|#[0-9a-f]{3,8}\b|font(?:Family|Size)\s*:|borderRadius\s*:/i);
     expect(sale).not.toContain('<Photo');
     for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
       expect(hasOrderConversionSingleScreenContract(sale + regression)).toBe(false);

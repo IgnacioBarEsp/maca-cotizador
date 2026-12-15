@@ -20,7 +20,8 @@ import { StoreSale } from './StoreSale';
 import { acceptedWithoutOrder, agendaAmount, AgendaResults, OrdersScreen } from './OrdersScreen';
 import { QuoteHistoryScreen } from './QuoteLists';
 
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => ({
+  ...(await import('./system/testDoubles')).reactNativeDouble,
   AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
   Linking: { openURL: vi.fn().mockResolvedValue(undefined) },
   findNodeHandle: () => null,
@@ -40,11 +41,27 @@ vi.mock('react-native', () => ({
     disabled, role: accessibilityRole, 'aria-label': accessibilityLabel, 'aria-checked': ariaChecked,
   }, typeof children === 'function' ? children({ pressed: false }) : children),
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
-  View: ({ children, style }: { children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number } }) =>
-    createElement('div', { 'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined }, children),
+  View: ({ children, style, testID, accessibilityRole, accessibilityLabel }: {
+    children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number };
+    testID?: string; accessibilityRole?: string; accessibilityLabel?: string;
+  }) => createElement('div', {
+    'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined,
+    'data-testid': testID, role: accessibilityRole, 'aria-label': accessibilityLabel,
+  }, children),
 }));
+vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ dispatch: vi.fn() }), usePreventRemove: () => undefined }));
+vi.mock('react-native-reanimated', async () => (await import('./system/testDoubles')).reanimatedDouble);
+vi.mock('react-native-svg', async () => (await import('./system/testDoubles')).svgDouble);
+vi.mock('lucide-react-native', async () => {
+  const d = await import('./system/testDoubles');
+  return d.lucideDouble([...d.LUCIDE_NAMES, 'ChevronLeft']);
+});
+vi.mock('./system/BottomSheet', () => ({ SystemSheet: () => null }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
-vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: ReactNode }) => children }));
+vi.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }: { children: ReactNode }) => children,
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('expo-crypto', () => ({}));
 vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
@@ -796,19 +813,28 @@ describe('Pedidos en el árbol renderizado', () => {
 
   // P-52 (lote 4): «Apartar pedido» se prueba con los dobles del sistema en OrderWizard.test.ts.
   it('muestra la venta en tienda en una sola pantalla sin pasos ni segmentos', () => {
-    const wizardApi = { ...api, quoteData: { ...api.quoteData!, clients: [] } } as unknown as SessionApi;
-    const counter = renderToStaticMarkup(createElement(StoreSale, {
+    const wizardApi = { ...api, message: '', quoteData: { ...api.quoteData!, clients: [] } } as unknown as SessionApi;
+    const render = (finalPriceCents: number | null) => renderToStaticMarkup(createElement(StoreSale, {
       api: wizardApi,
-      source: { kind: 'counter', id: 'venta-ficticia', draft: { title: 'Ramo de mostrador', modelId: null, clientId: null, finalPriceCents: 1000 } as never },
+      source: { kind: 'counter', id: 'venta-ficticia', draft: { title: 'Ramo de mostrador', modelId: null, clientId: null, finalPriceCents } as never },
       orderId: 'nueva-venta', backLabel: 'Ramos', onBack() {}, onFinished() {},
     }));
+    const counter = render(1000);
     expect(counter).toContain('Ramo de mostrador');
-    expect(counter).toContain('Pago recibido');
+    expect(counter).toContain('Pago recibido completo');
     expect(counter).toContain('Ya entregado');
-    expect(counter).toContain('Forma de pago: Efectivo');
-    expect(counter).toContain('data-variant="filled">Registrar venta pagada y entregada</button>');
+    expect(counter).toContain('role="radiogroup" aria-label="Forma de pago"');
+    expect(counter).toContain('role="radio" aria-label="Efectivo" aria-checked="true"');
+    expect(counter).toContain('role="radio" aria-label="Tarjeta" aria-checked="false"');
+    expect(counter).toContain('aria-label="Nombre de quien recibe (opcional)"');
+    expect(counter).toContain('aria-label="Nota del pago (opcional)"');
+    expect(counter.slice(counter.indexOf('data-testid="pie-de-accion"'))).toContain('<button role="button" aria-label="Registrar venta"');
     expect(counter).not.toContain('Fecha de entrega');
     expect(counter).not.toContain('Escribir dirección');
+
+    const noPrice = render(null);
+    expect(noPrice).toContain('<button disabled="" role="button" aria-label="Registrar venta"');
+    expect(noPrice).toContain('Revisa el precio de la venta.');
   });
 
   it('valida fechas reales de calendario y sanea campos ocultos al preparar la conversión', () => {
