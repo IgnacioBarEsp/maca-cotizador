@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   overlay: { backgroundColor: PRESSED_OVERLAY },
   text: { textAlign: 'center', flexShrink: 1 },
   group: { alignSelf: 'stretch', gap: spacing.s4 },
-  // Radio del grupo igual al de un campo; el del segmento, concéntrico (14 − 4).
+  // P-53: el grupo y el segmento llevan el mismo radio de control (4 px), como un campo.
   track: { borderRadius: radii.field, padding: spacing.s4, gap: spacing.s4 },
   segment: { minHeight: heights.touch, borderRadius: radii.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: spacing.s8 },
   segmentRow: { flex: 1, flexBasis: 0, minWidth: 0 },
