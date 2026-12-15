@@ -108,7 +108,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
     assert.deepEqual(prices, expected);
     const cents = async (key) => {
       const { price: final, cost } = expected[key];
-      assert.equal(Math.round(Number(await price.inputValue()) * 100), final);
+      assert.equal(Math.round(Number((await price.inputValue()).replace(/,/g, '')) * 100), final);
       const gain = final - cost;
       const money = (Math.abs(gain) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
       await text((gain < 0 ? '-$' : '$') + money).waitFor();

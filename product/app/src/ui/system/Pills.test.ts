@@ -191,6 +191,20 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(saveIndicatorLook({ kind: 'por-resolver', count: 3, offline: true }).text).not.toBe('Guardado');
   });
 
+  it('una sola implementación (#402): la fila de la app y el indicador del sistema dicen lo mismo en cada combinación', async () => {
+    const { saveStateOf, saveStatus } = await import('../saveStatus');
+    const states = [null, 'synced', 'offline', 'backoff', 'needs_password', 'revoked', 'update_required'] as const;
+    for (const linked of [true, false]) for (const state of states) for (const pending of [0, 2]) for (const notices of [0, 1])
+      for (const recovered of [0, 1]) for (const online of [true, false, undefined]) {
+        const input = { linked, state, revoked: null, pending, notices, recovered, online };
+        const look = saveIndicatorLook(saveStateOf(input));
+        expect(look.text).toBe(saveStatus(input).label);
+        expect(SAVE_TEXTS.some((pattern) => pattern.test(look.text))).toBe(true);
+        // La palomita solo va con «Guardado».
+        expect(look.icon === 'check').toBe(look.text === 'Guardado');
+      }
+  });
+
   it('una sola lista cerrada de textos (Fable R2, ajuste 4): cada estado dice uno de los seis moldes', () => {
     const states: SaveState[] = [
       { kind: 'guardado' }, { kind: 'por-guardar', local: 2 }, { kind: 'por-guardar', local: 2, retrying: true },

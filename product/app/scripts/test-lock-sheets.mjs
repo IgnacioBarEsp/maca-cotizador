@@ -150,7 +150,8 @@ test('Pedido, ramo y venta: ninguna hoja, menú o confirmación queda sobre el b
     await button('Fecha y nota del pago').click();
     await field('Nota del pago').fill('Nota ficticia del pago');
     await lock('pago', ['Forma de pago', 'Anotar pago', 'Pedido seleccionado'], async () => {
-      assert.equal(await field('Importe del pago').inputValue(), '123');
+      // Leaving the field (the tap on «Tarjeta») wrote it in the one money format (amountOnBlur).
+      assert.equal(await field('Importe del pago').inputValue(), '123.00');
       assert.equal(await page.getByRole('radio', { name: 'Tarjeta', exact: true }).getAttribute('aria-checked'), 'true');
       await button('Fecha y nota del pago').click();
       assert.equal(await field('Nota del pago').inputValue(), 'Nota ficticia del pago');
@@ -169,7 +170,8 @@ test('Pedido, ramo y venta: ninguna hoja, menú o confirmación queda sobre el b
     await button('Cobrar ahora').click();
     await field('Importe del pago').fill('77');
     await lock('cobro-en-la-entrega', ['Forma de pago', 'Volver a la entrega'], async () => {
-      assert.equal(await field('Importe del pago').inputValue(), '77');
+      // The lock may take focus from the field; on blur the amount takes the one money format (#402, M13).
+      assert.match(await field('Importe del pago').inputValue(), /^77(\.00)?$/);
     });
     await button('Volver a la entrega').click();
     assert.match(await field('Hora').inputValue(), /^11:15/);

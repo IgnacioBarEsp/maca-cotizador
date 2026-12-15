@@ -7,6 +7,15 @@ import type { OrderRecord } from './repository';
 
 const BRAND = "MACA D'tallitos florales";
 
+/** What was agreed with the client when the order was cancelled; the detail, the sheet and the receipt say it alike. */
+export const CANCEL_OUTCOME_NAMES = { credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' } as const;
+
+/** «Cancelado · Acuerdo: Reembolso»: the agreement, never that the money was already returned (lote 1, Astra B4). */
+export function cancelAgreement(order: Pick<OrderRecord, 'fields'>): string {
+  const outcome = CANCEL_OUTCOME_NAMES[order.fields.cancelOutcome as keyof typeof CANCEL_OUTCOME_NAMES];
+  return outcome ? 'Cancelado · Acuerdo: ' + outcome : 'Cancelado';
+}
+
 export function receiptPhotoKey(order: OrderRecord, quote?: Pick<QuoteRecord, 'id' | 'shareImage' | 'sharePhotoKey'>): string | null {
   if (!quote?.shareImage || quote.id !== order.quoteId) return null;
   const key = quote.sharePhotoKey;
@@ -38,7 +47,8 @@ export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: 
     shipping: breakdown?.shipping ?? null,
     total: formatMoney(order.totalCents),
     paid: 'Pagado · ' + formatMoney(paid),
-    balance: balance === 0n ? 'Pagado ✓' : (balance < 0n ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(balance < 0n ? -balance : balance),
+    // A cancelled order owes nothing: its last line is the agreement, in the card, the PNG and the text alike.
+    balance: order.state === 'cancelado' ? cancelAgreement(order) : balance === 0n ? 'Pagado ✓' : (balance < 0n ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(balance < 0n ? -balance : balance),
     photoKey: chosenPhotoKey && !referenceImages(order.fields).includes(chosenPhotoKey) ? chosenPhotoKey : null,
   };
 }

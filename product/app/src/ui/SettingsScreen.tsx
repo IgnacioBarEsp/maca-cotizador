@@ -1,9 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
-import { validateRecord } from '../../../shared/src/domain/dictionary';
-import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { MAX_PRICES, priceNameKey, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { MAX_PRICES, priceNameKey, realPercentLabels, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { saveFactors } from '../catalog/repository';
 import { pricingTutorialMarks, pricingTutorialOn } from '../shell/firstRun';
@@ -16,7 +14,7 @@ import { beyondPreview, previewRows } from './longList';
 import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
 import { PriceRuler } from './PriceRuler';
-import { baseFirst, compilePriceDraft, failedPricingDraft, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, withPriceBack, type PriceDraft } from './pricingPreview';
+import { baseFirst, compilePriceDraft, failedPricingDraft, invalidPricingPriceNames, priceName, pricingMoney, pricingSaveState, proposedPricing, withPriceBack, type PriceDraft } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 import { pricingExamples, tutorialReleaseLine, tutorialTapLine } from './pricingTutorial';
 import { useTextScale } from './textScale';
@@ -99,6 +97,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   const ordered = [...(pricing?.prices ?? [])].sort(baseFirst);
   const hiddenSelection = !expanded && beyondPreview(ordered, selectedId) ? selectedId : null;
   const shown = previewRows(ordered, expanded || !!hiddenSelection);
+  // V5: a row shows the name it will be saved with, so «Al N %» follows its multiplier live.
+  const liveLabels = new Map(realPercentLabels(pricing?.prices ?? []).map(({ id, label }) => [id, label]));
+  const liveName = (price: WorkshopPrice) => priceName({ ...price, label: liveLabels.get(price.id) ?? price.label });
 
   function revealPrice(prices: WorkshopPrice[], id: string, flash = false) {
     if (!beyondPreview([...prices].sort(baseFirst), id)) return false;
@@ -261,10 +262,11 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   if (!catalog || !pricing || !saved || !stored || !compiled) return <Screen><Loading label="Cargando tus precios" /></Screen>;
   const beforeEdit = stored;
   const savedPrices = saved;
-  const valid = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
+  // An «Al N %» name that would contradict its multiplier (revisión #402, punto 9 and revisión D): she fixes it before saving.
+  const { readable, notice: repeated, valid } = pricingSaveState(compiled, !!edit);
   const changed = !!edit && hasPriceChanges(edit, compiled);
   const incomplete = !!edit?.newIds.some((id) => pricing.prices.some((row) => row.id === id && !row.label.trim()));
-  const invalidNames = edit && !valid && !incomplete ? invalidPricingPriceNames(compiled) : [];
+  const invalidNames = edit && !readable && !incomplete ? invalidPricingPriceNames(compiled) : [];
 
   function patch(update: (draft: Edit) => Edit) {
     setEdit((current) => update(current ?? makeEdit(savedPrices, beforeEdit)));
@@ -454,7 +456,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
             {removedAt === row && undoRemoved}
             <View collapsable={false} ref={reveal?.id === price.id ? revealRow : undefined}
               onLayout={reveal?.id === price.id ? scrollToReveal : undefined}>
-              <PriceEditor name={priceName(price)} multiplier={price.multiplier}
+              <PriceEditor name={liveName(price)} multiplier={price.multiplier}
                 price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
                 cost={example?.totals.costCents} promo={price.isPromo} editable={editable}
                 selected={(editable || tutorialOn) && selectedId === price.id} focusRequest={focusRequest}
@@ -471,7 +473,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
                     <Text style={styles.understoodLabel}>Entendido</Text>
                   </Tap>}
                 </View>}
-                {editable && <PriceRuler priceId={price.id} name={priceName(price)} value={price.multiplier}
+                {editable && <PriceRuler priceId={price.id} name={liveName(price)} value={price.multiplier}
                   reduced={reduced} vibration={api.preferences.vibration}
                   onTouch={() => setTouched((ids) => ids.includes(price.id) ? ids : [...ids, price.id])}
                   onChange={(multiplier) => changePrice(price.id, { multiplier })}
@@ -489,6 +491,7 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
           <Text style={type.strong}>Agregar precio</Text>
         </Tap>}
         {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
+        {repeated && <Notice tone="error">{repeated}</Notice>}
         {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
           {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} variant="outline" wrapLabel onPress={() => void save()} />}
           <ActionRows>

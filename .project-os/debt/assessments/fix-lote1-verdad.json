@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-15",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Lote 1, la app dice la verdad sobre dinero y guardado (#399, PR #402). Revisiones R1 a R4 con 0 Blocker y 0 Major al cierre. Quedan para el lote 6: «Guardar todo ahora» activo sin red y el arranque sin red; para el lote 3: «MXN», el peso de «Sugerido» y el nombre de «Completar anticipo».",
+  "flow": "fix-lote1-verdad",
+  "schemaVersion": 1
+}

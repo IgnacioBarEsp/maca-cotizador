@@ -4,6 +4,7 @@ import { CANCEL_OUTCOMES, type CancelOutcome } from '../../../shared/src/domain/
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatShopClockTime } from '../catalog/format';
+import { CANCEL_OUTCOME_NAMES } from '../order/receipt';
 import type { OrderRecord } from '../order/repository';
 import { cancelOrder, deliverOrder, shopTime } from '../order/state';
 import type { SessionApi } from '../shell/useSession';
@@ -11,8 +12,9 @@ import { ActionRow, ActionRows, Body, Button, Heading, Notice } from './kit';
 import { OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { useSheetState } from './sheet';
 import { color, space, type } from './theme';
+import { screenMessage, StaleViewNotice } from './StaleViewNotice';
 
-const OUTCOMES = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
+export const OUTCOMES: Record<CancelOutcome | '', string> = { '': '', ...CANCEL_OUTCOME_NAMES };
 
 const DELIVERY_HINT = 'order-delivery-requirement';
 
@@ -25,10 +27,10 @@ function deliveryTime(value: string): string | null {
   return String(hour).padStart(2, '0') + ':' + parts[2];
 }
 
-export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryContext, pickupName, amountDue, onCollect }: {
+export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryContext, pickupName, amountDue, onCollect, paidLabel }: {
   api: SessionApi; order: OrderRecord; mode: 'delivery' | 'cancel'; busy: boolean;
   run: (action: () => Promise<boolean | null>) => void; onBack: () => void;
-  deliveryContext?: string; pickupName?: string; amountDue?: string; onCollect?: () => void;
+  deliveryContext?: string; pickupName?: string; amountDue?: string; onCollect?: () => void; paidLabel?: string;
 }) {
   const [today] = useState(() => new Date());
   const [date, setDate] = useSheetState(`${mode}.date`, () => localDate(today));
@@ -39,7 +41,9 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
   const [outcome, setOutcome] = useSheetState<CancelOutcome | ''>(`${mode}.outcome`, '');
   const shipping = order.modality === 'envio';
   const receiverRequired = shipping || order.fields.pickupByOther === true;
-  const locked = busy || !api.ordersEnabled;
+  // Astra R2 (2): with the view not read again, money here may be old: none is shown and nothing is confirmed.
+  const stale = api.viewStale === true;
+  const locked = busy || !api.ordersEnabled || stale;
   const time24 = deliveryTime(time);
   const missing = receiverRequired && !name.trim() ? 'name' : shipping && !relation.trim() ? 'relation'
     : !/^\d{4}-\d{2}-\d{2}$/.test(date) ? 'date' : !time24 ? 'time' : null;
@@ -56,7 +60,11 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
       {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
       {mode === 'delivery' ? <>
         {deliveryContext && <Body>{deliveryContext}</Body>}
-        {amountDue && onCollect && <>
+        {stale && <>
+          <StaleViewNotice api={api} label="Volver a leer el pedido" />
+          <Body>El saldo se ve al volver a leer el pedido.</Body>
+        </>}
+        {!stale && amountDue && onCollect && <>
           <View style={styles.collect}>
             <Body muted>Falta cobrar</Body>
             <Text style={styles.due}>{amountDue}</Text>
@@ -81,11 +89,16 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
         <View accessibilityLiveRegion="polite" role="status">
           {!locked && missing && <Text nativeID={DELIVERY_HINT} style={type.small}>{hints[missing]}</Text>}
         </View>
-        {amountDue
+        {stale
+          ? <><Button wrapLabel variant="outline" label="Confirmar entrega" disabled onPress={confirmDelivery} />
+            <Body muted>Se activa al volver a leer el pedido.</Body></>
+          : amountDue
           ? <Button wrapLabel variant="quiet" label="Entregar con saldo pendiente" disabled={locked || missing !== null} onPress={confirmDelivery} />
           : <Button wrapLabel variant="outline" label="Confirmar entrega" disabled={locked || missing !== null} onPress={confirmDelivery} />}
       </> : <>
         <View>
+          {/* Lote 1, punto 2: the sheet names what is being cancelled and what was already paid. */}
+          <Body>{[order.folio, stale ? null : paidLabel].filter(Boolean).join(' · ')}</Body>
           <Body>¿Qué acordaste con el cliente?</Body>
           <View accessibilityRole="radiogroup" accessibilityLabel="Acuerdo de cancelación">
             {CANCEL_OUTCOMES.map((item) => <PaperRow key={item} plain label={OUTCOMES[item]} selected={outcome === item}
@@ -97,14 +110,16 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
           </OrderDisclosure>
         </View>
       </>}
-      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      {mode === 'cancel' ? (
+      {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
+      {mode === 'cancel' ? (<>
         <ActionRows>
           <ActionRow label="Confirmar cancelación" tone="danger" disabled={locked || !outcome}
             onPress={() => { if (outcome) run(() => api.change((deps) => cancelOrder(deps, order, outcome, note))); }} />
           <ActionRow label="Conservar pedido" tone="blue" onPress={onBack} disabled={busy} />
         </ActionRows>
-      ) : <Button label="Volver" variant="quiet" onPress={onBack} disabled={busy} />}
+        {/* R3 (S): «Confirmar cancelación» off says why. */}
+        {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
+      </>) : <Button label="Volver" variant="quiet" onPress={onBack} disabled={busy} />}
     </>
   );
 

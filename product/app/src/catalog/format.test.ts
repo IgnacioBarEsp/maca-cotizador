@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatMoney, formatShopDate, formatShopDateTime, formatShopTime, keepTogether, moneyInput, parseCount, parseMoney, parseMultiplier,
+  amountOnBlur, formatMoney, formatShopDate, formatShopDateTime, formatShopTime, keepTogether, moneyInput, parseCount, parseMoney, parseMultiplier,
   parseQuantity, parseShopDate, parseQuoteQuantity, shopDateText, stepQuantity,
 } from './format';
 
@@ -20,8 +20,14 @@ describe('formato de dinero y cantidades', () => {
     expect(formatMoney(5)).toBe('$0.05');
     expect(formatMoney(-30000)).toBe('-$300.00');
     expect(formatMoney(-18_014_398_509_481_981n)).toBe('-$180,143,985,094,819.81');
-    expect(moneyInput(125050)).toBe('1250.50');
     expect(moneyInput(null)).toBe('');
+  });
+
+  it('lote 1, E2: el campo de importe usa el mismo formato que el resto y se relee igual', () => {
+    expect(moneyInput(125050)).toBe('1,250.50');
+    expect(moneyInput(104000)).toBe('1,040.00');
+    expect(moneyInput(5)).toBe('0.05');
+    for (const cents of [0, 5, 99_999, 104_000, 999_999_999]) expect(parseMoney(moneyInput(cents))).toBe(cents);
   });
 
   it('solo admite un anticipo entero de 0 a 100 inclusive', () => {
@@ -142,5 +148,22 @@ describe('cifras enteras y una sola forma de fecha (#208)', () => {
     expect(formatShopTime('2026-12-09T06:30:00Z')).toBe(`12:30${nbsp}a.${nbsp}m.`);
     expect(formatShopTime('no es fecha')).toBe('');
     expect(formatShopDateTime('2026-12-09T05:17:00Z', now)).toBe(`8 de diciembre · 11:17${nbsp}p.${nbsp}m.`);
+  });
+});
+
+describe('importe al salir del campo (lote 1, Major 13 de Astra)', () => {
+  it('toma el formato único si se entiende, y deja lo que no se entiende para que se marque', () => {
+    expect(amountOnBlur('1040')).toBe('1,040.00');
+    expect(amountOnBlur('1,040.5')).toBe('1,040.50');
+    expect(amountOnBlur('480.00')).toBe('480.00');
+    expect(amountOnBlur('')).toBe('');
+    expect(amountOnBlur('abc')).toBe('abc');
+  });
+
+  it('no une dos importes pegados juntos: se quedan como se escribieron para que se marquen (K)', () => {
+    expect(amountOnBlur('$4 $8')).toBe('$4 $8');
+    expect(amountOnBlur('$12 $35')).toBe('$12 $35');
+    expect(parseMoney('$4 $8')).toBeNull();
+    expect(amountOnBlur('$ 1040')).toBe('1,040.00');
   });
 });

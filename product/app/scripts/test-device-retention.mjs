@@ -109,7 +109,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await button('Entrar con mi cuenta').click();
     // Entering opens the data of the account, so Ajustes starts again from its menu. Since #174 (B-R2) the saving state
     // is its own row, «Guardado y avisos» (NUBE-174C).
-    await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    await page.getByRole('button', { name: /^Guardado y avisos.*Guardado/s }).filter({ visible: true }).waitFor();
   };
 
   // P-30: a new browser opens straight away; this walkthrough turns «Máxima seguridad» on to cover the key and forgetting it.
@@ -175,7 +175,9 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
   await t.test('al desconectar el teléfono no queda nada de la cuenta, tampoco tras recargar', async () => {
     api.state.revoked = true;
     await button('Guardar todo ahora').click();
-    await page.getByText('Entra otra vez con tu cuenta').filter({ visible: true }).first().waitFor();
+    // R2 de Fable, punto 9: la fila dice «1 por resolver» (lista cerrada) y su vista dice qué hacer.
+    await page.getByRole('button', { name: 'Guardado y avisos. 1 por resolver' }).filter({ visible: true }).click();
+    await page.getByText('Entra otra vez con tu cuenta en «Cuenta».', { exact: true }).filter({ visible: true }).first().waitFor();
     const expected = { records: 0, outbox: 0, failed: 0, conflicts: 0, meta: ['syncState'] };
     await capture('telefono-desconectado');
     assert.deepEqual(await stored(page), expected);

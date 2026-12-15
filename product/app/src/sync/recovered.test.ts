@@ -408,7 +408,7 @@ describe('re-revisión 3 nube de #95: lo perdido de Días y horas de envío y de
 
   it('una zona se nombra con su costo y la fila manda a Zonas de envío; su acción solo quita la copia', async () => {
     const row = await lostDelivery({ zones: zone });
-    expect(shown(row.detail)).toBe('Zona «Zona Poniente ficticia»: $55');
+    expect(shown(row.detail)).toBe('Zona «Zona Poniente ficticia»: $55.00');
     expect(row).toMatchObject({ label: 'Zonas de envío', action: 'Quitar la copia de este ajuste',
       datum: 'Tu cuenta tiene otra versión, en Ajustes › Reglas de tus cotizaciones › Zonas de envío: compárala y corrige lo que falte.' });
   });

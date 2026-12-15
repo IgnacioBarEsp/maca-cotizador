@@ -98,7 +98,7 @@ export function CatalogFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi
   const api = {
     ...data, welcomeReady: true, welcomeOpen: false, phase: 'lista', session, message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
-    failed: [], conflicts: [], rejectedPhotoKeys: new Set<string>(), remindersAvailable: false, reminderStatus: 'unavailable',
+    failed: [], conflicts: [], recovered: [], rejectedPhotoKeys: new Set<string>(), remindersAvailable: false, reminderStatus: 'unavailable',
     requestUnlock: async () => {}, dismissConflict: async () => true,
     change: async (action: (d: CatalogDeps) => Promise<unknown>) => {
       const result = await action(deps);

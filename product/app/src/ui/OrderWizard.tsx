@@ -3,7 +3,7 @@ import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, useWindo
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney, keepTogether, moneyInput, parseMoney } from '../catalog/format';
+import { amountOnBlur, formatMoney, keepTogether, moneyInput, parseMoney } from '../catalog/format';
 import { shiftHours } from '../order/agenda';
 import { suggestedAdvance } from '../order/payments';
 import { convertOrder, defaultDelivery, offeredShifts, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
@@ -88,7 +88,8 @@ export function OrderDepositFields({ deposit, onDeposit, total, advance, method,
 }) {
   return <View style={styles.depositBlock}>
     <OrderWrite plainLabel label="Importe recibido" emphasis="amount" accessibilityHint="Escribe lo que recibiste" placeholder="0.00"
-      inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" editable={!disabled} value={deposit} onChangeText={onDeposit} />
+      inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" editable={!disabled} value={deposit} onChangeText={onDeposit}
+      onBlur={() => { if (amountOnBlur(deposit) !== deposit) onDeposit(amountOnBlur(deposit)); }} />
     <Body muted>de {formatMoney(total)}</Body>
     <Row>
       {advance > 0 && <TextAction label={'Usar anticipo de ' + formatMoney(advance)}
@@ -150,6 +151,8 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const shippingAmount = shippingOrder && shipping ? parseMoney(shipping) : 0;
   const total = cents + (shippingAmount ?? 0);
   const advance = suggestedAdvance(total, api.quoteData?.depositPercent ?? 0);
+  // Lote 1, punto 6: with nothing paid the row names the suggested deposit with its figure; it is never pre-filled (V7).
+  const depositHint = advance > 0 ? 'Sugerido ' + formatMoney(advance) : 'Sin anticipo';
   const paid = deposit.trim() ? parseMoney(deposit) : null;
   const invalidDeposit = deposit.trim() !== '' && (paid === null || paid <= 0);
   const validShipping = !shippingOrder || Boolean(input.address?.trim() && selectedShift && shippingAmount !== null);
@@ -341,7 +344,8 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
                   )}
                 </View>}
                 <OrderWrite plainLabel label="Costo del envío" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
-                  editable={!busy} value={shipping} onChangeText={(value) => { setConfirmLeave(false); setShipping(value); }} />
+                  editable={!busy} value={shipping} onChangeText={(value) => { setConfirmLeave(false); setShipping(value); }}
+                  onBlur={() => { if (amountOnBlur(shipping) !== shipping) setShipping(amountOnBlur(shipping)); }} />
                 <OrderWrite plainLabel label="Teléfono de quien recibe" inputMode="tel" keyboardType="phone-pad"
                   editable={!busy} value={input.recipientPhone ?? ''} onChangeText={(text) => set('recipientPhone', text)} />
               </View>
@@ -405,11 +409,11 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
           </View>
         ) : (
           <Tap ref={refOf('payment')} wide instant expanded={false} disabled={busy}
-            accessibilityLabel={`Anticipo: ${paid && paid > 0 ? formatMoney(paid) : 'Sin anticipo'} · Total ${formatMoney(total)}`}
+            accessibilityLabel={`Anticipo: ${paid && paid > 0 ? formatMoney(paid) : depositHint} · Total ${formatMoney(total)}`}
             style={[styles.amountRow, stackedText && styles.stackedRow]} onPress={() => { setConfirmLeave(false); setOpenSection('payment'); }}>
             <Text style={[styles.rowLabel, stackedText && styles.stackedLabel]}>Anticipo</Text>
             <View style={[styles.amountSummary, stackedText && styles.stackedValue]}>
-              <Text style={styles.amountValue}>{paid && paid > 0 ? formatMoney(paid) : 'Sin anticipo'}</Text>
+              <Text style={styles.amountValue}>{paid && paid > 0 ? formatMoney(paid) : depositHint}</Text>
               <Body muted>{formatMoney(total)} total</Body>
             </View>
           </Tap>
@@ -433,7 +437,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
             onPress={() => { setConfirmLeave(false); setDeposit(''); setWithoutAdvance(true); setOpenSection('withoutAdvance'); }} />
         ))}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        <Button variant="outline" label={busy ? 'Guardando…' : 'Confirmar pedido'}
+        <Button label={busy ? 'Guardando…' : 'Confirmar pedido'} busy={busy}
           disabled={busy || !api.ordersEnabled || !canConfirm} onPress={() => void save()} />
       </Screen>
     </View>

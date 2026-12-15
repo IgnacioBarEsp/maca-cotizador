@@ -6,7 +6,7 @@ import type { ErrorBody, LinkResponse } from '../../../shared/src/protocol/types
  * straight to the Worker; the refresh token is ignored and nothing from Firebase is stored.
  */
 export async function signInWithPassword(apiKey: string, email: string, password: string): Promise<string> {
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
+  const response = await reach(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password, returnSecureToken: true }),
@@ -18,7 +18,7 @@ export async function signInWithPassword(apiKey: string, email: string, password
 
 /** Creates the account in Firebase (P-21) and returns its token: it still waits for an administrator to enter MACA. */
 export async function signUpWithPassword(apiKey: string, email: string, password: string): Promise<string> {
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`, {
+  const response = await reach(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password, returnSecureToken: true }),
@@ -93,7 +93,7 @@ export const REQUEST_WAITS = 'Tu cuenta todavía espera a que una administradora
 
 /** Asks to join the shop with a new account; `activa` when it was already allowed. */
 export async function requestAccess(baseUrl: string, idToken: string, name: string): Promise<'pendiente' | 'activa'> {
-  const response = await fetch(`${baseUrl}/api/v1/accounts/request`, {
+  const response = await reach(`${baseUrl}/api/v1/accounts/request`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken, name }),
   });
   const body = (await response.json().catch(() => ({}))) as { status?: string } & Partial<ErrorBody>;
@@ -159,7 +159,7 @@ export async function linkDevice(
   idToken: string,
   options: { relinkDeviceId?: string; installId?: string } = {},
 ): Promise<LinkResponse> {
-  const response = await fetch(`${baseUrl}/api/v1/link`, {
+  const response = await reach(`${baseUrl}/api/v1/link`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ idToken, ...options }),
@@ -180,7 +180,7 @@ export const RESET_SENT = 'Si ese correo tiene cuenta, te llegó un enlace para 
 
 /** #137 (P-32): «Olvidé mi contraseña». Firebase e-mails its own link to choose a new password. */
 export async function sendPasswordReset(apiKey: string, email: string): Promise<void> {
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${encodeURIComponent(apiKey)}`, {
+  const response = await reach(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${encodeURIComponent(apiKey)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ requestType: 'PASSWORD_RESET', email }),
@@ -194,15 +194,31 @@ export async function sendPasswordReset(apiKey: string, email: string): Promise<
   throw new Error('No se pudo enviar el enlace. Revisa tu internet y vuelve a intentarlo.');
 }
 
+/**
+ * Without network fetch throws a TypeError («Failed to fetch»): she reads the cause instead (lote 1, punto 5). Also the
+ * link and the access request after authenticating (revisión Astra #402, punto 10).
+ */
+export const OFFLINE = 'No hay conexión. Revisa tu internet y vuelve a intentar.';
+
+async function reach(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error(OFFLINE);
+  }
+}
+
 function firebaseMessage(code: string | undefined): string {
   // Firebase answers the same for a wrong e-mail or password when enumeration protection is on.
   if (code === 'INVALID_LOGIN_CREDENTIALS' || code === 'INVALID_PASSWORD' || code === 'EMAIL_NOT_FOUND') return 'Correo o contraseña incorrectos.';
   if (code?.startsWith('TOO_MANY_ATTEMPTS_TRY_LATER')) return 'Demasiados intentos. Espera unos minutos.';
+  if (code === 'USER_DISABLED') return 'Esta cuenta está desactivada. Pide ayuda a quien administra tu taller.';
+  if (code === 'INVALID_EMAIL' || code === 'MISSING_EMAIL') return 'Revisa el correo.';
   return 'No se pudo iniciar sesión.';
 }
 
 function signUpMessage(code: string | undefined): string {
-  if (code === 'EMAIL_EXISTS') return 'Ese correo ya tiene cuenta y la contraseña no coincide. Usa «Iniciar sesión».';
+  if (code === 'EMAIL_EXISTS') return 'Ese correo ya tiene cuenta. Entra con tu contraseña.';
   if (code?.startsWith('WEAK_PASSWORD')) return 'La contraseña necesita al menos 8 letras o números.';
   if (code === 'INVALID_EMAIL') return 'Revisa el correo.';
   if (code === 'OPERATION_NOT_ALLOWED' || code === 'ADMIN_ONLY_OPERATION') return 'Todavía no se pueden crear cuentas desde MACA. Pide ayuda.';

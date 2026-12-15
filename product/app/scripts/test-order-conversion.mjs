@@ -185,12 +185,13 @@ try {
     const backLabelRect = await text('Cotización').first().boundingBox();
     assert.ok(backLabelRect && backLabelRect.x + backLabelRect.width <= width, 'Regreso cortado: ' + JSON.stringify(backLabelRect));
     await capture('apartar-texto-200', date);
-    // The longest amount word keeps the 20 px side margin with the text at 200 %.
-    const noAdvance = text('Sin anticipo');
+    // The longest amount word keeps the 20 px side margin with the text at 200 %. With nothing paid the row names the
+    // suggested deposit with its figure (lote 1, punto 6).
+    const noAdvance = page.getByText(/^Sugerido \$[\d,]+\.\d{2}$/).filter({ visible: true });
     await noAdvance.scrollIntoViewIfNeeded();
     const noAdvanceRect = await noAdvance.boundingBox();
     assert.ok(noAdvanceRect && noAdvanceRect.x >= 20 && noAdvanceRect.x + noAdvanceRect.width <= width - 20,
-      'Sin anticipo fuera del margen: ' + JSON.stringify(noAdvanceRect));
+      'Sugerido fuera del margen: ' + JSON.stringify(noAdvanceRect));
     await assertUnclipped(noAdvance);
     await restoreText();
     await date.fill('2026-02-31');
@@ -314,7 +315,8 @@ try {
     assert.equal(await box('Importe recibido').isEditable(), false);
     await page.evaluate(() => globalThis.releaseFixtureWrite());
     await text('No pude guardar ese pedido.').waitFor();
-    assert.equal(await box('Importe recibido').inputValue(), '150');
+    // Leaving the field wrote it in the one money format (amountOnBlur).
+    assert.equal(await box('Importe recibido').inputValue(), '150.00');
     await tap(confirm);
     await text('Pedido apartado.').waitFor();
     counts[size].apartarLargo = taps;
@@ -390,7 +392,7 @@ try {
     await tap(saleButton);
     await text('Venta registrada. Pagada y entregada.').waitFor();
     await heading('Entregado').waitFor();
-    await text('Pagado').waitFor();
+    await text('Saldo').waitFor();
     counts[size].venta = taps;
     assert.equal(taps, 3);
     await capture('venta-detalle');

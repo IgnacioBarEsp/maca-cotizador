@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Linking } from 'react-native';
@@ -9,8 +11,10 @@ import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
-import { OrderPayments, PaymentReview } from './OrderPayments';
-import { OrderDetail, orderStep } from './OrderDetail';
+import { OrderPayments, overpayment, PaymentReview, paymentGuard } from './OrderPayments';
+import { OrderDetail, orderStep, paymentSavedLine, paymentSavedNotice } from './OrderDetail';
+import { floristError } from '../shell/floristError';
+import { REFRESH_FAILED } from '../shell/session-action';
 import { TextAction } from './kit';
 import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
 import { StoreSale } from './StoreSale';
@@ -70,8 +74,11 @@ vi.mock('./kit', () => {
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block, StateText: block,
     ActionRows: block,
-    ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
-      createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
+    ActionRow: ({ label, tone, disabled, onPress }: { label: string; tone?: string; disabled?: boolean; onPress?: () => void }) => {
+      // R2 de Astra (C): a test may press what was drawn and see what it writes.
+      (globalThis as { __presses?: Map<string, () => void> }).__presses?.set(label, onPress ?? (() => undefined));
+      return createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label);
+    },
     ChevronRow: ({ label, note }: { label: string; note?: string }) => createElement('button', null, label, note ? createElement('small', null, note) : null),
     BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
     TextAction: vi.fn(({ label, disabled }: Parameters<typeof TextAction>[0]) =>
@@ -83,8 +90,24 @@ vi.mock('./kit', () => {
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
     RecipeRow: block, styles: {},
-    Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
-      createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
+    Button: ({ label, disabled, accessibilityLabel, variant, onPress }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string; onPress?: () => void }) => {
+      (globalThis as { __presses?: Map<string, () => void> }).__presses?.set(label, onPress ?? (() => undefined));
+      return createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label);
+    },
+  };
+});
+vi.mock('./sheet', async (original) => {
+  const real = await original<typeof import('./sheet')>();
+  return {
+    ...real,
+    // R2 de Astra (C): with a log in place, every write of the sheet's state is recorded with its resulting value.
+    useSheetState: <T,>(name: string, initial: T | (() => T)) => {
+      // R3 (T): a test can start a sheet with a value already chosen, as one kept from before the view went stale.
+      const preset = (globalThis as { __sheetPreset?: Record<string, unknown> }).__sheetPreset;
+      const [value, set] = real.useSheetState<T>(name, preset && name in preset ? preset[name] as T : initial);
+      const log = (globalThis as { __sheetSets?: Array<[string, unknown]> }).__sheetSets;
+      return [value, log ? (next: T | ((current: T) => T)) => { log.push([name, typeof next === 'function' ? (next as (current: T) => T)(value) : next]); set(next); } : set] as const;
+    },
   };
 });
 
@@ -104,6 +127,281 @@ const api = {
   orderData: { orders: [order, { ...order, id: 'otro-ficticio', folio: 'D4-0199', description: 'Otro ramo ficticio', modality: 'recoleccion' }],
     zones: [], shifts: [{ id: 't1', label: 'Turno 1', start: '12:30', end: '14:30', weekdays: [0] }], payments: [payment(400)] },
 } as unknown as SessionApi;
+
+describe('Pedido sin enviar y autoría (lote 1, veredicto de Fable)', () => {
+  const detail = (session: object | null, overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
+    api: { ...api, phase: 'lista', session, orderData: { ...api.orderData, payments: [payment(400)] } } as unknown as SessionApi,
+    order: { ...order, ...overrides }, onBack() {}, onAgenda() {}, recovered: false,
+  }));
+
+  it('sin cuenta no ofrece guardar en una cuenta que no existe', () => {
+    const markup = detail({ dataScope: 'local', linkedCode: null, author: 'cuenta-ficticia' }, { pending: true });
+    expect(markup).not.toContain('Por guardar en tu cuenta');
+    expect(markup).not.toContain('Volver a intentar');
+  });
+
+  it('con cuenta, lo que falta enviar se dice y se puede reintentar', () => {
+    const markup = detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'cuenta-ficticia' }, { pending: true });
+    expect(markup).toContain('Por guardar en tu cuenta');
+  });
+
+  it('lo que anotó la propia usuaria dice «tú», y lo de otra cuenta «tu socia»', () => {
+    expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'cuenta-ficticia' })).toContain('Lo anotaste tú');
+    expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'otra-cuenta' })).toContain('Lo anotó tu socia');
+  });
+});
+
+describe('segunda revisión de Astra (R2, #402)', () => {
+  const staleApi = (message: string) => ({ ...api, phase: 'lista', message, viewStale: message === REFRESH_FAILED, setMessage() {}, quoteData: { ...api.quoteData, quotes: [] },
+    orderData: { ...api.orderData!, payments: [payment(400)] } }) as unknown as SessionApi;
+
+  it('Blocker 2: con la vista sin releer no muestra un saldo viejo ni ofrece acciones que dependen de él', () => {
+    const stale = renderToStaticMarkup(createElement(OrderDetail, { api: staleApi(REFRESH_FAILED), order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(stale).not.toContain('Falta cobrar');
+    expect(stale).not.toContain('$6.00');
+    expect(stale).toContain('El saldo se ve al volver a leer el pedido.');
+    expect(stale).toMatch(/<button disabled=""[^>]*>Comprobante del pedido/);
+    expect(stale).toMatch(/<button disabled=""[^>]*>Empezar a armar/);
+    const fresh = renderToStaticMarkup(createElement(OrderDetail, { api: staleApi(''), order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(fresh).toContain('Falta cobrar');
+    expect(fresh).not.toMatch(/<button disabled=""[^>]*>Comprobante del pedido/);
+  });
+
+  it('A: el comprobante no se proyecta ni se comparte hasta una lectura buena', () => {
+    const stale = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(REFRESH_FAILED), order, onBack() {} }));
+    expect(stale).toContain(REFRESH_FAILED);
+    expect(stale).not.toContain('Total');
+    expect(stale).not.toContain('>Compartir</button>');
+    expect(renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(''), order, onBack() {} }))).toContain('Total');
+  });
+
+  it('Major 2 (R3): la agenda no reclama un saldo viejo mientras la vista no se relee', () => {
+    expect(agendaAmount('confirmado', 48000n, true)).toEqual({ amount: 'Saldo por leer', paid: false });
+    expect(agendaAmount('confirmado', 0n, true)).toEqual({ amount: 'Saldo por leer', paid: false });
+    expect(agendaAmount('cancelado', 0n, true)).toEqual({ amount: 'Cancelado', paid: false });
+    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(AgendaResults, { api: away, tab: 'hoy', query: '', now, onOpen() {} }));
+    expect(markup).not.toMatch(/Falta \$|>Pagado</);
+    expect(markup).toContain('Saldo por leer');
+  });
+
+  it('Major 2 (R3): un cancelado no muestra lo pagado viejo y ofrece volver a leer', () => {
+    const cancelled = { ...order, state: 'cancelado', fields: { ...order.fields, cancelOutcome: 'reembolso' } } as OrderRecord;
+    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(OrderDetail, { api: away, order: cancelled, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(markup).not.toContain('$4.00');
+    expect(markup).toContain('Lo pagado se ve al volver a leer el pedido.');
+    expect(markup).toContain('>Volver a leer el pedido</button>');
+  });
+
+  it('R y S (R3): textos de releer, Entrega ofrece releer y cada botón apagado dice su causa', () => {
+    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away, order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).not.toContain('volver a entrar');
+    expect(detail).toContain('El saldo se ve al volver a leer el pedido.');
+    expect(detail).toContain('Se activa al volver a leer el pedido.');
+    expect(REFRESH_FAILED).not.toContain('Vuelve a entrar');
+    const delivery = renderToStaticMarkup(createElement(OrderOutcome, { api: away, order, mode: 'delivery', busy: false, run() {}, onBack() {},
+      amountDue: '$480.00', onCollect() {} }));
+    expect(delivery).toContain('>Volver a leer el pedido</button>');
+    expect(delivery).not.toContain('Entregar con saldo pendiente');
+    expect(delivery).toContain('Se activa al volver a leer el pedido.');
+  });
+
+  it('T (R3): con un acuerdo ya elegido, «Confirmar cancelación» sigue apagado mientras la vista no se relee', () => {
+    const g = globalThis as { __sheetPreset?: Record<string, unknown> };
+    g.__sheetPreset = { 'cancel.outcome': 'reembolso' };
+    try {
+      const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+      const fresh = { ...staleApi(''), viewStale: false } as unknown as SessionApi;
+      const props = { order, mode: 'cancel' as const, busy: false, run() {}, onBack() {} };
+      expect(renderToStaticMarkup(createElement(OrderOutcome, { ...props, api: fresh }))).not.toMatch(/<button disabled=""[^>]*>Confirmar cancelación/);
+      const markup = renderToStaticMarkup(createElement(OrderOutcome, { ...props, api: away }));
+      expect(markup).toMatch(/<button disabled=""[^>]*>Confirmar cancelación/);
+      expect(markup).toContain('Se activa al volver a leer el pedido.');
+    } finally {
+      delete g.__sheetPreset;
+    }
+  });
+
+  describe('R5 (AA): releer se ve ocupado, dice si falla y el aviso nunca se repite', () => {
+    it('«Volver a leer» se ve ocupado mientras lee y dice si falló', async () => {
+      const { rereadLook } = await import('./StaleViewNotice');
+      expect(rereadLook('idle', 'Volver a leer el pedido', false)).toEqual({ label: 'Volver a leer el pedido', disabled: false, line: null });
+      expect(rereadLook('reading', 'Volver a leer el pedido', false)).toEqual({ label: 'Leyendo…', disabled: true, line: null });
+      expect(rereadLook('failed', 'Volver a leer', false)).toEqual({ label: 'Volver a leer', disabled: false, line: 'No se pudo volver a leer. Prueba otra vez.' });
+    });
+
+    it('con el aviso fijo, el mensaje de relectura no se repite en ningún panel', () => {
+      const both = { ...staleApi(REFRESH_FAILED), viewStale: true, busy: false, reread: async () => true } as unknown as SessionApi;
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: both, order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail.split(REFRESH_FAILED)).toHaveLength(2);
+      for (const file of ['OrderDetail.tsx', 'OrderOutcome.tsx']) {
+        const source = readFileSync(join(__dirname, file), 'utf8');
+        expect(source, file).not.toMatch(/\{api\.message !== ''/);
+      }
+    });
+  });
+
+  describe('R4: aviso fijo de relectura, historial y causas', () => {
+    const away = () => ({ ...staleApi(''), viewStale: true, busy: false, reread: async () => {} }) as unknown as SessionApi;
+    const CAUSE = 'Se activa al volver a leer el pedido.';
+    const caused = (markup: string, label: string) =>
+      new RegExp(`<button disabled=""[^>]*>${label}</button>(?:</div>)*(?:<div>)*${CAUSE.replace(/\./g, '\\.')}`).test(markup);
+
+    it('el aviso es un estado: aparece sin mensaje, con su botón, y dice el texto de Fable', () => {
+      expect(REFRESH_FAILED).toBe('Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.');
+      expect(REFRESH_FAILED).not.toMatch(/\bLo guardé|\bpude\b/);
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail).toContain(REFRESH_FAILED);
+      expect(detail.match(/>Volver a leer el pedido<\/button>/g)).toHaveLength(1);
+    });
+
+    it('Y: la agenda con «Saldo por leer» lleva el mismo aviso fijo con «Volver a leer»', () => {
+      const markup = renderToStaticMarkup(createElement(AgendaResults, { api: away(), tab: 'hoy', query: '', now, onOpen() {} }));
+      expect(markup).toContain('Saldo por leer');
+      expect(markup).toContain(REFRESH_FAILED);
+      expect(markup).toContain('>Volver a leer</button>');
+      const fresh = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query: '', now, onOpen() {} }));
+      expect(fresh).not.toContain(REFRESH_FAILED);
+    });
+
+    it('el historial deja su título y dice que los movimientos se ven al releer, sin cifras', () => {
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail).toMatch(/Historial del pedido(?:<\/div>)*(?:<div>)*El historial se ve al volver a leer el pedido\./);
+      expect(detail).not.toContain('Pago · $');
+    });
+
+    it('S: cada botón apagado por la relectura dice su causa justo debajo', () => {
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(caused(detail, 'Anotar pago')).toBe(true);
+      expect(caused(detail, 'Comprobante del pedido')).toBe(true);
+      // El botón del pie (el paso siguiente) también.
+      expect(caused(detail, 'Empezar a armar')).toBe(true);
+      const paid = { ...staleApi(''), viewStale: true, busy: false, reread: async () => {},
+        orderData: { ...api.orderData!, payments: [payment(Number(order.totalCents))] } } as unknown as SessionApi;
+      const settled = renderToStaticMarkup(createElement(OrderDetail, { api: paid, order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(caused(settled, 'Ver pagos')).toBe(true);
+    });
+  });
+
+  it('A (R2 definitiva): el bloqueo sale del estado de lectura pendiente, no del texto del aviso', () => {
+    // Fue a Ajustes y volvió: el aviso ya no está, pero la vista sigue sin releer.
+    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away, order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).not.toContain('Falta cobrar');
+    expect(detail).toMatch(/<button disabled=""[^>]*>Comprobante del pedido/);
+    expect(detail).toContain('>Volver a leer el pedido</button>');
+    const receipt = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: away, order, onBack() {} }));
+    expect(receipt).not.toContain('Total');
+    expect(receipt).not.toContain('>Compartir</button>');
+  });
+
+  it('Blocker 2 (R2 definitiva): Entrega y Cancelar no muestran dinero viejo ni ofrecen cobrar mientras la vista no se relee', () => {
+    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
+    const delivery = renderToStaticMarkup(createElement(OrderOutcome, { api: away, order, mode: 'delivery', busy: false, run() {}, onBack() {},
+      amountDue: '$480.00', onCollect() {} }));
+    expect(delivery).not.toContain('Falta cobrar');
+    expect(delivery).not.toContain('$480.00');
+    expect(delivery).not.toContain('Cobrar ahora');
+    expect(delivery).toContain('El saldo se ve al volver a leer el pedido.');
+    const cancel = renderToStaticMarkup(createElement(OrderOutcome, { api: away, order, mode: 'cancel', busy: false, run() {}, onBack() {},
+      paidLabel: 'Pagado $40.00' }));
+    expect(cancel).not.toContain('$40.00');
+    expect(cancel).toMatch(/<button disabled=""[^>]*>Confirmar cancelación/);
+  });
+
+  it('E: el aviso del pago con su saldo se va cuando el pedido se cancela', () => {
+    expect(paymentSavedNotice(22000, 'confirmado', 26000n, false)).toBe('Pago de $220.00 anotado · Saldo $260.00');
+    expect(paymentSavedNotice(22000, 'cancelado', 26000n, false)).toBeNull();
+    expect(paymentSavedNotice(null, 'confirmado', 26000n, false)).toBeNull();
+  });
+
+  it('Major 12: si el pedido se cancela con la hoja de pago abierta, deja de ofrecer cobrar', () => {
+    const cancelled = { ...order, state: 'cancelado' as const };
+    const open = renderToStaticMarkup(createElement(OrderPayments, { api, order: cancelled, payments: [payment(400)], advance: false,
+      onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(open).not.toContain('Guardar pago');
+    expect(open).not.toContain('Liquidar restante');
+    expect(open).not.toContain('Importe del pago');
+    expect(open).toContain('El pedido está cancelado. No se anota otro pago.');
+    // Astra R2 (P): tampoco queda una deuda encima del aviso.
+    expect(open).not.toContain('Falta $');
+  });
+
+  it('L: el rechazo por saldo cambiado conserva la indicación de revisar el importe', () => {
+    expect(floristError(new Error('El saldo cambió. Revisa el importe antes de guardar.'))).toBe('El saldo cambió. Revisa el importe antes de guardar.');
+  });
+
+  it('C: tocar «Completar anticipo» escribe exactamente lo que falta, en centavos', () => {
+    const presses = new Map<string, () => void>();
+    const sets: Array<[string, unknown]> = [];
+    Object.assign(globalThis, { __presses: presses, __sheetSets: sets });
+    try {
+      renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(200)], advance: false, onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+      presses.get('Completar anticipo · $3.00')!();
+      expect(sets).toContainEqual(['payment.draft', { amount: '3.00', balance: 800n }]);
+    } finally {
+      Object.assign(globalThis, { __presses: undefined, __sheetSets: undefined });
+    }
+  });
+
+  it('Fable, lote 7: el pago se escribe en la base local en el mismo toque, antes de cerrar la hoja o animar', async () => {
+    const presses = new Map<string, () => void>();
+    const events: string[] = [];
+    let finish: (value: boolean) => void = () => undefined;
+    const change = vi.fn(() => { events.push('escritura'); return new Promise<boolean>((resolve) => { finish = resolve; }); });
+    Object.assign(globalThis, { __presses: presses });
+    try {
+      renderToStaticMarkup(createElement(OrderPayments, { api: { ...api, change, message: '' } as unknown as SessionApi, order, payments: [payment(400)],
+        advance: false, settleBalance: true, onBack() {}, onPaymentSaved() { events.push('cierre'); }, onSavingChange() {} }));
+      presses.get('Guardar pago')!();
+    } finally {
+      Object.assign(globalThis, { __presses: undefined });
+    }
+    // Síncrono: al volver del toque la escritura ya empezó; nada se cerró ni sonó antes.
+    expect(events).toEqual(['escritura']);
+    finish(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(['escritura', 'cierre']);
+  });
+
+  it('C: al cerrar una hoja, el aviso de la vista sin releer se queda (y cualquier otro se va)', () => {
+    const presses = new Map<string, () => void>();
+    Object.assign(globalThis, { __presses: presses });
+    const updates: unknown[] = [];
+    try {
+      renderToStaticMarkup(createElement(OrderDetail, { api: { ...staleApi(''), setMessage: (next: unknown) => updates.push(next) } as unknown as SessionApi,
+        order, onBack() {}, onAgenda() {}, recovered: false }));
+      presses.get('Cancelar pedido')!();
+    } finally {
+      Object.assign(globalThis, { __presses: undefined });
+    }
+    const update = updates.at(-1) as (message: string) => string;
+    expect(typeof update).toBe('function');
+    expect(update(REFRESH_FAILED)).toBe(REFRESH_FAILED);
+    expect(update('Otro aviso')).toBe('');
+  });
+});
+
+describe('relectura fallida después de cobrar (lote 1, Blocker 2 de Astra)', () => {
+  const detail = (message: string) => renderToStaticMarkup(createElement(OrderDetail, {
+    api: { ...api, phase: 'lista', message, viewStale: message === REFRESH_FAILED, setMessage() {} } as unknown as SessionApi,
+    order, onBack() {}, onAgenda() {}, recovered: false,
+  }));
+
+  it('con la vista sin releer no ofrece otro cobro y conserva el aviso', () => {
+    const stale = detail(REFRESH_FAILED);
+    expect(stale).toContain(REFRESH_FAILED);
+    expect(stale).toMatch(/<button disabled="" data-variant="outline">Anotar pago/);
+    expect(detail('')).toMatch(/<button data-variant="outline">Anotar pago/);
+  });
+
+  it('el aviso del pago no afirma un saldo que no se volvió a leer', () => {
+    expect(paymentSavedLine(48000, 48000n, true)).toBe('Pago de $480.00 anotado. El saldo se ve al volver a leer el pedido.');
+    expect(paymentSavedLine(48000, 0n, false)).toBe('Pago de $480.00 anotado · Saldo $0.00');
+  });
+});
 
 describe('Contacto y costo en Datos del envío', () => {
   const detail = (overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
@@ -325,7 +623,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toMatch(/>Apartado<.*>Armar<.*>Listo<.*>Entregar</);
   });
 
-  it.each([[400, 'Falta cobrar', false], [1000, 'Pagado', true], [1200, 'Pagado de más', true]] as const)
+  it.each([[400, 'Falta cobrar', false], [1000, 'Saldo', true], [1200, 'Pagado de más', true]] as const)
     ('muestra el saldo de un pedido con %s centavos y controla Liquidar restante', (amount, label, disabled) => {
       const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
@@ -336,7 +634,9 @@ describe('Pedidos en el árbol renderizado', () => {
       expect(detail).not.toContain('data-stacked');
       const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], advance: false,
         onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
-      expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''} data-variant="quiet">Liquidar restante</button>`);
+      // Lote 1: the shortcut carries its figure when something is still owed.
+      expect(markup).toMatch(new RegExp(`<button${disabled ? ' disabled=""' : ''} data-variant="quiet">Liquidar restante${disabled ? '' : ' · \\$[\\d,.]+'}</button>`));
+      if (!disabled) expect(markup).toMatch(/<div>Falta \$[\d,.]+<\/div>/);
       expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
     });
 
@@ -394,8 +694,57 @@ describe('Pedidos en el árbol renderizado', () => {
       const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments, advance,
         onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
       expect(markup).toContain('aria-checked="true">Transferencia</button>');
-      expect(markup).toContain('>Anticipo sugerido</button>');
+      // $10.00 al 50 % pide $5.00 de anticipo; ya hay $4.00 vigentes, así que el atajo completa $1.00 (lote 1, veredicto de Fable).
+      expect(markup).toContain('>Completar anticipo · $1.00</button>');
     }
+  });
+
+  it('en un pedido cancelado el historial solo deja ver y anular, no anotar otro pago (lote 1, Major 12 de Astra)', () => {
+    const history = (state: OrderRecord['state']) => renderToStaticMarkup(createElement(OrderPayments, { api, order: { ...order, state }, payments: [payment(400)],
+      advance: false, historyFirst: true, onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(history('confirmado')).toContain('Anotar pago adicional');
+    const cancelled = history('cancelado');
+    expect(cancelled).not.toContain('Anotar pago adicional');
+    expect(cancelled).toContain('Anular pago');
+  });
+
+  it('un importe escrito con un saldo que ya cambió se revisa antes de guardar, en cualquier vía (lote 1, Blocker 1 de Astra)', () => {
+    // «Liquidar restante» llenó $480.00 con saldo $480.00; llega el pago de la socia y el saldo queda en $0.00.
+    expect(paymentGuard({ amount: '480.00', balance: 48000n }, 0n, false)).toEqual({ stale: true, reviewedBalance: 48000n });
+    // Tras «Ya revisé el importe», el excedente es deliberado y se coteja contra el saldo que vio.
+    expect(paymentGuard({ amount: '480.00', balance: 0n }, 0n, false)).toEqual({ stale: false, reviewedBalance: 0n });
+    // Desde Entrega, sin escribir nada, el importe es el saldo y se coteja con él.
+    expect(paymentGuard(null, 48000n, true)).toEqual({ stale: false, reviewedBalance: 48000n });
+    expect(paymentGuard(null, 48000n, false)).toEqual({ stale: false, reviewedBalance: undefined });
+  });
+
+  it('un importe mayor que lo que falta se confirma como saldo a favor antes de guardar (lote 1, R2 de Fable, punto 4)', () => {
+    // Falta $5.00 y escribe $8.00: quedan $3.00 a favor de la clienta y el botón espera su confirmación.
+    expect(overpayment(800, 500n, null)).toEqual({ excess: 300n, needsConfirm: true });
+    expect(overpayment(800, 500n, { cents: 800, balance: 500n })).toEqual({ excess: 300n, needsConfirm: false });
+    // Si cambia el importe después de confirmar, se vuelve a confirmar.
+    expect(overpayment(900, 500n, { cents: 800, balance: 500n })).toEqual({ excess: 400n, needsConfirm: true });
+    // Ya liquidado: todo el pago queda a favor.
+    expect(overpayment(200, 0n, null)).toEqual({ excess: 200n, needsConfirm: true });
+    // Astra R2 (O): con $1.00 ya a favor, otros $2.00 dejan $3.00 a favor en total, no $2.00.
+    expect(overpayment(200, -100n, null)).toEqual({ excess: 300n, needsConfirm: true });
+    // Astra R2 (N): si llega otro pago después de confirmar, el excedente nuevo se vuelve a confirmar.
+    expect(overpayment(800, 300n, { cents: 800, balance: 500n })).toEqual({ excess: 500n, needsConfirm: true });
+    expect(overpayment(500, 500n, null)).toEqual({ excess: 0n, needsConfirm: false });
+    expect(overpayment(null, 500n, null)).toEqual({ excess: 0n, needsConfirm: false });
+    const sheet = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [], advance: false,
+      onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(sheet).not.toContain('a favor de la clienta');
+  });
+
+  it('el atajo del anticipo descuenta lo pagado y se oculta cuando ya está cubierto (lote 1, veredicto de Fable)', () => {
+    const sheet = (payments: Payment[]) => renderToStaticMarkup(createElement(OrderPayments, { api, order, payments, advance: false,
+      onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(sheet([])).toContain('>Anticipo sugerido · $5.00</button>');
+    expect(sheet([payment(200)])).toContain('>Completar anticipo · $3.00</button>');
+    const covered = sheet([payment(500)]);
+    expect(covered).not.toMatch(/Anticipo sugerido|Completar anticipo/);
+    expect(covered).toContain('>Liquidar restante · $5.00</button>');
   });
 
   it('conserva título, importes y respaldo visual si el ramo del catálogo fue renombrado o retirado', () => {
@@ -445,7 +794,9 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(fromQuote).toContain('Apartar el pedido');
     expect(fromQuote).toContain('Rosas rojas · Mariana');
     expect(fromQuote).toContain('aria-label="Fecha de entrega · obligatoria" value=""');
-    expect(fromQuote).toContain('disabled="" data-variant="outline">Confirmar pedido</button>');
+    // Lote 1, punto 6: one filled exit, and the suggested deposit named with its figure.
+    expect(fromQuote).toContain('<button disabled="">Confirmar pedido</button>');
+    expect(fromQuote).toContain('<span>Sugerido $5.00</span>');
     expect(fromQuote).toContain('$10.00 total');
     expect(fromQuote).not.toMatch(/Continuar al|Guardar pedido|Convertir en pedido|¿Cuándo lo entregas/);
     expect(fromQuote).not.toContain('data-stacked');

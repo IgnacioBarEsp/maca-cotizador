@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "fix-lote1-verdad",
+  "issue": 399,
+  "reviewedOn": "2026-12-15",
+  "evidenceRef": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía ya lleva a la app y a la evidencia; el lote 1 no cambia el punto de entrada.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El lote 1 corrige dinero, guardado y textos dentro del alcance; fases y horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No abre preguntas para MACA: las decisiones de textos las tomó Fable por delegación.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan de acción no cambia; el lote 1 es el primero del estándar del equipo.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito queda en la V-LISTA del lote 1 y en el PR #402; el registro se actualiza al fusionar.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis y el título no cambian.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

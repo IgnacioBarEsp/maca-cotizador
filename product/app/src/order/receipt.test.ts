@@ -122,3 +122,28 @@ describe('P-15 A′: el comprobante suma Ramo y Envío cuando el envío tiene co
     expect(output).not.toMatch(/_PRIVAD|90324|903\.24/);
   });
 });
+
+describe('comprobante de un pedido cancelado (lote 1, Blocker 4 de Astra)', () => {
+  const pago = { id: 'p1', orderId: order.id, amountCents: 400, method: 'efectivo' as const, effectiveDate: '2026-11-29', createdAt: '2026-11-29T05:00:00Z', createdBy: 'ficticia', note: null, reverses: null };
+  const cancelled = { ...order, state: 'cancelado' as const, fields: { ...order.fields, cancelOutcome: 'reembolso' } };
+
+  it('no cobra un saldo y dice el acuerdo, sin afirmar que ya se devolvió', () => {
+    const receipt = projectReceipt(cancelled, [pago]);
+    expect(receipt.balance).toBe('Cancelado · Acuerdo: Reembolso');
+    const text = receiptText(receipt);
+    expect(text).not.toMatch(/Saldo/);
+    expect(text).not.toMatch(/devuel/i);
+    expect(text).toContain('Pagado · $4.00');
+  });
+
+  it('con «Ninguno» y lo pagado, el dinero queda anotado como pagado y nada se debe ni se devuelve (R2 de Fable, punto 8)', () => {
+    const receipt = projectReceipt({ ...cancelled, fields: { ...order.fields, cancelOutcome: 'ninguno' } }, [pago]);
+    expect(receipt.paid).toBe('Pagado · $4.00');
+    expect(receipt.balance).toBe('Cancelado · Acuerdo: Ninguno');
+    expect(receiptText(receipt)).not.toMatch(/Saldo|a favor|devuel/i);
+  });
+
+  it('sin acuerdo anotado dice solo «Cancelado»', () => {
+    expect(projectReceipt({ ...cancelled, fields: { ...order.fields } }, [pago]).balance).toBe('Cancelado');
+  });
+});

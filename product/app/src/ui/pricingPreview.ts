@@ -1,14 +1,14 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { priceFromCosts, PricingRangeError, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, realPercentLabels, repeatedPercentFactors, shownPercentCollisions, stalePercentNames, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
 import { modelCost, readWorkshopPricing, type Catalog } from '../catalog/repository';
 import { referenceName } from './labels';
 
-export const pricingMoney = (cents: number | bigint) => formatMoney(cents).replace(/\.00$/, '');
+export const pricingMoney = (cents: number | bigint) => formatMoney(cents);
 
 export function priceGainLabel(priceCents: number, costCents: number): string {
   const gain = priceCents - costCents;
@@ -65,11 +65,11 @@ export interface PriceDraft {
 
 export function compilePriceDraft({ pricing, newIds }: PriceDraft): WorkshopPricing {
   const base = pricing.prices.find((price) => price.isBase);
-  return { mode: 'independent', prices: pricing.prices.map((price) => ({
+  return { mode: 'independent', prices: realPercentLabels(pricing.prices.map((price) => ({
     ...price,
     label: price.label.trim(),
     percent: base && isMultiplier(base.multiplier) && isMultiplier(price.multiplier) && newIds.includes(price.id) ? percentOfFactor(base.multiplier, price.multiplier) : price.percent,
-  })) };
+  }))) };
 }
 
 export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): string | null {
@@ -80,6 +80,39 @@ export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): st
   if (staleCount === 1) return 'Hay un precio para revisar en tu cotización.';
   if (staleCount > 1) return `Hay ${staleCount} precios para revisar en tu cotización.`;
   return null;
+}
+
+const listNames = (prices: WorkshopPrice[]) => {
+  const names = prices.map((price) => `«${priceName(price)}»`);
+  return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+};
+
+/**
+ * Why the list can't be saved because an «Al N %» name would contradict its multiplier, or null. Rule (revisión #402,
+ * punto 9 and revisión D): every «Al N %» must show a whole percentage no other one shows, and say it. In order:
+ * 1. Two on the same multiplier: «al 69 % −33 %» and «al 67 %» were the same ×1.75.
+ * 2. Two on different multipliers that round to the same percentage: ×1.75 and ×1.768 are both 69 % of ×2.55.
+ * 3. A name left with another percentage (the rename was refused): «Al 68 % −31 %».
+ * She changes or removes one; no saved name is changed for her, so sent quotes keep theirs.
+ */
+export function repeatedPercentPriceNotice(pricing: WorkshopPricing): string | null {
+  const group = repeatedPercentFactors(pricing.prices)[0];
+  if (group) return `${listNames(group)} quedaron en el mismo ×${group[0]!.multiplier.trim()}. Cambia uno o quita uno para guardar.`;
+  const shown = shownPercentCollisions(pricing.prices)[0];
+  if (shown) {
+    const multipliers = shown.prices.map(({ multiplier }) => `×${multiplier.trim()}`);
+    return `${listNames(shown.prices)} se ven como el mismo ${shown.percent} % (${multipliers.slice(0, -1).join(', ')} y ${multipliers.at(-1)}). Cambia uno o quita uno para guardar.`;
+  }
+  const stale = stalePercentNames(pricing.prices)[0];
+  if (stale) return `«${priceName(stale.price)}» ya no dice su porcentaje: ×${stale.price.multiplier.trim()} es el ${stale.percent} % de tu precio completo. Cambia ese precio o quítalo para guardar.`;
+  return null;
+}
+
+/** Whether «Guardar precios» can save the compiled list, and the notice that says why not (only while she edits). */
+export function pricingSaveState(compiled: WorkshopPricing, editing: boolean) {
+  const readable = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
+  const notice = editing ? repeatedPercentPriceNotice(compiled) : null;
+  return { readable, notice, valid: readable && !notice };
 }
 
 export function invalidPricingPriceNames(pricing: WorkshopPricing): string[] {

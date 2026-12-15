@@ -59,13 +59,13 @@ describe('el servidor rechaza un envío', () => {
       expect(report).toMatchObject({ state: 'backoff', pending: 1 });
       expect((await store.listPending()).map(({ op }) => op.opId)).toEqual(['op-1']);
       expect(await store.listFailed()).toEqual([]);
-      expect(saveStatus({ linked: true, state: report.state, pending: report.pending, notices: 0 }).label).toBe('1 por enviar al tener internet');
+      expect(saveStatus({ linked: true, state: report.state, pending: report.pending, notices: 0 }).label).toBe('Por guardar · 1 solo aquí');
     }
     expect(server.applied.size).toBe(0);
 
     const done = await engine.sync();
     expect(done).toMatchObject({ state: 'synced', pending: 0 });
-    expect(saveStatus({ linked: true, state: done.state, pending: done.pending, notices: 0 }).label).toBe('Todo guardado');
+    expect(saveStatus({ linked: true, state: done.state, pending: done.pending, notices: 0 }).label).toBe('Guardado');
     await engine.sync();
     // The same opId every time, so the server can only apply it once; nothing is sent after the ack.
     expect(server.received).toEqual([['op-1'], ['op-1'], ['op-1']]);

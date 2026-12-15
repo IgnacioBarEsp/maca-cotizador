@@ -2,8 +2,9 @@
 // lo que pasó, y nunca mandan la credencial del teléfono sin tenerla.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AccountClient, ACCOUNT_LEFT_FIREBASE, changePassword, PASSWORD_ACCOUNT_GONE, SignUpError, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, requestAccess, signUpWithPassword,
+  AccountClient, ACCOUNT_LEFT_FIREBASE, changePassword, PASSWORD_ACCOUNT_GONE, SignUpError, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, linkDevice, OFFLINE, requestAccess, signUpWithPassword,
 } from './identity';
+import { floristError } from '../shell/floristError';
 
 const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 afterEach(() => vi.unstubAllGlobals());
@@ -34,6 +35,26 @@ describe('crear cuenta y pedir acceso', () => {
     await expect(requestAccess('https://api.ejemplo.test', 't', 'Ana')).rejects.toThrow('Hay muchas solicitudes esperando.');
     vi.stubGlobal('fetch', answer(500, { error: 'internal', message: 'detalle interno' }));
     await expect(requestAccess('https://api.ejemplo.test', 't', 'Ana')).rejects.toThrow('No pude enviar tu solicitud');
+  });
+});
+
+// Revisión Astra #402, punto 10: tras autenticar, una caída de red al vincular o al pedir acceso dice la causa.
+describe('sin conexión después de autenticar', () => {
+  const offline = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+
+  it('vincular el teléfono dice que no hay conexión', async () => {
+    vi.stubGlobal('fetch', offline);
+    const error = await linkDevice('https://api.ejemplo.test', 't', { installId: 'i' }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(OFFLINE);
+    expect(floristError(error)).toBe(OFFLINE);
+  });
+
+  it('pedir acceso dice que no hay conexión', async () => {
+    vi.stubGlobal('fetch', offline);
+    const error = await requestAccess('https://api.ejemplo.test', 't', 'Ana').catch((caught: unknown) => caught);
+    expect((error as Error).message).toBe(OFFLINE);
+    expect(floristError(error, 'No pude crear tu cuenta.')).toBe(OFFLINE);
   });
 });
 

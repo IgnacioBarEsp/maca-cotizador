@@ -171,7 +171,7 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
   const api = {
     ...data, phase, welcomeReady: true, welcomeOpen: false, requestUnlock: async () => setPhase('lista'), session: { ...session, dataScope }, message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
-    failed: [], conflicts: [], remindersAvailable: false,
+    failed: [], conflicts: [], recovered: [], remindersAvailable: false,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
       try {
         const gate = beforeChange;

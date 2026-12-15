@@ -294,7 +294,7 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
   if (!detail.includes('<RecipeRow key={index} plain')
     || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
   // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
-  if (!detail.includes(`<ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />`)
+  if (!detail.includes(`<ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />`)
     || !detail.includes('<ActionRow label="Cancelar pedido" tone="danger"')
     || !detail.includes('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>')
     || /^\s*cancelRow:\s*\{|<Button variant="quiet" label="(?:Comprobante del pedido|Volver a un estado anterior)"/m.test(detail)) violations.push('pie del pedido en filas');
@@ -1035,7 +1035,8 @@ describe('contrato visual', () => {
     expect(wizard).toContain('<PaperRow');
     expect(wizard).not.toMatch(/\bdepositPaper\b/);
     expect(wizard.indexOf('<ShopDateWrite')).toBeLessThan(wizard.indexOf('label="Entrega"'));
-    expect(wizard).toContain('variant="outline" label={busy');
+    // Lote 1, punto 6: «Confirmar pedido» is the one filled exit of the wizard.
+    expect(wizard).toContain("<Button label={busy ? 'Guardando…' : 'Confirmar pedido'} busy={busy}");
     expect(sale).toContain('variant="outline" wrapLabel');
     expect(wizard + sale).not.toContain('<Photo');
     for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
@@ -1083,8 +1084,8 @@ describe('contrato visual', () => {
   it('el saldo del detalle va directo sobre el fondo sin recuadro ni borde exterior', () => {
     const detail = source('OrderDetail.tsx');
     expect(balanceAncestorStyles(detail)).not.toMatch(/\b(?:backgroundColor|borderWidth|borderColor|borderRadius)\b/);
-    withMutatedCopy('OrderDetail.tsx', '<View style={styles.group}>\n          <Body muted>{balanceLabel}</Body>',
-      '<View style={{ backgroundColor: color.softGold }}>\n          <Body muted>{balanceLabel}</Body>', (read) => {
+    withMutatedCopy('OrderDetail.tsx', "<View style={styles.group}>\n          {state === 'cancelado' && stale ? <>",
+      "<View style={{ backgroundColor: color.softGold }}>\n          {state === 'cancelado' && stale ? <>", (read) => {
         expect(balanceAncestorStyles(read('OrderDetail.tsx'))).toMatch(/\bbackgroundColor\b/);
       });
   });

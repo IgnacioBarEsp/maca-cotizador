@@ -71,7 +71,7 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         await button('Calcular porcentaje').click();
         const calculated = page.locator('[aria-live="polite"]').filter({ hasText: /^Es \d+ % / });
         await calculated.waitFor();
-        assert.match(await calculated.innerText(), /^Es 20 % menos que tu primer precio( y pierdes \$[\d,]+)?\.$/);
+        assert.match(await calculated.innerText(), /^Es 20 % menos que tu primer precio( y pierdes \$[\d,]+\.\d{2})?\.$/);
         await page.getByRole('slider').filter({ visible: true }).press('ArrowLeft');
         await calculated.filter({ hasText: /^Es 21 % menos / }).waitFor();
         // INFORME-GEMINI-387 Major 1: the figures sit inside the slider's box, so its focus ring never crosses them.
@@ -95,7 +95,7 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         await base.click();
         await live.first().waitFor();
         assert.match(await live.first().innerText(),
-          /^Te cuesta \$[\d,]+ y aquí lo vendes en [\d.]+ veces eso: \$[\d,]+\. Desliza para cambiarlo\.$/);
+          /^Te cuesta \$[\d,]+\.\d{2} y aquí lo vendes en [\d.]+ veces eso: \$[\d,]+\.\d{2}\. Desliza para cambiarlo\.$/);
         // Round 2 (Blocker): the row's name, her data, never enters the sentence.
         assert.equal((await live.first().innerText()).includes(baseName), false, 'el nombre de la fila no entra en la línea');
         assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[aria-live]')), false, 'el foco no va a la línea');
@@ -109,7 +109,7 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         await discount.click();
         await live.first().filter({ hasText: /^Aquí es / }).waitFor();
         assert.match(await live.first().innerText(),
-          /^Aquí es (\d+ % (menos|más) que|lo mismo que) tu primer precio, que es \$[\d,]+: lo vendes en \$[\d,]+( y pierdes \$[\d,]+)?\. Desliza para cambiarlo\.$/);
+          /^Aquí es (\d+ % (menos|más) que|lo mismo que) tu primer precio, que es \$[\d,]+\.\d{2}: lo vendes en \$[\d,]+\.\d{2}( y pierdes \$[\d,]+\.\d{2})?\. Desliza para cambiarlo\.$/);
         assert.equal((await live.first().innerText()).includes(discountName), false, 'el nombre del descuento no entra en la línea');
         // The figures of the ruler grow with the text up to 200 % (round 2, Major 4).
         const figure = await slider.evaluate((element) => {
@@ -128,12 +128,13 @@ test('Tutorial de Precios y descuentos en Edge (P-39)', { timeout: 300_000 }, as
         await slider.focus();
         await page.keyboard.press('ArrowRight');
         await live.first().filter({ hasText: /^Ahora es/ }).waitFor();
-        assert.match(await live.first().innerText(), /^Ahora es (\d+ % (menos|más) que|lo mismo que) tu primer precio: lo vendes en \$[\d,]+( y pierdes \$[\d,]+)?\.$/);
+        assert.match(await live.first().innerText(), /^Ahora es (\d+ % (menos|más) que|lo mismo que) tu primer precio: lo vendes en \$[\d,]+\.\d{2}( y pierdes \$[\d,]+\.\d{2})?\.$/);
         assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'slider', 'el foco se queda en la regla');
         const understood = button('Entendido');
         await target(understood);
         // Round 2 (Major 4): «Entendido» and «Quitar» keep 8 px of air from the ruler, and «Quitar» is not underlined.
-        const remove = button('Quitar ' + discountName);
+        // Lote 1: a tier named «Al N %» shows its real percentage while it is edited, so after the step it may be renamed.
+        const remove = button(/^Al \d+ %$/.test(discountName) ? /^Quitar Al \d+ %$/ : 'Quitar ' + discountName);
         await target(remove);
         const [above, ruler, below] = await Promise.all([understood.boundingBox(), slider.boundingBox(), remove.boundingBox()]);
         assert.ok(ruler.y - (above.y + above.height) >= 7.5, 'aire entre «Entendido» y la regla: ' + (ruler.y - above.y - above.height));

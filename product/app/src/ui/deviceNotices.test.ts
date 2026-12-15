@@ -181,3 +181,12 @@ it('re-revisión nube 262a (N3): solo dice que «el pago original sigue contando
   expect(refused('bad_fields:method:valor')).toBe(`${subject} No se aplicó. Revísala en Pedidos.`);
   for (const reason of ['unknown_payment', 'gone', 'unknown_order', 'bad_fields:method:valor']) expect(refused(reason)).not.toMatch(/sigue contando/);
 });
+
+it('un rechazo de algo que solo está en este teléfono dice lo que sí funciona: borrarlo y crearlo otra vez (lote 1, veredicto de Fable)', () => {
+  const luna = { localSeq: 1, op: { ...op, entity: 'model' as const, entityId: 'luna', kind: 'create' as const, fields: { name: 'Ramo Luna' } }, record: null, reason: 'bad_fields:name:texto' };
+  expect(failedChangeNotice(luna)).toBe('Ramo «Ramo Luna». No se guardó en tu cuenta. Bórralo aquí y vuelve a crearlo con otro nombre.');
+  expect(failedChangeNotice({ ...luna, reason: 'bad_fields:priceCents:monto' })).toMatch(/No se guardó en tu cuenta\. Bórralo aquí y vuelve a crearlo\.$/);
+  // Lo que ya está en la cuenta no se borra: su aviso conserva la causa.
+  expect(failedChangeNotice({ ...luna, op: { ...luna.op, kind: 'update' as const }, record: { ...record, entity: 'model', id: 'luna', fields: { name: 'Ramo Luna' } } }))
+    .toBe('Ramo «Ramo Luna». Revisa el nombre.');
+});

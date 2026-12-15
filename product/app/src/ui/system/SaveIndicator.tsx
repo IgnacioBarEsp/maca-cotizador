@@ -15,6 +15,7 @@ import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { toneColors, type Tone } from './Pills';
 import { heights, radii, spacing } from './tokens';
+import { OFFLINE_EMPTY_DETAIL, saveStateText } from '../saveStatus';
 
 export type SaveState =
   | { kind: 'guardado' }
@@ -47,20 +48,21 @@ type Look = {
 };
 
 /** Fable (J): sin red y sin nada pendiente. Nunca «Guardado»: lo de antes está en la cuenta, lo nuevo se queda aquí. */
-export const OFFLINE_EMPTY_DETAIL = 'Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.';
+// One text for the app and the system (#402): the closed list and the offline detail are written in `saveStatus.ts`.
+export { OFFLINE_EMPTY_DETAIL };
 
 function look(state: SaveState): Look {
   switch (state.kind) {
-    case 'guardado': return { text: 'Guardado', tone: 'salvia', filled: false, icon: 'check' };
+    case 'guardado': return { text: saveStateText(state), tone: 'salvia', filled: false, icon: 'check' };
     case 'sin-conexion':
       return state.local > 0
-        ? { text: `Sin conexión · ${state.local} solo aquí`, tone: 'ocre', filled: true, icon: null }
-        : { text: 'Sin conexión', tone: 'neutro', filled: false, icon: 'sin-red', detail: OFFLINE_EMPTY_DETAIL };
-    case 'por-guardar': return { text: `Por guardar · ${state.local} solo aquí`, tone: 'ocre', filled: true, icon: null };
+        ? { text: saveStateText(state), tone: 'ocre', filled: true, icon: null }
+        : { text: saveStateText(state), tone: 'neutro', filled: false, icon: 'sin-red', detail: OFFLINE_EMPTY_DETAIL };
+    case 'por-guardar': return { text: saveStateText(state), tone: 'ocre', filled: true, icon: null };
     case 'por-resolver':
-      return { text: `${state.offline ? 'Sin conexión · ' : ''}${state.count} por resolver`, tone: 'terracota', filled: true, icon: null };
-    case 'comprobando': return { text: 'Comprobando…', tone: 'neutro', filled: false, icon: null };
-    case 'sin-cuenta': return { text: 'Solo en este teléfono', tone: 'neutro', filled: false, icon: null };
+      return { text: saveStateText(state), tone: 'terracota', filled: true, icon: null };
+    case 'comprobando': return { text: saveStateText(state), tone: 'neutro', filled: false, icon: null };
+    case 'sin-cuenta': return { text: saveStateText(state), tone: 'neutro', filled: false, icon: null };
   }
 }
 

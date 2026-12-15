@@ -3,9 +3,9 @@ import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } f
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
+import { amountOnBlur, formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
 import {
-  futurePaymentDate, PAYMENT_NAMES, paymentReviewLine, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, similarNotice, similarPayments, suggestedAdvance,
+  CANCELLED_TAKES_NO_PAYMENT, futurePaymentDate, PAYMENT_NAMES, paymentReviewLine, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, similarNotice, similarPayments, suggestedAdvance,
   type Payment, type RecoveredPaymentInfo,
 } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -17,9 +17,33 @@ import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } fro
 import { useSheetState } from './sheet';
 import { space, type } from './theme';
 
+/**
+ * Lote 1 (Astra B1): an amount she wrote (or a shortcut filled) remembers the balance she saw. If another payment moves
+ * that balance first, the sheet asks her to review before saving, and the write itself checks that balance under the
+ * lock, so «Liquidar restante» never pays twice. After «Ya revisé el importe» an overpayment is deliberate.
+ */
+export function paymentGuard(draft: { amount: string; balance: bigint } | null, balance: bigint, settleBalance: boolean) {
+  if (draft) return { stale: draft.balance !== balance, reviewedBalance: draft.balance };
+  return { stale: false, reviewedBalance: settleBalance ? balance : undefined };
+}
+
+/**
+ * Lote 1 (R2 de Fable, punto 4): a payment larger than what is owed is kept, as the spec keeps two offline deposits that
+ * add up to more than the total, but only after she confirms the excess as a balance in the client's favour. A change of
+ * the amount after confirming asks again.
+ */
+export function overpayment(cents: number | null, balance: bigint, confirmed: { cents: number; balance: bigint } | null): { excess: bigint; needsConfirm: boolean } {
+  if (!cents || cents <= 0) return { excess: 0n, needsConfirm: false };
+  // Astra R2 (O): what stays in the client's favour after this payment, adding what was already in her favour.
+  const after = BigInt(cents) - balance;
+  const excess = after > 0n ? after : 0n;
+  // Astra R2 (N): she confirmed this amount over this balance; another payment arriving meanwhile asks again.
+  return { excess, needsConfirm: excess > 0n && !(confirmed?.cents === cents && confirmed.balance === balance) };
+}
+
 export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, saving = false, onBack, onPaymentSaved, onSavingChange }: {
   api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
-  settleBalance?: boolean; historyFirst?: boolean; saving?: boolean; onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
+  settleBalance?: boolean; historyFirst?: boolean; saving?: boolean; onPaymentSaved: (cents: number) => void; onSavingChange: (saving: boolean) => void;
 }) {
   const { balance } = paymentSummary(order.totalCents, payments);
   const reversed = new Set(payments.map((payment) => payment.reverses));
@@ -31,18 +55,26 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const [date, setDate] = useSheetState('payment.date', () => localDate(today));
   const [note, setNote] = useSheetState('payment.note', '');
   const [reversing, setReversing] = useSheetState<string | null>('payment.reversing', null);
+  const [overConfirmed, setOverConfirmed] = useSheetState<{ cents: number; balance: bigint } | null>('payment.overpay', null);
   // `saving` is the order's: a write that started before the lock still blocks the buttons when the sheet opens again.
   const [writingHere, setBusy] = useState(false);
   const busy = writingHere || saving;
   const [saved, setSaved] = useState('');
   const writing = useRef(false);
-  const suggested = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
+  const savedCents = useRef(0);
+  // Lote 1 (veredicto de Fable): the shortcut fills what is still missing of the deposit, never the whole deposit again;
+  // once the deposit is covered it goes, and «Liquidar restante» is the only shortcut left.
+  const paid = BigInt(order.totalCents) - balance;
+  const deposit = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
+  const suggested = Math.max(0, deposit - Number(paid > 0n ? paid : 0n));
+  const suggestedLabel = (paid > 0n ? 'Completar anticipo · ' : 'Anticipo sugerido · ') + formatMoney(suggested);
   const amount = draft?.amount ?? (settleBalance && balance > 0n ? moneyInput(Number(balance)) : '');
   const setAmount = (amount: string) => setDraft({ amount, balance: draft?.balance ?? balance });
-  const balanceChanged = !!settleBalance && draft !== null && draft.balance !== balance;
+  const { stale: balanceChanged, reviewedBalance } = paymentGuard(draft, balance, !!settleBalance);
   const balanceMessage = balance < 0n ? 'Pagado de más: ' + formatMoney(-balance) + '.'
     : balance === 0n ? 'El pedido ya está liquidado.' : 'El saldo cambió a ' + formatMoney(balance) + '.';
   const cents = parseMoney(amount);
+  const { excess, needsConfirm } = overpayment(cents, balance, overConfirmed);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
   const locked = busy || !api.ordersEnabled;
   const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
@@ -61,8 +93,9 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
         } else {
           // If MACA locked while it was being saved, the sheet must not open again with a payment already written.
           setDraft(null);
+          setOverConfirmed(null);
           setNote('');
-          onPaymentSaved();
+          onPaymentSaved(savedCents.current);
         }
       }
     } finally {
@@ -75,16 +108,21 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
   return <>
     <Heading>{advance ? 'Anotar anticipo' : historyFirst ? 'Ver pagos' : 'Anotar pago'}</Heading>
+    {/* Lote 1, punto 1: what is still owed stays in sight while she writes the amount. */}
+    {!historyFirst && balance > 0n && order.state !== 'cancelado' && <Body>Falta {formatMoney(balance)}</Body>}
     {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
-    {historyFirst && method === null && !reversing && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setMethod(suggestMethod())} />}
-    {!reversing && method !== null && <View>
+    {/* Lote 1 (Astra M12): a cancelled order keeps its history and «Anular pago», never another payment. */}
+    {historyFirst && method === null && !reversing && order.state !== 'cancelado' && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setMethod(suggestMethod())} />}
+    {/* R2 de Astra (Major 12): a cancellation that arrives with the sheet open ends the payment being written. */}
+    {!reversing && method !== null && order.state === 'cancelado' && !historyFirst && <Notice>{CANCELLED_TAKES_NO_PAYMENT}</Notice>}
+    {!reversing && method !== null && order.state !== 'cancelado' && <View>
       <OrderWrite plainLabel inkControl label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
-        editable={!locked} value={amount} onChangeText={setAmount} />
+        editable={!locked} value={amount} onChangeText={setAmount} onBlur={() => { if (amountOnBlur(amount) !== amount) setAmount(amountOnBlur(amount)); }} />
       <Row>
-        {(advance || (!settleBalance && !historyFirst && suggested > 0)) &&
-          <Button compact variant="quiet" label="Anticipo sugerido" disabled={locked || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />}
-        <Button compact variant="quiet" label="Liquidar restante" disabled={locked || balance <= 0n}
+        {suggested > 0 && (advance || (!settleBalance && !historyFirst)) &&
+          <Button compact variant="quiet" label={suggestedLabel} disabled={locked} onPress={() => setAmount(moneyInput(suggested))} />}
+        <Button compact variant="quiet" label={'Liquidar restante' + (balance > 0n ? ' · ' + formatMoney(balance) : '')} disabled={locked || balance <= 0n}
           onPress={() => settleBalance ? setDraft(null) : setAmount(moneyInput(Number(balance)))} />
       </Row>
       {balanceChanged && <>
@@ -93,6 +131,10 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
           onPress={() => setDraft((current) => current && { ...current, balance })} />
       </>}
       {settleBalance && !balanceChanged && balance <= 0n && <Notice>{balanceMessage}</Notice>}
+      {!balanceChanged && excess > 0n && <>
+        <Notice>{(balance > 0n ? 'Es más de lo que falta' : 'Ya está liquidado') + ': quedan ' + formatMoney(excess) + ' a favor de la clienta.'}</Notice>
+        {needsConfirm && <Button compact variant="quiet" label="Sí, anotar de más" disabled={locked} onPress={() => cents && setOverConfirmed({ cents, balance })} />}
+      </>}
       <Heading>Forma de pago</Heading>
       <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
         {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}
@@ -102,11 +144,12 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
         <ShopDateWrite plainLabel inkControl label="Fecha en que se recibió" now={today} editable={!locked} value={date} onDate={setDate} />
         <OrderWrite plainLabel inkControl label="Nota del pago" accessibilityHint="Opcional" editable={!locked} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
-      <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={locked || balanceChanged || cents === null || cents <= 0}
+      <Button label={advance ? 'Guardar anticipo' : 'Guardar pago'} busy={busy} disabled={locked || balanceChanged || needsConfirm || cents === null || cents <= 0}
         onPress={() => {
-          if (!cents || balanceChanged) return;
+          if (!cents || balanceChanged || needsConfirm) return;
+          savedCents.current = cents;
           void run(() => api.change((deps) => savePayment(deps, order.id,
-            { amountCents: cents, method, effectiveDate: date, note }, undefined, settleBalance ? balance : undefined)), paymentCue(balance, cents));
+            { amountCents: cents, method, effectiveDate: date, note }, undefined, reviewedBalance ?? (excess > 0n ? balance : undefined))), paymentCue(balance, cents));
         }} />
       {error}
     </View>}
@@ -140,8 +183,11 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
   const [today] = useState(() => new Date());
   const dataScope = api.session?.dataScope;
   const [reviewing, setReviewing] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  const [picked, setChosen] = useState<string | null>(null);
+  // Lote 1 (Astra B3): an order cancelled after she picked it leaves the list, and her choice and review go with it.
+  const chosen = picked && orders.some((order) => order.id === picked && order.state !== 'cancelado') ? picked : null;
+  const [checked, setConfirmed] = useState(false);
+  const confirmed = chosen !== null && checked;
   // #262: the day she writes when the refused payment carried a future one.
   const [fixedDate, setFixedDate] = useState('');
   const [busy, setBusy] = useState(false);

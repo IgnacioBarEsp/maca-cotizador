@@ -4,6 +4,7 @@ import { projectReceipt, receiptBreakdownLines, receiptPhotoKey, receiptText, ty
 import type { OrderRecord } from '../order/repository';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
+import { StaleViewNotice } from './StaleViewNotice';
 import type { SessionApi } from '../shell/useSession';
 import { useImageSource } from './useImage';
 import { AmountPanel, BackBar, Body, Button, Screen, Title, useBack } from './kit';
@@ -141,6 +142,19 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
         onPress={() => void share()}
         style={styles.footerAction}
       />
+    </View>
+  );
+
+  // R2 de Astra (A): after a write whose view was not read again, the payments here may be old. Nothing is projected or
+  // shared until a read works: a receipt with an old balance would go to the client.
+  if (api.viewStale) return (
+    <View style={styles.root}>
+      <BackBar label="Pedido" onPress={onBack} />
+      <Screen contentStyle={styles.content}>
+        <Title>Comprobante del pedido</Title>
+        <StaleViewNotice api={api} label="Volver a leer el pedido" />
+        <Body>El comprobante se ve al volver a leer el pedido.</Body>
+      </Screen>
     </View>
   );
 
