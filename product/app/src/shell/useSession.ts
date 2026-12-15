@@ -1243,14 +1243,16 @@ export function useSession() {
     /** Astra R2 (A): a saved write whose view was not read again; money on screen may be old until a read works. */
     viewStale,
     /** Reads the view again (the way out of `viewStale` on a phone without an account, which has no sync to do it). */
-    reread: async () => {
+    reread: async (): Promise<boolean> => {
       const current = sessionRef.current;
-      if (!current) return;
+      if (!current) return false;
       try {
         await refresh(current);
         setMessage((value) => (value === REFRESH_FAILED ? '' : value));
+        return true;
       } catch {
         setMessage(REFRESH_FAILED);
+        return false;
       }
     },
     reminderStatus,

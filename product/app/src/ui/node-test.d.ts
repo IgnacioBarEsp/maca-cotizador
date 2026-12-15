@@ -18,6 +18,10 @@ declare module 'node:os' {
 declare module 'node:path' {
   export function join(...parts: string[]): string;
   export function dirname(path: string): string;
+  export function resolve(...parts: string[]): string;
+}
+declare module 'node:module' {
+  export function createRequire(path: string): (id: string) => unknown;
 }
 declare const __dirname: string;
 

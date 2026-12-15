@@ -25,4 +25,4 @@
 
 ## Revisión adversarial
 
-Ver `docs/residencia/evidence/E-080-lote1-verdad-p44.md` y la lista V del lote 1.
+Ver `docs/residencia/evidence/E-081-lote1-verdad-p44.md` y la lista V del lote 1.

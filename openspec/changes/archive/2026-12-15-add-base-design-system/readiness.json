@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 400,
+  "change": "add-base-design-system",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/add-base-design-system/tasks.md · openspec validate --strict del change: válido (14 dic).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/add-base-design-system/proposal.md · Propuesta, TLDR, línea base, diseño, tareas, delta y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · Enlaces relativos de P-45 al change, a las capturas y a la hoja de contactos; CI 12/12 en 33ec6573.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-45 enlaza el change, el issue, las capturas y la hoja de contactos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/add-base-design-system/tasks.md · PASS y pendientes separados; solo datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/add-base-design-system/tasks.md · El diff no agrega credenciales; EXPO_PUBLIC_FIREBASE_API_KEY=ficticia solo en el script de capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/add-base-design-system/proposal.md · Una dependencia nueva, lucide-react-native 1.91.0 (ISC), exacta; gorhom y sonner descartados por módulos nativos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/add-base-design-system/tasks.md · Vitest app 1537/1537 (src/ui/system 217); 12 alteraciones de F, G, H e I fallan en unitarias (3.9).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/src/ui/system/tokens.test.ts · Contraste 4.5:1 de texto y 3:1 del borde en Día y Noche; controles de 48; nombres hablados en cada control.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/lote2/hoja-de-contactos.png · 95 tomas reales en Edge a 360 × 800, Día y Noche, 100 % y 200 %; 0 problemas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/lote2/capturas.md · Día y Noche al 100 % y 200 % sin palabras partidas ni fuera de la pantalla.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-base-design-system/tasks.md",
+      "justification": "Fable (veredicto y R2), Astra (R1 y R2), Reemplazo Astra (R3: F y G parciales, X) y QA PR (R4 sobre 33ec6573): 0 Blocker y 0 Major abiertos, CI 12/12; Z corregido después (3.10). X (cableado en React) y V (orden de la modalidad) quedan como Minor para el lote 3.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-base-design-system/proposal.md",
+      "justification": "#400.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-base-design-system/proposal.md",
+      "justification": "Carpeta nueva src/ui/system, App.tsx tras la puerta de desarrollo y QA, registro de flujos y documentación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-base-design-system/tasks.md",
+      "justification": "Revisado por Fable (R2), Astra (R1 y R2), Reemplazo Astra (R3) y QA PR (R4, 0 Blocker y 0 Major); ver 3.7 a 3.10.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-base-design-system/brownfield-baseline.md",
+      "justification": "Lote 1 abierto en otra sesión; P-44 es suyo y este change usa P-45.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Tokens de la sección 5 del veredicto contra la vitrina capturada.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/system/Button.test.ts",
+      "justification": "Roles, nombres, aria-disabled, aria-busy y regiones vivas comprobados en el HTML de cada componente.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/system/SaveIndicator.tsx",
+      "justification": "Esqueleto tras 300 ms, tres vacíos, campo con error, botón deshabilitado con causa, borrado que falla con su línea, «Sin conexión» y «Sin conexión · 2 solo aquí».",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; ninguna pantalla usa todavía src/ui/system.",
+    "status": "verified",
+    "evidence": "openspec/changes/add-base-design-system/proposal.md",
+    "justification": "La vitrina no entra a la exportación de producción (medido)."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/add-base-design-system/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

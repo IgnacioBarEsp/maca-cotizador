@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "add-base-design-system",
+  "date": "2026-12-15",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Sistema base del lote 2 (#400, P-45). Revisiones de Fable, Astra, Reemplazo Astra y QA PR: 0 Blocker y 0 Major abiertos; Z (línea de error del borrado) corregido. No son deuda: X (siete alteraciones del cableado React de hoja, confirmación y botón siguen verdes en unitarias; las cubre Edge) y V (la modalidad va detrás del nombre en dos renglones y delante en el tercero) son Minor anotados para el lote 3, cuando las pantallas usen estos componentes. Ninguna pantalla usa todavía src/ui/system."
+}

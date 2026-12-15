@@ -1,0 +1,47 @@
+// Botón de ícono (tokens.css, `.btn-icono`): 48 × 48, sin borde ni relleno en reposo, ícono Lucide de 24. Al presionar
+// aparece el relleno tonal en cápsula. El nombre hablado es obligatorio: un ícono solo no dice qué hace.
+// Solo tonos neutros (tinta o meta): un ícono que borra no vive aquí, va en un menú con su confirmación o su deshacer.
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { SystemIcon } from './Icon';
+import { useSystem } from './SystemProvider';
+import { tonalOf } from './tonal';
+import { DISABLED_OPACITY, heights, iconTokens, radii, type Palette } from './tokens';
+
+export type IconTone = 'tinta' | 'meta';
+
+export interface IconButtonProps {
+  icon: LucideIcon;
+  /** Obligatorio: «Cerrar», «Buscar», «Más opciones». */
+  label: string;
+  onPress: () => void;
+  tone?: IconTone;
+  disabled?: boolean;
+}
+
+export function iconButtonColor(c: Palette, tone: IconTone): string {
+  return tone === 'meta' ? c.meta : c.ink;
+}
+
+export function IconButton({ icon, label, onPress, tone = 'tinta', disabled = false }: IconButtonProps) {
+  const { c } = useSystem();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={0}
+      style={({ pressed }) => [styles.base, { opacity: disabled ? DISABLED_OPACITY : 1, backgroundColor: pressed && !disabled ? tonalOf(c) : 'transparent' }]}
+    >
+      <View pointerEvents="none">
+        <SystemIcon icon={icon} color={iconButtonColor(c, tone)} size={iconTokens.size} />
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: { width: heights.touch, height: heights.touch, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+});

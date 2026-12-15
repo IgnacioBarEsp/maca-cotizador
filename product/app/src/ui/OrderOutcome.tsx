@@ -12,8 +12,7 @@ import { ActionRow, ActionRows, Body, Button, Heading, Notice } from './kit';
 import { OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { useSheetState } from './sheet';
 import { color, space, type } from './theme';
-import { StaleViewNotice } from './StaleViewNotice';
-import { REFRESH_FAILED } from '../shell/session-action';
+import { screenMessage, StaleViewNotice } from './StaleViewNotice';
 
 export const OUTCOMES: Record<CancelOutcome | '', string> = { '': '', ...CANCEL_OUTCOME_NAMES };
 
@@ -111,7 +110,7 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
           </OrderDisclosure>
         </View>
       </>}
-      {api.message !== '' && api.message !== REFRESH_FAILED && <Notice tone="error">{api.message}</Notice>}
+      {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
       {mode === 'cancel' ? (<>
         <ActionRows>
           <ActionRow label="Confirmar cancelación" tone="danger" disabled={locked || !outcome}

@@ -1,3 +1,4 @@
+import type { SaveState } from './system/SaveIndicator';
 // The saving state of the brand bar in plain words (Nielsen heuristic 1, visibility of system status). It never says
 // «Guardado» while something needs the florist: a password, an update, a rejected change or a conflict (review M3).
 type SyncStateName = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
@@ -35,27 +36,46 @@ export interface SaveStatus {
  * 429, a cut batch) is not «Sin conexión»; no network stays visible next to the notices; and a linked phone says
  * nothing is saved before its first sync report, which on the phone is also the first word about the network.
  */
-export function saveStatus({ linked, state, revoked, pending, notices, recovered = 0, online }: SaveInput): SaveStatus {
-  // R2 de Fable (punto 9): a closed list, the same one the showcase of lote 2 draws. «Guardado»; «Por guardar · N solo
-  // aquí», also while retrying; «Sin conexión · N solo aquí»; «N por resolver», with «Sin conexión ·» in front without
-  // network; «Comprobando…»; and, without an account, «Solo en este teléfono». Not one word more: a password, an update
-  // or a phone that lost its access is one more thing to resolve, and its line in «Guardado y avisos» says which
-  // (`savingDetail`), so «revoked» stays ahead of «Solo en este teléfono» as before (rerevisión 2, m5).
+/** The detail of «Sin conexión» with nothing waiting (Fable, Major 6 and J): one text for the app and the system. */
+export const OFFLINE_EMPTY_DETAIL = 'Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.';
+
+/**
+ * The state of the save indicator, the one decision behind its text (lote 1 and the base system of lote 2). The order:
+ * rows to resolve, then no account, then what is only here, then no network, then «Comprobando…», then «Guardado».
+ */
+export function saveStateOf({ linked, state, pending, notices, recovered = 0, online }: SaveInput): SaveState {
+  // A password, an update or a phone that lost its access is one more thing to resolve; its line in «Guardado y
+  // avisos» says which (`savingDetail`), so «revoked» stays ahead of «Solo en este teléfono» (rerevisión 2, m5).
   const blocked = state === 'revoked' || (linked && (state === 'needs_password' || state === 'update_required')) ? 1 : 0;
-  // A rejected change still needs her on a phone without an account (it was linked when the account refused it), so
-  // the rows to resolve outrank «Solo en este teléfono», as the old notice of Ajustes did (NUBE-174E).
+  // A rejected change still needs her on a phone without an account (NUBE-174E).
   const resolve = notices + recovered + blocked;
   // The engine only reports 'offline' after a NetworkError; the browser may know it earlier through navigator.onLine.
   const offline = linked && (online === false || state === 'offline');
-  if (resolve > 0) return { label: offline ? `Sin conexión · ${resolve} por resolver` : `${resolve} por resolver`, tone: 'warn', needsAction: true };
-  if (!linked) return { label: 'Solo en este teléfono', tone: 'calm', needsAction: false };
-  if (pending > 0) return { label: `${offline ? 'Sin conexión' : 'Por guardar'} · ${pending} solo aquí`, tone: 'calm', needsAction: false };
-  // Fable (Major 6): without network and nothing waiting, «Sin conexión» alone, with the cloud and no check mark; the
-  // check is only for «Guardado», which is never said without network.
-  if (offline) return { label: 'Sin conexión', tone: 'calm', needsAction: false };
-  // Nothing waits on this phone. Without a word from the account yet (or after it asked to retry) that is not «Guardado».
-  if (state === null || state === 'backoff') return { label: 'Comprobando…', tone: 'calm', needsAction: false };
-  return { label: 'Guardado', tone: 'ok', needsAction: false };
+  if (resolve > 0) return { kind: 'por-resolver', count: resolve, offline };
+  if (!linked) return { kind: 'sin-cuenta' };
+  if (pending > 0) return offline ? { kind: 'sin-conexion', local: pending } : { kind: 'por-guardar', local: pending };
+  // Fable (Major 6): «Sin conexión» alone, never «Guardado» without network.
+  if (offline) return { kind: 'sin-conexion', local: 0 };
+  if (state === null || state === 'backoff') return { kind: 'comprobando' };
+  return { kind: 'guardado' };
+}
+
+/** The closed list of texts (R2 de Fable, punto 9), written once: the app's row and the system's indicator say it. */
+export function saveStateText(state: SaveState): string {
+  switch (state.kind) {
+    case 'guardado': return 'Guardado';
+    case 'sin-conexion': return state.local > 0 ? `Sin conexión · ${state.local} solo aquí` : 'Sin conexión';
+    case 'por-guardar': return `Por guardar · ${state.local} solo aquí`;
+    case 'por-resolver': return `${state.offline ? 'Sin conexión · ' : ''}${state.count} por resolver`;
+    case 'comprobando': return 'Comprobando…';
+    case 'sin-cuenta': return 'Solo en este teléfono';
+  }
+}
+
+export function saveStatus(input: SaveInput): SaveStatus {
+  const state = saveStateOf(input);
+  const tone = state.kind === 'por-resolver' ? 'warn' : state.kind === 'guardado' ? 'ok' : 'calm';
+  return { label: saveStateText(state), tone, needsAction: state.kind === 'por-resolver' };
 }
 
 const STATE_NAMES: Record<SyncStateName, string> = {
@@ -106,7 +126,7 @@ export function savingDetail({ linked, state, revoked, pending, notices, recover
   if (resolve > 0) parts.push('Revisa abajo lo que falta resolver.');
   if (parts.length === 0 && linked && online === false || parts.length === 0 && linked && state === 'offline') {
     // Fable (Major 6): the line of «Sin conexión» with nothing waiting.
-    return 'Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.';
+    return OFFLINE_EMPTY_DETAIL;
   }
   if (parts.length === 0) parts.push('No hay nada pendiente.');
   if (action) return parts.join(' ');

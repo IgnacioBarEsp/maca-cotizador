@@ -397,13 +397,16 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
 
     // Falla otra vez: sigue pendiente y vuelve el aviso.
     reads.onRead = async () => { throw new Error('lectura ficticia fallida'); };
-    await act(async () => { await probe.api!.reread(); });
+    let ok: boolean | undefined;
+    await act(async () => { ok = await probe.api!.reread(); });
+    expect(ok).toBe(false);
     expect(probe.api!.viewStale).toBe(true);
     expect(probe.api!.message).toBe(REFRESH_FAILED);
     expect(probe.api!.orderData?.orders.length).toBe(1);
 
     // Funciona: la vista se lee, el estado se apaga y el aviso se va.
-    await act(async () => { await probe.api!.reread(); });
+    await act(async () => { ok = await probe.api!.reread(); });
+    expect(ok).toBe(true);
     expect(probe.api!.viewStale).toBe(false);
     expect(probe.api!.message).toBe('');
     expect(probe.api!.orderData?.orders.length).toBe(2);

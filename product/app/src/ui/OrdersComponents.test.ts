@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Linking } from 'react-native';
@@ -220,6 +222,25 @@ describe('segunda revisión de Astra (R2, #402)', () => {
     } finally {
       delete g.__sheetPreset;
     }
+  });
+
+  describe('R5 (AA): releer se ve ocupado, dice si falla y el aviso nunca se repite', () => {
+    it('«Volver a leer» se ve ocupado mientras lee y dice si falló', async () => {
+      const { rereadLook } = await import('./StaleViewNotice');
+      expect(rereadLook('idle', 'Volver a leer el pedido', false)).toEqual({ label: 'Volver a leer el pedido', disabled: false, line: null });
+      expect(rereadLook('reading', 'Volver a leer el pedido', false)).toEqual({ label: 'Leyendo…', disabled: true, line: null });
+      expect(rereadLook('failed', 'Volver a leer', false)).toEqual({ label: 'Volver a leer', disabled: false, line: 'No se pudo volver a leer. Prueba otra vez.' });
+    });
+
+    it('con el aviso fijo, el mensaje de relectura no se repite en ningún panel', () => {
+      const both = { ...staleApi(REFRESH_FAILED), viewStale: true, busy: false, reread: async () => true } as unknown as SessionApi;
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: both, order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail.split(REFRESH_FAILED)).toHaveLength(2);
+      for (const file of ['OrderDetail.tsx', 'OrderOutcome.tsx']) {
+        const source = readFileSync(join(__dirname, file), 'utf8');
+        expect(source, file).not.toMatch(/\{api\.message !== ''/);
+      }
+    });
   });
 
   describe('R4: aviso fijo de relectura, historial y causas', () => {

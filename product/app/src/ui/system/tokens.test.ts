@@ -1,0 +1,87 @@
+// Tokens finales de Fable (VEREDICTO-PROTOTIPOS, sección 5): contraste medido en Día y en Noche, mínimos de tacto y
+// lectura (E12) y movimiento con «Reducir movimiento» (E14).
+import { describe, expect, it } from 'vitest';
+import { dragCloses, pressScale, sheetEnter, sheetExit, toastEnter, veilDuration } from './motion';
+import { contrast, heights, MIN_TEXT, motionTokens, palettes, radii, spacing, typeScale } from './tokens';
+
+describe('color', () => {
+  for (const scheme of ['dia', 'noche'] as const) {
+    const c = palettes[scheme];
+    it(`${scheme}: tinta, meta y enlace leen a 4.5:1 sobre fondo y superficie`, () => {
+      for (const text of [c.ink, c.meta, c.link]) {
+        for (const back of [c.bg, c.surface, c.surfaceRaised]) expect(contrast(text, back), `${text} sobre ${back}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+    it(`${scheme}: cada semántico lee a 4.5:1 sobre su fondo tenue`, () => {
+      for (const [text, back] of [[c.ocre, c.ocreSoft], [c.salvia, c.salviaSoft], [c.terracota, c.terracotaSoft], [c.pizarra, c.pizarraSoft]] as const) {
+        expect(contrast(text, back), `${text} sobre ${back}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+    it(`${scheme}: el borde de campo es un gráfico de 3:1 sobre la superficie`, () => {
+      expect(contrast(c.fieldBorder, c.surface)).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it('el borde de campo corregido mide 3.6:1 en Día; el anterior #CFC6B8 no llegaba', () => {
+    expect(contrast('#8E8474', '#FFFDF9')).toBeCloseTo(3.6, 1);
+    expect(contrast('#CFC6B8', '#FFFDF9')).toBeLessThan(3);
+  });
+
+  it('la pizarra corregida pasa de 4.6:1 a 6:1 sobre su fondo', () => {
+    expect(contrast('#3B5B78', '#E6EDF3')).toBeGreaterThan(6 - 0.1);
+  });
+});
+
+describe('tipografía', () => {
+  it('ningún estilo mide menos de 13', () => {
+    for (const [name, style] of Object.entries(typeScale())) {
+      if ('fontSize' in style) expect(style.fontSize, name).toBeGreaterThanOrEqual(MIN_TEXT);
+    }
+  });
+  it('los importes llevan cifras tabulares', () => {
+    const t = typeScale();
+    for (const style of [t.hero, t.footerFigure]) expect(style.fontVariant).toEqual(['tabular-nums']);
+  });
+  it('la serif va en 400, la que Fable eligió (Libre Caslon Text no tiene 600)', () => {
+    const t = typeScale();
+    for (const style of [t.hero, t.screenTitle, t.cardTitle, t.footerFigure, t.sheetTitle]) expect(style.fontFamily).toBe('LibreCaslonText_400Regular');
+  });
+});
+
+describe('medidas', () => {
+  it('todo control mide 48 o más; campo y botón 52', () => {
+    expect(heights.touch).toBe(48);
+    expect(Math.min(heights.field, heights.button, heights.row, heights.fab)).toBeGreaterThanOrEqual(48);
+    expect(heights.listBottom).toBe(88);
+  });
+  it('radios y espacios de la sección 5', () => {
+    expect(radii).toMatchObject({ field: 14, card: 16, sheet: 24, pill: 9999 });
+    expect(Object.values(spacing)).toEqual([4, 8, 12, 16, 20, 24, 32]);
+  });
+});
+
+describe('movimiento', () => {
+  it('la hoja entra con resorte (20, 220) en el teléfono y con 260 ms en la web', () => {
+    expect(sheetEnter(false, false)).toEqual({ kind: 'spring', damping: 20, stiffness: 220, slide: true });
+    expect(sheetEnter(false, true)).toMatchObject({ kind: 'timing', duration: 260, curve: [0.2, 0, 0, 1], slide: true });
+  });
+  it('con «Reducir movimiento» todo es fundido de 120 ms sin desplazamiento', () => {
+    expect(sheetEnter(true, false)).toMatchObject({ kind: 'timing', duration: 120, slide: false });
+    expect(sheetExit(true)).toMatchObject({ duration: 120, slide: false });
+    expect(veilDuration(true)).toBe(120);
+    expect(toastEnter(true)).toEqual({ duration: 120, rise: 0 });
+    expect(pressScale(true, true)).toBe(1);
+  });
+  it('sin reducir: salida 150, velo 200, aviso 220 y presión 0.97', () => {
+    expect(sheetExit(false)).toMatchObject({ duration: 150, curve: [0.3, 0, 1, 1] });
+    expect(veilDuration(false)).toBe(200);
+    expect(toastEnter(false).duration).toBe(220);
+    expect(pressScale(true, false)).toBe(0.97);
+    expect(motionTokens.toastLife).toBe(5000);
+  });
+  it('arrastrar el asa cierra solo pasado el umbral', () => {
+    expect(dragCloses(40, 600)).toBe(false);
+    expect(dragCloses(100, 600)).toBe(true);
+    expect(dragCloses(70, 180)).toBe(true);
+  });
+});

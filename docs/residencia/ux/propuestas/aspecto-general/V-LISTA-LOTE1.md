@@ -162,3 +162,13 @@ La revisión R4 dejó 0 Blocker y 0 Major. Fable contestó las dos preguntas de 
 | S | «Comprobante del pedido» y «Ver pagos» no decían su causa | Cada botón apagado (Anotar pago, Comprobante, Ver pagos, el paso del pie, Entrega y Confirmar cancelación) tiene la causa debajo. Quitar cualquiera de las cuatro causas del detalle rompe una prueba; lo comprobé una por una. |
 | Y | La agenda decía «Saldo por leer» sin aviso | La agenda muestra el mismo aviso fijo con «Volver a leer». Prueba «Y» en `OrdersComponents.test.ts`. |
 | Alcance | Fable acepta el aviso fijo solo en pedidos y agenda; extenderlo va al lote 6 | En las demás pantallas, el mensaje normal de relectura fallida dice el mismo texto, «Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.», para que nadie repita el cambio. Prueba en `src/shell/floristError.test.ts`. |
+
+## R5 y la integración de main (15 dic)
+
+Rutas desde `product/app/`.
+
+| Nº | Hallazgo | Arreglo y prueba |
+|---|---|---|
+| AA | «Volver a leer» no se veía ocupado ni decía si fallaba; dos paneles repetían el aviso en rojo | El botón dice «Leyendo…» mientras lee, y si falla aparece «No se pudo volver a leer. Prueba otra vez.» (`src/ui/StaleViewNotice.tsx`, `rereadLook`). `reread` devuelve si funcionó. «Continuar sin anticipo», «Motivo del cambio», el detalle y las hojas usan `screenMessage`, que nunca repite el aviso. Quitar el filtro del detalle rompe una prueba, y otra prohíbe `{api.message !== ''` en esos archivos. |
+| SDD | La spec pedía siempre «Pago de $X anotado · Saldo $Y» y no cubría el excedente ni la vista sin releer | El requisito suma «Pagado de más $Z», la confirmación del excedente y la vista sin releer, con dos escenarios nuevos y sus filas en el mapa. «Settling the balance» cita también la prueba que comprueba que, sin saldo, no hay otro cobro. |
+| Integración | El #401 trae su propio indicador de guardado | `saveStatus.ts` tiene la única decisión (`saveStateOf`) y el único texto (`saveStateText`, `OFFLINE_EMPTY_DETAIL`); el `SaveIndicator` del sistema los usa. Una prueba de `src/ui/system/Pills.test.ts` compara las dos salidas en todas las combinaciones y comprueba que la palomita va solo con «Guardado». La evidencia del lote 1 pasa a ser E-081. |

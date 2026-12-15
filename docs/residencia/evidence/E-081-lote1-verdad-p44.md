@@ -1,4 +1,4 @@
-# E-080 · Lote 1: la app dice la verdad sobre dinero y guardado (P-44)
+# E-081 · Lote 1: la app dice la verdad sobre dinero y guardado (P-44)
 
 Issue [#399](https://github.com/IgnacioBarEsp/maca-cotizador/issues/399), change [`fix-lote1-verdad`](../../../openspec/changes/archive/2026-12-15-fix-lote1-verdad/proposal.md) y PR [#402](https://github.com/IgnacioBarEsp/maca-cotizador/pull/402).
 

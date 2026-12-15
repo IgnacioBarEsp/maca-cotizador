@@ -24,7 +24,7 @@ import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
 import { KeyboardRoom, Modal } from './sheet';
-import { StaleViewNotice } from './StaleViewNotice';
+import { screenMessage, StaleViewNotice } from './StaleViewNotice';
 import { color, fontAssets, radius, space, type } from './theme';
 import { useImageSource } from './useImage';
 
@@ -231,7 +231,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {order.folioReview && <Notice>Confirma el folio {order.folio} con tu cliente.</Notice>}
         {/* R4 (Fable): the notice of a view not read again is a state, fixed until a read works. */}
         <StaleViewNotice api={api} label="Volver a leer el pedido" />
-        {!mode && api.message !== '' && api.message !== REFRESH_FAILED && <Notice tone="error">{api.message}</Notice>}
+        {!mode && screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
 
         <View style={styles.group}>
           {state === 'cancelado' && stale ? <>
@@ -264,7 +264,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           <Heading>Continuar sin anticipo</Heading>
           <OrderWrite plainLabel inkControl label="¿Por qué confirmas sin anticipo?" multiline editable={!busy} value={reason} onChangeText={setReason} />
           <Button variant="quiet" label="Confirmar pedido" disabled={busy || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
-          {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+          {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
           <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
         </View> : <Button variant="quiet" label="Continuar sin anticipo" disabled={busy} onPress={() => select('advance')} />)}
 
@@ -295,7 +295,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
             <OrderWrite plainLabel inkControl label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
             <Button variant="quiet" label="Guardar cambio" disabled={busy || !target || !reason.trim()}
               onPress={() => { if (target) void move(target, { reason }); }} />
-            {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+            {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
             <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
           </View>
           <ActionRows>{cancelRow}</ActionRows>

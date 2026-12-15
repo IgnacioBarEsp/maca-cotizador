@@ -25,7 +25,7 @@
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-080-lote1-verdad-p44.md · Enlaces relativos al change, a la lista V, al README del lote y a la galería; npm run project-os:check en verde.",
+      "evidence": "docs/residencia/evidence/E-081-lote1-verdad-p44.md · Enlaces relativos al change, a la lista V, al README del lote y a la galería; npm run project-os:check en verde.",
       "justification": null,
       "profileCondition": null
     },
@@ -88,14 +88,14 @@
     {
       "id": "migration-forward-test",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-080-lote1-verdad-p44.md · Sin migración: no cambia el esquema local ni el del servidor; app 1416 y shared 337 en verde.",
+      "evidence": "docs/residencia/evidence/E-081-lote1-verdad-p44.md · Sin migración: no cambia el esquema local ni el del servidor; app 1416 y shared 337 en verde.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-080-lote1-verdad-p44.md · Sin migración que revertir; revertir el PR basta. Los pagos son de solo anexar y no cambian de forma.",
+      "evidence": "docs/residencia/evidence/E-081-lote1-verdad-p44.md · Sin migración que revertir; revertir el PR basta. Los pagos son de solo anexar y no cambian de forma.",
       "justification": null,
       "profileCondition": null
     },
@@ -135,7 +135,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
       "justification": "E-080, TLDR, tareas y lista V revisados al preparar el archivo; dueño del cambio: el orquestador por delegación (D-051).",
       "profileCondition": null
     },
@@ -183,7 +183,7 @@
       "id": "adversarial-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
       "justification": "Fable y Astra (R1, R2), Reemplazo Astra (R3) y QA del PR (R4): 0 Blocker y 0 Major sobre 1a970b5f; código y diseño.",
       "profileCondition": null
     },
@@ -191,7 +191,7 @@
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
       "status": "verified",
-      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
       "justification": "No cambia el esquema ni el formato de los registros: el respaldo existente los cubre igual; pagos solo anexados.",
       "profileCondition": null
     },
@@ -207,7 +207,7 @@
       "id": "privacy-and-retention-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
       "justification": "Solo datos ficticios de la fixture; no agrega datos personales, ni envíos nuevos, ni cambia la retención.",
       "profileCondition": null
     }
@@ -220,7 +220,7 @@
   },
   "adversarialReview": {
     "status": "passed",
-    "ref": "docs/residencia/evidence/E-080-lote1-verdad-p44.md",
+    "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
     "blockers": 0,
     "majors": 0
   },
