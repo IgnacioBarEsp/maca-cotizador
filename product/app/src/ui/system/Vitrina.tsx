@@ -167,7 +167,7 @@ function Tokens() {
       <Text style={[t.hero, { color: c.ink, fontSize: cappedSize(34, TITLE_MAX_SCALE), lineHeight: undefined }]} maxFontSizeMultiplier={TITLE_MAX_SCALE}>$1,040.00</Text>
       <Text style={[t.screenTitle, { color: c.ink }]}>Pedidos de hoy</Text>
       <Text style={[t.cardTitle, { color: c.ink }]}>Ramo Luna · Chico</Text>
-      <Text style={[t.footerFigure, { color: c.ink }]}>$480.00</Text>
+      <Text style={[t.footerFigure, { color: c.figure }]}>$480.00</Text>
       <Text style={[t.sheetTitle, { color: c.ink }]}>Anotar pago</Text>
       <Text style={[t.rowTitle, { color: c.ink }]}>Ramo Luna · título de fila 16</Text>
       <Text style={[t.body, { color: c.ink }]}>Cuerpo 15/21: 4 rosas rojas en papel kraft.</Text>
@@ -282,10 +282,9 @@ function Searches() {
 }
 
 function PaymentBody() {
-  const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Text style={[t.body, { color: c.meta }]}>Falta <Text style={[t.rowTitle, t.money, { color: c.ocre }]}>$480.00</Text></Text>
+      <View style={styles.alignStart}><MoneyLabel money={{ kind: 'falta', cents: 48000 }} /></View>
       <SystemField label="Importe" value="480.00" onChangeText={noop} prefix="$" inputMode="decimal" hint="Quedará saldo $0.00" />
     </View>
   );
@@ -529,6 +528,7 @@ function Amounts() {
 }
 
 const styles = StyleSheet.create({
+  alignStart: { alignSelf: 'flex-start' },
   root: { flex: 1 },
   page: { padding: spacing.page, paddingBottom: heights.listBottom + 72, gap: spacing.s12 },
   switch: { gap: spacing.s4 },

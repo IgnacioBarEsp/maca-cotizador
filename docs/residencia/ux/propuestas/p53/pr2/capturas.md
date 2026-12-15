@@ -1,4 +1,18 @@
-# Lote 2 · sistema base · capturas de la vitrina
+# P-53 · PR 2 · capturas de la vitrina (estado, guardado, dinero y botones)
+
+Issue #409, change `restyle-base-system-sin-slop`. En el repositorio quedan la hoja de contactos, la
+[comparación con el prototipo](comparacion-pr2.png) (ronda 9, «Hoy» en Día, Noche y ×2, y la hoja «Anotar pago») y las
+tomas de píldoras, guardado, botones, pie y hoja; el resto se regenera con el mismo comando. Rama integrada con main
+después del lote 4 (#404 y #406).
+
+Notas de la revisión de estas tomas:
+
+- Al 100 %, la fila «Ramo Atardecer» de la agenda ahora corta «Destinataria ficticia» con «…» en lugar de bajar la persona
+  a un tercer renglón: el estado y «Sin anticipo» ya no llevan caja, así que cabe la primera palabra de la clienta y,
+  por la regla de Fable (R2, ajuste 1), se corta el final y la fila no crece. Se oye entera.
+- El campo de importe de la hoja todavía es el de #401; su forma (relleno de «editable») no entra en este PR.
+
+## Informe del script
 
 Edge con Playwright, 360 × 800, «Reducir movimiento» del navegador encendido para que las tomas sean estables. Cada
 toma es la primera pantalla; si la sección es más larga, `-completa` la muestra entera a 360 de ancho. El 200 % sigue
@@ -145,8 +159,8 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Hoja con poco alto (G), 360 × 400 al 200 %: «Registrar $480.00 en efectivo» de y=240 a 388
 - PASS · Hoja con poco alto (G), 360 × 800 al 200 %: «Registrar $480.00 en efectivo» de y=640 a 788
 - PASS · Enter mantenido en una acción síncrona (H): tecla mantenida → «Ramos sumados: 1»; cuatro pares con repeat → «Ramos sumados: 1»; otra pulsación → «Ramos sumados: 2»
-- PASS · Fundido reducido (sistema): 26 cuadros intermedios; opaca a los 132 ms (5:0.00 15:0.05 32:0.19 49:0.33 65:0.47 82:0.61 99:0.74 115:0.88 132:1.00 150:1.00 165:1.00 182:1.00 199:1.00 215:1.00 232:1.00 249:1.00 265:1.00 282:1.00 299:1.00 315:1.00)
-- PASS · Fundido reducido (URL): 26 cuadros intermedios; opaca a los 130 ms (5:0.00 17:0.07 34:0.20 51:0.34 67:0.48 84:0.62 101:0.76 117:0.90 134:1.00 151:1.00 167:1.00 184:1.00 200:1.00 217:1.00 234:1.00 250:1.00 267:1.00 284:1.00 301:1.00 317:1.00)
+- PASS · Fundido reducido (sistema): 18 cuadros intermedios; opaca a los 134 ms (6:0.00 23:0.10 47:0.30 72:0.50 95:0.70 117:0.88 140:1.00 163:1.00 186:1.00 210:1.00 233:1.00 255:1.00 278:1.00 301:1.00 324:1.00)
+- PASS · Fundido reducido (URL): 19 cuadros intermedios; opaca a los 132 ms (6:0.00 23:0.11 46:0.30 69:0.48 92:0.67 115:0.86 138:1.00 161:1.00 184:1.00 207:1.00 229:1.00 253:1.00 275:1.00 299:1.00 322:1.00)
 - PASS · Foco dentro de la hoja (hoja): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Importe, Registrar $480.00 en efectivo
 - PASS · Foco dentro de la hoja (confirmacion): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Borrar Ramo Luna, Cancelar
 

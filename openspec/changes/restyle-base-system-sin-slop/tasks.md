@@ -14,11 +14,11 @@
 
 ## 3. PR 2 · componentes
 
-- [ ] 3.1 `SystemButton`: lleno en serif con radio 4, secundario con raya de 1 px, apagado tonal con `offLabel` y sin opacidad.
-- [ ] 3.2 Estado E1: círculo que se llena por cuartos, punteado en Cancelado, palabra en tinta 600.
-- [ ] 3.3 Dinero 1A: cifra en `figure` y Caslon; «Falta» en ocre y «Pagado» en salvia; «Sin anticipo» en ocre 500 sin caja.
-- [ ] 3.4 `SaveIndicator` D1: glifo de trazo y texto sin fondo; flecha arriba, nube tachada y triángulo.
-- [ ] 3.5 Capturas y comparación con el prototipo.
+- [x] 3.1 `SystemButton`: lleno en serif con radio 4, secundario con raya de 1 px, apagado tonal con `offLabel` y sin opacidad (`Button.test.ts`); conserva `controlRef` del lote 4.
+- [x] 3.2 Estado E1: círculo que se llena por cuartos, punteado en Cancelado, palabra en tinta 600 (`StateGlyph.tsx`, `Pills.test.ts`).
+- [x] 3.3 Dinero 1A: cifra en `figure` y Caslon; «Falta» en ocre y «Pagado» en salvia; «Sin anticipo» en ocre 500 sin caja. También en el pie (palabra en su color) y en su detalle del lote 4 («Ganas» en salvia y la cifra en Caslon); hora de la agenda con cifras en Caslon.
+- [x] 3.4 `SaveIndicator` D1: glifo de trazo y texto sin fondo; flecha arriba, nube tachada y triángulo.
+- [x] 3.5 Capturas en Edge a 360 × 800, Día, Noche y 200 % (`docs/residencia/ux/propuestas/p53/pr2/`): 0 FAIL; comparación con la ronda 9 en `comparacion-pr2.png`. Vitest de la app 1739/1739 y `tsc` sin errores tras integrar el lote 4.
 
 ## 4. PR 3 · superficies y profundidad
 

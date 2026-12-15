@@ -70,6 +70,9 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(hourParts('11:20 a. m.')).toEqual([['11:20', true], [' a. m.', false]]);
     expect(hourParts('9:00 p. m.')).toEqual([['9:00', true], [' p. m.', false]]);
     expect(hourParts('Sin hora')).toEqual([['Sin hora', false]]);
+    // Como el prototipo de la ronda 9: «Sin hora» en Libre Franklin 400, no en seminegrita.
+    const markup = draw(createElement(AgendaRow, { hour: 'Sin hora', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' }));
+    expect(markup).toMatch(/"fontFamily":"LibreFranklin_400Regular"\}"[^>]*>Sin hora</);
   });
 
   it('ningún estado es dinero: «Falta anticipo» y «Pagado» no son estados', () => {

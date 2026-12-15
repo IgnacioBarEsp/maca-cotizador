@@ -2,7 +2,7 @@
 
 Issue: [#409](https://github.com/IgnacioBarEsp/maca-cotizador/issues/409). Change: `restyle-base-system-sin-slop` (tareas y
 readiness en su carpeta de OpenSpec). Galería: P-53 en [11-galeria.md](../ux/11-galeria.md). Capturas por PR:
-[PR 1](../ux/propuestas/p53/pr1/capturas.md).
+[PR 1](../ux/propuestas/p53/pr1/capturas.md) · [PR 2](../ux/propuestas/p53/pr2/capturas.md).
 
 ## Qué se entrega
 
@@ -29,3 +29,8 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
 - **PR 1 (tokens, fuente y 08).** Vitest de la app 1643/1643, `tsc` sin errores, pruebas de `scripts/` 25/25 y
   `src/flows` 9/9. Edge a 360 × 800, Día, Noche y 200 %: 0 palabras partidas, 0 cajas fuera, zonas táctiles de 48.
   [Comparación con P3 de la R8](../ux/propuestas/p53/pr1/comparacion-pr1.png).
+- **PR 2 (componentes).** Estado E1 con glifo (`StateGlyph`), guardado D1, dinero 1A en filas, pie y detalle del pie,
+  botón B3 con secundario de raya y apagado tonal sin opacidad. Integrado con main tras el lote 4 (#404 y #406). Vitest
+  de la app 1739/1739 y `tsc` sin errores. Edge a 360 × 800, Día, Noche y 200 %: 0 FAIL.
+  [Comparación con la ronda 9](../ux/propuestas/p53/pr2/comparacion-pr2.png). Nota: al 100 % la agenda corta el final
+  de una clienta larga en lugar de crecer a tres renglones (regla de Fable R2, ajuste 1).

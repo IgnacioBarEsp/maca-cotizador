@@ -221,7 +221,7 @@ export function AgendaRow(props: AgendaRowProps) {
       <Text style={[t.metaStrong, styles.hour, large && styles.hourLarge, { color: c.ink }]}>
         {hourParts(hour).map(([text, digits], index) => (digits
           ? <Text key={index} style={[styles.hourDigits, { fontFamily: t.rowFigure.fontFamily }]}>{text}</Text>
-          : <Text key={index}>{text}</Text>))}
+          : <Text key={index} style={{ fontFamily: t.meta.fontFamily }}>{text}</Text>))}
       </Text>
       <View style={[styles.agendaText, large && styles.agendaTextLarge]}>
         <View style={[styles.agendaLine, large && styles.wrapLine]}>
