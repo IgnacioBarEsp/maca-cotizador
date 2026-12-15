@@ -26,4 +26,5 @@
 - [x] 3.3c R2 de Fable, «VERIFICAR EN CÓDIGO»: 9 puntos de dinero y guardado contestados con evidencia. Hay dos arreglos con su prueba roja: el saldo a favor se confirma y los textos de guardado siguen la lista cerrada. Las 12 preguntas de los lotes 3 a 6 se contestaron fuera del repositorio (`RESPUESTAS-VERIFICAR.md` del equipo rojo). La prueba de humo da 25 de 25.
 - [x] 3.3d Segunda revisión de Astra (R2): 2 Blocker y 9 Major corregidos con su prueba roja. Las pruebas C pulsan el botón dibujado y la prueba de humo acota cada aserción (26 de 26). 15 recorridos Edge en verde.
 - [x] 3.3e Revisión definitiva de Astra sobre `ff5ba7de`: A, 2, 8, 14/Q, N, O y P corregidos con su prueba roja. La lectura pendiente pasó a ser estado de la sesión, y la prueba de humo termina con error si falla una cifra. El punto 6 sigue la decisión de Fable: «Sin conexión» a secas.
+- [x] 3.3f Tercera revisión (Reemplazo Astra, R3): Major 2 (agenda y cancelado) y Minors R, S, T corregidos, cada uno con su prueba roja.
 - [ ] 3.4 Segunda revisión adversarial de Astra y aceptación de Fable, con sus dos mitades (código y diseño).

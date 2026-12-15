@@ -1,5 +1,6 @@
 // useSession mounted with React and the real sync engine over fake IndexedDB (#233). The phone platform modules are
 // stand-ins; the server is fictitious and every record is fictitious data.
+import { REFRESH_FAILED } from './session-action';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
@@ -368,7 +369,7 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     server.cursor = 2;
     await poll();
     expect(probe.api!.orderData?.orders.length).toBe(1);
-    expect(probe.api!.message).toBe('No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
+    expect(probe.api!.message).toBe(REFRESH_FAILED);
     // Astra R2 (A): the view stays marked as not read again even when the notice goes (another screen clears it).
     expect(probe.api!.viewStale).toBe(true);
     await act(async () => probe.api!.setMessage(''));
@@ -379,6 +380,33 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
     expect(probe.api!.message).toBe('');
     expect(probe.api!.viewStale).toBe(false);
+    await unmount();
+  });
+
+  it('«Volver a leer el pedido» (R3, T): si la lectura falla sigue pendiente con su aviso; si funciona, lo quita', async () => {
+    const { probe, server, reads, act, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+    reads.onRead = async () => { throw new Error('lectura ficticia fallida'); };
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    expect(probe.api!.viewStale).toBe(true);
+    await act(async () => probe.api!.setMessage(''));
+
+    // Falla otra vez: sigue pendiente y vuelve el aviso.
+    reads.onRead = async () => { throw new Error('lectura ficticia fallida'); };
+    await act(async () => { await probe.api!.reread(); });
+    expect(probe.api!.viewStale).toBe(true);
+    expect(probe.api!.message).toBe(REFRESH_FAILED);
+    expect(probe.api!.orderData?.orders.length).toBe(1);
+
+    // Funciona: la vista se lee, el estado se apaga y el aviso se va.
+    await act(async () => { await probe.api!.reread(); });
+    expect(probe.api!.viewStale).toBe(false);
+    expect(probe.api!.message).toBe('');
+    expect(probe.api!.orderData?.orders.length).toBe(2);
     await unmount();
   });
 

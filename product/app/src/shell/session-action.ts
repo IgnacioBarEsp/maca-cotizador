@@ -1,7 +1,8 @@
 import { floristError } from './floristError';
 
 /** The view could not be read again; a later read that works takes this notice back. */
-export const REFRESH_FAILED = 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.';
+// R3 (R): leaving and coming back no longer reads it again (the session keeps `viewStale`), so the notice says only what is true.
+export const REFRESH_FAILED = 'Lo guardé, pero no pude volver a leer lo que ves; puede estar viejo.';
 
 type SessionActionResult = { ok: true; refreshed: boolean } | { ok: false; error: unknown };
 

@@ -162,6 +162,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     {state === 'entregado'
       ? <Button label="Ver comprobante" disabled={busy || stale} onPress={() => select('receipt')} />
       : nextLabel && <Button wrapLabel label={nextLabel} disabled={locked} onPress={goNext} />}
+    {/* R3 (S): a button turned off says why, under it. */}
+    {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
   </View>;
   const deliverySummary = (
     <OrderDisclosure inkSign label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
@@ -226,14 +228,20 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {!mode && api.message !== '' && <Notice tone="error">{api.message}</Notice>}
 
         <View style={styles.group}>
-          {state === 'cancelado' ? <>
+          {state === 'cancelado' && stale ? <>
+            {/* R3 (2): what was paid may have changed (a voided payment); that figure guides a refund, so it waits too. */}
+            <Body muted>Pagado</Body>
+            <Body>Lo pagado se ve al volver a leer el pedido.</Body>
+            <Body muted>{cancelAgreement(order)}</Body>
+            <Button variant="outline" label="Volver a leer el pedido" disabled={busy} onPress={() => void api.reread()} />
+          </> : state === 'cancelado' ? <>
             {/* Lote 1, punto 2 (V2): a cancelled order owes nothing; it shows what was paid and what was agreed. */}
             <Body muted>Pagado</Body>
             <Text style={type.bigPrice}>{formatMoney(paid)}</Text>
             <Body muted>{cancelAgreement(order)}</Body>
           </> : stale ? <>
             <Body muted>Saldo</Body>
-            <Body>El saldo se ve al volver a entrar.</Body>
+            <Body>El saldo se ve al volver a leer el pedido.</Body>
             <Button variant="outline" label="Volver a leer el pedido" disabled={busy} onPress={() => void api.reread()} />
           </> : <>
             <Body muted>{balanceLabel}</Body>
@@ -242,7 +250,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           </>}
           {!mode && paymentNotice !== null && <Notice tone="ok">{paymentNotice}</Notice>}
           {balance > 0n && state !== 'cancelado'
-            ? <Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />
+            ? <><Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />{stale && <Body muted>Se activa al volver a leer el pedido.</Body>}</>
             : (state !== 'cancelado' || payments.length > 0) && <ActionRow label="Ver pagos" disabled={busy || stale} onPress={() => select('payment-history')} />}
         </View>
         {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
@@ -255,7 +263,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
 
         {deliverySummary}
 
-        <OrderMovements order={order} payments={payments} author={api.session?.author} />
+        {/* R3 (2): the history comes from the same old read; a voided payment would still show as paid. */}
+        {stale ? <Body muted>El historial se ve al volver a leer el pedido.</Body>
+          : <OrderMovements order={order} payments={payments} author={api.session?.author} />}
         <OrderDisclosure inkSign label="Receta del ramo">
           {/* #204, alternative A: rows on the cream with a thin line above each one; the first footer row closes them. */}
           <View>
@@ -336,7 +346,7 @@ export function paymentSavedNotice(cents: number | null, state: OrderRecord['sta
 }
 
 export function paymentSavedLine(cents: number, balance: bigint, stale = false): string {
-  if (stale) return 'Pago de ' + formatMoney(cents) + ' anotado. El saldo se ve al volver a entrar.';
+  if (stale) return 'Pago de ' + formatMoney(cents) + ' anotado. El saldo se ve al volver a leer el pedido.';
   const rest = balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : 'Saldo ' + formatMoney(balance);
   return 'Pago de ' + formatMoney(cents) + ' anotado · ' + rest;
 }

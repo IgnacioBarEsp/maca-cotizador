@@ -140,3 +140,13 @@ Rutas desde `product/app/src/`, salvo que se indique otra. Cada arreglo lleva un
 | O | Con $20 a favor, sumar $1 decía «quedan $1.00» | **Real.** | Dice el total a favor tras el pago: $21.00. |
 | P | «Falta $480.00» sobre «El pedido está cancelado» | **Real.** | En un cancelado la hoja no muestra lo que falta. |
 | 6 | «Guardado · hora» sin red, con la descarga retenida | **Real.** | Fable decidió: sin red y sin nada pendiente se muestra «Sin conexión» a secas, con el ícono de la nube y sin palomita (tono `calm`; la palomita queda solo para «Guardado»). La línea dice «Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.». Con el primer cambio pasa a «Sin conexión · 1 solo aquí» (`src/ui/saveStatus.ts`). La prueba de `saveStatus.test.ts` falla con la versión anterior, y la prueba de humo 613 comprueba el texto exacto. |
+
+## Tercera revisión de Reemplazo Astra sobre `f2e15180` (R3, 15 dic): respuesta
+
+| Nº | Hallazgo | ¿Real? | Arreglo y prueba (rutas desde `product/app/`) |
+|---|---|---|---|
+| 2 | La agenda decía «Falta $480.00» y el cancelado «Pagado $625.00» con la vista sin releer | **Real.** | `agendaAmount` recibe `viewStale` y dice «Saldo por leer» en vez de una cifra (`src/ui/OrdersScreen.tsx`). En el cancelado, la rama con lectura pendiente va antes: «Lo pagado se ve al volver a leer el pedido.», el acuerdo y «Volver a leer el pedido». El historial de movimientos, que sale de la misma lectura vieja, también espera (`src/ui/OrderDetail.tsx`). Pruebas: «Major 2 (R3)», dos, en `OrdersComponents.test.ts`. |
+| R | Los textos «volver a entrar» eran falsos | **Real.** | El detalle y el aviso del pago dicen «El saldo se ve al volver a leer el pedido.». `REFRESH_FAILED` dice «Lo guardé, pero no pude volver a leer lo que ves; puede estar viejo.» (`src/shell/session-action.ts`). |
+| S | Entrega no ofrecía releer; el botón apagado hablaba de saldo; faltaba la causa | **Real.** | Entrega tiene «Volver a leer el pedido», y su botón apagado es «Confirmar entrega». «Anotar pago», el pie, Entrega y «Confirmar cancelación» dicen debajo «Se activa al volver a leer el pedido.». Prueba «R y S (R3)». |
+| T | `reread` vacío y «Confirmar cancelación» sin `stale` dejaban todo en verde | **Real.** | Una prueba de `useSession.test.ts` recorre «Volver a leer el pedido» con fallo (sigue pendiente, vuelve el aviso) y con éxito (se apaga y lee). «T (R3)» parte de un acuerdo ya elegido. Comprobado que cada una de las dos alteraciones rompe una prueba. |
+| Guardar todo ahora sin red | Minor, fuera del pedido de esta ronda | Anotado | Queda para lote 6, junto con el arranque sin red (Pregunta). |

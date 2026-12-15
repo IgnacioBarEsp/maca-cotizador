@@ -59,7 +59,10 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
       {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
       {mode === 'delivery' ? <>
         {deliveryContext && <Body>{deliveryContext}</Body>}
-        {stale && <Body>El saldo se ve al volver a leer el pedido.</Body>}
+        {stale && <>
+          <Body>El saldo se ve al volver a leer el pedido.</Body>
+          <Button variant="outline" label="Volver a leer el pedido" disabled={busy} onPress={() => void api.reread()} />
+        </>}
         {!stale && amountDue && onCollect && <>
           <View style={styles.collect}>
             <Body muted>Falta cobrar</Body>
@@ -85,7 +88,10 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
         <View accessibilityLiveRegion="polite" role="status">
           {!locked && missing && <Text nativeID={DELIVERY_HINT} style={type.small}>{hints[missing]}</Text>}
         </View>
-        {amountDue
+        {stale
+          ? <><Button wrapLabel variant="outline" label="Confirmar entrega" disabled onPress={confirmDelivery} />
+            <Body muted>Se activa al volver a leer el pedido.</Body></>
+          : amountDue
           ? <Button wrapLabel variant="quiet" label="Entregar con saldo pendiente" disabled={locked || missing !== null} onPress={confirmDelivery} />
           : <Button wrapLabel variant="outline" label="Confirmar entrega" disabled={locked || missing !== null} onPress={confirmDelivery} />}
       </> : <>
@@ -104,13 +110,15 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
         </View>
       </>}
       {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      {mode === 'cancel' ? (
+      {mode === 'cancel' ? (<>
         <ActionRows>
           <ActionRow label="Confirmar cancelación" tone="danger" disabled={locked || !outcome}
             onPress={() => { if (outcome) run(() => api.change((deps) => cancelOrder(deps, order, outcome, note))); }} />
           <ActionRow label="Conservar pedido" tone="blue" onPress={onBack} disabled={busy} />
         </ActionRows>
-      ) : <Button label="Volver" variant="quiet" onPress={onBack} disabled={busy} />}
+        {/* R3 (S): «Confirmar cancelación» off says why. */}
+        {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
+      </>) : <Button label="Volver" variant="quiet" onPress={onBack} disabled={busy} />}
     </>
   );
 

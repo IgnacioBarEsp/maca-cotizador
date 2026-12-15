@@ -1084,8 +1084,8 @@ describe('contrato visual', () => {
   it('el saldo del detalle va directo sobre el fondo sin recuadro ni borde exterior', () => {
     const detail = source('OrderDetail.tsx');
     expect(balanceAncestorStyles(detail)).not.toMatch(/\b(?:backgroundColor|borderWidth|borderColor|borderRadius)\b/);
-    withMutatedCopy('OrderDetail.tsx', "<View style={styles.group}>\n          {state === 'cancelado' ? <>",
-      "<View style={{ backgroundColor: color.softGold }}>\n          {state === 'cancelado' ? <>", (read) => {
+    withMutatedCopy('OrderDetail.tsx', "<View style={styles.group}>\n          {state === 'cancelado' && stale ? <>",
+      "<View style={{ backgroundColor: color.softGold }}>\n          {state === 'cancelado' && stale ? <>", (read) => {
         expect(balanceAncestorStyles(read('OrderDetail.tsx'))).toMatch(/\bbackgroundColor\b/);
       });
   });
