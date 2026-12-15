@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, agendaWeek, nextDelivery } from './agenda';
+import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, agendaWeek, nextDelivery, shiftHours } from './agenda';
 import type { OrderRecord } from './repository';
 
 const now = new Date('2026-11-30T05:59:59Z');
@@ -88,5 +88,12 @@ describe('next delivery for an empty day (#353)', () => {
     expect(nextDelivery([order('D1-0015', '2026-11-30')], 'hoy', now)).toMatchObject({ count: 1, tab: 'manana', label: 'Mañana' });
     expect(nextDelivery([order('D1-0015', '2026-11-30')], 'manana', now)).toBeNull();
     expect(nextDelivery([], 'hoy', now)).toBeNull();
+  });
+});
+
+describe('shiftHours (Fable, lote 4)', () => {
+  it('dice las horas del turno con a. m. y p. m., en las dos mitades del día', () => {
+    expect(shiftHours('11:30', '14:30').replace(/ /g, ' ')).toBe('11:30 a. m. – 2:30 p. m.');
+    expect(shiftHours('15:00', '18:00').replace(/ /g, ' ')).toBe('3:00 p. m. – 6:00 p. m.');
   });
 });

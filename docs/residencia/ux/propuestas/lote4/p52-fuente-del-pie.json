@@ -1,0 +1,66 @@
+[
+  {
+    "where": "P-51 dia",
+    "text": "$488.23",
+    "family": "LibreCaslonText_400Regular",
+    "size": "22px",
+    "weight": "400",
+    "color": "rgb(46, 74, 99)",
+    "platform": [
+      {
+        "familyName": "Libre Caslon Text",
+        "postScriptName": "LibreCaslonText-Regular",
+        "isCustomFont": true,
+        "glyphCount": 7
+      }
+    ]
+  },
+  {
+    "where": "P-52 dia",
+    "text": "$244.11",
+    "family": "LibreCaslonText_400Regular",
+    "size": "22px",
+    "weight": "400",
+    "color": "rgb(117, 91, 0)",
+    "platform": [
+      {
+        "familyName": "Libre Caslon Text",
+        "postScriptName": "LibreCaslonText-Regular",
+        "isCustomFont": true,
+        "glyphCount": 7
+      }
+    ]
+  },
+  {
+    "where": "P-51 noche",
+    "text": "$488.23",
+    "family": "LibreCaslonText_400Regular",
+    "size": "22px",
+    "weight": "400",
+    "color": "rgb(242, 236, 225)",
+    "platform": [
+      {
+        "familyName": "Libre Caslon Text",
+        "postScriptName": "LibreCaslonText-Regular",
+        "isCustomFont": true,
+        "glyphCount": 7
+      }
+    ]
+  },
+  {
+    "where": "P-52 noche",
+    "text": "$244.11",
+    "family": "LibreCaslonText_400Regular",
+    "size": "22px",
+    "weight": "400",
+    "color": "rgb(231, 200, 115)",
+    "platform": [
+      {
+        "familyName": "Libre Caslon Text",
+        "postScriptName": "LibreCaslonText-Regular",
+        "isCustomFont": true,
+        "glyphCount": 7
+      }
+    ]
+  }
+]
