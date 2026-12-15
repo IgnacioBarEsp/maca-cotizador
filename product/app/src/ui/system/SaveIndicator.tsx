@@ -1,14 +1,16 @@
 // Indicador de guardado (E3; veredicto §3, regla 3). Una sola lista cerrada de textos (Fable R2, ajuste 4; `SAVE_TEXTS`):
-// «Guardado»; «Por guardar · N solo aquí», también al reintentar; «Sin conexión · N solo aquí»; «N por resolver», con
+// «Guardado»; «Por guardar · N solo aquí», también al reintentar; «Sin conexión», sin nada pendiente; «Sin conexión · N solo
+// aquí»; «N por resolver», con
 // «Sin conexión ·» delante si no hay red; «Comprobando…»; y, sin cuenta, «Solo en este teléfono». «Guardado» es palomita
 // salvia y texto meta, sin relleno, para no gritar en cada raíz; «Comprobando…» y «Solo en este teléfono» van igual de
 // quietos, sin palomita. Solo ocre (registros solo en el teléfono) y terracota (por resolver) llevan relleno y color.
-// Sin red y sin nada pendiente, todo está en la cuenta: dice «Guardado». La píldora mide 32 y su zona táctil 48; al
+// Sin red y sin nada pendiente dice «Sin conexión» a secas, con la nube tachada y sin palomita (decisión de Fable, J): lo
+// anterior está en la cuenta y lo nuevo se quedará aquí (`OFFLINE_EMPTY_DETAIL`). La píldora mide 32 y su zona táctil 48; al
 // 200 % el texto parte en dos renglones en lugar de salirse de la pantalla.
 // Nunca dice «Guardado» sin red, con registros solo en el teléfono o con rechazos: quien lo use le pasa el estado
 // verdadero. Abre «Guardado y avisos». No reemplaza todavía a `saveStatus.ts`, que es del lote 1.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check, CloudOff } from 'lucide-react-native';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
 import { toneColors, type Tone } from './Pills';
@@ -23,30 +25,42 @@ export type SaveState =
   | { kind: 'comprobando' }
   | { kind: 'sin-cuenta' };
 
-/** La lista cerrada: todo texto que el indicador puede decir cabe en uno de estos moldes, y ninguno más. */
+/** La lista cerrada: todo texto que el indicador puede decir cabe en uno de estos moldes, y ninguno más; nunca «0». */
 export const SAVE_TEXTS = [
   /^Guardado$/,
-  /^Por guardar · \d+ solo aquí$/,
-  /^Sin conexión · \d+ solo aquí$/,
-  /^(Sin conexión · )?\d+ por resolver$/,
+  /^Por guardar · [1-9]\d* solo aquí$/,
+  /^Sin conexión$/,
+  /^Sin conexión · [1-9]\d* solo aquí$/,
+  /^(Sin conexión · )?[1-9]\d* por resolver$/,
   /^Comprobando…$/,
   /^Solo en este teléfono$/,
 ] as const;
 
-type Look = { text: string; tone: Tone; filled: boolean; check: boolean };
+type Look = {
+  text: string;
+  tone: Tone;
+  filled: boolean;
+  /** Palomita solo para «Guardado»; nube tachada para «Sin conexión» sin nada pendiente. */
+  icon: 'check' | 'sin-red' | null;
+  /** La línea de «Guardado y avisos» que explica el estado, cuando hace falta. */
+  detail?: string;
+};
+
+/** Fable (J): sin red y sin nada pendiente. Nunca «Guardado»: lo de antes está en la cuenta, lo nuevo se queda aquí. */
+export const OFFLINE_EMPTY_DETAIL = 'Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.';
 
 function look(state: SaveState): Look {
   switch (state.kind) {
-    case 'guardado': return { text: 'Guardado', tone: 'salvia', filled: false, check: true };
+    case 'guardado': return { text: 'Guardado', tone: 'salvia', filled: false, icon: 'check' };
     case 'sin-conexion':
       return state.local > 0
-        ? { text: `Sin conexión · ${state.local} solo aquí`, tone: 'ocre', filled: true, check: false }
-        : { text: 'Guardado', tone: 'salvia', filled: false, check: true };
-    case 'por-guardar': return { text: `Por guardar · ${state.local} solo aquí`, tone: 'ocre', filled: true, check: false };
+        ? { text: `Sin conexión · ${state.local} solo aquí`, tone: 'ocre', filled: true, icon: null }
+        : { text: 'Sin conexión', tone: 'neutro', filled: false, icon: 'sin-red', detail: OFFLINE_EMPTY_DETAIL };
+    case 'por-guardar': return { text: `Por guardar · ${state.local} solo aquí`, tone: 'ocre', filled: true, icon: null };
     case 'por-resolver':
-      return { text: `${state.offline ? 'Sin conexión · ' : ''}${state.count} por resolver`, tone: 'terracota', filled: true, check: false };
-    case 'comprobando': return { text: 'Comprobando…', tone: 'neutro', filled: false, check: false };
-    case 'sin-cuenta': return { text: 'Solo en este teléfono', tone: 'neutro', filled: false, check: false };
+      return { text: `${state.offline ? 'Sin conexión · ' : ''}${state.count} por resolver`, tone: 'terracota', filled: true, icon: null };
+    case 'comprobando': return { text: 'Comprobando…', tone: 'neutro', filled: false, icon: null };
+    case 'sin-cuenta': return { text: 'Solo en este teléfono', tone: 'neutro', filled: false, icon: null };
   }
 }
 
@@ -68,7 +82,8 @@ export function SaveIndicator({ state, onPress }: { state: SaveState; onPress: (
         </View>
       ) : (
         <View style={styles.quiet}>
-          {look.check ? <SystemIcon icon={Check} color={colors.text} size={18} /> : null}
+          {look.icon === 'check' ? <SystemIcon icon={Check} color={colors.text} size={18} /> : null}
+          {look.icon === 'sin-red' ? <SystemIcon icon={CloudOff} color={c.meta} size={18} /> : null}
           <Text style={[t.meta, styles.text, { color: c.meta }]}>{look.text}</Text>
         </View>
       )}

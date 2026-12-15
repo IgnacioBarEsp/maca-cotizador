@@ -315,12 +315,33 @@ try {
       const w = range.getBoundingClientRect();
       const ellipsis = getComputedStyle(client).textOverflow === 'ellipsis' && client.scrollWidth > client.clientWidth + 1;
       const wordWhole = w.width > 0 && w.right <= r.right + 0.5 - (ellipsis ? 8 : 0) && w.bottom <= Math.min(r.bottom, box.bottom) + 1;
-      return { client: client.textContent, wordWhole, clientCut: client.scrollWidth > client.clientWidth + 1 || client.scrollHeight > client.clientHeight + 1 || r.bottom > box.bottom + 1, clientWidth: Math.round(r.width), mode: shown(mode) };
+      // Renglones visibles de la fila (Fable, VEREDICTO R2: dos), contados por el centro de cada renglón de texto.
+      const row = who.closest('[role="button"]');
+      const centers = [];
+      // La hora va centrada a la izquierda y no es un renglón propio.
+      const hourBox = row.firstElementChild;
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement.closest('[aria-hidden="true"]') || !node.textContent.trim() || hourBox.contains(node)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          const rowBox = row.getBoundingClientRect();
+          if (rect.width < 1 || rect.bottom > rowBox.bottom + 1 || (who.contains(node) && rect.top > box.bottom - 1)) continue;
+          centers.push((rect.top + rect.bottom) / 2);
+        }
+      }
+      const lines = [...new Set(centers)]
+        .sort((a, b) => a - b).reduce((acc, c) => (acc.length && c - acc[acc.length - 1] < 12 ? acc : [...acc, c]), []).length;
+      return { client: client.textContent, wordWhole, lines, clientCut: client.scrollWidth > client.clientWidth + 1 || client.scrollHeight > client.clientHeight + 1 || r.bottom > box.bottom + 1, clientWidth: Math.round(r.width), mode: shown(mode) };
     }));
     // La regla: la modalidad se quita antes de cortar el nombre; el nombre, si se corta, es lo último y conserva su ancho.
-    const ok = rows.length === 3 && rows.every((r) => r.wordWhole && (!r.clientCut || r.mode !== 'visible'));
+    // Al 100 % la fila tiene dos renglones (Fable). Si algo no cabe, primero se va la modalidad; solo si la primera palabra
+    // de la clienta tampoco cabe, la clienta baja a un tercero, entera, y la modalidad sigue fuera.
+    const ok = rows.length === 3 && rows.every((r) => r.wordWhole && (!r.clientCut || r.mode !== 'visible')
+      && (percent !== 100 || r.lines === 2 || (r.lines === 3 && r.mode !== 'visible')));
     check(`Agenda al ${percent} %: la modalidad se quita antes que el nombre`, ok,
-      rows.map((r) => `«${r.client}» ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}${r.wordWhole ? '' : ', primera palabra incompleta'}, modalidad ${r.mode}`).join('; '));
+      rows.map((r) => `«${r.client}» ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}${r.wordWhole ? '' : ', primera palabra incompleta'}, modalidad ${r.mode}, ${r.lines} renglones`).join('; '));
     await context.close();
   }
 

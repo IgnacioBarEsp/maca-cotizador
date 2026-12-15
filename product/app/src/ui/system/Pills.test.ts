@@ -157,9 +157,9 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(markup).toContain('"flexShrink":1,"minWidth":0');
   });
 
-  it('sin red con algo solo en el teléfono nunca dice «Guardado»; sin nada pendiente, todo está en la cuenta', () => {
+  it('sin red nunca dice «Guardado»: con algo pendiente, «Sin conexión · N solo aquí»; sin nada, «Sin conexión» (Fable, J)', () => {
     for (const local of [1, 2, 12]) expect(saveIndicatorLook({ kind: 'sin-conexion', local }).text).not.toBe('Guardado');
-    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 0 }).text).toBe('Guardado');
+    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 0 }).text).toBe('Sin conexión');
     expect(saveIndicatorLook({ kind: 'por-resolver', count: 3, offline: true }).text).not.toBe('Guardado');
   });
 
@@ -171,12 +171,26 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     ];
     const texts = states.map((state) => saveIndicatorLook(state).text);
     for (const text of texts) expect(SAVE_TEXTS.some((mold) => mold.test(text)), text).toBe(true);
-    expect(texts).toEqual(['Guardado', 'Por guardar · 2 solo aquí', 'Por guardar · 2 solo aquí', 'Sin conexión · 2 solo aquí', 'Guardado',
+    expect(texts).toEqual(['Guardado', 'Por guardar · 2 solo aquí', 'Por guardar · 2 solo aquí', 'Sin conexión · 2 solo aquí', 'Sin conexión',
       '3 por resolver', 'Sin conexión · 3 por resolver', 'Comprobando…', 'Solo en este teléfono']);
     // Los que la app emitía fuera de la lista ya no caben en ningún molde.
-    for (const old of ['Reintentando · 2 por enviar', 'Sin conexión · 2 solo en este teléfono', 'Sin conexión', 'Guardado solo aquí']) {
+    for (const old of ['Reintentando · 2 por enviar', 'Sin conexión · 2 solo en este teléfono', 'Sin conexión · 0 solo aquí', 'Guardado solo aquí']) {
       expect(SAVE_TEXTS.some((mold) => mold.test(old)), old).toBe(false);
     }
+  });
+
+  it('sin red y sin pendientes: nube tachada, sin palomita, y su detalle; al primer cambio, «Sin conexión · 1 solo aquí» (Fable, J)', () => {
+    const empty = saveIndicatorLook({ kind: 'sin-conexion', local: 0 });
+    expect(empty).toMatchObject({ text: 'Sin conexión', icon: 'sin-red', filled: false });
+    expect(empty.detail).toBe('Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.');
+    const markup = draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 0 }, onPress: () => undefined }));
+    expect(markup).toContain('data-icon="CloudOff"');
+    expect(markup).not.toContain('data-icon="Check"');
+    expect(markup).not.toContain('>Guardado<');
+    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 1 }).text).toBe('Sin conexión · 1 solo aquí');
+    // La palomita es solo de «Guardado».
+    const states: SaveState[] = [{ kind: 'por-guardar', local: 1 }, { kind: 'sin-conexion', local: 0 }, { kind: 'sin-conexion', local: 1 }, { kind: 'por-resolver', count: 1 }, { kind: 'comprobando' }, { kind: 'sin-cuenta' }];
+    for (const state of states) expect(saveIndicatorLook(state).icon, state.kind).not.toBe('check');
   });
 
   it('«Comprobando…» y «Solo en este teléfono» van quietos: sin relleno ni palomita', () => {

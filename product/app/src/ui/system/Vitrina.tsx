@@ -25,7 +25,7 @@ import { IconButton } from './IconButton';
 import { ListRow } from './ListRow';
 import { NavBar } from './NavBar';
 import { AgendaRow, MoneyLabel, ORDER_STATES, StatusPill, StatusRow, type OrderState } from './Pills';
-import { SaveIndicator } from './SaveIndicator';
+import { SaveIndicator, saveIndicatorLook } from './SaveIndicator';
 import { SearchCreateRow, SystemSearch } from './SearchField';
 import { SkeletonRows } from './Skeleton';
 import { Stepper } from './Stepper';
@@ -401,6 +401,8 @@ function Saving() {
     <View style={styles.stack}>
       <SaveIndicator state={{ kind: 'guardado' }} onPress={noop} />
       <SaveIndicator state={{ kind: 'por-guardar', local: 2 }} onPress={noop} />
+      <SaveIndicator state={{ kind: 'sin-conexion', local: 0 }} onPress={noop} />
+      <Caption>{saveIndicatorLook({ kind: 'sin-conexion', local: 0 }).detail}</Caption>
       <SaveIndicator state={{ kind: 'sin-conexion', local: 2 }} onPress={noop} />
       <SaveIndicator state={{ kind: 'por-resolver', count: 3 }} onPress={noop} />
       <SaveIndicator state={{ kind: 'por-resolver', count: 3, offline: true }} onPress={noop} />

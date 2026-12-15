@@ -126,16 +126,18 @@ export function AgendaRow(props: AgendaRowProps) {
   const { c, t } = useSystem();
   const scale = useTextScale();
   const large = scale >= AGENDA_STACK_TEXT;
-  // El nombre nunca queda en menos de una palabra legible (Astra R2, I): se mide su primera palabra y el lugar que le
-  // deja el renglón; si no cabe, el segundo renglón parte y la clienta baja entera. Se fija por clienta y tamaño de texto,
-  // así el cambio de forma no la hace volver y oscilar.
+  // El orden de Fable (VEREDICTO R2, ajuste 1) y de Astra (R2, I): la fila tiene dos renglones; si no cabe, primero se
+  // quita la modalidad; si aun así no cabe la primera palabra de la clienta, la clienta baja a su propio renglón, entera,
+  // y la modalidad sigue fuera. Nunca queda en menos de una palabra legible. La decisión se fija por clienta y tamaño de
+  // texto, así el cambio de forma no la hace volver y oscilar.
   const firstWord = client.trim().split(/\s+/)[0] ?? client;
   const [wordWidth, setWordWidth] = useState(0);
   const [roomWidth, setRoomWidth] = useState(0);
   const [wrappedFor, setWrappedFor] = useState('');
   const key = `${client}|${scale}`;
   if (!large && wrappedFor !== key && agendaNeedsWrap(wordWidth, roomWidth)) setWrappedFor(key);
-  const wrap = large || wrappedFor === key;
+  const dropped = !large && wrappedFor === key;
+  const wrap = large || dropped;
   const lines = wrap ? undefined : 1;
   const spoken = agendaSpoken(props);
   return (
@@ -155,7 +157,7 @@ export function AgendaRow(props: AgendaRowProps) {
             <View testID="agenda-quien" onLayout={(event) => { if (!wrap) setRoomWidth(event.nativeEvent.layout.width); }}
               style={[styles.who, { height: agendaLineHeight(scale) }, wrap && styles.whoLarge, wrap && wordWidth > 0 && { minWidth: wordWidth }]}>
               <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{client}</Text>
-              {mode ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
+              {mode && !dropped ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
             </View>
           </View>
           {noDeposit ? <MoneyLabel money={{ kind: 'sin-anticipo' }} /> : null}
