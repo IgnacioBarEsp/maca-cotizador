@@ -1,0 +1,109 @@
+// Botón de ícono y botón flotante (lote 2, tokens.css `.btn-icono` y §20).
+import { createElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const textScale = vi.hoisted(() => ({ value: 1 }));
+vi.mock('react-native', async () => (await import('./testDoubles')).reactNativeDouble);
+vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).reanimatedDouble);
+vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
+vi.mock('../kit', () => ({ useReducedMotion: () => false }));
+vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
+
+import { Plus, Search } from 'lucide-react-native';
+import { Fab, fabCompacts, fabShadow } from './Fab';
+import { IconButton, iconButtonColor } from './IconButton';
+import { SystemProvider } from './SystemProvider';
+import { pressedState, readable } from './testDoubles';
+import { contrast, DISABLED_OPACITY, palettes } from './tokens';
+
+function draw(node: ReactElement, scheme: 'dia' | 'noche' = 'dia') {
+  return readable(renderToStaticMarkup(createElement(SystemProvider, { scheme, reducedMotion: false }, node)));
+}
+
+afterEach(() => { textScale.value = 1; pressedState.value = false; });
+
+describe('IconButton', () => {
+  const button = (props: Record<string, unknown> = {}) => createElement(IconButton, { icon: Search, label: 'Buscar', onPress: () => undefined, ...props });
+
+  it('48 × 48, ícono de 24, sin borde ni relleno en reposo', () => {
+    const markup = draw(button());
+    expect(markup).toContain('"width":48');
+    expect(markup).toContain('"height":48');
+    expect(markup).toContain('data-size="24" data-stroke="1.75"');
+    expect(markup).toContain('"backgroundColor":"transparent"');
+    expect(markup).not.toMatch(/"border(Width|Color)"/);
+  });
+
+  it('es un botón con nombre hablado', () => {
+    const markup = draw(button());
+    expect(markup).toContain('role="button"');
+    expect(markup).toContain('aria-label="Buscar"');
+  });
+
+  it('al presionar aparece el relleno tonal', () => {
+    pressedState.value = true;
+    expect(draw(button())).toContain('"backgroundColor":"#EAE4D8"');
+  });
+
+  it('caso negativo: deshabilitado al 38 %, sin relleno aunque se presione', () => {
+    pressedState.value = true;
+    const markup = draw(button({ disabled: true }));
+    expect(markup).toContain(`"opacity":${DISABLED_OPACITY}`);
+    expect(markup).toContain('aria-disabled="true"');
+    expect(markup).not.toContain('#EAE4D8');
+  });
+
+  it('tinta y meta contrastan 4.5:1 sobre superficie y fondo en Día y Noche', () => {
+    for (const scheme of ['dia', 'noche'] as const) {
+      const c = palettes[scheme];
+      for (const tone of ['tinta', 'meta'] as const) {
+        for (const behind of [c.surface, c.bg]) expect(contrast(iconButtonColor(c, tone), behind), `${scheme} ${tone}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+describe('Fab', () => {
+  const fab = (props: Record<string, unknown> = {}) => createElement(Fab, { icon: Plus, label: 'Nuevo pedido', onPress: () => undefined, ...props });
+
+  it('extendido: 56 de alto, cápsula, lleno tinta con texto marfil y sombra', () => {
+    const markup = draw(fab());
+    expect(markup).toContain('"minHeight":56');
+    expect(markup).toContain('"borderRadius":9999');
+    expect(markup).toContain('"backgroundColor":"#2E4A63"');
+    expect(markup).toContain('"color":"#FFFDF9"');
+    expect(markup).toContain('"shadowOpacity":0.22');
+    expect(markup).toContain('>Nuevo pedido</span>');
+    expect(markup).not.toMatch(/"borderWidth"/);
+  });
+
+  it('compacto: solo ícono de 56 × 56 que conserva el nombre hablado', () => {
+    const markup = draw(fab({ compact: true }));
+    expect(markup).toContain('aria-label="Nuevo pedido"');
+    expect(markup).toContain('"width":56');
+    expect(markup).not.toContain('>Nuevo pedido</span>');
+  });
+
+  it('al 200 % se compacta solo; caso negativo: al 100 % no', () => {
+    expect(fabCompacts(1)).toBe(false);
+    expect(fabCompacts(2)).toBe(true);
+    textScale.value = 2;
+    expect(draw(fab())).not.toContain('>Nuevo pedido</span>');
+    textScale.value = 1;
+    expect(draw(fab())).toContain('>Nuevo pedido</span>');
+  });
+
+  it('en Noche se invierte (marfil con texto oscuro) y la sombra es negra al 40 %', () => {
+    const markup = draw(fab(), 'noche');
+    expect(markup).toContain('"backgroundColor":"#F2ECE1"');
+    expect(fabShadow('noche')).toMatchObject({ shadowColor: '#000000', shadowOpacity: 0.4 });
+  });
+
+  it('el texto contrasta 4.5:1 en Día y Noche', () => {
+    for (const scheme of ['dia', 'noche'] as const) {
+      const c = palettes[scheme];
+      expect(contrast(c.onPrimary, c.primary), scheme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

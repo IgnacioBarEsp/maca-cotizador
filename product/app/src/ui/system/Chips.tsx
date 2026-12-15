@@ -1,0 +1,127 @@
+// Chips y control segmentado (tokens.css §14 y `.proto-seg`), con las reglas de Fable: sin contorno, relleno tonal,
+// 48 de toque, radio de cápsula, texto de 13 seminegrita.
+// - Chip: opción elegible. No elegido: tinta sobre tonal. Elegido: pizarra tenue con palomita y texto pizarra.
+// - ActionChip: atajo tonal con ícono (Llamar, WhatsApp, Mapa). No es un cuarto nivel de botón: no guarda ni cobra.
+// - Segmented: 2 o 3 opciones de 48 sobre tonal; la elegida en superficie con palomita y texto pizarra. Al 200 % (texto
+//   ≥ 1.5×) se apila en columna para que nada se salga de 360 px.
+// Ningún texto se corta: sin límite de líneas, parte en renglones si no cabe.
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Check, type LucideIcon } from 'lucide-react-native';
+import { LARGE_TEXT, useTextScale } from '../textScale';
+import { SystemIcon } from './Icon';
+import { useSystem } from './SystemProvider';
+import { tonalOf } from './tonal';
+import { heights, PRESSED_OVERLAY, radii, spacing, type Palette } from './tokens';
+
+const SMALL_ICON = 18;
+
+export interface ChoiceLook { background: string; text: string; check: boolean; }
+
+/** Chip elegible: tinta sobre tonal, o pizarra sobre pizarra tenue con palomita. */
+export function chipLook(c: Palette, selected: boolean): ChoiceLook {
+  return selected ? { background: c.pizarraSoft, text: c.pizarra, check: true } : { background: tonalOf(c), text: c.ink, check: false };
+}
+
+/** Segmento: transparente sobre el tonal del grupo, o superficie con palomita y texto pizarra. */
+export function segmentLook(c: Palette, selected: boolean): ChoiceLook & { behind: string } {
+  return selected
+    ? { background: c.surface, text: c.pizarra, check: true, behind: c.surface }
+    : { background: 'transparent', text: c.ink, check: false, behind: tonalOf(c) };
+}
+
+export function segmentedStacks(textScale: number): boolean {
+  return textScale >= LARGE_TEXT;
+}
+
+function Overlay({ on }: { on: boolean }) {
+  return on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.overlay]} /> : null;
+}
+
+export interface ChipProps { label: string; selected: boolean; onPress: () => void; }
+
+export function Chip({ label, selected, onPress }: ChipProps) {
+  const { c, t } = useSystem();
+  const look = chipLook(c, selected);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress}
+      style={[styles.chip, { backgroundColor: look.background }]}>
+      {({ pressed }) => (
+        <>
+          <Overlay on={pressed} />
+          {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}
+          <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{label}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export interface ActionChipProps { label: string; icon: LucideIcon; onPress: () => void; }
+
+export function ActionChip({ label, icon, onPress }: ActionChipProps) {
+  const { c, t } = useSystem();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={[styles.chip, { backgroundColor: tonalOf(c) }]}>
+      {({ pressed }) => (
+        <>
+          <Overlay on={pressed} />
+          <SystemIcon icon={icon} color={c.ink} size={SMALL_ICON} />
+          <Text style={[t.metaStrong, styles.text, { color: c.ink }]}>{label}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export interface SegmentOption<T extends string> { value: T; label: string; }
+
+export interface SegmentedProps<T extends string> {
+  /** Dos o tres opciones; más de tres van en chips. */
+  options: readonly SegmentOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  /** Nombre del grupo, escrito arriba y hablado: «Tamaño». */
+  label: string;
+}
+
+export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
+  const { c, t } = useSystem();
+  const stacked = segmentedStacks(useTextScale());
+  return (
+    <View style={styles.group}>
+      <Text style={[t.label, { color: c.meta }]}>{label}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label}
+        style={[styles.track, { backgroundColor: tonalOf(c), flexDirection: stacked ? 'column' : 'row' }]}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          const look = segmentLook(c, selected);
+          return (
+            <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label}
+              accessibilityState={{ checked: selected, selected }}
+              onPress={() => { if (!selected) onChange(option.value); }}
+              style={[styles.segment, stacked ? styles.segmentStacked : styles.segmentRow, { backgroundColor: look.background }]}>
+              {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}
+              <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: {
+    minHeight: heights.touch, borderRadius: radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, paddingHorizontal: spacing.s16, paddingVertical: spacing.s8, overflow: 'hidden', alignSelf: 'flex-start', maxWidth: '100%',
+  },
+  overlay: { backgroundColor: PRESSED_OVERLAY },
+  text: { textAlign: 'center', flexShrink: 1 },
+  group: { alignSelf: 'stretch', gap: spacing.s4 },
+  // Radio del grupo igual al de un campo; el del segmento, concéntrico (14 − 4).
+  track: { borderRadius: radii.field, padding: spacing.s4, gap: spacing.s4 },
+  segment: { minHeight: heights.touch, borderRadius: radii.field - spacing.s4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: spacing.s8 },
+  segmentRow: { flex: 1, flexBasis: 0, minWidth: 0 },
+  segmentStacked: { alignSelf: 'stretch' },
+});
