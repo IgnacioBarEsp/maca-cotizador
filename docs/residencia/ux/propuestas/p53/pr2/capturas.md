@@ -184,3 +184,11 @@ No se sale de la pantalla: el campo lo corta con «…». Se anota para que se v
 - campo-dia-200: «Destinataria ficticia» (recortado dentro del campo)
 - campo-noche-200: «Destinataria ficticia» (recortado dentro del campo)
 - importe héroe al 200 %: 44.2 px y 212 px de ancho; sin tope (68 px) mediría unos 326 px de los 320 disponibles
+
+## Revisión R2 de QA (M1): las cifras chicas
+
+[Hoja](r2-m1-cifras-chicas.png) a 360 × 800, Día y Noche, con `scripts/capturar-vitrina.mjs` y
+`scripts/capturar-editor-cotizacion.mjs` (los dos sin hallazgos). En la pista del campo, «Quedará saldo» va en salvia y
+«$0.00» en Caslon y `figure`. En los renglones de la receta («$9.00 el tallo», «18 tallos · $162.02») solo el importe
+pasa a Caslon; el resto sigue en meta. En este PR la cantidad del selector sigue en Caslon: el cambio a Franklin 600,
+que decidió Fable, va en el PR 3.
