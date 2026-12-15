@@ -9,6 +9,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
+import { useTextScale } from '../textScale';
 import { haloOf } from './TextField';
 import { tonalOf } from './tonal';
 import { DISABLED_OPACITY, heights, iconTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
@@ -61,8 +62,20 @@ function StepButton({ icon, spoken, disabled, onPress }: { icon: LucideIcon; spo
   );
 }
 
+/**
+ * Ancho del campo de la cantidad: 48 de mínimo (el prototipo) y lo que pida la cifra escrita con el tamaño de texto,
+ * hasta 96. Así «18» deja a la fila el ancho del nombre y «0.1234567» al 200 % no se recorta.
+ */
+export function quantityFieldWidth(text: string, textScale: number): number {
+  return Math.min(QUANTITY_MOST, Math.max(heights.touch, Math.ceil(spacing.s16 + text.length * DIGIT_WIDTH * textScale)));
+}
+
+const DIGIT_WIDTH = 10;
+const QUANTITY_MOST = 96;
+
 function QuantityInput({ label, unit, input, disabled }: { label: string; unit?: string; input: StepperInput; disabled: boolean }) {
   const { c, t } = useSystem();
+  const scale = useTextScale();
   const [focused, setFocused] = useState(false);
   const ring = input.invalid ? c.terracota : focused ? c.ink : 'transparent';
   const halo = focused && Platform.OS === 'web' ? { boxShadow: `0 0 0 3px ${haloOf(c.ink)}` } : null;
@@ -80,7 +93,7 @@ function QuantityInput({ label, unit, input, disabled }: { label: string; unit?:
       selectTextOnFocus
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={[t.rowTitle, t.money, styles.input, { color: c.ink, borderColor: ring }, halo]}
+      style={[t.rowTitle, t.money, styles.input, { width: quantityFieldWidth(input.text, scale), color: c.ink, borderColor: ring }, halo]}
     />
   );
 }
@@ -93,7 +106,7 @@ export function Stepper({ value, onChange, min = 0, max = Number.POSITIVE_INFINI
   return (
     <View style={styles.wrap}>
       {labelHidden ? null : <Text style={[t.label, { color: c.meta }]}>{label}</Text>}
-      <View style={styles.row}>
+      <View style={[styles.row, input ? styles.rowCompact : null]}>
         <StepButton icon={Minus} spoken={`Quitar uno, ${label}`} disabled={atMin} onPress={() => onChange(stepValue(value, -1, min, max, step))} />
         {input ? <QuantityInput label={label} unit={unit} input={input} disabled={disabled} /> : (
           <Text accessibilityLabel={`${label}: ${figure}`} accessibilityLiveRegion="polite"
@@ -108,12 +121,14 @@ export function Stepper({ value, onChange, min = 0, max = Number.POSITIVE_INFINI
 const styles = StyleSheet.create({
   wrap: { gap: spacing.s4, alignSelf: 'flex-start', maxWidth: '100%' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s8 },
+  // Con la cifra escrita, en una fila de receta: los pasos pegados al campo, como el prototipo (2 px, el token de 4).
+  rowCompact: { gap: spacing.s4 },
   step: { width: heights.touch, height: heights.touch, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   overlay: { backgroundColor: PRESSED_OVERLAY },
   figure: { minWidth: heights.touch, textAlign: 'center', flexShrink: 1 },
   // 48 de alto y de ancho mínimo; el borde de 2 es el anillo de foco (tinta) o el error (terracota), transparente en reposo.
   input: {
-    minWidth: heights.touch, minHeight: heights.touch, maxWidth: 96, paddingHorizontal: spacing.s4, paddingVertical: 0, textAlign: 'center',
+    minWidth: heights.touch, minHeight: heights.touch, maxWidth: QUANTITY_MOST, paddingHorizontal: spacing.s4, paddingVertical: 0, textAlign: 'center',
     borderWidth: 2, borderRadius: radii.field - spacing.s4, outlineStyle: 'none',
   } as object,
 });

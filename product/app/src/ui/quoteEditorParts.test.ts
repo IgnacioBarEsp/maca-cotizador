@@ -1,5 +1,7 @@
 // Lote 4 · P-50: las piezas del editor de cotización dibujadas con el sistema base, en Día y Noche y al 200 %. Datos
 // ficticios: rosa a $100.00 el tallo (×2.6 = $1,040.00 por 4 tallos), como en datos.js del prototipo.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -71,6 +73,19 @@ describe('P-50 · barra y mostrador', () => {
     expect(on).toMatch(/role="switch"[^>]*aria-checked="true"/);
     expect(on).toContain('>Mostrador activo<');
     expect(on).toContain('data-icon="EyeOff"');
+  });
+
+  it('a 100 % la barra va en un renglón (el nombre de «‹» se encoge); al 200 % puede bajar la cápsula', () => {
+    // Edge a 360: «Desde un ramo» y «Mostrador activo» bajaban la cápsula a otro renglón a 100 %.
+    expect(draw(bar(true))).toMatch(/"flexWrap":"nowrap"/);
+    textScale.value = 2;
+    expect(draw(bar(true))).toMatch(/"flexWrap":"wrap"/);
+  });
+
+  it('la banda de mostrador deja «Mostrar» a la derecha a 100 % y lo baja solo al 200 %', () => {
+    expect(draw(createElement(CounterBanner, { onShow: () => undefined }))).toMatch(/"flexWrap":"nowrap"/);
+    textScale.value = 2;
+    expect(draw(createElement(CounterBanner, { onShow: () => undefined }))).toMatch(/"flexWrap":"wrap"/);
   });
 
   it('la barra de mostrador dice qué se oculta y deja volver con «Mostrar» de 48', () => {
@@ -186,6 +201,12 @@ describe('P-50 · temporada y receta', () => {
   it('al 200 % el renglón se apila: el nombre arriba, el selector debajo', () => {
     textScale.value = 2;
     expect(draw(line())).toContain('"flexDirection":"column","alignItems":"flex-start"');
+    // Edge al 200 %: react-native-web traduce `flex: 0` a «0 1 0%»; en la columna el nombre medía 48 y el selector se
+    // montaba sobre el subtotal. El doble no lo ve, así que se revisa el estilo escrito: apilado, sin `flex`.
+    expect(styleOf(draw(line()), 'Cambiar Rosa roja, $100.00 el tallo, 4 tallos · $400.00')).toMatchObject({ alignSelf: 'stretch' });
+    expect(readFileSync(join(__dirname, 'quoteEditorParts.tsx'), 'utf8')).not.toMatch(/lineInfoStacked: \{[^}]*\bflex\s*:/);
+    textScale.value = 1;
+    expect(styleOf(draw(line()), 'Cambiar Rosa roja, $100.00 el tallo, 4 tallos · $400.00')).toMatchObject({ flex: 1 });
   });
 
   it('«+ Agregar flor o insumo» en el color de enlace y con 52 de alto', () => {

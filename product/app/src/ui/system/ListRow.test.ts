@@ -11,7 +11,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ListRow, rowStacks } from './ListRow';
-import { Stepper, stepValue } from './Stepper';
+import { quantityFieldWidth, Stepper, stepValue } from './Stepper';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, DISABLED_OPACITY, palettes } from './tokens';
@@ -124,6 +124,16 @@ describe('Stepper', () => {
     expect(wrong).toContain('aria-invalid="true"');
     expect(wrong).toContain('"borderColor":"#9B2C2C"');
     expect(markup).not.toContain('aria-invalid="true"');
+  });
+
+  it('lote 4 (P-50): con `input`, el campo mide lo que su cifra (48 de mínimo, crece con lo escrito y con el texto) y los pasos van a 4, como el prototipo', () => {
+    expect(quantityFieldWidth('18', 1)).toBe(48);
+    expect(quantityFieldWidth('12.5', 1)).toBeGreaterThan(48);
+    expect(quantityFieldWidth('18', 2)).toBeGreaterThan(48);
+    expect(quantityFieldWidth('0.1234567', 2)).toBe(96);
+    const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '18', onChangeText: () => undefined } }));
+    expect(markup).toContain('"width":48');
+    expect(markup).toMatch(/"flexDirection":"row","alignItems":"center","gap":4/);
   });
 
   it('ícono y cifra a 4.5:1 en Día y Noche', () => {

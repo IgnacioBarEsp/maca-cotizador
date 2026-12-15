@@ -1,0 +1,102 @@
+[
+  {
+    "name": "p50-mediano-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-con-temporada-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-nombre-y-clienta-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-quitaste-dia",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mediano-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-con-temporada-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-nombre-y-clienta-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-quitaste-dia-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mediano-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-con-temporada-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-nombre-y-clienta-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-quitaste-noche",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mediano-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-con-temporada-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-mostrador-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-nombre-y-clienta-noche-200",
+    "problems": [],
+    "errors": []
+  },
+  {
+    "name": "p50-quitaste-noche-200",
+    "problems": [],
+    "errors": []
+  }
+]

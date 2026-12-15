@@ -5,7 +5,9 @@
 // Uso: node scripts/capturar-editor-cotizacion.mjs [carpeta-de-salida]
 //   MACA_PLAYWRIGHT_MODULE  Playwright sin node_modules (ruta a index.mjs)
 //   MACA_EDGE_BINARY        Edge (por omisión, el de Program Files (x86))
-//   MACA_EDITOR_WEB         exportación web de la fixture ya hecha, para no volver a compilar
+//   MACA_EDITOR_WEB         exportación web de la fixture ya hecha con EXPO_PUBLIC_VITRINA=1, para no volver a compilar
+// El editor queda en Día hasta el lote 7; Noche se captura con `?tema=noche`, que solo existe en una exportación de QA
+// (qaScheme). Por eso este script compila con EXPO_PUBLIC_VITRINA=1.
 // Puerto aleatorio (nunca el 8090).
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -39,6 +41,24 @@ async function boxProblems(page) {
         found.push(`${name} (zona táctil ${Math.round(rect.width)} × ${Math.round(rect.height)})`);
       }
     }
+    // Texto tapado por un control de su misma pieza (Edge al 200 %: el selector se montaba sobre el subtotal). Solo dentro de
+    // cada renglón de receta, la identidad y la banda: lo que pasa bajo el pie fijo o bajo una hoja abierta no cuenta.
+    for (const piece of document.querySelectorAll('[data-testid="renglon-receta"],[data-testid="identidad"],[data-testid="barra-mostrador"]')) {
+    const controls = [...piece.querySelectorAll('[role="button"],[role="radio"],[role="switch"],input')]
+      .filter((el) => !hidden(el) && el.getClientRects().length);
+    for (const el of piece.querySelectorAll('*')) {
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!own || hidden(el) || el.getClientRects().length === 0 || el.closest('[role="alert"],[aria-live="polite"]')) continue;
+      const a = el.getBoundingClientRect();
+      for (const control of controls) {
+        if (control.contains(el) || el.contains(control)) continue;
+        const b = control.getBoundingClientRect();
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (x > 2 && y > 2) found.push(`«${el.textContent.trim().slice(0, 30)}» (tapado por ${control.getAttribute('aria-label') || control.tagName.toLowerCase()})`);
+      }
+    }
+    }
     return [...new Set(found)];
   });
 }
@@ -70,7 +90,8 @@ const STATES = {
 const report = [];
 let failed = false;
 await mkdir(out, { recursive: true });
-const web = process.env.MACA_EDITOR_WEB ?? await buildRouteFixture(await mkdtemp(join(tmpdir(), 'maca-editor-p50-')), {
+process.env.EXPO_PUBLIC_VITRINA = '1';
+const web = process.env.MACA_EDITOR_WEB ? resolve(process.env.MACA_EDITOR_WEB) : await buildRouteFixture(await mkdtemp(join(tmpdir(), 'maca-editor-p50-')), {
   fixture: 'quote-editor', wrapper: 'QuoteEditorFixture', photo,
 });
 const server = await serveRouteFixture(web);
@@ -80,14 +101,14 @@ try {
   for (const scheme of ['dia', 'noche']) {
     for (const size of [100, 200]) {
       for (const [state, act] of Object.entries(STATES)) {
-        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce', colorScheme: scheme === 'noche' ? 'dark' : 'light' });
+        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
         await scaleEveryText(context);
         const page = await context.newPage();
         page.setDefaultTimeout(15_000);
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-        await page.goto(url);
+        await page.goto(url + (scheme === 'noche' ? '/?tema=noche' : '/'));
         await page.getByRole('button', { name: /^Desde un ramo/ }).click();
         await page.getByRole('button', { name: /Ramo de rosas de muestra/ }).click();
         await page.getByRole('heading', { name: 'Ajustar la cotización' }).waitFor();

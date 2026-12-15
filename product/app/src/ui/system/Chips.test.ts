@@ -1,4 +1,6 @@
 // Chips elegibles, chips de acción y control segmentado (lote 2, tokens.css §14 y `.proto-seg`).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -132,5 +134,17 @@ describe('Segmented', () => {
     const markup = draw(segmented());
     expect(markup).toContain('"flexDirection":"column"');
     expect(markup).toContain('"alignSelf":"stretch"');
+  });
+});
+
+describe('estado en la web', () => {
+  // react-native-web 0.21 no traduce accessibilityState a aria-* (solo lee aria-*); el doble de pruebas sí lo traduce,
+  // así que esto se revisa en la fuente: sin aria-checked, un radio o un interruptor no dicen en la web si están marcados.
+  it.each([
+    ['Chips.tsx', /'aria-checked': selected/],
+    ['Chips.tsx', /accessibilityRole="radio"[^>]*aria-checked=\{selected\}/],
+    ['Switch.tsx', /aria-checked=\{value\}/],
+  ])('%s pasa aria-checked junto a accessibilityState', (file, pattern) => {
+    expect(readFileSync(join(__dirname, file), 'utf8')).toMatch(pattern);
   });
 });

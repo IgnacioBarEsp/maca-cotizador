@@ -36,9 +36,11 @@ function Pressed({ on }: { on: boolean }) {
 export function EditorTopBar({ backLabel, onBack, backRef, counter, onToggleCounter, disabled = false }: {
   backLabel: string; onBack: () => void; backRef?: Ref<View>; counter: boolean; onToggleCounter: () => void; disabled?: boolean;
 }) {
+  // A 100 % la cápsula se queda a la derecha y el nombre de «‹» se encoge; al 200 % la cápsula puede bajar de renglón.
+  const scale = useTextScale();
   // Solo componentes del sistema (lote 4): el aspecto del botón y del chip llega desde ellos, sin estilos propios.
   return (
-    <View style={styles.topBar}>
+    <View style={[styles.topBar, { flexWrap: scale >= LARGE_TEXT ? 'wrap' : 'nowrap' }]}>
       <SystemButton level="terciario" inline icon={ChevronLeft} label={backLabel} accessibilityLabel={`Regresar a ${backLabel}`}
         onPress={onBack} controlRef={backRef} style={styles.shrink} />
       <Chip role="switch" selected={counter} icon={counter ? EyeOff : Eye} disabled={disabled} onPress={onToggleCounter}
@@ -227,7 +229,7 @@ export function RecipeLine({ line, counter, text, invalid, canRemove, disabled, 
   return (
     <View testID="renglon-receta" style={[styles.line, stacked && styles.lineStacked, !first && { borderTopWidth: 1, borderTopColor: c.line }]}>
       <Pressable ref={changeRef} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled }} disabled={disabled}
-        onPress={onChange} style={({ pressed }) => [styles.lineInfo, stacked && styles.lineInfoStacked, { backgroundColor: pressed && !disabled ? tonalOf(c) : 'transparent' }]}>
+        onPress={onChange} style={({ pressed }) => [styles.lineInfo, stacked ? styles.lineInfoStacked : styles.lineInfoRow, { backgroundColor: pressed && !disabled ? tonalOf(c) : 'transparent' }]}>
         <Text style={[t.rowTitle, { color: c.ink }]}>{line.name}</Text>
         {counter ? <Text style={[t.meta, t.money, { color: c.meta }]}>{lineQuantity(line)}</Text> : (
           <>
@@ -346,7 +348,7 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1, minWidth: 0 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   topBar: {
-    minHeight: heights.bar, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: heights.bar, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     columnGap: spacing.s8, paddingHorizontal: spacing.s12,
   },
   counterChip: { flexShrink: 0 },
@@ -367,8 +369,10 @@ const styles = StyleSheet.create({
   recipe: { borderRadius: radii.card, paddingVertical: spacing.s4, paddingHorizontal: spacing.s16 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: spacing.s12 },
   lineStacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  lineInfo: { flex: 1, minWidth: 0, gap: 2, minHeight: heights.touch, justifyContent: 'center', borderRadius: radii.field - spacing.s4 },
-  lineInfoStacked: { alignSelf: 'stretch', flex: 0 },
+  lineInfo: { minWidth: 0, gap: 2, minHeight: heights.touch, justifyContent: 'center', borderRadius: radii.field - spacing.s4 },
+  lineInfoRow: { flex: 1 },
+  // Sin `flex`: react-native-web traduce `flex: 0` a «0 1 0%» y en la columna el nombre se quedaba en 48 (Edge al 200 %).
+  lineInfoStacked: { alignSelf: 'stretch' },
   adjustment: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s12 },
   add: { minHeight: heights.field, flexDirection: 'row', alignItems: 'center', gap: spacing.s8, paddingHorizontal: spacing.s4, borderTopWidth: 1, borderRadius: radii.field - spacing.s4 },
   choice: { gap: spacing.s4 },

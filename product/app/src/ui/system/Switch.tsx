@@ -38,7 +38,7 @@ export function SystemSwitch({ label, value, onChange, hint, disabled = false }:
   }));
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={hint}
-      accessibilityState={{ checked: value, disabled }} disabled={disabled} onPress={() => onChange(!value)}
+      accessibilityState={{ checked: value, disabled }} aria-checked={value} disabled={disabled} onPress={() => onChange(!value)}
       style={[styles.row, { opacity: disabled ? DISABLED_OPACITY : 1 }]}>
       {({ pressed }) => (
         <>

@@ -58,9 +58,11 @@ export function Chip({ label, selected, onPress, detail, role = 'button', icon, 
   const look = chipLook(c, selected);
   const mark = icon ?? (look.check ? Check : null);
   const state = role === 'button' ? { selected, disabled } : { checked: selected, disabled };
+  // react-native-web 0.21 no lee accessibilityState: en la web el estado viaja también en aria-* (Android lee los dos).
+  const aria = role === 'button' ? { 'aria-selected': selected } : { 'aria-checked': selected };
   return (
     <Pressable accessibilityRole={role} accessibilityLabel={accessibilityLabel ?? (detail ? `${label}, ${detail}` : label)}
-      accessibilityState={state} accessibilityHint={accessibilityHint} disabled={disabled} onPress={onPress}
+      accessibilityState={state} accessibilityHint={accessibilityHint} disabled={disabled} onPress={onPress} {...aria}
       style={[styles.chip, detail ? styles.chipTwoLines : null, { backgroundColor: look.background, opacity: disabled ? DISABLED_OPACITY : 1 }, style]}>
       {({ pressed }) => (
         <>
@@ -118,7 +120,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
           const look = segmentLook(c, selected);
           return (
             <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label}
-              accessibilityState={{ checked: selected, selected }}
+              accessibilityState={{ checked: selected, selected }} aria-checked={selected}
               onPress={() => { if (!selected) onChange(option.value); }}
               style={[styles.segment, stacked ? styles.segmentStacked : styles.segmentRow, { backgroundColor: look.background }]}>
               {look.check ? <SystemIcon icon={Check} color={look.text} size={SMALL_ICON} /> : null}

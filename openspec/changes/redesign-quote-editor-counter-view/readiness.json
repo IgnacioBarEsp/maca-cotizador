@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 403,
+  "change": "redesign-quote-editor-counter-view",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-editor-counter-view/tasks.md · openspec validate --strict del change: válido (15 dic).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-editor-counter-view/proposal.md · Propuesta, TLDR, línea base, diseño, tareas, delta y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-50 enlaza el change, el issue, las capturas y E-082; lo confirma la CI del PR.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-50 enlaza el change, el issue #403, las capturas de lote4 y E-082.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-editor-counter-view/tasks.md · PASS y pendientes separados; solo datos ficticios de la fixture quote-editor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-editor-counter-view/tasks.md · El diff no agrega credenciales ni variables con valor; EXPO_PUBLIC_VITRINA=1 solo en el script de capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-editor-counter-view/proposal.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-quote-editor-counter-view/tasks.md · Vitest app con las pruebas del editor, sus partes y las props del sistema; cada una falló antes de su arreglo (tareas 2.x).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/src/ui/quoteEditorParts.test.ts · Controles de 48, nombres hablados, radios y switch con aria-checked en la web, contraste de Noche.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/lote4/p50-revision.json · 20 tomas en Edge a 360 × 800 (5 estados × Día y Noche × 100 % y 200 %); 0 hallazgos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-082-editor-cotizacion-p50.md · Día y Noche al 100 % y 200 % sin palabras partidas, cajas fuera, controles bajo 48 ni texto tapado en su renglón.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-quote-editor-counter-view/tasks.md",
+      "justification": "QA PR revisa el PR con sus dos mitades, código y diseño; el change se archiva después.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-editor-counter-view/proposal.md",
+      "justification": "#403.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-editor-counter-view/proposal.md",
+      "justification": "QuoteFlow.tsx, quoteEditorParts.tsx, quoteEditorView.ts, props nuevas del sistema base, registro de flujos y documentación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-quote-editor-counter-view/tasks.md",
+      "justification": "La da QA PR.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-quote-editor-counter-view/design.md",
+      "justification": "Desviaciones del prototipo y Día fijo hasta el lote 7, anotadas en design.md y en P-50.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Prototipo p4-editor-cotizacion.html (mediano, con-temporada, mostrador) contra las capturas de lote4.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/system/Chips.test.ts",
+      "justification": "Roles radio y switch con aria-checked en la web (react-native-web no lee accessibilityState), nombres hablados por control y regiones vivas.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/QuoteFlow.tsx",
+      "justification": "Precio vacío o mal escrito con su error, cantidad que no se lee en terracota, borrador que no se guarda con «Salir sin guardar los últimos cambios», guardado en curso con «Guardando…».",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; el editor vuelve a P-37 A.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-quote-editor-counter-view/proposal.md",
+    "justification": "Las props nuevas del sistema son opcionales y ninguna otra pantalla las usa; sin datos que migrar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/redesign-quote-editor-counter-view/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
