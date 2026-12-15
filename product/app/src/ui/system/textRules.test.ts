@@ -1,6 +1,7 @@
 // Reglas de texto de Fable (lote 7, R2) sobre el código de los componentes:
 // 1. Ningún texto se limita con `maxFontSizeMultiplier` (ni `cappedSize`) por debajo de 2, salvo la etiqueta de la barra,
-//    que sí lleva tope, y el importe héroe: una cifra que no se puede partir (excepción medida, ver P-45).
+//    que sí lleva tope, y el importe héroe: una cifra que no se puede partir (excepción medida, ver P-45). La etiqueta del
+//    botón lleno llega a 32/38 a × 2 (1.88 y 1.73), no a 34/44 (P-53, ESPECIFICACION §2.7; QA #411, m1).
 // 2. Ninguna palabra se parte a la fuerza («Restaur-ar», «Guardad-o»): sin `wordBreak`, `break-all` ni guiones automáticos;
 //    el texto se envuelve por palabra. Las capturas de Edge lo comprueban en pantalla con `brokenWords`.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -22,6 +23,7 @@ const ALLOWED: Record<string, string[]> = {
   'NavBar.tsx': ['NAV_LABEL_MAX_SCALE'],
   'AmountField.tsx': ['TITLE_MAX_SCALE'],
   'Vitrina.tsx': ['TITLE_MAX_SCALE'],
+  'Button.tsx': ['BUTTON_LABEL_MAX_SCALE', 'BUTTON_LINE_MAX_SCALE'],
 };
 
 describe('reglas de texto de Fable (lote 7, R2)', () => {

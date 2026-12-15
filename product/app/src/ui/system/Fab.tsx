@@ -55,8 +55,8 @@ export function Fab({ icon, label, onPress, compact, style }: FabProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignSelf: 'flex-end', borderRadius: radii.pill },
-  base: { minHeight: heights.fab, borderRadius: radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  wrap: { alignSelf: 'flex-end', borderRadius: radii.button },
+  base: { minHeight: heights.fab, borderRadius: radii.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   extended: { paddingLeft: spacing.s16, paddingRight: spacing.page, gap: spacing.s8, maxWidth: 320 },
   compact: { width: heights.fab, height: heights.fab },
   overlay: { backgroundColor: PRESSED_OVERLAY },

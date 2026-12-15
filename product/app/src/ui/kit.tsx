@@ -14,7 +14,6 @@ import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconNa
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
-import { underlineLines, type UnderlineLine } from './underline';
 import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
 import { stepperLabel, stepperTyped, stepperUnitText, stepperUnreadable } from './stepperState';
 import { photoView, SKELETON_PULSE_AFTER_MS } from './skeletonState';
@@ -22,6 +21,7 @@ import { fieldLineLook } from './fieldLine';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 export { SIDE_NAV_FROM, sideNavWidth, wideColumn } from './wide';
 import { RAIL_GUTTER } from './wide';
+import { SystemButton } from './system/Button';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, TITLE_MAX_SCALE, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
@@ -349,7 +349,13 @@ export function Empty({ title, children, art = 'blush' }: { title: string; child
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';
+/**
+ * P-53, tarea 3.6 (Fable por delegación de Ignacio, 15 dic, noche): el contorno ya no se usa en botones (regla 4). Las
+ * acciones que lo llevaban se reparten por su papel: `filled`, el lleno B3, para la principal o única de su hoja o
+ * pantalla; `ruled`, el secundario con raya, para la segunda o la que convive con un lleno a la vista. Las dos se dibujan
+ * con el botón del sistema, así que la forma sale de un solo lugar (ESPECIFICACION §2.7).
+ */
+type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'filled' | 'ruled';
 
 interface ButtonProps {
   label: string;
@@ -364,33 +370,38 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
   /** Working («Guardando…»): it takes no press, but keeps its solid colors instead of fading to gray (NUBE-174D). */
   busy?: boolean;
+  /** `filled` y `ruled`: por qué está apagado, escrito debajo (B3). */
+  reason?: string;
 }
 
-const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+type KitVariant = Exclude<ButtonVariant, 'filled' | 'ruled'>;
+const BUTTON_COLORS: Record<KitVariant, { bg: string; fg: string; border?: string }> = {
   primary: { bg: color.ink, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
   quiet: { bg: 'transparent', fg: color.blue },
-  // P3: the single action of a screen is an ink outline without fill, like «Compartir» in the quote preview (#201).
-  outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
-// P-21 (Orquestador): a faded ink outline read too light on cream; disabled, it turns gray at full strength (muted text
-// is 5.0:1 on cream) with a light line, so it still reads as «not yet» and its words stay legible.
-const OUTLINE_DISABLED = { bg: 'transparent', fg: color.muted, border: color.lineStrong };
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style, busy }: ButtonProps) {
-  const palette = disabled && !busy && variant === 'outline' ? OUTLINE_DISABLED : BUTTON_COLORS[variant];
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style, busy, reason }: ButtonProps) {
+  if (variant === 'filled' || variant === 'ruled') {
+    // Apagado: relleno tonal y su causa debajo, nunca opacidad. Ocupado: el lleno con su círculo, y la misma palabra.
+    return (
+      <SystemButton label={label} onPress={onPress} level={variant === 'filled' ? 'primario' : 'secundario'} disabled={disabled}
+        reason={reason} busy={busy} busyLabel={label} accessibilityLabel={accessibilityLabel} inline={compact} style={style} />
+    );
+  }
+  const palette = BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
       disabled={disabled || busy}
-      solidDisabled={busy || (disabled && variant === 'outline')}
+      solidDisabled={busy}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,
         compact && styles.compact,
-        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? (variant === 'outline' ? 1.5 : 1) : 0 },
-        variant !== 'quiet' && variant !== 'secondary' && variant !== 'outline' && shadow,
+        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? 1 : 0 },
+        variant !== 'quiet' && variant !== 'secondary' && shadow,
         style,
       ]}
     >
@@ -722,7 +733,7 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
   if (inline && remove) {
     const nameText = (
       <View style={styles.recipeEditableName}>
-        <Text style={[type.heading, styles.recipeUnderlined]} numberOfLines={large ? undefined : 1}>{name}</Text>
+        <Text style={[type.heading, styles.recipeEditableText]} numberOfLines={large ? undefined : 1}>{name}</Text>
         <Icon name="pencil" size={14} />
       </View>
     );
@@ -750,7 +761,7 @@ export function RecipeRow({ name, detail, note, action, remove, stepper, below, 
   const text = (
     <View style={styles.recipeText}>
       <View style={inline ? styles.recipeEditableName : undefined}>
-        <Text style={inline ? [type.heading, styles.recipeUnderlined] : styles.recipeName} numberOfLines={large ? undefined : inline ? 1 : 2}>{name}</Text>
+        <Text style={inline ? [type.heading, styles.recipeEditableText] : styles.recipeName} numberOfLines={large ? undefined : inline ? 1 : 2}>{name}</Text>
         {inline && <Icon name="pencil" size={14} />}
       </View>
       {detail || (action && !inline) ? (
@@ -975,32 +986,25 @@ export const PhotoPicker = forwardRef<View, {
 });
 
 /**
- * The one line under a value edited in place (A-07, #208): 1 px `clientEditable`, 3 px under the text and on every line,
- * the same while reading (`editableLine`) and while writing (`editableInputLine`).
+ * The line of a value while it is being written (A-07, #208): 1 px `clientEditable` under the field. It is the field's
+ * own line (rol Campo, left out of P-53 in its delta §6), never shown while the value is only read.
  */
-export const editableLine = {
-  textDecorationLine: 'underline', textDecorationColor: color.clientEditable,
-  ...(Platform.OS === 'web' ? { textUnderlineOffset: '3px', textDecorationThickness: '1px' } : null),
-} as TextStyle;
 export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };
 
-/** A value edited in place, read as text: the house underline and the fine pencil at the end of its last line. */
-export function EditableUnderline({ children, style, accessibilityRole, onLayout, maxFontSizeMultiplier }: {
+/**
+ * A value edited in place, read as text: the text and the fine pencil at the end of its last line. P-53, rule 7 of 08:
+ * «Editable es el lápiz al final, sin subrayado»; the thin line under a text means only «secondary button».
+ */
+export function EditableValue({ children, style, accessibilityRole, onLayout, maxFontSizeMultiplier }: {
   children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header'; maxFontSizeMultiplier?: number;
   onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
 }) {
   // On the web a scalable line is written in rem; the pencil needs it in pixels.
   const lineHeight = pixelsOf(StyleSheet.flatten(style)?.lineHeight ?? 19, useTextScale());
-  const native = Platform.OS !== 'web';
-  const [lines, setLines] = useState<readonly UnderlineLine[]>([]);
   return (
     <View style={styles.editable}>
       <View style={styles.editableText}>
-        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style, native ? null : editableLine]}
-          onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}>{children}</Text>
-        {lines.map((line, index) => (
-          <View key={index} pointerEvents="none" style={[styles.editableNativeLine, { left: line.x, top: line.top, width: line.width }]} />
-        ))}
+        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} maxFontSizeMultiplier={maxFontSizeMultiplier} style={style}>{children}</Text>
       </View>
       <View style={{ marginBottom: Math.max(0, (lineHeight - 14) / 2) }}>
         <Icon name="pencil" size={14} />
@@ -1417,10 +1421,10 @@ export const styles = StyleSheet.create({
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
   recipePlainLine: { paddingLeft: 0, paddingRight: 0 },
   recipeEditableName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  recipeUnderlined: { flexShrink: 1, ...editableLine },
+  // P-53 (rule 7): the editable recipe name is read by its pencil, with no underline.
+  recipeEditableText: { flexShrink: 1 },
   editable: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs, flexShrink: 1, minWidth: 0 },
   editableText: { flexShrink: 1, minWidth: 0 },
-  editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable },
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },

@@ -1,12 +1,11 @@
 // Pie de acción de las pantallas hijas (E5): franja fija de 72 más el área segura, superficie con línea superior.
-// Izquierda, la etiqueta de 13 y la cifra serif de 22 en el color del dinero («Falta» ocre, «Pagado» salvia, como la
-// hoja); derecha, el único botón lleno. Si la etiqueta del botón no cabe en un renglón junto a la cifra, o al 200 %
+// Izquierda, la etiqueta de 13 y la cifra serif de 22; desde P-53 (ronda 9, 1A) el color va en la palabra («Falta» en
+// ocre 600, «Pagado» en salvia) y la cifra en `figure`; derecha, el único botón lleno. Si la etiqueta del botón no cabe en un renglón junto a la cifra, o al 200 %
 // (texto ≥ 1.5×), el pie se apila: la cifra arriba y el botón a todo el ancho, para que nada se parta ni se corte (E13).
 import { useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LARGE_TEXT, useTextScale } from '../textScale';
-import { AmountText } from './AmountText';
 import { SystemButton, type ButtonProps } from './Button';
 import { toneColors } from './Pills';
 import { useReserveToastSpace } from './Toast';
@@ -34,7 +33,7 @@ export interface ActionFooterProps {
   inline?: boolean;
 }
 
-/** El color del detalle: la ganancia en salvia, la pérdida en terracota y lo demás en meta. */
+/** El color de la palabra del detalle: la ganancia en salvia, la pérdida en terracota y lo demás en meta. */
 export type FooterDetailTone = 'salvia' | 'terracota' | 'meta';
 
 export function footerDetailColor(c: Palette, tone: FooterDetailTone): string {
@@ -50,10 +49,25 @@ export function footerMoney(label: string | undefined, money?: FooterMoney): Foo
   return 'total';
 }
 
-export function footerFigureColor(c: Palette, money: FooterMoney): string {
+/** La cifra siempre en `figure` (P-53, 1A): el color va en la palabra, nunca en la cifra. */
+export function footerFigureColor(c: Palette, _money: FooterMoney): string {
+  return c.figure;
+}
+
+/** La palabra del pie lleva el color del dinero: «Falta» en ocre, «Pagado» en salvia y «Total» en meta. */
+export function footerWordColor(c: Palette, money: FooterMoney): string {
   if (money === 'falta') return toneColors(c, 'ocre').text;
   if (money === 'pagado') return toneColors(c, 'salvia').text;
-  return c.ink;
+  return c.meta;
+}
+
+/**
+ * P-53 (ronda 9, 1A) en el detalle: la palabra («Ganas», «Pierdes», «Anticipo») lleva el tono y la cifra va en Caslon
+ * tabular y en `figure` (Libre Franklin no trae cifras tabulares). El texto no cambia: palabra + separador + cifra.
+ */
+export function detailParts(detail: string): { word: string; figure: string } {
+  const match = /^(.*?)(\s*-?\$[\d.,]+)$/.exec(detail);
+  return match ? { word: match[1] ?? detail, figure: match[2] ?? '' } : { word: detail, figure: '' };
 }
 
 /** Anchos naturales medidos: el pie, la etiqueta del botón en un renglón y el resumen. */
@@ -83,14 +97,21 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
   const reserve = useReserveToastSpace('pie');
   const reserveToast = inline ? () => undefined : reserve;
   const stacked = footerStacks(scale, widths);
-  const figureColor = footerFigureColor(c, footerMoney(label, money));
+  const kind = footerMoney(label, money);
+  const figureColor = footerFigureColor(c, kind);
+  const wordColor = footerWordColor(c, kind);
   const hasSummary = Boolean(label || figure || detail);
+  const parts = detail ? detailParts(detail) : null;
   const summaryBody = (
     <>
-      {label ? <Text style={[t.label, { color: c.meta }]}>{label}</Text> : null}
+      {label ? <Text style={[kind === 'total' ? t.label : t.metaStrong, { color: wordColor }]}>{label}</Text> : null}
       {figure ? <Text style={[t.footerFigure, { color: figureColor }]} numberOfLines={1}>{figure}</Text> : null}
-      {/* P-53 (§2.10): la palabra del detalle lleva el tono; su importe, Caslon y `figure` (QA #410 R2, M1). */}
-      {detail ? <Text testID="pie-detalle" style={[t.meta, { color: footerDetailColor(c, detailTone) }]}><AmountText text={detail} /></Text> : null}
+      {parts ? (
+        <Text testID="pie-detalle" style={[t.meta, { color: footerDetailColor(c, detailTone) }]}>
+          {parts.word}
+          {parts.figure ? <Text style={[t.meta, t.money, { color: c.figure }]}>{parts.figure}</Text> : null}
+        </Text>
+      ) : null}
     </>
   );
   return (

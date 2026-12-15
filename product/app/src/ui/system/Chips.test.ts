@@ -13,7 +13,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { Search } from 'lucide-react-native';
-import { ActionChip, Chip, chipLook, Segmented, segmentedStacks, segmentLook } from './Chips';
+import { ActionChip, Chip, chipLook, isAmount, Segmented, segmentedStacks, segmentLook } from './Chips';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, palettes } from './tokens';
@@ -68,14 +68,22 @@ describe('Chip', () => {
 });
 
 describe('Chip · variantes del lote 4 (P-50)', () => {
-  it('«radio» con detalle: dos líneas en Libre Franklin (P-53, 3A), 52 de alto, el lector oye nombre y precio y «marcado»', () => {
+  it('«radio» con detalle: nombre en Libre Franklin 600 y precio en Caslon y `figure` (P-53, 3A y §2.10), 52 de alto, el lector oye nombre y precio', () => {
     const markup = draw(createElement(Chip, { role: 'radio', label: 'Al 69 %', detail: '$720.00', selected: true, onPress: () => undefined }));
     expect(markup).toContain('role="radio" aria-label="Al 69 %, $720.00" aria-checked="true"');
     expect(markup).toContain('"minHeight":52');
-    // La sans no trae `tnum` (QA #410, m1): pedir cifras tabulares ahí no hace nada, y la tarifa no cambia de letra.
-    expect(markup).not.toContain('tabular-nums');
-    expect(markup).not.toContain('LibreCaslon');
+    expect(markup).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*>Al 69 %</);
+    expect(markup).toMatch(new RegExp(`"fontFamily":"LibreCaslonText_400Regular"[^>]*"fontVariant":\\["tabular-nums"\\][^>]*"color":"${palettes.dia.figure}"\\}">\\$720\\.00<`));
     expect(markup).toContain('data-icon="Check"');
+    // Un detalle que no es importe (las horas de un turno) sigue en la letra del chip.
+    const shift = draw(createElement(Chip, { role: 'radio', label: 'Mañana', detail: '9:00 a 13:00', selected: false, onPress: () => undefined }));
+    expect(shift).not.toContain('LibreCaslon');
+    expect(isAmount('$720.00')).toBe(true);
+    expect(isAmount('-$40.00')).toBe(true);
+    expect(isAmount('$1,040')).toBe(true);
+    expect(isAmount('9:00 a 13:00')).toBe(false);
+    expect(isAmount('Al 69 %')).toBe(false);
+    expect(isAmount('Falta $480.00')).toBe(false);
   });
 
   it('«switch» con ícono propio en lugar de la palomita, y apagado con la opacidad del sistema', () => {

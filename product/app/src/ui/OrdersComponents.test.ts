@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement, type ReactNode } from 'react';
+import { createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Linking } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
@@ -89,9 +89,11 @@ vi.mock('./kit', () => {
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
     RecipeRow: block, styles: {},
-    Button: ({ label, disabled, accessibilityLabel, variant, onPress }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string; onPress?: () => void }) => {
+    Button: ({ label, disabled, accessibilityLabel, variant, onPress, reason }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string; onPress?: () => void; reason?: string }) => {
       (globalThis as { __presses?: Map<string, () => void> }).__presses?.set(label, onPress ?? (() => undefined));
-      return createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label);
+      // P-53 (B3): el botón del sistema escribe la causa del apagado debajo.
+      const button = createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label);
+      return disabled && reason ? createElement(Fragment, null, button, createElement('div', null, reason)) : button;
     },
   };
 });
@@ -392,8 +394,9 @@ describe('relectura fallida después de cobrar (lote 1, Blocker 2 de Astra)', ()
   it('con la vista sin releer no ofrece otro cobro y conserva el aviso', () => {
     const stale = detail(REFRESH_FAILED);
     expect(stale).toContain(REFRESH_FAILED);
-    expect(stale).toMatch(/<button disabled="" data-variant="outline">Anotar pago/);
-    expect(detail('')).toMatch(/<button data-variant="outline">Anotar pago/);
+    // P-53, tarea 3.6: «Anotar pago» convive con el lleno del pie: secundario con raya.
+    expect(stale).toMatch(/<button disabled="" data-variant="ruled">Anotar pago/);
+    expect(detail('')).toMatch(/<button data-variant="ruled">Anotar pago/);
   });
 
   it('el aviso del pago no afirma un saldo que no se volvió a leer', () => {
@@ -627,7 +630,7 @@ describe('Pedidos en el árbol renderizado', () => {
       const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
       expect(detail).toContain('>' + label + '<');
-      expect(detail.includes('data-variant="outline">Anotar pago')).toBe(amount < 1000);
+      expect(detail.includes('data-variant="ruled">Anotar pago')).toBe(amount < 1000);
       expect(detail.includes('data-row="ink">Ver pagos')).toBe(amount >= 1000);
       if (amount < 1000) expect(detail.match(/\$6\.00/g)).toHaveLength(1);
       expect(detail).not.toContain('data-stacked');
@@ -662,7 +665,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(debt).toContain('aria-label="Relación con la persona destinataria"');
 
     const paid = renderToStaticMarkup(createElement(OrderOutcome, { ...props, order: { ...order, modality: 'recoleccion' } }));
-    expect(paid).toContain('<button data-variant="outline">Confirmar entrega</button>');
+    expect(paid).toContain('<button data-variant="filled">Confirmar entrega</button>');
     expect(paid).not.toMatch(/Cobrar ahora|Entregar con saldo pendiente|Quién recibió/);
   });
 
@@ -680,7 +683,7 @@ describe('Pedidos en el árbol renderizado', () => {
       order: pickup, mode: 'delivery', busy: false, pickupName: 'Lucía Ficticia', amountDue: '$6.00', onCollect() {}, run() {}, onBack() {} }));
     expect(markup).toMatch(/aria-label="Quién recibió el ramo"[^>]*value="Lucía Ficticia"/);
     expect(markup).toContain('<button data-variant="quiet">Volver</button>');
-    expect(markup).toContain('<button disabled="" data-variant="outline">Cobrar ahora</button>');
+    expect(markup).toContain('<button disabled="" data-variant="filled">Cobrar ahora</button>');
   });
 
   it('sugiere la última forma de pago vigente y conserva el atajo de anticipo', () => {
@@ -792,7 +795,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(counter).toContain('Pago recibido');
     expect(counter).toContain('Ya entregado');
     expect(counter).toContain('Forma de pago: Efectivo');
-    expect(counter).toContain('data-variant="outline">Registrar venta pagada y entregada</button>');
+    expect(counter).toContain('data-variant="filled">Registrar venta pagada y entregada</button>');
     expect(counter).not.toContain('Fecha de entrega');
     expect(counter).not.toContain('Escribir dirección');
   });

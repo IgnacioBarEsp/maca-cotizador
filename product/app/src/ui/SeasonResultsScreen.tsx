@@ -191,7 +191,7 @@ function SeasonSheet({ season, today, onClose, onChoose }: {
             </>}
           </ScrollView>
           <View style={styles.sheetAction}>
-            <Button variant="outline" label="Listo" onPress={done} />
+            <Button variant="filled" label="Listo" onPress={done} />
           </View>
         </SafeAreaView>
       </KeyboardRoom>

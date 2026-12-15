@@ -88,7 +88,7 @@ export function SpecialDateSheet({ api, date, newId, onClose, onSaved, onRemove 
           </ScrollView>
           {/* Outside the scroll: with the keyboard open, also at 200 %, the only button stays in reach. */}
           <View style={styles.action}>
-            <Button variant="outline" label={saving ? 'Guardando…' : 'Guardar fecha'} disabled={saving} onPress={() => void save()} />
+            <Button variant="filled" label={saving ? 'Guardando…' : 'Guardar fecha'} disabled={saving} onPress={() => void save()} />
             {date && !base && <TextAction label="Quitar fecha" disabled={saving} onPress={() => onRemove(date)} />}
           </View>
         </SafeAreaView>

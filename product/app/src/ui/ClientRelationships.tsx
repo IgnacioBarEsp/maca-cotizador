@@ -6,7 +6,7 @@ import { clientContactLine, clientHistoryDate, possiblyIncompleteFigures, type C
 import { completePhone } from '../quote/phone';
 import { searchClients, type ClientInput, type ClientRecord } from '../quote/repository';
 import { Icon } from './art';
-import { EditableUnderline, editableInputLine, Empty, scalableSize, SearchBox, Tap } from './kit';
+import { EditableValue, editableInputLine, Empty, scalableSize, SearchBox, Tap } from './kit';
 import { GoldDrawing, webWriteStyle } from './OrderKit';
 import { phoneForDisplay } from './labels';
 import { Modal } from './sheet';
@@ -147,8 +147,8 @@ function InlineClientValue({ field, value, editing, saving, focusValue, typograp
   const label = field === 'notes' && !value ? 'Agregar nota' : `Editar ${example.toLocaleLowerCase('es-MX')}${value ? `, ${value}` : ''}`;
   return (
     <Tap ref={control} accessibilityLabel={label} onPress={() => { setGrowingHeight(0); onEdit(field); }} style={styles.editTarget}>
-      <EditableUnderline accessibilityRole={field === 'name' ? 'header' : undefined} style={typography}
-        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</EditableUnderline>
+      <EditableValue accessibilityRole={field === 'name' ? 'header' : undefined} style={typography}
+        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</EditableValue>
     </Tap>
   );
 }
@@ -203,7 +203,7 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
       </View>}
       <Tap ref={channelControl} accessibilityLabel={`Editar canal, ${channelLabel}`}
         onPress={onToggleChannel} expanded={channelOpen} style={styles.channelTarget}>
-        <EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>
+        <EditableValue style={styles.detail}>{channelLabel}</EditableValue>
         {since && <Text style={styles.detail}>{` · ${since}`}</Text>}
       </Tap>
       <InlineClientValue field="phone" value={client.phone && phoneForDisplay(client.phone)} typography={styles.detail} {...inline} />

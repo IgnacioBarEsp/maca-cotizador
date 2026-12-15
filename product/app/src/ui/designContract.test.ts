@@ -203,7 +203,10 @@ function findBoxedButtons(file: string, text: string): string[] {
       const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
       const variant = attrs.find((attr) => attr.name.getText(tree) === 'variant')?.initializer;
       const style = attrs.find((attr) => attr.name.getText(tree) === 'style')?.initializer?.getText(tree) ?? '';
-      const value = !variant ? 'primary' : ts.isStringLiteral(variant) ? variant.text : 'variable';
+      // P-53, tarea 3.6: una variante elegida por una condición vale si solo elige entre el lleno y el secundario con raya.
+      const chosen = variant && !ts.isStringLiteral(variant) ? variant.getText(tree).match(/'[^']*'/g) ?? [] : [];
+      const byRole = chosen.length > 0 && chosen.every((literal) => literal === "'filled'" || literal === "'ruled'");
+      const value = !variant ? 'primary' : ts.isStringLiteral(variant) ? variant.text : byRole ? 'filled' : 'variable';
       // The quote preview's outline (transparent, ink border) is P3's single outline, not a white box.
       if (value === 'variable' || value === 'danger' || (value === 'secondary' && style !== '{styles.outlinePrimary}')) found.push(value);
     }
@@ -211,6 +214,36 @@ function findBoxedButtons(file: string, text: string): string[] {
   };
   visit(tree);
   return found;
+}
+
+/**
+ * P-53, tarea 3.6 (Fable por delegación de Ignacio, 15 dic, noche; ESPECIFICACION §2.7): los botones de contorno se reparten
+ * por su papel y nunca hay dos llenos a la vista. Lo que convive con un lleno es secundario con raya.
+ */
+const ROLE_FILES = ['CatalogScreen.tsx', 'DeliverySheets.tsx', 'DeviceScreen.tsx', 'ImportScreen.tsx', 'MaxSecuritySheet.tsx',
+  'NewClientSheet.tsx', 'OrderDetail.tsx', 'OrderOutcome.tsx', 'PeopleSection.tsx', 'RamoScreen.tsx', 'SeasonResultsScreen.tsx',
+  'SettingsScreen.tsx', 'SpecialDateSheet.tsx', 'StaleViewNotice.tsx', 'StoreSale.tsx', 'ZonesScreen.tsx'];
+
+function buttonRoleViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  for (const file of [...ROLE_FILES, 'kit.tsx']) if (/variant="outline"|^\s*outline: \{/m.test(read(file))) violations.push(`contorno en ${file}`);
+  // «Anotar pago» y «Volver a leer» conviven con el lleno del pie de su pantalla.
+  if (!read('OrderDetail.tsx').includes('<Button variant="ruled" label="Anotar pago"')) violations.push('dos llenos en el pedido');
+  if (!read('StaleViewNotice.tsx').includes('<Button variant="ruled" label={look.label}')) violations.push('dos llenos con el aviso de releer');
+  const people = read('PeopleSection.tsx');
+  if (!people.includes('const oneRequest = pending.length === 1 && editing === null;')
+    || !people.includes("variant={oneRequest ? 'filled' : 'ruled'}")
+    || !people.includes("variant={pending.length === 0 ? 'filled' : 'ruled'} label={PEOPLE_COPY.save}")) violations.push('dos llenos en Personas');
+  const device = read('DeviceScreen.tsx');
+  if (!device.includes('const formAction = showSignIn || showSignUp || Boolean(prompt);')
+    || !device.includes("variant={formAction ? 'ruled' : 'filled'} wrapLabel label={api.busy ? 'Entrando…' : words.enter}")) {
+    violations.push('dos llenos en Cuenta');
+  }
+  // Apagado: tonal con su causa debajo, no un texto suelto bajo un botón apagado.
+  if (!read('OrderOutcome.tsx').includes('label="Confirmar entrega" disabled reason="Se activa al volver a leer el pedido."')) {
+    violations.push('apagado sin causa en la entrega');
+  }
+  return violations;
 }
 
 function houseActionViolations(read: (name: string) => string): string[] {
@@ -245,12 +278,13 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!ramo.includes("{ label: 'Borrar ramo', danger: true,") || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
     violations.push('texto rojo en la ficha');
   }
-  // Ronda 2, alternativa A: Cuenta va sobre el crema y su única acción es el contorno de tinta (P3). P-21: el título de la
-  // sección es el nombre de la cuenta, o «Sin cuenta».
+  // Ronda 2, alternativa A: Cuenta va sobre el crema. P-21: el título de la sección es el nombre de la cuenta, o «Sin
+  // cuenta». P-53, tarea 3.6 (Fable por delegación de Ignacio), sustituye al contorno de P3: su única acción es el lleno B3,
+  // dibujado por el botón del sistema, y el kit ya no tiene contorno ni opacidad para un botón apagado.
   const device = read('DeviceScreen.tsx');
   if (!/<View style=\{styles\.account\}>\s*\{linked \? \(\s*<>\s*<Heading>/.test(device)) violations.push('cuenta sin tarjeta');
-  if (!device.includes(`<Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
-    || !/^\s*outline: \{ bg: 'transparent', fg: color\.ink, border: color\.ink \},/m.test(kit)) violations.push('contorno en Tu cuenta');
+  if (!device.includes(`<Button variant="filled" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
+    || /^\s*outline: \{/m.test(kit) || !kit.includes("level={variant === 'filled' ? 'primario' : 'secundario'}")) violations.push('lleno en Tu cuenta');
   // #204: la ficha del insumo y la conversión a pedido confirman con la misma ventana que la ficha del ramo.
   const insumo = read('InsumoScreen.tsx');
   if ((insumo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !insumo.includes("{ label: 'Descartar cambios', danger: true")
@@ -371,11 +405,12 @@ function clientRelationshipViolations(text: string): string[] {
   }
   if (!['listName', 'profileName', 'historyName'].every((style) =>
     new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
-  // One underline for what is edited in place (A-07, #208): the kit's line while reading and while writing, never 1.5 px.
+  // What is edited in place (A-07, #208; P-53, rule 7): read with the kit's pencil and no underline; while writing, the
+  // field's own 1 px line, never 1.5 px.
   if (/borderBottomWidth: 1\.5|textDecorationLine/.test(text)
     || !text.includes('<View pointerEvents="none" style={[editableInputLine, styles.writingLine, { top: height - inset + 3 }]} />')
-    || !/<EditableUnderline accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
-    || !profile.includes('<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>')) {
+    || !/<EditableValue accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
+    || !profile.includes('<EditableValue style={styles.detail}>{channelLabel}</EditableValue>')) {
     violations.push('subrayado de edición');
   }
   // P-05 (#250): every input of the file is itself the 48 px target, and the note the florist wrote reads in sans (08).
@@ -404,20 +439,23 @@ function clientRelationshipViolations(text: string): string[] {
   return violations;
 }
 
-/** One underline for every value edited in place (A-07, #208): the kit owns it and no screen draws its own. */
+/**
+ * P-53, rule 7 of 08 (replaces A-07's reading underline): a value edited in place is read with the pencil at the end and no
+ * underline, because the thin line under a text means only «secondary button». The kit owns it and no screen draws its
+ * own. While writing, the field keeps its 1 px line (rol Campo, delta §6).
+ */
 function editableLineViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
   const kit = read('kit.tsx');
-  if (!/export const editableLine = \{\s*textDecorationLine: 'underline', textDecorationColor: color\.clientEditable,\s*\.\.\.\(Platform\.OS === 'web' \? \{ textUnderlineOffset: '3px', textDecorationThickness: '1px' \}/.test(kit)) {
-    violations.push('línea de lectura');
+  const value = kit.split('export function EditableValue')[1]?.split('\nexport ')[0] ?? '';
+  const recipe = /^\s*recipeEditableText:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  if (/export const editableLine\b|textDecorationLine|textUnderlineOffset|underlineLines|editableNativeLine/.test(value + recipe)
+    || /export const editableLine\b|editableNativeLine/.test(kit)) {
+    violations.push('subrayado de lectura');
   }
+  if (!value.includes('<Icon name="pencil" size={14} />')) violations.push('lápiz al final');
   if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
     violations.push('línea de escritura');
-  }
-  if (!kit.includes('onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}')
-    || !kit.includes("editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }")
-    || !kit.includes('style={[style, native ? null : editableLine]}')) {
-    violations.push('línea nativa');
   }
   for (const file of ['ClientRelationships.tsx', 'RamoScreen.tsx', 'InsumoScreen.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
     if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
@@ -425,7 +463,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
     }
   }
   for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx']) {
-    if (!read(file).includes('<EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>')) violations.push(`nombre sin subrayado en ${file}`);
+    if (!read(file).includes('<EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>')) violations.push(`nombre sin subrayado en ${file}`);
   }
   return violations;
 }
@@ -481,7 +519,7 @@ describe('contrato visual', () => {
     ['campo de 48', 'Math.max(text, TARGET)', 'text + 4'],
     ['nota en sans', 'note: { ...type.body,', 'note: { ...type.heading,'],
     ['subrayado de edición', 'writingLine: { position:', 'writingLine: { borderBottomWidth: 1.5, position:'],
-    ['subrayado de edición', '<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
+    ['subrayado de edición', '<EditableValue style={styles.detail}>{channelLabel}</EditableValue>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
     ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
     ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
     ['acciones retiradas de la ficha', '{history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{history.map'],
@@ -494,7 +532,7 @@ describe('contrato visual', () => {
     ['etiqueta sobre el título', '<RelationshipBow />', '<Eyebrow>Contacto</Eyebrow><RelationshipBow />'],
     ['color no sólido', 'divider: { borderBottomWidth: 1, borderBottomColor: color.line }', "divider: { borderBottomWidth: 1, borderBottomColor: 'rgba(46,74,99,0.5)' }"],
     ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
-    ['título con punto', '{value || example}</EditableUnderline>', '<Title>Clientes.</Title></EditableUnderline>'],
+    ['título con punto', '{value || example}</EditableValue>', '<Title>Clientes.</Title></EditableValue>'],
     ['texto cortado', '<Text style={[styles.listName,', '<Text numberOfLines={1} style={[styles.listName,'],
     ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
     ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
@@ -720,17 +758,17 @@ describe('contrato visual', () => {
     withMutatedCopy(file, before, after, (read) => expect(waveOneViolations(read)).toContain(rule));
   });
 
-  it('lo editable lleva un solo subrayado de 1 px en lectura y en escritura (A-07)', () => {
+  it('P-53 (regla 7): lo editable se lee por el lápiz, sin subrayado; al escribir, el campo conserva su línea de 1 px', () => {
     expect(editableLineViolations(source)).toEqual([]);
   });
 
   it.each([
-    ['línea de lectura', 'kit.tsx', "textUnderlineOffset: '3px'", "textUnderlineOffset: '6px'"],
+    ['subrayado de lectura', 'kit.tsx', 'maxFontSizeMultiplier={maxFontSizeMultiplier} style={style}>', "maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style, { textDecorationLine: 'underline' }]}>"],
+    ['subrayado de lectura', 'kit.tsx', 'recipeEditableText: { flexShrink: 1 },', "recipeEditableText: { flexShrink: 1, textDecorationLine: 'underline' },"],
+    ['lápiz al final', 'kit.tsx', '<Icon name="pencil" size={14} />\n      </View>\n    </View>\n  );\n}\n\n/** An action written', '</View>\n    </View>\n  );\n}\n\n/** An action written'],
     ['línea de escritura', 'kit.tsx', '{ borderBottomWidth: 1, borderBottomColor: color.clientEditable }', '{ borderBottomWidth: 1.5, borderBottomColor: color.clientEditable }'],
-    ['línea nativa', 'kit.tsx', "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }", "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.muted }"],
-    ['línea nativa', 'kit.tsx', 'style={[style, native ? null : editableLine]}', 'style={[style, editableLine]}'],
     ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...displayTitle },', "nameText: { ...displayTitle, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
-    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
+    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>', '<Text style={styles.nameText}>{name}</Text>'],
   ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
   });
@@ -742,7 +780,7 @@ describe('contrato visual', () => {
 
   // P-50 (lote 4, variante A de Fable) reemplaza P-37 A en el editor: el editor vive sobre el sistema base, «Ver para
   // enviar» es el primario del pie junto al precio y la ganancia, y la receta va en su tarjeta con el selector por renglón.
-  // Los nombres subrayados de la casa siguen en el kit para las pantallas que aún lo usan.
+  // P-53 (regla 7): los nombres editables de la casa se leen por su lápiz, sin subrayado.
   it('el editor usa el sistema base: barra con «Mostrador», precio héroe, tarifas en chips, receta en tarjeta y pie de acción (P-50)', () => {
     const editor = source('QuoteFlow.tsx');
     expect(editor).toMatch(/<SystemProvider scheme=\{EDITOR_SCHEME\}>/);
@@ -752,7 +790,8 @@ describe('contrato visual', () => {
     expect(editor).toMatch(/<RecipeCard>[\s\S]*<RecipeLine[\s\S]*<AddLineButton[\s\S]*<\/RecipeCard>/);
     expect(editor).toMatch(/<ActionFooter[\s\S]*?label: 'Ver para enviar'/);
     for (const old of ['<BackBar', '<Title>', '<Tap ', '<Toggle', '<RecipeRow', '<FinalPrice', '<PriceChoices', "from './theme'"]) expect(editor).not.toContain(old);
-    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
+    // P-53 (regla 7): el nombre editable de la receta se lee por su lápiz, sin subrayado.
+    expect(source('kit.tsx')).toMatch(/recipeEditableText:\s*\{\s*flexShrink: 1\s*\}/);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
   });
 
@@ -885,16 +924,17 @@ describe('contrato visual', () => {
     }
   });
 
-  it('P-04 A: la carga es una pantalla con un solo contorno, «Nuevo» es palabra de tinta y «Cotizar a partir de este ramo» es el contorno al pie (P-33)', () => {
+  // P-53, tarea 3.6: el contorno de P-04 y P-33 pasa al lleno B3; cada estado de la carga sigue con una sola acción.
+  it('P-04 A: la carga es una pantalla con un solo lleno por estado, «Nuevo» es palabra de tinta y «Cotizar a partir de este ramo» es el lleno al pie (P-33)', () => {
     const screen = source('ImportScreen.tsx');
-    expect(screen.match(/<Button variant="outline"/g)).toHaveLength(3);
-    expect(screen).not.toMatch(/<Button(?![^>]*variant="outline")/);
+    expect(screen.match(/<Button variant="filled"/g)).toHaveLength(3);
+    expect(screen).not.toMatch(/<Button(?![^>]*variant="filled")/);
     expect(screen).toContain('fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT)');
     const catalog = source('CatalogScreen.tsx');
     expect(styleOf('CatalogScreen.tsx', 'cardNew')).toContain('color: color.ink');
     expect(catalog).not.toMatch(/<(?:Tag|Chips|Badge)\b/);
     const ramo = source('RamoScreen.tsx');
-    expect(ramo).toContain('<Button variant="outline" label="Cotizar a partir de este ramo"');
+    expect(ramo).toContain('<Button variant="filled" label="Cotizar a partir de este ramo"');
     expect(ramo).toContain('footer={footer}');
     expect(ramo).not.toContain('Cotizar este ramo');
     // P-33: ⋮ only for the rare actions of the whole screen, never for quoting or saving.
@@ -902,7 +942,7 @@ describe('contrato visual', () => {
     expect(ramo).not.toMatch(/Otras opciones/);
   });
 
-  it('P-05 B: buscar encuentra o crea, y la clienta nueva va en una hoja de dos datos con un solo contorno', () => {
+  it('P-05 B: buscar encuentra o crea, y la clienta nueva va en una hoja de dos datos con un solo lleno (P-53, 3.6)', () => {
     const list = source('ClientRelationships.tsx');
     expect(list).toContain('placeholder="Nombre o teléfono"');
     const screen = source('ClientsScreen.tsx').split('export function ClientsScreen')[1] ?? '';
@@ -911,9 +951,9 @@ describe('contrato visual', () => {
     const sheet = source('NewClientSheet.tsx');
     expect(reorganizedViolations(sheet)).toEqual([]);
     expect(sheet.match(/<SheetField\b/g)).toHaveLength(2);
-    expect(sheet.match(/<Button variant="outline"/g)).toHaveLength(2);
-    expect(sheet).toMatch(/\{owner\s*\? <Button variant="outline" label="Usar esa ficha"[^\n]*\s*: <Button variant="outline"/);
-    expect(sheet).not.toMatch(/<Button(?! variant="outline")|color\.(?:gold|paper)\b/);
+    expect(sheet.match(/<Button variant="filled"/g)).toHaveLength(2);
+    expect(sheet).toMatch(/\{owner\s*\? <Button variant="filled" label="Usar esa ficha"[^\n]*\s*: <Button variant="filled"/);
+    expect(sheet).not.toMatch(/<Button(?! variant="filled")|color\.(?:gold|paper)\b/);
     // The only button lives outside the scroll, so the keyboard never hides it.
     expect(sheet.indexOf('</ScrollView>')).toBeLessThan(sheet.indexOf('<Button'));
     expect(styleOf('NewClientSheet.tsx', 'input')).toContain('...textInputTarget');
@@ -1005,6 +1045,22 @@ describe('contrato visual', () => {
 
   // Legitimately heavy: each mutation copies a source file to a temp folder and re-reads every screen (~0.5 s alone), so
   // under the whole suite on threads it passed the 5 s default. The explicit limit keeps the whole check, not a lighter one.
+  it('P-53, 3.6: el contorno se reparte por papel y nunca hay dos llenos a la vista', () => {
+    const read = (name: string) => readFileSync(join(__dirname, name), 'utf8');
+    expect(buttonRoleViolations(read)).toEqual([]);
+    for (const [file, before, after, rule] of [
+      ['OrderDetail.tsx', '<Button variant="ruled" label="Anotar pago"', '<Button variant="filled" label="Anotar pago"', 'dos llenos en el pedido'],
+      ['StaleViewNotice.tsx', '<Button variant="ruled" label={look.label}', '<Button variant="filled" label={look.label}', 'dos llenos con el aviso de releer'],
+      ['PeopleSection.tsx', 'const oneRequest = pending.length === 1 && editing === null;', 'const oneRequest = pending.length >= 1;', 'dos llenos en Personas'],
+      ['PeopleSection.tsx', "variant={pending.length === 0 ? 'filled' : 'ruled'}", "variant=\"filled\"", 'dos llenos en Personas'],
+      ['DeviceScreen.tsx', "variant={formAction ? 'ruled' : 'filled'}", 'variant="filled"', 'dos llenos en Cuenta'],
+      ['ZonesScreen.tsx', 'variant="filled"', 'variant="outline"', 'contorno en ZonesScreen.tsx'],
+      ['OrderOutcome.tsx', ' disabled reason="Se activa al volver a leer el pedido."', ' disabled', 'apagado sin causa en la entrega'],
+    ] as const) {
+      withMutatedCopy(file, before, after, (mutated) => expect(buttonRoleViolations(mutated)).toContain(rule));
+    }
+  });
+
   it('fuera de Catálogo no vuelven las cajas blancas: ventana de la casa en la ficha del ramo, filas y aviso en línea (#201)', () => {
     expect(houseActionViolations(source)).toEqual([]);
     expect(SCREENS).toContain('../shell/Root.tsx');
@@ -1013,7 +1069,7 @@ describe('contrato visual', () => {
       ['OrderOutcome.tsx', '<ActionRow label="Confirmar cancelación" tone="danger"', '<Button label="Confirmar cancelación" variant="danger"', 'caja blanca en OrderOutcome.tsx'],
       ['SettingsScreen.tsx', '{!selected?.isPromo && <Button label=', "{!selected?.isPromo && <Button variant={selected ? 'primary' : 'secondary'} label=", 'caja blanca en SettingsScreen.tsx'],
       ['QuoteShareScreen.tsx', '      <ActionFooter figure', '      <Button label="Compartir" onPress={send} />\n      <ActionFooter figure', 'contorno de la vista previa'],
-      ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'outline';", 'variante danger'],
+      ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'filled' | 'ruled';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'filled' | 'ruled';", 'variante danger'],
       ['kit.tsx', 'warn: { text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
       ['kit.tsx', 'noticeLine: { ...type.small,', 'noticeLine: { borderRadius: radius.md, paddingHorizontal: 14, ...type.small,', 'aviso con fondo'],
       ['kit.tsx', 'actionRow: { minHeight: TARGET,', 'actionRow: { backgroundColor: color.paper, borderRadius: radius.md, minHeight: TARGET,', 'fila de la casa'],
@@ -1027,8 +1083,9 @@ describe('contrato visual', () => {
       ['RamoScreen.tsx', "{ label: 'Borrar ramo', danger: true,", "{ label: 'Borrar ramo',", 'texto rojo en la ficha'],
       ['RamoScreen.tsx', '<TextAction label="Quitar" tone="danger"', '<Button compact variant="danger" label="Quitar"', 'caja blanca en RamoScreen.tsx'],
       ['DeviceScreen.tsx', '<View style={styles.account}>', '<Card>', 'cuenta sin tarjeta'],
-      ['DeviceScreen.tsx', '<Button variant="outline" label={api.busy', '<Button label={api.busy', 'contorno en Tu cuenta'],
-      ['kit.tsx', "outline: { bg: 'transparent', fg: color.ink, border: color.ink },", 'outline: { bg: color.ink, fg: color.paper },', 'contorno en Tu cuenta'],
+      ['DeviceScreen.tsx', '<Button variant="filled" label={api.busy', '<Button label={api.busy', 'lleno en Tu cuenta'],
+      ['kit.tsx', "level={variant === 'filled' ? 'primario' : 'secundario'}", 'level="terciario"', 'lleno en Tu cuenta'],
+      ['kit.tsx', "  quiet: { bg: 'transparent', fg: color.blue },\n};", "  quiet: { bg: 'transparent', fg: color.blue },\n  outline: { bg: 'transparent', fg: color.ink, border: color.ink },\n};", 'lleno en Tu cuenta'],
       ['InsumoScreen.tsx', '<ConfirmWindow open={leaving}', '<LeaveBar open={leaving}', 'confirmaciones del insumo en la ventana'],
       ['InsumoScreen.tsx', '<ConfirmWindow open={confirmDelete}', '<DeleteBar open={confirmDelete}', 'confirmaciones del insumo en la ventana'],
     ] as const) {
@@ -1084,7 +1141,7 @@ describe('contrato visual', () => {
   it('P-02 muestra la venta en tienda en una pantalla sin pasos ni panel de importe', () => {
     const sale = source('StoreSale.tsx');
     expect(hasOrderConversionSingleScreenContract(sale)).toBe(true);
-    expect(sale).toContain('variant="outline" wrapLabel');
+    expect(sale).toContain('variant="filled" wrapLabel');
     expect(sale).not.toContain('<Photo');
     for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
       expect(hasOrderConversionSingleScreenContract(sale + regression)).toBe(false);

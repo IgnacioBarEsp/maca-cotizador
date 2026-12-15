@@ -73,6 +73,9 @@ export function PeopleSection({ api, active = true }: { api: SessionApi; active?
 
   const people = api.people ?? [];
   const pending = people.filter((entry) => entry.status === 'pendiente');
+  // P-53, tarea 3.6: nunca dos llenos a la vista. «Aprobar» es lleno con una sola solicitud y nadie en edición; con más,
+  // cada uno es secundario con raya, y «Guardar» de una persona es lleno solo sin solicitudes.
+  const oneRequest = pending.length === 1 && editing === null;
   const members = people.filter((entry) => entry.status === 'activa');
   const draftOf = (entry: AccountEntry): Rights =>
     drafts[entry.uid] ?? { role: entry.status === 'pendiente' ? 'colaboradora' : entry.role, permissions: entry.status === 'pendiente' ? [...DEFAULT_PERMISSIONS] : entry.permissions };
@@ -114,7 +117,7 @@ export function PeopleSection({ api, active = true }: { api: SessionApi; active?
           {!entry.emailVerified && <Notice tone="warn">{PEOPLE_COPY.unverified}</Notice>}
           <RightsEditor value={draftOf(entry)} onChange={(value) => setDraft(entry.uid, value)} disabled={api.busy} />
           <Body muted>{rightsLine(draftOf(entry))}</Body>
-          <Button variant="outline" wrapLabel label={`${PEOPLE_COPY.approve} a ${nameOf(entry)}`} disabled={api.busy} onPress={() => void decide(entry, 'aprobar')} />
+          <Button variant={oneRequest ? 'filled' : 'ruled'} wrapLabel label={`${PEOPLE_COPY.approve} a ${nameOf(entry)}`} disabled={api.busy} onPress={() => void decide(entry, 'aprobar')} />
           <ActionRows>
             <ActionRow tone="danger" label={PEOPLE_COPY.reject} disabled={api.busy}
               ref={(row) => { if (row) rows.set(`rechazar:${entry.uid}`, row); }} onPress={() => setConfirm({ uid: entry.uid, kind: 'rechazar' })} />
@@ -138,7 +141,7 @@ export function PeopleSection({ api, active = true }: { api: SessionApi; active?
             {!shown ? null : editing === entry.uid ? (
               <>
                 <RightsEditor value={draftOf(entry)} onChange={(value) => setDraft(entry.uid, value)} disabled={api.busy} />
-                <Button variant="outline" label={PEOPLE_COPY.save} disabled={api.busy} onPress={() => void decide(entry, 'cambiar')} />
+                <Button variant={pending.length === 0 ? 'filled' : 'ruled'} label={PEOPLE_COPY.save} disabled={api.busy} onPress={() => void decide(entry, 'cambiar')} />
                 <ActionRows>
                   <ActionRow label="Cancelar" disabled={api.busy} onPress={() => { forget(entry.uid); setEditing(null); }} />
                 </ActionRows>

@@ -16,6 +16,11 @@ import { DISABLED_OPACITY, heights, PRESSED_OVERLAY, radii, spacing, type Palett
 
 const SMALL_ICON = 18;
 
+
+/** ¿El texto es un importe solo, «$720.00» o «-$40.00»? Va en Caslon tabular y en `figure` (P-53, §2.10). */
+export function isAmount(text: string): boolean {
+  return /^\s*-?\$\s?[\d,]+(\.\d+)?\s*$/.test(text);
+}
 export interface ChoiceLook { background: string; text: string; check: boolean; }
 
 /** Chip elegible: tinta sobre tonal, o pizarra sobre pizarra tenue con palomita. */
@@ -74,8 +79,9 @@ export function Chip({ label, selected, onPress, detail, role = 'button', icon, 
             {mark ? <SystemIcon icon={mark} color={look.text} size={SMALL_ICON} /> : null}
             <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{label}</Text>
           </View>
-          {/* P-53 (3A): la tarifa es un dato en Libre Franklin, nombre y precio; sin cifras tabulares, que la sans no trae. */}
-          {detail ? <Text style={[t.metaStrong, styles.text, { color: look.text }]}>{detail}</Text> : null}
+          {/* P-53 (3A y §2.10): el nombre de la tarifa va en Libre Franklin 600; su precio, como todo importe, en Caslon
+              tabular y en `figure`. Un detalle que no es importe («9:00 a 13:00») sigue en la letra del chip. */}
+          {detail ? <Text style={[t.metaStrong, styles.text, isAmount(detail) ? [t.money, { color: c.figure }] : { color: look.text }]}>{detail}</Text> : null}
         </>
       )}
     </Pressable>

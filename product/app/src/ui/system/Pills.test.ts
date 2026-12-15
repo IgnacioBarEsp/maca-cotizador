@@ -5,15 +5,17 @@ import { describe, expect, it, vi } from 'vitest';
 
 const textScale = vi.hoisted(() => ({ value: 1 }));
 vi.mock('react-native', async () => (await import('./testDoubles')).reactNativeDouble);
+vi.mock('react-native-svg', async () => (await import('./testDoubles')).svgDouble);
 vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).reanimatedDouble);
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }) }));
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
-vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
+vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value, cappedSize: (size: number) => size }));
 
-import { ActionFooter, footerDetailColor, footerFigureColor, footerMoney, footerStacks } from './ActionFooter';
-import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
-import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
+import { ActionFooter, detailParts, footerDetailColor, footerFigureColor, footerMoney, footerStacks, footerWordColor } from './ActionFooter';
+import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, hourParts, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
+import { stateGlyphSize } from './StateGlyph';
+import { SAVE_TEXTS, saveGlyphSize, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, palettes } from './tokens';
@@ -28,24 +30,68 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     expect(draw(createElement(StatusPill, { state: 'En camino' }))).toContain('aria-label="Estado: En camino"');
   });
 
-  it('el estado va siempre en pizarra, Cancelado incluido: el color queda para dinero y problemas', () => {
-    for (const state of ORDER_STATES) expect(statusTone(state), state).toBe('pizarra');
+  it('P-53 (E1): el estado va siempre en tinta, sin caja, Cancelado incluido: el color queda para dinero y problemas', () => {
+    for (const state of ORDER_STATES) expect(statusTone(state), state).toBe('tinta');
     expect(statusTone('Cancelado')).not.toBe('terracota');
     const listo = draw(createElement(StatusPill, { state: 'Listo' }));
-    expect(listo).toContain('"backgroundColor":"#E6EDF3"');
-    expect(listo).not.toContain('#E3EFE6');
+    expect(listo).not.toContain('backgroundColor');
+    expect(listo).not.toContain('borderRadius');
+    expect(listo).toContain('"fontFamily":"LibreFranklin_600SemiBold","fontSize":13');
+    expect(listo).toContain('"color":"#2E4A63"');
   });
 
-  it('el dinero es texto con color, con formato $1,040.00; «Sin anticipo» es la única píldora', () => {
-    expect(moneyLook({ kind: 'falta', cents: 48000 })).toEqual({ text: 'Falta $480.00', tone: 'ocre', pill: false });
+  it('P-53 (E1): a × 2 el glifo de estado mide 26 y se separa 8 de la palabra (QA #411, m4, P5 y P6)', () => {
+    expect(stateGlyphSize(1)).toEqual({ size: 16, gap: 6 });
+    expect(stateGlyphSize(2)).toEqual({ size: 26, gap: 8 });
+    expect(stateGlyphSize(3)).toEqual({ size: 26, gap: 8 });
+    textScale.value = 2;
+    const large = draw(createElement(StatusPill, { state: 'Listo' }));
+    textScale.value = 1;
+    expect(large).toContain('width="26"');
+    expect(large).not.toContain('width="16"');
+    expect(large).toContain('"gap":8');
+  });
+
+  it('P-53 (E1): el círculo se llena por cuartos, lleno en Entregado y punteado en Cancelado; oculto al lector', () => {
+    const fills = ORDER_STATES.map((state) => draw(createElement(StatusPill, { state })));
+    // Apartado vacío; En preparación, Listo y En camino con su cuarto, medio y tres cuartos.
+    expect(fills[0]).not.toContain('<path');
+    expect(fills[1]).toContain('d="M8,8 L8,2 A6,6 0 0,1 14,8 Z"');
+    expect(fills[2]).toContain('d="M8,8 L8,2 A6,6 0 0,1 8,14 Z"');
+    expect(fills[3]).toContain('d="M8,8 L8,2 A6,6 0 1,1 2,8 Z"');
+    expect(fills[4]).toMatch(/<circle r="6.5" fill="#2E4A63"/);
+    expect(fills[5]).toContain('stroke-dasharray="2.4 2.2"');
+    for (const markup of fills) expect(markup).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+
+  it('P-53 (ronda 9, 1A): el color va en la palabra, nunca en la cifra; «Sin anticipo» es texto ocre sin caja', () => {
+    expect(moneyLook({ kind: 'falta', cents: 48000 })).toEqual({ text: 'Falta $480.00', tone: 'ocre', word: 'Falta', figure: '$480.00' });
     expect(moneyLook({ kind: 'falta', cents: 104000 }).text).toBe('Falta $1,040.00');
-    expect(moneyLook({ kind: 'pagado' })).toEqual({ text: 'Pagado', tone: 'salvia', pill: false });
-    expect(moneyLook({ kind: 'sin-anticipo' })).toEqual({ text: 'Sin anticipo', tone: 'ocre', pill: true });
+    expect(moneyLook({ kind: 'pagado' })).toEqual({ text: 'Pagado', tone: 'salvia', word: 'Pagado', figure: null });
+    expect(moneyLook({ kind: 'sin-anticipo' })).toEqual({ text: 'Sin anticipo', tone: 'ocre', word: 'Sin anticipo', figure: null });
     const falta = draw(createElement(MoneyLabel, { money: { kind: 'falta', cents: 48000 } }));
-    expect(falta).toContain('>Falta $480.00</span>');
-    expect(falta).toContain('"color":"#755B00"');
+    expect(falta).toContain('aria-label="Falta $480.00"');
+    expect(falta).toMatch(/"color":"#755B00"[^>]*>Falta<span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"fontVariant":\["tabular-nums"\][^>]*"color":"#1C2630"[^>]*> \$480.00<\/span>/);
     expect(falta).not.toContain('backgroundColor');
-    expect(draw(createElement(MoneyLabel, { money: { kind: 'sin-anticipo' } }))).toContain('"backgroundColor":"#FBF0D0"');
+    const sinAnticipo = draw(createElement(MoneyLabel, { money: { kind: 'sin-anticipo' } }));
+    expect(sinAnticipo).not.toContain('backgroundColor');
+    expect(sinAnticipo).toContain('"fontFamily":"LibreFranklin_500Medium"');
+    expect(sinAnticipo).toContain('"color":"#755B00"');
+  });
+
+  it('ronda 9, ajuste 1: las cifras de la hora van en Caslon tabular y «a. m.» o «Sin hora» en la sans', () => {
+    expect(hourParts('11:20 a. m.')).toEqual([['11:20', true], [' a. m.', false]]);
+    expect(hourParts('9:00 p. m.')).toEqual([['9:00', true], [' p. m.', false]]);
+    expect(hourParts('Sin hora')).toEqual([['Sin hora', false]]);
+    // Un punto suelto no es cifra, aunque empiece un tramo (QA #411, m4, P14).
+    expect(hourParts('. m.')).toEqual([['.', false], [' m.', false]]);
+    // Las cifras de la hora se dibujan en Caslon tabular; «a. m.» en la sans (condición 1 de la ronda 9; m4, P12).
+    const timed = draw(createElement(AgendaRow, { hour: '11:20 a. m.', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' }));
+    expect(timed).toMatch(/"fontVariant":\["tabular-nums"\],"fontFamily":"LibreCaslonText_400Regular"\}"[^>]*>11:20</);
+    expect(timed).toMatch(/"fontFamily":"LibreFranklin_400Regular"\}"[^>]*> a\. m\.</);
+    // Como el prototipo de la ronda 9: «Sin hora» en Libre Franklin 400, no en seminegrita.
+    const markup = draw(createElement(AgendaRow, { hour: 'Sin hora', name: 'Ramo', state: 'Apartado', money: { kind: 'pagado' }, client: 'Clienta' }));
+    expect(markup).toMatch(/"fontFamily":"LibreFranklin_400Regular"\}"[^>]*>Sin hora</);
   });
 
   it('ningún estado es dinero: «Falta anticipo» y «Pagado» no son estados', () => {
@@ -62,8 +108,14 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
     }
   });
 
-  it('en Noche usa los semánticos de Noche', () => {
-    expect(draw(createElement(StatusPill, { state: 'En camino' }), 'noche')).toContain('"backgroundColor":"#22364A"');
+  it('en Noche el estado va en la tinta de Noche, y cada palabra de dinero y estado lee a 4.5:1 sobre el fondo', () => {
+    expect(draw(createElement(StatusPill, { state: 'En camino' }), 'noche')).toContain('"color":"#F2ECE1"');
+    for (const scheme of ['dia', 'noche'] as const) {
+      const c = palettes[scheme];
+      for (const tone of ['tinta', 'salvia', 'ocre', 'terracota'] as const) {
+        for (const back of [c.bg, c.surface]) expect(contrast(toneColors(c, tone).text, back), `${scheme} ${tone}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it('la fila de estado sustituye al riel: «Estado», la píldora y un chevrón, 56 de alto con línea inferior', () => {
@@ -91,11 +143,13 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(markup).toContain('>Sin anticipo<');
   });
 
-  it('si la primera palabra de la clienta no cabe, el renglón parte en lugar de dejarla en menos de una palabra (Astra R2, I)', () => {
-    // «Destinataria» mide unos 80 px y al 100 % le quedaban 63.
-    expect(agendaNeedsWrap(80, 63)).toBe(true);
+  it('si el nombre completo de la clienta no cabe, la persona baja; nunca «Destinataria…» (P-53, §2.2; QA #411, M1)', () => {
+    // Sin cajas, a «Destinataria ficticia» (unos 128 px) al 100 % le quedan unos 100: baja aunque su primera palabra cabe.
+    expect(agendaNeedsWrap(128, 100)).toBe(true);
     expect(agendaNeedsWrap(80, 9)).toBe(true);
-    expect(agendaNeedsWrap(48, 63)).toBe(false);
+    // «Sofía ficticia» cabe junto a «Apartado»: se queda en el segundo renglón.
+    expect(agendaNeedsWrap(88, 100)).toBe(false);
+    expect(agendaNeedsWrap(100, 100)).toBe(false);
     // Sin medir todavía no cambia nada.
     expect(agendaNeedsWrap(0, 63)).toBe(false);
     expect(agendaNeedsWrap(80, 0)).toBe(false);
@@ -118,21 +172,22 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
     expect(agendaModeFits(270, 0)).toBe(true);
   });
 
-  it('con la primera palabra más ancha que su lugar, la fila dibuja el tercer renglón con la modalidad y el segundo sin la persona (I1)', () => {
+  it('con el nombre completo más ancho que su lugar, la fila dibuja el tercer renglón con la modalidad y el segundo sin la persona (I1)', () => {
     textScale.value = 1;
-    const dropped = draw(createElement(AgendaRow, { ...row, measured: { word: 80, room: 63 } }));
+    const dropped = draw(createElement(AgendaRow, { ...row, measured: { name: 128, room: 100 } }));
     expect(dropped).toContain('data-testid="agenda-quien-abajo"');
     expect(dropped).not.toContain('data-testid="agenda-quien"');
     // Si cabe, todo sigue en dos renglones.
-    const kept = draw(createElement(AgendaRow, { ...row, measured: { word: 48, room: 63 } }));
+    const kept = draw(createElement(AgendaRow, { ...row, measured: { name: 88, room: 100 } }));
     expect(kept).toContain('data-testid="agenda-quien"');
     expect(kept).not.toContain('agenda-quien-abajo');
   });
 
-  it('mide la primera palabra de la clienta en un texto oculto al lector', () => {
+  it('mide el nombre completo de la clienta, no su primera palabra, en un texto oculto al lector', () => {
     textScale.value = 1;
     const markup = draw(createElement(AgendaRow, row));
-    expect(markup).toMatch(/<div[^>]*aria-hidden="true"[^>]*><span[^>]*>Destinataria<\/span>/);
+    expect(markup).toMatch(/<div[^>]*aria-hidden="true"[^>]*><span[^>]*>Destinataria ficticia<\/span>/);
+    expect(markup).not.toMatch(/aria-hidden="true"[^>]*><span[^>]*>Destinataria<\/span>/);
   });
 
   it('el lector dice todo, también lo que la pantalla quitó', () => {
@@ -165,24 +220,48 @@ describe('fila de agenda (Fable R2, ajuste 1)', () => {
 });
 
 describe('indicador de guardado (veredicto §3, regla 3)', () => {
-  it('cuatro estados, cada uno con su tono', () => {
-    expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia', filled: false });
-    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 2 })).toMatchObject({ text: 'Sin conexión · 2 solo aquí', tone: 'ocre', filled: true });
-    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3 })).toMatchObject({ text: '3 por resolver', tone: 'terracota', filled: true });
+  it('P-53 (D1): cada estado con su tono, su peso y su glifo de trazo, ninguno con fondo', () => {
+    expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia', weight: 400, icon: 'check' });
+    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 2 })).toMatchObject({ text: 'Sin conexión · 2 solo aquí', tone: 'ocre', weight: 500, icon: 'sin-red' });
+    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3 })).toMatchObject({ text: '3 por resolver', tone: 'terracota', weight: 600, icon: 'resolver' });
+    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3, offline: true })).toMatchObject({ tone: 'terracota', weight: 600, icon: 'sin-red' });
   });
 
   it('con red y registros sin enviar: «Por guardar · N solo aquí» en ocre, nunca «Guardado»', () => {
-    expect(saveIndicatorLook({ kind: 'por-guardar', local: 2 })).toMatchObject({ text: 'Por guardar · 2 solo aquí', tone: 'ocre', filled: true });
+    expect(saveIndicatorLook({ kind: 'por-guardar', local: 2 })).toMatchObject({ text: 'Por guardar · 2 solo aquí', tone: 'ocre', weight: 500, icon: 'subir' });
     const markup = draw(createElement(SaveIndicator, { state: { kind: 'por-guardar', local: 2 }, onPress: () => undefined }));
-    expect(markup).toContain('"backgroundColor":"#FBF0D0"');
+    expect(markup).toContain('data-icon="ArrowUp"');
+    expect(markup).toContain('"fontFamily":"LibreFranklin_500Medium","fontSize":13,"lineHeight":18,"flexShrink":1,"minWidth":0,"color":"#755B00"');
+    expect(markup).not.toContain('backgroundColor');
     expect(markup).not.toContain('>Guardado<');
   });
 
-  it('píldora de 32 con zona táctil de 48 × 48; el texto puede partir en dos renglones', () => {
+  it('P-53 (D1): sin cápsula ni punto; glifo y texto a 7, zona táctil de 48 × 48; el texto puede partir en dos renglones', () => {
     const markup = draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }));
     expect(markup).toContain('"minHeight":48,"minWidth":48');
-    expect(markup).toContain('"minHeight":32');
+    expect(markup).not.toContain('"minHeight":32');
+    expect(markup).not.toContain('borderRadius');
+    expect(markup).toContain('"gap":7');
     expect(markup).toContain('"flexShrink":1,"minWidth":0');
+  });
+
+  it('a × 2 el glifo del guardado mide 24, va arriba y no se encoge (QA #411, m2)', () => {
+    expect(saveGlyphSize(1)).toEqual({ size: 16, top: false });
+    expect(saveGlyphSize(1.5)).toEqual({ size: 20, top: true });
+    expect(saveGlyphSize(2)).toEqual({ size: 24, top: true });
+    expect(saveGlyphSize(3)).toEqual({ size: 24, top: true });
+    const state = { kind: 'por-resolver', count: 3, offline: true } as const;
+    textScale.value = 1;
+    const small = draw(createElement(SaveIndicator, { state, onPress: () => undefined }));
+    expect(small).toContain('data-size="16"');
+    expect(small).not.toContain('data-size="18"');
+    expect(small).toContain('"flexShrink":0');
+    textScale.value = 2;
+    const large = draw(createElement(SaveIndicator, { state, onPress: () => undefined }));
+    expect(large).toContain('data-size="24"');
+    expect(large).toContain('"alignItems":"flex-start"');
+    expect(large).toContain('"flexShrink":0,"marginTop":4');
+    textScale.value = 1;
   });
 
   it('sin red nunca dice «Guardado»: con algo pendiente, «Sin conexión · N solo aquí»; sin nada, «Sin conexión» (Fable, J)', () => {
@@ -223,7 +302,7 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
 
   it('sin red y sin pendientes: nube tachada, sin palomita, y su detalle; al primer cambio, «Sin conexión · 1 solo aquí» (Fable, J)', () => {
     const empty = saveIndicatorLook({ kind: 'sin-conexion', local: 0 });
-    expect(empty).toMatchObject({ text: 'Sin conexión', icon: 'sin-red', filled: false });
+    expect(empty).toMatchObject({ text: 'Sin conexión', icon: 'sin-red', tone: 'neutro', weight: 400 });
     expect(empty.detail).toBe('Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.');
     const markup = draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 0 }, onPress: () => undefined }));
     expect(markup).toContain('data-icon="CloudOff"');
@@ -251,12 +330,24 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(ok).not.toContain('backgroundColor');
   });
 
-  it('ocre y terracota llevan relleno; es un botón de 48 que dice a dónde lleva', () => {
+  it('P-53 (D1): «N por resolver» es triángulo y texto terracota 600, sin relleno; es un botón de 48 que dice a dónde lleva', () => {
     const bad = draw(createElement(SaveIndicator, { state: { kind: 'por-resolver', count: 3 }, onPress: () => undefined }));
     expect(bad).toContain('aria-label="3 por resolver. Abrir Guardado y avisos"');
     expect(bad).toContain('"minHeight":48');
-    expect(bad).toContain('"backgroundColor":"#F6E3E0"');
-    expect(draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }))).toContain('"backgroundColor":"#FBF0D0"');
+    expect(bad).toContain('data-icon="TriangleAlert"');
+    expect(bad).toContain('"fontFamily":"LibreFranklin_600SemiBold"');
+    expect(bad).toContain('"color":"#9B2C2C"');
+    expect(bad).not.toContain('backgroundColor');
+    expect(draw(createElement(SaveIndicator, { state: { kind: 'sin-conexion', local: 2 }, onPress: () => undefined }))).not.toContain('backgroundColor');
+  });
+
+  it('P-53 (D1): ningún glifo del indicador es un círculo (los círculos son del estado del pedido)', () => {
+    const states: SaveState[] = [{ kind: 'guardado' }, { kind: 'por-guardar', local: 1 }, { kind: 'sin-conexion', local: 0 }, { kind: 'sin-conexion', local: 1 },
+      { kind: 'por-resolver', count: 1 }, { kind: 'por-resolver', count: 1, offline: true }, { kind: 'comprobando' }, { kind: 'sin-cuenta' }];
+    for (const state of states) {
+      const markup = draw(createElement(SaveIndicator, { state, onPress: () => undefined }));
+      expect(markup, state.kind).not.toMatch(/data-icon="Circle/);
+    }
   });
 });
 
@@ -283,20 +374,28 @@ describe('pie de acción', () => {
     textScale.value = 1;
   });
 
-  it('la cifra toma el color del dinero: «Falta» ocre, «Pagado» salvia, «Total» en tinta', () => {
+  it('P-53 (ronda 9, 1A): la palabra toma el color del dinero («Falta» ocre, «Pagado» salvia) y la cifra va en `figure`', () => {
     textScale.value = 1;
     expect(footerMoney('Falta')).toBe('falta');
     expect(footerMoney('Pagado')).toBe('pagado');
     expect(footerMoney('Total')).toBe('total');
     expect(footerMoney('Total', 'falta')).toBe('falta');
-    expect(draw(footer())).toContain('"color":"#755B00"');
+    expect(draw(footer())).toMatch(/"color":"#755B00"\}">Falta</);
+    // «Falta» en 600 y «Total» en meta 500, no en tinta (QA #411, m4, F2 y F5).
+    expect(draw(footer())).toMatch(/"fontFamily":"LibreFranklin_600SemiBold"[^>]*"color":"#755B00"\}">Falta</);
+    const total = draw(createElement(ActionFooter, { label: 'Total', figure: '$480.00', action: { label: 'Cobrar', onPress: () => undefined } }));
+    expect(total).toMatch(new RegExp(`"fontFamily":"LibreFranklin_500Medium"[^>]*"color":"${palettes.dia.meta}"\\}">Total<`));
+    expect(footerWordColor(palettes.dia, 'total')).toBe(palettes.dia.meta);
+    expect(footerWordColor(palettes.dia, 'total')).not.toBe(palettes.dia.ink);
+    expect(draw(footer())).toMatch(/"color":"#1C2630"\}"[^>]*>\$480.00</);
     const pagado = draw(createElement(ActionFooter, { label: 'Pagado', figure: '$520.00', action: { label: 'Marcar entregado', onPress: () => undefined } }));
-    expect(pagado).toContain('"color":"#2F6B4F"');
+    expect(pagado).toMatch(/"color":"#2F6B4F"\}">Pagado</);
     for (const scheme of ['dia', 'noche'] as const) {
       const c = palettes[scheme];
-      expect(contrast(footerFigureColor(c, 'falta'), c.surface), scheme).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(footerFigureColor(c, 'pagado'), c.surface), scheme).toBeGreaterThanOrEqual(4.5);
-      expect(footerFigureColor(c, 'total')).toBe(c.ink);
+      for (const kind of ['falta', 'pagado', 'total'] as const) {
+        expect(footerFigureColor(c, kind)).toBe(c.figure);
+        expect(contrast(footerWordColor(c, kind), c.surface), `${scheme} ${kind}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
@@ -308,18 +407,22 @@ describe('pie de acción', () => {
     expect(footerStacks(1, null)).toBe(false);
   });
 
-  it('lote 4 (P-50): un detalle bajo la cifra, «Ganas $640.00» en salvia, que también se oye', () => {
+  it('lote 4 (P-50) con P-53 (1A): bajo la cifra, «Ganas» en salvia y «$640.00» en Caslon tabular; se oye entero', () => {
     textScale.value = 1;
     const markup = draw(createElement(ActionFooter, {
       figure: '$1,040.00', detail: 'Ganas $640.00', detailTone: 'salvia', action: { label: 'Ver para enviar', onPress: () => undefined },
     }));
     expect(markup).toContain('aria-label="$1,040.00 Ganas $640.00"');
-    // La cifra va arriba (serif 22, en tinta) y el detalle debajo, en 13.
-    expect(markup.indexOf('>$1,040.00</span>')).toBeLessThan(markup.indexOf('>Ganas '));
-    // P-53 (§2.10; QA #410 R2, M1): la palabra en salvia y en la sans; su importe en Caslon y `figure`.
-    expect(markup).toMatch(/"fontSize":13,"lineHeight":18,"color":"#2F6B4F"\}"[^>]*>Ganas <span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}">\$640\.00</);
+    // La cifra va arriba (serif 22) y el detalle debajo, en 13: la palabra en su tono y la cifra en `figure`.
+    expect(markup.indexOf('>$1,040.00</span>')).toBeLessThan(markup.indexOf('>Ganas<'));
+    expect(markup).toMatch(/"fontSize":13,"lineHeight":18,"color":"#2F6B4F"\}"[^>]*>Ganas<span[^>]*"fontFamily":"LibreCaslonText_400Regular"[^>]*"color":"#1C2630"\}"[^>]*> \$640\.00</);
     const loss = draw(createElement(ActionFooter, { figure: '$360.00', detail: 'Pierdes $40.00', detailTone: 'terracota', action: { label: 'Ver para enviar', onPress: () => undefined } }));
-    expect(loss).toMatch(/"color":"#9B2C2C"\}"[^>]*>Pierdes <span[^>]*>\$40\.00</);
+    expect(loss).toMatch(/"color":"#9B2C2C"\}"[^>]*>Pierdes<span[^>]*> \$40\.00</);
+    // El texto no cambia: palabra + separador + cifra; sin cifra, todo es palabra.
+    expect(detailParts('Anticipo $520.00')).toEqual({ word: 'Anticipo', figure: ' $520.00' });
+    expect(detailParts('Sin anticipo')).toEqual({ word: 'Sin anticipo', figure: '' });
+    const plain = draw(createElement(ActionFooter, { figure: '$1.00', detail: 'Sin anticipo', action: { label: 'Ver', onPress: () => undefined } }));
+    expect(plain).toMatch(/>Sin anticipo<\/span>/);
     // Caso negativo: sin detalle no aparece ningún renglón vacío.
     expect(draw(footer())).not.toContain('pie-detalle');
     for (const scheme of ['dia', 'noche'] as const) {

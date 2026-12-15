@@ -45,6 +45,16 @@ describe('ListRow', () => {
     expect(markup).toContain('aria-label="Ana López, Entrega hoy 16:00, $480.00"');
   });
 
+  it('P-53 (§2.9, 1A): el importe de la fila va en Caslon tabular y en `figure`; un valor sin dinero sigue en la sans y en tinta', () => {
+    for (const scheme of ['dia', 'noche'] as const) {
+      const money = draw(row(), scheme);
+      expect(money, scheme).toMatch(new RegExp(`"fontFamily":"LibreCaslonText_400Regular"[^>]*"fontVariant":\\["tabular-nums"\\][^>]*"color":"${palettes[scheme].figure}"\\}">\\$480\\.00<`));
+    }
+    const plain = draw(row({ value: '3 tallos' }));
+    expect(plain).not.toContain('LibreCaslonText');
+    expect(plain).toMatch(new RegExp(`"color":"${palettes.dia.ink}"\\}">3 tallos<`));
+  });
+
   it('lote 4 (P-50): miniatura antes del texto, varias líneas de meta y el nombre que se oye', () => {
     const markup = draw(row({ leading: createElement('span', null, 'foto'), meta: ['$9.00 el tallo', '12 tallos · $108.00'], value: undefined, accessibilityLabel: 'Cambiar Rosa' }));
     expect(markup.indexOf('foto')).toBeLessThan(markup.indexOf('Ana López'));
@@ -158,6 +168,9 @@ describe('Stepper', () => {
     expect(quantityFieldWidth('18', 2)).toBeGreaterThan(48);
     expect(quantityFieldWidth('0.1234567', 2)).toBe(96);
     const markup = draw(stepper({ label: 'Rosa ficticia', unit: 'tallos', labelHidden: true, input: { text: '18', onChangeText: () => undefined } }));
+    // P-53: el campo de la cantidad lleva el radio de control (4), como los pasos; nunca 0 (QA #411, m4, St1).
+    expect(markup).toContain('"borderWidth":2,"borderRadius":4');
+    expect(markup).not.toContain('"borderRadius":0');
     expect(markup).toContain('"width":48');
     expect(markup).toMatch(/"flexDirection":"row","alignItems":"center","gap":4/);
   });
