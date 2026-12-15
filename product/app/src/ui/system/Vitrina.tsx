@@ -6,8 +6,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
-  CalendarDays, Check, ChevronRight, CircleAlert, CloudOff, Flower2, MapPin, MessageCircle, Minus, MoreVertical, Package, Pencil,
-  Phone, Plus, Search, Settings, Share2, Trash2, Undo2, Wallet, X, type LucideIcon,
+  Calculator, Check, ChevronRight, CircleAlert, CloudOff, Flower2, MapPin, MessageCircle, Minus, MoreVertical, Package, Pencil,
+  Phone, Plus, Search, Settings, Share2, Trash2, Undo2, Users, X, type LucideIcon,
 } from 'lucide-react-native';
 import { formatMoney, parseMoney } from '../../catalog/format';
 import { fontSources } from '../fontSources';
@@ -191,7 +191,9 @@ function Tokens() {
 }
 
 function Buttons() {
-  const [busy, setBusy] = useState(false);
+  const [saves, setSaves] = useState(0);
+  // Guardado de muestra de 1.5 s: cuenta cada llamada al empezar, para ver que ni dos toques ni Enter repetido escriben dos veces.
+  const slowSave = () => { setSaves((n) => n + 1); return new Promise<void>((done) => setTimeout(done, 1500)); };
   return (
     <View style={styles.stack}>
       <Caption>Primario</Caption>
@@ -206,9 +208,9 @@ function Buttons() {
       <SystemButton destructive label="Borrar Ramo Luna" onPress={noop} />
       <Caption>Deshabilitado con causa</Caption>
       <SystemButton label="Guardar pedido" disabled reason="Falta la fecha de entrega" onPress={noop} />
-      <Caption>Registrando (toca para alternar)</Caption>
-      <SystemButton label="Registrar $480.00 en efectivo" busy={busy} onPress={noop} />
-      <SystemButton level="terciario" inline label={busy ? 'Terminar' : 'Simular guardado'} onPress={() => setBusy((b) => !b)} />
+      <Caption>Registrando: un guardado de 1.5 s; tocar otra vez o repetir Enter no escribe dos veces</Caption>
+      <SystemButton label="Registrar $480.00 en efectivo" accessibilityLabel="Registrar $480.00 en efectivo, muestra lenta" onPress={slowSave} />
+      <Caption>{`Pagos anotados: ${saves}`}</Caption>
       <Caption>Con ícono</Caption>
       <SystemButton level="secundario" icon={Plus} label="Pedido" accessibilityLabel="Nuevo pedido" onPress={noop} />
     </View>
@@ -324,8 +326,8 @@ function Toasts() {
       <Caption>Aviso con «Deshacer» (dura 5 s)</Caption>
       <UndoToast text="Pago de $480.00 anotado · Saldo $0.00" onUndo={noop} />
       <UndoToast text="Ramo Luna archivado" onUndo={noop} />
-      <Caption>Mensaje largo: parte en dos renglones y «Deshacer» se queda a la derecha</Caption>
-      <UndoToast text="Ramo Luna archivado con sus 2 cotizaciones enviadas" onUndo={noop} />
+      <Caption>Mensaje largo: dos renglones completos, sin «…», y «Deshacer» a la derecha</Caption>
+      <UndoToast text="Ramo Luna archivado con 2 cotizaciones" onUndo={noop} />
       <SystemButton level="secundario" label="Mostrar el aviso flotante" onPress={() => toast.show({ text: 'Ramo Luna archivado', onUndo: noop })} />
     </View>
   );
@@ -367,9 +369,9 @@ function PillsShow() {
       </View>
       <Caption>En la agenda</Caption>
       <View>
-        <AgendaRow hour="11:20" name="Ramo Luna" state="En camino" money={{ kind: 'falta', cents: 48000 }} detail="Envío · Florista ficticia" onPress={noop} />
-        <AgendaRow hour="18:30" name="Ramo Jardín" state="Listo" money={{ kind: 'pagado' }} detail="Envío · Clienta ficticia" onPress={noop} />
-        <AgendaRow hour="Sin hora" name="Ramo Atardecer" state="Apartado" money={{ kind: 'falta', cents: 52000 }} detail="Recoge en tienda" noDeposit onPress={noop} />
+        <AgendaRow hour="11:20" name="Ramo Luna" state="En camino" money={{ kind: 'falta', cents: 48000 }} client="Florista ficticia" mode="Envío" onPress={noop} />
+        <AgendaRow hour="18:30" name="Ramo Jardín" state="Listo" money={{ kind: 'pagado' }} client="Clienta ficticia" mode="Envío" onPress={noop} />
+        <AgendaRow hour="Sin hora" name="Ramo Atardecer" state="Apartado" money={{ kind: 'falta', cents: 52000 }} client="Destinataria ficticia" mode="Recoge en tienda" noDeposit onPress={noop} />
       </View>
       <Caption>En el detalle, en lugar del riel de pasos</Caption>
       <StatusRow state={state} onPress={() => setOpen(true)} />
@@ -395,15 +397,19 @@ function Saving() {
       <SaveIndicator state={{ kind: 'por-guardar', local: 2 }} onPress={noop} />
       <SaveIndicator state={{ kind: 'sin-conexion', local: 2 }} onPress={noop} />
       <SaveIndicator state={{ kind: 'por-resolver', count: 3 }} onPress={noop} />
+      <SaveIndicator state={{ kind: 'por-resolver', count: 3, offline: true }} onPress={noop} />
+      <SaveIndicator state={{ kind: 'comprobando' }} onPress={noop} />
+      <SaveIndicator state={{ kind: 'sin-cuenta' }} onPress={noop} />
     </View>
   );
 }
 
+// Las cinco raíces de la app (Fable R2, ajuste 3): no hay «Agenda» ni «Caja».
 const ROOTS = [
+  { key: 'cotizar', label: 'Cotizar', icon: Calculator },
   { key: 'pedidos', label: 'Pedidos', icon: Package },
-  { key: 'agenda', label: 'Agenda', icon: CalendarDays },
+  { key: 'clientas', label: 'Clientas', icon: Users },
   { key: 'catalogo', label: 'Catálogo', icon: Flower2 },
-  { key: 'caja', label: 'Caja', icon: Wallet },
   { key: 'ajustes', label: 'Ajustes', icon: Settings },
 ] as const;
 
@@ -415,9 +421,9 @@ function Navigation() {
       <View style={styles.frame}>
         <NavBar items={ROOTS} active={active} onSelect={setActive} />
       </View>
-      <Caption>Con aviso en Caja (ocre) y un problema en Ajustes (terracota)</Caption>
+      <Caption>Con aviso en Pedidos (ocre) y un problema en Ajustes (terracota)</Caption>
       <View style={styles.frame}>
-        <NavBar items={ROOTS.map((r) => (r.key === 'caja' ? { ...r, dot: 'ocre' as const } : r.key === 'ajustes' ? { ...r, dot: 'terracota' as const } : r))} active="agenda" onSelect={noop} />
+        <NavBar items={ROOTS.map((r) => (r.key === 'pedidos' ? { ...r, dot: 'ocre' as const } : r.key === 'ajustes' ? { ...r, dot: 'terracota' as const } : r))} active="catalogo" onSelect={noop} />
       </View>
       <Caption>Botón de ícono de 48</Caption>
       <View style={styles.row}>
@@ -432,7 +438,7 @@ function Navigation() {
 }
 
 const ICONS: [string, LucideIcon][] = [
-  ['Pedidos', Package], ['Agenda', CalendarDays], ['Catálogo', Flower2], ['Caja', Wallet], ['Ajustes', Settings],
+  ['Cotizar', Calculator], ['Pedidos', Package], ['Clientas', Users], ['Catálogo', Flower2], ['Ajustes', Settings],
   ['Buscar', Search], ['Cerrar', X], ['Listo', Check], ['Abrir', ChevronRight], ['Agregar', Plus], ['Menos', Minus],
   ['Papelera', Trash2], ['Deshacer', Undo2], ['Editar', Pencil], ['Compartir', Share2], ['Más', MoreVertical],
   ['Llamar', Phone], ['WhatsApp', MessageCircle], ['Mapa', MapPin], ['Sin conexión', CloudOff], ['Problema', CircleAlert],

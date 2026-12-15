@@ -235,6 +235,99 @@ try {
     await context.close();
   }
 
+  // Fable R2: «200 %» tiene que duplicar de verdad el texto, como `fontScale` 2 del sistema (en los prototipos solo daba
+  // ×1.15–×1.54). Mide un texto de cuerpo sin tope; los topes escritos (título, importe héroe, barra) se informan aparte.
+  {
+    const sizes = {};
+    for (const large of [false, true]) {
+      const { context, page } = await openPage({ section: 'botones', large });
+      sizes[large ? 200 : 100] = await page.evaluate(() => {
+        const pick = (text) => {
+          const el = [...document.querySelectorAll('div,span')].find((n) => n.childNodes.length === 1 && n.textContent === text);
+          return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+        };
+        return { body: pick('Falta la fecha de entrega'), button: pick('Ver comprobante') };
+      });
+      await context.close();
+    }
+    for (const key of ['body', 'button']) {
+      const ratio = sizes[200][key] / sizes[100][key];
+      check(`Escala real al 200 % (${key === 'body' ? 'texto de 13' : 'botón de 16'})`, Math.abs(ratio - 2) < 0.01,
+        `${sizes[100][key]} px → ${sizes[200][key]} px, ×${ratio.toFixed(2)}`);
+    }
+  }
+
+  // Fable R2, ajuste 3: al 200 % ninguna etiqueta de la barra toca a su vecina (separación de 4 px o más).
+  for (const large of [false, true]) {
+    const { context, page } = await openPage({ section: 'navegacion', large });
+    const gap = await page.evaluate(() => {
+      const bar = document.querySelector('[role="tablist"]');
+      const labels = [...bar.querySelectorAll('[role="tab"]')].map((tab) => {
+        const text = [...tab.querySelectorAll('div,span')].find((n) => n.childNodes.length === 1 && n.childNodes[0].nodeType === 3);
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const rects = [...range.getClientRects()];
+        return { name: text.textContent, left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)), lines: new Set(rects.map((r) => Math.round(r.top))).size };
+      });
+      let least = Infinity;
+      for (let i = 1; i < labels.length; i += 1) least = Math.min(least, labels[i].left - labels[i - 1].right);
+      return { least, names: labels.map((l) => l.name).join(', '), lines: Math.max(...labels.map((l) => l.lines)) };
+    });
+    check(`Barra de navegación${large ? ' al 200 %' : ''}`, gap.least >= 4 && gap.lines === 1 && gap.names === 'Cotizar, Pedidos, Clientas, Catálogo, Ajustes',
+      `${gap.names}; separación mínima ${gap.least.toFixed(1)} px; ${gap.lines} renglón`);
+    await context.close();
+  }
+
+  // Fable R2, ajuste 1: con «Sin anticipo» la fila conserva el nombre de la clienta; la modalidad se quita entera.
+  {
+    const { context, page } = await openPage({ section: 'pildoras' });
+    const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="agenda-quien"]')].map((who) => {
+      const box = who.getBoundingClientRect();
+      const [client, mode] = who.children;
+      const shown = (el) => { if (!el) return 'sin'; const r = el.getBoundingClientRect(); return r.top < box.bottom - 1 ? 'visible' : 'quitada'; };
+      return { client: client.textContent, clientCut: client.scrollWidth > client.clientWidth + 1, clientWidth: Math.round(client.getBoundingClientRect().width), mode: shown(mode) };
+    }));
+    // La regla: la modalidad se quita antes de cortar el nombre; el nombre, si se corta, es lo último y conserva su ancho.
+    const ok = rows.length === 3 && rows.every((r) => !r.clientCut || (r.mode !== 'visible' && r.clientWidth >= 40));
+    check('Agenda: la modalidad se quita antes que el nombre', ok,
+      rows.map((r) => `«${r.client}» ${r.clientCut ? `cortada en ${r.clientWidth} px` : 'entera'}, modalidad ${r.mode}`).join('; '));
+    await context.close();
+  }
+
+  // Fable R2, ajuste 2: un aviso ocupa como máximo dos renglones completos, sin «…».
+  for (const scheme of ['dia', 'noche']) {
+    const { context, page } = await openPage({ scheme, section: 'aviso' });
+    const toasts = await page.evaluate(() => [...document.querySelectorAll('[aria-live="polite"]')].map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      const style = getComputedStyle(el);
+      return { text: el.textContent, lines, clipped: style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none' || el.scrollHeight > el.clientHeight + 1 };
+    }));
+    check(`Avisos en ${scheme === 'dia' ? 'Día' : 'Noche'}`, toasts.length > 0 && toasts.every((t) => t.lines <= 2 && !t.clipped),
+      toasts.map((t) => `«${t.text}» ${t.lines} renglón${t.lines > 1 ? 'es' : ''}${t.clipped ? ', recortado' : ''}`).join('; '));
+    await context.close();
+  }
+
+  // Teclado: Enter repetido durante el guardado no dispara dos veces la acción (web y escritorio).
+  {
+    const { context, page } = await openPage({ section: 'botones' });
+    const button = page.getByRole('button', { name: 'Registrar $480.00 en efectivo, muestra lenta' });
+    await button.focus();
+    for (let i = 0; i < 6; i += 1) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await page.waitForTimeout(300);
+    const during = await page.getByText(/^Pagos anotados: \d+$/).textContent();
+    await page.waitForTimeout(1800);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    const after = await page.getByText(/^Pagos anotados: \d+$/).textContent();
+    check('Enter repetido durante el guardado', during === 'Pagos anotados: 1' && after === 'Pagos anotados: 2',
+      `seis Enter seguidos → «${during}»; al terminar, otro Enter → «${after}»`);
+    await context.close();
+  }
+
   // E12: límites táctiles visibles de la ×, «Deshacer», el indicador y la fila «Estado».
   const touch = [];
   for (const [section, labels] of [['buscador', ['Borrar búsqueda']], ['aviso', ['Deshacer: Pago de $480.00 anotado · Saldo $0.00']], ['guardado', ['Guardado. Abrir Guardado y avisos', 'Sin conexión · 2 solo aquí. Abrir Guardado y avisos']], ['pildoras', ['Estado: En camino. Cambiar estado']]]) {

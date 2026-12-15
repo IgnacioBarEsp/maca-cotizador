@@ -12,8 +12,8 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 
 import { ActionFooter, footerFigureColor, footerMoney, footerStacks } from './ActionFooter';
-import { MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
-import { SaveIndicator, saveIndicatorLook } from './SaveIndicator';
+import { AgendaRow, agendaSpoken, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
+import { SAVE_TEXTS, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, palettes } from './tokens';
@@ -76,6 +76,34 @@ describe('estado y dinero (veredicto §3, regla 1)', () => {
   });
 });
 
+describe('fila de agenda (Fable R2, ajuste 1)', () => {
+  const row = { hour: 'Sin hora', name: 'Ramo Atardecer', state: 'Apartado' as const, money: { kind: 'falta' as const, cents: 52000 },
+    client: 'Destinataria ficticia', mode: 'Recoge en tienda', noDeposit: true };
+
+  it('la clienta va antes que la modalidad, y la modalidad no lleva «…»: si no cabe se quita entera', () => {
+    textScale.value = 1;
+    const markup = draw(createElement(AgendaRow, row));
+    const who = markup.slice(markup.indexOf('data-testid="agenda-quien"'));
+    expect(who.indexOf('Destinataria ficticia')).toBeLessThan(who.indexOf('· Recoge en tienda'));
+    // El renglón mide uno de alto y oculta lo que pasa al segundo: ahí cae la modalidad.
+    expect(markup).toMatch(/"flexWrap":"wrap"[^}]*"height":18[^}]*"overflow":"hidden"/);
+    expect(markup).toMatch(/data-testid="agenda-modalidad"[^>]*"flexShrink":0/);
+    expect(markup).toContain('>Sin anticipo<');
+  });
+
+  it('el lector dice todo, también lo que la pantalla quitó', () => {
+    expect(agendaSpoken(row)).toBe('Sin hora. Ramo Atardecer. Estado: Apartado. Falta $520.00. Sin anticipo. Destinataria ficticia. Recoge en tienda');
+  });
+
+  it('al 200 % no oculta nada: el renglón crece', () => {
+    textScale.value = 2;
+    const markup = draw(createElement(AgendaRow, row));
+    textScale.value = 1;
+    expect(markup).toMatch(/"height":"auto"[^}]*"overflow":"visible"/);
+    expect(markup).not.toMatch(/numberOfLines|text-overflow/);
+  });
+});
+
 describe('indicador de guardado (veredicto §3, regla 3)', () => {
   it('cuatro estados, cada uno con su tono', () => {
     expect(saveIndicatorLook({ kind: 'guardado' })).toMatchObject({ text: 'Guardado', tone: 'salvia', filled: false });
@@ -97,8 +125,34 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
     expect(markup).toContain('"flexShrink":1,"minWidth":0');
   });
 
-  it('sin red nunca dice «Guardado»', () => {
-    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 0 }).text).toBe('Sin conexión');
+  it('sin red con algo solo en el teléfono nunca dice «Guardado»; sin nada pendiente, todo está en la cuenta', () => {
+    for (const local of [1, 2, 12]) expect(saveIndicatorLook({ kind: 'sin-conexion', local }).text).not.toBe('Guardado');
+    expect(saveIndicatorLook({ kind: 'sin-conexion', local: 0 }).text).toBe('Guardado');
+    expect(saveIndicatorLook({ kind: 'por-resolver', count: 3, offline: true }).text).not.toBe('Guardado');
+  });
+
+  it('una sola lista cerrada de textos (Fable R2, ajuste 4): cada estado dice uno de los seis moldes', () => {
+    const states: SaveState[] = [
+      { kind: 'guardado' }, { kind: 'por-guardar', local: 2 }, { kind: 'por-guardar', local: 2, retrying: true },
+      { kind: 'sin-conexion', local: 2 }, { kind: 'sin-conexion', local: 0 }, { kind: 'por-resolver', count: 3 },
+      { kind: 'por-resolver', count: 3, offline: true }, { kind: 'comprobando' }, { kind: 'sin-cuenta' },
+    ];
+    const texts = states.map((state) => saveIndicatorLook(state).text);
+    for (const text of texts) expect(SAVE_TEXTS.some((mold) => mold.test(text)), text).toBe(true);
+    expect(texts).toEqual(['Guardado', 'Por guardar · 2 solo aquí', 'Por guardar · 2 solo aquí', 'Sin conexión · 2 solo aquí', 'Guardado',
+      '3 por resolver', 'Sin conexión · 3 por resolver', 'Comprobando…', 'Solo en este teléfono']);
+    // Los que la app emitía fuera de la lista ya no caben en ningún molde.
+    for (const old of ['Reintentando · 2 por enviar', 'Sin conexión · 2 solo en este teléfono', 'Sin conexión', 'Guardado solo aquí']) {
+      expect(SAVE_TEXTS.some((mold) => mold.test(old)), old).toBe(false);
+    }
+  });
+
+  it('«Comprobando…» y «Solo en este teléfono» van quietos: sin relleno ni palomita', () => {
+    for (const state of [{ kind: 'comprobando' }, { kind: 'sin-cuenta' }] as const) {
+      const markup = draw(createElement(SaveIndicator, { state, onPress: () => undefined }));
+      expect(markup).not.toContain('backgroundColor');
+      expect(markup).not.toContain('data-icon="Check"');
+    }
   });
 
   it('«Guardado» es palomita salvia y texto meta, sin relleno', () => {

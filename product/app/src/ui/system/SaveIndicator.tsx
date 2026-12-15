@@ -1,7 +1,10 @@
-// Indicador de guardado (E3; veredicto §3, regla 3): cuatro estados. «Guardado» es palomita salvia y texto meta,
-// sin relleno, para no gritar en cada raíz; solo ocre (sin conexión, o con red y registros
-// sin enviar: «Por guardar · N solo aquí») y terracota (por resolver) llevan relleno y color. La píldora mide 32 y su zona
-// táctil 48; al 200 % el texto parte en dos renglones en lugar de salirse de la pantalla.
+// Indicador de guardado (E3; veredicto §3, regla 3). Una sola lista cerrada de textos (Fable R2, ajuste 4; `SAVE_TEXTS`):
+// «Guardado»; «Por guardar · N solo aquí», también al reintentar; «Sin conexión · N solo aquí»; «N por resolver», con
+// «Sin conexión ·» delante si no hay red; «Comprobando…»; y, sin cuenta, «Solo en este teléfono». «Guardado» es palomita
+// salvia y texto meta, sin relleno, para no gritar en cada raíz; «Comprobando…» y «Solo en este teléfono» van igual de
+// quietos, sin palomita. Solo ocre (registros solo en el teléfono) y terracota (por resolver) llevan relleno y color.
+// Sin red y sin nada pendiente, todo está en la cuenta: dice «Guardado». La píldora mide 32 y su zona táctil 48; al
+// 200 % el texto parte en dos renglones en lugar de salirse de la pantalla.
 // Nunca dice «Guardado» sin red, con registros solo en el teléfono o con rechazos: quien lo use le pasa el estado
 // verdadero. Abre «Guardado y avisos». No reemplaza todavía a `saveStatus.ts`, que es del lote 1.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,21 +17,42 @@ import { heights, radii, spacing } from './tokens';
 export type SaveState =
   | { kind: 'guardado' }
   | { kind: 'sin-conexion'; local: number }
-  | { kind: 'por-guardar'; local: number }
-  | { kind: 'por-resolver'; count: number };
+  /** Con red y registros sin enviar; `retrying` no cambia el texto. */
+  | { kind: 'por-guardar'; local: number; retrying?: boolean }
+  | { kind: 'por-resolver'; count: number; offline?: boolean }
+  | { kind: 'comprobando' }
+  | { kind: 'sin-cuenta' };
 
-export function saveIndicatorLook(state: SaveState): { text: string; tone: Tone; filled: boolean; spoken: string } {
-  if (state.kind === 'guardado') return { text: 'Guardado', tone: 'salvia', filled: false, spoken: 'Guardado. Abrir Guardado y avisos' };
-  if (state.kind === 'sin-conexion') {
-    const text = state.local > 0 ? `Sin conexión · ${state.local} solo aquí` : 'Sin conexión';
-    return { text, tone: 'ocre', filled: true, spoken: `${text}. Abrir Guardado y avisos` };
+/** La lista cerrada: todo texto que el indicador puede decir cabe en uno de estos moldes, y ninguno más. */
+export const SAVE_TEXTS = [
+  /^Guardado$/,
+  /^Por guardar · \d+ solo aquí$/,
+  /^Sin conexión · \d+ solo aquí$/,
+  /^(Sin conexión · )?\d+ por resolver$/,
+  /^Comprobando…$/,
+  /^Solo en este teléfono$/,
+] as const;
+
+type Look = { text: string; tone: Tone; filled: boolean; check: boolean };
+
+function look(state: SaveState): Look {
+  switch (state.kind) {
+    case 'guardado': return { text: 'Guardado', tone: 'salvia', filled: false, check: true };
+    case 'sin-conexion':
+      return state.local > 0
+        ? { text: `Sin conexión · ${state.local} solo aquí`, tone: 'ocre', filled: true, check: false }
+        : { text: 'Guardado', tone: 'salvia', filled: false, check: true };
+    case 'por-guardar': return { text: `Por guardar · ${state.local} solo aquí`, tone: 'ocre', filled: true, check: false };
+    case 'por-resolver':
+      return { text: `${state.offline ? 'Sin conexión · ' : ''}${state.count} por resolver`, tone: 'terracota', filled: true, check: false };
+    case 'comprobando': return { text: 'Comprobando…', tone: 'neutro', filled: false, check: false };
+    case 'sin-cuenta': return { text: 'Solo en este teléfono', tone: 'neutro', filled: false, check: false };
   }
-  if (state.kind === 'por-guardar') {
-    const text = `Por guardar · ${state.local} solo aquí`;
-    return { text, tone: 'ocre', filled: true, spoken: `${text}. Abrir Guardado y avisos` };
-  }
-  const text = `${state.count} por resolver`;
-  return { text, tone: 'terracota', filled: true, spoken: `${text}. Abrir Guardado y avisos` };
+}
+
+export function saveIndicatorLook(state: SaveState): Look & { spoken: string } {
+  const found = look(state);
+  return { ...found, spoken: `${found.text}. Abrir Guardado y avisos` };
 }
 
 export function SaveIndicator({ state, onPress }: { state: SaveState; onPress: () => void }) {
@@ -44,7 +68,7 @@ export function SaveIndicator({ state, onPress }: { state: SaveState; onPress: (
         </View>
       ) : (
         <View style={styles.quiet}>
-          <SystemIcon icon={Check} color={colors.text} size={18} />
+          {look.check ? <SystemIcon icon={Check} color={colors.text} size={18} /> : null}
           <Text style={[t.meta, styles.text, { color: c.meta }]}>{look.text}</Text>
         </View>
       )}

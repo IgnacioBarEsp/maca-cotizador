@@ -8,10 +8,11 @@ vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).r
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }) }));
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
-vi.mock('../textScale', () => ({ ONE_LINE_MAX_SCALE: 1.2, cappedSize: (size: number) => size }));
+const capped = vi.hoisted(() => vi.fn((size: number, _max: number) => size));
+vi.mock('../textScale', () => ({ cappedSize: capped }));
 
 import { Check, Flower2, Inbox, Plus, Search } from 'lucide-react-native';
-import { dotColor, NavBar, navItemLook, navSpoken, type NavItem } from './NavBar';
+import { dotColor, NAV_LABEL_MAX_SCALE, NavBar, navItemLook, navSpoken, type NavItem } from './NavBar';
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
 import { contrast, palettes } from './tokens';
@@ -90,5 +91,14 @@ describe('NavBar', () => {
     expect(markup).not.toMatch(/numberOfLines/);
     expect(markup).toContain('"flexShrink":1');
     expect(markup).toContain('"flexBasis":0');
+  });
+
+  it('la etiqueta tiene tope (no crece) y cada raíz deja 2 px por lado: al 200 % no se tocan (Fable R2, ajuste 3)', () => {
+    capped.mockClear();
+    const markup = draw(bar());
+    expect(NAV_LABEL_MAX_SCALE).toBe(1);
+    expect(capped).toHaveBeenCalledWith(13, NAV_LABEL_MAX_SCALE);
+    expect(capped.mock.calls.every(([, max]) => max === NAV_LABEL_MAX_SCALE)).toBe(true);
+    expect(markup).toContain('"paddingHorizontal":2');
   });
 });

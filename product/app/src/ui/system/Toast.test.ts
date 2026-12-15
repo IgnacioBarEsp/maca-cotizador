@@ -11,7 +11,7 @@ vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
-import { TOAST_LIFE_MS, toastBottom, toastLook, toastQueue, UndoToast } from './Toast';
+import { TOAST_LIFE_MS, TOAST_MAX_CHARS, toastBottom, toastCopyFits, toastLook, toastQueue, UndoToast } from './Toast';
 import { contrast, palettes } from './tokens';
 
 const TEXT = 'Pago de $480.00 anotado · Saldo $0.00';
@@ -42,6 +42,16 @@ describe('UndoToast', () => {
     expect(markup).not.toContain('"flexWrap":"wrap"');
     expect(markup).toMatch(/"flex":1,"minWidth":0/);
     expect(markup).toMatch(/"flexShrink":0,"minHeight":48/);
+  });
+
+  it('nunca trunca: sin límite de líneas ni «…», y el texto se escribe para dos renglones (Fable R2, ajuste 2)', () => {
+    const markup = draw({ text: 'Ramo Luna archivado con 2 cotizaciones' });
+    expect(markup).not.toMatch(/numberOfLines|-webkit-line-clamp|text-overflow|"overflow":"hidden"/);
+    expect(toastCopyFits('Ramo Luna archivado con 2 cotizaciones')).toBe(true);
+    expect(toastCopyFits('Pago de $480.00 anotado · Saldo $0.00')).toBe(true);
+    // El que Fable vio cortado con «…» y una tercera línea asomando.
+    expect(toastCopyFits('Ramo Luna archivado con sus 2 cotizaciones enviadas')).toBe(false);
+    expect(TOAST_MAX_CHARS).toBe(44);
   });
 
   it('en Día y en Noche, texto y «Deshacer» leen a 4.5:1', () => {

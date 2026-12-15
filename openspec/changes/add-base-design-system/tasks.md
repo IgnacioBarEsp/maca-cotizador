@@ -27,4 +27,11 @@
   - Minor 6: `scripts/check-no-vitrina.mjs` revisa el paquete en `export:web:local`; falla con la vitrina sin `EXPO_PUBLIC_VITRINA=1` (comprobado con un paquete de QA real).
   - Minor 8: el indicador parte en renglones (194 × 48, dentro de 360). Minor 9: el detector revisa toda la página y zonas táctiles de 48; hojas abiertas al 200 %. Minor 10: la vitrina hereda «Reducir movimiento» si no hay `reducido`; tomas de la hoja a 30, 150 y 1350 ms en ambos modos. Minor 11: Cancelado en pizarra.
   - Pregunta 12: se conserva el 38 % de la especificación (ver P-45).
-- [ ] 3.7 Revisión adversarial de otro asiento sobre esta ronda, con sus dos mitades (código y diseño).
+- [x] 3.7 Fable R2 (`VEREDICTO-LOTES-1-2.md`): acepta el lote 2, Cancelado en pizarra y el deshabilitado al 38 %; sus cuatro ajustes:
+  - Agenda: clienta y modalidad separadas; si no caben, la modalidad se quita entera y la clienta se corta la última (Edge: «Destinataria ficticia» con «Sin anticipo» queda en 63 px con «…», modalidad quitada).
+  - Aviso: sin límite de líneas ni «…»; se escribe para dos renglones (`TOAST_MAX_CHARS` 44). Edge: los tres avisos en 2 renglones o menos.
+  - Barra: Cotizar, Pedidos, Clientas, Catálogo y Ajustes; la etiqueta no crece (tope 1×, como la barra de iOS): 8.8 px entre etiquetas también al 200 %.
+  - Indicador: lista cerrada `SAVE_TEXTS` («Guardado»; «Por guardar · N solo aquí», también al reintentar; «Sin conexión · N solo aquí»; «[Sin conexión · ]N por resolver»; «Comprobando…»; «Solo en este teléfono»); la vitrina muestra esos y ninguno más. Sin red y sin nada pendiente dice «Guardado». `saveStatus.ts` (lote 1) sin tocar.
+  - 200 % real: Edge mide ×2.00 (13 → 26 px y 16 → 32 px); los topes escritos (título, importe héroe, barra) son a propósito.
+  - Enter repetido: prueba unitaria (12 pulsaciones, una escritura) y Edge (seis Enter → «Pagos anotados: 1»; al terminar, otro → 2).
+- [ ] 3.8 Revisión adversarial de otro asiento sobre esta ronda, con sus dos mitades (código y diseño).

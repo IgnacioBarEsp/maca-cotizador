@@ -86,13 +86,30 @@ export function StatusRow({ state, onPress }: { state: OrderState; onPress: () =
  * de estado y dato a la izquierda; «Sin anticipo» a la derecha, bajo la cifra. La hora va en su columna.
  * Al 200 % nada se corta: la hora sube a su propio renglón y cada renglón parte donde haga falta (E13).
  */
-export function AgendaRow({ hour, name, state, money, detail, noDeposit, onPress }: {
-  hour: string; name: string; state: OrderState; money: Money; detail: string; noDeposit?: boolean; onPress?: () => void;
-}) {
+/** Lo que la fila de agenda dice en voz alta: todo, también lo que la pantalla quitó por falta de lugar. */
+export function agendaSpoken({ hour, name, state, money, client, mode, noDeposit }: AgendaRowProps): string {
+  return [hour, name, `Estado: ${state}`, moneyLook(money).text, noDeposit ? 'Sin anticipo' : null, client, mode].filter(Boolean).join('. ');
+}
+
+export interface AgendaRowProps {
+  hour: string;
+  name: string;
+  state: OrderState;
+  money: Money;
+  /** La clienta: lo último que se corta (Fable R2, ajuste 1). */
+  client: string;
+  /** «Envío», «Recoge en tienda»: si no cabe en el renglón, se quita entera, nunca con «…». */
+  mode?: string;
+  noDeposit?: boolean;
+  onPress?: () => void;
+}
+
+export function AgendaRow(props: AgendaRowProps) {
+  const { hour, name, state, money, client, mode, noDeposit, onPress } = props;
   const { c, t } = useSystem();
   const large = useTextScale() >= LARGE_TEXT;
   const lines = large ? undefined : 1;
-  const spoken = [hour, name, `Estado: ${state}`, moneyLook(money).text, noDeposit ? 'Sin anticipo' : null, detail].filter(Boolean).join('. ');
+  const spoken = agendaSpoken(props);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} disabled={!onPress}
       style={[styles.agenda, large && styles.agendaLarge, { borderBottomColor: c.line }]}>
@@ -105,7 +122,12 @@ export function AgendaRow({ hour, name, state, money, detail, noDeposit, onPress
         <View style={[styles.agendaLine, large && styles.wrapLine]}>
           <View style={[styles.agendaLeft, styles.grow, large && styles.wrapLine]}>
             <StatusPill state={state} />
-            <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{detail}</Text>
+            {/* Un renglón de alto con lo que sobra oculto: si clienta y modalidad no caben, la modalidad pasa al segundo
+                renglón, que no se ve, y la clienta se queda; si ni la clienta cabe, solo ella se corta con «…». */}
+            <View testID="agenda-quien" style={[styles.who, large && styles.whoLarge]}>
+              <Text style={[t.meta, styles.grow, { color: c.meta }]} numberOfLines={lines}>{client}</Text>
+              {mode ? <Text testID="agenda-modalidad" style={[t.meta, large ? styles.grow : styles.mode, { color: c.meta }]} numberOfLines={lines}>{`· ${mode}`}</Text> : null}
+            </View>
           </View>
           {noDeposit ? <MoneyLabel money={{ kind: 'sin-anticipo' }} /> : null}
         </View>
@@ -125,6 +147,9 @@ const styles = StyleSheet.create({
   agendaTextLarge: { flex: 0, alignSelf: 'stretch' },
   wrapLine: { flexWrap: 'wrap', rowGap: spacing.s4 },
   agendaLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.s8 },
+  who: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s4, height: 18, overflow: 'hidden' },
+  whoLarge: { height: 'auto', overflow: 'visible' },
+  mode: { flexShrink: 0 },
   grow: { flexShrink: 1, minWidth: 0 },
   // El dinero nunca se corta: el nombre cede antes.
   money: { flexShrink: 0 },

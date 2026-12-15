@@ -51,9 +51,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `pildoras-noche.png` y `pildoras-noche-completa.png`: pildoras, Noche
 - `pildoras-noche-200.png` y `pildoras-noche-200-completa.png`: pildoras, Noche, texto al 200 %
 - `guardado-dia.png`: guardado, Día
-- `guardado-dia-200.png`: guardado, Día, texto al 200 %
+- `guardado-dia-200.png` y `guardado-dia-200-completa.png`: guardado, Día, texto al 200 %
 - `guardado-noche.png`: guardado, Noche
-- `guardado-noche-200.png`: guardado, Noche, texto al 200 %
+- `guardado-noche-200.png` y `guardado-noche-200-completa.png`: guardado, Noche, texto al 200 %
 - `navegacion-dia.png`: navegacion, Día
 - `navegacion-dia-200.png` y `navegacion-dia-200-completa.png`: navegacion, Día, texto al 200 %
 - `navegacion-noche.png`: navegacion, Noche
@@ -115,6 +115,14 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Confirmación al terminar el borrado: la hoja se cierra sola al cumplirse la promesa
 - PASS · Buscador al 200 %, Día: lupa 20 px, texto 222 px, × de 48 px que termina en x=339
 - PASS · Buscador al 200 %, Noche: lupa 20 px, texto 222 px, × de 48 px que termina en x=339
+- PASS · Escala real al 200 % (texto de 13): 13 px → 26 px, ×2.00
+- PASS · Escala real al 200 % (botón de 16): 16 px → 32 px, ×2.00
+- PASS · Barra de navegación: Cotizar, Pedidos, Clientas, Catálogo, Ajustes; separación mínima 8.8 px; 1 renglón
+- PASS · Barra de navegación al 200 %: Cotizar, Pedidos, Clientas, Catálogo, Ajustes; separación mínima 8.8 px; 1 renglón
+- PASS · Agenda: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible; «Clienta ficticia» entera, modalidad visible; «Destinataria ficticia» cortada en 63 px, modalidad quitada
+- PASS · Avisos en Día: «Pago de $480.00 anotado · Saldo $0.00» 2 renglónes; «Ramo Luna archivado» 1 renglón; «Ramo Luna archivado con 2 cotizaciones» 2 renglónes
+- PASS · Avisos en Noche: «Pago de $480.00 anotado · Saldo $0.00» 2 renglónes; «Ramo Luna archivado» 1 renglón; «Ramo Luna archivado con 2 cotizaciones» 2 renglónes
+- PASS · Enter repetido durante el guardado: seis Enter seguidos → «Pagos anotados: 1»; al terminar, otro Enter → «Pagos anotados: 2»
 
 ## Límites táctiles (E12)
 

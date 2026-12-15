@@ -136,6 +136,20 @@ describe('bloqueo del segundo toque (E5; Astra #401, Major 4 y Minor 5)', () => 
     }
   });
 
+  it('Enter repetido en web o escritorio: la repetición de tecla llega como muchos toques y escribe una vez', async () => {
+    const flight = createSingleFlight(() => undefined);
+    const save = deferred();
+    const write = vi.fn(() => save.promise);
+    // Una tecla mantenida repite keydown cada ~30 ms; cada uno llama a press antes de que React repinte el botón.
+    const presses = Array.from({ length: 12 }, () => flight.press(write, false));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(presses.filter((p) => p === null)).toHaveLength(11);
+    save.resolve();
+    await presses[0];
+    flight.press(write, false);
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
   it('con `busy` impuesto no escribe; una acción sin promesa no bloquea', () => {
     const flight = createSingleFlight(() => undefined);
     const write = vi.fn();

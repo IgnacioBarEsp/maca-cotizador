@@ -1,6 +1,6 @@
 // Aviso flotante con «Deshacer» (E7): sobre la barra, 5 s, entra en 220 ms (fundido de 120 ms sin subida con
-// «Reducir movimiento»). Un aviso nuevo reemplaza al anterior. Tinta llena (Fable eligió la A). Con mensaje largo el texto
-// parte en dos renglones y «Deshacer» se queda a la derecha, nunca baja a un renglón propio. Al 200 % el texto no se
+// «Reducir movimiento»). Un aviso nuevo reemplaza al anterior. Tinta llena (Fable eligió la A). Un aviso se escribe para
+// dos renglones (`TOAST_MAX_CHARS`) y nunca se trunca; «Deshacer» se queda a la derecha. Al 200 % el texto no se
 // corta: ocupa todo el ancho y «Deshacer» va debajo, a la derecha (E13).
 // Flota siempre encima de lo que está fijo abajo: el pie de acción y la barra reservan su alto medido (área segura
 // incluida) con `useReserveToastSpace`, y el aviso se coloca 8 px por encima. Nunca tapa «Cobrar» (Astra #401, Major 3).
@@ -22,6 +22,15 @@ export function toastLook(c: Palette): ToastLook {
   return { background: c.primary, text: c.onPrimary, action: c.onPrimary };
 }
 
+/**
+ * Un aviso se escribe para dos renglones y nunca se trunca (Fable R2, ajuste 2). A 360 px el texto tiene unos 200 px
+ * junto a «Deshacer», unos 27 caracteres por renglón: 44 deja margen para que el corte de palabras no pida un tercero.
+ */
+export const TOAST_MAX_CHARS = 44;
+export function toastCopyFits(text: string): boolean {
+  return text.length <= TOAST_MAX_CHARS;
+}
+
 export interface UndoToastProps {
   text: string;
   onUndo?: () => void;
@@ -39,7 +48,7 @@ export function UndoToast({ text, onUndo, onDone }: UndoToastProps) {
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: enter.rise * (1 - shown.value) }] }));
   return (
     <Animated.View style={[styles.toast, large && styles.toastLarge, style, { backgroundColor: look.background }]}>
-      <Text accessibilityLiveRegion="polite" numberOfLines={large ? undefined : 2} style={[t.body, large ? styles.textLarge : styles.text, { color: look.text }]}>{text}</Text>
+      <Text accessibilityLiveRegion="polite" style={[t.body, large ? styles.textLarge : styles.text, { color: look.text }]}>{text}</Text>
       {onUndo ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Deshacer: ${text}`} onPress={() => { onUndo(); onDone?.(); }} style={[styles.action, large && styles.actionLarge]}>
           <Text style={[t.button, styles.underline, { color: look.action }]}>Deshacer</Text>
