@@ -11,6 +11,7 @@ import { useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
+import { cappedSize } from '../textScale';
 import { pressScale } from './motion';
 import { SystemIcon } from './Icon';
 import { useSystem } from './SystemProvider';
@@ -18,6 +19,14 @@ import type { Palette } from './tokens';
 import { heights, motionTokens, PRESSED_OVERLAY, radii, spacing } from './tokens';
 
 export type ButtonLevel = 'primario' | 'secundario' | 'terciario';
+
+/**
+ * A × 2 la etiqueta del lleno llega a 32/38, no a 34/44 (ESPECIFICACION §2.7; QA #411, m1): así «Registrar $480.00 en
+ * efectivo» no pasa a tres renglones. En la web, `cappedSize` pone el tope en CSS; en Android, `maxFontSizeMultiplier`.
+ */
+export const BUTTON_LABEL_MAX_SCALE = 32 / 17;
+const BUTTON_LINE_MAX_SCALE = 38 / 22;
+export const filledLabelSize = () => ({ fontSize: cappedSize(17, BUTTON_LABEL_MAX_SCALE), lineHeight: cappedSize(22, BUTTON_LINE_MAX_SCALE) });
 
 export interface ButtonProps {
   label: string;
@@ -211,7 +220,9 @@ export function SystemButton({ label, onPress, level = 'primario', destructive =
                 <Text style={[t.action, styles.label, { color: look.text }]}>{shown}</Text>
               </View>
             )
-            : <Text style={[level === 'primario' ? t.button : t.action, styles.label, { color: look.text }]}>{shown}</Text>}
+            : level === 'primario'
+              ? <Text maxFontSizeMultiplier={BUTTON_LABEL_MAX_SCALE} style={[t.button, filledLabelSize(), styles.label, { color: look.text }]}>{shown}</Text>
+              : <Text style={[t.action, styles.label, { color: look.text }]}>{shown}</Text>}
         </Pressable>
       </Animated.View>
       {disabled && reason ? <Text style={[t.meta, styles.reason, { color: c.meta }]}>{reason}</Text> : null}

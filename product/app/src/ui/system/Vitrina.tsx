@@ -383,9 +383,9 @@ function PillsShow() {
   const { c, t } = useSystem();
   return (
     <View style={styles.stack}>
-      <Caption>Estado: una píldora pizarra, siempre igual, Cancelado incluido</Caption>
+      <Caption>Estado: glifo y palabra en tinta, sin caja; Cancelado con trazo punteado</Caption>
       <View style={styles.wrap}>{ORDER_STATES.map((s) => <StatusPill key={s} state={s} />)}</View>
-      <Caption>Dinero: texto con color; «Sin anticipo» es la única píldora ocre</Caption>
+      <Caption>Dinero: la palabra lleva el color y la cifra va en Caslon; «Sin anticipo» en ocre, sin caja</Caption>
       <View style={styles.wrap}>
         <MoneyLabel money={{ kind: 'falta', cents: 48000 }} />
         <MoneyLabel money={{ kind: 'pagado' }} />

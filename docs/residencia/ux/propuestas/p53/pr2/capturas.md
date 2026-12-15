@@ -3,13 +3,15 @@
 Issue #409, change `restyle-base-system-sin-slop`. En el repositorio quedan la hoja de contactos, la
 [comparación con el prototipo](comparacion-pr2.png) (ronda 9, «Hoy» en Día, Noche y ×2, y la hoja «Anotar pago») y las
 tomas de píldoras, guardado, botones, pie y hoja; el resto se regenera con el mismo comando. Rama integrada con main
-después del lote 4 (#404 y #406).
+después del lote 4 completo (#404, #406 y #408) y con la revisión R1 de QA del #411.
 
 Notas de la revisión de estas tomas:
 
-- Al 100 %, la fila «Ramo Atardecer» de la agenda ahora corta «Destinataria ficticia» con «…» en lugar de bajar la persona
-  a un tercer renglón: el estado y «Sin anticipo» ya no llevan caja, así que cabe la primera palabra de la clienta y,
-  por la regla de Fable (R2, ajuste 1), se corta el final y la fila no crece. Se oye entera.
+- Al 100 %, la fila «Ramo Atardecer» de la agenda baja la persona a un tercer renglón con su modalidad («Recoge en
+  tienda · Destinataria ficticia») y crece a unos 92 px: el nombre completo no cabe junto a «Apartado» y «Sin anticipo»,
+  y la regla de ESPECIFICACION §2.2 (Fable por delegación, 15 dic) no lo corta con «…» (QA #411, M1).
+- A × 2, «Registrar $480.00 en efectivo» ocupa dos renglones y 92 px (antes tres y 148): la etiqueta del lleno llega a
+  32/38 (QA #411, m1).
 - El campo de importe de la hoja todavía es el de #401; su forma (relleno de «editable») no entra en este PR.
 
 ## Informe del script
@@ -48,9 +50,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `confirmacion-dia-200.png` y `confirmacion-dia-200-completa.png`: confirmacion, Día, texto al 200 %
 - `confirmacion-noche.png` y `confirmacion-noche-completa.png`: confirmacion, Noche
 - `confirmacion-noche-200.png` y `confirmacion-noche-200-completa.png`: confirmacion, Noche, texto al 200 %
-- `aviso-dia.png`: aviso, Día
+- `aviso-dia.png` y `aviso-dia-completa.png`: aviso, Día
 - `aviso-dia-200.png` y `aviso-dia-200-completa.png`: aviso, Día, texto al 200 %
-- `aviso-noche.png`: aviso, Noche
+- `aviso-noche.png` y `aviso-noche-completa.png`: aviso, Noche
 - `aviso-noche-200.png` y `aviso-noche-200-completa.png`: aviso, Noche, texto al 200 %
 - `vacio-dia.png` y `vacio-dia-completa.png`: vacio, Día
 - `vacio-dia-200.png` y `vacio-dia-200-completa.png`: vacio, Día, texto al 200 %
@@ -68,9 +70,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `guardado-dia-200.png` y `guardado-dia-200-completa.png`: guardado, Día, texto al 200 %
 - `guardado-noche.png`: guardado, Noche
 - `guardado-noche-200.png` y `guardado-noche-200-completa.png`: guardado, Noche, texto al 200 %
-- `navegacion-dia.png`: navegacion, Día
+- `navegacion-dia.png` y `navegacion-dia-completa.png`: navegacion, Día
 - `navegacion-dia-200.png` y `navegacion-dia-200-completa.png`: navegacion, Día, texto al 200 %
-- `navegacion-noche.png`: navegacion, Noche
+- `navegacion-noche.png` y `navegacion-noche-completa.png`: navegacion, Noche
 - `navegacion-noche-200.png` y `navegacion-noche-200-completa.png`: navegacion, Noche, texto al 200 %
 - `iconos-dia.png` y `iconos-dia-completa.png`: iconos, Día
 - `iconos-dia-200.png` y `iconos-dia-200-completa.png`: iconos, Día, texto al 200 %
@@ -80,9 +82,9 @@ Se regeneran con `node scripts/capturar-vitrina.mjs` desde `product/app`.
 - `chips-dia-200.png` y `chips-dia-200-completa.png`: chips, Día, texto al 200 %
 - `chips-noche.png`: chips, Noche
 - `chips-noche-200.png` y `chips-noche-200-completa.png`: chips, Noche, texto al 200 %
-- `lista-dia.png`: lista, Día
+- `lista-dia.png` y `lista-dia-completa.png`: lista, Día
 - `lista-dia-200.png` y `lista-dia-200-completa.png`: lista, Día, texto al 200 %
-- `lista-noche.png`: lista, Noche
+- `lista-noche.png` y `lista-noche-completa.png`: lista, Noche
 - `lista-noche-200.png` y `lista-noche-200-completa.png`: lista, Noche, texto al 200 %
 - `importe-dia.png`: importe, Día
 - `importe-dia-200.png` y `importe-dia-200-completa.png`: importe, Día, texto al 200 %
@@ -127,8 +129,8 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 
 - PASS · Aviso sobre el pie, Día: aviso de y=649 a 715; «Cobrar» de y=736 a 788
 - PASS · Aviso sobre el pie, Noche: aviso de y=649 a 715; «Cobrar» de y=736 a 788
-- PASS · Aviso sobre el pie, Día al 200 %: aviso de y=417 a 607; «Cobrar» de y=728 a 788
-- PASS · Aviso sobre el pie, Noche al 200 %: aviso de y=417 a 607; «Cobrar» de y=728 a 788
+- PASS · Aviso sobre el pie, Día al 200 %: aviso de y=423 a 613; «Cobrar» de y=734 a 788
+- PASS · Aviso sobre el pie, Noche al 200 %: aviso de y=423 a 613; «Cobrar» de y=734 a 788
 - PASS · Confirmación con el borrado en curso: «Borrando…» visible; tras «Cancelar», ×, velo y Escape la hoja sigue abierta
 - PASS · Confirmación al terminar el borrado: la hoja se cierra sola al cumplirse la promesa
 - PASS · Borrado que falla (Z): antes 0; al fallar 1 («No se pudo borrar. Revisa la conexión e inténtalo otra vez.», debajo del botón); al reintentar 0; al fallar otra vez 1
@@ -139,7 +141,7 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Escala real al 200 % (botón de 16): 16 px → 32 px, ×2.00
 - PASS · Barra de navegación: Cotizar, Pedidos, Clientas, Catálogo, Ajustes; separación mínima 11.3 px; 1 renglón
 - PASS · Barra de navegación al 200 %: Cotizar, Pedidos, Clientas, Catálogo, Ajustes; separación mínima 11.3 px; 1 renglón
-- PASS · Agenda al 100 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» cortada en 84 px, modalidad quitada, 2 renglones
+- PASS · Agenda al 100 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Recoge en tienda · Destinataria ficticia» en el tercer renglón entera, modalidad visible, 3 renglones
 - PASS · Agenda al 110 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» en el tercer renglón entera, modalidad sin, 3 renglones
 - PASS · Agenda al 120 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» entera, modalidad visible, 4 renglones
 - PASS · Agenda al 130 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 2 renglones; «Clienta ficticia» entera, modalidad visible, 2 renglones; «Destinataria ficticia» entera, modalidad visible, 4 renglones
@@ -151,16 +153,16 @@ campo): ninguna puede salirse de los 360 px, y todo control activo mide 48 × 48
 - PASS · Agenda al 180 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 4 renglones; «Clienta ficticia» entera, modalidad visible, 3 renglones; «Destinataria ficticia» entera, modalidad visible, 7 renglones
 - PASS · Agenda al 190 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 5 renglones; «Clienta ficticia» entera, modalidad visible, 3 renglones; «Destinataria ficticia» entera, modalidad visible, 7 renglones
 - PASS · Agenda al 200 %: la modalidad se quita antes que el nombre: «Florista ficticia» entera, modalidad visible, 5 renglones; «Clienta ficticia» entera, modalidad visible, 3 renglones; «Destinataria ficticia» entera, modalidad visible, 7 renglones
-- PASS · Avisos en Día: «Pago de $480.00 anotado · Saldo $0.00» 2 renglones; «Ramo Luna archivado» 1 renglón; «Ramo Luna archivado con 2 cotizaciones» 2 renglones; «Ramo Luna archivado con sus 2 cotizaciones enviadas» 2 renglones
-- PASS · Avisos en Noche: «Pago de $480.00 anotado · Saldo $0.00» 2 renglones; «Ramo Luna archivado» 1 renglón; «Ramo Luna archivado con 2 cotizaciones» 2 renglones; «Ramo Luna archivado con sus 2 cotizaciones enviadas» 2 renglones
-- PASS · Avisos en Día al 200 %: «Pago de $480.00 anotado · Saldo $0.00» 3 renglones; «Ramo Luna archivado» 2 renglones; «Ramo Luna archivado con 2 cotizaciones» 3 renglones; «Ramo Luna archivado con sus 2 cotizaciones enviadas» 4 renglones
+- PASS · Avisos en Día: «Lía Ficticia · desde hoy» 2 renglones; «Falta elegir a la clienta.» 2 renglones; «No pudimos completar este cambio. Intenta de nuevo.» 3 renglones; «Guardamos la imagen. El texto quedó copiado; pégalo en el chatDeshacer» 5 renglones; «Pago de $480.00 anotado · Saldo $0.00» 2 renglones; «Ramo Luna archivado» 1 renglón; «Ramo Luna archivado con 2 cotizaciones» 2 renglones; «Ramo Luna archivado con sus 2 cotizaciones enviadas» 2 renglones
+- PASS · Avisos en Noche: «Lía Ficticia · desde hoy» 2 renglones; «Falta elegir a la clienta.» 2 renglones; «No pudimos completar este cambio. Intenta de nuevo.» 3 renglones; «Guardamos la imagen. El texto quedó copiado; pégalo en el chatDeshacer» 5 renglones; «Pago de $480.00 anotado · Saldo $0.00» 2 renglones; «Ramo Luna archivado» 1 renglón; «Ramo Luna archivado con 2 cotizaciones» 2 renglones; «Ramo Luna archivado con sus 2 cotizaciones enviadas» 2 renglones
+- PASS · Avisos en Día al 200 %: «Lía Ficticia · desde hoy» 2 renglones; «Falta elegir a la clienta.» 2 renglones; «No pudimos completar este cambio. Intenta de nuevo.» 4 renglones; «Guardamos la imagen. El texto quedó copiado; pégalo en el chatDeshacer» 6 renglones; «Pago de $480.00 anotado · Saldo $0.00» 3 renglones; «Ramo Luna archivado» 2 renglones; «Ramo Luna archivado con 2 cotizaciones» 3 renglones; «Ramo Luna archivado con sus 2 cotizaciones enviadas» 4 renglones
 - PASS · Enter repetido durante el guardado: seis Enter seguidos → «Pagos anotados: 1»; al terminar, otro Enter → «Pagos anotados: 2»
 - PASS · Confirmación que sale (F): borrados programados: 1 (clics en y=706 a partir de los 4,008 ms)
-- PASS · Hoja con poco alto (G), 360 × 400 al 200 %: «Registrar $480.00 en efectivo» de y=240 a 388
-- PASS · Hoja con poco alto (G), 360 × 800 al 200 %: «Registrar $480.00 en efectivo» de y=640 a 788
+- PASS · Hoja con poco alto (G), 360 × 400 al 200 %: «Registrar $480.00 en efectivo» de y=296 a 388
+- PASS · Hoja con poco alto (G), 360 × 800 al 200 %: «Registrar $480.00 en efectivo» de y=696 a 788
 - PASS · Enter mantenido en una acción síncrona (H): tecla mantenida → «Ramos sumados: 1»; cuatro pares con repeat → «Ramos sumados: 1»; otra pulsación → «Ramos sumados: 2»
-- PASS · Fundido reducido (sistema): 18 cuadros intermedios; opaca a los 134 ms (6:0.00 23:0.10 47:0.30 72:0.50 95:0.70 117:0.88 140:1.00 163:1.00 186:1.00 210:1.00 233:1.00 255:1.00 278:1.00 301:1.00 324:1.00)
-- PASS · Fundido reducido (URL): 19 cuadros intermedios; opaca a los 132 ms (6:0.00 23:0.11 46:0.30 69:0.48 92:0.67 115:0.86 138:1.00 161:1.00 184:1.00 207:1.00 229:1.00 253:1.00 275:1.00 299:1.00 322:1.00)
+- PASS · Fundido reducido (sistema): 19 cuadros intermedios; opaca a los 130 ms (5:0.00 24:0.11 46:0.29 68:0.47 91:0.67 113:0.86 135:1.00 158:1.00 180:1.00 204:1.00 227:1.00 249:1.00 271:1.00 294:1.00 317:1.00)
+- PASS · Fundido reducido (URL): 19 cuadros intermedios; opaca a los 133 ms (5:0.00 22:0.10 46:0.29 69:0.48 93:0.68 116:0.87 138:1.00 161:1.00 183:1.00 205:1.00 227:1.00 250:1.00 271:1.00 294:1.00 317:1.00)
 - PASS · Foco dentro de la hoja (hoja): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Importe, Registrar $480.00 en efectivo
 - PASS · Foco dentro de la hoja (confirmacion): 16 Tab y Shift+Tab: 0 fuera; recorrió Cerrar, Borrar Ramo Luna, Cancelar
 
@@ -178,6 +180,4 @@ No se sale de la pantalla: el campo lo corta con «…». Se anota para que se v
 
 - campo-dia-200: «Destinataria ficticia» (recortado dentro del campo)
 - campo-noche-200: «Destinataria ficticia» (recortado dentro del campo)
-- pildoras-dia: «Destinataria ficticia» (truncado), «· Recoge en tienda» (truncado)
-- pildoras-noche: «Destinataria ficticia» (truncado), «· Recoge en tienda» (truncado)
 - importe héroe al 200 %: 44.2 px y 212 px de ancho; sin tope (68 px) mediría unos 326 px de los 320 disponibles

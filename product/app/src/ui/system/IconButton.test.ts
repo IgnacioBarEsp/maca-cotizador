@@ -67,10 +67,11 @@ describe('IconButton', () => {
 describe('Fab', () => {
   const fab = (props: Record<string, unknown> = {}) => createElement(Fab, { icon: Plus, label: 'Nuevo pedido', onPress: () => undefined, ...props });
 
-  it('extendido: 56 de alto, cápsula, lleno tinta con texto marfil y sombra', () => {
+  it('extendido: 56 de alto, radio 4 como el botón lleno (P-53 §2.7 y §2.9; QA #411, m3), tinta con texto marfil y sombra', () => {
     const markup = draw(fab());
     expect(markup).toContain('"minHeight":56');
-    expect(markup).toContain('"borderRadius":9999');
+    expect(markup).toContain('"borderRadius":4');
+    expect(markup).not.toContain('"borderRadius":9999');
     expect(markup).toContain('"backgroundColor":"#2E4A63"');
     expect(markup).toContain('"color":"#FFFDF9"');
     expect(markup).toContain('"shadowOpacity":0.22');

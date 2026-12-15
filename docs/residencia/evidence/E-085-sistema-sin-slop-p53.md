@@ -19,7 +19,7 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
 | Revisión visual | Respuesta |
 |---|---|
 | Elegido por Ignacio | P-53: E1 + D1 + B3 + F2 (15 de diciembre), y la ronda 9, 1A + 2A + 3A + 4B + 5A con 5B, que Fable eligió por delegación y Ignacio aprobó. |
-| Huecos y acciones lejos | No. Ningún ancho ni alto cambia: el botón conserva 52 y la fila de agenda 72. |
+| Huecos y acciones lejos | No. El botón conserva 52 y la fila de agenda 72; solo crece a unos 92 cuando el nombre completo de la clienta no cabe en el segundo renglón (§2.2). |
 | Patrón fuera de su alcance | El círculo solo es del estado del pedido y la sombra solo de lo que flota. La raya fina será solo del secundario cuando el PR 2 quite el subrayado de lo editable del kit (regla 7, tarea 3.6); hasta entonces el kit subraya lo editable en 11 pantallas (QA #410, m2). |
 | Un símbolo, dos significados | Riesgo anotado: el relleno tonal es del botón apagado y de la opción sin elegir; los separa la letra y la causa escrita. |
 | Familia | Serif en títulos, botón lleno y cifra sola; Libre Franklin en el resto; el color va en la palabra. |
@@ -35,5 +35,9 @@ En tres PR: tokens, fuente y 08; componentes; superficies y profundidad.
 - **PR 2 (componentes).** Estado E1 con glifo (`StateGlyph`), guardado D1, dinero 1A en filas, pie y detalle del pie,
   botón B3 con secundario de raya y apagado tonal sin opacidad. Integrado con main tras el lote 4 (#404 y #406). Vitest
   de la app 1739/1739 y `tsc` sin errores. Edge a 360 × 800, Día, Noche y 200 %: 0 FAIL.
-  [Comparación con la ronda 9](../ux/propuestas/p53/pr2/comparacion-pr2.png). Nota: al 100 % la agenda corta el final
-  de una clienta larga en lugar de crecer a tres renglones (regla de Fable R2, ajuste 1).
+  [Comparación con la ronda 9](../ux/propuestas/p53/pr2/comparacion-pr2.png). Tras la revisión R1 de QA del #411
+  (`REVISION-P53-2-R1.md`, fuera del repositorio; 1 Major, 5 Minor y 3 Nit): la agenda mide el nombre completo y, si no
+  cabe, baja la persona al tercer renglón con su modalidad (ESPECIFICACION §2.2, Fable por delegación; fila de unos
+  92 px), sin «…»; la etiqueta del lleno llega a 32/38 a × 2 (dos renglones y 92 px en lugar de tres y 148); el glifo
+  del guardado crece hasta 24; «+ Pedido» tiene radio 4; nuevas pruebas matan las alteraciones que sobrevivían; el
+  importe de `ListRow` va en Caslon y en `figure` (m1 de R2 del #410).

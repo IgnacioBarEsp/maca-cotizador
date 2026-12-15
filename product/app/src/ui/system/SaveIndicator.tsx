@@ -18,6 +18,7 @@ import { useSystem } from './SystemProvider';
 import { toneColors, type Tone } from './Pills';
 import { heights } from './tokens';
 import { OFFLINE_EMPTY_DETAIL, saveStateText } from '../saveStatus';
+import { useTextScale } from '../textScale';
 
 export type SaveState =
   | { kind: 'guardado' }
@@ -77,6 +78,15 @@ export function saveIndicatorLook(state: SaveState): Look & { spoken: string } {
   return { ...found, spoken: `${found.text}. Abrir Guardado y avisos` };
 }
 
+/**
+ * El glifo crece con el texto: 16 al 100 % y 24 a × 2; desde 150 % se alinea arriba, con el primer renglón, como
+ * `prototipos/sin-slop.css` (QA #411, m2). Nunca se encoge cuando el texto parte en dos renglones.
+ */
+export function saveGlyphSize(textScale: number): { size: number; top: boolean } {
+  const scale = Math.max(1, Math.min(textScale, 2));
+  return { size: Math.round(16 + 8 * (scale - 1)), top: scale >= 1.5 };
+}
+
 export function SaveIndicator({ state, onPress }: { state: SaveState; onPress: () => void }) {
   const { c, t } = useSystem();
   const look = saveIndicatorLook(state);
@@ -85,10 +95,11 @@ export function SaveIndicator({ state, onPress }: { state: SaveState; onPress: (
   const text = look.icon === 'check' ? c.meta : glyph;
   const font = look.weight === 600 ? t.metaStrong : look.weight === 500 ? t.label : t.meta;
   const Glyph = look.icon ? GLYPHS[look.icon] : null;
+  const sized = saveGlyphSize(useTextScale());
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={look.spoken} onPress={onPress} style={styles.target}>
-      <View style={styles.quiet}>
-        {Glyph ? <SystemIcon icon={Glyph} color={glyph} size={16} /> : null}
+      <View style={[styles.quiet, sized.top && styles.quietTop]}>
+        {Glyph ? <View style={[styles.glyph, sized.top && styles.glyphTop]}><SystemIcon icon={Glyph} color={glyph} size={sized.size} /></View> : null}
         <Text style={[font, styles.text, { color: text, lineHeight: t.meta.lineHeight }]}>{look.text}</Text>
       </View>
     </Pressable>
@@ -98,5 +109,8 @@ export function SaveIndicator({ state, onPress }: { state: SaveState; onPress: (
 const styles = StyleSheet.create({
   target: { minHeight: heights.touch, minWidth: heights.touch, justifyContent: 'center', alignSelf: 'flex-start', maxWidth: '100%' },
   quiet: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
+  quietTop: { alignItems: 'flex-start' },
+  glyph: { flexShrink: 0 },
+  glyphTop: { marginTop: 4 },
   text: { flexShrink: 1, minWidth: 0 },
 });
