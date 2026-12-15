@@ -385,7 +385,7 @@ function OrderMovements({ order, payments, author, stale = false }: { order: Ord
   // R4 (Fable): the movements come from the same old read; the title stays and no figure is shown.
   if (stale) return <View style={styles.group}>
     <Heading>Historial del pedido</Heading>
-    <Body muted>Los movimientos se ven al volver a leer el pedido.</Body>
+    <Body muted>El historial se ve al volver a leer el pedido.</Body>
   </View>;
   return <View style={styles.group}>
     <Heading>Historial del pedido</Heading>

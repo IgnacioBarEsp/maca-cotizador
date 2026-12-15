@@ -157,7 +157,8 @@ La revisión R4 dejó 0 Blocker y 0 Major. Fable contestó las dos preguntas de 
 
 | Nº | Pedido | Arreglo y prueba |
 |---|---|---|
-| Historial | Se queda el título y debajo va una línea, sin cifras | «Historial del pedido» con la línea «Los movimientos se ven al volver a leer el pedido.» (`src/ui/OrderDetail.tsx`, `OrderMovements`). |
+| Historial | Se queda el título y debajo va una línea, sin cifras | «Historial del pedido» con la línea «El historial se ve al volver a leer el pedido.» (`src/ui/OrderDetail.tsx`, `OrderMovements`). |
 | Aviso | Es un estado y no un evento; no habla en primera persona | `REFRESH_FAILED` dice «Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.». `src/ui/StaleViewNotice.tsx` lo dibuja mientras `viewStale` siga activo, con «Volver a leer», o con «Volver a leer el pedido» en el detalle, Entrega y el comprobante. No tiene temporizador. Solo lo quita una lectura que funcione. |
 | S | «Comprobante del pedido» y «Ver pagos» no decían su causa | Cada botón apagado (Anotar pago, Comprobante, Ver pagos, el paso del pie, Entrega y Confirmar cancelación) tiene la causa debajo. Quitar cualquiera de las cuatro causas del detalle rompe una prueba; lo comprobé una por una. |
 | Y | La agenda decía «Saldo por leer» sin aviso | La agenda muestra el mismo aviso fijo con «Volver a leer». Prueba «Y» en `OrdersComponents.test.ts`. |
+| Alcance | Fable acepta el aviso fijo solo en pedidos y agenda; extenderlo va al lote 6 | En las demás pantallas, el mensaje normal de relectura fallida dice el mismo texto, «Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.», para que nadie repita el cambio. Prueba en `src/shell/floristError.test.ts`. |

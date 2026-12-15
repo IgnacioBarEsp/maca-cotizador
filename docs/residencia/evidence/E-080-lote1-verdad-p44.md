@@ -9,7 +9,7 @@ El detalle por hallazgo, con `archivo:línea` y la prueba que falló antes de ca
 - **Veredicto de Fable y primera revisión de Astra:** 5 Blocker y 9 Major, todos atendidos.
 - **R2 de Fable y R2 de Astra:** resueltas.
 - **R3 de Reemplazo Astra sobre `f2e15180`:** el Major 2 y los Minor R, S y T, resueltos.
-- **QA del PR sobre `1a970b5f` (R4):** 0 Blocker y 0 Major. Las respuestas de Fable se aplicaron en el cierre: aviso fijo de relectura, historial sin cifras, la causa bajo cada botón apagado y el aviso en la agenda.
+- **QA del PR sobre `1a970b5f` (R4):** 0 Blocker y 0 Major. Las respuestas de Fable se aplicaron en el cierre: aviso fijo de relectura, historial sin cifras («El historial se ve al volver a leer el pedido.»), la causa bajo cada botón apagado y el aviso en la agenda.
 
 ### Revisión visual
 

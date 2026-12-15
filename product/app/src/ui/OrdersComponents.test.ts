@@ -247,7 +247,7 @@ describe('segunda revisión de Astra (R2, #402)', () => {
 
     it('el historial deja su título y dice que los movimientos se ven al releer, sin cifras', () => {
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onAgenda() {}, recovered: false }));
-      expect(detail).toMatch(/Historial del pedido(?:<\/div>)*(?:<div>)*Los movimientos se ven al volver a leer el pedido\./);
+      expect(detail).toMatch(/Historial del pedido(?:<\/div>)*(?:<div>)*El historial se ve al volver a leer el pedido\./);
       expect(detail).not.toContain('Pago · $');
     });
 

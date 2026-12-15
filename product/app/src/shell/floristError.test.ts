@@ -34,6 +34,13 @@ describe('lo que se escribe al salir de una pantalla (#256)', () => {
     expect(messageAfter({ ok: true, refreshed: false }, '')).toBe(REFRESH_FAILED);
   });
 
+  it('fuera de pedidos, el mensaje de relectura fallida dice que el cambio sí se guardó (Fable, #402)', () => {
+    // Fuera de pedidos y de la agenda no hay aviso fijo todavía (lote 6): el mensaje normal no deja que lo repita.
+    expect(messageAfter({ ok: true, refreshed: false }, '')).toBe('Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.');
+    // Si la pantalla ya tenía otro mensaje, ese manda; el guardado no se presenta como fallo.
+    expect(messageAfter({ ok: true, refreshed: false }, 'Revisa el anticipo.')).toBe('Revisa el anticipo.');
+  });
+
   it('quitar un aviso se escribe en segundo plano y con su propio mensaje', () => {
     const session = readFileSync(join(__dirname, 'useSession.ts'), 'utf8');
     // Rejected changes, conflicts and, since the rerevisión 2 of 262b (m1), what a restore took, and since P-19 B its
