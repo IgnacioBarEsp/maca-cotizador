@@ -441,7 +441,7 @@ try {
   await button('Anotar pago').click();
   await page.getByRole('textbox', { name: 'Importe del pago' }).fill('200');
   await button('Guardar pago').click();
-  await text('Pago anotado.').waitFor();
+  await text(/^Pago de \$[\d,]+\.\d{2} anotado · /).waitFor();
   await button('Comprobante del pedido').click();
   await text('Pagado · $200.00').waitFor();
   await text('Saldo · $470.00').waitFor();

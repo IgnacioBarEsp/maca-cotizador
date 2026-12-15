@@ -33,3 +33,84 @@ describe('cantidad que no se entiende en el Stepper (re-revisión 4, nit 6)', ()
     expect(stepperUnreadable('abc', false)).toBe(false);
   });
 });
+
+// Lote 1, punto 8: from a physical keyboard or the web the quantity took letters. Only what parseQuoteQuantity reads
+// (digits, «.» or «,») and the «½» the field shows get in.
+describe('la cantidad solo acepta números (lote 1, punto 8)', () => {
+  it('no deja entrar letras ni signos y conserva el punto, la coma y ½', async () => {
+    const { stepperTyped } = await import('./stepperState');
+    expect(stepperTyped('abc', '')).toBe('');
+    expect(stepperTyped('2a', '2')).toBe('2');
+    expect(stepperTyped('a2', '2')).toBe('2');
+    expect(stepperTyped('1,5', '')).toBe('1.5');
+    expect(stepperTyped('1.25', '')).toBe('1.25');
+    expect(stepperTyped('½', '')).toBe('0.5');
+    expect(stepperTyped('2 ½', '')).toBe('2.5');
+    expect(stepperTyped('', '')).toBe('');
+  });
+
+  it('escribir «2abc» tecla por tecla termina en «2»: las letras nunca entran', async () => {
+    const { stepperTyped } = await import('./stepperState');
+    let value = '';
+    for (const key of '2abc') value = stepperTyped(value + key, value);
+    expect(value).toBe('2');
+  });
+
+  // Revisión Astra #402, punto 8: pegar «1/2» daba 12 tallos y $3,120.00 porque se quitaba la «/» y quedaba «12».
+  // Lo que no es un número entero como se escribió se rechaza entero y la cantidad se queda como estaba.
+  it('lo pegado que no se entiende entero se rechaza y conserva la cantidad anterior (revisión #402, punto 8)', async () => {
+    const { stepperTyped } = await import('./stepperState');
+    expect(stepperTyped('1/2', '3')).toBe('3');
+    expect(stepperTyped('1/2', '')).toBe('');
+    expect(stepperTyped('-1e3', '2')).toBe('2');
+    expect(stepperTyped('-2', '')).toBe('');
+    expect(stepperTyped('2 tallos', '1')).toBe('1');
+    expect(stepperTyped('1,5', '3')).toBe('1.5');
+    expect(stepperTyped('½', '3')).toBe('0.5');
+    expect(stepperTyped('2', '')).toBe('2');
+  });
+
+  it('el Stepper pasa lo escrito por ese filtro con la cantidad anterior', () => {
+    const kit = readFileSync(join(__dirname, 'kit.tsx'), 'utf8');
+    expect(kit).toContain('onChangeText={(text) => onChange(stepperTyped(text, value))}');
+  });
+
+  // Revisión Astra, M8: pegar «1 2» o escribir «1/2» tecla por tecla daba 12 tallos y $3,120.00. Dos números nunca se
+  // juntan: tecla por tecla lo escrito se queda como está para que se marque, y lo pegado se rechaza entero.
+  it('«1/2» y «1 2» tecla por tecla nunca se vuelven 12 y quedan marcados; pegados se rechazan (M8)', async () => {
+    const { stepperTyped, stepperUnreadable } = await import('./stepperState');
+    for (const typed of ['1/2', '1 2', '1 / 2']) {
+      let value = '';
+      for (const key of typed) value = stepperTyped(value + key, value);
+      expect(value, typed).not.toBe('12');
+      expect(stepperUnreadable(value, true), typed).toBe(true);
+    }
+    expect(stepperTyped('1 2', '3')).toBe('3');
+    expect(stepperTyped('1 2', '')).toBe('');
+    expect(stepperTyped('1/2', '1/')).not.toBe('12');
+    // Borrar hacia atrás deja de nuevo un número que se lee.
+    expect(stepperTyped('1/', '1/2')).toBe('1/');
+    expect(stepperTyped('1', '1/')).toBe('1');
+    // Lo válido sigue igual, también tecla por tecla.
+    expect(stepperTyped('2 ½', '')).toBe('2.5');
+    expect(stepperTyped(' 3 ', '')).toBe('3');
+    for (const [typed, expected] of [['2 ½', '2.5'], ['1,5', '1.5'], ['1.5', '1.5'], ['½', '0.5'], ['2abc', '2'], ['12', '12']] as const) {
+      let value = '';
+      for (const key of typed) value = stepperTyped(value + key, value);
+      expect(value, typed).toBe(expected);
+    }
+  });
+
+  it('valida la entrada completa: «1 2 » con espacio al final o «1 2 3» nunca dan 12 ni 123 (Astra R2, 8)', async () => {
+    const { stepperTyped } = await import('./stepperState');
+    expect(stepperTyped('1 2 ', '3')).toBe('3');
+    expect(stepperTyped('1 2 3', '3')).toBe('3');
+    expect(stepperTyped(' 1 2 ', '')).toBe('');
+    let value = '';
+    for (const key of '1 2 3') value = stepperTyped(value + key, value);
+    expect(value).not.toBe('123');
+    expect(value).toBe('1 2 3');
+    expect(stepperTyped(' 3 ', '')).toBe('3');
+    expect(stepperTyped('2 ½', '2 ')).toBe('2.5');
+  });
+});

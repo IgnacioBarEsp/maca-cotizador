@@ -302,10 +302,13 @@ const lastPull = createLastPullStore();
 const accountFlag = screenFlags.get('cuenta');
 const SELF: MyAccount | null = accountFlag === 'admin' ? { uid: 'ficticia-1', name: 'Ana Ficticia', role: 'admin', permissions: ['catalogo', 'pedidos'], pending: 1 }
   : accountFlag === 'colaboradora' ? { uid: 'ficticia-3', name: 'Berta Ficticia', role: 'colaboradora', permissions: ['pedidos'] } : null;
-// A linked phone has read its account: «Guardado y avisos» says «Todo guardado · 10:42 a. m.», as B-R2 (NUBE-174C).
+// A linked phone has read its account: «Guardado y avisos» says «Guardado · 10:42 a. m.», as B-R2 (NUBE-174C).
 // Fictitious time; the app sets it after each full read (META.lastPullAt).
 const FIXTURE_LAST_PULL = '2026-12-14T16:42:00Z';
 if (SELF) lastPull.set(FIXTURE_LAST_PULL);
+// That read came with a sync report that left nothing waiting (#402, review 6: without a report a linked phone says
+// «Comprobando…»). A phone with no account has no report.
+const FIXTURE_REPORT = SELF ? { state: 'synced' as const, pushed: 0, conflicts: 0, gone: 0, failed: 0, pulled: 0, pending: 0, epochChanged: false } : null;
 const PEOPLE: AccountEntry[] = [
   { uid: 'ficticia-1', name: 'Ana Ficticia', email: 'ana@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
   { uid: 'ficticia-2', name: 'Carla Ficticia', email: 'carla@ejemplo.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
@@ -447,7 +450,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   if (!fonts || !data) return null;
   const api = {
-    busy: false, report: null, web: null,
+    busy: false, report: FIXTURE_REPORT, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     deliveryQuestions,
     account, people, accountNote, clearAccountNote: () => setAccountNote(''),

@@ -1,0 +1,228 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 399,
+  "change": "fix-lote1-verdad",
+  "surfaces": [
+    "data-migration-sync",
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-lote1-verdad/tasks.md · openspec validate fix-lote1-verdad --strict.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-lote1-verdad/proposal.md · Propuesta, TLDR, línea base, tareas, delta y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-081-lote1-verdad-p44.md · Enlaces relativos al change, a la lista V, al README del lote y a la galería; npm run project-os:check en verde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-44 enlaza el change, la lista V y los pares de capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-lote1-verdad/tasks.md · Solo datos ficticios de la fixture (Ramo Luna, Florista ficticia).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-lote1-verdad/tasks.md · El diff no agrega credenciales.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-lote1-verdad/proposal.md · El diff no cambia package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-lote1-verdad/tasks.md · Vitest app 1347, shared 329, server 290, src/flows 9/9, tsc; prueba de humo 11/11.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/src/ui/OrderPayments.tsx · Los textos nuevos son texto del árbol accesible; los botones conservan su nombre y su zona.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/aspecto-general/lote1/README.md · Pares de antes y después a 360 × 800.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/aspecto-general/lote1/README.md · A 360 × 800; sin cambios de estructura.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-081-lote1-verdad-p44.md · Sin migración: no cambia el esquema local ni el del servidor; app 1416 y shared 337 en verde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-081-lote1-verdad-p44.md · Sin migración que revertir; revertir el PR basta. Los pagos son de solo anexar y no cambian de forma.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/app/src/order/payments.test.ts · Un pago en un pedido cancelado se rechaza; el excedente se confirma por importe y saldo (OrdersComponents.test.ts, N y O); el pago se escribe antes de animar (lote 7).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "product/app/src/shell/useSession.test.ts · Lectura fallida que se repite, lectura tardía que no borra un pedido y «Volver a leer» con fallo y éxito; reviewedBalance bajo el lock del motor.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/399",
+      "justification": "#399 enriquecida y en el Project Residencia MACA 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/fix-lote1-verdad/proposal.md",
+      "justification": "Cobro, cancelación, guardado, importes, acceso, apartar, precios y cantidad.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
+      "justification": "E-080, TLDR, tareas y lista V revisados al preparar el archivo; dueño del cambio: el orquestador por delegación (D-051).",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/fix-lote1-verdad/brownfield-baseline.md",
+      "justification": "La especificación del equipo manda sobre 08 (P-44).",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/propuestas/aspecto-general/V-LISTA-LOTE1.md",
+      "justification": "Cada V separado en bug real, artefacto o correcto, con archivo y línea.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/OrderWizard.tsx",
+      "justification": "La fila de anticipo dice «Sugerido $X» también en su nombre accesible.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/saveStatus.test.ts",
+      "justification": "Sin red, sin cuenta y con copias por recapturar.",
+      "profileCondition": null
+    },
+    {
+      "id": "payment-on-cancelled-order",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "product/app/src/order/payments.test.ts",
+      "justification": "Un pago nuevo en un pedido cancelado se rechaza y no se guarda; anular sigue permitido.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
+      "justification": "Fable y Astra (R1, R2), Reemplazo Astra (R3) y QA del PR (R4): 0 Blocker y 0 Major sobre 1a970b5f; código y diseño.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
+      "justification": "No cambia el esquema ni el formato de los registros: el respaldo existente los cubre igual; pagos solo anexados.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "P-44 por delegación de Ignacio (D-051) a la especificación del equipo; textos decididos por Fable.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
+      "justification": "Solo datos ficticios de la fixture; no agrega datos personales, ni envíos nuevos, ni cambia la retención.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay esquema ni datos que deshacer.",
+    "status": "verified",
+    "evidence": "openspec/changes/fix-lote1-verdad/proposal.md",
+    "justification": "Solo cambia textos, formatos y una comprobación local antes de anotar un pago."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-081-lote1-verdad-p44.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -27,3 +27,34 @@ describe('enlace para crear una contraseña nueva', () => {
     await expect(sendPasswordReset('clave', 'ana@ejemplo.test')).rejects.toThrow('No se pudo enviar el enlace');
   });
 });
+
+// Lote 1, punto 5: one message per cause when entering or creating an account, and none says «Failed to fetch».
+describe('mensajes al entrar o crear cuenta (lote 1, punto 5)', () => {
+  const OFFLINE = 'No hay conexión. Revisa tu internet y vuelve a intentar.';
+  const offline = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+
+  it('sin internet dice que no hay conexión en las tres llamadas', async () => {
+    const { signInWithPassword, signUpWithPassword } = await import('./identity');
+    vi.stubGlobal('fetch', offline);
+    await expect(signInWithPassword('clave', 'ana@ejemplo.test', 'x')).rejects.toThrow(OFFLINE);
+    await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'x')).rejects.toThrow(OFFLINE);
+    await expect(sendPasswordReset('clave', 'ana@ejemplo.test')).rejects.toThrow(OFFLINE);
+  });
+
+  it.each([
+    ['INVALID_LOGIN_CREDENTIALS', 'Correo o contraseña incorrectos.'],
+    ['TOO_MANY_ATTEMPTS_TRY_LATER : x', 'Demasiados intentos. Espera unos minutos.'],
+    ['USER_DISABLED', 'Esta cuenta está desactivada. Pide ayuda a quien administra tu taller.'],
+    ['INVALID_EMAIL', 'Revisa el correo.'],
+  ])('al entrar, %s dice «%s»', async (code, message) => {
+    const { signInWithPassword } = await import('./identity');
+    vi.stubGlobal('fetch', answer(400, { error: { message: code } }));
+    await expect(signInWithPassword('clave', 'ana@ejemplo.test', 'x')).rejects.toThrow(message);
+  });
+
+  it('al crear cuenta con un correo que ya tiene cuenta, manda a entrar', async () => {
+    const { signUpWithPassword } = await import('./identity');
+    vi.stubGlobal('fetch', answer(400, { error: { message: 'EMAIL_EXISTS' } }));
+    await expect(signUpWithPassword('clave', 'ana@ejemplo.test', 'x')).rejects.toThrow('Ese correo ya tiene cuenta. Entra con tu contraseña.');
+  });
+});

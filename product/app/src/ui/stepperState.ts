@@ -25,3 +25,34 @@ export function stepperUnreadable(value: string, invalid: boolean): boolean {
   const typed = value.trim();
   return invalid && typed !== '' && !/^\d*\.$/.test(typed) && !/^0*\.?0*$/.test(typed);
 }
+
+/**
+ * What the quantity field keeps of what was typed (lote 1, punto 8): only what parseQuoteQuantity reads (digits and «.»
+ * or «,») and the «½» the field shows, so a physical keyboard or the web can't put letters in it. «,» becomes «.» and
+ * «½» (alone or after a whole number) becomes «.5».
+ *
+ * Any other character rejects the text as a whole and the field keeps `previous` (revisión #402, punto 8): stripping
+ * it turned a pasted «1/2» into «12» and «-1e3» into «13». Typing «2abc» key by key still ends at «2», because each
+ * letter is rejected on its own keystroke.
+ *
+ * Two numbers are never joined (revisión de Astra, M8): «1/2» or «1 2» typed key by key arrive as «1», «1/», «1/2», and
+ * rejecting «1/» let the «2» join the «1» into 12 stems. A «/» or a space typed after a number stays as written, so the
+ * field keeps «1/2» or «1 2» and marks it instead of reading 12; the same text pasted over another amount is rejected.
+ */
+// Astra R2 (8): the whole entry is validated, never stripped and then read: «1 2 » or «1 2 3» are not 12 or 123.
+const READABLE = /^(?:\d+(?:[.,]\d*)?|[.,]\d*|\d*\s*½)$/;
+const NUMBERS_ONLY = /^[\d.,½\s/]+$/;
+
+export function stepperTyped(text: string, previous: string): string {
+  const typed = text.trim();
+  // A keystroke on what was there (or a deletion back from it), not a paste over another amount.
+  const continuing = previous !== '' && (text.startsWith(previous) || previous.startsWith(text));
+  if (typed === '') return '';
+  if (READABLE.test(typed)) {
+    // «2 » on its way to «2 ½» stays as typed, so the next key cannot join another digit to it.
+    if (continuing && /\s$/.test(text)) return text.trimStart();
+    return typed.replace(/\s/g, '').replace(',', '.').replace(/^(\d+)½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5');
+  }
+  // Two numbers typed key by key stay as written and the field marks them; pasted over another amount, they go.
+  return continuing && NUMBERS_ONLY.test(typed) ? text.trimStart() : previous;
+}

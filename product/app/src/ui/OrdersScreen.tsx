@@ -20,6 +20,7 @@ import { OrderDisclosure, TitleFilter } from './OrderKit';
 import { SeasonResultsScreen } from './SeasonResultsScreen';
 import { defaultSeason, SEASON_NAMES } from './seasonResults';
 import { color, fontAssets, space, TARGET, type } from './theme';
+import { StaleViewNotice } from './StaleViewNotice';
 
 export function OrderStatus({ order }: { order: OrderRecord }) {
   return <StateText tone={order.state === 'cancelado' ? 'danger' : order.state === 'pendiente_anticipo' ? 'gold' : 'sage'}>
@@ -162,8 +163,10 @@ function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
  * What the right of an agenda row says (P-41, #349). Gold only for «Pagado», nothing left (rule 5); «Falta $X» never,
  * and neither «Pagado de más», which is money to give back, not something done.
  */
-export function agendaAmount(state: OrderRecord['state'], balance: bigint): { amount: string; paid: boolean } {
+export function agendaAmount(state: OrderRecord['state'], balance: bigint, stale = false): { amount: string; paid: boolean } {
   if (state === 'cancelado') return { amount: 'Cancelado', paid: false };
+  // R3 (2): a write whose view was not read again leaves this balance old; no figure until a read works.
+  if (stale) return { amount: 'Saldo por leer', paid: false };
   if (balance > 0n) return { amount: 'Falta ' + formatMoney(balance), paid: false };
   if (balance < 0n) return { amount: 'Pagado de más ' + formatMoney(-balance), paid: false };
   return { amount: 'Pagado', paid: true };
@@ -211,6 +214,8 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
 
   return (
     <View style={styles.rows}>
+      {/* R4 (Y): with «Saldo por leer» on every row, the same fixed notice says why and how to read again. */}
+      <StaleViewNotice api={api} />
       {agenda.orders.map((order, index) => {
         const client = clients.get(order.clientId ?? '') ?? null;
         const shift = shifts.find(({ id }) => id === order.shiftId);
@@ -226,7 +231,7 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
           showDay ? labelForDay(order) : null,
           order.practice ? 'Práctica' : order.pending ? 'Por guardar' : null,
         ].filter(Boolean).join(' · ');
-        const { amount, paid } = agendaAmount(order.state, balance);
+        const { amount, paid } = agendaAmount(order.state, balance, api.viewStale === true);
         return (
           <Tap key={order.id} wide instant
             accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}${time ? `, ${time}` : ''}, ${detail}, ${amount}`}

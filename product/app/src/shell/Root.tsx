@@ -20,7 +20,7 @@ import { HomeScreen } from '../ui/HomeScreen';
 import { isPendingQuote } from '../quote/history';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
 import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, SideNav, sideNavWidth, Title, wideColumn, type NavItem } from '../ui/kit';
-import { failedGroups } from '../ui/deviceNotices';
+import { savingInput } from '../ui/useSavingSummary';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow, type SavedDraft } from '../ui/QuoteFlow';
@@ -162,7 +162,7 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
       {/* #204, alternative A: the confirmation sits on the cream, ordered by its text and rows. */}
       {forgetting && (
         <View style={styles.forget}>
-          <Text style={type.body}>Se borrará lo guardado en este navegador, incluidos los cambios que aún no se enviaron. Lo demás vuelve cuando entres con tu cuenta.</Text>
+          <Text style={type.body}>Se borrará lo guardado en este navegador, incluidos los cambios que aún no se enviaron, lo apartado de otras cuentas y las copias por volver a capturar. Lo demás vuelve cuando entres con tu cuenta.</Text>
           <ActionRows>
             <ActionRow label="Borrar lo de este navegador" tone="danger" onPress={() => { setForgetting(false); void api.forgetPassphrase(); }} />
             <ActionRow label="Cancelar" tone="blue" onPress={() => setForgetting(false)} />
@@ -218,7 +218,7 @@ function Shell({ api }: { api: SessionApi }) {
     setKeepPricesScope(null);
   }, [settingsScope]);
   const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
-  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, revoked: api.report?.revoked ?? null, pending: api.pending, notices: failedGroups(api.failed).length + api.conflicts.length });
+  const status = saveStatus(savingInput(api));
   const changeTab = (next: Tab) => {
     api.setMessage('');
     setTab(next);

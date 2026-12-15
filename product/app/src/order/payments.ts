@@ -51,11 +51,15 @@ export function paymentFields(input: PaymentInput, orderId: string, author: stri
   return fields;
 }
 
+export const CANCELLED_TAKES_NO_PAYMENT = 'El pedido está cancelado. No se anota otro pago.';
+
 async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, id: string, reverses: string | null = null, reviewedBalance?: bigint) {
   const fields = paymentFields(input, orderId, deps.author, deps.now(), reverses);
   await deps.engine.appendPayment(id, fields, async () => {
     const order = await deps.store.getRecord('order', orderId);
     if (!order || order.deleted) throw new Error('Este pedido ya no está disponible.');
+    // Lote 1, V2: a cancelled order takes no new payment; a reversal of an earlier one still goes through.
+    if (!reverses && order.fields.state === 'cancelado') throw new Error(CANCELLED_TAKES_NO_PAYMENT);
     if (reverses || reviewedBalance !== undefined) {
       const payments = readPayments(await deps.store.listRecords());
       if (reverses && payments.some((payment) => payment.reverses === reverses)) throw new Error('Ya se anuló este pago.');
@@ -320,6 +324,9 @@ export function reconcilePayment(
       }
       const order = await deps.store.getRecord('order', orderId);
       if (!order || order.deleted) throw new Error('Este pedido ya no está disponible.');
+      // Lote 1 (Astra B3): the destination is checked inside the write, so a cancellation that arrives while she
+      // reviews stops it like a new payment (append). The refused payment stays in review.
+      if (order.fields.state === 'cancelado') throw new Error(CANCELLED_TAKES_NO_PAYMENT);
       return paymentFields({
         amountCents: Number(fields.amountCents),
         method: fields.method as PaymentMethod,

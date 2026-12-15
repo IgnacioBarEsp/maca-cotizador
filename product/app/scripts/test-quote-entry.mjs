@@ -77,7 +77,7 @@ async function customize(project) {
     fields: {}, folioReview: false,`,
   );
   const apiStart = `  const api = {
-    busy: false, report: null, web: null,
+    busy: false, report: FIXTURE_REPORT, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,`;
   assert(fixture.includes(apiStart), 'El fixture debe exponer la sesión y su taller para inyectar avisos.');
   fixture = fixture.replace(
@@ -280,11 +280,14 @@ try {
   await capture('catalogo-sin-barra');
 
   // 4. Ajustes conserva alertas accionables de sesión (needs_password, revoked con linkedCode null, update_required) tras cambio de pestaña.
-  for (const [flag, rowLabel] of [
-    ['needs-password', 'Escribe otra vez tu contraseña'],
-    ['revoked', 'Entra otra vez con tu cuenta'],
-    ['update-required', 'Actualiza la app para seguir guardando'],
+  for (let [flag, rowLabel] of [
+    ['needs-password', 'Escribe otra vez tu contraseña en «Cuenta».'],
+    ['revoked', 'Entra otra vez con tu cuenta en «Cuenta».'],
+    ['update-required', 'Actualiza la app para seguir guardando.'],
   ]) {
+    // R2 de Fable, punto 9: la fila dice «1 por resolver» (lista cerrada) y la vista dice la acción.
+    const action = rowLabel;
+    rowLabel = '1 por resolver';
     // #174 (B-R2): no banner above the rows; the row «Guardado y avisos» says the state and opens its view (NUBE-174C).
     const row = button('Guardado y avisos. ' + rowLabel);
     await page.goto(url + '/?photo&' + flag);
@@ -297,6 +300,7 @@ try {
     await row.waitFor();
     await row.click();
     await page.getByRole('heading', { name: 'Guardado y avisos', exact: true }).waitFor();
+    await page.getByText(action, { exact: true }).filter({ visible: true }).first().waitFor();
     await button('Regresar a Ajustes').click();
   }
 

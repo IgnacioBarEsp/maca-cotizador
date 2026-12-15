@@ -144,7 +144,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
       // Rule 10: choosing a price shows «Motivo» below the prices, never pushing them under the finger.
       await button('Motivo, Sin motivo').waitFor();
       assert.deepEqual(await rulePrices.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().y))), before);
-      assert.equal(Number(await price.inputValue()), secondPrice);
+      assert.equal(Number((await price.inputValue()).replace(/,/g, '')), secondPrice);
       await capture('p03-segundo-precio');
       await tap(button('Ver para enviar'));
       await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
@@ -193,7 +193,7 @@ test('F-02 Precio (P-03) en Edge', { timeout: 240_000 }, async (suite) => {
     await suite.test('un precio de la regla sigue a la receta; varios Deshacer y el foco (revisión P-03)', async () => {
       await enter();
       const plus = button('Agregar uno de Rosas rojas');
-      const finalPrice = async () => Number(await price.inputValue());
+      const finalPrice = async () => Number((await price.inputValue()).replace(/,/g, ''));
       // M1: tocar el 100 % que ya tiene el ✓ y luego + sigue a la regla, sin sugerencia ni Motivo.
       const main = rulePrices.nth(0);
       await main.click();

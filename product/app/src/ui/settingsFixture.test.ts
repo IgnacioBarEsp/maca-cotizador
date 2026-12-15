@@ -31,5 +31,5 @@ it('a linked fixture phone has read its account, so «Guardado y avisos» shows 
   expect(at).toBeTruthy();
   expect(fixture).toContain('if (SELF) lastPull.set(FIXTURE_LAST_PULL);');
   const row = savingSummary({ linked: true, state: 'synced', revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: at!, clock: formatShopTime });
-  expect(row.label.replace(/\s/g, ' ')).toBe('Todo guardado · 10:42 a. m.');
+  expect(row.label.replace(/\s/g, ' ')).toBe('Guardado · 10:42 a. m.');
 });

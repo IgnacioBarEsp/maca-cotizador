@@ -147,7 +147,7 @@ test('P-43: llevar lo de este teléfono a mi cuenta', { timeout: 600000 }, async
   await t.test('«Llevarlo a mi cuenta» entra y lleva la clienta una sola vez, como el teléfono nuevo', async () => {
     await tryToEnter();
     await button('Llevarlo a mi cuenta').click();
-    await page.getByRole('button', { name: /^Guardado y avisos.*Todo guardado/s }).filter({ visible: true }).waitFor();
+    await page.getByRole('button', { name: /^Guardado y avisos.*Guardado/s }).filter({ visible: true }).waitFor();
     // The refused try linked once too: the Worker gives the same device back to the same install.
     assert.equal(calls.link, 2);
     const rosa = pushed.filter((op) => op.entity === 'client' && op.fields?.name === 'Rosa Sin Cuenta');

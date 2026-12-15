@@ -26,6 +26,7 @@ import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { passwordField, type PasswordChange } from '../ui/passwordForm';
+import { networkStatus } from '../ui/useSavingSummary';
 import { FIRST_TIP_META, PRICING_TUTORIAL_META, tutorialSeenFromMeta, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
   AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
@@ -205,8 +206,13 @@ export function useSession() {
   // The report the screens show, read by the poll to tell a quiet pass from one that changed something (#233).
   const shownReport = useRef<SyncReport | null>(null);
   const [lastPull] = useState(createLastPullStore);
+  // M6: the bar reads the browser's network while it draws (`savingInput`); this redraws it when the network changes.
+  useSyncExternalStore(networkStatus.subscribe, networkStatus.getSnapshot, networkStatus.getSnapshot);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
+  // Astra R2 (A): a write whose view could not be read again leaves the screens out of date. This is a state of the
+  // session, not of a notice: leaving the screen or clearing the notice never hides it; only a read that works does.
+  const [viewStale, setViewStale] = useState(false);
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
   /** A good outcome of «Cuenta» (request sent, signed out), shown apart from the error message. */
@@ -327,6 +333,7 @@ export function useSession() {
     setSnapshot(loaded);
     lastPull.set(loaded.lastPullAt);
     refreshPending.current = false;
+    setViewStale(false);
   }, [lastPull]);
 
   const adopt = useCallback(
@@ -342,6 +349,7 @@ export function useSession() {
       shownReport.current = null;
       refreshTicket.current += 1;
       refreshPending.current = false;
+      setViewStale(false);
       // Publish the new identity and its data together, including when the store object stays the same.
       setSnapshot(loaded);
       lastPull.set(loaded.lastPullAt);
@@ -560,7 +568,10 @@ export function useSession() {
         }
       }
       if (!result.ok || !result.refreshed) {
-        if (result.ok) refreshFailedShown.current = true;
+        if (result.ok) {
+          refreshFailedShown.current = true;
+          setViewStale(true);
+        }
         setMessage((message) => messageAfter(result, message, failure));
       } else if (refreshFailedShown.current && !refreshPending.current) {
         // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
@@ -711,6 +722,8 @@ export function useSession() {
     };
     if (Platform.OS === 'web') {
       window.addEventListener('online', online);
+      // #399: losing the network is read at once (the sync fails as offline), not at the next poll.
+      window.addEventListener('offline', online);
       document.addEventListener('visibilitychange', onVisibility);
     }
     return () => {
@@ -718,6 +731,7 @@ export function useSession() {
       subscription.remove();
       if (Platform.OS === 'web') {
         window.removeEventListener('online', online);
+        window.removeEventListener('offline', online);
         document.removeEventListener('visibilitychange', onVisibility);
       }
     };
@@ -1046,7 +1060,7 @@ export function useSession() {
       }
       status = await requestAccess(apiBase, idToken, name);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No pude crear tu cuenta.');
+      setMessage(floristError(error, 'No pude crear tu cuenta.'));
       return false;
     } finally {
       setBusy(false);
@@ -1226,6 +1240,21 @@ export function useSession() {
     ordersEnabled: snapshot?.ordersEnabled ?? false,
     /** Time of the last sync with the account; a quiet poll moves it without redrawing the screens (#233). */
     lastPull,
+    /** Astra R2 (A): a saved write whose view was not read again; money on screen may be old until a read works. */
+    viewStale,
+    /** Reads the view again (the way out of `viewStale` on a phone without an account, which has no sync to do it). */
+    reread: async (): Promise<boolean> => {
+      const current = sessionRef.current;
+      if (!current) return false;
+      try {
+        await refresh(current);
+        setMessage((value) => (value === REFRESH_FAILED ? '' : value));
+        return true;
+      } catch {
+        setMessage(REFRESH_FAILED);
+        return false;
+      }
+    },
     reminderStatus,
     preferences,
     remindersSupported: orderNotificationPlatform.supported,

@@ -18,10 +18,13 @@ import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, R
 import { phoneForDisplay } from './labels';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { OrderOutcome } from './OrderOutcome';
+import { cancelAgreement } from '../order/receipt';
+import { REFRESH_FAILED } from '../shell/session-action';
 import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
 import { KeyboardRoom, Modal } from './sheet';
+import { screenMessage, StaleViewNotice } from './StaleViewNotice';
 import { color, fontAssets, radius, space, type } from './theme';
 import { useImageSource } from './useImage';
 
@@ -44,7 +47,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [paymentSaved, setPaymentSaved] = useState(false);
+  const [paymentSaved, setPaymentSaved] = useState<number | null>(null);
   const [showSavedNotice, setShowSavedNotice] = useState(Boolean(savedNotice));
   const writing = useRef(false);
   const sheet = useRef<View>(null);
@@ -60,8 +63,13 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const needsAdvance = state === 'pendiente_anticipo' && paid <= 0n;
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
-  const locked = busy || !api.ordersEnabled;
-  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Pagado' : 'Falta cobrar';
+  // Lote 1 (Astra B2, R2): the write was saved but the view was not read again, so the balance on screen is old. Until a
+  // read works (the session's `viewStale`, never the notice: R2 A) no figure of that balance is shown and nothing that depends on it
+  // is offered: no payment, no delivery with «Cobrar ahora», no receipt to share (R2, A).
+  const stale = api.viewStale === true;
+  const locked = busy || !api.ordersEnabled || stale;
+  // Lote 1: the big figure is the balance, so at zero it reads «Saldo $0.00», never «Pagado $0.00» over a paid order.
+  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Saldo' : 'Falta cobrar';
   const shipping = order.modality === 'envio';
   const timing = [agendaDayLabel(order, now), shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · ');
   const recipient = typeof order.fields.recipientName === 'string' ? order.fields.recipientName.trim() : '';
@@ -99,9 +107,10 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     setBusy(value);
   };
   const showPanel = (panel: Panel | null) => {
-    api.setMessage('');
+    // REFRESH_FAILED stays until a read works: closing the sheet must not hide that the view is out of date.
+    api.setMessage((message) => (message === REFRESH_FAILED ? message : ''));
     setMode(panel);
-    setPaymentSaved(false);
+    setPaymentSaved(null);
     setShowSavedNotice(false);
     setReason('');
     setTarget(null);
@@ -141,18 +150,24 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       void move(next, { hasAdvance: paid > 0n });
     }
   };
-  const finishPayment = () => {
+  const finishPayment = (cents: number) => {
     showPanel(mode === 'delivery-payment' && next === 'entregado' ? 'delivery' : null);
-    setPaymentSaved(true);
+    setPaymentSaved(cents);
   };
-  const receiptRow = state !== 'entregado' && <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;
+  const paymentNotice = paymentSavedNotice(paymentSaved, state, balance, stale);
+  const receiptRow = state !== 'entregado' && <>
+    <ActionRow label="Comprobante del pedido" disabled={busy || stale} onPress={() => select('receipt')} />
+    {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
+  </>;
   const correctionRow = correctable && <ActionRow label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />;
   const cancelRow = cancelable && <ActionRow label="Cancelar pedido" tone="danger" disabled={busy} onPress={() => select('cancel')} />;
-  if (mode === 'receipt') return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
+  if (mode === 'receipt' && !stale) return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
   const footer = state !== 'cancelado' && <View style={styles.footer}>
     {state === 'entregado'
-      ? <Button label="Ver comprobante" disabled={busy} onPress={() => select('receipt')} />
+      ? <Button label="Ver comprobante" disabled={busy || stale} onPress={() => select('receipt')} />
       : nextLabel && <Button wrapLabel label={nextLabel} disabled={locked} onPress={goNext} />}
+    {/* R3 (S): a button turned off says why, under it. */}
+    {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
   </View>;
   const deliverySummary = (
     <OrderDisclosure inkSign label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
@@ -209,31 +224,54 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {recovered && <Notice>Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
         {showSavedNotice && savedNotice && (order.origin !== 'mostrador' || (state === 'entregado' && balance === 0n))
           && <Notice tone="ok">{savedNotice}</Notice>}
-        <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />
+        {/* Lote 1 (veredicto de Fable): without an account the order lives only on this phone, as «Solo en este teléfono» says,
+            so there is no account to save it to and nothing to retry. */}
+        {api.session?.linkedCode && <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />}
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {order.folioReview && <Notice>Confirma el folio {order.folio} con tu cliente.</Notice>}
-        {!mode && api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+        {/* R4 (Fable): the notice of a view not read again is a state, fixed until a read works. */}
+        <StaleViewNotice api={api} label="Volver a leer el pedido" />
+        {!mode && screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
 
         <View style={styles.group}>
-          <Body muted>{balanceLabel}</Body>
-          <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
-          <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
-          {paymentSaved && !mode && <Notice tone="ok">Pago anotado.</Notice>}
-          {balance > 0n
-            ? <Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />
-            : <ActionRow label="Ver pagos" disabled={busy} onPress={() => select('payment-history')} />}
+          {state === 'cancelado' && stale ? <>
+            {/* R3 (2): what was paid may have changed (a voided payment); that figure guides a refund, so it waits too. */}
+            <Body muted>Pagado</Body>
+            <Body>Lo pagado se ve al volver a leer el pedido.</Body>
+            <Body muted>{cancelAgreement(order)}</Body>
+          </> : state === 'cancelado' ? <>
+            {/* Lote 1, punto 2 (V2): a cancelled order owes nothing; it shows what was paid and what was agreed. */}
+            <Body muted>Pagado</Body>
+            <Text style={type.bigPrice}>{formatMoney(paid)}</Text>
+            <Body muted>{cancelAgreement(order)}</Body>
+          </> : stale ? <>
+            <Body muted>Saldo</Body>
+            <Body>El saldo se ve al volver a leer el pedido.</Body>
+          </> : <>
+            <Body muted>{balanceLabel}</Body>
+            <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
+            <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
+          </>}
+          {!mode && paymentNotice !== null && <Notice tone="ok">{paymentNotice}</Notice>}
+          {balance > 0n && state !== 'cancelado'
+            ? <><Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />{stale && <Body muted>Se activa al volver a leer el pedido.</Body>}</>
+            : (state !== 'cancelado' || payments.length > 0) && <>
+              <ActionRow label="Ver pagos" disabled={busy || stale} onPress={() => select('payment-history')} />
+              {stale && <Body muted>Se activa al volver a leer el pedido.</Body>}
+            </>}
         </View>
         {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
           <Heading>Continuar sin anticipo</Heading>
           <OrderWrite plainLabel inkControl label="¿Por qué confirmas sin anticipo?" multiline editable={!busy} value={reason} onChangeText={setReason} />
           <Button variant="quiet" label="Confirmar pedido" disabled={busy || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
-          {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+          {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
           <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
         </View> : <Button variant="quiet" label="Continuar sin anticipo" disabled={busy} onPress={() => select('advance')} />)}
 
         {deliverySummary}
 
-        <OrderMovements order={order} payments={payments} author={api.session?.author} />
+        {/* R3 (2): the history comes from the same old read; a voided payment would still show as paid. */}
+        <OrderMovements order={order} payments={payments} author={api.session?.author} stale={stale} />
         <OrderDisclosure inkSign label="Receta del ramo">
           {/* #204, alternative A: rows on the cream with a thin line above each one; the first footer row closes them. */}
           <View>
@@ -257,7 +295,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
             <OrderWrite plainLabel inkControl label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
             <Button variant="quiet" label="Guardar cambio" disabled={busy || !target || !reason.trim()}
               onPress={() => { if (target) void move(target, { reason }); }} />
-            {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+            {screenMessage(api.message) !== '' && <Notice tone="error">{api.message}</Notice>}
             <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
           </View>
           <ActionRows>{cancelRow}</ActionRows>
@@ -295,7 +333,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
               {cancelOpen && (
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
                   <View testID="active-order-sheet" style={styles.sheetFields}>
-                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} run={(action) => void run(action)} onBack={back} />
+                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} paidLabel={stale ? undefined : 'Pagado ' + formatMoney(paid)} run={(action) => void run(action)} onBack={back} />
                   </View>
                 </ScrollView>
               )}
@@ -307,7 +345,20 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   );
 }
 
-function OrderMovements({ order, payments, author }: { order: OrderRecord; payments: Payment[]; author?: string | null }) {
+/** Lote 1, punto 1: the notice after a payment says how much and what is left, from the balance just recomputed. */
+/** R2 de Astra (E): the notice of a saved payment says a balance; once the order is cancelled it owes none, so it goes. */
+export function paymentSavedNotice(cents: number | null, state: OrderRecord['state'], balance: bigint, stale: boolean): string | null {
+  return cents === null || state === 'cancelado' ? null : paymentSavedLine(cents, balance, stale);
+}
+
+export function paymentSavedLine(cents: number, balance: bigint, stale = false): string {
+  if (stale) return 'Pago de ' + formatMoney(cents) + ' anotado. El saldo se ve al volver a leer el pedido.';
+  const rest = balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : 'Saldo ' + formatMoney(balance);
+  return 'Pago de ' + formatMoney(cents) + ' anotado · ' + rest;
+}
+
+/** Lote 1, punto 2: «Cancelado · Acuerdo: Crédito», the agreement she chose when cancelling. */
+function OrderMovements({ order, payments, author, stale = false }: { order: OrderRecord; payments: Payment[]; author?: string | null; stale?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [now] = useState(() => new Date());
   const movements = [
@@ -331,6 +382,11 @@ function OrderMovements({ order, payments, author }: { order: OrderRecord; payme
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const long = movements.length > 4;
   const visible = long && !expanded ? movements.slice(0, 3) : movements;
+  // R4 (Fable): the movements come from the same old read; the title stays and no figure is shown.
+  if (stale) return <View style={styles.group}>
+    <Heading>Historial del pedido</Heading>
+    <Body muted>El historial se ve al volver a leer el pedido.</Body>
+  </View>;
   return <View style={styles.group}>
     <Heading>Historial del pedido</Heading>
     {visible.map((entry) => <View key={entry.id} style={styles.entry}>

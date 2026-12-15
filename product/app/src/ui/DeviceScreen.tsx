@@ -15,7 +15,6 @@ import type { SessionApi } from '../shell/useSession';
 import { describeUnsent, summarizeUnsent } from '../shell/accountLink';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
-import { syncStateName } from './saveStatus';
 import { parkedWords, SWITCH_COPY } from './switchCopy';
 import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Segmented, Tap, Title, useBack, styles as kit } from './kit';
 import { ChangePasswordScreen } from './ChangePasswordScreen';
@@ -133,6 +132,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
   const lost = recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null });
   // The switch question is drawn below with what waits; the same words on top would say it twice.
   const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading)) && api.localPrompt === null;
+  // Lote 1, punto 5: the error under the form answers the last attempt, so typing again takes it away.
+  const clearError = () => { if (showMessage) api.setMessage(''); };
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
   const today = new Date();
@@ -270,8 +271,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
           {!linked && !prompt && <Body muted>{mode === 'crear' ? ACCESS_HELP.crear : ACCESS_HELP.entrar(localWork)}</Body>}
           {showSignIn && (
             <>
-              <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-              <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
+              <Field label="Correo de tu cuenta" value={email} onChangeText={(value) => { setEmail(value); clearError(); }} autoCapitalize="none" keyboardType="email-address" />
+              <Field label="Contraseña" value={password} onChangeText={(value) => { setPassword(value); clearError(); }} secureTextEntry onSubmitEditing={() => void link()} />
               <View ref={enterButton} collapsable={false}>
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
               </View>
@@ -287,8 +288,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
           {showSignUp && (
             <>
               <Field label="Tu nombre" value={name} onChangeText={setName} autoCapitalize="words" />
-              <Field label="Correo" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-              <Field label="Contraseña" value={password} onChangeText={(value) => { setPassword(value); setPasswordError(null); }} secureTextEntry
+              <Field label="Correo" value={email} onChangeText={(value) => { setEmail(value); clearError(); }} autoCapitalize="none" keyboardType="email-address" />
+              <Field label="Contraseña" value={password} onChangeText={(value) => { setPassword(value); setPasswordError(null); clearError(); }} secureTextEntry
                 autoComplete="new-password" error={passwordError ?? undefined} inputRef={signUpPassword} />
               <Field label="Repite la contraseña" value={repeat} onChangeText={setRepeat} secureTextEntry
                 error={repeat !== '' && repeat !== password ? 'No es igual a la contraseña.' : undefined} onSubmitEditing={() => { if (signUpReady) void register(); }} />
@@ -396,10 +397,8 @@ export function DeviceScreen({ api, view = 'cuenta', active = true, onDone, onOp
         {savingView && (
         <View style={styles.section}>
           <Text style={[type.strong, saving.tone === 'warn' && styles.warn]} accessibilityLiveRegion="polite">{saving.label}</Text>
-          <Body muted>
-            {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
-            {api.report ? ` Estado: ${syncStateName(api.report)}.` : ''}
-          </Body>
+          {/* #402 (review 5): the line comes from the same counts as the state above, never from its words. */}
+          <Body muted>{saving.detail}</Body>
           {linked && !needsLink && !prompt && (
             <ActionRows>
               <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />

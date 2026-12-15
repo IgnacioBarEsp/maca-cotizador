@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { NetworkError, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { FailedOp } from '../../../shared/src/protocol/store';
 import { UnlinkedTransport } from '../sync/http-transport';
+import { saveStatus } from '../ui/saveStatus';
 import { paymentReviewLine, paymentReviews, paymentSummary, readPayments, reconcilePayment, reversePayment, savePayment } from './payments';
 
 async function fixture() {
@@ -25,6 +26,46 @@ describe('order payments', () => {
     expect(await deps.store.getRecord('payment', 'segundo')).toBeNull();
     await savePayment(deps, 'order', payment, 'segundo', 40n);
     expect(paymentSummary(100, readPayments(await deps.store.listRecords())).balance).toBe(-60n);
+  });
+
+  it('sin red, el pago se guarda en el teléfono, cuenta como «solo aquí» y no falla (lote 1, R2 de Fable, punto 3)', async () => {
+    const deps = await fixture();
+    const offline = { push: () => Promise.reject(new NetworkError('sin red')), pull: () => Promise.reject(new NetworkError('sin red')) };
+    const engine = new SyncEngine(deps.store, offline, { deviceId: 'local', deviceCode: 'L0' }, deps.newId);
+    await expect(savePayment({ ...deps, engine }, 'order', { ...payment, amountCents: 40 }, 'sin-red')).resolves.toBeTruthy();
+    const report = await engine.sync();
+    expect(report.state).toBe('offline');
+    expect(await deps.store.getRecord('payment', 'sin-red')).toMatchObject({ deleted: false, fields: { amountCents: 40 } });
+    expect(paymentSummary(100, readPayments(await deps.store.listRecords())).balance).toBe(60n);
+    const pending = (await deps.store.listPending()).length;
+    expect(pending).toBe(1);
+    expect(await deps.store.listFailed()).toEqual([]);
+    expect(saveStatus({ linked: true, state: report.state, pending, notices: 0 }).label).toBe('Sin conexión · 1 solo aquí');
+  });
+
+  it('no anota un pago nuevo en un pedido cancelado y sí deja anular el anterior (lote 1, V2)', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order', { ...payment, amountCents: 40 }, 'anticipo');
+    await deps.store.applyPullPage([{ id: 'order', entity: 'order', revision: 2, seq: 2, fields: { totalCents: 100, state: 'cancelado' }, deleted: false, lastOpId: null, updatedBy: null }], {});
+    await expect(savePayment(deps, 'order', payment, 'despues')).rejects.toThrow('El pedido está cancelado');
+    expect(await deps.store.getRecord('payment', 'despues')).toBeNull();
+    const [original] = readPayments(await deps.store.listRecords());
+    await expect(reversePayment(deps, original!)).resolves.toBe(true);
+  });
+
+  it('conciliar no lleva un pago a un pedido que se canceló mientras se revisaba (lote 1, Blocker 3 de Astra)', async () => {
+    const deps = await fixture();
+    const op = await deps.engine.appendPayment('lost', { ...payment, orderId: 'old' });
+    await deps.store.applyPushResults({
+      removeOpIds: [], records: [{ id: 'lost', entity: 'payment', deleted: true, fields: {}, revision: 0, seq: 0, updatedBy: null, lastOpId: null }],
+      failed: [{ op, record: null, reason: 'gone', localSeq: 1 }], conflicts: [],
+    });
+    const [review] = paymentReviews(await deps.store.listFailed());
+    // She picked «order» as the destination; it gets cancelled before she saves.
+    await deps.store.applyPullPage([{ id: 'order', entity: 'order', revision: 2, seq: 2, fields: { totalCents: 100, state: 'cancelado' }, deleted: false, lastOpId: null, updatedBy: null }], {});
+    await expect(reconcilePayment(deps, review!, 'order', true)).rejects.toThrow('El pedido está cancelado');
+    expect(readPayments(await deps.store.listRecords())).toEqual([]);
+    expect(await deps.store.listFailed()).toHaveLength(1);
   });
 
   it('rejects local removal of an append-only payment without a tombstone or another queued write', async () => {

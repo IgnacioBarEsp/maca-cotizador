@@ -1,7 +1,8 @@
 // Text input and display of money and quantities. Money is stored in integer cents and quantities as decimal
 // text (10-data-model §2), so parsing never goes through floating point.
 
-export { parseMoney } from '../../../shared/src/domain/money';
+import { parseMoney } from '../../../shared/src/domain/money';
+export { parseMoney };
 import { Rational } from '../../../shared/src/domain/rational';
 import { localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
 
@@ -18,10 +19,17 @@ export function formatMoney(cents: number | bigint): string {
   return `${sign}$${whole}.${String(absolute % 100n).padStart(2, '0')}`;
 }
 
-/** Cents as the text an input shows: 125050 → "1250.50". */
+/** Cents as the text an input shows, in the one format of the app (lote 1, E2): 125050 → "1,250.50". */
 export function moneyInput(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return '';
-  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+  return formatMoney(cents).replace('$', '');
+}
+
+/** Lote 1 (Astra M13): every amount field takes the one format when she leaves it; what doesn't parse stays to be marked. */
+export function amountOnBlur(text: string): string {
+  if (!text.trim()) return text;
+  const cents = parseMoney(text);
+  return cents === null ? text : moneyInput(cents);
 }
 
 /** A positive quantity with up to 3 decimals ("0.5", "3"); null otherwise. */

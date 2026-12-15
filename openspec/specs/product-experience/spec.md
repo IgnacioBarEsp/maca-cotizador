@@ -809,6 +809,53 @@ Una foto de ramo o de insumo que todavía se está leyendo SHALL mostrar el marc
 - **WHEN** el lector recorre una tarjeta cuya foto está en espera
 - **THEN** lee solo el nombre de la tarjeta; el bloque no se anuncia
 
+### Requirement: The saving indicator never claims what is not true
+
+The saving indicator SHALL say «Guardado» only when the account holds every change, SHALL say «Sin conexión», with how many changes are only on the phone, whenever there is no network, and SHALL say «N por resolver» counting the same rows that «Guardado y avisos» shows.
+
+#### Scenario: No network and nothing waiting
+
+- **WHEN** the phone is linked, has no pending change and loses the network
+- **THEN** the indicator says «Sin conexión» and never «Guardado».
+
+#### Scenario: Copies to capture again
+
+- **WHEN** one rejected change and two copies left by a restore are shown in «Guardado y avisos»
+- **THEN** the indicator says «3 por resolver».
+
+### Requirement: A cancelled order owes nothing and takes no new payment
+
+A cancelled order SHALL show what was paid and the agreement chosen when cancelling, SHALL NOT offer to collect or deliver, and the app SHALL refuse a new payment for it while still allowing an earlier payment to be reversed.
+
+#### Scenario: Paying a cancelled order
+
+- **WHEN** a payment is saved for an order whose state is cancelled
+- **THEN** the app refuses it with «El pedido está cancelado» and stores nothing.
+
+#### Scenario: Reversing after cancelling
+
+- **WHEN** the florist reverses a payment of a cancelled order
+- **THEN** the reversal is stored and the original stays in the history.
+
+### Requirement: A saved payment says how much and what is left
+
+After a payment is saved, the order SHALL show «Pago de $X anotado · Saldo $Y» from the balance recomputed on the same screen, or «Pagado de más $Z» when the payment leaves money in the client's favour, and every amount, also in an editable field once it loses focus, SHALL read in one format such as `$1,040.00`. A payment above what is left SHALL be saved only after the florist confirms the total in favour for that amount and that balance. While the view was not read again after a write, the app SHALL show no balance, payment or history figure of that order, SHALL keep a fixed notice with a way to read again until a read works, and SHALL NOT confirm what depends on those figures.
+
+#### Scenario: Settling the balance
+
+- **WHEN** the florist saves «Liquidar restante» for $480.00 on an order with $40.00 paid of $520.00
+- **THEN** the order says «Pago de $480.00 anotado · Saldo $0.00» and offers no further charge.
+
+#### Scenario: Paying more than what is left
+
+- **WHEN** the florist types $700.00 on an order with $520.00 left
+- **THEN** the sheet says that $180.00 stay in the client's favour and «Guardar pago» stays off until she taps «Sí, anotar de más»; if another payment arrives meanwhile, she confirms again.
+
+#### Scenario: A view not read again
+
+- **WHEN** a payment is saved and reading the order again fails
+- **THEN** the detail, the delivery and cancel sheets, the receipt, the history and the agenda show no figure of that order, and the notice «Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.» stays with «Volver a leer el pedido» until a read works.
+
 ### Requirement: Base design system with Day and Night tokens
 
 The app SHALL provide a base design system under `src/ui/system/` with the final tokens of the external design lead: Day and Night colors, the two font families the app already loads, radii, spacing, heights and motion. Every text and semantic pair SHALL read at 4.5:1 and the field border at 3:1 in both schemes. Its button SHALL have primary, secondary and tertiary levels plus destructive, a disabled state at 38 % with its reason written below, and a busy state that blocks a second tap. Its sheet SHALL open through `sheet.tsx` with a handle, title, close button, veil and spring, and with reduced motion SHALL only fade for 120 ms. Its undo notice SHALL live 5 s. Its save indicator SHALL say only the closed list of the design lead, the same one the app uses: «Guardado»; «Por guardar · N solo aquí», also while retrying; «Sin conexión», with nothing waiting; «Sin conexión · N solo aquí»; «N por resolver», with «Sin conexión ·» in front without a connection; «Comprobando…»; and, without an account, «Solo en este teléfono». It SHALL NOT say «Guardado» without a connection nor while anything is only on the phone or waits to be resolved; the check mark SHALL belong only to «Guardado». Without a connection and with nothing waiting it SHALL say «Sin conexión» with the no-network icon, and its detail SHALL say «Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.» No existing screen SHALL change in this change.

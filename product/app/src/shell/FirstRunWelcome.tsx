@@ -51,6 +51,11 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
     setReset(await api.sendPasswordReset(email));
     setSending(false);
   };
+  // Lote 1, punto 5: an error belongs to the attempt it answers, so typing again or opening «Olvidé mi contraseña» takes it
+  // away. While the choice about the work on this phone is open, its explanation stays beside its buttons.
+  const clearError = () => {
+    if (api.message !== '' && !api.localPrompt) api.setMessage('');
+  };
   const close = () => {
     setForm(false);
     setForgot(false);
@@ -83,8 +88,8 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
             </>
           ) : (
             <>
-              <Field line label="Correo de tu cuenta" value={email} onChangeText={(value) => { setEmail(value); setReset(null); }} autoCapitalize="none" keyboardType="email-address" autoComplete="email" autoFocus />
-              <Field line label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry reveal autoComplete="current-password" onSubmitEditing={() => void enter()} />
+              <Field line label="Correo de tu cuenta" value={email} onChangeText={(value) => { setEmail(value); setReset(null); clearError(); }} autoCapitalize="none" keyboardType="email-address" autoComplete="email" autoFocus />
+              <Field line label="Contraseña" value={password} onChangeText={(value) => { setPassword(value); clearError(); }} secureTextEntry reveal autoComplete="current-password" onSubmitEditing={() => void enter()} />
               <Button label={api.busy ? 'Entrando…' : 'Entrar'} busy={api.busy} onPress={() => void enter()} disabled={!ready} />
               {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
               {/* P-40 (#374): the session never erases work done without an account unless she chooses it here too. */}
@@ -93,7 +98,7 @@ export function FirstRunWelcome({ api }: { api: SessionApi }) {
               {api.localPrompt?.canCarry && <Button variant="quiet" label={LOCAL_COPY.carry} onPress={() => void enter(false, true)} disabled={api.busy} />}
               {api.localPrompt && <Button variant="quiet" label={LOCAL_COPY.erase} onPress={() => void enter(true)} disabled={api.busy} />}
               {!forgot ? (
-                <Button variant="quiet" label={WELCOME_COPY.forgot} onPress={() => setForgot(true)} />
+                <Button variant="quiet" label={WELCOME_COPY.forgot} onPress={() => { setForgot(true); clearError(); }} />
               ) : (
                 <>
                   <Text style={type.body}>{WELCOME_COPY.forgotLine}</Text>

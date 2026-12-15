@@ -3,7 +3,7 @@
 // receta y el pie. Todo en centavos enteros y con el único formateador de la app (E2).
 import { activeQuotePromo } from '../../../shared/src/domain/quote';
 import { lineCost } from '../../../shared/src/domain/pricing';
-import { isMultiplier, PERCENT_LABEL, percentOfFactor } from '../../../shared/src/domain/workshop-pricing';
+import { PERCENT_LABEL, roundedPercentOfFactor } from '../../../shared/src/domain/workshop-pricing';
 import { formatMoney } from '../catalog/format';
 import type { MaterialRecord } from '../catalog/repository';
 import { suggestedAdvance } from '../order/payments';
@@ -35,9 +35,9 @@ export function chosenReference(draft: Pick<QuoteDraft, 'references' | 'finalPri
  */
 export function tariffName(reference: Pick<Reference, 'label' | 'multiplier' | 'isPromo'>, base: Pick<Reference, 'multiplier'> | undefined): string {
   const label = reference.label.trim();
-  if (!reference.isPromo && PERCENT_LABEL.test(label) && base && isMultiplier(base.multiplier) && isMultiplier(reference.multiplier)) {
-    return `Al ${Math.round(Number(percentOfFactor(base.multiplier, reference.multiplier)))} %`;
-  }
+  // The same rounding as the rest of the app after lote 1 (`roundedPercentOfFactor`, #402).
+  const percent = !reference.isPromo && PERCENT_LABEL.test(label) && base ? roundedPercentOfFactor(base.multiplier, reference.multiplier) : null;
+  if (percent !== null) return `Al ${percent} %`;
   // «%» never starts a line apart from its number.
   const name = referenceName(reference).replace(/\s+%/g, ' %');
   return name.charAt(0).toUpperCase() + name.slice(1);
