@@ -83,7 +83,7 @@ describe('canal y fechas del taller', () => {
   it.each([
     ['whatsapp', 'Te contacta por WhatsApp'], ['instagram', 'Te contacta por Instagram'],
     ['facebook', 'Te contacta por Facebook'], ['visita', 'Te contacta por una visita'],
-    ['plataforma', 'Te contacta por la plataforma'], ['otro', 'Te contacta por otro medio'],
+    ['plataforma', 'Te contacta por la plataforma'], ['otro', 'Sin canal específico'],
   ] as const)('formatea %s con el mes local aunque en UTC ya sea abril', (channel, label) => {
     expect(clientContactLine({ channel, createdAt: march })).toEqual({ channel: label, since: 'desde marzo' });
   });

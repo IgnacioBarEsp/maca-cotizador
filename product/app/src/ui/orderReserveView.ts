@@ -3,7 +3,7 @@
 import { localDate } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
 import type { PaymentMethod } from '../../../shared/src/domain/order';
-import { suggestedAdvance } from '../order/payments';
+import { reservationPayment, suggestedAdvance } from '../order/payments';
 import type { DeliveryInput } from '../order/repository';
 
 export type AdvanceMode = 'sugerido' | 'todo' | 'otro' | 'ninguno';
@@ -25,9 +25,9 @@ export function quickDates(now: Date): { date: string; label: string }[] {
 export interface ReserveSummary {
   total: number;
   suggested: number;
-  /** What is written down today as the deposit; 0 without one. */
+  /** Amount to record if receipt is confirmed, or 0 without an advance. */
   advance: number;
-  /** What stays owed after today's deposit; never below 0 (an overpayment is the client's credit). */
+  /** What stays owed after the deposit, never below 0 (an overpayment is the client's credit). */
   balance: number;
 }
 
@@ -35,7 +35,7 @@ export function reserveSummary({ priceCents, shippingCents, depositPercent, mode
   priceCents: number; shippingCents: number; depositPercent: number; mode: AdvanceMode; otherCents: number | null;
 }): ReserveSummary {
   const total = priceCents + shippingCents;
-  const suggested = suggestedAdvance(total, depositPercent);
+  const suggested = suggestedAdvance(priceCents, depositPercent);
   const advance = mode === 'sugerido' ? suggested : mode === 'todo' ? total : mode === 'otro' ? Math.max(0, otherCents ?? 0) : 0;
   return { total, suggested, advance, balance: Math.max(0, total - advance) };
 }
@@ -61,6 +61,7 @@ export interface ReserveGaps {
   noAdvanceChoice: boolean;
   confirmExtra: boolean;
   noReason: boolean;
+  noMethod: boolean;
 }
 
 /** The single exit changes its name with the money (Fable): «Apartar con $520.00» or «Apartar sin anticipo». */
@@ -79,11 +80,12 @@ export function reserveAction(summary: ReserveSummary, gaps: ReserveGaps): { lab
     : gaps.badAmount ? 'Escribe el importe del anticipo.'
     : gaps.confirmExtra ? 'Confirma el importe de más.'
     : gaps.noReason ? 'Escribe el motivo para apartar sin anticipo.'
+    : gaps.noMethod ? 'Elige la forma de pago.'
     : null;
   return { label, reason };
 }
 
-// P-37: the date check and the clean input of the conversion, unchanged; here so they load without the screen.
+// Keep the calendar check and conversion input independent of the screen.
 export function isValidCalendarDate(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const parsed = new Date(date + 'T00:00:00Z');
@@ -98,7 +100,7 @@ export function buildCleanDeliveryInput({
   shippingAmount: number | null;
   withoutAdvance: boolean;
   paid: number | null;
-  method: PaymentMethod;
+  method: PaymentMethod | null;
   effectiveDate: string;
 }): DeliveryInput {
   const shippingOrder = input.modality === 'envio';
@@ -116,6 +118,7 @@ export function buildCleanDeliveryInput({
     cardMessage: hasCard ? input.cardMessage : undefined,
     pickupByOther: !shippingOrder && input.pickupByOther === true,
     advanceReason: withoutAdvance ? input.advanceReason : undefined,
-    payment: !withoutAdvance && paid ? { amountCents: paid, method, effectiveDate } : undefined,
+    payment: reservationPayment(withoutAdvance ? { received: false }
+      : { received: true, amountCents: paid ?? 0, method, effectiveDate }),
   };
 }

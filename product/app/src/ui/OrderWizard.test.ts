@@ -89,8 +89,8 @@ describe('P-52 · apartar el pedido', () => {
       expect(html).toContain(`aria-label="${label}"`);
     }
     expect(html).toContain('Falta elegir');
-    // Lo elegido es pizarra con palomita (rol radio), nunca tinta llena: el anticipo sugerido y el efectivo, sin fecha ni hora.
-    expect(checked(html)).toEqual(['Anticipo 50 % · $520.00', 'Efectivo']);
+    // Se sugiere el importe, sin dar por elegidos la forma de pago, la fecha ni la hora.
+    expect(checked(html)).toEqual(['Anticipo 50 % · $520.00']);
     expect(html).toMatch(/aria-label="Hora acordada \(opcional\)"[^>]*value=""/);
     expect(html).not.toMatch(/Confirmar pedido|Continuar sin anticipo|Usar anticipo de/);
     expect(html).not.toContain('Domicilio de entrega');

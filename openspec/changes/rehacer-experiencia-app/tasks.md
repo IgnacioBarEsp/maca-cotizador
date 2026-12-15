@@ -1,11 +1,17 @@
 ## F0 Motor
 
-- [ ] 0.1 Incluir atrasados al principio de Hoy hasta entrega o cancelación. Probar medianoche, mostrador, búsqueda y orden en `agenda.test.ts`.
-- [ ] 0.2 Derivar Por cobrar del saldo por pedido. Probar pagos, anulaciones, entrega, cancelación y crédito en `agenda.test.ts`.
-- [ ] 0.3 Conservar el anticipo enviado al sumar envío o cambiar la regla. Probar 0 %, 50 %, 100 % y pago total en `orderReserveView.test.ts` y `OrderWizard.save.test.ts`.
-- [ ] 0.4 Exigir forma explícita si hubo pago, guardar su fecha efectiva y permitir apartar sin pago. Probar rechazo, captura anterior y reapertura en `order/repository.test.ts` y reserva sin efectivo preseleccionado en `OrderWizard.save.test.ts`.
-- [ ] 0.5 Avisar sin bloquear por debajo de 48 horas. Probar el límite y la hora de la tienda en `agenda.test.ts`.
-- [ ] 0.6 Guardar la clienta escrita sin atribuirle WhatsApp. Comprobar teléfono, canal explícito y duplicados en `quote/repository.test.ts`.
+- [x] 0.1 Incluir atrasados al principio de Hoy hasta entrega o cancelación. Probar medianoche, mostrador, búsqueda y orden en `agenda.test.ts`.
+- [x] 0.2 Derivar Por cobrar del saldo por pedido. Probar pagos, anulaciones, entrega, cancelación y crédito en `agenda.test.ts`.
+- [x] 0.3 Conservar el anticipo enviado al sumar envío o cambiar la regla. Probar 0 %, 50 %, 100 % y pago total en `orderReserveView.test.ts` y `OrderWizard.save.test.ts`.
+- [x] 0.4 Exigir forma explícita si hubo pago, guardar su fecha efectiva y permitir apartar sin pago. Probar rechazo, captura anterior y reapertura en `order/repository.test.ts` y reserva sin efectivo preseleccionado en `OrderWizard.save.test.ts`.
+- [x] 0.5 Avisar sin bloquear por debajo de 48 horas. Probar el límite y la hora de la tienda en `agenda.test.ts`.
+- [x] 0.6 Guardar la clienta escrita sin atribuirle WhatsApp. Comprobar teléfono, canal explícito y duplicados en `quote/repository.test.ts`.
+
+### Evidencia de F0 · 15 de diciembre de 2026
+
+- PASS en Vitest de app (1,820 pruebas), shared (337) y flujos (9), con `--configLoader runner --pool threads --no-cache` por las restricciones de escritura y procesos del worktree. PASS en `npm run typecheck` de ambos paquetes y en `npx openspec validate rehacer-experiencia-app --strict`.
+- El montaje de la agenda y de la reserva comprueba el orden y la fecha de los atrasados, la elección expresa de forma y el saldo tras añadir envío. La reapertura con IndexedDB de prueba conserva fecha y forma o la ausencia de movimiento. La elección de día de pago en la nueva reserva corresponde a F3 y el enlace del botón «Listo» a F2.
+- FAIL local en el gate de propuesta por falta de acceso a GitHub desde gh. FAIL en `npm run project-os:check` por la conexión de `node_modules` al directorio externo del repositorio principal (`TOOLCHAIN_PATH_UNSAFE`). La comprobación de deuda pasó. Sin evidencia de CI ni de teléfono en F0.
 
 ## F1 Base
 

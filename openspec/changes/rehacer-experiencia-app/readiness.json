@@ -60,7 +60,7 @@
       "id": "component-or-interaction-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Vitest de app, shared y flujos, con pruebas de agenda y de la reserva montada en F0.",
+      "justification": "F0 pasó las pruebas de motor y reserva según tasks.md. Faltan las interacciones de F1 a F6.",
       "profileCondition": "ui"
     },
     {

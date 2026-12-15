@@ -1,8 +1,11 @@
 import { normalizeName } from '../../../shared/src/domain/catalog';
-import { compareDelivery } from '../../../shared/src/domain/order';
+import type { DeliveryShift } from '../../../shared/src/domain/delivery';
+import { compareDelivery, orderBalance } from '../../../shared/src/domain/order';
 import { addDays, localDate } from '../../../shared/src/domain/quote';
 import { formatShopClockTime, formatShopDate, formatShopDateTime } from '../catalog/format';
+import type { Payment } from './payments';
 import type { OrderRecord } from './repository';
+import { shopInstant } from './state';
 
 export const AGENDA_TABS = ['hoy', 'manana', 'proximos', 'cancelados'] as const;
 export type AgendaTab = (typeof AGENDA_TABS)[number];
@@ -14,13 +17,43 @@ export function agendaWeek(instant: Date) {
   return { start, end: addDays(start, 6) };
 }
 
+function isOverdue(order: OrderRecord, today: string): boolean {
+  return order.deliveryDate < today && order.state !== 'entregado' && order.state !== 'cancelado';
+}
+
+export function overdueOrders(orders: readonly OrderRecord[], now: Date): OrderRecord[] {
+  const today = localDate(now);
+  return orders.filter((order) => isOverdue(order, today));
+}
+
+type Movement = Pick<Payment, 'orderId' | 'amountCents'>;
+
+export function balanceDueOrders(orders: readonly OrderRecord[], payments: readonly Movement[]): OrderRecord[] {
+  const byOrder = new Map<string, Movement[]>();
+  for (const payment of payments) {
+    const group = byOrder.get(payment.orderId);
+    if (group) group.push(payment);
+    else byOrder.set(payment.orderId, [payment]);
+  }
+  return orders.filter((order) => order.state !== 'cancelado' && orderBalance(order.totalCents, byOrder.get(order.id) ?? []) > 0n);
+}
+
+const LEAD_TIME_HOURS = 48;
+
+/** Before a shift is chosen, allow for the earliest possible time on the selected shop day. */
+export function leadTimeWarning(deliveryDate: string, shift: Pick<DeliveryShift, 'start'> | null | undefined, now: Date): string | null {
+  const start = shopInstant(deliveryDate, shift?.start ?? '00:00');
+  return start && start.getTime() - now.getTime() < LEAD_TIME_HOURS * 3_600_000
+    ? `Faltan menos de ${LEAD_TIME_HOURS} horas para la entrega.` : null;
+}
+
 export function agendaTabMatcher(tab: AgendaTab, now: Date): (order: OrderRecord) => boolean {
   if (tab === 'cancelados') return (order) => order.state === 'cancelado';
   const today = localDate(now);
   const tomorrow = addDays(today, 1);
   return (order) => {
     if (order.state === 'cancelado' || (order.origin === 'mostrador' && order.state === 'entregado')) return false;
-    if (tab === 'hoy') return order.deliveryDate === today;
+    if (tab === 'hoy') return order.deliveryDate === today || isOverdue(order, today);
     if (tab === 'manana') return order.deliveryDate === tomorrow;
     return order.deliveryDate > tomorrow;
   };

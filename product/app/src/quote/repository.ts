@@ -924,7 +924,8 @@ export function newClientName(clients: readonly ClientRecord[], query: string): 
 }
 
 export function clientInputOf(client?: ClientRecord): ClientInput {
-  return { name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'whatsapp', notes: client?.notes ?? '' };
+  // The dictionary requires a channel. Only use a specific one when the florist supplied it.
+  return { name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'otro', notes: client?.notes ?? '' };
 }
 
 type ClientConflict = { status: 'conflict'; client: ClientRecord; field: keyof ClientInput };

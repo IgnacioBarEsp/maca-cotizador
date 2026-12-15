@@ -46,13 +46,18 @@ export function shopTime(instant: Date): string {
   return new Intl.DateTimeFormat('es-MX', { timeZone: SHOP_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(instant);
 }
 
+/** Resolve the shop's wall clock, rejecting normalized dates and non-existent local times. */
+export function shopInstant(date: string, time: string): Date | undefined {
+  return ['-06:00', '-05:00'].map((offset) => new Date(`${date}T${time}:00${offset}`))
+    .find((value) => Number.isFinite(value.getTime()) && localDate(value) === date && shopTime(value) === time);
+}
+
 export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input: { date: string; time: string; name: string; relation: string }) {
   const { date, time } = input;
   const name = input.name.trim();
   const relation = input.relation.trim();
   const capturedAt = deps.now();
-  const effective = ['-06:00', '-05:00'].map((offset) => new Date(`${date}T${time}:00${offset}`))
-    .find((value) => Number.isFinite(value.getTime()) && localDate(value) === date && shopTime(value) === time);
+  const effective = shopInstant(date, time);
   if (!effective || effective.getTime() > Date.parse(capturedAt)) throw new Error('Revisa cuándo lo entregaste. Usa una fecha y hora que ya pasaron.');
   if ((order.modality === 'envio' || order.fields.pickupByOther) && !name) throw new Error('Escribe quién recibió el ramo.');
   if (order.modality === 'envio' && !relation) throw new Error('Escribe la relación de quien recibió el ramo.');
