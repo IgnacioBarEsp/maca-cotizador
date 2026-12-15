@@ -579,6 +579,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Reserve an order on the base system | Without a date | Vitest `product/app/src/ui/orderReserveView.test.ts` “sin fecha el botón dice por qué está apagado, antes que cualquier otra causa” |
 | Reserve an order on the base system | Without a deposit | Vitest `product/app/src/ui/orderReserveView.test.ts` “sin anticipo el botón lo dice y pide el motivo”<br>Vitest `product/app/src/ui/OrderWizard.save.test.ts` “«Sin anticipo» sin motivo queda apagado; con motivo guarda el motivo y ningún pago; «Forma de pago» se va” |
 | Reserve an order on the base system | Large text | Edge `docs/residencia/evidence/E-084-apartar-pedido-p52.md` “Apartar: 20 de 20 sin hallazgos” |
+| Catalog and materials on the base system | Bouquet with several sizes | Vitest `product/app/src/ui/CatalogScreen.test.ts` “un tamaño dice su precio; varios, «Desde» el menor; si uno no se costea, no se inventa”<br>Vitest `product/app/src/ui/CatalogScreen.mounted.test.ts` “Ramos: la tarjeta dice su precio; archivar desde la ficha avisa con «Deshacer», que lo vuelve a ofrecer” |
+| Catalog and materials on the base system | Archived bouquets | Vitest `product/app/src/ui/CatalogScreen.mounted.test.ts` “«Archivados (1)» al final abre su hoja; «Restaurar» lo vuelve a ofrecer y lo dice” |
+| Catalog and materials on the base system | Material row | Vitest `product/app/src/ui/CatalogScreen.test.ts` “fila de dos renglones: precio por pieza a la derecha, «c/tallo», paquete y temporada debajo, sin caja”<br>Vitest `product/app/src/ui/system/ListRow.test.ts` “el estado va en tinta seminegrita sin caja ni opacidad, y «c/tallo» bajo el precio” |
+| Catalog and materials on the base system | Edit a material | Vitest `product/app/src/ui/CatalogScreen.mounted.test.ts` “«Editar insumo» avisa cuántos ramos cambian de precio antes de guardar, y nada si el precio no cambia” |
+| Catalog and materials on the base system | Large text | Edge `docs/residencia/evidence/E-086-catalogo-insumos-p54.md` “Las 18 tomas se repitieron con P-53, con 0 hallazgos” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

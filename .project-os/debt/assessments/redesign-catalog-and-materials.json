@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-catalog-and-materials",
+  "date": "2026-12-15",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Catálogo e insumos P-54 del lote 5 (#413). QA PR R1 (1 Major, 3 Minor, 1 Nit) corregida y el visto bueno de Fable; integra P-53. Si un insumo sin precio debe decir que falta en vez de $0.00 es una pregunta de datos para Ignacio (E-086), no deuda técnica."
+}

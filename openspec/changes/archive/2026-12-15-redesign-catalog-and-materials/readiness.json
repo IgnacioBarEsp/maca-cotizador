@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 413,
+  "change": "redesign-catalog-and-materials",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-and-materials/tasks.md · openspec validate --strict del change: válido (15 dic).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-and-materials/proposal.md · Propuesta, TLDR, línea base, diseño, tareas, delta y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-54 enlaza F-11, #413, el change, las capturas de lote5 y E-086.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-54 enlaza el change, el issue #413, las capturas de lote5 y E-086.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-and-materials/tasks.md · PASS y pendientes separados; solo datos ficticios de la fixture catalog-tabs.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-and-materials/tasks.md · El diff no agrega credenciales ni variables con valor; EXPO_PUBLIC_VITRINA=1 solo en el script de capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-and-materials/proposal.md · Sin dependencias nuevas; @expo-google-fonts/libre-franklin llega con P-53 desde main.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-and-materials/tasks.md · Vitest app con las pruebas de Catálogo (montadas y lógica pura), PhotoCard, Tabs, ListRow y SystemSwitch; recorridos de Edge del catálogo 10 de 10.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/src/ui/system/PhotoCard.test.ts · Pestañas con tablist, aria-selected y una sola en el orden de Tab; la no elegida a 4.5:1; filas y tarjetas de 48 o más en las capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/lote5/p54-revision.json · 18 tomas en Edge a 360 × 800 (Día, Noche y 200 %, más seis estados de Fable); 0 hallazgos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-086-catalogo-insumos-p54.md · Día y Noche al 100 % y 200 % sin palabras partidas, cajas fuera ni controles bajo 48; la rejilla pasa a una columna al 200 %.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-086-catalogo-insumos-p54.md",
+      "justification": "QA PR con sus dos mitades: R1 sobre 681f1bb1 (1 Major, 3 Minor, 1 Nit) y el veredicto de Fable (no todavía: aire al final y estados por ver). M1, los Minor, el Nit y los puntos de Fable corregidos; Fable aceptó y decidió filas sueltas; R3 tras integrar P-53; E-086.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-and-materials/proposal.md",
+      "justification": "#413.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-and-materials/proposal.md",
+      "justification": "CatalogScreen.tsx, InsumoScreen.tsx (hoja del sistema), catalogView.ts, PhotoCard y Tabs nuevos, ListRow y SystemSwitch con props nuevas, repository.ts (impacto de precio), registro y contrato de flujos y documentación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-086-catalogo-insumos-p54.md",
+      "justification": "QA PR R1 y el visto bueno de Fable revisan claridad y dueños: E-086 responde punto por punto; las desviaciones quedan en design.md y P-54.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-and-materials/design.md",
+      "justification": "Desviaciones del prototipo (sin estado rechazado, búsqueda siempre visible, sin puntos de página, sin vista previa de foto, indicador de guardado fuera de la cabecera, Pellón en /usr/bin/bash.00 como dato) anotadas en design.md y E-086.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Prototipos p6-catalogo.html y p6-insumos.html contra las capturas de lote5.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/system/PhotoCard.test.ts",
+      "justification": "Pestañas con flechas y una sola en el orden de Tab, tarjeta con su nombre y precio dichos, «Restaurar …» con el nombre, salir con cambios en una hoja de confirmación y el foco de vuelta a quien abrió la hoja.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/CatalogScreen.tsx",
+      "justification": "Cargando, vacío (primer uso y sin cuenta), sin resultados con «+ Crear», todo archivado, todo no disponible, receta sin costear («Revisa la receta») y error al guardar el insumo, cada uno con su causa.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; el catálogo vuelve al kit viejo.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-catalog-and-materials/proposal.md",
+    "justification": "Sin datos que migrar: git revert del merge devuelve el catálogo al kit viejo. Se activa si un ramo o insumo no se guarda, no se archiva o restaura, o se pierde un campo del insumo."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-086-catalogo-insumos-p54.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
