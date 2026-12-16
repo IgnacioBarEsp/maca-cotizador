@@ -291,6 +291,79 @@ The saving indicator SHALL say «Guardado» only when the account holds every ch
 - **WHEN** one rejected change and two copies left by a restore are shown in the «Guardado» screen
 - **THEN** the indicator says «3 por resolver».
 
+### Requirement: Notices, sections, states and unsaved exits keep the house look
+
+Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
+- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by touching another tab (#264), SHALL open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando», and «Borrar» SHALL open it above itself with «Sí, borrar «name»» in red and, when the supply is offered, «Dejar de ofrecer»;
+- in the load from Excel, leaving with rows ready to load or with a list being pasted, by «‹ Catálogo» or by touching another tab, SHALL open a sheet with «¿Salir sin cargar la lista?», «Descartar la carga» in red and «Seguir con la carga»; with nothing to lose, including a failed load, «Corrige el archivo en Excel» or a rejected catalog, the tab SHALL change and «‹ Catálogo» SHALL leave without asking (#264);
+- in the order conversion, leaving without saving SHALL open the house window from the way back, with «Descartar el pedido» in red and «Seguir aquí»;
+- every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, placed right under what it answers, and an error SHALL still be announced; on the screens built from the base system (#416), it SHALL be the soft color band of that system instead of the line;
+- the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo» and «Pagos por revisar» SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card, closed by the first row of the order footer;
+- the order footer SHALL show «Comprobante del pedido», «Volver a un estado anterior» and «Cancelar pedido» as house rows aligned to the margin, in ink, with «Cancelar pedido» in red; Ignacio chose this footer (C) in the footer round of #204 on 9 Dec 2026;
+- the welcome, the sign-in form, the key and the phone lock SHALL share one layout of the base system: the brand above and the action below, with the brand folded where she writes, and one filled button; «Olvidé mi clave» and the work done without an account SHALL ask in a sheet that says what is deleted before its buttons;
+- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «Desde un ramo» SHALL show the photo card of «Catálogo» with its price or «Revisa la receta» in its line; it lists only the bouquets that are offered.
+
+An automated contract test SHALL fail when a boxed notice, a paper card, a pill or the old exit bars come back.
+
+#### Scenario: Leaving the supply file with changes
+- **WHEN** the florist goes back with unsaved changes in a supply
+- **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
+- **AND WHEN** she presses Escape
+- **THEN** the window closes, the supply keeps its changes and the focus returns to «‹ Catálogo».
+
+#### Scenario: Touching another tab with changes in a supply
+- **WHEN** the florist touches «Pedidos» with unsaved changes in a supply
+- **THEN** the tab does not change and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
+- **AND WHEN** she presses «Descartar cambios»
+- **THEN** the supply file closes without saving and «Pedidos» opens.
+
+#### Scenario: Leaving the load from Excel with a list ready
+- **WHEN** the florist touches another tab or «‹ Catálogo» with a reviewed list ready to load
+- **THEN** a sheet opens with «¿Salir sin cargar la lista?», «Descartar la carga» and «Seguir con la carga»
+- **AND WHEN** she presses «Seguir con la carga»
+- **THEN** the sheet closes, the list stays ready and the focus returns to «‹ Catálogo».
+
+#### Scenario: Leaving the load from Excel with nothing to lose
+- **WHEN** the florist touches another tab or «‹ Catálogo» on the empty load screen, after a failed load or on «Corrige el archivo en Excel»
+- **THEN** the app leaves without asking.
+
+#### Scenario: Leaving a counter sale without saving
+- **WHEN** the florist goes back from a counter sale with unsaved data
+- **THEN** the house window grows from «‹ Pedidos» with «Descartar el pedido» and «Seguir aquí».
+
+#### Scenario: A payment cannot be saved
+- **WHEN** saving a payment fails
+- **THEN** «No pude anotar ese pago.» shows as a red line right under «Guardar pago» and is announced as an alert.
+
+#### Scenario: The order footer
+- **WHEN** the florist opens the recipe of an order
+- **THEN** the recipe rows close with the line of «Comprobante del pedido», and «Volver a un estado anterior» and «Cancelar pedido» follow as house rows, the last one in red.
+
+#### Scenario: A payment is saved
+- **WHEN** the florist saves a payment on an order
+- **THEN** «Pago anotado» shows as a sage green line with no background.
+
+#### Scenario: Picking a bouquet to quote
+- **WHEN** the florist opens «Desde un ramo»
+- **THEN** each bouquet shows the photo card of «Catálogo», without paper or shadow, with its price and recipe in one line, or «Revisa la receta» in red.
+
+#### Scenario: A practice order
+- **WHEN** the florist opens a practice order
+- **THEN** «Práctica» reads at the end of the client and folio line, without a pill.
+
+#### Scenario: A card or pill comes back
+- **WHEN** a screen mounts a card or a tag, or a notice gets a background again
+- **THEN** the design contract test fails.
+
+#### Scenario: Signing in on a phone with work done without an account
+- **WHEN** the florist enters her email and password in «Entra con tu cuenta» and the phone has work done without an account
+- **THEN** a sheet says what goes to the account and what is deleted here, with «Llevarlo a mi cuenta» when it can be carried, «Seguir sin cuenta» and «Borrar de este teléfono y entrar» last, in red
+- **AND** closing the sheet changes nothing.
+
+#### Scenario: Forgetting the key
+- **WHEN** the florist taps «Olvidé mi clave»
+- **THEN** a sheet asks «¿Borrar lo de este navegador?», says what is lost, and «Cancelar» deletes nothing.
+
 ### Requirement: Reserve an order on the base system
 
 Reserving an order from an accepted quote SHALL take three screens with one question each, built from the base design system: the delivery day, how it is delivered, and the deposit. Going back, or leaving to the quote, SHALL keep every choice until the order is saved. The day SHALL be picked in a month calendar that shows how many orders each day already has and dims the days without delivery; a day less than 48 hours away SHALL warn and let the florist continue. «Recoge en tienda» SHALL ask for an optional hour and who picks it up; «A domicilio» SHALL ask for the shift, the street, references, the delivery cost and who receives it. The deposit screen SHALL name the promised amount, which the delivery cost SHALL NOT change, and SHALL ask whether it was already received with nothing chosen in advance. «Todavía no» SHALL save the order without a payment and without a reason. «Ya lo recibí» SHALL ask for the method and the day, «Hoy», «Ayer» or «Otro día», without typing. An amount above the total SHALL ask «Sí, anotar de más» before it can be saved. The footer SHALL show «Falta $X» or «Pagado $total» and a single filled action, «Apartar», which SHALL say why while it is off. The screens SHALL NOT write colors, radii or fonts by hand.

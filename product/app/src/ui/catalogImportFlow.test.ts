@@ -16,31 +16,19 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles },
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('expo', () => ({ requireNativeModule: () => ({}) }));
 vi.mock('expo-crypto', () => ({}));
-vi.mock('./kit', () => {
-  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
-  return {
-    BackBar: ({ label }: { label: string }) => createElement('button', null, label),
-    BackCopy: ({ label }: { label: string }) => createElement('span', null, label),
-    ConfirmWindow: ({ open, label }: { open: boolean; label: string }) => open ? createElement('div', { role: 'dialog', 'aria-label': label }) : null,
-    Body: block,
-    ActionRows: block,
-    TextAction: ({ label }: { label: string }) => createElement('button', { 'data-text-action': true }, label),
-    scalableSize: (size: number) => size,
-    ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
-      createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
-    Button: ({ label, disabled }: { label: string; disabled?: boolean }) => createElement('button', { disabled }, label),
-    Field: ({ label, value }: { label: string; value: string }) => createElement('textarea', { 'aria-label': label, defaultValue: value }),
-    Heading: block,
-    Notice: block,
-    Screen: block,
-    Title: block,
-    useBack: () => {},
-  };
-});
-
+vi.mock('./back', () => ({ useBack() {} }));
+vi.mock('./system/SystemProvider', () => ({ useSystem: () => ({ c: {}, t: {} }) }));
+vi.mock('./system/Toast', () => ({ useReserveToastSpace: () => () => {} }));
+vi.mock('./system/TopBar', () => ({ TopBar: ({ backLabel }: { backLabel: string }) => createElement('button', null, backLabel) }));
+vi.mock('./system/BottomSheet', () => ({ SystemSheet: ({ open, title }: { open: boolean; title: string }) => open ? createElement('div', { role: 'dialog', 'aria-label': title }) : null }));
+vi.mock('./system/Button', () => ({ SystemButton: ({ label, disabled }: { label: string; disabled?: boolean }) => createElement('button', { disabled }, label) }));
+vi.mock('./system/ListRow', () => ({ ListRow: ({ title, meta }: { title: string; meta?: string }) => createElement('button', null, createElement('b', null, title), meta) }));
+vi.mock('./system/Notice', () => ({ Notice: ({ text }: { text: string }) => createElement('aside', null, text) }));
+vi.mock('./system/TextField', () => ({ SystemField: ({ label, value }: { label: string; value: string }) => createElement('textarea', { 'aria-label': label, defaultValue: value }) }));
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
@@ -59,7 +47,7 @@ describe('cargar desde Excel', () => {
     expect(catalog).toMatch(/const openImport = \(\) => \{[\s\S]*pickSheetFile\(\)/);
     expect(catalog).toContain('<ImportScreen api={api} start={importing} onDone={finishImport} />');
     expect(screen).not.toMatch(/GoldRibbon|IMPORT_STEPS|Continuar a la carga|Cargar ahora|Revisar el plan/);
-    expect(screen.match(/<Button\b/g)).toHaveLength(3);
+    expect(screen.match(/<SystemButton label=/g)).toHaveLength(3);
     expect(materialsCount(1)).toBe('1 flor o insumo');
     expect(materialsCount(11)).toBe('11 flores e insumos');
     expect(planSummary(11, 1)).toBe('listos para cargar · 1 fila por corregir');
@@ -85,17 +73,17 @@ describe('cargar desde Excel', () => {
     const review = planSheet({ kind: 'file', name: 'precios.xlsx', format: 'xlsx', text }, [])!;
     expect(review.result.drafts).toHaveLength(1);
     const markup = renderToStaticMarkup(createElement(ListReview, { review }));
-    expect(markup).toContain('<div><span>Usé:</span><div>Producto → nombre</div><div>Categoría → tipo</div><div>Medida → unidad</div><div>Precio → precio del paquete</div></div>');
-    expect(markup).toContain('<div><span>Dejé fuera:</span><div>Precio mayoreo: ya usé «Precio» para el precio del paquete</div><div>Proveedor: no sé qué dato es</div></div>');
+    expect(markup).toContain('<div><span>Columnas que usé</span><span>Producto → nombre</span><span>Categoría → tipo</span><span>Medida → unidad</span><span>Precio → precio del paquete</span></div>');
+    expect(markup).toContain('<div><span>Columnas que dejé fuera</span><span>Precio mayoreo: ya usé «Precio» para el precio del paquete</span><span>Proveedor: no sé qué dato es</span></div>');
 
     const complete = 'Flor\tTipo\tUnidad\tPrecio\nRosa ficticia\tflor\ttallo\t20';
     const excel = planSheet({ kind: 'file', name: 'precios.xlsx', format: 'xlsx', text: complete }, [])!;
     const excelMarkup = renderToStaticMarkup(createElement(ListReview, { review: excel }));
-    expect(excelMarkup).toContain('<div>Flor → nombre</div>');
-    expect(excelMarkup).not.toContain('Dejé fuera:');
+    expect(excelMarkup).toContain('<span>Flor → nombre</span>');
+    expect(excelMarkup).not.toContain('Columnas que dejé fuera');
 
     const csv = planSheet({ kind: 'file', name: 'precios.csv', text: 'nombre,tipo,unidad,precio_paquete\nRosa ficticia,flor,tallo,20' }, [])!;
-    expect(renderToStaticMarkup(createElement(ListReview, { review: csv }))).not.toMatch(/Usé:|Dejé fuera:/);
+    expect(renderToStaticMarkup(createElement(ListReview, { review: csv }))).not.toMatch(/Columnas que/);
   });
 
   it('Catálogo deja lo nuevo primero y marcado, con «Deshacer» y «Agregar» hasta salir o la siguiente carga', () => {

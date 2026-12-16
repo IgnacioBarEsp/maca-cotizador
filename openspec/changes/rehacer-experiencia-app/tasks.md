@@ -22,6 +22,7 @@
 ### Evidencia de F1 · 15 de diciembre de 2026
 
 - PR #418 con CI en verde. PASS en Vitest de app, `tsc --noEmit` y exportaciones web y Android. Recorrido en Edge a 390 y 1280 con el taller ficticio, sin errores de consola. Pruebas en `today.test.ts`, `calendar.test.ts`, `settingsRoutes.test.ts` y `motion.test.ts`.
+- 1.2, entrada y carga de Excel (16 dic): bienvenida, «Entra con tu cuenta», clave, candado, «Cargar desde Excel» y el aviso de volver a leer usan ya el sistema. Queda en el estilo anterior «Pagos por revisar», que espera a F4.
 - 1.2 sigue abierta: tipografía, color, piezas y texto al 200 % están hechos y medidos en Edge; falta el lector de pantalla y el teclado en un teléfono.
 
 ## F2 Cotizar → enviar

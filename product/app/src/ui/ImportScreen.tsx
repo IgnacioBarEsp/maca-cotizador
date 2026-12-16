@@ -3,8 +3,8 @@
 // Sin archivo (se canceló el selector o se cambió) ofrece elegir otro, el catálogo completo o pegar las celdas; lo
 // pegado se revisa con «Revisar la lista», para que el plan no cambie mientras se escribe.
 import * as Crypto from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, findNodeHandle, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
 import { importCatalogFlexible, importColumnLabels, type SheetReading } from '../../../shared/src/domain/catalog-import-flexible';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
@@ -15,10 +15,17 @@ import { importMaterialsWithIds, type ImportedMaterial } from '../catalog/reposi
 import { looksLikeXlsx, readXlsxText, XLSB_MIME, XLSX_MESSAGES, XLSX_MIME } from '../catalog/xlsx';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, BackBar, BackCopy, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
+import { useBack } from './back';
 import { unitWord } from './labels';
-import { cappedSize, LARGE_TEXT } from './textScale';
-import { color, fontAssets, space, type } from './theme';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { ListRow } from './system/ListRow';
+import { Notice } from './system/Notice';
+import { useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { useReserveToastSpace } from './system/Toast';
+import { TopBar } from './system/TopBar';
+import { spacing } from './system/tokens';
 
 const SHEET_MAX_BYTES = 2 * 1024 * 1024;
 const SHEET_ACCEPT = `.csv,.tsv,.txt,.xlsx,.xlsb,text/csv,text/plain,text/tab-separated-values,${XLSX_MIME},${XLSB_MIME}`;
@@ -207,6 +214,8 @@ export function importBack({ writing, leaving, progress }: {
 export function ImportScreen({ api, start, onDone }: {
   api: SessionApi; start: ImportStart; onDone: (notice: string, load?: SheetLoad) => void;
 }) {
+  const { c, t } = useSystem();
+  const reserve = useReserveToastSpace('pie');
   const [source, setSource] = useState<SheetSource>({ kind: 'none' });
   const [pasting, setPasting] = useState(false);
   const [pasteText, setPasteText] = useState('');
@@ -395,70 +404,50 @@ export function ImportScreen({ api, start, onDone }: {
 
   // One action per state, at the foot: load the plan, review what was pasted, or go back to choosing when the file
   // cannot load at all.
-  const footer = pasting ? (
-    <View style={styles.footer}>
-      <Button variant="filled" wrapLabel label="Revisar la lista" onPress={reviewPaste} disabled={pasteText.trim() === ''} />
-    </View>
-  ) : isRecovery ? (
-    <View style={styles.footer}>
-      <Button variant="filled" wrapLabel label="Elegir archivo o pegar celdas" onPress={clear} />
-    </View>
-  ) : canLoad && !failed ? (
-    <View style={styles.footer}>
-      <Button variant="filled" wrapLabel label={importing ? 'Cargando…' : loadLabel} onPress={() => void confirm()} disabled={importing} />
-    </View>
-  ) : undefined;
+  const stay = () => {
+    setLeaving(false);
+    focusBack();
+  };
+  const discard = () => {
+    setLeaving(false);
+    request.current += 1;
+    api.setMessage('');
+    onDone('');
+  };
+
+  const action = pasting ? <SystemButton label="Revisar la lista" onPress={reviewPaste} disabled={pasteText.trim() === ''} />
+    : isRecovery ? <SystemButton label="Elegir archivo o pegar celdas" onPress={clear} />
+      : canLoad && !failed ? <SystemButton label={loadLabel} busy={importing} busyLabel="Cargando…" onPress={() => void confirm()} />
+        : null;
 
   const sourceLabel = pasting ? '' : review?.kind === 'catalogo' ? review.name : sourceLabelFor(source);
 
   return (
-    <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={back} controlRef={backControl} />
-      <ConfirmWindow open={leaving} anchor={() => backControl.current} label="¿Salir sin cargar la lista?"
-        raised={<BackCopy label="Catálogo" />}
-        choices={[
-          {
-            label: 'Descartar la carga', danger: true, onPress: () => {
-              request.current += 1;
-              api.setMessage('');
-              onDone('');
-            },
-          },
-          { label: 'Seguir con la carga', onPress: () => {} },
-        ]}
-        onClose={() => {
-          setLeaving(false);
-          focusBack();
-        }} />
-      <Screen scrollKey={isRecovery ? 'corregir' : 'plan'} footer={footer} contentStyle={styles.content}>
-        <Title>{isRecovery ? 'Corrige el archivo en Excel' : 'Cargar desde Excel'}</Title>
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+    <View style={[styles.flex, { backgroundColor: c.bg }]}>
+      <TopBar backLabel="Catálogo" onBack={back} backRef={backControl} />
+      <ScrollView key={isRecovery ? 'corregir' : 'plan'} style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>{isRecovery ? 'Corrige el archivo en Excel' : 'Cargar desde Excel'}</Text>
+        {api.message !== '' && <Notice tone="terracota" text={api.message} />}
 
         {sourceLabel !== '' && (
-          <View style={styles.sourceRow}>
-            <Text style={styles.sourceName}>{sourceLabel}</Text>
-            <TextAction label="Cambiar" disabled={importing} accessibilityLabel={`Cambiar ${sourceLabel}`}
-              onPress={() => (source.kind === 'paste' && review?.kind !== 'catalogo' ? setPasting(true) : void choose(review?.kind === 'catalogo'))} />
+          <SourceRow name={sourceLabel} action="Cambiar" accessibilityLabel={`Cambiar ${sourceLabel}`} disabled={importing}
+            onPress={() => (source.kind === 'paste' && review?.kind !== 'catalogo' ? setPasting(true) : void choose(review?.kind === 'catalogo'))} />
+        )}
+        {reading && <Text accessibilityLiveRegion="polite" style={[t.body, { color: c.meta }]}>Leyendo el archivo…</Text>}
+        {fileError !== '' && <Notice tone="terracota" text={fileError} />}
+
+        {review === null && !pasting && !reading && (
+          <View>
+            <ListRow title="Elegir archivo" meta="Excel o CSV, hasta 2 MB" onPress={() => void choose(false)} />
+            <ListRow title="Pegar celdas" meta="Copiadas de tu hoja, con sus títulos" onPress={() => { clear(); setPasting(true); }} />
+            {web && <ListRow title="Elegir archivo del catálogo completo" meta="Flores, insumos y ramos con foto" onPress={() => void choose(true)} />}
           </View>
         )}
-        {reading && <Body muted>Leyendo el archivo…</Body>}
-        {fileError !== '' && <Notice tone="error">{fileError}</Notice>}
-
-        {review === null && !pasting && <>
-          <ActionRows>
-            <ActionRow label="Elegir archivo" icon="file" onPress={() => void choose(false)} />
-            {web && <ActionRow label="Elegir archivo del catálogo completo" icon="file" tone="blue" onPress={() => void choose(true)} />}
-            <ActionRow label="Pegar celdas" tone="blue" onPress={() => { clear(); setPasting(true); }} />
-          </ActionRows>
-        </>}
 
         {pasting && <>
-          <View style={styles.sourceRow}>
-            <Text style={styles.sourceName}>Lista pegada</Text>
-            <TextAction label="Elegir archivo" disabled={importing} onPress={() => void choose(false)} />
-          </View>
-          <Body muted>Copia las celdas de tu hoja con sus títulos. Los cuatro primeros son obligatorios: {IMPORT_COLUMNS.join(', ')}.</Body>
-          <Field plain label="Tu lista" value={pasteText} multiline autoCapitalize="none" onChangeText={setPasteText} />
+          <SourceRow name="Lista pegada" action="Elegir archivo" disabled={importing} onPress={() => void choose(false)} />
+          <Text style={[t.body, { color: c.meta }]}>Copia las celdas de tu hoja con sus títulos. Los cuatro primeros son obligatorios: {IMPORT_COLUMNS.join(', ')}.</Text>
+          <SystemField label="Tu lista" value={pasteText} multiline onChangeText={setPasteText} />
         </>}
 
         {review?.kind === 'catalogo' && <PackageReview name={review.name} plan={review.plan} />}
@@ -467,126 +456,125 @@ export function ImportScreen({ api, start, onDone }: {
           : <ListReview review={review} />)}
 
         {failed && <>
-          <Notice tone="error">Revisa en Catálogo qué se alcanzó a guardar antes de cargar otra vez.</Notice>
-          <ActionRows><ActionRow label="Volver a Catálogo" onPress={() => { api.setMessage(''); onDone(''); }} /></ActionRows>
+          <Notice tone="terracota" text="Revisa en Catálogo qué se alcanzó a guardar antes de cargar otra vez." />
+          <SystemButton level="secundario" label="Volver a Catálogo" onPress={() => { api.setMessage(''); onDone(''); }} />
         </>}
-      </Screen>
+      </ScrollView>
+      {action ? <View onLayout={reserve} style={styles.footer}>{action}</View> : null}
+
+      <SystemSheet open={leaving} title="¿Salir sin cargar la lista?" onClose={stay}
+        footer={<>
+          <SystemButton destructive label="Descartar la carga" onPress={discard} />
+          <SystemButton level="terciario" label="Seguir con la carga" onPress={stay} />
+        </>}>
+        <Text style={[t.body, { color: c.ink }]}>Lo que leí de tu lista no se guarda.</Text>
+      </SystemSheet>
+    </View>
+  );
+}
+
+/** El archivo leído, o la lista pegada, y cómo cambiarlo. */
+function SourceRow({ name, action, onPress, disabled, accessibilityLabel }: { name: string; action: string; onPress: () => void; disabled: boolean; accessibilityLabel?: string }) {
+  const { c, t } = useSystem();
+  return (
+    <View style={styles.sourceRow}>
+      <Text style={[t.rowTitle, styles.shrink, { color: c.ink }]}>{name}</Text>
+      <View style={styles.edge}><SystemButton level="terciario" inline label={action} accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} /></View>
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const { c, t } = useSystem();
+  return <View style={styles.section}><Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>{title}</Text>{children}</View>;
+}
+
+function Line({ children }: { children: ReactNode }) {
+  const { c, t } = useSystem();
+  return <Text style={[t.body, { color: c.meta }]}>{children}</Text>;
+}
+
+/** Una fila que se queda fuera: su nombre y, en rojo, qué le falta. */
+function Problem({ name, reason }: { name: string; reason: string }) {
+  const { c, t } = useSystem();
+  return (
+    <View style={[styles.problem, { borderBottomColor: c.line }]}>
+      <Text style={[t.rowTitle, { color: c.ink }]}>{name}</Text>
+      <Text style={[t.meta, { color: c.terracota }]}>{reason}</Text>
     </View>
   );
 }
 
 function Recovery({ review }: { review: ListPlan }) {
-  if (review.result.fatal) return <Notice tone="error">{review.result.fatal}</Notice>;
+  if (review.result.fatal) return <Notice tone="terracota" text={review.result.fatal} />;
   return (
-    <View style={styles.errorList}>
-      <Text style={styles.diagnosisCount}>{`0 de ${review.result.rows} ${review.result.rows === 1 ? 'fila lista' : 'filas listas'} para cargar`}</Text>
-      {review.result.invalid.map((problem) => {
-        const rowName = review.rowNames.get(problem.line);
-        return (
-          <View key={problem.line} style={styles.errorItem}>
-            <Text style={styles.errorTitle}>{`Fila ${problem.line}${rowName ? ' · ' + rowName : ''}`}</Text>
-            <Text style={styles.errorReason}>{formatErrorReason(problem.reason)}</Text>
-          </View>
-        );
-      })}
+    <View>
+      <Line>{`0 de ${review.result.rows} ${review.result.rows === 1 ? 'fila lista' : 'filas listas'} para cargar`}</Line>
+      {review.result.invalid.map((problem) => <Problem key={problem.line} name={review.rowNames.get(problem.line) ?? `Fila ${problem.line}`} reason={keepTogether(rowProblem(problem.line, problem.reason))} />)}
     </View>
   );
 }
 
 function PackageReview({ name, plan }: { name: string; plan: CatalogPlan }) {
-  if (plan.fatal) return <Notice tone="error">{plan.fatal}</Notice>;
+  if (plan.fatal) return <Notice tone="terracota" text={plan.fatal} />;
   const existing = plan.existingMaterials.length + plan.existingBouquets.length;
   return <>
-    <Body>«{name}» trae {plan.materials.length} flores e insumos y {plan.bouquets.length} ramos ({plan.bouquets.filter((bouquet) => bouquet.photo).length} con foto).</Body>
-    {existing > 0 && <Body>Ya tienes {existing} y se conservan como están.</Body>}
-    {plan.problems.map((problem, index) => <Body key={index}>{problem}</Body>)}
+    <Line>«{name}» trae {plan.materials.length} flores e insumos y {plan.bouquets.length} ramos ({plan.bouquets.filter((bouquet) => bouquet.photo).length} con foto).</Line>
+    {existing > 0 && <Line>Ya tienes {existing} y se conservan como están.</Line>}
+    {plan.problems.map((problem, index) => <Line key={index}>{problem}</Line>)}
   </>;
 }
 
 export function ListReview({ review: { rowNames, result, reading } }: { review: ListPlan }) {
-  if (result.fatal) return <Notice tone="error">{result.fatal}</Notice>;
+  const { c, t } = useSystem();
+  if (result.fatal) return <Notice tone="terracota" text={result.fatal} />;
   // [Local] P-23 B: one line per Excel column, grouped by whether it was used.
   const usedColumns = reading?.columns.filter(({ column }) => column !== null) ?? [];
   const ignoredColumns = reading?.columns.filter(({ column }) => column === null) ?? [];
   return <>
-    <View style={styles.figure}>
-      <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.figureText} accessibilityRole="header">{materialsCount(result.drafts.length)}</Text>
-      <Text style={styles.small}>{planSummary(result.drafts.length, result.invalid.length)}</Text>
+    <View>
+      <Text accessibilityRole="header" style={[t.footerFigure, { color: c.ink }]}>{materialsCount(result.drafts.length)}</Text>
+      <Line>{planSummary(result.drafts.length, result.invalid.length)}</Line>
     </View>
-    {usedColumns.length > 0 && (
-      <View style={styles.section}>
-        <Text style={styles.groupLabel}>Usé:</Text>
-        {usedColumns.map(({ index, header, column }) => column && (
-          <Body muted key={index}>{header.trim() || `Columna ${index + 1}`} → {importColumnLabels[column]}</Body>
-        ))}
-      </View>
-    )}
-    {ignoredColumns.length > 0 && (
-      <View style={styles.section}>
-        <Text style={styles.groupLabel}>Dejé fuera:</Text>
-        {ignoredColumns.map(({ index, header, why }) => (
-          <Body muted key={index}>{header.trim() || `Columna ${index + 1}`}: {why}</Body>
-        ))}
-      </View>
-    )}
     {result.invalid.length > 0 && (
-      <View style={styles.section}>
-        <Text style={styles.small}>Por corregir</Text>
-        {result.invalid.map((problem) => (
-          <View key={problem.line} style={styles.problem}>
-            <Text style={styles.rowName}>{rowNames.get(problem.line) ?? `Fila ${problem.line}`}</Text>
-            <Text style={styles.problemReason}>{keepTogether(rowProblem(problem.line, problem.reason))}</Text>
-          </View>
-        ))}
-      </View>
+      <Section title="Por corregir">
+        {result.invalid.map((problem) => <Problem key={problem.line} name={rowNames.get(problem.line) ?? `Fila ${problem.line}`} reason={keepTogether(rowProblem(problem.line, problem.reason))} />)}
+      </Section>
     )}
     {result.duplicates.length > 0 && (
-      <View style={styles.section}>
-        <Heading>Nombres repetidos</Heading>
-        <Body muted>Las filas repetidas se cargarán. Revísalas antes de continuar.</Body>
-        {result.duplicates.map((duplicate) => <Body key={duplicate.line}>
+      <Section title="Nombres repetidos">
+        <Line>Las filas repetidas se cargarán. Revísalas antes de continuar.</Line>
+        {result.duplicates.map((duplicate) => <Line key={duplicate.line}>
           {keepTogether(`«${duplicate.name}» ${duplicate.firstLine === null ? 'ya está en tu catálogo' : `repite la fila ${duplicate.firstLine} de tu hoja`}.`)}
-        </Body>)}
-      </View>
+        </Line>)}
+      </Section>
     )}
     {result.drafts.length > 0 && (
-      <View style={styles.section}>
-        <Text style={styles.small}>Así se van a cargar</Text>
-        <View>
-          {result.drafts.map((draft, index) => (
-            <View key={draft.line} style={[styles.draftRow, index > 0 && result.drafts.length >= 4 && styles.draftDivider]}>
-              <Text style={styles.draftName}>{draft.name}</Text>
-              <Text style={styles.draftPrice}>{keepTogether(draftPriceLine(draft))}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
+      <Section title="Así se van a cargar">
+        <View>{result.drafts.map((draft) => <ListRow key={draft.line} title={draft.name} meta={keepTogether(draftPriceLine(draft))} />)}</View>
+      </Section>
+    )}
+    {usedColumns.length > 0 && (
+      <Section title="Columnas que usé">
+        {usedColumns.map(({ index, header, column }) => column && <Line key={index}>{header.trim() || `Columna ${index + 1}`} → {importColumnLabels[column]}</Line>)}
+      </Section>
+    )}
+    {ignoredColumns.length > 0 && (
+      <Section title="Columnas que dejé fuera">
+        {ignoredColumns.map(({ index, header, why }) => <Line key={index}>{header.trim() || `Columna ${index + 1}`}: {why}</Line>)}
+      </Section>
     )}
   </>;
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.cream },
-  content: { paddingBottom: space.xxl },
-  sourceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
-  sourceName: { flexShrink: 1, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.text },
-  figure: { gap: space.xs },
-  // The figure grows at most to 1.5× with large text, like the Catálogo title, so the plan still fits under it (#190).
-  figureText: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.bigPrice.lineHeight, LARGE_TEXT) },
-  small: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
-  groupLabel: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), lineHeight: scalableSize(22) },
-  section: { gap: space.xs },
-  problem: { gap: space.xs },
-  rowName: { fontFamily: fontAssets.serif, fontSize: scalableSize(18), lineHeight: scalableSize(24), color: color.ink },
-  problemReason: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.danger },
-  draftRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md, paddingVertical: space.sm },
-  draftDivider: { borderTopWidth: 1, borderTopColor: color.line },
-  draftName: { flexShrink: 1, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.text },
-  draftPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.ink },
-  diagnosisCount: { fontFamily: fontAssets.sansSemibold, fontSize: 16, lineHeight: 22, color: color.danger },
-  errorList: { borderLeftWidth: 3, borderLeftColor: color.danger, paddingLeft: space.md, gap: space.md },
-  errorItem: { gap: 2 },
-  errorTitle: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 21, color: color.ink },
-  errorReason: { fontFamily: fontAssets.sans, fontSize: 14, lineHeight: 20, color: color.text },
-  footer: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.s32, gap: spacing.s16 },
+  sourceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s12 },
+  // El texto llega al margen; su zona de toque sobresale 12.
+  edge: { marginRight: -spacing.s12 },
+  section: { gap: spacing.s4, paddingTop: spacing.s8 },
+  problem: { gap: spacing.s4, paddingVertical: spacing.s12, borderBottomWidth: StyleSheet.hairlineWidth },
+  footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.s12 },
 });

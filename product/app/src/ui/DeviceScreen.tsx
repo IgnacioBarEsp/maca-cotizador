@@ -350,7 +350,7 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
           <SystemButton level="secundario" label={LOCAL_COPY.stay} disabled={api.busy} onPress={() => { api.setMessage(''); api.clearLocalPrompt(); }} />
           <SystemButton level="terciario" destructive label={LOCAL_COPY.erase} disabled={api.busy} onPress={() => void link(false, true)} />
         </>}>
-        {api.localPrompt ? <Text style={body}>{api.localPrompt.canCarry ? LOCAL_COPY.carryNote(api.localPrompt.carried, api.localPrompt.left) : LOCAL_COPY.note(api.localPrompt.unsent)}</Text> : null}
+        {api.localPrompt ? <Text style={body}>{api.localPrompt.canCarry ? LOCAL_COPY.carryLines(api.localPrompt.carried, api.localPrompt.left) : LOCAL_COPY.note(api.localPrompt.unsent)}</Text> : null}
       </SystemSheet>
 
       <ConfirmSheet open={leavingOpen} question="¿Cerrar sesión?" confirmLabel="Cerrar sesión"

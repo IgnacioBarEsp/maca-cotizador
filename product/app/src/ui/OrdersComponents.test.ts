@@ -49,8 +49,9 @@ vi.mock('./system/SystemProvider', () => ({
   SystemProvider: ({ children }: { children?: ReactNode }) => children ?? null,
   useSystem: () => ({ c: {}, t: {} }),
 }));
-vi.mock('./system/Notice', () => ({ Notice: ({ text, tone, action }: { text: string; tone?: string; action?: { label: string } }) =>
-  createElement('aside', { 'data-tone': tone }, text, action ? createElement('button', null, action.label) : null) }));
+// Del botón del aviso interesa lo que oye el lector: «Volver a leer el pedido».
+vi.mock('./system/Notice', () => ({ Notice: ({ text, tone, action }: { text: string; tone?: string; action?: { label: string; accessibilityLabel?: string; disabled?: boolean } }) =>
+  createElement(Fragment, null, createElement('aside', { 'data-tone': tone }, text), action ? createElement('button', { disabled: action.disabled }, action.accessibilityLabel ?? action.label) : null) }));
 // El detalle del pedido, sus pagos y la cancelación (#416, F4): dobles que dicen el nivel del botón y por qué está apagado.
 vi.mock('./system/Button', () => ({
   SystemButton: vi.fn(({ label, level = 'primario', disabled, reason, onPress }: { label: string; level?: string; disabled?: boolean; reason?: string; onPress: () => void }) => {

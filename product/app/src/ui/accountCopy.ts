@@ -40,6 +40,9 @@ export const LOCAL_COPY = {
   /** Gemini M-2: what goes and what is erased, each on its own line. */
   carryNote: (carried: string, left: string) =>
     ['¿Qué hago con lo hecho sin cuenta?', `Pasa a tu cuenta: ${carried}.`, ...(left ? [`No pasa y se borra aquí: ${left}.`] : [])].join('\n'),
+  /** Lo mismo sin la pregunta, donde la hoja ya la lleva de título (#416). */
+  carryLines: (carried: string, left: string) =>
+    [`Pasa a tu cuenta: ${carried}.`, ...(left ? [`No pasa y se borra aquí: ${left}.`] : [])].join('\n'),
   stay: 'Seguir sin cuenta',
   /** P-43 (#374, ronda B de P-40): her work goes to the account; prices stay out and the window says so. */
   carry: 'Llevarlo a mi cuenta',

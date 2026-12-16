@@ -227,12 +227,16 @@ describe('Pedidos: entregados, por cobrar y calendario', () => {
   });
 
   it('Y: la agenda con «Saldo por leer» lleva el mismo aviso fijo con «Volver a leer»', async () => {
-    await show(shop(orders, { viewStale: true }));
+    const api = shop(orders, { viewStale: true, reread: vi.fn(async () => true) });
+    await show(api);
     expect(all()).toContain('Saldo por leer');
     expect(all()).not.toMatch(/Falta \$|Pagado/);
     expect(ui.rows.has('Por cobrar')).toBe(false);
     expect(ui.notices.map(({ text }) => text)).toContain(REFRESH_FAILED);
-    expect(ui.buttons.has('Volver a leer')).toBe(true);
+    const notice = ui.notices.find(({ text }) => text === REFRESH_FAILED)!;
+    expect(notice.action.label).toBe('Volver a leer');
+    await press(() => notice.action.onPress());
+    expect(api.reread).toHaveBeenCalled();
     await show(shop(orders));
     expect(ui.notices).toEqual([]);
   });
