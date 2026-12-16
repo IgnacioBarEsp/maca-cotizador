@@ -29,7 +29,7 @@ vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: 
 vi.mock('./art', () => ({ Icon: ({ name }: { name: string }) => createElement('span', { 'data-icon': name, 'aria-hidden': true }) }));
 vi.mock('expo-crypto', () => ({}));
 vi.mock('./sheet', () => ({ Modal: () => null, KeyboardRoom: () => null }));
-vi.mock('./NewClientSheet', () => ({ SheetField: () => null }));
+vi.mock('./SheetField', () => ({ SheetField: () => null }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   return {

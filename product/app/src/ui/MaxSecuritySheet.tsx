@@ -5,7 +5,7 @@ import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { passphraseProblem } from '../storage/web-crypto';
 import { Button, Notice, scalableSize, TextAction } from './kit';
-import { SheetField } from './NewClientSheet';
+import { SheetField } from './SheetField';
 import { KeyboardRoom, Modal, useSheetState } from './sheet';
 import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, radius, space, type } from './theme';

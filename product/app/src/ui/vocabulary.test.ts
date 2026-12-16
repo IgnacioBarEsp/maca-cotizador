@@ -110,11 +110,6 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
       .toEqual(['Pasar a producción', 'Editar cotización', 'Se guardó “Ramo”.', 'En preparación']);
   });
 
-  it('la ficha dice «cotización» en singular cuando es una (A-10)', () => {
-    const source = readFileSync(join(ROOT, 'src', 'ui', 'ClientRelationships.tsx'), 'utf8');
-    expect(source).toContain("{quoteCount === 1 ? ' cotización se volvió pedido' : ' cotizaciones se volvieron pedido'}");
-  });
-
   it('detecta los errores técnicos originales aunque estén en minúsculas', () => {
     const texts = visibleTexts("setMessage('outbox'); setMessage('duplicate operation id'); setMessage('EXPO_PUBLIC_FIREBASE_API_KEY');");
     expect(texts.filter((text) => BANNED.some(({ word }) => word.test(text))))

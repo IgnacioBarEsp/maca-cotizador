@@ -2,30 +2,42 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { clubView, type ClubOrderInput } from '../club/clubFlorece';
-import { ClubFloreceCard } from './ClubFloreceCard';
+import { clubMotive, clubView, type ClubOrderInput } from '../club/clubFlorece';
+import { ClubFloreceSheet, clubRowMeta } from './ClubFloreceCard';
 
 vi.mock('react-native', () => {
-  const block = ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
-    createElement('div', { 'aria-label': accessibilityLabel }, children);
+  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   return { Platform: { OS: 'web' }, StyleSheet: { create: (styles: object) => styles }, Text: block, View: block };
 });
 vi.mock('react-native-svg', () => ({ default: () => createElement('svg'), Circle: () => null, Ellipse: () => null }));
-vi.mock('./kit', () => ({
-  Button: ({ label }: { label: string }) => createElement('button', null, label),
-  Notice: ({ children }: { children: ReactNode }) => createElement('p', { role: 'alert' }, children),
-  Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) => createElement('button', { 'aria-label': accessibilityLabel }, children),
+vi.mock('./system/SystemProvider', () => ({ useSystem: () => ({ c: new Proxy({}, { get: () => '#000' }), t: new Proxy({}, { get: () => ({}) }) }) }));
+vi.mock('./system/BottomSheet', () => ({ SystemSheet: ({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) => createElement('section', { title }, children, footer) }));
+vi.mock('./system/Button', () => ({ SystemButton: ({ label }: { label: string }) => createElement('button', null, label) }));
+vi.mock('./system/ListRow', () => ({ ListRow: ({ title, meta }: { title: string; meta?: string }) => createElement('p', null, `${title}: ${meta}`) }));
+vi.mock('./system/Notice', () => ({
+  Notice: ({ text, action }: { text: string; action?: { label: string; accessibilityLabel?: string } }) =>
+    createElement('p', { role: 'alert' }, text, action && createElement('button', { 'aria-label': action.accessibilityLabel }, action.label)),
 }));
 
 const orders = (n: number): ClubOrderInput[] => Array.from({ length: n }, (_, i) => ({
   id: `o${i}`, clientId: 'c1', state: 'entregado', itemsCents: 68000, totalCents: 68000, createdAt: '2026-12-02T18:00:00Z',
 }));
-const draw = (list: ClubOrderInput[], extra: Partial<Parameters<typeof clubView>[0]> = {}) => renderToStaticMarkup(createElement(ClubFloreceCard, {
-  view: clubView({ clientIds: ['c1'], orders: list, payments: list.map((o) => ({ orderId: o.id, amountCents: o.totalCents })), stored: [], today: '2026-12-14', synced: true, ...extra }),
-  busy: false, error: null, onRedeem: () => {}, onUndo: () => {},
+const paid = (list: ClubOrderInput[]) => list.map((o) => ({ orderId: o.id, amountCents: o.totalCents }));
+const clubOf = (list: ClubOrderInput[], extra: Partial<Parameters<typeof clubView>[0]> = {}) => ({
+  view: clubView({ clientIds: ['c1'], orders: list, payments: paid(list), stored: [], today: '2026-12-14', synced: true, ...extra }),
+  busy: false, error: null, redeem: () => {}, undo: () => {}, motive: (id: string) => clubMotive(list.find((o) => o.id === id)!, paid(list)),
+});
+const draw = (list: ClubOrderInput[], extra: Partial<Parameters<typeof clubView>[0]> = {}) => renderToStaticMarkup(createElement(ClubFloreceSheet, {
+  open: true, onClose: () => {}, orders: list.map(({ id }) => ({ id, title: `Ramo ${id}` })), club: clubOf(list, extra),
 }));
 
-describe('ClubFloreceCard', () => {
+describe('hoja del Club Florece', () => {
+  it('en la ficha es un renglón: solo añade algo cuando hay algo que hacer', () => {
+    expect(clubRowMeta(clubOf(orders(3)).view)).toBeUndefined();
+    expect(clubRowMeta(clubOf(orders(8)).view)).toBe("Ya puede recibir su d'tallito sorpresa");
+    expect(draw(orders(1))).toContain('Ramo o0: Sumó 1 d&#x27;tallito');
+  });
+
   it('3 de 8: no redemption, no undo, no year, no «ver pedido»', () => {
     const html = draw(orders(3));
     expect(html).toContain('3 de 8');
