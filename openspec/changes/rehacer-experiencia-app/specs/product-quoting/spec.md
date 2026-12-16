@@ -40,7 +40,7 @@ The quote SHALL show, directly under the final price and without a disclosure, t
 - **AND WHEN** she writes that same amount instead and then adds a stem
 - **THEN** the written price stays fixed and the editor offers the new price at 100 %.
 
-#### Scenario: A discount can be sent without a reason
+#### Scenario: A discount below the lowest reference
 - **WHEN** the final price of that quote is 170.00, below the lowest reference price of 175.00
 - **THEN** the price sheet offers an optional reason and the florist can save and send it with the reason empty.
 

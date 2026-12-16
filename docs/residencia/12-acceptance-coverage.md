@@ -740,7 +740,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Reference prices and the final price | References and the effective factor | sin cobertura |
 | Reference prices and the final price | Choosing a reference price in one tap | sin cobertura |
 | Reference prices and the final price | A chosen reference follows the recipe | sin cobertura |
-| Reference prices and the final price | A discount needs a reason | sin cobertura |
+| Reference prices and the final price | A discount below the lowest reference | sin cobertura |
 | Reference prices and the final price | Only lines charged at their own price | sin cobertura |
 | Reference prices and the final price | Below the cost of the lines charged at their own price | sin cobertura |
 | Reference prices and the final price | Independent references in a new quote | sin cobertura |
