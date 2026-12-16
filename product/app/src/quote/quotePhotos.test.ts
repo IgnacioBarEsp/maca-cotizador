@@ -6,6 +6,7 @@ import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { convertOrder, defaultDelivery, readOrders } from '../order/repository';
+import { registerStoreSale } from '../order/storeSale';
 import { addPhoto, photoFields, readPhotos, removePhoto } from './referencePhotos';
 import { anotherVersion, closeSoldDraft, draftFromRecord, editDraft, loadQuotes, openScratchQuote, saveDraft, saveQuotePhotos } from './repository';
 
@@ -76,6 +77,26 @@ describe('fotos de la clienta en la cotización', () => {
     await closeSoldDraft(deps, quote.id);
     await closeSoldDraft(deps, 'no-existe');
     expect((await read()).status).toBe('cancelada');
+  });
+
+  it('guarda las fotos privadas y sus notas en la cotización y el pedido de una venta en tienda', async () => {
+    const { deps, quote, read } = await fixture();
+    const photos = [{ key: key('a'), note: 'Como esta' }, { key: key('b') }];
+    await saveQuotePhotos(deps, quote.id, photos);
+    // El recorrido real arma el borrador de la venta desde la cotización guardada, con sus fotos.
+    const draft = editDraft(draftFromRecord(await read()), { finalPriceCents: 50000 });
+    expect(draft.photos).toEqual(photos);
+    const order = await registerStoreSale(deps, 'pedido-venta', { kind: 'counter', id: 'cotizacion-venta', draft }, {
+      method: 'efectivo', name: '', note: '',
+    });
+
+    const counter = (await deps.store.getRecord('quote', 'cotizacion-venta'))!;
+    expect(readPhotos(counter.fields)).toEqual(photos);
+    expect(counter.fields).toMatchObject({ shareImage: false });
+    expect(counter.fields.sharePhotoKey ?? null).toBeNull();
+    const listed = readOrders(await deps.store.listRecords()).orders.find(({ id }) => id === order.id)!;
+    expect(readPhotos(listed.fields)).toEqual(photos);
+    expect(listed.fields.sharePhotoKey).toBeFalsy();
   });
 
   it('quitarlas todas deja la cotización sin fotos, y «Hacer otra versión» las copia', async () => {
