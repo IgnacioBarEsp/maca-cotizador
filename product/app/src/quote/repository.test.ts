@@ -420,7 +420,7 @@ describe('cotizaciones y clientes de la app', () => {
     expect((await loadQuotes(deps.store)).quotes[0]?.lines[0]).toMatchObject({ qty: '0.1234' });
   });
 
-  it('guarda un borrador con descuento mientras falta el motivo y lo exige antes de enviar', async () => {
+  it('guarda y envía una cotización con descuento y sin motivo', async () => {
     const { deps, draft, operations } = await fixture();
     const save = createQuoteAutosave(deps);
     const clientId = await addClient(deps);
@@ -429,11 +429,13 @@ describe('cotizaciones y clientes de la app', () => {
     const saved = await save.flush();
     expect(saved).toMatchObject({ finalPriceCents: 17000, finalReason: null, status: 'borrador' });
     if (!saved) throw new Error('No se guardó el borrador ficticio');
-    await expect(transitionQuote(deps, saved.id, 'enviada')).rejects.toThrow('Escribe el motivo');
-    expect(await operations()).toHaveLength(1);
-    save.change(editDraft(discounted, { finalReason: 'Ramo sencillo' }));
-    await expect(save.flush()).resolves.toMatchObject({ status: 'borrador', finalPriceCents: 17000, finalReason: 'Ramo sencillo' });
-    await expect(transitionQuote(deps, saved.id, 'enviada')).resolves.toMatchObject({ status: 'enviada' });
+    await expect(transitionQuote(deps, saved.id, 'enviada')).resolves.toMatchObject({
+      status: 'enviada', finalPriceCents: 17000, finalReason: null,
+    });
+    expect(await operations()).toHaveLength(2);
+    expect((await loadQuotes(deps.store)).quotes[0]).toMatchObject({
+      status: 'enviada', finalPriceCents: 17000, finalReason: null,
+    });
   });
 
   it('CA-COT-08: la temporada solo cambia las flores que la tienen y no borra el aviso de precios', async () => {
