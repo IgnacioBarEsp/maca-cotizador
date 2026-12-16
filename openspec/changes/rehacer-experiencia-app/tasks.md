@@ -92,6 +92,21 @@ El validador conserva el campo y el formato. Desplegar el Worker antes de distri
   - [x] Resultados de temporada solo en Ajustes; fechas fuertes en un interruptor; Club Florece en un renglón; sin textos técnicos en Ajustes.
   - [x] Modo Mostrador: salió con F2 (#419). El motivo solo se pide dentro de «Cambiar precio» cuando el precio baja del más barato; esa regla es del motor y sigue igual.
 
+- [ ] 5.4 Adaptar «Pagos por revisar» a P-55 dentro de Pedidos. Conservar fecha, selección, confirmación, descarga, avisos, protecciones y fallo de registro. Probar en Edge y con los casos de conciliación.
+
+### Revisión visual de Pagos por revisar
+
+Elegido por delegación **P-55, A-R2**. Se compararon A, revisión en la fila, y B, pantalla y hoja. La crítica independiente encontró un fallo Mayor de legibilidad en la hoja B al 200 %. A-R2 muestra fecha y pedidos juntos, con confirmación junto al importe y al pedido elegido.
+
+| Pregunta | Evidencia |
+| --- | --- |
+| Cercanía | Importe, fecha, pedido y confirmación están en la expansión. Un fallo deja el contexto a la vista con Reintentar. |
+| Alcance | Acción dentro de Pedidos y avisos sin tarjeta. Las acciones de colisión se limitan a Actualizar y Entendido. |
+| Símbolo | La palomita significa pedido elegido. El chevron abre o cierra la revisión. |
+| Familia visual | Serifa en sección, números tabulares, separadores y colores de P-55. Tinta en la nota de similitud. |
+
+Edge, datos ficticios, 360 × 800, 100 y 200 %. Ocho capturas de A-R2 sin desborde horizontal, mínimo de 48 px y sin excepciones de JavaScript. La prueba confirmó que cambiar de pedido desmarca la confirmación, el fallo conserva la revisión y la colisión no ofrece reasignación. Capturas locales en `RedTeam-MACA/rehacer/pagos-por-revisar/` con prefijo `A-R2-`.
+
 ## F6 Venta en tienda y cierre
 
 - [x] 6.1 Adaptar la venta desde «+» en Pedidos. Probar pago, entrega, recuperación y reversión. Revisar los recorridos restantes.
