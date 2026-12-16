@@ -23,36 +23,3 @@ export function welcomeIsOpen(state: WelcomeState | null, linkedCode: string | n
   if (replay) return true;
   return state !== null && !state.seen && !linkedCode;
 }
-
-// #352 (P-39): the tutorial of Precios y descuentos. One mark in this phone's meta, like `firstTip`.
-export const PRICING_TUTORIAL_META = 'tutorialPrecios';
-
-/** Seen once the meta says «si»; what memory knew survives the store change of a sign-in. */
-export function tutorialSeenFromMeta(value: string | null, now: boolean | null): boolean {
-  return value === 'si' || (now ?? false);
-}
-
-export interface PricingTutorialGate {
-  /** null while the meta loads. */
-  seen: boolean | null;
-  /** Opened from Ayuda › «Volver a ver». */
-  replay: boolean;
-  /** Precios can be changed: there is an account and nothing is saving. */
-  editable: boolean;
-  /** The one tip on Cotizar is still waiting: only one notice at a time in the whole app. */
-  firstTipPending: boolean;
-  /** A price conflict or failure waits for her review: the tutorial waits too. */
-  pendingReview: boolean;
-}
-
-/** The tutorial shows when asked from Ayuda, or the first time Precios is editable and no other notice waits. */
-export function pricingTutorialOn(gate: PricingTutorialGate): boolean {
-  if (gate.replay) return true;
-  if (gate.seen !== false) return false;
-  return gate.editable && !gate.firstTipPending && !gate.pendingReview;
-}
-
-/** «Entendido» marks it as seen only when it opened by itself; a replay from Ayuda or a view without account never does. */
-export function pricingTutorialMarks(gate: Pick<PricingTutorialGate, 'replay' | 'editable'>): boolean {
-  return !gate.replay && gate.editable;
-}

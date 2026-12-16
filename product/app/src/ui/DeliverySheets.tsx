@@ -193,7 +193,7 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
           {WEEK.filter((other) => other !== day).map((other) => {
             const on = chosen.includes(other);
             return (
-              <Chip key={other} role="checkbox" selected={on} label={capital(dayName(other))} disabled={writes.busy}
+              <Chip key={other} role="switch" selected={on} label={capital(dayName(other))} disabled={writes.busy}
                 onPress={() => setChosen((current) => on ? current.filter((entry) => entry !== other) : [...current, other])} />
             );
           })}

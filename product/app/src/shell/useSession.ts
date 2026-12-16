@@ -27,7 +27,7 @@ import { clearCredential, readCredential, saveCredential } from '../platform/vau
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { passwordField, type PasswordChange } from '../ui/passwordForm';
 import { networkStatus } from '../ui/useSavingSummary';
-import { FIRST_TIP_META, PRICING_TUTORIAL_META, tutorialSeenFromMeta, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
+import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
   AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
 } from '../sync/identity';
@@ -1188,23 +1188,6 @@ export function useSession() {
     setWelcome((now) => (now ? { ...now, tip: false } : now));
     void sessionRef.current?.store.setMeta({ [FIRST_TIP_META]: 'no' }).catch(() => undefined);
   }, []);
-  // #352 (P-39): the tutorial of Precios y descuentos, seen once; null while the meta loads.
-  const [pricingTutorialSeen, setPricingTutorialSeen] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!session) {
-      setPricingTutorialSeen(null);
-      return;
-    }
-    let live = true;
-    void session.store.getMeta(PRICING_TUTORIAL_META)
-      .then((value) => { if (live) setPricingTutorialSeen((now) => tutorialSeenFromMeta(value, now)); })
-      .catch(() => { if (live) setPricingTutorialSeen((now) => now ?? true); });
-    return () => { live = false; };
-  }, [session]);
-  const finishPricingTutorial = useCallback(() => {
-    setPricingTutorialSeen(true);
-    void sessionRef.current?.store.setMeta({ [PRICING_TUTORIAL_META]: 'si' }).catch(() => undefined);
-  }, []);
   const sendPasswordReset = useCallback(async (email: string): Promise<{ ok: boolean; message: string }> => {
     try {
       await sendResetLink(FIREBASE_API_KEY, email.trim());
@@ -1225,8 +1208,6 @@ export function useSession() {
     finishWelcome,
     dismissFirstTip,
     replayWelcome: () => setWelcomeReplay(true),
-    pricingTutorialSeen,
-    finishPricingTutorial,
     sendPasswordReset,
     /** P-30: «Máxima seguridad», off by default. */
     maxSecurity,

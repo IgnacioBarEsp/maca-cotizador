@@ -1,10 +1,10 @@
-// Los renglones de Ajustes (#416, 5.2): seis, con un dato real cada uno, y arriba un aviso solo si algo no se ha guardado.
+// Los renglones de Ajustes (#416, 5.2): uno por tema, con su dato real, y arriba un aviso solo si algo no se ha guardado.
 import { ROLE_LABELS, type Role } from '../../../shared/src/domain/accounts';
 import { DEFAULT_QUOTE_VALID_DAYS } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import type { QuoteBook } from '../quote/repository';
 
-export type SettingsPage = 'Precios' | 'Reglas' | 'Envios' | 'Avisos' | 'Cuenta' | 'Ayuda';
+export type SettingsPage = 'Precios' | 'Reglas' | 'Envios' | 'Avisos' | 'Temporada' | 'Cuenta' | 'Ayuda';
 
 export interface SettingsRow {
   page: SettingsPage;
@@ -46,6 +46,7 @@ export function settingsRows({ prices, book, delivery, notices, account, pending
     { page: 'Reglas', title: 'Reglas de cotización', meta: `Vigencia de ${validDays} ${validDays === 1 ? 'día' : 'días'} · anticipo de ${depositPercent} %` },
     { page: 'Envios', title: 'Envíos', meta: delivery },
     { page: 'Avisos', title: 'Avisos', meta: notices },
+    { page: 'Temporada', title: 'Resultados de temporada' },
     { page: 'Cuenta', title: 'Cuenta', meta: account, ...(pending ? { value: pendingBadge(pending) } : {}) },
     { page: 'Ayuda', title: 'Ayuda' },
   ];

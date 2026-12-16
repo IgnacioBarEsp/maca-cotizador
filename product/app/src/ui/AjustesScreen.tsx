@@ -1,4 +1,4 @@
-// Ajustes (#416, 5.2): seis renglones, como los ajustes del teléfono. El guardado solo aparece, arriba, cuando hay algo
+// Ajustes (#416, 5.2): un renglón por tema, como los ajustes del teléfono. El guardado solo aparece, arriba, cuando hay algo
 // que resolver; si todo está bien no dice nada (su detalle vive en Cuenta).
 import { View } from 'react-native';
 import { localDate } from '../../../shared/src/domain/quote';

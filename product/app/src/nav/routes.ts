@@ -32,6 +32,7 @@ export type StackParams = {
   Zonas: undefined;
   Avisos: undefined;
   Fechas: undefined;
+  Temporada: undefined;
   Cuenta: undefined;
   Personas: undefined;
   Contrasena: undefined;
@@ -45,7 +46,7 @@ const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
   NuevaCotizacion: 'Nueva cotización', ElegirRamo: 'Ramos', Presupuesto: 'Por presupuesto', Especial: 'Ramo especial',
   Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Apartar', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
   Pedido: 'Pedido', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
-  Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Cuenta: 'Cuenta',
+  Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Temporada: 'Resultados', Cuenta: 'Cuenta',
   Personas: 'Personas', Contrasena: 'Contraseña', Guardado: 'Guardado', Ayuda: 'Ayuda',
 };
 
@@ -63,4 +64,10 @@ export function routeLabel(route: RouteLike | undefined): string {
 export function previousLabel(routes: readonly (RouteLike & { key: string })[], key: string): string {
   const index = routes.findIndex((route) => route.key === key);
   return routeLabel(index > 0 ? routes[index - 1] : undefined);
+}
+
+/** Al cambiar de cuenta la pila empieza de nuevo: estas pantallas se vuelven a abrir, con Ajustes debajo. */
+export function settingsTrail(name: string | undefined): string[] {
+  if (name === 'Cuenta' || name === 'Guardado') return ['Ajustes', name];
+  return name && ['Ajustes', 'Precios', 'Reglas', 'Envios', 'Zonas', 'Avisos', 'Fechas', 'Temporada', 'Personas', 'Contrasena', 'Ayuda'].includes(name) ? ['Ajustes'] : [];
 }
