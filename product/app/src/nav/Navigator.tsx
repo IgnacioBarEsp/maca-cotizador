@@ -377,6 +377,7 @@ function ReserveDepositRoute({ navigation, route }: Props<'ApartarAnticipo'>) {
   const { forget, ...step } = useReserve(route.params.source.id);
   const { finishOrder } = useActions();
   return <ReserveDeposit {...step} {...route.params} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+    onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}
     onSaved={(order) => { finishOrder(order, undefined, 'Apartado'); forget(); }} />;
 }
 

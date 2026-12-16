@@ -1,6 +1,7 @@
 // Apartar en tres pasos (#416, F3): las pantallas montadas de verdad (react-dom/client sobre un DOM falso) y recorridas
 // como la florista, del día al anticipo. Se lee lo que llega a `convertOrder`. Los componentes del sistema son dobles que
 // guardan sus props por etiqueta; los datos son ficticios.
+import { readFileSync } from 'node:fs';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -155,20 +156,24 @@ async function mount({ depositPercent = 50, shareDepositPercent, change }: {
 } = {}) {
   const onBack = vi.fn();
   const onSaved = vi.fn();
+  let gestureEnabled = true;
+  const onSavingChange = vi.fn((saving: boolean) => { gestureEnabled = !saving; });
   let open: (id: string) => void;
+  let edgeBack: () => void;
   // Los pasos se desmontan al salir. La captura vive en el mismo hook que usa el navegador.
   function Flow({ api }: { api: SessionApi }) {
     const [step, setStep] = useState(0);
     const [quoteId, setQuoteId] = useState<string | null>(quote.id);
     const reserve = useReserveDrafts();
     open = (id) => { setQuoteId(id); setStep(0); };
+    edgeBack = () => { if (gestureEnabled) setStep((current) => Math.max(0, current - 1)); };
     if (quoteId === null) return null;
     const leave = () => { onBack(); setQuoteId(null); };
     const props = { api, source: { kind: 'quote' as const, id: quoteId }, backLabel: 'Atrás', draft: reserve.get(quoteId),
       onDraft: (next: Partial<ReserveDraft>) => reserve.update(quoteId, next), onBack: () => (step === 0 ? leave() : setStep(step - 1)) };
     return step === 0 ? createElement(ReserveDay, { ...props, onNext: () => setStep(1) })
       : step === 1 ? createElement(ReserveDelivery, { ...props, onNext: () => setStep(2) })
-        : createElement(ReserveDeposit, { ...props, orderId: 'pedido-nuevo', onSaved: (order) => { reserve.forget(quoteId); onSaved(order); } });
+        : createElement(ReserveDeposit, { ...props, orderId: 'pedido-nuevo', onSavingChange, onSaved: (order) => { reserve.forget(quoteId); onSaved(order); } });
   }
   const api = {
     phase: 'lista', message: '', setMessage() {}, ordersEnabled: true, viewStale: false, busy: false, reread: async () => true, conflicts: [],
@@ -184,7 +189,10 @@ async function mount({ depositPercent = 50, shareDepositPercent, change }: {
   await draw(api);
   /** La sesión cambia (por ejemplo, su mensaje) y la pantalla se vuelve a dibujar con ella. */
   const rerender = (patch: Partial<SessionApi>) => draw({ ...api, ...patch } as SessionApi);
-  return { api, onBack, onSaved, rerender, reopen: (id: string) => act(async () => { open(id); }) };
+  return { api, onBack, onSaved, rerender, onSavingChange,
+    reopen: (id: string) => act(async () => { open(id); }),
+    edgeBack: () => act(async () => { edgeBack(); }),
+  };
 }
 function chip(label: string) {
   const found = ui.chips.get(label);
@@ -467,6 +475,28 @@ describe('paso 9 · anticipo', () => {
     expect(ui.segmented.has('¿Ya recibiste el anticipo?')).toBe(true);
     await act(async () => { finish?.(); });
     expect(convert).toHaveBeenCalledTimes(1);
+  });
+
+  it('el gesto del borde se bloquea mientras se guarda y se habilita tras un fallo', async () => {
+    let finish: (() => void) | undefined;
+    const change = vi.fn(() => new Promise((resolve) => { finish = () => resolve(null); })) as unknown as SessionApi['change'];
+    const { edgeBack, onSavingChange, onSaved } = await mount({ change });
+    await toDeposit();
+    await answer('no');
+    await press();
+    expect(onSavingChange).toHaveBeenLastCalledWith(true);
+    await edgeBack();
+    expect(ui.footer!.action.label).toBe('Apartar');
+    await act(async () => { finish?.(); });
+    expect(onSavingChange.mock.calls).toEqual([[true], [false]]);
+    expect(onSaved).not.toHaveBeenCalled();
+    await edgeBack();
+    expect(ui.segmented.has('Entrega')).toBe(true);
+  });
+
+  it('la ruta conecta el guardado con el gesto de la pila nativa', () => {
+    const navigator = readFileSync(new URL('../nav/Navigator.tsx', import.meta.url), 'utf8');
+    expect(navigator).toContain('onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}');
   });
 
   it('salir de Apartar y guardar otra cotización conserva la captura de la primera', async () => {

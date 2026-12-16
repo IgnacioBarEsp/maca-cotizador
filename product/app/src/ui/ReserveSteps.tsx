@@ -161,7 +161,9 @@ export function ReserveDelivery({ api, backLabel, onBack, draft, onDraft, onNext
 const ANSWERS = [{ value: 'no', label: 'Todavía no' }, { value: 'si', label: 'Ya lo recibí' }] as const;
 
 /** Paso 9: guarda el pedido. «Todavía no» no anota ningún pago. */
-export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft, onDraft, onSaved }: ReserveStepProps & { orderId: string; onSaved: (order: OrderRecord) => void }) {
+export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft, onDraft, onSavingChange, onSaved }: ReserveStepProps & {
+  orderId: string; onSavingChange: (saving: boolean) => void; onSaved: (order: OrderRecord) => void;
+}) {
   const { c, t } = useSystem();
   const { quote, firstName } = useReserved({ api, source });
   const [busy, setBusy] = useState(false);
@@ -194,17 +196,20 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
     const passed = dateGap(draft, localDate(new Date()));
     if (passed) { setLate(`${passed}. Regresa y elige otro.`); return; }
     saving.current = true;
+    onSavingChange(true);
     setBusy(true);
+    let order: OrderRecord | null;
     try {
-      const order = await api.change((deps) => convertOrder(deps, orderId, source, deliveryInput(draft, summary)));
-      if (order) {
-        successHaptic();
-        playSound('liston');
-        onSaved(order);
-      }
+      order = await api.change((deps) => convertOrder(deps, orderId, source, deliveryInput(draft, summary)));
     } finally {
       saving.current = false;
+      onSavingChange(false);
       setBusy(false);
+    }
+    if (order) {
+      successHaptic();
+      playSound('liston');
+      onSaved(order);
     }
   };
 
@@ -216,7 +221,7 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
   );
 
   return (
-    <ReserveStep api={api} backLabel={backLabel} onBack={onBack} busy={busy} problem={late ?? (screenMessage(api.message) || undefined)}
+    <ReserveStep api={api} backLabel={backLabel} onBack={() => { if (!saving.current) onBack(); }} busy={busy} problem={late ?? (screenMessage(api.message) || undefined)}
       title={summary.suggested <= 0 ? '¿Ya pagó algo?' : firstName ? `${firstName} debe dar ${formatMoney(summary.suggested)}` : `Anticipo de ${formatMoney(summary.suggested)}`}
       detail={summary.suggested <= 0 ? undefined : shipping > 0 ? 'El envío se paga después, con lo que falta.' : `Es el ${percent} % para apartar.`}
       footer={{ ...reserveFooter(summary), action: { label: 'Apartar', busy, busyLabel: 'Apartando…', disabled: busy || reason !== null, reason: reason ?? undefined, onPress: () => void save() } }}>
