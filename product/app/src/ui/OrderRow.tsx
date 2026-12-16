@@ -1,5 +1,5 @@
 // Renglones con foto de un pedido y de una cotización (#416): los mismos en Hoy y en Pedidos.
-import { formatMoney, formatShopDate } from '../catalog/format';
+import { formatMoney, formatShopClockTime, formatShopDate } from '../catalog/format';
 import { agendaDayLabel, agendaLocation } from '../order/agenda';
 import { paymentSummary } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -36,7 +36,7 @@ export function OrderRow({ api, order, when, place = false, now, onPress }: {
   const payments = (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id);
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
   const closed = order.state === 'entregado' || order.state === 'cancelado';
-  const moment = when === 'dia' ? agendaDayLabel(order, now) : closed ? null : order.deliveryTime?.trim() || shift || 'Sin hora';
+  const moment = when === 'dia' ? agendaDayLabel(order, now) : closed ? null : (order.deliveryTime?.trim() && formatShopClockTime(order.deliveryTime)) || shift || 'Sin hora';
   return <ListRow title={order.description} leading={<Photo api={api} modelId={order.modelId} />} onPress={onPress} meta={[
     line(moment, client),
     ...(place && !closed ? [agendaLocation(order, api.orderData?.zones ?? [])] : []),

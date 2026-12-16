@@ -12,7 +12,7 @@ const ui = vi.hoisted(() => ({
 }));
 const textOf = vi.hoisted(() => {
   const read = (children: unknown): string => Array.isArray(children) ? children.map(read).join('') : children == null || typeof children === 'boolean' ? '' : String(children);
-  return (children: unknown) => read(children).replace(/ /g, ' ');
+  return (children: unknown) => read(children).replace(/\u00a0/g, ' ');
 });
 
 vi.mock('react-native', async () => {
@@ -46,7 +46,7 @@ vi.mock('./system/Button', () => ({ SystemButton: (props: Props) => { ui.buttons
 vi.mock('./system/Chips', () => ({ ActionChip: (props: Props) => { ui.buttons.set(props.label, props); return null; } }));
 vi.mock('./system/ListRow', () => ({ ListRow: (props: Props) => {
   ui.rows.set(props.title, props);
-  ui.lines.push([props.title, ...[props.meta].flat(), props.value].filter(Boolean).join(' | ').replace(/ /g, ' '));
+  ui.lines.push([props.title, ...[props.meta].flat(), props.value].filter(Boolean).join(' | ').replace(/\u00a0/g, ' '));
   return null;
 } }));
 vi.mock('./system/CalendarPicker', () => ({ CalendarPicker: (props: Props) => { ui.calendar = props; return null; } }));
@@ -118,7 +118,7 @@ describe('Pedidos: por entregar', () => {
 
   it('muestra la modalidad de recolección en su fila', async () => {
     await show(shop([order('x', { modality: 'recoleccion', state: 'en_produccion' })], { payments: [pay('x', 1000)] }));
-    expect(all()).toContain('Ramo x | 13:00 · Rosa Ficticia | Recoge en tienda | Armando · Pagado');
+    expect(all()).toContain('Ramo x | 1:00 p. m. · Rosa Ficticia | Recoge en tienda | Armando · Pagado');
   });
 
   it('sin pedidos lo dice y deja cotizar y vender', async () => {
@@ -134,7 +134,7 @@ describe('Pedidos: por entregar', () => {
 
   it('dice cuánto falta, si está pagado o si se pagó de más; un cancelado no habla de dinero', () => {
     for (const state of ['pendiente_anticipo', 'confirmado', 'en_produccion', 'listo', 'en_camino', 'entregado'] as const) {
-      expect([600n, 0n, -200n].map((balance) => agendaAmount(state, balance)?.replace(/ /g, ' '))).toEqual(['Falta $6.00', 'Pagado', 'Pagado de más $2.00']);
+      expect([600n, 0n, -200n].map((balance) => agendaAmount(state, balance)?.replace(/\u00a0/g, ' '))).toEqual(['Falta $6.00', 'Pagado', 'Pagado de más $2.00']);
       expect(agendaAmount(state, 600n, true)).toBe('Saldo por leer');
     }
     expect([agendaAmount('cancelado', 600n), agendaAmount('cancelado', 0n, true)]).toEqual([null, null]);

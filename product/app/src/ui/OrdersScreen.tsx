@@ -144,7 +144,7 @@ export function OrdersScreen({ api, onQuote, onSale, onOpen, onOpenQuote, onReco
               <View>
                 <View style={styles.titleRow}>
                   <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[t.sheetTitle, styles.shrink, { color: c.ink }]}>{focus.kind === 'dia' ? dayTitle(focus.date) : 'Por cobrar'}</Text>
-                  <SystemButton level="terciario" inline label="Ver todos" onPress={() => setFocus(null)} />
+                  <View style={styles.edge}><SystemButton level="terciario" inline label="Ver todos" onPress={() => setFocus(null)} /></View>
                 </View>
                 {focus.kind === 'cobrar' && debt?.count ? <Text style={[t.body, { color: c.ink }]}>{`${formatMoney(debt.totalCents)} en ${debt.count === 1 ? '1 pedido' : `${debt.count} pedidos`}`}</Text> : null}
               </View>
@@ -224,6 +224,8 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.page, paddingTop: spacing.s16, paddingBottom: spacing.s24 },
   header: { gap: spacing.s12, paddingBottom: spacing.s16 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s12 },
+  // El texto llega al margen; su zona de toque sobresale 12.
+  edge: { marginRight: -spacing.s12 },
   searchRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.s4 },
   search: { flex: 1, minWidth: 0 },
   section: { marginTop: spacing.s24 },
