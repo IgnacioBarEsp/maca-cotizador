@@ -101,7 +101,7 @@ import { QuoteShareScreen } from './QuoteShareScreen';
 
 const LONG = 'Guardamos la imagen. El texto quedó copiado; pégalo en el chat';
 
-// ── DOM falso mínimo, como OrderWizard.save.test.ts: los dobles no dibujan nodos, solo hace falta que react-dom monte.
+// ── DOM falso mínimo, como ReserveSteps.test.ts: los dobles no dibujan nodos, solo hace falta que react-dom monte.
 function makeNode(nodeType: number, tagName = ''): Record<string, any> {
   const node: Record<string, any> = {
     nodeType, tagName, childNodes: [], style: {}, namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: null, parentNode: null,

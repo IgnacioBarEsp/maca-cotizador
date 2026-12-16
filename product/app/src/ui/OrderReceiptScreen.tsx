@@ -1,5 +1,8 @@
+// Comprobante del pedido (#416, paso 10): el documento que recibe la clienta, con el mismo papel que su cotización, y un
+// solo botón para enviarlo. Nada privado entra aquí: solo lo que deja pasar `projectReceipt`.
+import { Check, Share2 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { projectReceipt, receiptBreakdownLines, receiptPhotoKey, receiptText, type PublicReceipt } from '../order/receipt';
 import type { OrderRecord } from '../order/repository';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
@@ -7,11 +10,23 @@ import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../pl
 import { StaleViewNotice } from './StaleViewNotice';
 import type { SessionApi } from '../shell/useSession';
 import { useImageSource } from './useImage';
-import { AmountPanel, BackBar, Body, Button, Screen, Title, useBack } from './kit';
-import { EditorialFolio, GoldDrawing } from './OrderKit';
-import { color, fontAssets, radius, space, TARGET, type } from './theme';
+import { useBack } from './kit';
+import { ActionFooter } from './system/ActionFooter';
+import { Bow } from './system/Bow';
+import { Notice } from './system/Notice';
+import { SystemProvider, useSystem } from './system/SystemProvider';
+import { heights, radii, spacing } from './system/tokens';
+import { TopBar } from './system/TopBar';
 
-export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; order: OrderRecord; onBack: () => void }) {
+type Props = { api: SessionApi; order: OrderRecord; backLabel?: string; onBack: () => void };
+
+// El documento siempre sale en papel claro, así que la pantalla también.
+export function OrderReceiptScreen(props: Props) {
+  return <SystemProvider scheme="dia"><Receipt {...props} /></SystemProvider>;
+}
+
+function Receipt({ api, order, backLabel = 'Pedido', onBack }: Props) {
+  const { c, t } = useSystem();
   const [selection, setSelection] = useState({ checked: false, token: 0 });
   const selected = selection.checked;
   const selectionToken = selection.token;
@@ -119,8 +134,8 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
     : preparingImage
       ? 'Preparando…'
       : captureProblem
-        ? 'Compartir texto'
-        : 'Compartir';
+        ? 'Enviar texto'
+        : 'Enviar';
   const webSpace = Platform.OS === 'web' ? {
     onKeyDown: (event: { key?: string; repeat?: boolean; preventDefault?: () => void }) => {
       if (event.repeat) return;
@@ -131,47 +146,30 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
     },
   } : {};
 
-  const footer = (
-    <View style={styles.footer}>
-      <Button
-        compact
-        variant="quiet"
-        label={shareLabel}
-        accessibilityLabel={shareLabel}
-        disabled={shareDisabled}
-        onPress={() => void share()}
-        style={styles.footerAction}
-      />
-    </View>
-  );
+  const problem = feedback.startsWith('No pude') ? feedback : feedback === '' && captureProblem ? 'No pude preparar la imagen.' : '';
+  const totals = receiptBreakdownLines(receipt);
 
   // R2 de Astra (A): after a write whose view was not read again, the payments here may be old. Nothing is projected or
   // shared until a read works: a receipt with an old balance would go to the client.
   if (api.viewStale) return (
-    <View style={styles.root}>
-      <BackBar label="Pedido" onPress={onBack} />
-      <Screen contentStyle={styles.content}>
-        <Title>Comprobante del pedido</Title>
+    <View style={[styles.root, { backgroundColor: c.bg }]}>
+      <TopBar backLabel={backLabel} onBack={onBack} />
+      <View style={styles.content}>
+        <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>Comprobante</Text>
         <StaleViewNotice api={api} label="Volver a leer el pedido" />
-        <Body>El comprobante se ve al volver a leer el pedido.</Body>
-      </Screen>
+        <Text style={[t.body, { color: c.ink }]}>El comprobante se ve al volver a leer el pedido.</Text>
+      </View>
     </View>
   );
 
   return (
-    <View style={styles.root}>
-      <BackBar label="Pedido" onPress={onBack} />
-      <Screen footer={footer} contentStyle={styles.content}>
-        <Title>Comprobante del pedido</Title>
-        <View ref={card} testID="receipt-card" collapsable={false} style={styles.card}
+    <View style={[styles.root, { backgroundColor: c.bg }]}>
+      <TopBar backLabel={backLabel} onBack={onBack} />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>Comprobante</Text>
+        {problem !== '' ? <Notice tone="terracota" text={problem} /> : feedback !== '' ? <Notice tone="pizarra" text={feedback} /> : null}
+        <View ref={card} testID="receipt-card" collapsable={false} style={[styles.card, { backgroundColor: c.surface }]}
           onLayout={({ nativeEvent: { layout: { width, height } } }) => setLayout(width + 'x' + height)}>
-          <View style={styles.header}>
-            <Text style={styles.brand}>{receipt.brand}</Text>
-            <GoldDrawing kind="gift" size={36} />
-            <EditorialFolio value={receipt.folio} />
-            <Title size="title">{receipt.title}</Title>
-            <Body muted center>{receipt.state}</Body>
-          </View>
           {visiblePhoto && (
             <Image
               key={selectionToken}
@@ -192,24 +190,36 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
               }}
             />
           )}
-          <Body center>{receipt.delivery}</Body>
-          {receiptBreakdownLines(receipt).length > 0 && (
-            <View testID="receipt-breakdown">
-              {receiptBreakdownLines(receipt).map((line) => {
-                const [label, amount] = line.split(' · ');
-                return (
-                  <View key={line} accessible style={styles.sumRow}>
-                    <Body muted>{label}</Body>
-                    <View style={styles.sumAmount}><Body>{amount}</Body></View>
-                  </View>
-                );
-              })}
+          <View style={styles.paper}>
+            <Text style={[t.cardTitle, styles.center, { color: c.ink }]}>{receipt.title}</Text>
+            <Text style={[t.rowTitle, styles.center, { color: c.ink }]}>{receipt.delivery}</Text>
+            <Text style={[t.meta, styles.center, { color: c.meta }]}>{receipt.state}</Text>
+            <View style={[styles.sums, { borderColor: c.line }]}>
+              {totals.length > 0 && (
+                <View testID="receipt-breakdown" style={styles.breakdown}>
+                  {totals.map((line) => {
+                    const [label, amount] = line.split(' · ');
+                    return (
+                      <View key={line} accessible style={styles.sumRow}>
+                        <Text style={[t.body, { color: c.meta }]}>{label}</Text>
+                        <Text style={[t.body, t.money, styles.amount, { color: c.ink }]}>{amount}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+              <View accessible style={styles.sumRow}>
+                <Text style={[t.rowTitle, { color: c.ink }]}>Total</Text>
+                <Text style={[t.footerFigure, styles.amount, { color: c.ink }]}>{receipt.total}</Text>
+              </View>
+              <View style={styles.sumRow}>
+                <Text style={[t.body, t.money, { color: c.ink }]}>{receipt.paid}</Text>
+                <Text style={[t.rowTitle, t.money, styles.amount, { color: c.ink }]}>{receipt.balance}</Text>
+              </View>
             </View>
-          )}
-          <AmountPanel plain label="Total" amount={receipt.total} />
-          <View style={styles.paymentRow}>
-            <Body>{receipt.paid}</Body>
-            <Body>{receipt.balance}</Body>
+            <Bow size={32} />
+            <Text style={[t.sheetTitle, styles.center, { color: c.ink }]}>{receipt.brand}</Text>
+            <Text style={[t.meta, styles.center, { color: c.meta }]}>Pedido {receipt.folio}</Text>
           </View>
         </View>
         {photo && (
@@ -220,55 +230,34 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
             disabled={busy}
             onPress={togglePhoto}
             {...webSpace}
-            style={({ pressed }) => [styles.checkboxRow, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.checkboxRow, pressed && { backgroundColor: c.selected }]}
           >
-            <Text style={styles.checkboxLabel}>Incluir la foto del ramo</Text>
-            <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.checkboxBox}>
-              {selected && <Text style={styles.checkboxMark}>✓</Text>}
+            <Text style={[t.body, styles.checkboxLabel, { color: c.ink }]}>Incluir la foto del ramo</Text>
+            <View aria-hidden importantForAccessibility="no-hide-descendants"
+              style={[styles.checkboxBox, { borderColor: selected ? c.primary : c.fieldBorder, backgroundColor: selected ? c.primary : c.surface }]}>
+              {selected && <Check size={16} strokeWidth={3} color={c.onPrimary} />}
             </View>
           </Pressable>
         )}
-        {feedback !== '' ? (
-          <Text accessibilityLiveRegion="polite" style={feedback.startsWith('No pude') ? styles.errorText : styles.statusText}>
-            {feedback}
-          </Text>
-        ) : captureProblem ? (
-          <Text accessibilityLiveRegion="polite" style={styles.errorText}>No pude preparar la imagen.</Text>
-        ) : null}
-      </Screen>
+      </ScrollView>
+      <ActionFooter action={{ label: shareLabel, icon: Share2, haptic: true, disabled: shareDisabled, onPress: () => void share() }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.cream },
-  content: { paddingBottom: space.xxl },
-  card: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: radius.xl, padding: space.lg, gap: space.sm },
-  header: { alignItems: 'center', gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: space.md },
-  brand: { ...type.heading, textAlign: 'center', color: color.ink, fontFamily: fontAssets.serif },
-  photo: { width: '100%', height: 126, borderRadius: radius.md },
-  // The amounts line up with the total below, so the card reads as a sum (P-15). The labels take the size of
-  // «Total» and share its baseline, so the parts never look stronger than the result (review of #281).
-  sumRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: space.sm },
-  // A long amount that drops to its own line stays at the right edge, under the total (review of #281, Q).
-  sumAmount: { marginLeft: 'auto' },
-  paymentRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
-  checkboxRow: {
-    minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md,
-    borderTopWidth: 1, borderTopColor: color.line, paddingVertical: space.xs,
-  },
-  checkboxLabel: { ...type.strong, flex: 1 },
-  checkboxBox: {
-    width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: color.ink,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: color.paper,
-  },
-  checkboxMark: { fontFamily: fontAssets.sansBold, fontSize: 13, lineHeight: 16, color: color.ink },
-  footer: {
-    minHeight: 56, borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.cream,
-    paddingHorizontal: space.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end',
-  },
-  footerAction: { minHeight: TARGET, minWidth: TARGET, paddingHorizontal: space.xs },
-  errorText: { ...type.small, color: color.danger },
-  statusText: { ...type.small, color: color.muted },
-  pressed: { opacity: 0.8 },
+  root: { flex: 1 },
+  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.s32, gap: spacing.s16 },
+  card: { overflow: 'hidden' },
+  photo: { width: '100%', aspectRatio: 4 / 5 },
+  paper: { alignItems: 'center', gap: spacing.s8, paddingHorizontal: spacing.page, paddingVertical: spacing.s24 },
+  center: { textAlign: 'center' },
+  sums: { alignSelf: 'stretch', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: spacing.s16, marginVertical: spacing.s8, gap: spacing.s8 },
+  breakdown: { gap: spacing.s8 },
+  // Los importes quedan a la derecha, en columna con el total; uno muy largo baja a su renglón sin perder esa orilla.
+  sumRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.s8 },
+  amount: { marginLeft: 'auto' },
+  checkboxRow: { minHeight: heights.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s12 },
+  checkboxLabel: { flex: 1 },
+  checkboxBox: { width: 24, height: 24, borderRadius: radii.control, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });
