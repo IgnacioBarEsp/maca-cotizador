@@ -3,11 +3,15 @@
 import { act, createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// useTextScale mide 1 rem con getComputedStyle; el DOM falso de estas pruebas no lo trae.
+(globalThis as Record<string, unknown>).getComputedStyle = () => ({ fontSize: '16px' });
+
 type Props = Record<string, any>;
 const ui = vi.hoisted(() => ({
   lines: [] as string[], rows: new Map<string, Record<string, any>>(), buttons: new Map<string, Record<string, any>>(), notices: [] as Record<string, any>[],
   search: null as Record<string, any> | null, tabs: null as Record<string, any> | null, calendar: null as Record<string, any> | null, confirm: null as Record<string, any> | null,
   back: null as (() => void) | null,
+  fontScale: 1,
   reset() { this.lines = []; this.rows.clear(); this.buttons.clear(); this.notices = []; this.tabs = null; this.calendar = null; this.confirm = null; this.back = null; },
 }));
 const textOf = vi.hoisted(() => {
@@ -20,6 +24,7 @@ vi.mock('react-native', async () => {
   const box = ({ children }: Props) => h(Fragment, null, children);
   return {
     Platform: { OS: 'android' }, StyleSheet: { create: <T,>(styles: T) => styles }, View: box,
+    useWindowDimensions: () => ({ width: 360, height: 800, fontScale: ui.fontScale, scale: 1 }),
     FlatList: ({ data, renderItem, ListHeaderComponent }: Props) => h(Fragment, null, ListHeaderComponent,
       data.map((item: { key: string }, index: number) => h(Fragment, { key: item.key }, renderItem({ item, index })))),
     Text: ({ children }: Props) => { ui.lines.push(textOf(children)); return null; },
@@ -96,7 +101,7 @@ const tap = (label: string) => press(() => (ui.buttons.get(label) ?? ui.rows.get
 const tab = (id: string) => press(() => ui.tabs!.onChange(id));
 const type = (text: string) => press(() => ui.search!.onChangeText(text));
 const all = () => ui.lines.join('\n');
-beforeEach(() => Object.values(spies).forEach((spy) => spy.mockClear()));
+beforeEach(() => { Object.values(spies).forEach((spy) => spy.mockClear()); ui.fontScale = 1; });
 
 describe('Pedidos: por entregar', () => {
   it('pone los atrasados primero, con su fecha, y después un título por día', async () => {
@@ -294,6 +299,66 @@ describe('Pedidos: cotizaciones y búsqueda', () => {
     expect(all()).toContain('No encontré «nadie».');
     await press(ui.back!);
     expect(ui.search!.value).toBe('');
+    expect(ui.tabs!.value).toBe('entregados');
+  });
+});
+
+describe('Pedidos: teclado en las pestañas', () => {
+  const orders = [order('hoy')];
+
+  async function tabKey(key: string) {
+    const preventDefault = vi.fn();
+    await press(() => ui.tabs!.onKeyDown(ui.tabs!.value as string, { key, preventDefault }));
+    return preventDefault;
+  }
+  const focusNodes = () => {
+    const focused: string[] = [];
+    for (const id of ['entregar', 'cotizaciones', 'entregados']) {
+      ui.tabs!.tabRef(id, { focus: () => focused.push(id) });
+    }
+    return focused;
+  };
+
+  it('en fila mueve con izquierda/derecha, Home/End y enfoca la elegida; ignora arriba/abajo', async () => {
+    await show(shop(orders));
+    const focused = focusNodes();
+    expect(ui.tabs!.stack).toBe(false);
+    expect(await tabKey('ArrowRight')).toHaveBeenCalled();
+    expect(ui.tabs!.value).toBe('cotizaciones');
+    expect(focused).toEqual(['cotizaciones']);
+    await tabKey('ArrowRight');
+    expect(ui.tabs!.value).toBe('entregados');
+    await tabKey('ArrowRight');
+    expect(ui.tabs!.value).toBe('entregar');
+    await tabKey('ArrowLeft');
+    expect(ui.tabs!.value).toBe('entregados');
+    await tabKey('Home');
+    expect(ui.tabs!.value).toBe('entregar');
+    await tabKey('End');
+    expect(ui.tabs!.value).toBe('entregados');
+    expect(focused).toEqual(['cotizaciones', 'entregados', 'entregar', 'entregados', 'entregar', 'entregados']);
+    expect(await tabKey('ArrowDown')).not.toHaveBeenCalled();
+    expect(ui.tabs!.value).toBe('entregados');
+  });
+
+  it('en columna mueve con arriba/abajo, Home/End y enfoca la elegida; ignora izquierda/derecha', async () => {
+    ui.fontScale = 1.5;
+    await show(shop(orders));
+    const focused = focusNodes();
+    expect(ui.tabs!.stack).toBe(true);
+    expect(await tabKey('ArrowDown')).toHaveBeenCalled();
+    expect(ui.tabs!.value).toBe('cotizaciones');
+    expect(focused).toEqual(['cotizaciones']);
+    await tabKey('ArrowDown');
+    expect(ui.tabs!.value).toBe('entregados');
+    await tabKey('ArrowUp');
+    expect(ui.tabs!.value).toBe('cotizaciones');
+    await tabKey('Home');
+    expect(ui.tabs!.value).toBe('entregar');
+    await tabKey('End');
+    expect(ui.tabs!.value).toBe('entregados');
+    expect(focused).toEqual(['cotizaciones', 'entregados', 'cotizaciones', 'entregar', 'entregados']);
+    expect(await tabKey('ArrowLeft')).not.toHaveBeenCalled();
     expect(ui.tabs!.value).toBe('entregados');
   });
 });

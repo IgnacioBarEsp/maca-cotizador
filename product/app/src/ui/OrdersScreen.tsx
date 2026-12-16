@@ -1,7 +1,7 @@
 // Pedidos (#416, 5.1): lo que falta entregar, las cotizaciones y lo entregado, en tres pestañas; un buscador para todo, el
 // calendario y «Por cobrar». Un solo botón lleno, abajo: «Nueva cotización».
 import { CalendarDays, Plus } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
@@ -30,6 +30,7 @@ import { Notice } from './system/Notice';
 import { SystemSearch } from './system/SearchField';
 import { useSystem } from './system/SystemProvider';
 import { Tabs } from './system/Tabs';
+import { LARGE_TEXT, useTextScale } from './textScale';
 import { spacing } from './system/tokens';
 
 const TABS = [{ id: 'entregar', label: 'Por entregar' }, { id: 'cotizaciones', label: 'Cotizaciones' }, { id: 'entregados', label: 'Entregados' }] as const;
@@ -62,6 +63,7 @@ export interface OrdersScreenProps {
 }
 
 export function OrdersScreen({ api, onQuote, onSale, onOpen, onOpenQuote, onRecover, requested, onRequestSeen }: OrdersScreenProps) {
+  const stackTabs = useTextScale() >= LARGE_TEXT;
   const { c, t } = useSystem();
   const now = useQuoteClock();
   const [tab, setTab] = useState<OrdersTab>(requested ?? 'entregar');
@@ -70,7 +72,22 @@ export function OrdersScreen({ api, onQuote, onSale, onOpen, onOpenQuote, onReco
   const [calendar, setCalendar] = useState(false);
   const [opened, setOpened] = useState(false);
   const [lastOpenedOrder, setLastOpenedOrder] = useState<{ id: string; seq: number } | null>(null);
+  const tabRefs = useRef<Partial<Record<OrdersTab, View | null>>>({});
   const go = (next: OrdersTab) => { setTab(next); setFocus(null); setOpened(false); };
+  const onTabKey = (current: OrdersTab, event: KeyboardEvent) => {
+    const index = TABS.findIndex((item) => item.id === current);
+    const back = stackTabs ? event.key === 'ArrowUp' : event.key === 'ArrowLeft';
+    const forward = stackTabs ? event.key === 'ArrowDown' : event.key === 'ArrowRight';
+    let next: OrdersTab | null = null;
+    if (event.key === 'Home') next = TABS[0].id;
+    else if (event.key === 'End') next = TABS[TABS.length - 1]!.id;
+    else if (back) next = TABS[(index - 1 + TABS.length) % TABS.length]!.id;
+    else if (forward) next = TABS[(index + 1) % TABS.length]!.id;
+    if (!next) return;
+    event.preventDefault();
+    go(next);
+    (tabRefs.current[next] as unknown as { focus?: () => void } | null)?.focus?.();
+  };
   useEffect(() => {
     if (!requested) return;
     go(requested);
@@ -155,7 +172,8 @@ export function OrdersScreen({ api, onQuote, onSale, onOpen, onOpenQuote, onReco
               </View>
             ) : (
               <View>
-                <Tabs items={TABS} value={tab} label="Vistas de Pedidos" onChange={go} />
+                <Tabs items={TABS} value={tab} label="Vistas de Pedidos" onChange={go} onKeyDown={onTabKey}
+                  tabRef={(id, node) => { tabRefs.current[id] = node; }} stack={stackTabs} />
                 {tab !== 'cotizaciones' && debt?.count ? (
                   <ListRow title="Por cobrar" meta={debt.count === 1 ? '1 pedido' : `${debt.count} pedidos`} value={formatMoney(debt.totalCents)} onPress={() => setFocus({ kind: 'cobrar' })} />
                 ) : null}
