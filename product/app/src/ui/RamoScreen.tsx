@@ -174,7 +174,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
     if (check.target === 'size') return { text: `El precio de «${check.sizeLabel.trim()}» es demasiado alto. Baja cuántas veces cambia.`, panel: { kind: 'tamano', id: check.sizeId } };
     if (check.reason === 'overflow') return { text: 'El precio del ramo es demasiado alto. Revisa las cantidades.' };
     const gone = lines.find((line) => !byId.has(line.materialId));
-    return { text: 'Una flor o insumo de la receta ya no está en tu catálogo. Cámbialo por otro.', panel: gone ? { kind: 'linea', key: gone.key, pick: 'cambiar' } : undefined };
+    return { text: 'Una flor o insumo de la receta ya no está en tu catálogo. Cámbialo por otro o quítalo.', panel: gone ? { kind: 'linea', key: gone.key, pick: 'cambiar' } : undefined };
   };
 
   const save = async (): Promise<boolean> => {
@@ -221,7 +221,10 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
     setPanel(null);
     // Con cambios sin guardar, esto es un cambio más: se guarda con los otros.
     if (dirty) { setActiveState(!active); return; }
-    const ok = await api.change((deps) => setActive(deps, 'model', model.id, !active).then(() => true));
+    // Mientras se escribe, la ficha no acepta otro toque ni cambios: al terminar sale sin preguntar.
+    writing.current = true;
+    setSaving(true);
+    const ok = await api.change((deps) => setActive(deps, 'model', model.id, !active).then(() => true)).finally(() => { writing.current = false; setSaving(false); });
     if (!ok) return;
     if (active) onGone(shortToast(`${model.name} ya no se ofrece`, 'El ramo ya no se ofrece'), () => { void api.change((deps) => setActive(deps, 'model', model.id, true)); });
     else toast.show({ text: 'El ramo se ofrece otra vez' });
@@ -272,9 +275,13 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
       if (!line) return { title: 'Receta', body: null };
       const material = byId.get(line.materialId);
       const title = material?.name ?? 'Ya no está en tu catálogo';
+      const removeLine = (
+        <SystemButton label="Quitar del ramo" level="terciario" destructive onPress={() => { closePanel(); setLines((current) => current.filter((entry) => entry.key !== line.key)); }} />
+      );
       if (view.pick) {
         const changing = view.pick === 'cambiar';
-        return { title: changing ? `Cambiar ${material ? title : 'por otra'}` : 'Agregar una opción', body: (
+        // Un renglón cuya flor ya no existe abre aquí: si no hay otra que elegir, siempre queda quitarlo.
+        return { title: changing ? `Cambiar ${material ? title : 'por otra'}` : 'Agregar una opción', footer: changing && !material ? removeLine : undefined, body: (
           <MaterialPicker key={view.pick} materials={materials} exclude={new Set([line.materialId, ...(changing ? [] : line.alternatives)])} empty="No hay otras flores o insumos."
             onPick={(picked) => {
               updateLine(line.key, changing
@@ -290,7 +297,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
       return { title, footer: (
         <>
           {done}
-          <SystemButton label="Quitar del ramo" level="terciario" destructive onPress={() => { closePanel(); setLines((current) => current.filter((entry) => entry.key !== line.key)); }} />
+          {removeLine}
         </>
       ), body: (
         <>
@@ -374,7 +381,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
 
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
-      <TopBar backLabel={backLabel} onBack={onBack} trailing={model ? <IconButton icon={EllipsisVertical} label="Opciones del ramo" onPress={() => setPanel({ kind: 'mas' })} /> : undefined} />
+      <TopBar backLabel={backLabel} onBack={onBack} trailing={model ? <IconButton icon={EllipsisVertical} label="Opciones del ramo" onPress={() => { if (!writing.current) setPanel({ kind: 'mas' }); }} /> : undefined} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <PhotoField photo={photo} disabled={saving} />
         <View style={styles.identity}>
@@ -387,7 +394,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
         {notice ? <Notice tone="ocre" text={notice} /> : null}
         {problem && !panel ? <Notice tone="terracota" text={problem} /> : null}
         {api.message ? <Notice tone="terracota" text={api.message} /> : null}
-        {!active ? <Notice text="Este ramo está archivado: no sale al cotizar." action={{ label: 'Ofrecer', onPress: () => void toggleOffer() }} /> : null}
+        {!active ? <Notice text="Este ramo está archivado: no sale al cotizar." action={{ label: 'Ofrecer', disabled: saving, onPress: () => void toggleOffer() }} /> : null}
 
         <View>
           <Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>Receta</Text>
@@ -420,7 +427,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
       {editing || active ? (
         <View onLayout={reserveToast} style={styles.footer}>
           {editing ? <SystemButton label="Guardar" busy={saving} busyLabel="Guardando…" disabled={photo.picking || !dirty} onPress={() => void save()} />
-            : <SystemButton label="Cotizar este ramo" onPress={quote} />}
+            : <SystemButton label="Cotizar este ramo" disabled={saving} onPress={quote} />}
         </View>
       ) : null}
 

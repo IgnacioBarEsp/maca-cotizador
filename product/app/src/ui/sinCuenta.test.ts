@@ -16,5 +16,5 @@ describe('modo sin cuenta', () => {
     expect(nav).toContain("nav.navigate('Ajustes', { open: 'cuenta' })");
     expect(nav).toContain("onSettings={() => { api.setMessage(''); nav.navigate('Ajustes'); }}");
   });
-  // «Un ramo nuevo sin nada escrito no cuenta como cambiado» se prueba montado, en RamoScreen.test.ts.
+  // «Un ramo nuevo sin nada escrito no cuenta como cambiado» se prueba montado, en catalogMounted.test.ts.
 });

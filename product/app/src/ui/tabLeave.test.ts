@@ -20,28 +20,18 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
     expect(nav).toContain('if (action) navigation.dispatch(action);');
   });
 
-  it('la carga desde Excel se registra como guarda y pregunta con la ventana de la casa antes de perder el avance', () => {
+  it('salir de la carga desde Excel con avance pregunta con la ventana de la casa; descartar sale y avisa a Catálogo', () => {
     const screen = source('ImportScreen.tsx');
-    expect(screen).toMatch(/onGuardChange\?: \(guard: null \| \(\(onLeave\?: \(\) => void\) => boolean\)\) => void/);
-    expect(screen).toContain('onGuardChange?.(requestTabLeave);');
-    expect(screen).toContain('return () => onGuardChange?.(null);');
-    expect(screen).toMatch(/const requestTabLeave = useCallback\([\s\S]*tabLeave\(writing\.current, progressRef\.current\)/);
     expect(screen).toMatch(/<ConfirmWindow open=\{leaving\}/);
-    expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
+    expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);/);
+    // El botón de atrás del teléfono hace lo mismo que «‹ Catálogo».
+    expect(screen).toContain("useBack(back, api.phase === 'lista');");
   });
 
   it('«‹ Catálogo» dentro de la carga desde Excel decide con importBack antes de salir', () => {
     const screen = source('ImportScreen.tsx');
     const back = screen.slice(screen.indexOf('const back = () => {'), screen.indexOf('useBack(back,'));
     expect(back).toMatch(/importBack\(\{ writing: writing\.current, leaving, progress: progressRef\.current \}\)/);
-  });
-
-  it('decide entre salir, quedarse quieta mientras guarda o preguntar', async () => {
-    const { tabLeave } = await import('./tabLeave');
-    expect(tabLeave(false, false)).toBe('salir');
-    expect(tabLeave(false, true)).toBe('preguntar');
-    expect(tabLeave(true, true)).toBe('quedarse');
-    expect(tabLeave(true, false)).toBe('quedarse');
   });
 
   it('la carga desde Excel tiene avance solo cuando hay algo que cargar o una lista pegada en curso', async () => {

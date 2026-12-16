@@ -3,7 +3,7 @@
 // Sin archivo (se canceló el selector o se cambió) ofrece elegir otro, el catálogo completo o pegar las celdas; lo
 // pegado se revisa con «Revisar la lista», para que el plan no cambie mientras se escribe.
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
 import { importCatalogFlexible, importColumnLabels, type SheetReading } from '../../../shared/src/domain/catalog-import-flexible';
@@ -17,7 +17,6 @@ import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files'
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, BackBar, BackCopy, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
 import { unitWord } from './labels';
-import { tabLeave } from './tabLeave';
 import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, space, type } from './theme';
 
@@ -205,9 +204,8 @@ export function importBack({ writing, leaving, progress }: {
   return progress ? 'preguntar' : 'salir';
 }
 
-export function ImportScreen({ api, start, onDone, onGuardChange }: {
+export function ImportScreen({ api, start, onDone }: {
   api: SessionApi; start: ImportStart; onDone: (notice: string, load?: SheetLoad) => void;
-  onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
 }) {
   const [source, setSource] = useState<SheetSource>({ kind: 'none' });
   const [pasting, setPasting] = useState(false);
@@ -249,24 +247,12 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
     api.setMessage('');
   };
 
-  // #264: touching another tab or «‹ Catálogo» with a plan in progress asks first, like the bouquet and supply sheets.
+  // #264: «‹ Catálogo» with a plan in progress asks first. Another tab keeps this screen mounted, with what it has (#416).
   const progress = importHasProgress({ canLoad: Boolean(canLoad), failed, pasting, pasteText });
   const backControl = useRef<View>(null);
   const [leaving, setLeaving] = useState(false);
   const progressRef = useRef(progress);
   progressRef.current = progress;
-  const leaveTo = useRef<(() => void) | null>(null);
-  const requestTabLeave = useCallback((onLeave?: () => void) => {
-    const next = tabLeave(writing.current, progressRef.current);
-    if (next !== 'preguntar') return next === 'salir';
-    leaveTo.current = onLeave ?? null;
-    setLeaving(true);
-    return false;
-  }, []);
-  useEffect(() => {
-    onGuardChange?.(requestTabLeave);
-    return () => onGuardChange?.(null);
-  }, [onGuardChange, requestTabLeave]);
 
   // Review M2: closing the window gives the focus back to «‹ Catálogo», like the bouquet and supply sheets.
   const focusBack = () => {
@@ -287,9 +273,7 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
       focusBack();
       return;
     }
-    // #264: with a plan in progress, «‹ Catálogo» asks the same as touching another tab.
     if (next === 'preguntar') {
-      leaveTo.current = null;
       setLeaving(true);
       return;
     }
@@ -435,15 +419,12 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
         choices={[
           {
             label: 'Descartar la carga', danger: true, onPress: () => {
-              const target = leaveTo.current;
-              leaveTo.current = null;
               request.current += 1;
               api.setMessage('');
               onDone('');
-              target?.();
             },
           },
-          { label: 'Seguir con la carga', onPress: () => { leaveTo.current = null; } },
+          { label: 'Seguir con la carga', onPress: () => {} },
         ]}
         onClose={() => {
           setLeaving(false);
