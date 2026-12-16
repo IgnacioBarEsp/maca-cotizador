@@ -9,7 +9,7 @@ import {
 import { createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { ClipboardList, Flower2, House, UsersRound } from 'lucide-react-native';
-import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
@@ -30,7 +30,7 @@ import { InsumoScreen } from '../ui/InsumoScreen';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
 import { OrderDetail } from '../ui/OrderDetail';
 import { OrdersScreen } from '../ui/OrdersScreen';
-import { NEW_RESERVE, type ReserveDraft } from '../ui/orderReserveView';
+import type { ReserveDraft } from '../ui/orderReserveView';
 import { PickBouquetScreen } from '../ui/PickBouquetScreen';
 import { QuoteEditor, QuoteReview, type SavedDraft } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
@@ -52,6 +52,7 @@ import { TodayScreen } from '../ui/TodayScreen';
 import { savingInput } from '../ui/useSavingSummary';
 import { TAB_MS, webEntrance, type Entrance } from './motion';
 import { budgetDraft, budgetKey, draftById } from './budgetDrafts';
+import { useReserveDrafts } from './reserveDrafts';
 import { previousLabel, TAB_LABELS, type StackParams, type TabParams } from './routes';
 
 const Stack = createNativeStackNavigator<StackParams>();
@@ -66,9 +67,8 @@ interface Flow {
   setBudget: (next: Flow['budget']) => void;
   special: { picks: ScratchPick[]; query: string; budgetCents: number | null; clientId?: string | null; draftId?: string };
   setSpecial: (next: Flow['special']) => void;
-  /** Lo elegido al apartar una cotización. Regresar o salir no lo borra; se olvida al apartar o al abrir otra. */
-  reserve: { quoteId: string | null; draft: ReserveDraft };
-  setReserve: Dispatch<SetStateAction<Flow['reserve']>>;
+  /** Lo elegido al apartar se guarda por cotización hasta que se completa su apartado. */
+  reserve: ReturnType<typeof useReserveDrafts>;
   /** Lo escrito en «Nueva clienta» sin guardar: sigue ahí al ir a la receta y volver. */
   clientForm: { quoteId: string; form: NewClientDraft } | null;
   setClientForm: (next: Flow['clientForm']) => void;
@@ -77,7 +77,6 @@ interface Flow {
   setCatalogResult: (next: CatalogResult | null) => void;
 }
 const NO_BUDGET: Flow['budget'] = { amount: null };
-const NO_RESERVE: Flow['reserve'] = { quoteId: null, draft: NEW_RESERVE };
 const NO_SPECIAL: Flow['special'] = { picks: [], query: '', budgetCents: null };
 
 const ShellContext = createContext<(Flow & { api: SessionApi }) | null>(null);
@@ -353,11 +352,12 @@ function QuoteRoute({ navigation, route }: Props<'Cotizacion'>) {
 }
 
 function useReserve(quoteId: string) {
-  const { api, reserve, setReserve } = useShell();
-  const draft = reserve.quoteId === quoteId ? reserve.draft : NEW_RESERVE;
-  const onDraft = (change: Partial<ReserveDraft>) =>
-    setReserve((old) => ({ quoteId, draft: { ...(old.quoteId === quoteId ? old.draft : NEW_RESERVE), ...change } }));
-  return { api, draft, onDraft, forget: () => setReserve(NO_RESERVE) };
+  const { api, reserve } = useShell();
+  return {
+    api, draft: reserve.get(quoteId),
+    onDraft: (change: Partial<ReserveDraft>) => reserve.update(quoteId, change),
+    forget: () => reserve.forget(quoteId),
+  };
 }
 
 /** Pasos 7, 8 y 9. */
@@ -571,10 +571,10 @@ export function Shell({ api }: { api: SessionApi }) {
 function FlowProvider({ api, children }: { api: SessionApi; children: ReactNode }) {
   const [budget, setBudget] = useState(NO_BUDGET);
   const [special, setSpecial] = useState(NO_SPECIAL);
-  const [reserve, setReserve] = useState(NO_RESERVE);
+  const reserve = useReserveDrafts();
   const [catalogResult, setCatalogResult] = useState<CatalogResult | null>(null);
   const [clientForm, setClientForm] = useState<Flow['clientForm']>(null);
-  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, reserve, setReserve, clientForm, setClientForm, catalogResult, setCatalogResult }}>{children}</ShellContext.Provider>;
+  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, reserve, clientForm, setClientForm, catalogResult, setCatalogResult }}>{children}</ShellContext.Provider>;
 }
 
 /** Tocar un aviso del teléfono abre su pedido, o Precios con la promoción de la fecha. */

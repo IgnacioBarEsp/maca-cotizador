@@ -87,13 +87,15 @@ vi.mock('../order/repository', async (importOriginal) => ({
 import type { DeliveryInput } from '../order/repository';
 import { convertOrder } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
-import { NEW_RESERVE, type ReserveDraft } from './orderReserveView';
+import { useReserveDrafts } from '../nav/reserveDrafts';
+import type { ReserveDraft } from './orderReserveView';
 import { ReserveDay, ReserveDelivery, ReserveDeposit } from './ReserveSteps';
 
 const convert = vi.mocked(convertOrder);
 // Martes 15 de diciembre de 2026, mediodía en la tienda.
 const NOW = new Date('2026-12-15T18:00:00Z');
 const quote = { id: 'cot-aceptada', status: 'aceptada', clientId: 'cli-1', modelId: null, title: 'Ramo Primaveral', finalPriceCents: 108000, lines: [] };
+const secondQuote = { ...quote, id: 'otra-cot-aceptada', title: 'Otro ramo' };
 const shift = { id: 'turno-tarde', label: 'Tarde', start: '11:30', end: '14:30', weekdays: [0, 1, 2, 3, 4, 5, 6] };
 const zone = { id: 'zona-centro', name: 'Centro', suggestedCents: 8000 };
 
@@ -153,20 +155,25 @@ async function mount({ depositPercent = 50, shareDepositPercent, change }: {
 } = {}) {
   const onBack = vi.fn();
   const onSaved = vi.fn();
-  // Lo mismo que hace el navegador: un paso a la vez y lo elegido fuera de ellos.
+  let open: (id: string) => void;
+  // Los pasos se desmontan al salir. La captura vive en el mismo hook que usa el navegador.
   function Flow({ api }: { api: SessionApi }) {
     const [step, setStep] = useState(0);
-    const [draft, setDraft] = useState<ReserveDraft>(NEW_RESERVE);
-    const props = { api, source: { kind: 'quote' as const, id: quote.id }, backLabel: 'Atrás', draft,
-      onDraft: (next: Partial<ReserveDraft>) => setDraft((old) => ({ ...old, ...next })), onBack: () => (step === 0 ? onBack() : setStep(step - 1)) };
+    const [quoteId, setQuoteId] = useState<string | null>(quote.id);
+    const reserve = useReserveDrafts();
+    open = (id) => { setQuoteId(id); setStep(0); };
+    if (quoteId === null) return null;
+    const leave = () => { onBack(); setQuoteId(null); };
+    const props = { api, source: { kind: 'quote' as const, id: quoteId }, backLabel: 'Atrás', draft: reserve.get(quoteId),
+      onDraft: (next: Partial<ReserveDraft>) => reserve.update(quoteId, next), onBack: () => (step === 0 ? leave() : setStep(step - 1)) };
     return step === 0 ? createElement(ReserveDay, { ...props, onNext: () => setStep(1) })
       : step === 1 ? createElement(ReserveDelivery, { ...props, onNext: () => setStep(2) })
-        : createElement(ReserveDeposit, { ...props, orderId: 'pedido-nuevo', onSaved });
+        : createElement(ReserveDeposit, { ...props, orderId: 'pedido-nuevo', onSaved: (order) => { reserve.forget(quoteId); onSaved(order); } });
   }
   const api = {
     phase: 'lista', message: '', setMessage() {}, ordersEnabled: true, viewStale: false, busy: false, reread: async () => true, conflicts: [],
     change: change ?? vi.fn(async (task: (deps: unknown) => unknown) => task({ deps: 'ficticios' })),
-    quoteData: { depositPercent, quotes: [{ ...quote, shareDepositPercent }], clients: [{ id: 'cli-1', name: 'Lía Ficticia' }] },
+    quoteData: { depositPercent, quotes: [{ ...quote, shareDepositPercent }, secondQuote], clients: [{ id: 'cli-1', name: 'Lía Ficticia' }] },
     orderData: { orders: [{ state: 'confirmado', deliveryDate: '2026-12-19' }, { state: 'cancelado', deliveryDate: '2026-12-19' }], payments: [], shifts: [shift], zones: [zone], noDeliveryDates: ['2026-12-25'] },
   } as unknown as SessionApi;
   const container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
@@ -177,7 +184,7 @@ async function mount({ depositPercent = 50, shareDepositPercent, change }: {
   await draw(api);
   /** La sesión cambia (por ejemplo, su mensaje) y la pantalla se vuelve a dibujar con ella. */
   const rerender = (patch: Partial<SessionApi>) => draw({ ...api, ...patch } as SessionApi);
-  return { api, onBack, onSaved, rerender };
+  return { api, onBack, onSaved, rerender, reopen: (id: string) => act(async () => { open(id); }) };
 }
 function chip(label: string) {
   const found = ui.chips.get(label);
@@ -460,6 +467,37 @@ describe('paso 9 · anticipo', () => {
     expect(ui.segmented.has('¿Ya recibiste el anticipo?')).toBe(true);
     await act(async () => { finish?.(); });
     expect(convert).toHaveBeenCalledTimes(1);
+  });
+
+  it('salir de Apartar y guardar otra cotización conserva la captura de la primera', async () => {
+    const { onBack, reopen } = await mount();
+    await day('2026-12-19');
+    await press();
+    await write('Hora (opcional)', '5 pm');
+    await press();
+    await answer('si');
+    await tap('Efectivo');
+    await back();
+    await back();
+    await back();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await reopen(quote.id);
+    expect(ui.calendar!.value).toBe('2026-12-19');
+    await back();
+    await reopen(secondQuote.id);
+    expect(ui.calendar!.value).toBeNull();
+    await toDeposit('2026-12-20');
+    await answer('no');
+    await press();
+    expect(convert.mock.calls[0]![2]).toMatchObject({ id: secondQuote.id });
+    await reopen(quote.id);
+    expect(ui.calendar!.value).toBe('2026-12-19');
+    await press();
+    expect(field('Hora (opcional)').value).toBe('5 pm');
+    await press();
+    expect(selected()).toEqual(['Anticipo', 'Efectivo']);
+    await reopen(secondQuote.id);
+    expect(ui.calendar!.value).toBeNull();
   });
 
   it('si pasa la medianoche con hoy elegido, no guarda con un día pasado', async () => {
