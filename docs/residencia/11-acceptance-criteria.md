@@ -53,7 +53,7 @@
 | CA-PED-02 | El folio es único aun sin conexión; un folio repetido tras restaurar un dispositivo se acepta con sufijo y se marca para revisión. | Prueba del protocolo | D-016 |
 | CA-PED-03 | En mostrador, una sola acción deja la cotización aceptada y el pedido creado. | Prueba de integración | HU-11 |
 | CA-PED-04 | Un pedido de plataforma se crea sin cotización ni anticipo, con su origen y su receta, y aparece en agenda, avisos y resumen de materiales. | Prueba de integración y del protocolo | HU-10, D-017 |
-| CA-PED-05 | Los estados siguen las transiciones del modelo; entregado exige la fecha y hora efectivas y, en envíos o cuando recoge otra persona, el nombre de quien recibe (y su parentesco en envíos); cancelado exige el resultado. Una corrección a un estado anterior pide motivo y queda en el historial. | Prueba unitaria | HU-17, D-027, D-028 |
+| CA-PED-05 | El pedido conserva las transiciones del modelo y muestra cuatro etapas. Al entregar se guarda la fecha y hora efectivas y se puede omitir quién recibió. Al cancelar se guarda el resultado. Una corrección a un estado anterior conserva su motivo en el historial. | Prueba unitaria | HU-17, D-027, D-028 |
 | CA-PED-06 | Cada pago guarda importe, forma, fecha efectiva, fecha de captura y quién lo capturó; el saldo se actualiza al guardar; una corrección se hace con una reversa del mismo importe, y una segunda reversa del mismo pago se rechaza. | Prueba del protocolo | HU-07, D-014 |
 | CA-PED-07 | Dos anticipos registrados sin conexión en dispositivos distintos se conservan los dos. | Simulador de convergencia | D-035 |
 | CA-PED-08 | Una edición o un pago sobre un pedido borrado en otro dispositivo se rechaza y la usuaria lo ve. | Prueba del protocolo | D-035 |

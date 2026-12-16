@@ -34,7 +34,7 @@
 ### Evidencia de F2 · 15 de diciembre de 2026
 
 - PR #419. PASS en Vitest de app (1,799), `tsc --noEmit`, flujos y exportaciones web y Android. Pruebas nuevas en `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `quotePhotos.test.ts`.
-- Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con texto al 200 %, sin errores de consola: presupuesto, desde cero, clienta nueva, «Después», fotos, motivo del precio, otra versión y «No la mandé».
+- Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con botones agrandados y opciones apiladas, sin errores de consola. El resto del texto no llegó al 200 %. Casos: presupuesto, desde cero, clienta nueva, «Después», fotos, motivo del precio, otra versión y «No la mandé».
 - Sin probar en teléfono: la cámara, la hoja de compartir del sistema y la vibración.
 - Revisión de código del PR #419: un borrador por presupuesto nunca se reabre para otra clienta, «Cambiar clienta o fotos» en la tarjeta, un presupuesto ilegible no deja elegir ramo, las fotos se unen con las del otro teléfono, la venta en tienda cierra su borrador, el pedido enseña las fotos y «Nueva clienta» conserva lo escrito. Pruebas en `budgetDrafts.test.ts`, `quotePhotos.test.ts`, `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `OrdersComponents.test.ts`.
 
@@ -49,7 +49,7 @@
 ### Evidencia de F3 · 15 de diciembre de 2026
 
 - PASS en Vitest de app, `tsc --noEmit`, flujos, mapa de criterios y exportaciones web y Android. Pruebas en `ReserveSteps.test.ts` (los tres pasos montados y lo que llega a guardar) y `orderReserveView.test.ts`.
-- Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con texto al 200 %, sin errores de consola: aviso de 48 horas, día sin envíos, recoge en tienda con hora, a domicilio, «Todavía no», anticipo recibido ayer, comprobante y regreso.
+- Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con botones agrandados y opciones apiladas, sin errores de consola. El resto del texto no llegó al 200 %. Casos: aviso de 48 horas, día sin envíos, recoge en tienda con hora, a domicilio, «Todavía no», anticipo recibido ayer, comprobante y regreso.
 - Se conserva «Deshacer» al marcar «Ya aceptó», porque el motor no permite regresar una cotización aceptada. El siguiente toque, «Apartar pedido», abre el calendario.
 - 3.5 sigue abierta: falta el recorrido en un teléfono con Ignacio.
 
@@ -57,6 +57,12 @@
 
 - [ ] 4.1 Paso 11. Desde Hoy abrir dirección, mapa, receta y saldo. Avanzar de Apartado a Armando, Listo y Entregado con salida opcional para envío.
 - [ ] 4.2 Paso 12. Cobrar ahí mismo, permitir anular y registrar recepción opcional. Ofrecer avisar a la clienta y verificar Por cobrar tras entregar.
+
+### Evidencia de F4
+
+- Revisión de diseño P-55 en Edge, taller ficticio a 390 × 844 y 360 × 800: pedido, acción fija con «Deshacer» visible al desplazar, historial completo y hoja de pago. Capturas en `RedTeam-MACA/rehacer/f4-diseno/`.
+- Casos de etapas, cobro con entrega, recepción opcional, saldo concurrente y «Por cobrar» en `stage.test.ts`, `advance.test.ts`, `DeliverScreen.test.ts` y `today.test.ts`. `OrdersComponents.test.ts` comprueba el mapa, la receta, las fotos privadas y el historial.
+- PASS en `advance.test.ts`: al fallar la escritura de salida o de entrega después del cobro, se conserva el pago. Tras releer, se confirma la entrega sin duplicarlo. Un nombre inválido se rechaza antes de escribir. El recorrido físico con escala de texto efectiva sigue pendiente.
 
 ## F5 Resto de la app
 

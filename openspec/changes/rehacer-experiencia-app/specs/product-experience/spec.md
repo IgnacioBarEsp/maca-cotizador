@@ -109,3 +109,19 @@ Reserving an order from an accepted quote SHALL take three screens with one ques
 #### Scenario: Large text
 - **WHEN** the screens are captured at 360 × 800 with text at 200 %
 - **THEN** no word is split, no box leaves the screen, every choice wraps into rows and every control measures at least 48.
+
+### Requirement: A saved payment says how much and what is left
+
+The payment sheet SHALL offer «Todo» with the current amount due when the order has a balance. After saving, the detail SHALL report the amount recorded and the result from a fresh balance: «Falta $Y», «Ya está pagado» or «Pagado de más $Z». Every money figure, including in an editable field once it loses focus, SHALL use a format such as `$1,040.00`. An overpayment SHALL require confirmation of the excess for that amount and that balance. When the order could not be read again after a write, the app SHALL show neither the stale balance nor cached payment or history amounts, keep a fixed notice with a way to read again, and refrain from confirming outcomes based on those stale figures.
+
+#### Scenario: Settling the balance
+- **WHEN** the florist uses «Todo» and saves $480.00 on an order with $40.00 paid of $520.00
+- **THEN** the detail says «Pago de $480.00 anotado · Ya está pagado» and offers no direct further charge.
+
+#### Scenario: Paying more than what is left
+- **WHEN** the florist types $700.00 on an order with $520.00 left
+- **THEN** the sheet says that $180.00 stay in the client's favour and «Guardar pago» stays off until she taps «Sí, anotar de más»; if another payment arrives meanwhile, she confirms again.
+
+#### Scenario: A view not read again
+- **WHEN** a payment is saved and reading the order again fails
+- **THEN** the detail may confirm only the recorded payment amount; the detail, delivery and cancellation views, receipt, history and agenda hide the stale figures, and the notice «Tu cambio se guardó, pero esta pantalla puede mostrar datos anteriores.» stays with a way to read again until a read works.
