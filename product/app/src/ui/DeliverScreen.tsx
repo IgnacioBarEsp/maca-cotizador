@@ -1,4 +1,4 @@
-// Paso 12 (#416, F4): entregar. Cobra ahí mismo lo que falta, pregunta quién recibió sin obligar y guarda todo de una vez.
+// Paso 12 (#416, F4): entregar. Anota el cobro y la entrega desde la misma pantalla.
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
@@ -73,7 +73,9 @@ export function DeliverScreen({ api, order, backLabel, onBack, onDelivered }: {
         date: when?.date ?? localDate(at), time: time ?? shopTime(at), receiver,
         collected: owes && received === 'si' && method ? { balance, method } : null,
       }));
-      if (done) {
+      if (done === 'payment-saved') {
+        api.setMessage('El pago quedó anotado en este teléfono. No pude guardar la entrega. Revisa el pedido y vuelve a intentarlo.');
+      } else if (done) {
         successHaptic();
         playSound('agua');
         onDelivered();

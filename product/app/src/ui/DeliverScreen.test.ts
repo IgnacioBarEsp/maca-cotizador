@@ -219,4 +219,15 @@ describe('Entregar (paso 12)', () => {
     expect(change).toHaveBeenCalledTimes(2);
     expect(delivered).not.toHaveBeenCalled();
   });
+
+  it('si solo se guardó el pago, aclara lo ocurrido y no sale de Entregar', async () => {
+    const setMessage = vi.fn();
+    save.mockResolvedValueOnce('payment-saved');
+    open({}, [paid(39000)], { setMessage });
+    pay('si');
+    tap('Efectivo');
+    await finish();
+    expect(setMessage).toHaveBeenCalledWith('El pago quedó anotado en este teléfono. No pude guardar la entrega. Revisa el pedido y vuelve a intentarlo.');
+    expect(delivered).not.toHaveBeenCalled();
+  });
 });

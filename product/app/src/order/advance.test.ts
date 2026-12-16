@@ -1,5 +1,6 @@
 // Armar, entregar y cobrar en un toque (#416, F4), con el motor y el almacén de verdad. Datos ficticios.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Fields } from '../../../shared/src/protocol/types';
@@ -97,5 +98,53 @@ describe('entregar', () => {
     const { deps, read, balance } = await fixture({ state: 'listo' });
     await expect(handOver(deps, await read(), { date: '2026-12-15', time: '23:00', receiver: null, collected: { balance: 10000n, method: 'efectivo' } })).rejects.toThrow('fecha y hora');
     expect(await balance()).toBe(10000n);
+  });
+
+  it('un receptor inválido no guarda ni el cobro ni la salida', async () => {
+    const { deps, read } = await fixture({ ...SHIPPING, state: 'listo' });
+    await expect(handOver(deps, await read(), { ...AT,
+      receiver: { name: 'A'.repeat(SHORT_TEXT_MAX + 1), relation: 'Otra persona' },
+      collected: { balance: 10000n, method: 'efectivo' },
+    })).rejects.toThrow('Escribe un nombre más corto');
+    expect(await deps.store.listPending()).toEqual([]);
+    expect((await read()).state).toBe('listo');
+  });
+
+  it('un pedido que aún se está armando no guarda el cobro', async () => {
+    const { deps, read } = await fixture({ state: 'en_produccion' });
+    await expect(handOver(deps, await read(), { ...AT, receiver: null,
+      collected: { balance: 10000n, method: 'efectivo' },
+    })).rejects.toThrow('El pedido no está listo para entregar');
+    expect(await deps.store.listPending()).toEqual([]);
+    expect((await read()).state).toBe('en_produccion');
+  });
+
+  it('si falla escribir el cobro, no avanza el pedido ni informa un pago guardado', async () => {
+    const { deps, read } = await fixture({ ...SHIPPING, state: 'listo' });
+    vi.spyOn(deps.store, 'saveLocalMutation').mockRejectedValueOnce(new Error('Fallo de almacén ficticio'));
+    await expect(handOver(deps, await read(), { ...AT, receiver: null,
+      collected: { balance: 10000n, method: 'efectivo' },
+    })).rejects.toThrow('Fallo de almacén ficticio');
+    expect(await deps.store.listPending()).toEqual([]);
+    expect((await read()).state).toBe('listo');
+  });
+
+  it.each(['en_camino', 'entregado'] as const)('si falla escribir %s, conserva un pago y deja terminar la entrega al releer', async (failureAt) => {
+    const { deps, read, balance } = await fixture({ ...SHIPPING, state: 'listo' });
+    const persist = deps.store.saveLocalMutation.bind(deps.store);
+    const storage = vi.spyOn(deps.store, 'saveLocalMutation').mockImplementation(async (record, ...args) => {
+      if (record.entity === 'order' && record.fields.state === failureAt) throw new Error('Fallo de almacén ficticio');
+      return persist(record, ...args);
+    });
+    const input = { ...AT, receiver: null };
+    await expect(handOver(deps, await read(), { ...input, collected: { balance: 10000n, method: 'efectivo' } })).resolves.toBe('payment-saved');
+    expect((await read()).state).toBe(failureAt === 'en_camino' ? 'listo' : 'en_camino');
+    expect(await balance()).toBe(0n);
+
+    storage.mockRestore();
+    await expect(handOver(deps, await read(), { ...input, collected: null })).resolves.toBe(true);
+    expect((await read()).stateHistory.map(({ to }) => to)).toEqual(['en_camino', 'entregado']);
+    expect(readPayments(await deps.store.listRecords())).toHaveLength(1);
+    expect(await balance()).toBe(0n);
   });
 });
