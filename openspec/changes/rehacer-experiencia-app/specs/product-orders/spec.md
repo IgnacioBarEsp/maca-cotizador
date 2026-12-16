@@ -51,3 +51,44 @@ The order engine SHALL warn when less than 48 hours remain until the delivery sh
 #### Scenario: Short notice
 - **WHEN** fewer than 48 hours remain
 - **THEN** the engine returns a warning and leaves the delivery choice available.
+
+## MODIFIED Requirements
+
+### Requirement: Single-screen in-place order conversion and counter sale
+
+The app SHALL render the counter sale on one screen. Quote conversion SHALL follow «Reserve an order on the base system» in `product-experience`: three screens, with the day, the delivery and the deposit. Options for date, shift, zone, deposit and payment method SHALL be marked as selected radios. The counter sale SHALL show the bouquet, total, full payment, payment method and «Ya entregado» before «Registrar venta pagada y entregada».
+
+#### Scenario: Reserve an accepted quote with an explicit date
+- **WHEN** the florist opens «Apartar pedido» on an accepted quote
+- **THEN** «Continuar» stays off with «Elige el día» until a day is chosen
+- **AND** a successful save opens the «Apartado» confirmation.
+
+#### Scenario: Convert an accepted quote or record a counter sale on one screen
+- **WHEN** the florist opens «Venta en tienda»
+- **THEN** all its fields and «Registrar venta pagada y entregada» appear on one screen without step navigation
+- **AND** when she converts an accepted quote and chooses «Recoge en tienda», the address, shift, zone, shipping cost and recipient phone are not asked.
+
+#### Scenario: Keep the date and the deposit in view
+- **WHEN** the florist reaches the delivery and deposit screens at 360 × 800 with text at 100 %
+- **THEN** the delivery screen names the chosen day, the choices wrap into rows so none is hidden, and the deposit footer shows «Falta $X» or «Pagado $total».
+
+#### Scenario: Collapse delivery summary while editing deposit
+- **WHEN** the florist enters a deposit amount or chooses a payment method
+- **THEN** the sum of the bouquet and the delivery stays under the choices with the footer figure, and going back keeps the deposit and the delivery inputs.
+
+#### Scenario: Clear hidden fields and enforce validations on save
+- **WHEN** the florist switches from «A domicilio» after entering an address or recipient phone, or leaves the card message empty, and reserves the order
+- **THEN** the saved order clears inapplicable delivery fields, shipping cost, recipient phone, and an empty card message while preserving validation of date, shift, address and deposit.
+
+#### Scenario: Protect against double submission and Back during save
+- **WHEN** an order conversion or counter sale write is in progress
+- **THEN** Back navigation and repeated confirmation taps are ignored, and an unsuccessful write keeps entered inputs intact for retry.
+
+#### Scenario: Resume only a counter sale interrupted today
+- **WHEN** the florist opens «Venta en tienda» for a bouquet with a paid pickup order that this device's counter-sale flow did not start today
+- **THEN** the screen does not offer «Continuar la venta anterior» for it and the order keeps its state and agenda place
+- **AND** a counter sale this device started and interrupted on the same shop day is offered once, and is no longer offered after it is delivered or on a later day.
+
+#### Scenario: Correct a completed counter sale
+- **WHEN** the florist corrects a delivered counter sale from its detail
+- **THEN** the detail requires a reason to return to an earlier state and offers payment reversal through payment history with confirmation.

@@ -33,6 +33,14 @@ The season results SHALL open only from «Ajustes → Resultados de temporada».
 - **THEN** the last season that started shows what was sold, its orders by state and the accepted quotes
 - **AND** «Pedidos» has no row that leads to it.
 
+### Requirement: Reserved confirmation
+
+After an order is reserved, the app SHALL show «Apartado» with its delivery day, its shift or hour and what is still owed, and SHALL offer «Mandar comprobante» as its single filled action and «Ver pedido». The check SHALL be drawn once in 500 ms, or appear already drawn with «Reducir movimiento». Going back SHALL return to the tab where the florist started, never to the form.
+
+#### Scenario: Reserved for delivery
+- **WHEN** an order is reserved for Saturday the 19th in the first shift
+- **THEN** the screen says «Sábado 19 de diciembre · Turno 1» and «Mandar comprobante» opens the receipt.
+
 ## MODIFIED Requirements
 
 ### Requirement: Quote editor on the base system with a counter view
@@ -266,6 +274,34 @@ The saving indicator SHALL say «Guardado» only when the account holds every ch
 #### Scenario: Copies to capture again
 - **WHEN** one rejected change and two copies left by a restore are shown in the «Guardado» screen
 - **THEN** the indicator says «3 por resolver».
+
+### Requirement: Reserve an order on the base system
+
+Reserving an order from an accepted quote SHALL take three screens with one question each, built from the base design system: the delivery day, how it is delivered, and the deposit. Going back, or leaving to the quote, SHALL keep every choice until the order is saved. The day SHALL be picked in a month calendar that shows how many orders each day already has and dims the days without delivery; a day less than 48 hours away SHALL warn and let the florist continue. «Recoge en tienda» SHALL ask for an optional hour and who picks it up; «A domicilio» SHALL ask for the shift, the street, references, the delivery cost and who receives it. The deposit screen SHALL name the promised amount, which the delivery cost SHALL NOT change, and SHALL ask whether it was already received with nothing chosen in advance. «Todavía no» SHALL save the order without a payment and without a reason. «Ya lo recibí» SHALL ask for the method and the day, «Hoy», «Ayer» or «Otro día», without typing. An amount above the total SHALL ask «Sí, anotar de más» before it can be saved. The footer SHALL show «Falta $X» or «Pagado $total» and a single filled action, «Apartar», which SHALL say why while it is off. The screens SHALL NOT write colors, radii or fonts by hand.
+
+#### Scenario: With the promised deposit
+- **WHEN** the florist reserves a $1,080.00 quote with a 50 % deposit and an $80.00 delivery, and says that she received the deposit
+- **THEN** the title asks for $540.00, and the footer shows «Falta $620.00».
+
+#### Scenario: Without a date
+- **WHEN** the calendar opens
+- **THEN** no day is chosen and «Continuar» is off with «Elige el día».
+
+#### Scenario: Without a deposit
+- **WHEN** the florist chooses «Todavía no»
+- **THEN** «Apartar» saves the order waiting for its deposit, with no payment and no reason.
+
+#### Scenario: Less than 48 hours
+- **WHEN** the florist picks tomorrow
+- **THEN** a notice says «Faltan menos de 48 horas para la entrega.» and «Continuar» stays on.
+
+#### Scenario: A day without delivery
+- **WHEN** the florist picks a day without delivery and then «A domicilio»
+- **THEN** the screen says «Ese día no hay envíos» and offers «Cambiar el día».
+
+#### Scenario: Large text
+- **WHEN** the screens are captured at 360 × 800 with text at 200 %
+- **THEN** no word is split, no box leaves the screen, every choice wraps into rows and every control measures at least 48.
 
 ## REMOVED Requirements
 

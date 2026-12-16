@@ -3,10 +3,10 @@
 import { Plus, Settings } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { orderLabel } from '../../../shared/src/domain/order';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import { paymentSummary } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
+import { stageDetail } from '../order/stage';
 import type { QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
@@ -19,7 +19,7 @@ import { Notice } from './system/Notice';
 import { PhotoFrame } from './system/PhotoCard';
 import { useSystem } from './system/SystemProvider';
 import { spacing } from './system/tokens';
-import { deliveriesIn, overdueOrders, waitingQuotes } from './today';
+import { deliveredOwing, deliveriesIn, overdueOrders, waitingQuotes } from './today';
 import { useImageSource } from './useImage';
 
 export interface TodayScreenProps {
@@ -43,6 +43,8 @@ export function TodayScreen({ api, onNewQuote, onOpenQuote, onOpenOrder, onSetti
   const today = deliveriesIn(orders, now, 0, shifts);
   const tomorrow = deliveriesIn(orders, now, 1).length;
   const waiting = waitingQuotes(api, now);
+  // Sin una lectura buena no se sabe quién debe: no se reclama un saldo viejo.
+  const owing = api.viewStale ? [] : deliveredOwing(orders, api.orderData?.payments ?? []);
   const clients = new Map(api.quoteData?.clients.map(({ id, name }) => [id, name]));
   const row = (order: OrderRecord, isLate = false) => (
     <OrderRow key={order.id} api={api} order={order} client={clients.get(order.clientId ?? '') ?? null} late={isLate ? formatShopDate(order.deliveryDate, now) : null}
@@ -68,6 +70,7 @@ export function TodayScreen({ api, onNewQuote, onOpenQuote, onOpenOrder, onSetti
           {today.length > 0 ? today.map((order) => row(order)) : <Text style={[t.body, styles.empty, { color: c.meta }]}>No hay entregas para hoy.</Text>}
           {tomorrow > 0 && <ListRow title="Mañana" value={tomorrow === 1 ? '1 entrega' : `${tomorrow} entregas`} onPress={onOrders} divider={false} />}
         </Section>
+        {owing.length > 0 && <Section title="Por cobrar">{owing.map((order) => row(order))}</Section>}
         {waiting.length > 0 && (
           <Section title="Cotizaciones">
             {waiting.slice(0, QUOTES_SHOWN).map(({ quote, accepted }) => {
@@ -96,8 +99,8 @@ function OrderRow({ api, order, client, late, onPress }: { api: SessionApi; orde
   const payments = (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id);
   const { amount } = agendaAmount(order.state, paymentSummary(order.totalCents, payments).balance, api.viewStale === true);
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
-  const when = late ? `Era para ${late}` : order.deliveryTime?.trim() || shift || 'Sin hora';
-  return <ListRow title={order.description} meta={[[when, client].filter(Boolean).join(' · '), `${orderLabel(order.state, order.modality)} · ${amount}`]}
+  const when = late ? `Era para ${late}` : order.state === 'entregado' ? null : order.deliveryTime?.trim() || shift || 'Sin hora';
+  return <ListRow title={order.description} meta={[[when, client].filter(Boolean).join(' · '), `${stageDetail(order.state)} · ${amount}`]}
     leading={<PhotoFrame uri={uri} pending={pending} size="mini" />} onPress={onPress} />;
 }
 

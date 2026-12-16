@@ -1,6 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { orderLabel } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDate } from '../catalog/format';
@@ -13,6 +12,7 @@ import { quoteOrder, rejectedOrderCapture, similarOrders, type OrderRecord } fro
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { paymentReviews } from '../order/payments';
+import { stageDetail } from '../order/stage';
 import { useBack } from './back';
 import { PaymentReview } from './OrderPayments';
 import { rejectedOrderReason } from './deviceNotices';
@@ -23,7 +23,7 @@ import { StaleViewNotice } from './StaleViewNotice';
 
 export function OrderStatus({ order }: { order: OrderRecord }) {
   return <StateText tone={order.state === 'cancelado' ? 'danger' : order.state === 'pendiente_anticipo' ? 'gold' : 'sage'}>
-    {orderLabel(order.state, order.modality)}
+    {stageDetail(order.state)}
   </StateText>;
 }
 
@@ -221,7 +221,7 @@ export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
         const detail = [
           client,
           // P-41 (#349, Von Restorff): the stage rides in the detail; what is left to charge sits on the right.
-          order.state !== 'cancelado' ? orderLabel(order.state, order.modality) : null,
+          order.state !== 'cancelado' ? stageDetail(order.state) : null,
           !time && shift ? shift.label : null,
           agendaLocation(order, zones),
           showDay ? labelForDay(order) : null,

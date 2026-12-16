@@ -66,7 +66,7 @@ describe('esqueleto de carga (P-14)', () => {
   it('las fotos que se leen del teléfono o del servidor pasan su espera a Photo', () => {
     const callers: Record<string, RegExp> = {
       'CatalogScreen.tsx': /<PhotoCard [^>]*uri=\{uri\} pending=\{pending\}/,
-      'OrderDetail.tsx': /<Photo uri=\{photo\} pending=\{photoPending\}/,
+      'OrderDetail.tsx': /<PhotoFrame uri=\{photo\} pending=\{photoPending\}/,
       'QuoteFlow.tsx': /<PhotoFrame uri=\{image\} pending=\{imagePending\}/,
       'PhotoField.tsx': /<PhotoFrame uri=\{photo\.uri\} pending=\{photo\.pending\}/,
     };
@@ -75,7 +75,7 @@ describe('esqueleto de carga (P-14)', () => {
   });
 
   it('no se usa para guardar ni para sincronizar', () => {
-    for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx', 'SettingsScreen.tsx', 'OrderWizard.tsx', 'QuoteShareScreen.tsx']) {
+    for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx', 'SettingsScreen.tsx', 'ReserveSteps.tsx', 'QuoteShareScreen.tsx']) {
       expect(source(file), file).not.toMatch(/SkeletonBlock|useSkeletonDelay/);
     }
     for (const file of ['../sync/http-transport.ts', '../sync/identity.ts']) expect(source(file), file).not.toMatch(/Skeleton/);
