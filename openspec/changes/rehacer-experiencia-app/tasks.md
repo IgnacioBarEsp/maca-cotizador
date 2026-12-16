@@ -51,7 +51,7 @@
 - PASS en Vitest de app, `tsc --noEmit`, flujos, mapa de criterios y exportaciones web y Android. Pruebas en `ReserveSteps.test.ts` (los tres pasos montados y lo que llega a guardar) y `orderReserveView.test.ts`.
 - Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con texto al 200 %, sin errores de consola: aviso de 48 horas, día sin envíos, recoge en tienda con hora, a domicilio, «Todavía no», anticipo recibido ayer, comprobante y regreso.
 - Se conserva «Deshacer» al marcar «Ya aceptó», porque el motor no permite regresar una cotización aceptada. El siguiente toque, «Apartar pedido», abre el calendario.
-- 3.5 sigue abierta: falta el recorrido en un teléfono con Ignacio.
+- 3.5 sigue abierta: falta el recorrido en un teléfono con Ignacio. Tras «Ya aceptó», la cotización ya dice «Falta elegir el día de entrega.» sobre «Apartar pedido».
 
 ## F4 Entregar y cobrar
 
