@@ -161,8 +161,8 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 | Pantalla | Acción | Lugar | Queda |
 |---|---|---|---|
-| Bienvenida | «Entrar con mi cuenta» | dato | Correo y contraseña en su lugar; la banda del logo se pliega |
-| Bienvenida | Correo, contraseña (con «Mostrar») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace» | dato | La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí» |
+| Bienvenida | «Entrar con mi cuenta» | pantalla | «Entra con tu cuenta», con correo y contraseña |
+| Entra con tu cuenta | Correo, contraseña (con «Ver») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace», en su hoja | dato | La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí» |
 | Cotizar | «Desde un ramo», junto al aviso | pantalla | La lista de ramos, la primera acción real; el aviso se va |
 
 - Toques: usual 5; largo 7, con «Olvidé mi contraseña» y «Enviarme el enlace» antes de entrar. Contados en el recorrido de Edge `scripts/test-first-run.mjs`.

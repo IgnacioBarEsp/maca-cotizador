@@ -182,7 +182,9 @@ function buttonRoleViolations(read: (name: string) => string): string[] {
   for (const file of [...ROLE_FILES, 'kit.tsx']) if (/variant="outline"|^\s*outline: \{/m.test(read(file))) violations.push(`contorno en ${file}`);
   // «Anotar pago» y «Volver a leer» conviven con el lleno del pie de su pantalla.
   if (!read('OrderDetail.tsx').includes('<Button variant="ruled" label="Anotar pago"')) violations.push('dos llenos en el pedido');
-  if (!read('StaleViewNotice.tsx').includes('<Button variant="ruled" label={look.label}')) violations.push('dos llenos con el aviso de releer');
+  // Desde #416 va en el aviso del sistema, que dibuja su acción como terciario.
+  const stale = read('StaleViewNotice.tsx');
+  if (!stale.includes('<Notice tone="ocre"') || !stale.includes('onPress: reread }}') || /Button\b/.test(stale)) violations.push('dos llenos con el aviso de releer');
   const device = read('DeviceScreen.tsx');
   if (!device.includes('const formAction = showSignIn || showSignUp || Boolean(prompt);')
     || !device.includes("level={formAction ? 'secundario' : 'primario'} label={words.enter}")) violations.push('dos llenos en Cuenta');
@@ -248,7 +250,9 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
   for (const file of SCREENS) {
     if (/<(?:Card|Tag)\b/.test(read(file))) violations.push(`tarjeta o píldora en ${file}`);
   }
-  for (const [file, name] of [['OrderPayments.tsx', 'section'], ['../shell/Root.tsx', 'forget']] as const) {
+  // «Olvidé mi clave» pregunta en la hoja de confirmar del sistema (#416): ya no es un bloque escrito en la pantalla.
+  if (!read('../shell/Root.tsx').includes('<ConfirmSheet open={forgetting} question="¿Borrar lo de este navegador?"')) violations.push('borrar el navegador sin su hoja');
+  for (const [file, name] of [['OrderPayments.tsx', 'section']] as const) {
     const style = new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(read(file))?.[1] ?? '';
     if (!style || /background|border|shadow|elevation|padding/i.test(style)) violations.push(`sección sobre el crema en ${file}`);
   }
@@ -566,9 +570,13 @@ describe('contrato visual', () => {
   // P-53, tarea 3.6: el contorno de P-04 y P-33 pasa al lleno B3; cada estado de la carga sigue con una sola acción.
   it('P-04 A: la carga es una pantalla con un solo lleno por estado, y la ficha del ramo cotiza con el suyo al pie', () => {
     const screen = source('ImportScreen.tsx');
-    expect(screen.match(/<Button variant="filled"/g)).toHaveLength(3);
-    expect(screen).not.toMatch(/<Button(?![^>]*variant="filled")/);
-    expect(screen).toContain('fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT)');
+    // Los tres llenos salen de una sola elección, fuera de lo que se desplaza; el cuarto, rojo, vive en la hoja de salir.
+    const footer = screen.split('const action = pasting')[1]?.split('return (')[0] ?? '';
+    expect(footer.match(/<SystemButton label=/g)).toHaveLength(3);
+    const page = screen.split('<ScrollView')[1]!;
+    expect(page.indexOf('</ScrollView>')).toBeLessThan(page.indexOf('{action}'));
+    const body = page.split('</ScrollView>')[0]!;
+    expect(body).not.toMatch(/<SystemButton(?![^>]*level="(?:secundario|terciario)")/);
     const ramo = source('RamoScreen.tsx');
     expect(ramo).toContain('<SystemButton label="Cotizar este ramo"');
     // ⋮ solo para lo raro de toda la ficha, nunca para cotizar o guardar (P-33).
@@ -609,7 +617,7 @@ describe('contrato visual', () => {
     expect(buttonRoleViolations(read)).toEqual([]);
     for (const [file, before, after, rule] of [
       ['OrderDetail.tsx', '<Button variant="ruled" label="Anotar pago"', '<Button variant="filled" label="Anotar pago"', 'dos llenos en el pedido'],
-      ['StaleViewNotice.tsx', '<Button variant="ruled" label={look.label}', '<Button variant="filled" label={look.label}', 'dos llenos con el aviso de releer'],
+      ['StaleViewNotice.tsx', '  return <Notice tone="ocre"', '  return <SystemButton label={look.label} onPress={reread} /> ?? <Notice tone="ocre"', 'dos llenos con el aviso de releer'],
       ['DeviceScreen.tsx', "level={formAction ? 'secundario' : 'primario'}", 'level="primario"', 'dos llenos en Cuenta'],
       ['OrderOutcome.tsx', ' disabled reason="Se activa al volver a leer el pedido."', ' disabled', 'apagado sin causa en la entrega'],
     ] as const) {
@@ -645,6 +653,7 @@ describe('contrato visual', () => {
   it('avisos en línea, secciones sobre el crema y estados en el renglón, sin tarjetas ni píldoras (#204)', () => {
     expect(houseNoticeViolations(source)).toEqual([]);
     for (const [file, before, after, rule] of [
+      ['../shell/Root.tsx', '<ConfirmSheet open={forgetting}', '<View open={forgetting}', 'borrar el navegador sin su hoja'],
       ['kit.tsx', 'info: { text: color.ink }', 'info: { backgroundColor: color.softBlue, text: color.ink }', 'avisos en línea'],
       ['kit.tsx', 'error: { text: color.danger }', 'error: { backgroundColor: color.softDanger, text: color.danger }', 'avisos en línea'],
       ['kit.tsx', '<View accessibilityLiveRegion="polite"', '<View style={styles.notice} accessibilityLiveRegion="polite"', 'avisos en línea'],

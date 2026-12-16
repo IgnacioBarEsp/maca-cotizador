@@ -4,10 +4,12 @@ import type { FlowRegistry } from './contract';
 
 export const FLOWS: FlowRegistry = {
   screens: {
-    Welcome: { file: 'src/shell/Root.tsx', name: 'Bienvenida, clave y «Hola de nuevo»' },
+    GateBody: { file: 'src/shell/Root.tsx', name: 'Candado del teléfono y avisos al abrir' },
+    SecretKeyGate: { file: 'src/shell/Root.tsx', name: 'Crear la clave y «Hola de nuevo»' },
     TodayScreen: { file: 'src/ui/TodayScreen.tsx', name: 'Hoy' },
     MissingOrder: { file: 'src/nav/Navigator.tsx', name: 'Pedido que ya no está disponible' },
     FirstRunWelcome: { file: 'src/shell/FirstRunWelcome.tsx', name: 'Bienvenida del primer uso (P-32)' },
+    EnterForm: { file: 'src/shell/FirstRunWelcome.tsx', name: 'Entra con tu cuenta' },
     PickBouquetScreen: { file: 'src/ui/PickBouquetScreen.tsx', name: 'Elige un ramo' },
     BouquetPicker: { file: 'src/ui/QuoteLists.tsx', name: 'Venta en tienda' },
     SpecialScreen: { file: 'src/ui/SpecialScreen.tsx', name: 'Armar desde cero' },
@@ -262,20 +264,21 @@ export const FLOWS: FlowRegistry = {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
       trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30)',
       steps: [
-        { screen: 'FirstRunWelcome', action: '«Entrar con mi cuenta»', result: 'Correo y contraseña en su lugar; la banda del logo se pliega', place: 'dato' },
-        { screen: 'FirstRunWelcome', action: 'Correo, contraseña (con «Mostrar») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace»', result: 'La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí»', place: 'dato' },
+        { screen: 'FirstRunWelcome', action: '«Entrar con mi cuenta»', result: '«Entra con tu cuenta», con correo y contraseña', place: 'pantalla' },
+        { screen: 'EnterForm', action: 'Correo, contraseña (con «Ver») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace», en su hoja', result: 'La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí»', place: 'dato' },
         { screen: 'TodayScreen', action: '«Nueva cotización», junto al aviso', result: 'Los ramos, la primera acción real; el aviso se va', place: 'pantalla' },
       ],
       taps: { usual: 5, long: 7, source: 'recorrido' },
       remember: 'El correo y la contraseña de su cuenta',
-      exit: '«Cancelar» cierra el formulario; «Usar sin cuenta, solo en este teléfono» entra sin cuenta (P-31); «Entendido» quita el aviso',
+      exit: '«‹ Bienvenida» cierra el formulario; «Usar sin cuenta, solo en este teléfono» entra sin cuenta (P-31); «Entendido» quita el aviso',
       endState: 'Dentro de la app, en Cotizar',
     },
     {
       id: 'F-13b', name: 'Volver a entrar, olvidar la clave y Cuenta', tab: 'arranque',
       trigger: 'Volver a abrir el navegador; Ajustes › «Cuenta»',
       steps: [
-        { screen: 'Welcome', action: '«Abrir» con la clave o «Olvidé mi clave»', result: 'Dentro, o la confirmación de borrar lo de este navegador', place: 'dato' },
+        { screen: 'GateBody', action: '«Desbloquear», con la huella o el PIN, si MACA se bloqueó', result: 'La pantalla donde estaba, con lo escrito', place: 'pantalla' },
+        { screen: 'SecretKeyGate', action: '«Abrir» con la clave o «Olvidé mi clave»', result: 'Dentro, o la hoja «¿Borrar lo de este navegador?»', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Entrar con mi cuenta y revisar avisos; con algo hecho sin cuenta, la hoja dice qué se lleva y qué se borra (P-40, P-43)', result: 'La cuenta vinculada', place: 'pantalla' },
         { screen: 'DeviceScreen', action: '«Crear cuenta»: nombre, correo y contraseña dos veces, y «Crear cuenta y pedir acceso» (P-21)', result: 'La solicitud espera a una administradora; no entra hasta que la aprueban', place: 'dato' },
         { screen: 'DeviceScreen', action: '«Cerrar sesión» o «Cambiar de cuenta»; con algo sin enviar, la pregunta lo dice (P-21)', result: 'El teléfono sin cuenta, con lo no enviado apartado, o el formulario para entrar con otra', place: 'dato' },
