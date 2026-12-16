@@ -1,11 +1,11 @@
-// Pasos de la florista que abarcan más de un cambio de estado (#416, F4). Solo encadena `moveOrder`, `savePayment` y
-// `deliverOrder`; las reglas siguen en state.ts y payments.ts.
+// Pasos de la florista que abarcan más de un cambio de estado (#416, F4). Las reglas siguen en state.ts y payments.ts.
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
+import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import type { CatalogDeps } from '../catalog/repository';
 import { savePayment } from './payments';
 import { readOrder, type OrderRecord } from './repository';
-import { deliverOrder, moveOrder, shopInstant } from './state';
+import { moveOrder, prepareHandover } from './state';
 
 /** Motivos que anota la app cuando la florista no tiene que escribir ninguno. */
 export const STARTED_WITHOUT_DEPOSIT = 'Se empezó a armar sin anticipo';
@@ -39,27 +39,26 @@ export interface Handover {
 }
 
 /**
- * «Entregado»: anota el cobro, la salida si no la marcó y la entrega. El saldo que vio se coteja al guardar. Lo que haría
- * fallar la entrega se revisa antes del cobro, para que un pago no quede anotado sin ella.
+ * «Entregado»: valida la salida y la entrega, luego anota el cobro y los cambios de estado. Si una escritura de estado
+ * falla, el cobro recibido sigue registrado para que se pueda completar la entrega al releer el pedido.
  */
-export async function handOver(deps: CatalogDeps, order: OrderRecord, input: Handover): Promise<true> {
+export async function handOver(deps: CatalogDeps, order: OrderRecord, input: Handover): Promise<true | 'payment-saved'> {
   const now = await reread(deps, order.id);
   if (now.state !== order.state || now.fields.stateHistory !== order.fields.stateHistory) {
     throw new Error('El pedido cambió. Revisa el último estado y vuelve a intentar.');
   }
-  const at = shopInstant(input.date, input.time);
-  if (!at || at.getTime() > Date.parse(deps.now())) throw new Error('Revisa cuándo lo entregaste. Usa una fecha y hora que ya pasaron.');
-  if (input.collected && input.collected.balance > 0n) {
-    const { balance, method } = input.collected;
-    await savePayment(deps, order.id, { amountCents: Number(balance), method, effectiveDate: localDate(new Date(deps.now())) }, undefined, balance);
-  }
-  let current = order;
-  if (current.modality === 'envio' && current.state === 'listo') {
-    await moveOrder(deps, current, 'en_camino');
-    current = await reread(deps, order.id);
-  }
-  const needsName = current.modality === 'envio' || current.fields.pickupByOther === true;
-  await deliverOrder(deps, current, { date: input.date, time: input.time,
+  const needsName = now.modality === 'envio' || now.fields.pickupByOther === true;
+  const deliver = prepareHandover(deps, now, { date: input.date, time: input.time,
     name: input.receiver?.name.trim() || (needsName ? NOT_RECORDED : ''), relation: input.receiver?.relation.trim() || NOT_RECORDED });
-  return true;
+  const payment = input.collected;
+  if (!payment || payment.balance <= 0n) return deliver();
+
+  const { balance, method } = payment;
+  await savePayment(deps, now.id, { amountCents: Number(balance), method, effectiveDate: localDate(new Date(deps.now())) }, undefined, balance);
+  try {
+    return await deliver();
+  } catch (error) {
+    if (error instanceof LocalWriteScopeError) throw error;
+    return 'payment-saved';
+  }
 }

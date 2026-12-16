@@ -19,7 +19,7 @@ import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
 import { editDraft as editBudgetDraft, selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
-import { createSpecialDatesStore, saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
+import { createSpecialDatesStore, saveSpecialDateBack, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
 import { planSpecialDateReminders } from '../../src/specialDates/notifications';
 import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
@@ -487,7 +487,6 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
     toggleSpecialDates: (enabled: boolean) => dateStore.save((current) => ({ ...current, enabled })),
     saveSpecialDate: (date: SpecialDate) => dateStore.save((current) => withSpecialDate(current, date)),
-    turnSpecialDate: (id: string, on: boolean) => dateStore.save((current) => withDateOff(current, id, !on)),
     removeSpecialDate: (id: string) => dateStore.save((current) => withoutSpecialDate(current, id)),
     // True only when the date is in the list once saved, as in the app (r3).
     bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),

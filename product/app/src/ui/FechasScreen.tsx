@@ -62,13 +62,17 @@ export function FechasScreen({ api, backLabel, onBack }: { api: SessionApi; back
     const read = readSpecialDay(editing.day);
     if (!name) return setEditing({ ...editing, problem: { at: 'name', text: 'Escribe un nombre para la fecha.' } });
     if ('problem' in read) return setEditing({ ...editing, problem: { at: 'day', text: read.problem } });
-    const next: SpecialDate = { ...(date ?? { id: randomUUID(), custom: true }), name, month: read.month, day: read.day };
-    const same = date && date.name === name && date.month === read.month && date.day === read.day;
-    const ok = await write(async () => {
-      if (!same) await api.saveSpecialDate(next);
-      if (date && on !== !date.off) await api.turnSpecialDate(date.id, on);
-    });
-    if (ok) setOpen(false);
+    const offChanged = date && on !== !date.off;
+    if (date && date.name === name && date.month === read.month && date.day === read.day && !offChanged) {
+      setOpen(false);
+      return;
+    }
+    const next: SpecialDate = {
+      id: date?.id ?? randomUUID(), name, month: read.month, day: read.day,
+      ...(date ? {} : { custom: true }),
+      ...(offChanged ? { off: !on } : {}),
+    };
+    if (await write(() => api.saveSpecialDate(next))) setOpen(false);
   }
 
   async function remove(date: SpecialDate) {

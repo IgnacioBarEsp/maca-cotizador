@@ -1,7 +1,7 @@
 # product-quoting Specification
 
 ## Purpose
-Gobernar la cotización desde un ramo del catálogo: precio a la vista en dos toques, receta ajustable sin cambiar el ramo, precio final con motivo cuando baja de lo habitual, cliente obligatorio para enviar, tarjeta y texto para el cliente sin costos ni referencias, estados con su vigencia congelados al enviar, historial con filtros y sincronización entre las dos cuentas.
+Gobernar la cotización desde un ramo del catálogo: precio a la vista en dos toques, receta ajustable sin cambiar el ramo, precio final editable, cliente obligatorio para enviar, tarjeta y texto para el cliente sin costos ni referencias, estados con su vigencia congelados al enviar, historial con filtros y sincronización entre las dos cuentas.
 ## Requirements
 ### Requirement: Quote from a catalog bouquet
 
@@ -71,7 +71,7 @@ The quote SHALL show, directly under the final price and without a disclosure, t
 - **AND WHEN** she writes that same amount instead and then adds a stem
 - **THEN** the written price stays fixed and the editor offers the new price at 100 %.
 
-#### Scenario: A discount needs a reason
+#### Scenario: A discount below the lowest reference
 - **WHEN** the final price of that quote is 170.00, below the lowest reference price of 175.00
 - **THEN** the product asks for a reason before the quote can be sent.
 

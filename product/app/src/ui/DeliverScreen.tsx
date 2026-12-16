@@ -1,6 +1,7 @@
-// Paso 12 (#416, F4): entregar. Cobra ahí mismo lo que falta, pregunta quién recibió sin obligar y guarda todo de una vez.
-import { useRef, useState } from 'react';
+// Paso 12 (#416, F4): entregar. Anota el cobro y la entrega desde la misma pantalla.
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { usePreventRemove } from '@react-navigation/native';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
@@ -30,8 +31,9 @@ import { spacing } from './system/tokens';
 const ANSWERS = [{ value: 'si', label: 'Ya lo recibí' }, { value: 'no', label: 'Todavía no' }] as const;
 const OTHER = 'Otra persona';
 
-export function DeliverScreen({ api, order, backLabel, onBack, onDelivered }: {
-  api: SessionApi; order: OrderRecord; backLabel: string; onBack: () => void; onDelivered: () => void;
+export function DeliverScreen({ api, order, backLabel, onBack, onSavingChange, onDelivered }: {
+  api: SessionApi; order: OrderRecord; backLabel: string; onBack: () => void;
+  onSavingChange?: (saving: boolean) => void; onDelivered: () => void;
 }) {
   const { c, t } = useSystem();
   const [received, setReceived] = useState<'si' | 'no' | null>(null);
@@ -42,6 +44,9 @@ export function DeliverScreen({ api, order, backLabel, onBack, onDelivered }: {
   const [when, setWhen] = useState<{ date: string; time: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  const leave = useRef(false);
+  const delivered = useRef(onDelivered);
+  delivered.current = onDelivered;
   const now = new Date();
   const today = localDate(now);
   const client = api.quoteData?.clients.find(({ id }) => id === order.clientId);
@@ -60,10 +65,17 @@ export function DeliverScreen({ api, order, backLabel, onBack, onDelivered }: {
     : when && (!instant || instant > now) ? 'Esa hora todavía no llega' : null;
   const back = () => { if (!saving.current) { api.setMessage(''); onBack(); } };
   useBack(back, api.phase === 'lista');
+  usePreventRemove(busy, () => {});
+  useEffect(() => {
+    if (busy || !leave.current) return;
+    leave.current = false;
+    delivered.current();
+  }, [busy]);
 
   const save = async () => {
     if (saving.current || reason) return;
     saving.current = true;
+    onSavingChange?.(true);
     setBusy(true);
     const at = new Date();
     const typed = other.trim();
@@ -73,13 +85,16 @@ export function DeliverScreen({ api, order, backLabel, onBack, onDelivered }: {
         date: when?.date ?? localDate(at), time: time ?? shopTime(at), receiver,
         collected: owes && received === 'si' && method ? { balance, method } : null,
       }));
-      if (done) {
+      if (done === 'payment-saved') {
+        api.setMessage('El pago quedó anotado en este teléfono. No pude guardar la entrega. Revisa el pedido y vuelve a intentarlo.');
+      } else if (done) {
         successHaptic();
         playSound('agua');
-        onDelivered();
+        leave.current = true;
       }
     } finally {
       saving.current = false;
+      onSavingChange?.(false);
       setBusy(false);
     }
   };

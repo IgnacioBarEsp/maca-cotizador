@@ -8,6 +8,7 @@ import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { recoveredSection } from '../sync/recovered';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
+import { unbrokenFolio } from './labels';
 import { SettingsGroup, SettingsPage } from './SettingsPage';
 import { SystemButton } from './system/Button';
 import { Notice } from './system/Notice';
@@ -16,9 +17,6 @@ import { spacing } from './system/tokens';
 import { UndoLine, useControlFocus } from './UndoLine';
 import { useDeferredNotices } from './useDeferredNotices';
 import { useSavingSummary } from './useSavingSummary';
-
-/** #288 (P-10): a folio such as «D1-0007» never splits at its hyphen at 200 %; the word joiner is invisible and silent. */
-const unbrokenFolio = (text: string): string => text.replace(/([A-Z]\d+)-(\d{4})/g, '$1-⁠$2');
 
 export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote, onOpenPrices, onOpenAccount }: {
   api: SessionApi; active?: boolean; backLabel: string; onBack: () => void;

@@ -90,6 +90,15 @@ export function footerStacks(textScale: number, widths?: FooterWidths | null): b
   return summary + widths.button + 2 * spacing.page > room;
 }
 
+/**
+ * The invisible row is only read to decide; from 200 % the footer already stacks unconditionally, so its natural
+ * widths are never used and the row is not drawn, where at that size it grew past the screen. Stacking by width at a
+ * smaller scale still needs it.
+ */
+export function footerMeasures(textScale: number): boolean {
+  return textScale < LARGE_TEXT;
+}
+
 export function ActionFooter({ label, figure, money, detail, detailTone = 'meta', figureAction, figureLabel, action, inline = false }: ActionFooterProps) {
   const { c, t, scheme } = useSystem();
   const insets = useSafeAreaInsets();
@@ -128,11 +137,13 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
       style={[styles.bar, inline ? null : floatShadow(scheme, 'media'), { backgroundColor: c.surface, borderTopColor: c.line, paddingBottom: spacing.s12 + insets.bottom },
         stacked ? styles.barStacked : styles.barRow]}
     >
-      {/* Medidas en un renglón, invisibles y fuera del árbol de accesibilidad. */}
-      <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.measure}>
-        <Text onLayout={measure('button')} style={[t.button, styles.nowrap]}>{action.label}</Text>
-        {hasSummary ? <View onLayout={measure('summary')} style={styles.nowrapBox}>{summaryBody}</View> : null}
-      </View>
+      {/* Medidas en un renglón, invisibles y fuera del árbol de accesibilidad; no se dibujan al 200 % (E13). */}
+      {footerMeasures(scale) ? (
+        <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.measure}>
+          <Text onLayout={measure('button')} style={[t.button, styles.nowrap]}>{action.label}</Text>
+          {hasSummary ? <View onLayout={measure('summary')} style={styles.nowrapBox}>{summaryBody}</View> : null}
+        </View>
+      ) : null}
       {hasSummary && figureAction ? (
         <Pressable ref={figureAction.controlRef} accessibilityRole="button" accessibilityLabel={[figureAction.label, spoken].filter(Boolean).join(', ')}
           disabled={figureAction.disabled} onPress={figureAction.onPress}

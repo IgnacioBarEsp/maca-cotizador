@@ -591,6 +591,7 @@ describe('contrato visual', () => {
       ['OrderDetail.tsx', '<ListRow title="Anotar pago"', '<SystemButton label="Anotar pago"', 'dos llenos en el pedido'],
       ['StaleViewNotice.tsx', '<Button variant="ruled" label={look.label}', '<Button variant="filled" label={look.label}', 'dos llenos con el aviso de releer'],
       ['DeviceScreen.tsx', "level={formAction ? 'secundario' : 'primario'}", 'level="primario"', 'dos llenos en Cuenta'],
+      ['OrderOutcome.tsx', '<SystemButton destructive label="Confirmar cancelación"', '<SystemButton variant="outline" destructive label="Confirmar cancelación"', 'contorno en OrderOutcome.tsx'],
       ['DeliverScreen.tsx', ', reason: reason ?? undefined', '', 'apagado sin causa en la entrega'],
     ] as const) {
       withMutatedCopy(file, before, after, (mutated) => expect(buttonRoleViolations(mutated)).toContain(rule));
@@ -601,6 +602,7 @@ describe('contrato visual', () => {
     expect(houseActionViolations(source)).toEqual([]);
     expect(SCREENS).toContain('../shell/Root.tsx');
     for (const [file, before, after, rule] of [
+      ['OrderOutcome.tsx', '<SystemButton destructive label="Confirmar cancelación"', '<Button label="Confirmar cancelación" variant="danger"', 'caja blanca en OrderOutcome.tsx'],
       ['QuoteShareScreen.tsx', '      <ActionFooter figure', '      <Button label="Compartir" onPress={send} />\n      <ActionFooter figure', 'contorno de la vista previa'],
       ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'filled' | 'ruled';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'filled' | 'ruled';", 'variante danger'],
       ['kit.tsx', 'warn: { text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],

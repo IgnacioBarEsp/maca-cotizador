@@ -12,7 +12,7 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('../kit', () => ({ useReducedMotion: () => false }));
 vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value, cappedSize: (size: number) => size }));
 
-import { ActionFooter, detailParts, footerDetailColor, footerFigureColor, footerMoney, footerStacks, footerWordColor } from './ActionFooter';
+import { ActionFooter, detailParts, footerDetailColor, footerFigureColor, footerMeasures, footerMoney, footerStacks, footerWordColor } from './ActionFooter';
 import { AGENDA_STACK_TEXT, AgendaPersonLine, AgendaRow, agendaLineHeight, agendaModeFits, agendaNeedsWrap, agendaSpoken, hourParts, MoneyLabel, moneyLook, ORDER_STATES, StatusPill, StatusRow, statusTone, toneColors } from './Pills';
 import { stateGlyphSize } from './StateGlyph';
 import { SAVE_TEXTS, saveGlyphSize, SaveIndicator, saveIndicatorLook, type SaveState } from './SaveIndicator';
@@ -376,6 +376,27 @@ describe('pie de acción', () => {
     const markup = draw(footer());
     expect(markup).toContain('"flexDirection":"column"');
     textScale.value = 1;
+  });
+
+  it('al 200 % no dibuja la medición invisible que se salía de la pantalla; abajo sí, también si apila por ancho', () => {
+    expect(footerMeasures(1)).toBe(true);
+    expect(footerMeasures(1.49)).toBe(true);
+    expect(footerMeasures(1.5)).toBe(false);
+    expect(footerMeasures(2)).toBe(false);
+    // Apilar por ancho a 100 % no quita la medición: solo el 200 % la omite.
+    expect(footerStacks(1, { bar: 360, button: 190, summary: 84 })).toBe(true);
+    expect(footerMeasures(1)).toBe(true);
+    textScale.value = 1;
+    const measured = draw(footer());
+    textScale.value = 2;
+    const large = draw(footer());
+    textScale.value = 1;
+    expect(measured).toContain('data-pointer-events="none"');
+    expect(measured).toContain('"position":"absolute"');
+    expect(large).not.toContain('data-pointer-events="none"');
+    expect(large).not.toContain('"position":"absolute"');
+    // La etiqueta se dibuja una sola vez: el botón, no su copia invisible.
+    expect(large.match(/>Cobrar</g)).toHaveLength(1);
   });
 
   it('P-53 (ronda 9, 1A): la palabra toma el color del dinero («Falta» ocre, «Pagado» salvia) y la cifra va en `figure`', () => {

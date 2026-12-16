@@ -68,6 +68,7 @@ vi.mock('../catalog/repository', async (original) => ({ ...(await original<typeo
 import { readCatalog, saveFactors, type Catalog, type MaterialRecord, type ModelRecord } from '../catalog/repository';
 import { DEFAULT_PREFERENCES } from '../platform/preferences-store';
 import type { SessionApi } from '../shell/useSession';
+import { createSpecialDatesStore, SPECIAL_DATES_STATE_KEY, withSpecialDate } from '../specialDates/dates';
 import { AjustesScreen } from './AjustesScreen';
 import { ChangePasswordScreen } from './ChangePasswordScreen';
 import { DeviceScreen } from './DeviceScreen';
@@ -345,6 +346,42 @@ describe('Avisos y fechas', () => {
     expect(removeSpecialDate).toHaveBeenCalledWith('c');
     await act(async () => { ui.toasts[0]!.onUndo!(); });
     expect(bringBackSpecialDate).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }));
+  });
+
+  it.each([true, false])('guarda el nombre, día y aviso juntos (aviso encendido: %s)', async (on) => {
+    const before = { ...dates[0]!, ...(on ? { off: true } : {}) };
+    let saved = JSON.stringify({ version: 2, enabled: true, dates: [before] });
+    const read = async (key: string) => key === SPECIAL_DATES_STATE_KEY ? saved : null;
+    const writeDate = vi.fn(async (_key: string, json: string) => { saved = json; });
+    const store = createSpecialDatesStore({ read, write: writeDate });
+    await store.load();
+    const api = apiOf({
+      saveSpecialDate: (date: typeof before) => store.save((current) => withSpecialDate(current, date)),
+    });
+    await mount(() => createElement(FechasScreen, { api: { ...api, specialDates: store.getSnapshot() }, ...back }));
+    await row(before.name);
+    await write('Nombre', 'Fecha corregida ficticia');
+    await write('Día', '28 de diciembre');
+    await flip('Avisarme de esta fecha', on);
+    expect(writeDate).not.toHaveBeenCalled();
+
+    writeDate.mockRejectedValueOnce(new Error('Escritura interrumpida'));
+    await button('Guardar');
+    expect(writeDate).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(saved).dates).toEqual([before]);
+    expect(store.getSnapshot().dates.find(({ id }) => id === before.id)).toEqual(before);
+    expect(ui.fields.get('Nombre')?.value).toBe('Fecha corregida ficticia');
+    expect(ui.switches.get('Avisarme de esta fecha')?.value).toBe(on);
+    expect(ui.notices.has('No pude guardar el cambio. Vuelve a intentarlo.')).toBe(true);
+
+    await button('Guardar');
+    expect(writeDate).toHaveBeenCalledTimes(2);
+    expect(ui.sheets.has('Cambiar fecha')).toBe(false);
+    const reopened = createSpecialDatesStore({ read, write: writeDate });
+    await reopened.load();
+    expect(reopened.getSnapshot().dates.find(({ id }) => id === before.id)).toEqual({
+      id: before.id, name: 'Fecha corregida ficticia', month: 12, day: 28, ...(!on ? { off: true } : {}),
+    });
   });
 
   it('una fecha nueva sin nombre o con un día que no existe dice qué falta en su campo', async () => {

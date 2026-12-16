@@ -1,7 +1,7 @@
 // Por presupuesto (#48, P-09 A): el borrador que abre un ramo elegido por monto. Datos ficticios.
 import { describe, expect, it } from 'vitest';
 import { normalFloorCents } from '../../../shared/src/domain/budget';
-import { reasonRequired } from '../../../shared/src/domain/quote';
+import { reasonSuggested } from '../../../shared/src/domain/quote';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
@@ -64,7 +64,7 @@ describe('Por presupuesto (#48)', () => {
     expect(grown.finalPriceCents).toBe(20000);
     expect(normalFloorCents(grown.references)).toBe(35000);
     // Ya es un descuento (D-013): pide motivo, y el aviso dice por qué y ofrece «Usar $520.00».
-    expect(reasonRequired(grown.lines, grown.references, 20000)).toBe(true);
+    expect(reasonSuggested(grown.lines, grown.references, 20000)).toBe(true);
     expect(changedPriceSuggestion(grown)).toBe(52000);
   });
 

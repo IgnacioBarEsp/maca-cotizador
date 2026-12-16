@@ -457,7 +457,9 @@ function DeliverRoute({ navigation, route }: Props<'Entregar'>) {
   const { finishOrder } = useActions();
   const backLabel = useBackLabel(route.key);
   const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
-  return order ? <DeliverScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} onDelivered={() => finishOrder(order, undefined, 'Entregado')} />
+  return order ? <DeliverScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack}
+    onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}
+    onDelivered={() => finishOrder(order, undefined, 'Entregado')} />
     : <MissingOrder onBack={navigation.goBack} />;
 }
 
@@ -734,8 +736,16 @@ function Reminders({ api }: { api: SessionApi }) {
     date: (payload) => {
       const name = resolveSpecialDateOpenTarget(payload, api.specialDates.dates);
       if (!name || !navigationRef.isReady()) return;
-      navigationRef.dispatch(StackActions.popToTop());
-      navigationRef.navigate('Precios', { promo: { key: randomUUID(), name } });
+      const state = navigationRef.getRootState();
+      const home = state?.routes[0];
+      if (!state || !home) return;
+      const promo = { key: randomUUID(), name };
+      // Conservar la pestaña de origen y abrir Ajustes → Precios en la misma acción de salida.
+      navigationRef.resetRoot({ ...state, index: 2, routes: [
+        home,
+        { key: `Ajustes-${promo.key}`, name: 'Ajustes' },
+        { key: `Precios-${promo.key}`, name: 'Precios', params: { promo } },
+      ] });
     },
   };
   const ordersReady = api.phase === 'lista' && api.orderData !== null;

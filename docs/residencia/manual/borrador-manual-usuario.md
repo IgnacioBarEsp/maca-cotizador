@@ -199,8 +199,7 @@ Arriba de la receta está el precio grande: **«Tu precio final, lo que vas a co
 3. Si quieres otro precio, toca el precio grande y escríbelo. Debajo de los precios sale dónde quedó, por ejemplo «Tu costo ×2.10 · Entre al 80 % y al 100 %».
 
 **El motivo del precio:**
-- Si el precio final no es tu precio principal, sale la fila **«Motivo»**. Puedes elegir **«Sin motivo»**, **«Cliente recurrente»**, **«Ramo sencillo»**, **«Flor de temporada barata»** u **«Otro»** (y escribirlo en «Motivo del precio»).
-- Si el precio queda **abajo de tu precio más bajo**, el motivo es obligatorio: la fila dice **«Elegir»**.
+- Si el precio queda por debajo de tu referencia más baja o del costo de los insumos a su propio precio, sale **«Motivo del precio (opcional)»**. Puedes dejarlo vacío o elegir **«Cliente recurrente»**, **«Ramo sencillo»**, **«Flor de temporada barata»** u **«Otro»** y escribir el tuyo.
 
 **Precios de temporada:** enciende **«Precios de temporada»** para usar el precio caro de las flores que lo tienen (4.2).
 

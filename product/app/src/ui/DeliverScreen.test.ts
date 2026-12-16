@@ -79,6 +79,13 @@ vi.mock('./system/Notice', async () => {
   const { useContext } = await import('react');
   return { Notice: (props: Props) => { ui.notices.push({ ...props, where: useContext(ui.place) }); return null; } };
 });
+const guard = vi.hoisted(() => ({ blocking: false, liftedWhileStillHere: false, exits: 0 }));
+vi.mock('@react-navigation/native', () => ({
+  usePreventRemove(preventRemove: boolean) {
+    if (guard.blocking && !preventRemove) guard.liftedWhileStillHere = guard.exits === 0;
+    guard.blocking = preventRemove;
+  },
+}));
 vi.mock('../order/advance', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../order/advance')>()),
   handOver: vi.fn(async () => true),
@@ -140,6 +147,9 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   save.mockClear();
+  guard.blocking = false;
+  guard.liftedWhileStillHere = false;
+  guard.exits = 0;
 });
 afterEach(() => {
   act(() => root?.unmount());
@@ -148,12 +158,15 @@ afterEach(() => {
 });
 
 const delivered = vi.fn();
-function open(over: Partial<OrderRecord> = {}, payments = [paid(39000)], api: Props = {}) {
+function open(over: Partial<OrderRecord> = {}, payments = [paid(39000)], api: Props = {}, hooks: { onBack?: () => void; onSavingChange?: (saving: boolean) => void } = {}) {
   delivered.mockClear();
   const session = { phase: 'lista', message: '', setMessage() {}, ordersEnabled: true, viewStale: false, quoteData: { clients: [{ id: 'cli-1', name: 'Rosa Ficticia' }] },
     orderData: { orders: [], payments }, change: async (work: (deps: unknown) => Promise<unknown>) => work({}), ...api } as unknown as SessionApi;
   root = createRoot(makeNode(1, 'DIV'));
-  act(() => root!.render(createElement(DeliverScreen, { api: session, order: { ...order, ...over }, backLabel: 'Pedido', onBack() {}, onDelivered: delivered })));
+  act(() => root!.render(createElement(DeliverScreen, {
+    api: session, order: { ...order, ...over }, backLabel: 'Pedido', onBack: hooks.onBack ?? (() => {}), onSavingChange: hooks.onSavingChange,
+    onDelivered: () => { guard.exits += 1; delivered(); },
+  })));
 }
 const pay = (answer: 'si' | 'no') => act(() => ui.segmented.get('Pago de lo que falta')!.onChange(answer));
 const tap = (label: string) => act(() => ui.chips.get(label)!.onPress());
@@ -218,5 +231,38 @@ describe('Entregar (paso 12)', () => {
     await act(async () => { await onPress(); });
     expect(change).toHaveBeenCalledTimes(2);
     expect(delivered).not.toHaveBeenCalled();
+  });
+
+  it('si solo se guardó el pago, aclara lo ocurrido y no sale de Entregar', async () => {
+    const setMessage = vi.fn();
+    save.mockResolvedValueOnce('payment-saved');
+    open({}, [paid(39000)], { setMessage });
+    pay('si');
+    tap('Efectivo');
+    await finish();
+    expect(setMessage).toHaveBeenCalledWith('El pago quedó anotado en este teléfono. No pude guardar la entrega. Revisa el pedido y vuelve a intentarlo.');
+    expect(delivered).not.toHaveBeenCalled();
+  });
+
+  it('mientras guarda, atrás no sale; el éxito sigue solo cuando el guard ya se levantó', async () => {
+    let release!: (value: true) => void;
+    const gate = new Promise<true>((resolve) => { release = resolve; });
+    const onBack = vi.fn();
+    const trail: string[] = [];
+    open({}, [paid(86000)], { change: () => gate }, {
+      onBack,
+      onSavingChange: (saving) => { trail.push(saving ? 'guardando' : 'libre'); },
+    });
+    act(() => { ui.footer!.action.onPress(); });
+    expect(guard.blocking).toBe(true);
+    expect(trail).toEqual(['guardando']);
+    act(() => ui.back!());
+    expect(onBack).not.toHaveBeenCalled();
+    expect(delivered).not.toHaveBeenCalled();
+    await act(async () => { release(true); await gate; });
+    expect(guard.blocking).toBe(false);
+    expect(guard.liftedWhileStillHere).toBe(true);
+    expect(trail).toEqual(['guardando', 'libre']);
+    expect(delivered).toHaveBeenCalledOnce();
   });
 });

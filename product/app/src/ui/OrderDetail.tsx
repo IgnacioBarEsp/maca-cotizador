@@ -22,7 +22,7 @@ import { readPhotos } from '../quote/referencePhotos';
 import { REFRESH_FAILED } from '../shell/session-action';
 import type { SessionApi } from '../shell/useSession';
 import { useBack } from './kit';
-import { phoneForDisplay, unitWord } from './labels';
+import { phoneForDisplay, unbrokenFolio, unitWord } from './labels';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
 import { clientNews, correctionStages, NEXT_LABEL, newsLabel, nextStep, receiverLine, stageDetail, stageIndex, stageLabel, STAGES } from '../order/stage';
@@ -87,6 +87,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const address = shipping ? text('address') : '';
   const recipientPhone = shipping && !order.fields.anonymizedAt ? visibleText(text('recipientPhone')) : '';
   const pickupName = order.fields.pickupByOther === true ? recipient || 'otra persona' : client?.name || recipient;
+  // #288 (P-10) in the detail: the folio never splits at its hyphen at 200 %, and the reader still hears it as stored.
+  const clientLine = [client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ');
 
   const setSaving = (value: boolean) => { writing.current = value; setBusy(value); };
   const showPanel = (panel: Panel | null) => {
@@ -159,7 +161,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           <PhotoFrame uri={photo} pending={photoPending} size="mini" style={styles.photo} />
           <View style={styles.copy}>
             <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>{order.description}</Text>
-            <Text style={[t.meta, { color: c.meta }]}>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={[t.meta, { color: c.meta }]}>{unbrokenFolio(clientLine)}</Text>
             <Text style={[t.rowTitle, { color: c.ink }]}>{when}</Text>
           </View>
         </View>
@@ -186,7 +188,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {api.session?.linkedCode && order.pending && !order.practice
           ? <Notice text="Por guardar en tu cuenta" action={{ label: 'Volver a intentar', onPress: () => { if (!writing.current) void api.sync(); } }} /> : null}
         {paused ? <Notice tone="ocre" text={ORDERS_PAUSED} /> : null}
-        {order.folioReview ? <Notice tone="ocre" text={`Confirma el folio ${order.folio} con tu cliente.`} /> : null}
+        {order.folioReview ? <Notice tone="ocre" text={unbrokenFolio(`Confirma el folio ${order.folio} con tu cliente.`)} /> : null}
         <StaleViewNotice api={api} label="Volver a leer el pedido" />
         {paymentNotice ? <Notice tone="salvia" text={paymentNotice} /> : null}
         {feedback ? <Notice text={feedback} /> : null}
