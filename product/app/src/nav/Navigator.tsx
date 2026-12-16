@@ -466,7 +466,9 @@ function DeliverRoute({ navigation, route }: Props<'Entregar'>) {
   const { finishOrder } = useActions();
   const backLabel = useBackLabel(route.key);
   const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
-  return order ? <DeliverScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} onDelivered={() => finishOrder(order, undefined, 'Entregado')} />
+  return order ? <DeliverScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack}
+    onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}
+    onDelivered={() => finishOrder(order, undefined, 'Entregado')} />
     : <MissingOrder onBack={navigation.goBack} />;
 }
 
