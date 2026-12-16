@@ -69,7 +69,7 @@ function render(patch: Record<string, unknown> = {}, extraApi: Partial<SessionAp
   const api = { ...baseApi, ...extraApi, quoteData: { ...baseApi.quoteData, quotes: [quote], ...(extraApi.quoteData ?? {}) } } as unknown as SessionApi;
   taps.clear();
   return readable(renderToStaticMarkup(createElement(QuoteShareScreen, {
-    api, quote, backLabel: 'Cotización', onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {}, ...extraProps,
+    api, quote, backLabel: 'Cotización', onBack() {}, onAdjust() {}, onClient() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {}, ...extraProps,
   })));
 }
 
@@ -94,10 +94,10 @@ function options(html: string): string[] {
 }
 
 describe('P-51 · tarjeta de cotización', () => {
-  it('lista para enviar: el documento lleva foto opcional, nombre, «Para», precio, anticipo, vigencia y la marca; el pie dice el precio y «Compartir»', () => {
+  it('lista para enviar: el documento lleva foto opcional, nombre, «Para», precio, anticipo, vigencia y la marca; el pie dice el precio y «Enviar»', () => {
     const html = render();
     const doc = html.slice(html.indexOf('data-testid="documento-cotizacion"'), html.indexOf('data-testid="pie-de-accion"'));
-    expect(html).toContain('Lista para enviar');
+    expect(html).toContain('Revisa y envía');
     expect(doc).toContain('Ramo Primaveral');
     expect(doc).toContain('Para: <span');
     expect(doc).toContain('Valeria Ficticia');
@@ -112,8 +112,8 @@ describe('P-51 · tarjeta de cotización', () => {
     expect(pie).toContain('$1,450.00');
     expect(pie).toContain('Anticipo $725.00');
     expect(pie.match(/<button/g)).toHaveLength(1);
-    expect(pie).toMatch(/aria-label="Compartir"/);
-    expect(options(html)).toEqual(['Ya la mandé', 'Guardar como ramo nuevo']);
+    expect(pie).toMatch(/aria-label="Enviar"/);
+    expect(options(html)).toEqual(['Ya la mandé', 'Cambiar clienta o fotos', 'Guardar como ramo nuevo']);
     expect(sheet(html, MENU)).toContain('data-open="false"');
   });
 
@@ -130,22 +130,22 @@ describe('P-51 · tarjeta de cotización', () => {
 
   it('un Ramo especial cambia su lista en una hoja, no en un panel dentro de la pantalla (#49)', () => {
     const html = render({}, {}, { description: 'Doce rosas', onChangeDescription() {} });
-    expect(options(html)).toEqual(['Cambiar la lista de flores', 'Ya la mandé', 'Guardar como ramo nuevo']);
+    expect(options(html)).toEqual(['Cambiar la lista de flores', 'Ya la mandé', 'Cambiar clienta o fotos', 'Guardar como ramo nuevo']);
     expect(sheet(html, 'Lista de flores de la tarjeta')).toContain('data-open="false"');
   });
 
-  it('sin clienta: no hay «Compartir» apagado; el pie lleva a ajustar y el aviso dice qué falta', () => {
+  it('sin clienta: no hay «Enviar» apagado; el pie lleva a elegirla', () => {
     const html = render({ clientId: null });
-    expect(footer(html)).toMatch(/aria-label="Ajustar la cotización"/);
-    expect(html).toContain('Falta elegir a la clienta. Ajusta la cotización para compartirla.');
-    expect(options(html)).toEqual(['Guardar como ramo nuevo']);
+    expect(footer(html)).toMatch(/aria-label="Elegir clienta"/);
+    expect(footer(html)).not.toMatch(/aria-label="Enviar"/);
+    expect(options(html)).toEqual(['Cambiar clienta o fotos', 'Guardar como ramo nuevo']);
   });
 
   it('por responder: «Ya aceptó» en el pie; la otra respuesta, compartir otra vez, otra versión, «No la mandé» y cancelar en «⋮»', () => {
     const html = render({ status: 'enviada' });
-    expect(html).toContain('Por responder');
+    expect(html).toContain('Esperando respuesta de Valeria');
     expect(footer(html)).toMatch(/aria-label="Ya aceptó"/);
-    expect(options(html)).toEqual(['No le interesó', 'Compartir otra vez', 'Hacer otra versión', 'No la mandé', 'Cancelar cotización']);
+    expect(options(html)).toEqual(['No le interesó', 'Enviar otra vez', 'Hacer otra versión', 'No la mandé', 'Cancelar cotización']);
     // La app no sabe si el mensaje salió, así que nunca lo dice.
     const today = render({ status: 'enviada', sentAt: new Date().toISOString() });
     expect(today.replace(/ /g, ' ')).toContain('Valeria Ficticia · desde hoy');
@@ -180,7 +180,7 @@ describe('P-51 · tarjeta de cotización', () => {
     const html = render({ status });
     expect(footer(html)).toMatch(/aria-label="Hacer otra versión"/);
     expect(html).not.toContain('aria-label="Acciones de la cotización"');
-    expect(html).not.toMatch(/aria-label="Compartir/);
+    expect(html).not.toMatch(/aria-label="Enviar/);
   });
 
   it('el aviso flotante lleva «Deshacer» de lo que marcó compartir y de una respuesta; «Deshacer» llama a la versión de hoy', () => {
@@ -195,7 +195,7 @@ describe('P-51 · tarjeta de cotización', () => {
       addressRefs: 'REFERENCIA_CENTINELA', cardMessage: 'TARJETA_CENTINELA', notes: 'NOTAS_CENTINELA', receiverName: 'RECEPTORA_CENTINELA' };
     const html = render({ ...privateFields, title: 'Ramo ficticio' });
     expect(html).not.toContain('CENTINELA');
-    expect(html.match(/aria-label="Compartir"/g)).toHaveLength(1);
+    expect(html.match(/aria-label="Enviar"/g)).toHaveLength(1);
     expect(html).toContain('Ramo ficticio');
   });
 

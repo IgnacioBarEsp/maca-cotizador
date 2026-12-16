@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, findNodeHandle, Platform, ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
@@ -8,41 +9,43 @@ import { formatMoney, moneyInput, parseMoney, parseQuoteQuantity, stepQuantity }
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
 import {
-  changedPriceSuggestion, createClientFromPicker, createQuoteAutosave, scratchCardList, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft,
+  changedPriceSuggestion, createQuoteAutosave, scratchCardList, discardDraft, draftPricesChanged, draftStaleLines, editDraft,
   repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { bouquetFor } from './art';
-import { Photo, useBack } from './kit';
+import { useBack } from './kit';
 import { quoteStaleNotice } from './pricingPreview';
 import {
-  AddLineButton, AdjustmentLine, CounterBanner, EditorNotice, EditorProblem, EditorTopBar, IdentityCard, IdentityForm, MaterialList, PriceSummary,
-  ReasonChoice, RecipeCard, RecipeHeader, RecipeLine, SeasonRow, SizeChoice, TariffChips,
+  AddLineButton, AdjustmentLine, BudgetLine, EditorNotice, EditorProblem, MaterialList, PriceSummary, ReasonChoice, RecipeHeader, RecipeLine, SeasonRow,
+  SizeChoice, TariffChips,
 } from './quoteEditorParts';
-import { useCounterView } from './counterView';
-import { sheetFocusMemory } from './sheetFocus';
-import { counterSaleReason, editorFooter, manualPriceNote, recipeSubtotalCents, quantityStep, seasonAvailable, tariffChips, tariffName, type MaterialLine } from './quoteEditorView';
+import { quantityStep, seasonAvailable, tariffChips, tariffName, type MaterialLine } from './quoteEditorView';
+import { EDITOR_SCHEME } from './quoteScheme';
 import { QuoteShareScreen } from './QuoteShareScreen';
+import { sheetFocusMemory } from './sheetFocus';
 import { ActionFooter } from './system/ActionFooter';
 import { AmountField } from './system/AmountField';
 import { SystemSheet } from './system/BottomSheet';
 import { SystemButton } from './system/Button';
+import { IconButton } from './system/IconButton';
 import { Paper } from './system/Paper';
+import { PhotoFrame } from './system/PhotoCard';
 import { SystemProvider, useSystem } from './system/SystemProvider';
-import { EDITOR_SCHEME } from './quoteScheme';
+import { SystemField } from './system/TextField';
 import { ToastProvider, toastCopyFits, useToast } from './system/Toast';
-import { radii, spacing } from './system/tokens';
+import { TopBar } from './system/TopBar';
+import { spacing } from './system/tokens';
+import { useCounted } from './system/useCounted';
 import { TITLE_MAX_SCALE } from './textScale';
 import { useImageSource } from './useImage';
 
-type ViewState = { kind: 'draft'; quote: QuoteDraft } | { kind: 'preview'; quote: QuoteRecord };
 const REASONS = ['', ...FINAL_REASONS, 'Otro'] as const;
 const QUOTE_CALCULATION_PROBLEM = 'No pude preparar esta cotización. Revisa el aviso y vuelve a intentar.';
 type Reason = (typeof REASONS)[number];
-/** Las hojas del editor: nombre y clienta, agregar, cambiar la línea N y descartar. */
-type EditorSheet = 'identity' | 'add' | 'discard' | number;
-type EditorFocus = 'back' | 'identity' | 'price' | 'add' | `quantity-${number}` | `change-${number}`;
+/** Las hojas del editor: precio, nombre, agregar, cambiar la línea N y descartar. */
+type EditorSheet = 'price' | 'name' | 'add' | 'discard' | number;
+type EditorFocus = 'back' | 'name' | 'price' | 'add' | `quantity-${number}` | `change-${number}`;
 const REASON_NAMES: Record<Reason, string> = {
   '': 'Sin motivo',
   'Cliente recurrente': 'Cliente recurrente',
@@ -67,26 +70,17 @@ export function scratchDraftChanged(draft: QuoteDraft, saved: QuoteRecord | unde
   return draft.entry === 'cero' && !!saved && JSON.stringify(draft.lines) !== JSON.stringify(saved.lines);
 }
 
-export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = backLabel, onSentBack = onBack, onConvert, onCounter, onOrder }: {
-  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string;
-  /** With the draft left saved, so the list behind can reopen it and not start another (#49); null if discarded. */
-  onBack: (saved?: SavedDraft | null) => void;
-  /** Once the quote was sent, choosing a bouquet is over: going back leads to where the quote is followed up (P-06). */
-  sentBackLabel?: string; onSentBack?: () => void;
-  /** Both carry the quote, so coming back opens this card and not the draft it started from (P-06). */
-  onConvert: (quote: QuoteRecord) => void; onCounter: (draft: QuoteDraft) => void; onOrder: (id: string, quote: QuoteRecord) => void;
+/** Pasos 5 y 6: la tarjeta que recibe la clienta y, ya enviada, lo que contestó. */
+export function QuoteReview({ api, quote, ...actions }: {
+  api: SessionApi; quote: QuoteRecord; backLabel: string; onBack: () => void;
+  onAdjust: (quote: QuoteRecord) => void; onClient: (quote: QuoteRecord) => void; onSent: () => void;
+  onVersion: (quote: QuoteRecord) => void; onConvert: (quote: QuoteRecord) => void; onOrder: (id: string) => void;
 }) {
-  const [screen, setScreen] = useState<ViewState>(() => 'base' in initial
-    ? { kind: 'draft', quote: initial }
-    : { kind: 'preview', quote: initial });
-  const [wasSent, setWasSent] = useState(initial.status !== 'borrador');
+  const [updated, setUpdated] = useState<QuoteRecord | null>(null);
   const [, setListWritten] = useState(0);
-  const exit = wasSent ? { label: sentBackLabel, go: onSentBack } : { label: backLabel, go: onBack };
-  const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
-  if (screen.kind === 'draft') {
-    return <DraftEditorPage api={api} initial={screen.quote} model={model} backLabel={exit.label} onBack={exit.go} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
-  }
-  const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
+  const { onAdjust, onClient, onSent, onConvert, ...rest } = actions;
+  const current = api.quoteData?.quotes.find(({ id }) => id === quote.id) ?? updated ?? quote;
+  const model = api.catalog?.models.find(({ id }) => id === current.modelId);
   // A «Ramo especial» has no bouquet to describe it: its card carries the list of flowers, which the florist can change
   // before sending (#49). A change to the flowers in the editor writes the list again.
   const scratch = current.entry === 'cero' && !model;
@@ -97,40 +91,28 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     writtenLists.set(current.id, { key: listKey, text });
     setListWritten((count) => count + 1);
   };
-  const edit = () => {
-    if (current.status === 'borrador') setScreen({ kind: 'draft', quote: draftFromRecord(current) });
-    else exit.go();
-  };
   return (
-    <QuoteShareScreen
-      api={api}
-      quote={current}
-      description={scratch ? cardList : model?.description}
-      onChangeDescription={scratch ? writeList : undefined}
-      photoKey={model?.photoKey}
-      backLabel={current.status === 'borrador' ? 'Cotización' : exit.label}
-      onBack={edit}
-      onUpdated={(quote) => {
-        if (quote.status !== 'borrador') setWasSent(true);
-        setScreen({ kind: 'preview', quote });
-      }}
-      onVersion={(quote) => setScreen({ kind: 'draft', quote: draftFromRecord(quote) })}
-      onConvert={() => onConvert(current)}
-      onOrder={(id) => onOrder(id, current)}
-    />
+    <QuoteShareScreen {...rest} api={api} quote={current} description={scratch ? cardList : model?.description}
+      onChangeDescription={scratch ? writeList : undefined} photoKey={model?.photoKey}
+      onUpdated={(next) => { setUpdated(next); if (next.status !== 'borrador') onSent(); }}
+      onAdjust={() => onAdjust(current)} onClient={() => onClient(current)} onConvert={() => onConvert(current)} />
   );
 }
 
-type EditorProps = {
-  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: (saved?: SavedDraft | null) => void; onPreview: (quote: QuoteRecord) => void;
-  onCounter: (draft: QuoteDraft) => void;
-};
+export interface QuoteEditorProps {
+  api: SessionApi; initial: QuoteDraft; backLabel: string;
+  /** With the draft left saved, so the list behind can reopen it and not start another (#49); null if discarded. */
+  onBack: (saved?: SavedDraft | null) => void;
+  /** «Continuar», con todo guardado. */
+  onNext: (quote: QuoteRecord) => void;
+}
 
-/** P-50: el editor sobre el sistema base, con su tema y su aviso con «Deshacer». */
-function DraftEditorPage(props: EditorProps) {
+/** Paso 3: la foto, la receta y, en su hoja, el precio. */
+export function QuoteEditor(props: QuoteEditorProps) {
+  const model = props.api.catalog?.models.find(({ id }) => id === props.initial.modelId);
   return (
     <SystemProvider scheme={EDITOR_SCHEME}>
-      <EditorPage><DraftEditor {...props} /></EditorPage>
+      <EditorPage><DraftEditor {...props} model={model} /></EditorPage>
     </SystemProvider>
   );
 }
@@ -139,8 +121,8 @@ function EditorPage({ children }: { children: ReactNode }) {
   return <Paper style={styles.page}><ToastProvider>{children}</ToastProvider></Paper>;
 }
 
-function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCounter }: EditorProps) {
-  const { c, t } = useSystem();
+function DraftEditor({ api, initial, model, backLabel, onBack, onNext }: QuoteEditorProps & { model?: ModelRecord }) {
+  const { c, t, reduced } = useSystem();
   const toast = useToast();
   const [draft, setDraft] = useState(initial);
   const draftRef = useRef(initial);
@@ -160,15 +142,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const [canLeave, setCanLeave] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  // Vista de mostrador (P-50): oculta costo, ganancia, tarifas y temporada para enseñar la pantalla a la clienta.
-  const [counter, setCounter] = useCounterView();
   const [sheet, setSheet] = useState<EditorSheet | null>(null);
   const [materialQuery, setMaterialQuery] = useState('');
-  const [clientQuery, setClientQuery] = useState('');
-  const [creatingClient, setCreatingClient] = useState(false);
-  const [clientError, setClientError] = useState<string | null>(null);
-  const clientWriting = useRef(false);
-  const continueAfterClient = useRef(false);
   const confirmOpen = useRef(false);
   const sheetOpener = useRef<EditorFocus | null>(null);
   const controls = useRef(new Map<EditorFocus, View | TextInput>()).current;
@@ -178,7 +153,6 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (node) controls.set(target, node);
     else controls.delete(target);
   };
-  const editorDisabled = busy || creatingClient;
   useLayoutEffect(() => {
     if (!focusRequest) return;
     const node = controls.get(focusRequest.target) ?? controls.get('add');
@@ -191,9 +165,6 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   }, [controls, focusRequest]);
   const { uri: image, pending: imagePending } = useImageSource(api, model?.photoKey);
   const materials = api.catalog?.materials ?? [];
-  const clients = api.quoteData?.clients ?? [];
-  const client = clients.find((item) => item.id === draft.clientId);
-  const depositPercent = api.quoteData?.depositPercent ?? 0;
   const dataScope = useRef(api.session?.dataScope).current;
   const change = useRef(api.change);
   change.current = api.change;
@@ -215,7 +186,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   }, [autosave]);
 
   const update = (calculate: (current: QuoteDraft) => QuoteDraft): boolean => {
-    if (busyRef.current || clientWriting.current || confirmOpen.current) return false;
+    if (busyRef.current || confirmOpen.current) return false;
     const current = draftRef.current;
     let next: QuoteDraft;
     try {
@@ -226,7 +197,6 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
       return false;
     }
     if (next !== current) {
-      continueAfterClient.current = false;
       draftRef.current = next;
       setDraft(next);
       setCanLeave(false);
@@ -275,11 +245,9 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     }
   };
   function openSheet(next: EditorSheet, opener: EditorFocus) {
-    if (clientWriting.current || busyRef.current || confirmOpen.current) return;
-    continueAfterClient.current = false;
+    if (busyRef.current || confirmOpen.current) return;
     sheetOpener.current = opener;
     if (next === 'add' || typeof next === 'number') setMaterialQuery('');
-    if (next === 'identity') { setClientQuery(''); setClientError(null); }
     setSheet(next);
   }
   // El foco se pide al cerrar y otra vez cuando la hoja ya se fue: en la web la ventana devuelve el foco a quien la abrió
@@ -290,7 +258,6 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   sheetNow.current = sheet;
   const closeSheet = useCallback((target = sheetOpener.current) => {
     setSheet(null);
-    continueAfterClient.current = false;
     sheetOpener.current = null;
     focusAfterSheet.closing(target, sheetNow.current !== null);
     if (target !== null) focus(target);
@@ -316,7 +283,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     focus('back');
   };
   const back = () => {
-    if (busyRef.current || clientWriting.current) return;
+    if (busyRef.current) return;
     if (confirmOpen.current) { keepEditing(); return; }
     if (sheet !== null) { closeSheet(); return; }
     if (invalidQty) { revealInvalidQuantity(); return; }
@@ -338,79 +305,24 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const suggestedPrice = changedPriceSuggestion(draft);
   const stale = draftStaleLines(draft, materials);
   const pricesChanged = api.catalog !== null && draftPricesChanged(draft, api.catalog.factors, api.catalog.pricing.mode);
-  const beforePreview = async () => {
+  const goOn = async () => {
     setShowChecks(true);
-    if (busyRef.current || clientWriting.current || confirmOpen.current) return;
+    if (busyRef.current || confirmOpen.current) return;
     if (invalidQty) { revealInvalidQuantity(); return; }
-    if (invalidPrice) { focus('price'); return; }
-    if (invalidReason) return;
-    if (invalidTitle) { openSheet('identity', 'identity'); return; }
-    if (!client) {
-      openSheet('identity', 'identity');
-      continueAfterClient.current = true;
-      return;
-    }
-    await openPreview();
-  };
-
-  const openPreview = async () => {
-    if (busyRef.current) return;
+    if (invalidPrice || invalidReason) { openSheet('price', 'price'); return; }
+    if (invalidTitle) { openSheet('name', 'name'); return; }
     busyRef.current = true;
     setBusy(true);
     try {
-      const editing = draftRef.current;
-      autosave.change(editing);
+      autosave.change(draftRef.current);
       const ready = await autosave.flush();
-      if (ready) onPreview(ready);
+      if (ready) onNext(ready);
     } catch (error) {
       if (!(error instanceof LocalWriteScopeError)) setProblem(QUOTE_CALCULATION_PROBLEM);
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-  };
-
-  const startCounter = async () => {
-    if (busyRef.current || clientWriting.current || confirmOpen.current || invalidQty || invalidPrice || invalidTitle || invalidReason || !api.ordersEnabled) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      const saved = await autosave.flush();
-      onCounter(saved ? draftFromRecord(saved) : draftRef.current);
-    } catch (error) {
-      if (!(error instanceof LocalWriteScopeError)) setProblem('No pude guardar la cotización antes de abrir la venta.');
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const pickClient = (clientId: string) => {
-    if (clientWriting.current) return;
-    const continueToPreview = continueAfterClient.current;
-    if (!update((current) => current.clientId === clientId ? current : editDraft(current, { clientId }))) return;
-    if (continueToPreview && !invalidTitle) {
-      closeSheet(null);
-      void openPreview();
-    } else closeSheet();
-  };
-  const createClient = async (name: string) => {
-    if (clientWriting.current) return;
-    clientWriting.current = true;
-    setCreatingClient(true);
-    setClientError(null);
-    let created: string | undefined;
-    try {
-      const result = await api.change((deps) => createClientFromPicker(deps, name));
-      if (result?.status === 'saved') created = result.id;
-      else if (!result) setClientError(api.message || 'No se guardó la ficha.');
-    } catch {
-      setClientError('No se guardó la ficha.');
-    } finally {
-      clientWriting.current = false;
-      setCreatingClient(false);
-    }
-    if (created) pickClient(created);
   };
 
   const chooseReason = (next: Reason) => {
@@ -429,7 +341,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   };
   // «−» desde un paso quita la línea; el aviso dice cuál y la devuelve a su lugar con «Deshacer» durante 5 s (P-03).
   const removeLine = (index: number) => {
-    if (clientWriting.current || busyRef.current || confirmOpen.current) return;
+    if (busyRef.current || confirmOpen.current) return;
     const current = draftRef.current;
     const removed = removeQuoteLine(current.lines, index);
     if (!removed || !update(() => editDraft(current, { lines: current.lines.filter((_, i) => i !== index) }))) return;
@@ -447,8 +359,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     if (replaceAt(index, { ...line, qty: next })) setQuantities(({ [index]: _typed, ...rest }) => rest);
   };
   const typeLine = (index: number, line: MaterialLine, text: string) => {
-    if (busyRef.current || clientWriting.current || confirmOpen.current) return;
-    continueAfterClient.current = false;
+    if (busyRef.current || confirmOpen.current) return;
     const qty = parseQuoteQuantity(text);
     if (qty !== null && qty !== line.qty && !replaceAt(index, { ...line, qty })) return;
     setQuantities((all) => ({ ...all, [index]: text }));
@@ -490,7 +401,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     }
   };
   const changeAmount = (text: string) => {
-    if (busyRef.current || clientWriting.current || confirmOpen.current) return;
+    if (busyRef.current || confirmOpen.current) return;
     setEnteredAmount(text);
     const finalPriceCents = parseMoney(text);
     if (finalPriceCents !== draftRef.current.finalPriceCents || draftRef.current.manualPriceReferenceCents === null) {
@@ -498,11 +409,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     }
   };
 
-  const subtotals = recipeSubtotalCents(draft.lines);
   const staleNotice = quoteStaleNotice(pricesChanged, stale.length);
-  const footer = editorFooter(draft, counter, depositPercent);
-  // En mostrador el motivo solo aparece cuando hace falta para seguir (M2, revisión de QA del PR A): sus opciones no enseñan costos.
-  const showReason = requiresReason || (!counter && (reason !== '' || !atMainPrice(draft)));
+  const counted = useCounted(draft.finalPriceCents, reduced);
   const priceError = amount.trim() !== '' && invalidPrice ? 'Escribe solo números en el precio.'
     : showChecks && invalidPrice ? 'Escribe el precio antes de continuar.' : null;
   const replacing = typeof sheet === 'number' ? draft.lines[sheet] : undefined;
@@ -510,87 +418,86 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const sizeOptions = model && model.variants.length > 0
     ? [{ value: '', label: 'Original' }, ...model.variants.map((item) => ({ value: item.id, label: item.label }))] : null;
 
+  const photo = (size: 'grande' | 'mini') => <PhotoFrame uri={image} pending={imagePending} size={size} style={size === 'grande' ? styles.hero : styles.noPhoto} />;
+  const hasPhoto = image !== null || imagePending;
+
   return (
     <>
-      <EditorTopBar backLabel={backLabel} onBack={back} backRef={control('back')} counter={counter} onToggleCounter={() => setCounter((on) => !on)} />
+      <TopBar backLabel={backLabel} onBack={back} backRef={control('back')} />
       <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View testID="quote-editor" style={styles.body}>
-          {counter ? <CounterBanner onShow={() => setCounter(false)} /> : null}
-          <Text accessibilityRole="header" maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.cardTitle, { color: c.ink }]}>Ajustar la cotización</Text>
-          <IdentityCard controlRef={control('identity')} title={title} clientName={client?.name ?? null} disabled={editorDisabled}
-            photo={<Photo uri={image} pending={imagePending} fallback={bouquetFor(draft.modelId ?? draft.title)} height={55} style={styles.photo} />}
-            onPress={() => openSheet('identity', 'identity')} />
-          <View style={styles.price} testID="quote-editor-price">
-            <AmountField inputRef={control('price')} label="Precio de la cotización" value={amount} error={priceError}
-              onChangeText={changeAmount} onBlur={() => { if (!invalidPrice) setEnteredAmount(null); }} />
-            <PriceSummary draft={draft} counter={counter} depositPercent={depositPercent} />
+          {hasPhoto ? photo('grande') : null}
+          <View>
+            <View style={styles.heading}>
+              {!hasPhoto && draft.modelId ? photo('mini') : null}
+              <Text accessibilityRole="header" maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.cardTitle, styles.name, { color: c.ink }]}>{title}</Text>
+              <IconButton icon={Pencil} label="Cambiar el nombre" controlRef={control('name')} disabled={busy} onPress={() => openSheet('name', 'name')} />
+            </View>
+            <BudgetLine draft={draft} />
           </View>
-          {!counter && suggestedPrice !== null && mainReference ? (
-            <EditorNotice text={`El precio ${tariffName(mainReference, mainReference).toLowerCase()} cambió a ${formatMoney(suggestedPrice)}.`}
-              action={{ label: `Usar ${formatMoney(suggestedPrice)}`, disabled: editorDisabled, onPress: () => { setEnteredAmount(null); update(useSuggestedPrice); } }} />
-          ) : null}
-          {!counter ? (
-            <TariffChips chips={tariffChips(draft)} note={manualPriceNote(draft)} disabled={editorDisabled}
-              onChoose={(factorId) => { setEnteredAmount(null); update((current) => selectQuoteReference(current, factorId)); }} />
-          ) : null}
-          {showReason ? (
-            <ReasonChoice options={requiresReason ? REASONS.slice(1) : REASONS} names={REASON_NAMES} value={reason} onChange={chooseReason}
-              other={reason === 'Otro' ? { text: otherReason, onChangeText: (text) => { setOtherReason(text); update((current) => editDraft(current, { finalReason: text.trim() || null })); } } : null}
-              error={showChecks && invalidReason ? 'Elige un motivo para continuar.' : null} />
-          ) : null}
           {sizeOptions ? <SizeChoice options={sizeOptions} value={draft.variantId ?? ''} onChange={chooseSize} /> : null}
-          {!counter && seasonAvailable(draft.useSeasonPrices, materials) ? (
-            <SeasonRow on={draft.useSeasonPrices} disabled={editorDisabled}
-              onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />
-          ) : null}
-          {!counter && staleNotice ? (
-            <EditorNotice text={staleNotice} action={{ label: 'Usar los precios de hoy', disabled: editorDisabled,
+          {staleNotice ? (
+            <EditorNotice text={staleNotice} action={{ label: 'Usar los precios de hoy', disabled: busy,
               onPress: () => { update((current) => repriceDraft(current, materials, undefined, api.catalog?.factors, api.catalog?.pricing.mode)); } }} />
           ) : null}
+          {suggestedPrice !== null && mainReference ? (
+            <EditorNotice text={`Con esta receta, el precio ${tariffName(mainReference)} es ${formatMoney(suggestedPrice)}.`}
+              action={{ label: `Usar ${formatMoney(suggestedPrice)}`, disabled: busy, onPress: () => { setEnteredAmount(null); update(useSuggestedPrice); } }} />
+          ) : null}
           {(problem || api.message) !== '' ? <EditorProblem>{problem || api.message}</EditorProblem> : null}
-          <View style={styles.recipe}>
-            <RecipeHeader cost={formatMoney(draft.costCents)} counter={counter} />
-            <RecipeCard>
-              {draft.lines.map((line, index) => line.type === 'material' ? (
-                <RecipeLine key={`material-${index}-${line.materialId}`} line={line} cents={subtotals[index] ?? null} counter={counter}
-                  text={quantities[index] ?? line.qty} invalid={quantities[index] !== undefined && parseQuoteQuantity(quantities[index]) === null}
-                  canRemove={draft.lines.length > 1} disabled={editorDisabled}
-                  inputRef={control(`quantity-${index}`)} changeRef={control(`change-${index}`)}
-                  onStep={(value) => stepLine(index, line, value)} onType={(text) => typeLine(index, line, text)}
-                  onChange={() => openSheet(index, `change-${index}`)} />
-              ) : (
-                <AdjustmentLine key={`adjustment-${index}`} label={line.label} amount={formatMoney(line.amountCents)} />
-              ))}
-              <AddLineButton controlRef={control('add')} disabled={editorDisabled || !canAddLine}
-                reason={!canAddLine ? `La receta llegó a su tope de ${LIST_MAX_ITEMS} renglones.` : undefined} onPress={() => openSheet('add', 'add')} />
-            </RecipeCard>
+          <View>
+            <RecipeHeader />
+            {draft.lines.map((line, index) => line.type === 'material' ? (
+              <RecipeLine key={`material-${index}-${line.materialId}`} line={line}
+                text={quantities[index] ?? line.qty} invalid={quantities[index] !== undefined && parseQuoteQuantity(quantities[index]) === null}
+                canRemove={draft.lines.length > 1} disabled={busy}
+                inputRef={control(`quantity-${index}`)} changeRef={control(`change-${index}`)}
+                onStep={(value) => stepLine(index, line, value)} onType={(text) => typeLine(index, line, text)}
+                onChange={() => openSheet(index, `change-${index}`)} />
+            ) : (
+              <AdjustmentLine key={`adjustment-${index}`} label={line.label} amount={formatMoney(line.amountCents)} />
+            ))}
+            <AddLineButton controlRef={control('add')} disabled={busy || !canAddLine}
+              reason={!canAddLine ? `La receta llegó a su tope de ${LIST_MAX_ITEMS} renglones.` : undefined} onPress={() => openSheet('add', 'add')} />
             {showChecks && invalidQty ? <EditorProblem>Escribe una cantidad mayor que cero (hasta 7 decimales) en cada línea.</EditorProblem> : null}
           </View>
         </View>
       </ScrollView>
-      <ActionFooter figure={footer.figure || undefined} detail={footer.detail ?? undefined} detailTone={footer.tone}
-        action={{ label: 'Ver para enviar', busy, busyLabel: 'Guardando…', disabled: editorDisabled, onPress: () => beforePreview() }} />
+      <ActionFooter figure={counted === null ? undefined : formatMoney(counted)} figureLabel={draft.finalPriceCents === null ? undefined : formatMoney(draft.finalPriceCents)} money="total"
+        figureAction={{ label: draft.finalPriceCents === null ? 'Poner precio' : 'Cambiar precio', controlRef: control('price'), disabled: busy, onPress: () => openSheet('price', 'price') }}
+        action={{ label: 'Continuar', busy, busyLabel: 'Guardando…', onPress: () => goOn() }} />
 
-      <SystemSheet onClosed={sheetClosed} open={sheet === 'identity'} title="Nombre y clienta" dismissible={!creatingClient} onClose={() => closeSheet()}
-        footer={<SystemButton label="Listo" disabled={invalidTitle || creatingClient} reason={invalidTitle ? 'Escribe el nombre del ramo' : undefined} onPress={() => closeSheet()} />}>
-        <IdentityForm title={title} titleError={invalidTitle ? `Escribe un nombre de hasta ${SHORT_TEXT_MAX} caracteres.` : null}
-          onTitle={(text) => {
+      <SystemSheet onClosed={sheetClosed} open={sheet === 'price'} title="Precio" onClose={() => closeSheet()}
+        footer={<SystemButton label="Listo" disabled={invalidPrice || invalidReason} reason={invalidPrice ? 'Escribe el precio' : invalidReason ? 'Elige el motivo' : undefined} onPress={() => closeSheet()} />}>
+        <TariffChips chips={tariffChips(draft)} disabled={busy}
+          onChoose={(factorId) => { setEnteredAmount(null); update((current) => selectQuoteReference(current, factorId)); }} />
+        <AmountField label="Otro precio" value={amount} error={priceError}
+          onChangeText={changeAmount} onBlur={() => { if (!invalidPrice) setEnteredAmount(null); }} />
+        <PriceSummary draft={draft} />
+        {requiresReason ? (
+          <ReasonChoice options={REASONS.slice(1)} names={REASON_NAMES} value={reason} onChange={chooseReason}
+            other={reason === 'Otro' ? { text: otherReason, onChangeText: (text) => { setOtherReason(text); update((current) => editDraft(current, { finalReason: text.trim() || null })); } } : null}
+            error={showChecks && invalidReason ? 'Elige un motivo para continuar.' : null} />
+        ) : null}
+        {seasonAvailable(draft.useSeasonPrices, materials) ? (
+          <SeasonRow on={draft.useSeasonPrices} disabled={busy}
+            onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />
+        ) : null}
+      </SystemSheet>
+
+      <SystemSheet onClosed={sheetClosed} open={sheet === 'name'} title="Nombre del ramo" onClose={() => closeSheet()}
+        footer={<SystemButton label="Listo" disabled={invalidTitle} reason={invalidTitle ? 'Escribe el nombre del ramo' : undefined} onPress={() => closeSheet()} />}>
+        <SystemField label="Nombre en la tarjeta" value={title} autoFocus error={invalidTitle ? `Escribe un nombre de hasta ${SHORT_TEXT_MAX} caracteres.` : null}
+          onChangeText={(text) => {
             setEnteredTitle(text);
             const next = quoteTitleForClient(text);
             if (next !== null && next !== draftRef.current.title) update((current) => editDraft(current, { title: next }));
-          }}
-          clients={clients} clientId={draft.clientId} query={clientQuery} onQuery={(query) => { if (!clientWriting.current) { setClientQuery(query); setClientError(null); } }}
-          onPick={pickClient} onCreate={(name) => void createClient(name)} creating={creatingClient} createError={clientError}
-          counterSale={api.ordersEnabled ? {
-            onPress: () => { closeSheet(null); void startCounter(); },
-            disabled: editorDisabled || invalidTitle || invalidPrice || invalidQty || invalidReason,
-            reason: counterSaleReason({ title: invalidTitle, price: invalidPrice, quantity: invalidQty, reason: invalidReason }),
-          } : null} />
+          }} />
       </SystemSheet>
 
       <SystemSheet onClosed={sheetClosed} open={sheet === 'add' || typeof sheet === 'number'} onClose={() => closeSheet()}
         title={replacingLine ? `Cambiar ${replacingLine.name}` : 'Agregar flor o insumo'}>
-        <MaterialList materials={materials} query={materialQuery} onQuery={setMaterialQuery} useSeasonPrices={draft.useSeasonPrices} counter={counter}
+        <MaterialList materials={materials} query={materialQuery} onQuery={setMaterialQuery}
           replacing={replacingLine} alternatives={model?.recipe.find((item) => item.materialId === replacingLine?.materialId)?.alternatives ?? []}
           inRecipe={inRecipe} onPick={pickMaterial} />
       </SystemSheet>
@@ -611,19 +518,14 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   );
 }
 
-/** True while the final price is still the main reference, so there is nothing to explain. */
-function atMainPrice(draft: QuoteDraft): boolean {
-  const main = draft.references[0];
-  return !main || draft.finalPriceCents === null || draft.finalPriceCents === main.priceCents;
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1 },
   flex: { flex: 1 },
   content: { paddingTop: spacing.s4, paddingHorizontal: spacing.page, paddingBottom: spacing.s32 },
-  body: { gap: spacing.s16 },
-  photo: { width: 44, borderRadius: radii.thumb },
-  price: { gap: spacing.s8 },
-  recipe: { gap: spacing.s8 },
+  body: { gap: spacing.s24 },
+  hero: { maxWidth: 300, alignSelf: 'center' },
+  noPhoto: { width: 72 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.s12 },
+  name: { flex: 1, minWidth: 0 },
   sheetActions: { gap: spacing.s8 },
 });

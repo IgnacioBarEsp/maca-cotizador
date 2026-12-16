@@ -228,7 +228,8 @@ const styles = StyleSheet.create({
   panel: { maxHeight: '100%', flexShrink: 1, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, overflow: 'hidden' },
   handleZone: { minHeight: heights.touch, alignItems: 'center', justifyContent: 'center' },
   handle: { width: heights.handle.width, height: heights.handle.height, borderRadius: radii.pill },
-  titleRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.page, paddingRight: spacing.s8, gap: spacing.s8 },
+  // El asa conserva sus 48 para arrastrar y el título sube hasta ella, sin hueco.
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginTop: -spacing.s16, paddingLeft: spacing.page, paddingRight: spacing.s8, gap: spacing.s8 },
   title: { flex: 1 },
   close: { width: heights.touch, height: heights.touch, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: DISABLED_OPACITY },

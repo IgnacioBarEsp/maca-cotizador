@@ -135,6 +135,5 @@ export default async function flujos(env) {
   page = await fresh('?presupuesto&cuenta=admin&recuperado');
   await cap(page, 'f16-1-recuperado', 'F-16: «Se perdió al restaurar tu cuenta» (Cuenta)', async () => { await tab(page, 'Ajustes'); await go(page, /^Cuenta/, 800); });
   await close(page);
-  missing.push('- F-03b Fotos de referencia: previsto, sin integración en la app (componente aislado; `ReferencePhotos`).');
   missing.push('- F-13 y F-13b: se capturan en la parte de acceso (100-117).');
 }

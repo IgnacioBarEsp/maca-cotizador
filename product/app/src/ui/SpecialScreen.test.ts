@@ -6,6 +6,13 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-crypto', () => ({}));
 vi.mock('./kit', () => ({}));
+vi.mock('./system/ActionFooter', () => ({}));
+vi.mock('./system/ListRow', () => ({}));
+vi.mock('./system/Notice', () => ({}));
+vi.mock('./system/SearchField', () => ({}));
+vi.mock('./system/Stepper', () => ({}));
+vi.mock('./system/SystemProvider', () => ({}));
+vi.mock('./system/TopBar', () => ({}));
 vi.mock('./textScale', () => ({ cappedSize: (size: number) => size, ONE_LINE_MAX_SCALE: 1.2 }));
 vi.mock('../quote/repository', async (importOriginal) => ({ ...(await importOriginal<object>()), scratchFullCents: () => null }));
 

@@ -67,7 +67,7 @@ describe('esqueleto de carga (P-14)', () => {
     const callers: Record<string, RegExp> = {
       'CatalogScreen.tsx': /<PhotoCard [^>]*uri=\{uri\} pending=\{pending\}/,
       'OrderDetail.tsx': /<Photo uri=\{photo\} pending=\{photoPending\}/,
-      'QuoteFlow.tsx': /<Photo uri=\{image\} pending=\{imagePending\}/,
+      'QuoteFlow.tsx': /<PhotoFrame uri=\{image\} pending=\{imagePending\}/,
       'PhotoField.tsx': /<PhotoFrame uri=\{photo\.uri\} pending=\{photo\.pending\}/,
     };
     for (const [file, pattern] of Object.entries(callers)) expect(source(file), file).toMatch(pattern);

@@ -15,7 +15,7 @@ import { spacing } from './system/tokens';
 
 /** «‹ Cotización», el estado en medio y «⋮» cuando hay opciones. Al 200 % el título puede bajar de renglón. */
 export function CardTopBar({ backLabel, onBack, backRef, title, menuLabel, onMenu, menuRef, disabled = false }: {
-  backLabel: string; onBack: () => void; backRef?: Ref<View>; title: string;
+  backLabel: string; onBack: () => void; backRef?: Ref<View>; title?: string;
   menuLabel?: string; onMenu?: () => void; menuRef?: Ref<View>; disabled?: boolean;
 }) {
   return (

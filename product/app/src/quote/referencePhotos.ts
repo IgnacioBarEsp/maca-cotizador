@@ -84,3 +84,24 @@ export function restorePhoto(photos: readonly ReferencePhoto[], removed: Removed
   next.splice(Math.min(removed.index, next.length), 0, removed.photo);
   return next;
 }
+
+/** Las fotos como las guarda una cotización o un pedido: sus llaves y, si hay, una nota por llave. */
+export function readPhotos(fields: { imageKeys?: unknown; imageNotes?: unknown }): ReferencePhoto[] {
+  try {
+    const keys: unknown = JSON.parse(String(fields.imageKeys ?? '[]'));
+    const notes = JSON.parse(String(fields.imageNotes ?? '{}')) as Record<string, string>;
+    return Array.isArray(keys) ? keys.filter((key) => typeof key === 'string').map((key) => createReferencePhoto(key, notes[key])) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Solo escribe notas si las hay o las hubo: un servidor anterior no conoce ese campo. */
+export function photoFields(photos: readonly ReferencePhoto[], had: { imageNotes?: unknown }): { imageKeys: string | null; imageNotes?: string | null } {
+  const notes = Object.fromEntries(photos.filter((photo) => photo.note).map((photo) => [photo.key, photo.note]));
+  const noted = Object.keys(notes).length > 0;
+  return {
+    imageKeys: photos.length > 0 ? JSON.stringify(photos.map(({ key }) => key)) : null,
+    ...(noted ? { imageNotes: JSON.stringify(notes) } : had.imageNotes != null ? { imageNotes: null } : {}),
+  };
+}
