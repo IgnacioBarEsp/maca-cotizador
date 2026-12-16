@@ -144,7 +144,7 @@ export function paymentReviewLine(entry: Pick<PaymentReviewEntry, 'fields' | 're
     const outcome = reversalOutcome(entry.reason);
     return outcome ? `Esta anulación no se aplicó: ${outcome}.` : 'Esta anulación no se aplicó. Revisa los pagos del pedido antes de anular otra vez.';
   }
-  if (futurePaymentDate(entry.fields, now)) return 'No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.';
+  if (futurePaymentDate(entry.fields, now)) return 'No se sumó porque la fecha es futura. Al revisarlo, elige el día en que lo recibiste.';
   return 'No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.';
 }
 

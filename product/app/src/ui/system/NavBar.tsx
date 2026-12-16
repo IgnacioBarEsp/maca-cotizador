@@ -72,6 +72,7 @@ export function NavBar({ items, active, onSelect }: NavBarProps) {
             accessibilityRole="tab"
             accessibilityLabel={navSpoken(item)}
             accessibilityState={{ selected }}
+            aria-selected={selected}
             onPress={() => { if (!selected) onSelect(item.key); }}
             style={styles.item}
           >

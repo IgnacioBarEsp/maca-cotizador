@@ -3,7 +3,21 @@ import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native', async () => (await import('./testDoubles')).reactNativeDouble);
+vi.mock('react-native', async () => {
+  const d = await import('./testDoubles');
+  const { cloneElement } = await import('react');
+  const base = d.reactNativeDouble.Pressable as (props: Record<string, unknown>) => ReactElement<Record<string, unknown>>;
+  return {
+    ...d.reactNativeDouble,
+    // En la web, `aria-selected` sale de la prop explícita, nunca de accessibilityState.
+    Pressable: (props: Record<string, unknown>) => {
+      const webSelected = props['aria-selected'];
+      return cloneElement(base(props), {
+        'aria-selected': typeof webSelected === 'boolean' ? String(webSelected) : undefined,
+      });
+    },
+  };
+});
 vi.mock('react-native-reanimated', async () => (await import('./testDoubles')).reanimatedDouble);
 vi.mock('lucide-react-native', async () => { const d = await import('./testDoubles'); return d.lucideDouble(d.LUCIDE_NAMES); });
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }) }));
@@ -46,6 +60,13 @@ describe('NavBar', () => {
     expect(markup.match(/role="tab"/g)).toHaveLength(5);
     expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
     expect(markup).toMatch(/aria-label="Pedidos, con aviso" aria-selected="true"/);
+  });
+
+  it('rol, activa e inactiva: pestañas con aria-selected true solo en la activa y false en las demás', () => {
+    const markup = draw(bar());
+    expect(markup.match(/role="tab"/g)).toHaveLength(5);
+    expect(markup).toMatch(/aria-label="Pedidos, con aviso" aria-selected="true"/);
+    expect(markup).toMatch(/aria-label="Hoy" aria-selected="false"/);
   });
 
   it('íconos Lucide de 24 con trazo 1.75 y etiquetas de 13', () => {

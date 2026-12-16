@@ -735,7 +735,7 @@ describe('El pedido en el árbol renderizado', () => {
     expect(markup).not.toContain('2026-11-27');
     expect(markup).not.toContain('$12.00');
     expect(markup).toContain('D4-0142-B · Ramo ficticio de envío');
-    expect(markup).toContain('<button data-row="ink">Ver el pedido</button>');
+    expect(markup).toContain('<button data-level="terciario">Ver el pedido</button>');
     expect(markup).not.toContain('Anotar en el pedido elegido');
     expect(markup).not.toContain('Los pagos de esta lista no se sumaron');
 
@@ -745,7 +745,7 @@ describe('El pedido en el árbol renderizado', () => {
     }));
     expect(missingOrderMarkup).toContain('Pago ya anotado');
     expect(missingOrderMarkup).not.toContain('>Ver el pedido</button>');
-    expect(missingOrderMarkup).toContain('<button data-row="ink">Actualizar</button>');
+    expect(missingOrderMarkup).toContain('<button data-level="terciario">Actualizar</button>');
 
     // Cuando payment_id_in_use aún no tiene el registro canónico del pago, nunca permite anotarlo en B.
     const unresolvedCollisionApi = {
@@ -766,7 +766,7 @@ describe('El pedido en el árbol renderizado', () => {
       api: unresolvedCollisionApi, orders: api.orderData!.orders, payments: [], onOpen() {},
     }));
     expect(unresolvedMarkup).toContain('Pago ya anotado');
-    expect(unresolvedMarkup).toContain('<button data-row="ink">Actualizar</button>');
+    expect(unresolvedMarkup).toContain('<button data-level="terciario">Actualizar</button>');
     expect(unresolvedMarkup).not.toContain('$45.00');
     expect(unresolvedMarkup).not.toContain('2026-11-28');
     expect(unresolvedMarkup).not.toContain('Revisar pago');

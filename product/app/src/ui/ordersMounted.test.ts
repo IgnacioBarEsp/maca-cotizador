@@ -306,9 +306,9 @@ describe('Pedidos: cotizaciones y búsqueda', () => {
 describe('Pedidos: teclado en las pestañas', () => {
   const orders = [order('hoy')];
 
-  async function tabKey(key: string) {
+  async function tabKey(key: string, modifiers: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}) {
     const preventDefault = vi.fn();
-    await press(() => ui.tabs!.onKeyDown(ui.tabs!.value as string, { key, preventDefault }));
+    await press(() => ui.tabs!.onKeyDown(ui.tabs!.value as string, { key, preventDefault, ...modifiers }));
     return preventDefault;
   }
   const focusNodes = () => {
@@ -360,6 +360,14 @@ describe('Pedidos: teclado en las pestañas', () => {
     expect(focused).toEqual(['cotizaciones', 'entregados', 'cotizaciones', 'entregar', 'entregados']);
     expect(await tabKey('ArrowLeft')).not.toHaveBeenCalled();
     expect(ui.tabs!.value).toBe('entregados');
+  });
+
+  it('con Alt no cambia de pestaña, no enfoca ni cancela la tecla', async () => {
+    await show(shop(orders));
+    const focused = focusNodes();
+    expect(await tabKey('ArrowRight', { altKey: true })).not.toHaveBeenCalled();
+    expect(ui.tabs!.value).toBe('entregar');
+    expect(focused).toEqual([]);
   });
 });
 

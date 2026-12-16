@@ -22,6 +22,7 @@ export interface CalendarPickerProps {
   /** Pedidos que ya hay en cada día. */
   counts?: Readonly<Record<string, number>>;
   noDelivery?: (date: string) => boolean;
+  disabled?: boolean;
 }
 
 export interface DayLook { background: string; text: string; note: string; border: string }
@@ -32,7 +33,7 @@ export function dayLook(c: Palette, { selected, off, dim, today }: { selected: b
   return { background: dim && !off ? c.tonal : 'transparent', text: off ? c.fieldBorder : dim ? c.offLabel : c.ink, note: c.meta, border: today ? c.primary : 'transparent' };
 }
 
-export function CalendarPicker({ value, onChange, today, min, max, counts = {}, noDelivery }: CalendarPickerProps) {
+export function CalendarPicker({ value, onChange, today, min, max, counts = {}, noDelivery, disabled = false }: CalendarPickerProps) {
   const { c, t } = useSystem();
   const [month, setMonth] = useState(monthOf(value ?? today));
   const weeks = monthWeeks(month);
@@ -44,9 +45,9 @@ export function CalendarPicker({ value, onChange, today, min, max, counts = {}, 
   return (
     <View style={styles.calendar}>
       <View style={styles.head}>
-        <IconButton icon={ChevronLeft} label="Mes anterior" disabled={before} onPress={() => setMonth(moveMonth(month, -1))} />
+        <IconButton icon={ChevronLeft} label="Mes anterior" disabled={disabled || before} onPress={() => { if (!disabled) setMonth(moveMonth(month, -1)); }} />
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[t.sectionTitle, { color: c.ink }]}>{monthTitle(month)}</Text>
-        <IconButton icon={ChevronRight} label="Mes siguiente" disabled={after} onPress={() => setMonth(moveMonth(month, 1))} />
+        <IconButton icon={ChevronRight} label="Mes siguiente" disabled={disabled || after} onPress={() => { if (!disabled) setMonth(moveMonth(month, 1)); }} />
       </View>
       <View style={styles.week} importantForAccessibility="no-hide-descendants" aria-hidden>
         {WEEKDAYS.map(([letter, name]) => <Text key={name} style={[t.meta, styles.letter, { color: c.meta }]}>{letter}</Text>)}
@@ -56,6 +57,7 @@ export function CalendarPicker({ value, onChange, today, min, max, counts = {}, 
           {week.map((date, day) => {
             if (!date) return <View key={day} style={styles.day} />;
             const off = (min !== undefined && date < min) || (max !== undefined && date > max);
+            const blocked = disabled || off;
             const dim = noDelivery?.(date) ?? false;
             const count = counts[date] ?? 0;
             const selected = date === value;
@@ -63,7 +65,7 @@ export function CalendarPicker({ value, onChange, today, min, max, counts = {}, 
             const look = dayLook(c, { selected, off, dim, today: date === today });
             return (
               <Pressable key={date} accessibilityRole="button" accessibilityLabel={daySpoken(date, { count, noDelivery: dim, today: date === today })}
-                accessibilityState={{ selected, disabled: off }} aria-selected={selected} disabled={off} onPress={() => { selectionTick(); onChange(date); }}
+                accessibilityState={{ selected, disabled: blocked }} aria-selected={selected} disabled={blocked} onPress={() => { if (!blocked) { selectionTick(); onChange(date); } }}
                 style={({ pressed }) => [styles.day, { backgroundColor: pressed && !selected ? c.selected : look.background, borderColor: look.border }]}>
                 <Text maxFontSizeMultiplier={1.3} style={[t.value, t.money, { color: look.text }]}>{number}</Text>
                 <Text maxFontSizeMultiplier={1} style={[t.meta, styles.count, { color: look.note }]}>{count > 0 ? count : ''}</Text>
@@ -77,10 +79,12 @@ export function CalendarPicker({ value, onChange, today, min, max, counts = {}, 
   );
 }
 
-export function DayChips({ value, onChange, today }: { value: string; onChange: (date: string) => void; today: string }) {
-  const [other, setOther] = useState(quickDayOf(value, today) === 'otro');
-  const current: QuickDay = other ? 'otro' : quickDayOf(value, today);
+export function DayChips({ value, onChange, today, disabled = false }: { value: string | null; onChange: (date: string) => void; today: string; disabled?: boolean }) {
+  const [other, setOther] = useState(value !== null && quickDayOf(value, today) === 'otro');
+  const quick = value === null ? null : quickDayOf(value, today);
+  const current: QuickDay | null = other ? 'otro' : quick;
   const pick = (day: QuickDay) => {
+    if (disabled) return;
     selectionTick();
     setOther(day === 'otro');
     if (day !== 'otro') onChange(day === 'hoy' ? today : addDays(today, -1));
@@ -88,11 +92,11 @@ export function DayChips({ value, onChange, today }: { value: string; onChange: 
   return (
     <View style={styles.quick}>
       <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Qué día">
-        <Chip role="radio" label="Hoy" selected={current === 'hoy'} onPress={() => pick('hoy')} />
-        <Chip role="radio" label="Ayer" selected={current === 'ayer'} onPress={() => pick('ayer')} />
-        <Chip role="radio" label="Otro día" selected={current === 'otro'} onPress={() => pick('otro')} />
+        <Chip role="radio" label="Hoy" selected={current === 'hoy'} disabled={disabled} onPress={() => pick('hoy')} />
+        <Chip role="radio" label="Ayer" selected={current === 'ayer'} disabled={disabled} onPress={() => pick('ayer')} />
+        <Chip role="radio" label="Otro día" selected={current === 'otro'} disabled={disabled} onPress={() => pick('otro')} />
       </View>
-      {other ? <CalendarPicker value={value} onChange={onChange} today={today} max={today} /> : null}
+      {other ? <CalendarPicker value={value} onChange={onChange} today={today} max={today} disabled={disabled} /> : null}
     </View>
   );
 }

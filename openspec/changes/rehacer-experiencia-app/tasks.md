@@ -72,10 +72,12 @@ El validador conserva el campo y el formato. Desplegar el Worker antes de distri
 
 ## F4 Entregar y cobrar
 
-- [ ] 4.1 Paso 11. Desde Hoy abrir dirección, mapa, receta y saldo. Avanzar de Apartado a Armando, Listo y Entregado con salida opcional para envío.
-- [ ] 4.2 Paso 12. Cobrar ahí mismo, permitir anular y registrar recepción opcional. Ofrecer avisar a la clienta y verificar Por cobrar tras entregar.
+- [x] 4.1 Paso 11. Desde Hoy abrir dirección, mapa, receta y saldo. Avanzar de Apartado a Armando, Listo y Entregado con salida opcional para envío.
+- [x] 4.2 Paso 12. Cobrar ahí mismo, permitir anular y registrar recepción opcional. Ofrecer avisar a la clienta y verificar Por cobrar tras entregar.
 
 ### Evidencia de F4
+
+- [#428](https://github.com/IgnacioBarEsp/maca-cotizador/pull/428) fusionado en main con CI 12/12. La comprobación en el teléfono sigue en 6.4.
 
 - Revisión de diseño P-55 en Edge, taller ficticio a 390 × 844 y 360 × 800: pedido, acción fija con «Deshacer» visible al desplazar, historial completo y hoja de pago. Capturas en `RedTeam-MACA/rehacer/f4-diseno/`.
 - Casos de etapas, cobro con entrega, recepción opcional, saldo concurrente y «Por cobrar» en `stage.test.ts`, `advance.test.ts`, `DeliverScreen.test.ts` y `today.test.ts`. `OrdersComponents.test.ts` comprueba el mapa, la receta, las fotos privadas y el historial.
@@ -91,6 +93,23 @@ El validador conserva el campo y el formato. Desplegar el Worker antes de distri
 - [x] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
   - [x] Resultados de temporada solo en Ajustes; fechas fuertes en un interruptor; Club Florece en un renglón; sin textos técnicos en Ajustes.
   - [x] Modo Mostrador: salió con F2 (#419). El motivo solo se pide dentro de «Cambiar precio» cuando el precio baja del más barato; esa regla es del motor y sigue igual.
+
+- [x] 5.4 Adaptar «Pagos por revisar» a P-55 dentro de Pedidos. Conservar fecha, selección, confirmación, descarga, avisos, protecciones y fallo de registro. Probar en Edge y con los casos de conciliación.
+
+### Revisión visual de Pagos por revisar
+
+Elegido por delegación **P-55, A-R2**. Se compararon A, revisión en la fila, y B, pantalla y hoja. La crítica independiente encontró un fallo Mayor de legibilidad en la hoja B al 200 %. A-R2 muestra fecha y pedidos juntos, con confirmación junto al importe y al pedido elegido.
+
+| Pregunta | Evidencia |
+| --- | --- |
+| Cercanía | Importe, fecha, pedido y confirmación están en la expansión. Un fallo deja el contexto a la vista con Reintentar. |
+| Alcance | Acción dentro de Pedidos y avisos sin tarjeta. Las acciones de colisión se limitan a Actualizar y Entendido. |
+| Símbolo | La palomita significa pedido elegido. El chevron abre o cierra la revisión. |
+| Familia visual | Serifa en sección, números tabulares, separadores y colores de P-55. Tinta en la nota de similitud. |
+
+Edge, datos ficticios, 360 × 800, 100 y 200 %. Ocho capturas de A-R2 sin desborde horizontal, mínimo de 48 px y sin excepciones de JavaScript. La prueba confirmó que cambiar de pedido desmarca la confirmación, el fallo conserva la revisión y la colisión no ofrece reasignación. Capturas locales en `RedTeam-MACA/rehacer/pagos-por-revisar/` con prefijo `A-R2-`.
+
+Edge en la app a 360 × 800 confirmó los estados visible, canónico y en colisión, todas las acciones de al menos 48 px, y que un pago con fecha futura requiere un día explícito. Cambiar el día o el pedido desmarca la confirmación. Las acciones de la revisión quedan una debajo de la otra y sus rótulos caben al 200 %. La prueba `test-payment-recovery.mjs` pasó con el importe y pedido canónicos y con el anticipo de un pedido rechazado. La revisión adversarial de DeepSeek Flash en contexto limpio no encontró Blocker ni Major. Lector y teclado en el teléfono siguen en 6.4.
 
 ## F6 Venta en tienda y cierre
 
