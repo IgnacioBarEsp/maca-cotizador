@@ -249,7 +249,7 @@ describe('#262 (m3): la línea de un pago por revisar', () => {
   it('un pago sigue diciendo que no se sumó, o que su fecha es futura', () => {
     expect(paymentReviewLine({ fields: payment }, today)).toBe('No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.');
     expect(paymentReviewLine({ fields: { ...payment, effectiveDate: '2026-12-24' } }, today))
-      .toBe('No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.');
+      .toBe('No se sumó porque la fecha es futura. Al revisarlo, elige el día en que lo recibiste.');
     expect(paymentReviewLine({ fields: payment, rejectedOrder: { folio: 'D1-0007', description: 'Ramo ficticio' } }, today))
       .toBe('Es el anticipo de D1-0007 · Ramo ficticio. Recupera ese pedido y anótalo en el nuevo.');
   });

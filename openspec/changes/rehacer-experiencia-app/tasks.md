@@ -94,7 +94,7 @@ El validador conserva el campo y el formato. Desplegar el Worker antes de distri
   - [x] Resultados de temporada solo en Ajustes; fechas fuertes en un interruptor; Club Florece en un renglón; sin textos técnicos en Ajustes.
   - [x] Modo Mostrador: salió con F2 (#419). El motivo solo se pide dentro de «Cambiar precio» cuando el precio baja del más barato; esa regla es del motor y sigue igual.
 
-- [ ] 5.4 Adaptar «Pagos por revisar» a P-55 dentro de Pedidos. Conservar fecha, selección, confirmación, descarga, avisos, protecciones y fallo de registro. Probar en Edge y con los casos de conciliación.
+- [x] 5.4 Adaptar «Pagos por revisar» a P-55 dentro de Pedidos. Conservar fecha, selección, confirmación, descarga, avisos, protecciones y fallo de registro. Probar en Edge y con los casos de conciliación.
 
 ### Revisión visual de Pagos por revisar
 
@@ -108,6 +108,8 @@ Elegido por delegación **P-55, A-R2**. Se compararon A, revisión en la fila, y
 | Familia visual | Serifa en sección, números tabulares, separadores y colores de P-55. Tinta en la nota de similitud. |
 
 Edge, datos ficticios, 360 × 800, 100 y 200 %. Ocho capturas de A-R2 sin desborde horizontal, mínimo de 48 px y sin excepciones de JavaScript. La prueba confirmó que cambiar de pedido desmarca la confirmación, el fallo conserva la revisión y la colisión no ofrece reasignación. Capturas locales en `RedTeam-MACA/rehacer/pagos-por-revisar/` con prefijo `A-R2-`.
+
+Edge en la app a 360 × 800 confirmó los estados visible, canónico y en colisión, todas las acciones de al menos 48 px, y que un pago con fecha futura requiere un día explícito. Cambiar el día o el pedido desmarca la confirmación. Las acciones de la revisión quedan una debajo de la otra y sus rótulos caben al 200 %. La prueba `test-payment-recovery.mjs` pasó con el importe y pedido canónicos y con el anticipo de un pedido rechazado. La revisión adversarial de DeepSeek Flash en contexto limpio no encontró Blocker ni Major. Lector y teclado en el teléfono siguen en 6.4.
 
 ## F6 Venta en tienda y cierre
 

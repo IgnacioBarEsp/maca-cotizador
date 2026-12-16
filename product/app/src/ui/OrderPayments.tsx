@@ -12,8 +12,8 @@ import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, Body, Button, Heading, Notice, Toggle } from './kit';
-import { GoldDrawing, PaperRow, ShopDateWrite } from './OrderKit';
+import { Toggle } from './kit';
+import { PaperRow } from './OrderKit';
 import { useSheetState } from './sheet';
 import { SystemButton } from './system/Button';
 import { DayChips } from './system/CalendarPicker';
@@ -22,7 +22,6 @@ import { Notice as SystemNotice } from './system/Notice';
 import { useSystem } from './system/SystemProvider';
 import { SystemField } from './system/TextField';
 import { spacing } from './system/tokens';
-import { space, type } from './theme';
 
 /**
  * Lote 1 (Astra B1): an amount she wrote (or a shortcut filled) remembers the balance she saw. If another payment moves
@@ -190,6 +189,7 @@ type CachedRecovered = RecoveredPaymentInfo & { trace: 'failed' | 'conflict' };
 export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = null, onOpen }: {
   api: SessionApi; orders: OrderRecord[]; payments?: readonly Payment[]; lastOpenedOrder?: { id: string; seq: number } | null; onOpen?: (id: string) => void;
 }) {
+  const { c, t } = useSystem();
   const [today] = useState(() => new Date());
   const dataScope = api.session?.dataScope;
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -198,8 +198,8 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
   const chosen = picked && orders.some((order) => order.id === picked && order.state !== 'cancelado') ? picked : null;
   const [checked, setConfirmed] = useState(false);
   const confirmed = chosen !== null && checked;
-  // #262: the day she writes when the refused payment carried a future one.
-  const [fixedDate, setFixedDate] = useState('');
+  // #262: the day she chooses when the refused payment carried a future one.
+  const [fixedDate, setFixedDate] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [recoveredState, setRecoveredState] = useState<{ scope: string | undefined; items: Record<string, CachedRecovered> }>({
     scope: dataScope, items: {},
@@ -288,10 +288,8 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
     if (await dismissNotice(opId, trace)) onOpen(orderId);
   };
 
-  // #204, alternative A: on the cream without paper; the gold drawing stays as the section's gold moment.
   return <View style={styles.section}>
-    <GoldDrawing kind="message" size={43} />
-    <Heading>Pagos por revisar</Heading>
+    <Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>Pagos por revisar</Text>
     {entries.map((entry) => {
       const recoveredInfo = entry.recoveredPayment ?? recovered[entry.opId] ?? null;
       const realOrder = recoveredInfo ? orders.find((item) => item.id === recoveredInfo.orderId) : undefined;
@@ -299,73 +297,79 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
       const similar = recoveredInfo || entry.collisionPending ? [] : similarPayments(entry.fields, payments, [entry.paymentId]);
       const future = futurePaymentDate(entry.fields, today);
       const methodName = 'method' in entry.fields ? PAYMENT_NAMES[entry.fields.method as PaymentMethod] : undefined;
-      const dateWrong = future && (!/^\d{4}-\d{2}-\d{2}$/.test(fixedDate) || fixedDate > localDate(today));
+      const dateWrong = future && (fixedDate === null || !/^\d{4}-\d{2}-\d{2}$/.test(fixedDate) || fixedDate > localDate(today));
+      const receivedDate = future ? fixedDate : undefined;
       return (
         <View key={entry.opId} style={styles.reviewItem}>
           {recoveredInfo ? (
             <View ref={(node) => { if (node) viewRefs.set(entry.opId, node); else viewRefs.delete(entry.opId); }} tabIndex={-1} style={styles.recovered}>
-              <Text style={type.strong}>Pago ya anotado</Text>
+              <Text style={[t.rowTitle, { color: c.ink }]}>Pago ya anotado</Text>
               <View style={styles.amountRow}>
-                <Text style={type.title}>{formatMoney(recoveredInfo.amountCents)}</Text>
-                <Body muted>{formatShopDate(recoveredInfo.effectiveDate, today)}</Body>
+                <Text style={[t.rowTitle, { color: c.ink }]}>{formatMoney(recoveredInfo.amountCents)}</Text>
+                <Text style={[t.meta, { color: c.meta }]}>{formatShopDate(recoveredInfo.effectiveDate, today)}</Text>
               </View>
-              <Body muted>
+              <Text style={[t.meta, { color: c.meta }]}>
                 {realOrder
                   ? `Quedó en ${realOrder.folio} · ${realOrder.description}.`
                   : 'Ya quedó anotado en otro pedido de tu cuenta. Actualiza tus pedidos para verlo.'}
-              </Body>
-              <ActionRows>
+              </Text>
+              <View style={styles.actions}>
                 {realOrder && onOpen && (
-                  <ActionRow label="Ver el pedido" disabled={busy}
+                  <SystemButton level="terciario" inline label="Ver el pedido" disabled={busy}
                     onPress={() => void openOriginalOrder(entry.opId, entry.trace, recoveredInfo.orderId)} />
                 )}
                 {!realOrder && api.session?.linkedCode && (
-                  <ActionRow label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
+                  <SystemButton level="terciario" inline label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
                 )}
-                <ActionRow label="Entendido" tone="blue" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
-              </ActionRows>
+                <SystemButton level="terciario" inline label="Entendido" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+              </View>
             </View>
           ) : entry.collisionPending ? (
             <View style={styles.recovered}>
-              <Text style={type.strong}>Pago ya anotado</Text>
-              <Body muted>Este pago ya quedó anotado en tu cuenta. Actualiza tus pedidos para ver el importe y en cuál quedó.</Body>
-              <ActionRows>
+              <Text style={[t.rowTitle, { color: c.ink }]}>Pago ya anotado</Text>
+              <Text style={[t.meta, { color: c.meta }]}>Este pago ya quedó anotado en tu cuenta. Actualiza tus pedidos para ver el importe y en cuál quedó.</Text>
+              <View style={styles.actions}>
                 {api.session?.linkedCode && (
-                  <ActionRow label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
+                  <SystemButton level="terciario" inline label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
                 )}
-                <ActionRow label="Entendido" tone="blue" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
-              </ActionRows>
+                <SystemButton level="terciario" inline label="Entendido" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+              </View>
             </View>
           ) : (
             <View style={styles.recovered}>
               <View style={styles.amountRow}>
-                <Text style={type.title}>{formatMoney(Number(entry.fields.amountCents))}</Text>
+                <Text style={[t.rowTitle, { color: c.ink }]}>{formatMoney(Number(entry.fields.amountCents))}</Text>
                 {/* #262: what she tried to save, so she can tell which payment it is. */}
-                <Body muted>{formatShopDate(String(entry.fields.effectiveDate), today)}{methodName ? ' · ' + methodName : ''}</Body>
+                <Text style={[t.meta, { color: c.meta }]}>{formatShopDate(String(entry.fields.effectiveDate), today)}{methodName ? ' · ' + methodName : ''}</Text>
               </View>
-              <Body muted>{paymentReviewLine(entry, today)}</Body>
-              {similar.length > 0 && <Notice>{similarNotice(similar, orders)}</Notice>}
-              {reviewing !== entry.opId ? <Button compact variant="quiet" label="Revisar pago" disabled={busy}
-                onPress={() => { setReviewing(entry.opId); setChosen(null); setConfirmed(false); setFixedDate(localDate(today)); }} /> : <>
-                {future && <ShopDateWrite plainLabel inkControl label="Fecha en que se recibió" now={today} editable={!busy}
-                  value={fixedDate} onDate={setFixedDate} />}
-                {future && dateWrong && <Notice tone="error">Escribe un día de hoy o anterior.</Notice>}
+              <Text style={[t.meta, { color: c.meta }]}>{paymentReviewLine(entry, today)}</Text>
+              {similar.length > 0 && <SystemNotice tone="ocre" text={similarNotice(similar, orders)} />}
+              {reviewing !== entry.opId ? <SystemButton level="terciario" label="Revisar pago" disabled={busy}
+                onPress={() => { setReviewing(entry.opId); setChosen(null); setConfirmed(false); setFixedDate(null); }} /> : <>
+                {future && (
+                  <View style={styles.dateField}>
+                    <Text style={[t.label, { color: c.meta }]}>Fecha en que se recibió</Text>
+                    <DayChips value={fixedDate} today={localDate(today)} disabled={busy}
+                      onChange={(next) => { if (!busy) { setFixedDate(next); setConfirmed(false); } }} />
+                  </View>
+                )}
+                {future && dateWrong && <SystemNotice tone="terracota" text="Elige un día de hoy o anterior." />}
                 {Number(entry.fields.amountCents) > 0 ? <>
                   <View accessibilityRole="radiogroup" accessibilityLabel="Elige el pedido">
                     {orders.filter((order) => order.state !== 'cancelado').map((order) => (
                       <PaperRow key={order.id} label={order.folio} detail={order.description}
-                        selected={chosen === order.id} onPress={() => { if (!busy) { setChosen(order.id); setConfirmed(false); } }} />
+                        plain selected={chosen === order.id} disabled={busy} onPress={() => { if (!busy) { setChosen(order.id); setConfirmed(false); } }} />
                     ))}
                   </View>
                   {chosen && <Toggle label="Ya revisé que este pago sigue sin anotarse" value={confirmed} onChange={setConfirmed} disabled={busy} />}
-                </> : <Body muted>Abre el pedido correcto y revisa el pago original antes de anularlo.</Body>}
-                <ActionRows>
-                  {Number(entry.fields.amountCents) > 0 && <ActionRow label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy || dateWrong} onPress={() => {
-                    if (!chosen || writing.current) return;
+                </> : <Text style={[t.body, { color: c.meta }]}>Abre el pedido correcto y revisa el pago original antes de anularlo.</Text>}
+                <View style={styles.reviewActions}>
+                  {Number(entry.fields.amountCents) > 0 && <SystemButton label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy || dateWrong} onPress={() => {
+                    if (!chosen || !confirmed || writing.current || dateWrong || receivedDate === null) return;
                     const callScope = dataScope;
                     writing.current = true;
                     setBusy(true);
-                    void api.change((deps) => reconcilePayment(deps, entry, chosen, confirmed, future ? fixedDate : undefined), callScope)
+                    void api.change((deps) => reconcilePayment(deps, entry, chosen, confirmed, receivedDate ?? undefined), callScope)
                       .then((outcome) => {
                         if (!outcome || scopeRef.current !== callScope) return;
                         if (outcome.status === 'already_recorded') {
@@ -396,17 +400,17 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                   }} />}
                   {/* Dismissing it here would discard the whole order: that question lives in «Pedidos por revisar». */}
                   {entry.rejectedOrder
-                    ? <ActionRow label="Cerrar" tone="blue" disabled={busy} onPress={() => setReviewing(null)} />
-                    : <ActionRow label="Ya lo revisé por separado" tone="blue" disabled={busy}
+                    ? <SystemButton level="terciario" label="Cerrar" disabled={busy} onPress={() => setReviewing(null)} />
+                    : <SystemButton level="terciario" label="Ya lo revisé por separado" disabled={busy}
                       onPress={() => void dismissNotice(entry.opId, entry.trace)} />}
-                </ActionRows>
+                </View>
               </>}
             </View>
           )}
         </View>
       );
     })}
-    {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
+    {api.message !== '' && <SystemNotice tone="ocre" text={api.message} />}
   </View>;
 }
 
@@ -415,4 +419,7 @@ const styles = StyleSheet.create({
   reviewItem: { gap: space.xs },
   recovered: { gap: space.xs },
   amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm, rowGap: 2 },
+  dateField: { gap: spacing.s8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s8 },
+  reviewActions: { gap: spacing.s8 },
 });
