@@ -196,6 +196,8 @@ async function seed() {
     name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: flags.has('caro') ? 712_345 : 30000, unitsPerPackage: 3,
     seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
   });
+  // La pantalla ya dice que Pedidos está abierto; el motor también, para poder apartar de verdad.
+  await store.setMeta({ [META.ordersCapability]: 'orders-v1' });
   // ?fotos: un ramo de demostración distinto en cada ficha (las públicas de landing-archivo). Quien exporta las copia a public/.
   const demoPhoto = async (index: number): Promise<string | undefined> => {
     if (!flags.has('fotos')) return undefined;
@@ -208,7 +210,7 @@ async function seed() {
     return key;
   };
   const photoKey = flags.has('fotos') ? await demoPhoto(0) : flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
-  if (photoKey) {
+  if (photoKey && !flags.has('fotos')) {
     const response = await fetch('/fixture-bouquet.webp');
     if (!response.ok) throw new Error('Falta la foto ficticia.');
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -572,6 +574,17 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       dismissConflict: (opId: string, from?: string) => removeNotice(from, () => store.clearConflict(opId)),
     }),
   } as unknown as SessionApi;
+  // ?presupuesto (#416): los pedidos guardados de verdad se suman a los de ejemplo, que solo viven en la pantalla.
+  if (new URLSearchParams(location.search).has('presupuesto')) {
+    const plain = api.change;
+    api.change = (async (action: (deps: CatalogDeps) => Promise<unknown>) => {
+      const result = await plain(action as never);
+      const real = readOrders(await store.listRecords());
+      setData((current) => current && { ...current, orderData: { ...real,
+        orders: [...current.orderData.orders.filter(({ id }) => !real.orders.some((order) => order.id === id)), ...real.orders] } });
+      return result;
+    }) as SessionApi['change'];
+  }
   // P-11 (?turnos), apart from the change() other walkthroughs replace: after each write the delivery rules and their
   // questions are read again, and an error shows its own words, as the app's session does.
   if (deliveryFlag) {

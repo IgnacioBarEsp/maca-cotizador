@@ -5,6 +5,8 @@ import type { QuoteDraft, QuoteRecord } from '../quote/repository';
 
 export type TabParams = { Hoy: undefined; Pedidos: undefined; Catalogo: undefined; Clientas: undefined };
 
+export interface ReserveParams { source: Extract<OrderSource, { kind: 'quote' }>; orderId: string }
+
 export type StackParams = {
   Inicio: NavigatorScreenParams<TabParams> | undefined;
   /** Elegir el ramo. Desde la ficha de una clienta, la cotización ya es para ella. */
@@ -15,7 +17,12 @@ export type StackParams = {
   Ajustar: { quote: QuoteDraft; version?: number };
   ParaQuien: { quote: QuoteRecord };
   Cotizacion: { quote: QuoteRecord };
-  Apartar: { source: Extract<OrderSource, { kind: 'quote' }>; orderId: string };
+  /** Apartar en tres pasos: cuándo, cómo se entrega y el anticipo. Lo elegido vive en `Flow.reserve`. */
+  Apartar: ReserveParams;
+  ApartarEntrega: ReserveParams;
+  ApartarAnticipo: ReserveParams;
+  Apartado: { id: string };
+  Comprobante: { id: string };
   VentaRamos: undefined;
   Venta: { source: Extract<OrderSource, { kind: 'counter' }>; orderId: string };
   Pedido: { id: string; notice?: string };
@@ -45,7 +52,7 @@ export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos
 
 const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
   NuevaCotizacion: 'Ramos', Especial: 'Desde cero', Ajustar: 'Receta', ParaQuien: 'Clienta',
-  Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Apartar', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
+  Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Día', ApartarEntrega: 'Entrega', ApartarAnticipo: 'Anticipo', Apartado: 'Apartado', Comprobante: 'Comprobante', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
   Pedido: 'Pedido', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
   Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Temporada: 'Resultados', Cuenta: 'Cuenta',
   Personas: 'Personas', Contrasena: 'Contraseña', Guardado: 'Guardado', Ayuda: 'Ayuda',

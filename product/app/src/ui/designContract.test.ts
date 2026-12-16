@@ -24,7 +24,6 @@ const orderScreens = {
   'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
   'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
   'OrderOutcome.tsx': ['<OrderWrite', '<PaperRow'],
-  'OrderReceiptScreen.tsx': ['<EditorialFolio', '<GoldDrawing', '<AmountPanel'],
 };
 
 const reorganizedScreens = ['CatalogMenu.tsx', 'ImportScreen.tsx'];
@@ -326,7 +325,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
   if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
     violations.push('línea de escritura');
   }
-  for (const file of ['QuoteFlow.tsx', 'OrderWizard.tsx']) {
+  for (const file of ['QuoteFlow.tsx', 'ClientaFormScreen.tsx', 'ReserveSteps.tsx']) {
     if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
       violations.push(`subrayado propio en ${file}`);
     }
@@ -335,7 +334,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
 }
 
 /** Wave 1 of the app's soul (#208): one date form, whole figures and text that starts at x = 20. */
-const DATE_SCREENS = ['OrderDetail.tsx', 'OrderWizard.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderReceiptScreen.tsx', 'OrdersScreen.tsx',
+const DATE_SCREENS = ['OrderDetail.tsx', 'ReserveSteps.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderReceiptScreen.tsx', 'OrdersScreen.tsx',
   'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'TodayScreen.tsx', 'ClientaScreen.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
   '../quote/clientRelationship.ts'];
 function waveOneViolations(read: (name: string) => string): string[] {
@@ -695,27 +694,14 @@ describe('contrato visual', () => {
     }
   });
 
-  it('P-52: apartar es una pantalla del sistema con el pie estándar y sin estilos propios', () => {
+  it('apartar son tres pantallas del sistema, con un solo botón lleno y sin estilos a mano (#416, F3)', () => {
     const handWritten = /['"]#[0-9a-fA-F]{3,8}\b|rgba?\(|borderRadius:\s*\d|fontFamily\s*:|fontSize\s*:\s*\d|fontWeight\s*:|families\.|toneColors\(|from '\.\/theme'/;
-    for (const file of ['OrderWizard.tsx', 'orderReserveView.ts']) expect(source(file)).not.toMatch(handWritten);
-    const screen = source('OrderWizard.tsx');
-    expect(screen).toContain("import { useBack } from './kit';");
-    expect(screen).toContain('<SystemProvider scheme={EDITOR_SCHEME}>');
-    expect(screen).toContain('<ActionFooter label={footer.label} figure={footer.figure} money={footer.money}');
-    expect(screen.match(/<ActionFooter\b/g)).toHaveLength(1);
-    expect(screen).not.toMatch(/<SystemButton label="(?:Apartar|Confirmar)/);
-    // Lo elegido es pizarra con palomita (Chip con rol radio), nunca tinta llena (Fable, punto 1).
-    expect(screen).not.toMatch(/level="primario"/);
-    expect(screen).toMatch(/<Chip key=\{date\} role="radio"/);
-    expect(screen.indexOf('label="Fecha de entrega · obligatoria"')).toBeLessThan(screen.indexOf('label="Anticipo para apartar"'));
-    expect(screen).toContain('<ConfirmSheet open={sheet === \'leave\'}');
-    // Como el editor tras la revisión de QA del PR A (M3): sin Pressable, fondos ni bordes propios (el resumen va en Surface)
-    // y medidas de la escala.
-    const ownPieces = /<Pressable\b|border\w*\s*:|radii\.\w+\s*-|\b(?:gap|columnGap|rowGap|padding\w*|margin\w*|minHeight)\s*:\s*[1-9]/;
-    expect(screen).not.toMatch(ownPieces);
-    expect(screen).toMatch(/<Surface>\s*<View style={styles.summary} testID="resumen-apartar"/);
-    withMutatedCopy('OrderWizard.tsx', '  summary: {', '  summary: { borderTopWidth: 1,', (read) => expect(read('OrderWizard.tsx')).toMatch(ownPieces));
-    withMutatedCopy('OrderWizard.tsx', '  identity: {', "  identity: { borderRadius: 12,", (read) => expect(read('OrderWizard.tsx')).toMatch(handWritten));
+    for (const file of ['ReserveSteps.tsx', 'ReservedScreen.tsx', 'orderReserveView.ts', 'OrderReceiptScreen.tsx']) expect(source(file)).not.toMatch(handWritten);
+    const steps = source('ReserveSteps.tsx');
+    expect(steps.match(/<ActionFooter\b/g)).toHaveLength(1);
+    expect(steps).not.toMatch(/<Pressable\b|<SystemButton\b/);
+    expect(source('ReservedScreen.tsx').match(/<SystemButton (?!level="terciario")/g)).toHaveLength(1);
+    withMutatedCopy('ReserveSteps.tsx', '  group: {', '  group: { borderRadius: 12,', (read) => expect(read('ReserveSteps.tsx')).toMatch(handWritten));
   });
 
   it('el historial y la agenda usan el título como filtro en el lugar, sin segmentos, eyebrows ni tarjetas repetidas', () => {
@@ -738,7 +724,7 @@ describe('contrato visual', () => {
     expect(source('../shell/Root.tsx')).not.toContain('<BrandBar');
   });
 
-  it.each(['OrdersScreen.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
+  it.each(['OrdersScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
     const screen = source(file);
     expect(screen).toContain('<AmountPanel');
     expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
@@ -766,9 +752,9 @@ describe('contrato visual', () => {
     const kit = source('kit.tsx');
     expect(kit).toMatch(/plain \? <>\s*<View style=\{styles\.amountPlainRow\}>\s*<Text style=\{type\.small\}>\{label\}<\/Text>/);
     expect(kit).toContain('<Text style={[muted ? type.small : type.body');
-    const row = source('OrderReceiptScreen.tsx').split('style={styles.sumRow}>')[1]?.split('</View>')[0] ?? '';
-    expect(row).toContain('<Body muted>{label}</Body>');
-    expect(row).toContain('<Body>{amount}</Body>');
+    const receipt = source('OrderReceiptScreen.tsx');
+    expect(receipt).toContain('<Text style={[t.body, { color: c.meta }]}>{label}</Text>');
+    expect(receipt).toContain('<Text style={[t.rowTitle, { color: c.ink }]}>Total</Text>');
   });
 
   it('la receta del pedido comparte sus filas con la cotización', () => {
@@ -781,7 +767,7 @@ describe('contrato visual', () => {
     expect(receipt).toContain('prepareQuoteImage(card.current');
     expect(receipt).toContain('receiptText(receipt)');
     expect(receipt).toContain('<View ref={card}');
-    expect(styleOf('OrderReceiptScreen.tsx', 'card')).toContain('color.paper');
+    expect(receipt).toContain('<SystemProvider scheme="dia"><Receipt');
     const card = receipt.split('<View ref={card}')[1]?.split('{photo &&')[0] ?? '';
     expect(card).toContain('receipt.total');
     expect(card).not.toMatch(/order\.(?:fields|lines)|order\.clientId/);

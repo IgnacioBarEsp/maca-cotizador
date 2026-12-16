@@ -37,6 +37,8 @@ export function CalendarPicker({ value, onChange, today, min, max, counts = {}, 
   const [month, setMonth] = useState(monthOf(value ?? today));
   const weeks = monthWeeks(month);
   const dimmed = noDelivery !== undefined && weeks.flat().some((date) => date !== null && noDelivery(date));
+  const legend = [weeks.flat().some((date) => date !== null && (counts[date] ?? 0) > 0) ? 'El número chico son los pedidos de ese día.' : null,
+    dimmed ? 'En gris, los días sin envío.' : null].filter(Boolean).join(' ');
   const before = min !== undefined && month <= monthOf(min);
   const after = max !== undefined && month >= monthOf(max);
   return (
@@ -70,7 +72,7 @@ export function CalendarPicker({ value, onChange, today, min, max, counts = {}, 
           })}
         </View>
       ))}
-      <Text style={[t.meta, { color: c.meta }]}>{`El número chico son los pedidos de ese día.${dimmed ? ' En gris, los días sin envío.' : ''}`}</Text>
+      {legend ? <Text style={[t.meta, { color: c.meta }]}>{legend}</Text> : null}
     </View>
   );
 }
