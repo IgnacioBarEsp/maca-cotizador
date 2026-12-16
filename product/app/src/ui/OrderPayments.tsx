@@ -415,10 +415,10 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space.md },
-  reviewItem: { gap: space.xs },
-  recovered: { gap: space.xs },
-  amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm, rowGap: 2 },
+  section: { gap: spacing.s12 },
+  reviewItem: { gap: spacing.s4 },
+  recovered: { gap: spacing.s4 },
+  amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.s8, rowGap: 2 },
   dateField: { gap: spacing.s8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s8 },
   reviewActions: { gap: spacing.s8 },
