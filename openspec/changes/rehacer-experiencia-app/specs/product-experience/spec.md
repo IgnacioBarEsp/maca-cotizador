@@ -24,14 +24,6 @@ The client step SHALL let the florist add up to 3 photos from the camera or the 
 - **WHEN** the florist picks a photo in «¿Para quién?»
 - **THEN** it is saved with the quote and survives later edits of the recipe.
 
-### Requirement: Reserved confirmation
-
-After an order is reserved, the app SHALL show «Apartado» with its delivery day, its shift or hour and what is still owed, and SHALL offer «Mandar comprobante» as its single filled action and «Ver pedido». The check SHALL be drawn once in 500 ms, or appear already drawn with «Reducir movimiento». Going back SHALL return to the tab where the florist started, never to the form.
-
-#### Scenario: Reserved for delivery
-- **WHEN** an order is reserved for Saturday the 19th in the first shift
-- **THEN** the screen says «Sábado 19 de diciembre · Turno 1» and «Mandar comprobante» opens the receipt.
-
 ### Requirement: Season results stay out of the daily path
 
 The season results SHALL open only from «Ajustes → Resultados de temporada». «Hoy» and «Pedidos» SHALL NOT offer them. The screen SHALL be read-only.
@@ -40,6 +32,14 @@ The season results SHALL open only from «Ajustes → Resultados de temporada».
 - **WHEN** the florist opens «Ajustes» and taps «Resultados de temporada»
 - **THEN** the last season that started shows what was sold, its orders by state and the accepted quotes
 - **AND** «Pedidos» has no row that leads to it.
+
+### Requirement: Reserved confirmation
+
+After an order is reserved, the app SHALL show «Apartado» with its delivery day, its shift or hour and what is still owed, and SHALL offer «Mandar comprobante» as its single filled action and «Ver pedido». The check SHALL be drawn once in 500 ms, or appear already drawn with «Reducir movimiento». Going back SHALL return to the tab where the florist started, never to the form.
+
+#### Scenario: Reserved for delivery
+- **WHEN** an order is reserved for Saturday the 19th in the first shift
+- **THEN** the screen says «Sábado 19 de diciembre · Turno 1» and «Mandar comprobante» opens the receipt.
 
 ## MODIFIED Requirements
 
@@ -90,34 +90,6 @@ The quote card SHALL show a «⋮» button named «Acciones de la cotización» 
 #### Scenario: Large text
 - **WHEN** the card is captured at 360 × 800 with text at 200 %
 - **THEN** no word is split, no box leaves the screen, every control measures at least 48 and «⋮» stays at least 8 px from the title.
-
-### Requirement: Reserve an order on the base system
-
-Reserving an order from an accepted quote SHALL take three screens with one question each, built from the base design system: the delivery day, how it is delivered, and the deposit. Going back, or leaving to the quote, SHALL keep every choice until the order is saved. The day SHALL be picked in a month calendar that shows how many orders each day already has and dims the days without delivery; a day less than 48 hours away SHALL warn and let the florist continue. «Recoge en tienda» SHALL ask for an optional hour and who picks it up; «A domicilio» SHALL ask for the shift, the street, references, the delivery cost and who receives it. The deposit screen SHALL name the promised amount, which the delivery cost SHALL NOT change, and SHALL ask whether it was already received with nothing chosen in advance. «Todavía no» SHALL save the order without a payment and without a reason. «Ya lo recibí» SHALL ask for the method and the day, «Hoy», «Ayer» or «Otro día», without typing. An amount above the total SHALL ask «Sí, anotar de más» before it can be saved. The footer SHALL show «Falta $X» or «Pagado $total» and a single filled action, «Apartar», which SHALL say why while it is off. The screens SHALL NOT write colors, radii or fonts by hand.
-
-#### Scenario: With the promised deposit
-- **WHEN** the florist reserves a $1,080.00 quote with a 50 % deposit and an $80.00 delivery, and says that she received the deposit
-- **THEN** the title asks for $540.00, and the footer shows «Falta $620.00».
-
-#### Scenario: Without a date
-- **WHEN** the calendar opens
-- **THEN** no day is chosen and «Continuar» is off with «Elige el día».
-
-#### Scenario: Without a deposit
-- **WHEN** the florist chooses «Todavía no»
-- **THEN** «Apartar» saves the order waiting for its deposit, with no payment and no reason.
-
-#### Scenario: Less than 48 hours
-- **WHEN** the florist picks tomorrow
-- **THEN** a notice says «Faltan menos de 48 horas para la entrega.» and «Continuar» stays on.
-
-#### Scenario: A day without delivery
-- **WHEN** the florist picks a day without delivery and then «A domicilio»
-- **THEN** the screen says «Ese día no hay envíos» and offers «Cambiar el día».
-
-#### Scenario: Large text
-- **WHEN** the screens are captured at 360 × 800 with text at 200 %
-- **THEN** no word is split, no box leaves the screen, every choice wraps into rows and every control measures at least 48.
 
 ### Requirement: A saved payment says how much and what is left
 
@@ -318,6 +290,75 @@ The saving indicator SHALL say «Guardado» only when the account holds every ch
 #### Scenario: Copies to capture again
 - **WHEN** one rejected change and two copies left by a restore are shown in the «Guardado» screen
 - **THEN** the indicator says «3 por resolver».
+
+### Requirement: Reserve an order on the base system
+
+Reserving an order from an accepted quote SHALL take three screens with one question each, built from the base design system: the delivery day, how it is delivered, and the deposit. Going back, or leaving to the quote, SHALL keep every choice until the order is saved. The day SHALL be picked in a month calendar that shows how many orders each day already has and dims the days without delivery; a day less than 48 hours away SHALL warn and let the florist continue. «Recoge en tienda» SHALL ask for an optional hour and who picks it up; «A domicilio» SHALL ask for the shift, the street, references, the delivery cost and who receives it. The deposit screen SHALL name the promised amount, which the delivery cost SHALL NOT change, and SHALL ask whether it was already received with nothing chosen in advance. «Todavía no» SHALL save the order without a payment and without a reason. «Ya lo recibí» SHALL ask for the method and the day, «Hoy», «Ayer» or «Otro día», without typing. An amount above the total SHALL ask «Sí, anotar de más» before it can be saved. The footer SHALL show «Falta $X» or «Pagado $total» and a single filled action, «Apartar», which SHALL say why while it is off. The screens SHALL NOT write colors, radii or fonts by hand.
+
+#### Scenario: With the promised deposit
+- **WHEN** the florist reserves a $1,080.00 quote with a 50 % deposit and an $80.00 delivery, and says that she received the deposit
+- **THEN** the title asks for $540.00, and the footer shows «Falta $620.00».
+
+#### Scenario: Without a date
+- **WHEN** the calendar opens
+- **THEN** no day is chosen and «Continuar» is off with «Elige el día».
+
+#### Scenario: Without a deposit
+- **WHEN** the florist chooses «Todavía no»
+- **THEN** «Apartar» saves the order waiting for its deposit, with no payment and no reason.
+
+#### Scenario: Less than 48 hours
+- **WHEN** the florist picks tomorrow
+- **THEN** a notice says «Faltan menos de 48 horas para la entrega.» and «Continuar» stays on.
+
+#### Scenario: A day without delivery
+- **WHEN** the florist picks a day without delivery and then «A domicilio»
+- **THEN** the screen says «Ese día no hay envíos» and offers «Cambiar el día».
+
+#### Scenario: Large text
+- **WHEN** the screens are captured at 360 × 800 with text at 200 %
+- **THEN** no word is split, no box leaves the screen, every choice wraps into rows and every control measures at least 48.
+
+### Requirement: Light web start with its fonts offline
+
+The web app SHALL load its six interface fonts as Latin-subset WOFF2 files shipped with their OFL licenses, while the Android and iPhone builds keep the full TTF files. The page SHALL NOT preload the fonts. Every font and script that the web export ships SHALL be precached by the service worker, and every file in the web export SHALL be served at a path that the host answers with the file rather than a redirect; building the service worker SHALL fail and name the path otherwise. The web bundle SHALL omit native-only worklet data.
+
+While the app is open, a 12 s poll that brings nothing new SHALL NOT reread every record or redraw the screens, and SHALL still move the time that «Guardado» shows as «Al día». A push, a download, a conflict, a missing record, a failure, an epoch change, a change of order permission or a different sync state SHALL refresh the screens. When the read that refreshes the screens fails, every later poll SHALL read again until one succeeds, and only the newest read SHALL reach the screens, so a slower older read never hides newer data.
+
+#### Scenario: Opening without a connection
+- **WHEN** the florist opens the web app with no connection after one visit online
+- **THEN** every screen uses MACA's fonts and not the system ones.
+
+#### Scenario: A path the host would redirect
+- **WHEN** any exported file, precached or not, has a character such as «@» or «+» in its path
+- **THEN** building the service worker fails and names the path
+- **AND** nothing is published with that file.
+
+#### Scenario: A font left out of the offline copy
+- **WHEN** an exported font is not in the precache list
+- **THEN** building the service worker fails and names the font.
+
+#### Scenario: A quiet poll
+- **WHEN** a 12 s poll finds nothing to send or download
+- **THEN** no screen redraws and no record is reread
+- **AND** «Guardado» shows the time of that poll.
+
+#### Scenario: A poll with news
+- **WHEN** a poll downloads an order, sends a change, meets a conflict or a failure, or the order permission changes
+- **THEN** the screens refresh and show the new state.
+
+#### Scenario: The read for the screens fails
+- **WHEN** a poll downloads an order but reading it for the screens fails
+- **THEN** the next poll reads again even if it brings nothing new
+- **AND** the order appears and the notice that the screen could not be updated goes away.
+
+#### Scenario: An older read ends last
+- **WHEN** a read started by a save ends after a newer read that already shows an order just downloaded
+- **THEN** the screens keep the newer data and the order stays visible.
+
+#### Scenario: Phones keep their fonts
+- **WHEN** the Android or iPhone build is exported
+- **THEN** it carries the same TTF fonts as before and no WOFF2 file.
 
 ## REMOVED Requirements
 

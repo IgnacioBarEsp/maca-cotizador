@@ -1,54 +1,205 @@
-import { useState, useSyncExternalStore } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+// Pedidos (#416, 5.1): lo que falta entregar, las cotizaciones y lo entregado, en tres pestañas; un buscador para todo, el
+// calendario y «Por cobrar». Un solo botón lleno, abajo: «Nueva cotización».
+import { CalendarDays, Plus } from 'lucide-react-native';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDate } from '../catalog/format';
-import {
-  AGENDA_TABS, agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, nextDelivery,
-  type AgendaTab,
-} from '../order/agenda';
-import { paymentSummary, type Payment } from '../order/payments';
-import { quoteOrder, rejectedOrderCapture, similarOrders, type OrderRecord } from '../order/repository';
+import { paymentReviews } from '../order/payments';
+import { rejectedOrderCapture, similarOrders, type OrderRecord } from '../order/repository';
+import type { QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
-import { paymentReviews } from '../order/payments';
-import { stageDetail } from '../order/stage';
 import { useBack } from './back';
-import { PaymentReview } from './OrderPayments';
 import { rejectedOrderReason } from './deviceNotices';
-import { ActionRow, ActionRows, AmountPanel, Body, Button, ChevronRow, Heading, Notice, Row, Screen, SearchBox, StateText, Tap } from './kit';
-import { OrderDisclosure, TitleFilter } from './OrderKit';
-import { color, fontAssets, space, TARGET, type } from './theme';
+import { PaymentReview } from './OrderPayments';
+import { ordersPerDay } from './orderReserveView';
+import { OrderRow, QuoteRow } from './OrderRow';
+import { delivered, ordersOn, owing, quoteSections, quoteWord, searchAll, toDeliver, type OrderSection, type OrdersFocus, type OrdersTab } from './ordersView';
 import { StaleViewNotice } from './StaleViewNotice';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { dayTitle } from './system/calendar';
+import { CalendarPicker } from './system/CalendarPicker';
+import { ActionChip } from './system/Chips';
+import { ConfirmSheet } from './system/ConfirmSheet';
+import { IconButton } from './system/IconButton';
+import { ListRow } from './system/ListRow';
+import { Notice } from './system/Notice';
+import { SystemSearch } from './system/SearchField';
+import { useSystem } from './system/SystemProvider';
+import { Tabs } from './system/Tabs';
+import { LARGE_TEXT, useTextScale } from './textScale';
+import { spacing } from './system/tokens';
 
-export function OrderStatus({ order }: { order: OrderRecord }) {
-  return <StateText tone={order.state === 'cancelado' ? 'danger' : order.state === 'pendiente_anticipo' ? 'gold' : 'sage'}>
-    {stageDetail(order.state)}
-  </StateText>;
-}
-
-export function PendingOrder({ order, onRetry, neutral }: { order: OrderRecord; onRetry: () => void; neutral?: boolean }) {
-  // A practice order says so in the client and folio line of OrderDetail (#204), so nothing is left to retry here.
-  if (order.practice) return null;
-  if (!order.pending) return null;
-  return <View>
-    <Notice tone={neutral ? 'info' : 'warn'}>Por guardar en tu cuenta</Notice>
-    <Button compact variant="quiet" label="Volver a intentar" onPress={onRetry} />
-  </View>;
-}
-
-// The day of the Agenda is already 51 px, larger than any other title reaches with its cap (36 px), so it does not grow:
-// «Próximos días» would break its words at 320 px. On the web it is a fixed size already (#256, r3).
-const DAY_MAX_SCALE = 1;
-
-const DAYS: Record<AgendaTab, string> = {
-  hoy: 'Hoy',
-  manana: 'Mañana',
-  proximos: 'Próximos días',
-  cancelados: 'Cancelados',
+const TABS = [{ id: 'entregar', label: 'Por entregar' }, { id: 'cotizaciones', label: 'Cotizaciones' }, { id: 'entregados', label: 'Entregados' }] as const;
+const NOTHING: Record<OrdersTab, string> = {
+  entregar: 'No hay pedidos por entregar.', cotizaciones: 'No hay cotizaciones en espera.', entregados: 'Aún no hay pedidos entregados.',
 };
 
+type Item =
+  | { key: string; kind: 'titulo'; text: string; late: boolean }
+  | { key: string; kind: 'pedido'; order: OrderRecord; when: 'hora' | 'dia' }
+  | { key: string; kind: 'cotizacion'; quote: QuoteRecord; word?: string }
+  | { key: string; kind: 'abrir'; label: string; count: number }
+  | { key: string; kind: 'nada'; text: string };
+
+const title = (text: string, late = false): Item => ({ key: `titulo-${text}`, kind: 'titulo', text, late });
+const orderItems = (sections: readonly OrderSection[]): Item[] => sections.flatMap((section) => [title(section.title, section.late),
+  ...section.orders.map((order): Item => ({ key: order.id, kind: 'pedido', order, when: section.when }))]);
+const nothing = (text: string): Item => ({ key: 'nada', kind: 'nada', text });
+
+export interface OrdersScreenProps {
+  api: SessionApi;
+  onQuote: () => void;
+  onSale: () => void;
+  onOpen: (id: string) => void;
+  onOpenQuote: (quote: QuoteRecord) => void;
+  onRecover: (order: OrderRecord) => void;
+  /** La pestaña que pidió otra pantalla, como «Ver todas» en Hoy; se avisa al abrirla. */
+  requested?: OrdersTab;
+  onRequestSeen?: () => void;
+}
+
+export function OrdersScreen({ api, onQuote, onSale, onOpen, onOpenQuote, onRecover, requested, onRequestSeen }: OrdersScreenProps) {
+  const stackTabs = useTextScale() >= LARGE_TEXT;
+  const { c, t } = useSystem();
+  const now = useQuoteClock();
+  const [tab, setTab] = useState<OrdersTab>(requested ?? 'entregar');
+  const [focus, setFocus] = useState<OrdersFocus | null>(null);
+  const [query, setQuery] = useState('');
+  const [calendar, setCalendar] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [lastOpenedOrder, setLastOpenedOrder] = useState<{ id: string; seq: number } | null>(null);
+  const tabRefs = useRef<Partial<Record<OrdersTab, View | null>>>({});
+  const go = (next: OrdersTab) => { setTab(next); setFocus(null); setOpened(false); };
+  const onTabKey = (current: OrdersTab, event: KeyboardEvent) => {
+    const index = TABS.findIndex((item) => item.id === current);
+    const back = stackTabs ? event.key === 'ArrowUp' : event.key === 'ArrowLeft';
+    const forward = stackTabs ? event.key === 'ArrowDown' : event.key === 'ArrowRight';
+    let next: OrdersTab | null = null;
+    if (event.key === 'Home') next = TABS[0].id;
+    else if (event.key === 'End') next = TABS[TABS.length - 1]!.id;
+    else if (back) next = TABS[(index - 1 + TABS.length) % TABS.length]!.id;
+    else if (forward) next = TABS[(index + 1) % TABS.length]!.id;
+    if (!next) return;
+    event.preventDefault();
+    go(next);
+    (tabRefs.current[next] as unknown as { focus?: () => void } | null)?.focus?.();
+  };
+  useEffect(() => {
+    if (!requested) return;
+    go(requested);
+    setQuery('');
+    onRequestSeen?.();
+  }, [requested]);
+  const searching = query.trim() !== '';
+  // Atrás deshace lo más reciente, en el orden en que se abrió: búsqueda, día del calendario y lo plegado.
+  useBack(() => {
+    if (searching) setQuery('');
+    else if (focus !== null) setFocus(null);
+    else setOpened(false);
+  }, api.phase === 'lista' && !calendar && (searching || focus !== null || opened));
+
+  const orders = api.orderData?.orders ?? [];
+  const shifts = (api.orderData?.shifts ?? []).map(({ id }) => id);
+  // Sin una lectura buena no se sabe quién debe: no se reclama un saldo viejo.
+  const debt = api.viewStale ? null : owing(orders, api.orderData?.payments ?? []);
+  const openOrder = (id: string) => {
+    setLastOpenedOrder((current) => ({ id, seq: (current?.seq ?? 0) + 1 }));
+    onOpen(id);
+  };
+
+  const quoteItem = (quote: QuoteRecord, word?: string): Item => ({ key: quote.id, kind: 'cotizacion', quote, word });
+  const past = (label: string, rows: Item[]): Item[] => (rows.length === 0 ? [] : opened ? [title(label), ...rows] : [{ key: 'abrir', kind: 'abrir', label, count: rows.length }]);
+  const items = (): Item[] => {
+    if (searching) {
+      const found = searchAll(api, query, now);
+      return found.orders.length + found.quotes.length === 0 ? [nothing(`No encontré «${query.trim()}».`)] : [
+        ...orderItems(found.orders.length ? [{ title: 'Pedidos', when: 'dia', orders: found.orders }] : []),
+        ...(found.quotes.length ? [title('Cotizaciones'), ...found.quotes.map((quote) => quoteItem(quote, quoteWord(api, quote, now)))] : []),
+      ];
+    }
+    if (focus?.kind === 'cobrar') return debt?.count ? orderItems(debt.sections) : [nothing(debt ? 'Nadie te debe.' : 'Los saldos se ven al volver a leer.')];
+    if (focus?.kind === 'dia') {
+      const day = ordersOn(orders, focus.date, shifts);
+      return day.length ? day.map((order): Item => ({ key: order.id, kind: 'pedido', order, when: 'hora' })) : [nothing('No hay pedidos ese día.')];
+    }
+    if (tab === 'cotizaciones') {
+      const { sections, past: done } = quoteSections(api, now);
+      const waiting = sections.flatMap((section) => [title(section.title), ...section.quotes.map((quote) => quoteItem(quote))]);
+      return [...(waiting.length ? waiting : [nothing(NOTHING[tab])]), ...past('Anteriores', done.map((quote) => quoteItem(quote, quoteWord(api, quote, now))))];
+    }
+    if (tab === 'entregados') {
+      const { sections, cancelled } = delivered(orders);
+      return [...(sections.length ? orderItems(sections) : [nothing(NOTHING[tab])]),
+        ...past('Cancelados', cancelled.map((order): Item => ({ key: order.id, kind: 'pedido', order, when: 'dia' })))];
+    }
+    const pending = toDeliver(orders, now, shifts);
+    return pending.length ? orderItems(pending) : [nothing(NOTHING[tab])];
+  };
+
+  return (
+    <View style={[styles.flex, { backgroundColor: c.bg }]}>
+      <FlatList testID="order-list" style={styles.flex} data={items()} keyExtractor={({ key }) => key} contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled" initialNumToRender={12} maxToRenderPerBatch={10} windowSize={7}
+        ListHeaderComponent={(
+          <View style={styles.header}>
+            <View style={styles.titleRow}>
+              <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>Pedidos</Text>
+              {api.ordersEnabled ? <ActionChip icon={Plus} label="Venta en tienda" onPress={onSale} /> : null}
+            </View>
+            <View style={styles.searchRow}>
+              <View style={styles.search}><SystemSearch value={query} onChangeText={setQuery} placeholder="Clienta, ramo o folio" /></View>
+              <IconButton icon={CalendarDays} label="Ver un día en el calendario" onPress={() => setCalendar(true)} />
+            </View>
+            {api.lockNote ? <Notice tone="ocre" text={api.lockNote} /> : null}
+            {api.message ? <Notice tone="terracota" text={api.message} /> : null}
+            {!api.ordersEnabled ? <Notice tone="ocre" text={ORDERS_PAUSED} /> : null}
+            {(api.orderData?.unreadable ?? 0) > 0 ? <Notice tone="ocre" text="Hay pedidos o pagos que esta versión no puede mostrar." /> : null}
+            {(api.quoteData?.unreadable ?? 0) > 0 ? <Notice tone="ocre" text="Hay cotizaciones que esta versión no puede mostrar." /> : null}
+            <StaleViewNotice api={api} />
+            <RejectedOrders api={api} onRecover={onRecover} />
+            <PaymentReview api={api} orders={orders} payments={api.orderData?.payments ?? []} lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
+            {searching ? null : focus ? (
+              <View>
+                <View style={styles.titleRow}>
+                  <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[t.sheetTitle, styles.shrink, { color: c.ink }]}>{focus.kind === 'dia' ? dayTitle(focus.date) : 'Por cobrar'}</Text>
+                  <View style={styles.edge}><SystemButton level="terciario" inline label="Ver todos" onPress={() => setFocus(null)} /></View>
+                </View>
+                {focus.kind === 'cobrar' && debt?.count ? <Text style={[t.body, { color: c.ink }]}>{`${formatMoney(debt.totalCents)} en ${debt.count === 1 ? '1 pedido' : `${debt.count} pedidos`}`}</Text> : null}
+              </View>
+            ) : (
+              <View>
+                <Tabs items={TABS} value={tab} label="Vistas de Pedidos" onChange={go} onKeyDown={onTabKey}
+                  tabRef={(id, node) => { tabRefs.current[id] = node; }} stack={stackTabs} />
+                {tab !== 'cotizaciones' && debt?.count ? (
+                  <ListRow title="Por cobrar" meta={debt.count === 1 ? '1 pedido' : `${debt.count} pedidos`} value={formatMoney(debt.totalCents)} onPress={() => setFocus({ kind: 'cobrar' })} />
+                ) : null}
+              </View>
+            )}
+          </View>
+        )}
+        renderItem={({ item, index }) => {
+          if (item.kind === 'titulo') return <Text accessibilityRole="header" style={[t.sectionTitle, index > 0 && styles.section, { color: item.late ? c.terracota : c.ink }]}>{item.text}</Text>;
+          if (item.kind === 'nada') return <Text accessibilityLiveRegion="polite" style={[t.body, styles.nothing, { color: c.meta }]}>{item.text}</Text>;
+          if (item.kind === 'abrir') return <View style={styles.section}><ListRow title={item.label} value={String(item.count)} onPress={() => setOpened(true)} divider={false} /></View>;
+          if (item.kind === 'cotizacion') return <QuoteRow api={api} quote={item.quote} word={item.word} now={now} onPress={() => onOpenQuote(item.quote)} />;
+          return <OrderRow api={api} order={item.order} when={item.when} place now={now} onPress={() => openOrder(item.order.id)} />;
+        }} />
+      <View style={styles.footer}><SystemButton icon={Plus} label="Nueva cotización" onPress={onQuote} /></View>
+      <SystemSheet open={calendar} title="¿Qué día?" onClose={() => setCalendar(false)}>
+        <CalendarPicker value={focus?.kind === 'dia' ? focus.date : null} today={localDate(now)} counts={ordersPerDay(orders)}
+          onChange={(date) => { setFocus({ kind: 'dia', date }); setQuery(''); setCalendar(false); }} />
+      </SystemSheet>
+    </View>
+  );
+}
+
+/** Los pedidos que la cuenta no tomó: siguen completos en este teléfono y se recuperan o se descartan. */
 function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order: OrderRecord) => void }) {
+  const { c, t } = useSystem();
   const [discarding, setDiscarding] = useState<string | null>(null);
   const captures = api.failed.flatMap((entry) => {
     const order = rejectedOrderCapture(entry);
@@ -57,210 +208,54 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
   const waiting = new Set(paymentReviews(api.failed, api.conflicts, api.orderData?.payments).map(({ opId }) => opId));
   if (!captures.length) return null;
   const today = new Date();
-  return <View style={styles.alertPanel}>
-    <Heading>Pedidos por revisar</Heading>
-    {captures.map(({ order, op, why }) => <OrderDisclosure key={op.opId} label={order.folio + ' · ' + order.description}>
-      <Body>{why} La captura quedó en este teléfono.</Body>
-      {/* #262: the other phone got the same refusal and may have recovered it already. Only a warning. */}
-      {similarOrders(order, api.orderData?.orders ?? []).map((same) =>
-        <Notice key={same.id}>Ya hay un pedido igual en tu cuenta: {same.folio} · {same.description}. Revisa que no sea el mismo antes de recuperarlo.</Notice>)}
-      <Body muted>{[formatShopDate(order.deliveryDate, today), order.deliveryTime, order.fields.address, order.fields.addressRefs].filter(Boolean).join(' · ')}</Body>
-      {order.fields.recipientName && <Body muted>Recibe {order.fields.recipientName}</Body>}
-      {order.fields.cardMessage && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
-      <AmountPanel label="Total capturado" amount={formatMoney(order.totalCents)} />
-      {op.initialPayment && <Body muted>{waiting.has(op.opId) ? 'Anticipo por revisar' : 'Anticipo ya anotado'} · {formatMoney(Number(op.initialPayment.fields.amountCents))}</Body>}
-      <Button compact label="Recuperar en una cotización" disabled={!api.catalog} onPress={() => onRecover(order)} />
-      {discarding === op.opId ? <>
-        <Body>{op.initialPayment && waiting.has(op.opId) ? `¿Descartar este pedido y su anticipo de ${formatMoney(Number(op.initialPayment.fields.amountCents))}?` : '¿Descartar la captura de este pedido?'}</Body>
-        <ActionRows>
-          <ActionRow label="Sí, descartar" tone="danger" onPress={() => void api.discardFailed(op.opId)} />
-          <ActionRow label="Conservar" tone="blue" onPress={() => setDiscarding(null)} />
-        </ActionRows>
-      </> : <Button compact variant="quiet" label="Descartar captura" onPress={() => setDiscarding(op.opId)} />}
-    </OrderDisclosure>)}
-  </View>;
-}
-
-/** Accepted quotes that still have no order: what «Apartar un pedido» opens (P-37 A, #353). */
-export function acceptedWithoutOrder(api: SessionApi): number {
-  const orders = api.orderData?.orders ?? [];
-  return (api.quoteData?.quotes ?? []).filter((quote) => quote.status === 'aceptada'
-    && !quoteOrder(quote.id, orders, api.conflicts, api.failed)?.order).length;
-}
-
-export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserve }: {
-  api: SessionApi; onSale: () => void; onOpen: (id: string, backLabel?: string) => void; onRecover: (order: OrderRecord) => void; onQuote: () => void;
-  onReserve: (accepted: number) => void;
-}) {
-  const [tab, setTab] = useState<AgendaTab>('hoy');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [lastOpenedOrder, setLastOpenedOrder] = useState<{ id: string; seq: number } | null>(null);
-  const now = useQuoteClock();
-  const openOrder = (id: string, backLabel?: string) => {
-    setLastOpenedOrder((current) => ({ id, seq: (current?.seq ?? 0) + 1 }));
-    onOpen(id, backLabel);
-  };
-  useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen);
+  const advance = (op: (typeof captures)[number]['op']) => (op.initialPayment ? formatMoney(Number(op.initialPayment.fields.amountCents)) : null);
+  const asked = captures.find(({ op }) => op.opId === discarding);
   return (
-    <View style={styles.root}>
-      <Screen contentStyle={styles.content}>
-        <TitleFilter
-          label={DAYS[tab]}
-          accessibilityLabel={`Filtrar pedidos: ${DAYS[tab]}`}
-          groupLabel="Vista de pedidos"
-          open={menuOpen}
-          onToggle={() => setMenuOpen((open) => !open)}
-          options={AGENDA_TABS}
-          value={tab}
-          names={DAYS}
-          onSelect={(option) => { setTab(option); setMenuOpen(false); }}
-          titleStyle={styles.day}
-          titleMaxScale={DAY_MAX_SCALE}
-          iconSize={20}
-        />
-        <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
-        {/* #353 and 13-referentes: the quick sale sits by the list it adds to, not alone at the foot after a gap (rule 4). */}
-        <View style={styles.saleRow}>
-          <Button compact variant="quiet" label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
+    <View style={styles.review}>
+      <Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>Pedidos por revisar</Text>
+      {captures.map(({ order, op, why }) => (
+        <View key={op.opId} style={styles.capture}>
+          <Text style={[t.rowTitle, { color: c.ink }]}>{`${order.folio} · ${order.description}`}</Text>
+          <Text style={[t.body, { color: c.ink }]}>{`${why} La captura quedó en este teléfono.`}</Text>
+          {/* #262: el otro teléfono pudo recibir el mismo rechazo y ya recuperarlo. Solo avisa. */}
+          {similarOrders(order, api.orderData?.orders ?? []).map((same) => (
+            <Notice key={same.id} tone="ocre" text={`Ya hay un pedido igual en tu cuenta: ${same.folio} · ${same.description}. Revisa que no sea el mismo antes de recuperarlo.`} />
+          ))}
+          {[
+            [formatShopDate(order.deliveryDate, today), order.deliveryTime, order.fields.address, order.fields.addressRefs].filter(Boolean).join(' · '),
+            order.fields.recipientName ? `Recibe ${String(order.fields.recipientName)}` : null,
+            order.fields.cardMessage ? `Tarjeta · ${String(order.fields.cardMessage)}` : null,
+            `Total ${formatMoney(order.totalCents)}`,
+            op.initialPayment ? `${waiting.has(op.opId) ? 'Anticipo por revisar' : 'Anticipo ya anotado'} · ${advance(op)}` : null,
+          ].filter((line) => line !== null).map((line) => <Text key={line} style={[t.meta, { color: c.meta }]}>{line}</Text>)}
+          <View style={styles.actions}>
+            <SystemButton level="terciario" inline label="Recuperar en una cotización" disabled={!api.catalog} onPress={() => onRecover(order)} />
+            <SystemButton level="terciario" inline destructive label="Descartar captura" onPress={() => setDiscarding(op.opId)} />
+          </View>
         </View>
-        {/* P-37 A (#353): an order is born from an accepted quote, so Pedidos names the way there, with how many wait.
-            P-41: it sits by «Venta en tienda», the other way in, so at 200 % its count is not under the fold. */}
-        {api.ordersEnabled && (() => {
-          const accepted = acceptedWithoutOrder(api);
-          return (
-            <View style={styles.reserve}>
-              <ChevronRow label="Apartar un pedido" onPress={() => onReserve(accepted)}
-                note={accepted === 0 ? undefined : accepted === 1 ? '1 cotización aceptada sin pedido' : `${accepted} cotizaciones aceptadas sin pedido`} />
-            </View>
-          );
-        })()}
-        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-        {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
-        <RejectedOrders api={api} onRecover={onRecover} />
-        <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
-          lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
-        {api.session?.linkedCode && <LastPullLine store={api.lastPull} />}
-        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} onTab={setTab} />
-      </Screen>
-    </View>
-  );
-}
-
-/** Only this line follows the time of the last sync, so a quiet 12 s poll redraws nothing else (#233). */
-function LastPullLine({ store }: { store: SessionApi['lastPull'] }) {
-  const lastPullAt = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return <Body muted>{lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>;
-}
-
-/**
- * What the right of an agenda row says (P-41, #349). Gold only for «Pagado», nothing left (rule 5); «Falta $X» never,
- * and neither «Pagado de más», which is money to give back, not something done.
- */
-export function agendaAmount(state: OrderRecord['state'], balance: bigint, stale = false): { amount: string; paid: boolean } {
-  if (state === 'cancelado') return { amount: 'Cancelado', paid: false };
-  // R3 (2): a write whose view was not read again leaves this balance old; no figure until a read works.
-  if (stale) return { amount: 'Saldo por leer', paid: false };
-  if (balance > 0n) return { amount: 'Falta ' + formatMoney(balance), paid: false };
-  if (balance < 0n) return { amount: 'Pagado de más ' + formatMoney(-balance), paid: false };
-  return { amount: 'Pagado', paid: true };
-}
-
-export function AgendaResults({ api, tab, query, now, onOpen, onTab }: {
-  api: SessionApi; tab: AgendaTab; query: string; now: Date; onOpen: (id: string) => void; onTab?: (tab: AgendaTab) => void;
-}) {
-  const orders = api.orderData?.orders ?? [];
-  const clients = new Map(api.quoteData?.clients.map(({ id, name }) => [id, name]));
-  const shifts = api.orderData?.shifts ?? [];
-  const zones = api.orderData?.zones ?? [];
-  const paymentsByOrder = new Map<string, Payment[]>();
-  for (const payment of api.orderData?.payments ?? []) {
-    const list = paymentsByOrder.get(payment.orderId);
-    if (list) list.push(payment);
-    else paymentsByOrder.set(payment.orderId, [payment]);
-  }
-  const dayLabels = new Map<string, string>();
-  const labelForDay = (order: OrderRecord) => {
-    let cached = dayLabels.get(order.deliveryDate);
-    if (!cached) {
-      cached = agendaDayLabel(order, now);
-      dayLabels.set(order.deliveryDate, cached);
-    }
-    return cached;
-  };
-  const agenda = agendaOrders(orders, tab, now, query, clients, shifts.map(({ id }) => id));
-  const matchesTab = agendaTabMatcher(tab, now);
-  const today = localDate(now);
-  const searching = query.trim() !== '';
-
-  if (!agenda.orders.length) {
-    const next = !searching && onTab && (tab === 'hoy' || tab === 'manana') ? nextDelivery(orders, tab, now) : null;
-    return (
-      <View style={styles.emptyWrap}>
-        <Body muted>
-          {searching ? 'No encontré pedidos con esa búsqueda.' : tab === 'cancelados' ? 'No hay pedidos cancelados.'
-            : tab === 'proximos' ? 'No hay entregas programadas para después de mañana.' : `${DAYS[tab]} no hay entregas.`}
-        </Body>
-        {next && onTab && <ChevronRow label={`La próxima entrega: ${next.tab === "manana" ? "mañana" : next.label} · ${next.count} ${next.count === 1 ? 'pedido' : 'pedidos'}`}
-          onPress={() => onTab(next.tab)} />}
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.rows}>
-      {/* R4 (Y): with «Saldo por leer» on every row, the same fixed notice says why and how to read again. */}
-      <StaleViewNotice api={api} />
-      {agenda.orders.map((order, index) => {
-        const client = clients.get(order.clientId ?? '') ?? null;
-        const shift = shifts.find(({ id }) => id === order.shiftId);
-        const time = order.deliveryTime?.trim() || null;
-        const { balance } = paymentSummary(order.totalCents, paymentsByOrder.get(order.id) ?? []);
-        const showDay = tab === 'proximos' || tab === 'cancelados' || (tab === 'hoy' && order.deliveryDate < today)
-          || (searching && !matchesTab(order));
-        const detail = [
-          client,
-          // P-41 (#349, Von Restorff): the stage rides in the detail; what is left to charge sits on the right.
-          order.state !== 'cancelado' ? stageDetail(order.state) : null,
-          !time && shift ? shift.label : null,
-          agendaLocation(order, zones),
-          showDay ? labelForDay(order) : null,
-          order.practice ? 'Práctica' : order.pending ? 'Por guardar' : null,
-        ].filter(Boolean).join(' · ');
-        const { amount, paid } = agendaAmount(order.state, balance, api.viewStale === true);
-        return (
-          <Tap key={order.id} wide instant
-            accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}${time ? `, ${time}` : ''}, ${detail}, ${amount}`}
-            style={[styles.agendaRow, index > 0 && styles.rowBorder]} onPress={() => onOpen(order.id)}>
-            <Text style={styles.agendaTime}>{time ?? 'Sin hora'}</Text>
-            <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle}>{order.description}</Text>
-              <Text style={type.small}>{detail}</Text>
-            </View>
-            <Text style={[styles.rowPrice, paid && styles.paid]}>{amount}</Text>
-          </Tap>
-        );
-      })}
+      ))}
+      <ConfirmSheet open={asked !== undefined} question="¿Descartar este pedido?" confirmLabel="Sí, descartar"
+        consequence={asked?.op.initialPayment && waiting.has(asked.op.opId) ? `También se descarta su anticipo de ${advance(asked.op)}.` : 'Se borra de este teléfono y no se puede recuperar.'}
+        onConfirm={() => { if (discarding) void api.discardFailed(discarding); setDiscarding(null); }} onCancel={() => setDiscarding(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.cream },
-  content: { gap: space.md },
-  day: { fontFamily: fontAssets.serif, fontSize: 51, lineHeight: 59, color: color.ink },
-  alertPanel: { gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
-  rows: { borderTopWidth: 1, borderColor: color.line },
-  agendaRow: { minHeight: TARGET + 8, flexDirection: 'row', alignItems: 'baseline', gap: space.sm, paddingVertical: space.sm },
-  rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
-  // P-53 (ronda 9, condición 1): las horas de la agenda van en Caslon tabular; Libre Franklin no trae `tnum` (QA #410, m1).
-  agendaTime: { width: 58, flexShrink: 0, fontFamily: fontAssets.sansSemibold, fontSize: 13.5, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
-  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
-  rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
-  rowPrice: { flexShrink: 1, maxWidth: '45%', textAlign: 'right', fontFamily: fontAssets.sansSemibold, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
-  paid: { color: color.goldText },
-  emptyWrap: { paddingVertical: space.lg },
-  // AG-370: air, not a divider, sets it apart from the order rows; the count is inside the target.
-  reserve: {},
-  saleRow: { alignItems: 'flex-end', marginTop: -space.sm },
+  flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  list: { paddingHorizontal: spacing.page, paddingTop: spacing.s16, paddingBottom: spacing.s24 },
+  header: { gap: spacing.s12, paddingBottom: spacing.s16 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s12 },
+  // El texto llega al margen; su zona de toque sobresale 12.
+  edge: { marginRight: -spacing.s12 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.s4 },
+  search: { flex: 1, minWidth: 0 },
+  section: { marginTop: spacing.s24 },
+  nothing: { paddingVertical: spacing.s12 },
+  review: { gap: spacing.s12 },
+  capture: { gap: spacing.s4 },
+  // El texto del botón cae en el margen; su zona de toque sobresale 12 a la izquierda.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s8, marginLeft: -spacing.s12 },
+  footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.s12 },
 });

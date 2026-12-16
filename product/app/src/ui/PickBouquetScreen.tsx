@@ -116,7 +116,7 @@ export function PickBouquetScreen({ api, backLabel, onBack, query, onQuery, budg
   );
 }
 
-function BouquetCell({ api, model, ...card }: { api: SessionApi; model: ModelRecord; title: string; price: string; note?: string; onPress: () => void }) {
+export function BouquetCell({ api, model, ...card }: { api: SessionApi; model: ModelRecord; title: string; price: string; note?: string; onPress: () => void }) {
   const { uri, pending } = useImageSource(api, model.photoKey);
   return <PhotoCard {...card} uri={uri} pending={pending} style={{ width: useGridWidth() }} />;
 }

@@ -213,6 +213,59 @@ The app SHALL render the counter sale on one screen. Quote conversion SHALL foll
 - **WHEN** the florist corrects a delivered counter sale from its detail
 - **THEN** the detail requires a reason to return to an earlier state and offers payment reversal through payment history with confirmation.
 
+### Requirement: Agenda and confirmed supplies summary
+
+«Pedidos» SHALL open on «Por entregar» and SHALL hold three tabs: «Por entregar», «Cotizaciones» and «Entregados». Its single filled action SHALL be «Nueva cotización», and «Venta en tienda» SHALL be one tap away.
+
+- «Por entregar» SHALL list every order that is neither delivered nor cancelled: the overdue ones first, in red and with their date, and then one heading per day («Hoy», «Mañana», «Sábado 19 de diciembre»), each sorted by shift, time and folio in `America/Mexico_City`.
+- «Cotizaciones» SHALL group the quotes by what they wait for: «Falta apartar», «Sin respuesta», «Vencidas» and «Borradores». The ones that wait for nothing SHALL stay behind «Anteriores».
+- «Entregados» SHALL group delivered orders and store sales by month, the latest first, with the cancelled ones behind «Cancelados».
+- «Por cobrar» SHALL show how many orders owe and the sum of their balances, and SHALL open their list with the delivered ones first. It SHALL NOT appear while the view was not read again.
+- The calendar SHALL say how many orders each day has and SHALL show only the orders of the day that is tapped. «Ver todos» and system Back SHALL return to the tab.
+
+One search field, «Clienta, ramo o folio», SHALL search every order and quote regardless of the tab, including cancelled orders. An order row SHALL show the photo, the bouquet, the time or the date, the client, pickup or the abbreviated delivery area (never the full address), the stage and what is owed. When the post-pilot supplies summary is approved, it SHALL group `type: 'material'` quantities for `confirmado`, `en_produccion` and `listo` by compatible recipe unit only, using exact rational conversion and each line's frozen `unitsPerPackage`; it SHALL flag incompatible units, exclude `ajuste` and cancelled orders, and state that it does not deduct store stock.
+
+#### Scenario: Supplies summary includes platform orders and excludes adjustments
+- **WHEN** today has one converted order and one platform order in `confirmado`, plus one `cancelado` order and one free-amount `ajuste` line
+- **THEN** «Flores e insumos por comprar» sums only the `material` lines of the converted and platform orders
+- **AND** uses florist headings without displaying the banned word «materiales».
+
+#### Scenario: Mixed package and unit quantities
+- **WHEN** the approved supplies summary contains package and unit lines for the same material with a saved `unitsPerPackage` snapshot
+- **THEN** it converts them exactly into the recipe unit and sums them
+- **AND** a later catalog package-size edit does not change the historical order quantity.
+
+#### Scenario: Incompatible recipe units
+- **WHEN** two lines cannot be converted to a common recipe unit
+- **THEN** the summary keeps them separate and visibly flags the incompatibility instead of adding unlike quantities.
+
+#### Scenario: Agenda timezone and cancelled history
+- **WHEN** a delivery day changes at midnight in `America/Mexico_City`
+- **THEN** the headings and the date, shift and time order use that local calendar
+- **AND** cancelled orders are found by the search and under «Cancelados», and are never counted as pending or owed.
+
+#### Scenario: Operational details on an agenda card
+- **WHEN** the florist reads a row under a day or finds it by folio with or without a suffix
+- **THEN** the row shows pickup or delivery, «Recoge en tienda» or the abbreviated delivery area, and the exact remaining or overpaid amount.
+
+#### Scenario: Overdue orders come first
+- **WHEN** an order due yesterday was not delivered and another is due today
+- **THEN** «Por entregar» starts with «1 atrasado» and that order with its date, followed by «Hoy».
+
+#### Scenario: Who owes
+- **WHEN** a delivered order owes $6.00 and an open one owes $10.00
+- **THEN** «Por cobrar» says 2 orders and $16.00, and its list starts with the delivered one.
+
+#### Scenario: One day in the calendar
+- **WHEN** the florist opens the calendar and taps a day
+- **THEN** only the orders of that day are shown under its full date
+- **AND** a day without orders says «No hay pedidos ese día.»
+
+#### Scenario: Global search across tabs
+- **WHEN** the florist types a client, a bouquet or a folio with or without its suffix
+- **THEN** matching orders of any day, cancelled ones included, and matching quotes are shown, and a quote that already has its order is not repeated
+- **AND** without a match it says «No encontré «…».»
+
 ### Requirement: In-place order detail and actions
 
 The app SHALL identify an order by its saved bouquet title, client, folio, delivery information, state and derived balance. It SHALL use the catalog photo through the existing private channel when available, show the saved recipe and private client photos in the detail, and place the scheduled time and pickup or delivery contact near the top. It SHALL keep the primary progression action in a stable footer and at most one editing panel open. It SHALL open delivery confirmation on a dedicated screen that can record delivery with or without collecting the outstanding balance.

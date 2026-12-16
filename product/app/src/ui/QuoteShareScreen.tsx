@@ -481,6 +481,9 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
   const context = draft ? '' : [clientName, keepTogether(happened)].filter(Boolean).join(' · ');
   const convert = () => perform(async () => { if (await writeAnswer()) onConvert(current.id); });
 
+  // Tras «Ya aceptó» dice qué falta; el pie lleva ahí (prueba en frío de F3).
+  const nextStep = status === 'aceptada' && !linkedOrder && !conversion?.blocked && api.ordersEnabled ? 'Falta elegir el día de entrega.' : null;
+
   const anotherVersionAction: ButtonProps = { label: 'Hacer otra versión', onPress: step(copyForEditing), disabled: busy };
   // El único botón lleno, en el pie (E5). Lo demás vive en «⋮».
   const footerAction: ButtonProps = draft
@@ -540,6 +543,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
         <View style={styles.heading}>
           <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[t.screenTitle, { color: c.ink }]}>{displayTitle}</Text>
           {context ? <Text testID="estado" style={[t.body, { color: c.meta }]}>{context}</Text> : null}
+          {nextStep ? <Text style={[t.body, { color: c.ink }]}>{nextStep}</Text> : null}
         </View>
         {notices.length > 0 ? (
           <View style={styles.notices}>

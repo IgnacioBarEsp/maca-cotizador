@@ -61,7 +61,6 @@ vi.mock('./OrderKit', () => ({
   PaperRow: ({ label, detail, selected }: { label: string; detail?: string; selected?: boolean }) =>
     createElement('button', { role: 'radio', 'aria-checked': Boolean(selected) }, [label, detail].filter(Boolean).join(' · ')),
   PaymentRing: () => null,
-  TitleFilter: ({ label }: { label: string }) => createElement('h1', null, label),
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
   OrderWrite: ({ label, placeholder, value, emphasis }: { label: string; placeholder?: string; value: string; emphasis?: string }) =>
     createElement('input', { 'aria-label': label, placeholder, defaultValue: value, 'data-emphasis': emphasis }),
