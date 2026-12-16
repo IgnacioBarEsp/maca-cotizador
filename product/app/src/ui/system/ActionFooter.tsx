@@ -3,8 +3,8 @@
 // ocre 600, «Pagado» en salvia) y la cifra en `figure`; derecha, el único botón lleno. Si la etiqueta del botón no cabe en un renglón junto a la cifra, o al 200 %
 // (texto ≥ 1.5×), el pie se apila: la cifra arriba y el botón a todo el ancho, para que nada se parta ni se corte (E13).
 // Flota (P-53, 5B): en Día, la sombra media teñida de tinta hacia arriba; en Noche, su superficie y el filete superior.
-import { useState } from 'react';
-import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useState, type Ref } from 'react';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LARGE_TEXT, useTextScale } from '../textScale';
 import { SystemButton, type ButtonProps } from './Button';
@@ -29,6 +29,10 @@ export interface ActionFooterProps {
    */
   detail?: string;
   detailTone?: FooterDetailTone;
+  /** La cifra se toca y abre su hoja (#416, paso 3): debajo lleva su palabra en azul, «Cambiar precio». */
+  figureAction?: { label: string; onPress: () => void; controlRef?: Ref<View>; disabled?: boolean };
+  /** Lo que oye el lector mientras la cifra cuenta: siempre la final. */
+  figureLabel?: string;
   action: ButtonProps;
   /** Muestra dibujada en línea (vitrina): no es el pie fijo de la pantalla y no reserva lugar al aviso. */
   inline?: boolean;
@@ -86,7 +90,7 @@ export function footerStacks(textScale: number, widths?: FooterWidths | null): b
   return summary + widths.button + 2 * spacing.page > room;
 }
 
-export function ActionFooter({ label, figure, money, detail, detailTone = 'meta', action, inline = false }: ActionFooterProps) {
+export function ActionFooter({ label, figure, money, detail, detailTone = 'meta', figureAction, figureLabel, action, inline = false }: ActionFooterProps) {
   const { c, t, scheme } = useSystem();
   const insets = useSafeAreaInsets();
   const scale = useTextScale();
@@ -101,7 +105,7 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
   const kind = footerMoney(label, money);
   const figureColor = footerFigureColor(c, kind);
   const wordColor = footerWordColor(c, kind);
-  const hasSummary = Boolean(label || figure || detail);
+  const hasSummary = Boolean(label || figure || detail || figureAction);
   const parts = detail ? detailParts(detail) : null;
   const summaryBody = (
     <>
@@ -113,8 +117,10 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
           {parts.figure ? <Text style={[t.meta, t.money, { color: c.figure }]}>{parts.figure}</Text> : null}
         </Text>
       ) : null}
+      {figureAction ? <Text style={[t.metaStrong, { color: c.link }]}>{figureAction.label}</Text> : null}
     </>
   );
+  const spoken = [label, figureLabel ?? figure, detail].filter(Boolean).join(' ');
   return (
     <View
       testID="pie-de-accion"
@@ -127,8 +133,14 @@ export function ActionFooter({ label, figure, money, detail, detailTone = 'meta'
         <Text onLayout={measure('button')} style={[t.button, styles.nowrap]}>{action.label}</Text>
         {hasSummary ? <View onLayout={measure('summary')} style={styles.nowrapBox}>{summaryBody}</View> : null}
       </View>
-      {hasSummary ? (
-        <View style={stacked ? styles.summaryStacked : styles.summary} accessible accessibilityLabel={[label, figure, detail].filter(Boolean).join(' ')}>
+      {hasSummary && figureAction ? (
+        <Pressable ref={figureAction.controlRef} accessibilityRole="button" accessibilityLabel={[figureAction.label, spoken].filter(Boolean).join(', ')}
+          disabled={figureAction.disabled} onPress={figureAction.onPress}
+          style={({ pressed }) => [stacked ? styles.summaryStacked : styles.summary, styles.figureAction, pressed && styles.pressed]}>
+          {summaryBody}
+        </Pressable>
+      ) : hasSummary ? (
+        <View style={stacked ? styles.summaryStacked : styles.summary} accessible accessibilityLabel={spoken}>
           {summaryBody}
         </View>
       ) : null}
@@ -145,6 +157,8 @@ const styles = StyleSheet.create({
   barStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.s8 },
   summary: { flexShrink: 0 },
   summaryStacked: {},
+  figureAction: { minHeight: heights.touch, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
   action: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 140 },
   actionWide: { alignSelf: 'stretch', flexGrow: 1 },
   measure: { position: 'absolute', left: 0, top: 0, opacity: 0, flexDirection: 'row' },

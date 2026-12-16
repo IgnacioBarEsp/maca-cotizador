@@ -15,16 +15,28 @@
 
 ## F1 Base
 
-- [ ] 1.1 Montar Hoy, Pedidos, Catálogo y Clientas con Ajustes en el icono, pila, hojas, gesto de regreso y posición por pestaña.
+- [x] 1.1 Montar Hoy, Pedidos, Catálogo y Clientas con Ajustes en el icono, pila, hojas, gesto de regreso y posición por pestaña.
 - [ ] 1.2 Unificar tipografía, fotos, color, radios, botones, campos y transiciones con movimiento reducido según P-55. Medir mínimos de 08, teclado, lector y texto al 200 %.
-- [ ] 1.3 Compartir calendario mensual, carga por día, días sin envío y selector Hoy, Ayer u Otro día. Verificar fecha local y cambio de mes.
+- [x] 1.3 Compartir calendario mensual, carga por día, días sin envío y selector Hoy, Ayer u Otro día. Verificar fecha local y cambio de mes.
+
+### Evidencia de F1 · 15 de diciembre de 2026
+
+- PR #418 con CI en verde. PASS en Vitest de app, `tsc --noEmit` y exportaciones web y Android. Recorrido en Edge a 390 y 1280 con el taller ficticio, sin errores de consola. Pruebas en `today.test.ts`, `calendar.test.ts`, `settingsRoutes.test.ts` y `motion.test.ts`.
+- 1.2 sigue abierta: tipografía, color, piezas y texto al 200 % están hechos y medidos en Edge; falta el lector de pantalla y el teclado en un teléfono.
 
 ## F2 Cotizar → enviar
 
-- [ ] 2.1 Pasos 1 y 2. En Hoy mostrar atrasados, entregas, mañana y respuestas pendientes. Abrir «Nueva cotización» también desde Pedidos. Buscar ramo, filtrar por presupuesto o empezar de cero.
-- [ ] 2.2 Paso 3. Ajustar receta y precio en hoja. Reservar costo y ganancia para la hoja y dar a la foto la transición disponible.
-- [ ] 2.3 Paso 4. Buscar o crear con nombre y teléfono. Al pulsar «Listo», guardar y vincular lo escrito antes de cerrar. Conservarlo si falla. Ofrecer Después, foto privada y envío conocido.
-- [ ] 2.4 Paso 5. Revisar la tarjeta real, compartir imagen y texto sin datos internos y volver a la respuesta pendiente.
+- [x] 2.1 Pasos 1 y 2. En Hoy mostrar atrasados, entregas, mañana y respuestas pendientes. Abrir «Nueva cotización» también desde Pedidos. Buscar ramo, filtrar por presupuesto o empezar de cero.
+- [x] 2.2 Paso 3. Ajustar receta y precio en hoja. Reservar costo y ganancia para la hoja y dar a la foto la transición disponible.
+- [x] 2.3 Paso 4. Buscar o crear con nombre y teléfono. Al pulsar «Listo», guardar y vincular lo escrito antes de cerrar. Conservarlo si falla. Ofrecer Después y hasta tres fotos privadas. El envío se pide al apartar (3.2), por decisión del 15 de diciembre.
+- [x] 2.4 Paso 5. Revisar la tarjeta real, compartir imagen y texto sin datos internos y volver a la respuesta pendiente.
+
+### Evidencia de F2 · 15 de diciembre de 2026
+
+- PR #419. PASS en Vitest de app (1,799), `tsc --noEmit`, flujos y exportaciones web y Android. Pruebas nuevas en `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `quotePhotos.test.ts`.
+- Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con texto al 200 %, sin errores de consola: presupuesto, desde cero, clienta nueva, «Después», fotos, motivo del precio, otra versión y «No la mandé».
+- Sin probar en teléfono: la cámara, la hoja de compartir del sistema y la vibración.
+- Revisión de código del PR #419: un borrador por presupuesto nunca se reabre para otra clienta, «Cambiar clienta o fotos» en la tarjeta, un presupuesto ilegible no deja elegir ramo, las fotos se unen con las del otro teléfono, la venta en tienda cierra su borrador, el pedido enseña las fotos y «Nueva clienta» conserva lo escrito. Pruebas en `budgetDrafts.test.ts`, `quotePhotos.test.ts`, `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `OrdersComponents.test.ts`.
 
 ## F3 Apartar
 

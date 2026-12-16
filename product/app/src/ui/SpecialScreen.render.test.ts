@@ -9,24 +9,19 @@ import type { SessionApi } from '../shell/useSession';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { SpecialScreen } from './SpecialScreen';
 
-vi.mock('react-native', () => {
-  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
-  return { Platform: { OS: 'web' }, StyleSheet: { create: (styles: object) => styles }, Text: block, View: block };
-});
+vi.mock('react-native', async () => (await import('./system/testDoubles')).reactNativeDouble);
 vi.mock('expo-crypto', () => ({}));
-vi.mock('./textScale', () => ({ cappedSize: (size: number) => size, ONE_LINE_MAX_SCALE: 1.2 }));
-vi.mock('./kit', () => {
-  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
-  const empty = () => null;
-  return {
-    BackBar: empty, Body: block, Empty: block, Notice: block, SearchBox: empty, Title: block, useBack: empty,
-    Screen: ({ children, footer }: { children: ReactNode; footer: ReactNode }) => createElement('div', null, children, footer),
-    RecipeRow: ({ name, stepper }: { name: string; stepper: ReactNode }) => createElement('div', null, name, stepper),
-    Stepper: ({ name, value, invalid }: { name: string; value: string; invalid?: boolean }) =>
-      createElement('input', { 'aria-label': name, value, readOnly: true, 'aria-invalid': invalid ? 'true' : 'false' }),
-    Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) => createElement('div', { 'aria-label': accessibilityLabel }, children),
-  };
-});
+vi.mock('./kit', () => ({ useBack: () => undefined }));
+const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
+vi.mock('./system/TopBar', () => ({ TopBar: () => null }));
+vi.mock('./system/Notice', () => ({ Notice: () => null }));
+vi.mock('./system/SearchField', () => ({ SystemSearch: () => null }));
+vi.mock('./system/ActionFooter', () => ({ ActionFooter: ({ figure, detail }: { figure: string; detail?: string }) => block({ children: [figure, ' ', detail] }) }));
+vi.mock('./system/ListRow', () => ({ ListRow: ({ title, trailing }: { title: string; trailing: ReactNode }) => createElement('div', null, title, trailing) }));
+vi.mock('./system/Stepper', () => ({
+  Stepper: ({ label, input }: { label: string; input: { text: string; invalid?: boolean } }) =>
+    createElement('input', { 'aria-label': label, value: input.text, readOnly: true, 'aria-invalid': input.invalid ? 'true' : 'false' }),
+}));
 
 const base = { seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true, unitsPerPackage: 1 };
 
@@ -60,10 +55,10 @@ describe('Ramo especial dibujada (#49)', () => {
     const { catalog, lily } = await fixture();
     const picks = [{ materialId: lily.id, qty: '10' }];
     const season = render(catalog, picks, { budgetCents: 30000, useSeasonPrices: true });
-    expect(season).toContain('Seguir con $520.00 al 100 %');
+    expect(season).toContain('$520.00');
     expect(season).toContain('Te pasas $220.00');
     const normal = render(catalog, picks, { budgetCents: 30000 });
-    expect(normal).toContain('Seguir con $260.00 al 100 %');
+    expect(normal).toContain('$260.00');
     expect(normal).toContain('Quedan $40.00');
   });
 

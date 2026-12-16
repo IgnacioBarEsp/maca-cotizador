@@ -20,6 +20,8 @@ import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { OrderOutcome } from './OrderOutcome';
 import { cancelAgreement } from '../order/receipt';
 import { REFRESH_FAILED } from '../shell/session-action';
+import { readPhotos } from '../quote/referencePhotos';
+import { StoredPhoto } from './QuotePhotos';
 import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { PendingOrder } from './OrdersScreen';
@@ -193,6 +195,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const amountDue = balance > 0n ? formatMoney(balance) : undefined;
   const sheetLabel = cancelOpen ? 'Cancelar pedido' : deliveryOpen ? 'Entrega del ramo'
     : mode === 'deposit' ? 'Anotar anticipo' : mode === 'payment-history' ? 'Ver pagos' : 'Anotar pago';
+  const clientPhotos = readPhotos(order.fields);
   const stepDescription = DELIVERY_STEPS.map((label, index) =>
     label + ': ' + (index === step ? 'paso actual' : index < step ? 'completado' : 'pendiente')).join('. ');
 
@@ -269,6 +272,15 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         </View> : <Button variant="quiet" label="Continuar sin anticipo" disabled={busy} onPress={() => select('advance')} />)}
 
         {deliverySummary}
+
+        {clientPhotos.length > 0 && <View style={styles.group}>
+          <Heading>Fotos de la clienta</Heading>
+          <View style={styles.clientPhotos}>
+            {clientPhotos.map((item, index) => (
+              <View key={item.key} accessible accessibilityRole="image" accessibilityLabel={item.note || `Foto de la clienta ${index + 1}`}><StoredPhoto api={api} photo={item} size="grande" /></View>
+            ))}
+          </View>
+        </View>}
 
         {/* R3 (2): the history comes from the same old read; a voided payment would still show as paid. */}
         <OrderMovements order={order} payments={payments} author={api.session?.author} stale={stale} />
@@ -401,6 +413,7 @@ function OrderMovements({ order, payments, author, stale = false }: { order: Ord
 }
 
 const styles = StyleSheet.create({
+  clientPhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   root: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.sm, paddingBottom: space.xxl },
   group: { gap: space.xs },
