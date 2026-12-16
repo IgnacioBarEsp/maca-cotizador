@@ -306,7 +306,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
   if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
     violations.push('línea de escritura');
   }
-  for (const file of ['QuoteFlow.tsx', 'ReserveSteps.tsx']) {
+  for (const file of ['QuoteFlow.tsx', 'ClientaFormScreen.tsx', 'ReserveSteps.tsx']) {
     if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
       violations.push(`subrayado propio en ${file}`);
     }
