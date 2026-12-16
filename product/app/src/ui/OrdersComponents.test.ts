@@ -40,8 +40,8 @@ vi.mock('react-native', async () => ({
   }, typeof children === 'function' ? children({ pressed: false }) : children),
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
   ScrollView: ({ children }: { children: ReactNode }) => createElement('div', null, children),
-  View: ({ children, style }: { children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number } }) =>
-    createElement('div', { 'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined }, children),
+  View: ({ children, style, accessibilityLabel }: { children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number }; accessibilityLabel?: string }) =>
+    createElement('div', { 'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined, 'aria-label': accessibilityLabel }, children),
 }));
 // El comprobante usa las piezas del sistema (#416, paso 10); aquí solo importa lo que dicen.
 vi.mock('lucide-react-native', () => ({ Check: () => null, Share2: () => null }));
@@ -53,6 +53,9 @@ vi.mock('./system/SystemProvider', () => ({
 }));
 vi.mock('./system/Notice', () => ({ Notice: ({ text, tone }: { text: string; tone?: string }) => createElement('aside', { 'data-tone': tone }, text) }));
 vi.mock('./system/ActionFooter', () => ({ ActionFooter: ({ action }: { action: { label: string; disabled?: boolean } }) => createElement('button', { disabled: action.disabled }, action.label) }));
+vi.mock('./system/BottomSheet', () => ({ SystemSheet: () => null }));
+vi.mock('./system/Button', () => ({ SystemButton: () => null }));
+vi.mock('./system/ListRow', () => ({ ListRow: () => null }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: ReactNode }) => children,
@@ -60,6 +63,8 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('expo-crypto', () => ({}));
+vi.mock('../platform/photo', () => ({ takePhoto: vi.fn() }));
+vi.mock('./system/PhotoCard', () => ({ PhotoFrame: () => null }));
 vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
@@ -422,6 +427,13 @@ describe('Contacto y costo en Datos del envío', () => {
   const detail = (overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
     api: { ...api, phase: 'lista' }, order: { ...order, ...overrides }, onBack() {}, onAgenda() {}, recovered: false,
   }));
+
+  it('el taller ve en el pedido las fotos que mandó la clienta (#416)', () => {
+    const fields = { ...order.fields, imageKeys: JSON.stringify(['a'.repeat(32), 'b'.repeat(32)]), imageNotes: JSON.stringify({ ['a'.repeat(32)]: 'Como esta' }) };
+    const draw = (over: Partial<OrderRecord>) => renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, ...over }, onBack() {}, onAgenda() {}, recovered: false } as never));
+    expect(draw({ fields })).toMatch(/Fotos de la clienta.*aria-label="Como esta".*aria-label="Foto de la clienta 2"/);
+    expect(draw({})).not.toContain('Fotos de la clienta');
+  });
 
   it('muestra el teléfono mexicano y sus acciones junto al cargo de envío', () => {
     const markup = detail({ fields: { recipientPhone: '(55) 5000 0001' } });

@@ -314,7 +314,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Recipes with alternatives and variants | A jumbo variant | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-03: una variante ×2 duplica todas las cantidades” |
 | Recipes with alternatives and variants | A material price changes | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-04: el costo del modelo sale siempre de los precios del catálogo” |
 | Recipes with alternatives and variants | In-place recipe search and editing | sin cobertura |
-| Recipes with alternatives and variants | Editable size multipliers with calculated price | Vitest `product/app/src/ui/RamoScreen.test.ts` “muestra 3 filas de receta con Ver N más, tamaños con multiplicador editable y precio calculado al centavo” |
+| Recipes with alternatives and variants | Editable size multipliers with calculated price | Vitest `product/app/src/ui/ramoDraft.test.ts` “calcula al centavo el precio de la receta y de cada tamaño”<br>Vitest `product/app/src/ui/catalogMounted.test.ts` “los tamaños dicen su precio al elegirlos y uno sin nombre no se guarda” |
 | Add-ons at their own price | An add-on without factor | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-05: un adicional sin factor dentro de la receta suma su precio a las referencias” |
 | Materials in use are only deactivated | Deleting a material in use | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-06: un material usado en una receta o como alternativa no se puede borrar” |
 | Catalog import | A file with an invalid row and a duplicate | Vitest `product/shared/test/catalog-import.test.ts` “produce un material por fila válida y reporta la inválida y el duplicado con su línea” |

@@ -40,10 +40,16 @@ export interface PickBouquetScreenProps {
   onCatalog: () => void;
 }
 
+/** Lo escrito como presupuesto. Vacío es «todavía no»; lo que no se entiende no es «sin presupuesto». */
+export function readBudget(budget: string | null): { cents: number | null; unreadable: boolean } {
+  const cents = budget === null ? null : parseMoney(budget);
+  return { cents, unreadable: budget !== null && budget.trim() !== '' && cents === null };
+}
+
 /** Los ramos de la cuadrícula: todos, o los que entran en el presupuesto; si ninguno entra, los más cercanos. */
-export function bouquetChoices(api: Pick<SessionApi, 'catalog' | 'quoteData'>, query: string, budgetCents: number | null) {
+export function bouquetChoices(api: Pick<SessionApi, 'catalog' | 'quoteData'>, query: string, budgetCents: number | null, unreadable = false) {
   const catalog = api.catalog;
-  if (!catalog) return { cards: [], closest: false };
+  if (!catalog || unreadable) return { cards: [], closest: false };
   const search = normalizeName(query);
   const models = new Map(catalog.models.filter((model) => model.active && normalizeName(model.name).includes(search)).map((model) => [model.id, model]));
   if (!budgetCents) {
@@ -72,10 +78,10 @@ export function PickBouquetScreen({ api, backLabel, onBack, query, onQuery, budg
   useBack(onBack, api.phase === 'lista');
   if (!api.catalog) return null;
   const hasModels = api.catalog.models.some(({ active }) => active);
-  const cents = budget === null ? null : parseMoney(budget);
-  const unreadable = budget !== null && budget.trim() !== '' && cents === null;
-  const { cards, closest } = bouquetChoices(api, query, cents);
+  const { cents, unreadable } = readBudget(budget);
+  const { cards, closest } = bouquetChoices(api, query, cents, unreadable);
   const said = !hasModels ? 'Aún no hay ramos. Agrégalos en tu Catálogo con su receta y aquí sale su precio.'
+    : unreadable ? null
     : cards.length > 0 ? (closest && cents ? `Ningún ramo entra en ${formatMoney(cents)}. Estos son los más cercanos.` : null)
       : query.trim() ? `No encontré «${query.trim()}».` : 'A tus ramos les falta una flor o un insumo con precio. Revísalos en tu Catálogo.';
   return (
@@ -87,7 +93,7 @@ export function PickBouquetScreen({ api, backLabel, onBack, query, onQuery, budg
         <View style={styles.ways}>
           <Chip role="switch" icon={Wallet} label="Por presupuesto" selected={budget !== null} accessibilityHint="Muestra los ramos que entran en lo que tiene la clienta"
             onPress={() => { if (budget === null) onBudget(amount.current); else { amount.current = budget; onBudget(null); } }} />
-          <ActionChip icon={Flower2} label="Armar desde cero" onPress={() => onScratch(cents)} />
+          <ActionChip icon={Flower2} label="Armar desde cero" onPress={() => { if (!unreadable) onScratch(cents); }} />
         </View>
         {budget !== null ? (
           <AmountField label="¿Cuánto tiene la clienta?" value={budget} onChangeText={onBudget}

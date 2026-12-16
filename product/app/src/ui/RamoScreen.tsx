@@ -1,1027 +1,455 @@
+// La ficha de un ramo (#416, 5.3): la foto, el nombre y el precio; abajo, su receta y sus tamaños. Cada cosa se toca y se
+// cambia en su hoja. Sin cambios, el botón del pie cotiza el ramo; con cambios, guarda y la ficha se queda abierta.
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EllipsisVertical, Plus, X } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { searchMaterials, type Model, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
 import { LIST_MAX_ITEMS } from '../../../shared/src/domain/dictionary';
-import { searchMaterials, type Material, type Model, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
-import { Rational } from '../../../shared/src/domain/rational';
 import { formatMoney, parseMultiplier, parseQuantity } from '../catalog/format';
-import { base64Bytes, IMAGE_MAX_BYTES, keepImage, newImageKey, toDataUri, type StoredImage } from '../catalog/images';
-import {
-  modelCost, modelInputOf, removeModel, saveModel, setActive,
-  type MaterialRecord, type ModelInput, type ModelRecord,
-} from '../catalog/repository';
-type Factor = Parameters<typeof modelCost>[2][number];
-import { takePhoto } from '../platform/photo';
+import { modelCost, removeModel, saveModel, setActive, type MaterialRecord, type ModelInput, type ModelRecord } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
-import { bouquetFor, Icon } from './art';
+import { shortToast } from './catalogView';
+import { baseFactor, KIND_GROUPS, priceLine, unitWord } from './labels';
+import { PhotoField } from './PhotoField';
 import {
-  BackBar, Body, Button, ConfirmWindow, displayTitle, EditableValue, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
-  scalableSize, useBack, styles as kit,
-} from './kit';
-import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
-import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
-import { TITLE_MAX_SCALE } from './textScale';
-import { rememberImage, useImageSource } from './useImage';
+  bouquetPriceForSize, convertMeasureQty, draftKey, EMPTY_BOUQUET, inputSnapshot, linesFromInput, MAX_ALTERNATIVES, MAX_SIZES, normalizedModelBase, RECIPE_SIZE_NAMES,
+  SIZE_PRESETS, validateBouquetCosts, type LineDraft, type SizeDraft,
+} from './ramoDraft';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { Chip, Segmented } from './system/Chips';
+import { ConfirmSheet } from './system/ConfirmSheet';
+import { IconButton } from './system/IconButton';
+import { LeaveSheet } from './system/LeaveSheet';
+import { ListRow } from './system/ListRow';
+import { Notice } from './system/Notice';
+import { SystemSearch } from './system/SearchField';
+import { Stepper } from './system/Stepper';
+import { useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { useReserveToastSpace, useToast } from './system/Toast';
+import { TopBar } from './system/TopBar';
+import { spacing } from './system/tokens';
+import { usePhotoDraft } from './usePhotoDraft';
 
-const MAX_ALTERNATIVES = 10;
-const MAX_SIZES = 10;
-const VISIBLE_LINES_COLLAPSED = 3;
-// «Agregar otro tamaño» (P-33, #351): the usual names with a starting multiplier, editable after.
-const SIZE_PRESETS = [
-  { label: 'Chico', multiplier: '0.75' },
-  { label: 'Mediano', multiplier: '1.25' },
-  { label: 'Grande', multiplier: '1.5' },
-] as const;
-// The recipe's own size (#359, P-38): one of three words, or none («Normal»). Tapping the chosen word again clears it.
-const RECIPE_SIZE_NAMES = ['Chico', 'Mediano', 'Grande'] as const;
+type Panel =
+  | { kind: 'texto' }
+  | { kind: 'agregar' }
+  | { kind: 'linea'; key: string; pick?: 'cambiar' | 'opcion' }
+  | { kind: 'tamano-receta' }
+  | { kind: 'otro-tamano' }
+  | { kind: 'tamano'; id: string }
+  | { kind: 'mas' };
 
-interface LineDraft {
-  key: string;
-  materialId: string;
-  measure: 'unidad' | 'paquete';
-  qty: string;
-  alternatives: string[];
-  note: string;
-}
+const PICKER_ROWS = 40;
 
-interface SizeDraft {
-  id: string;
-  label: string;
-  multiplier: string;
-}
-
-type ActivePanel =
-  | null
-  | 'name'
-  | 'photo'
-  | 'add'
-  | { kind: 'line'; key: string; pickingAlt?: boolean };
-
-export type BouquetCostValidation =
-  | { ok: true }
-  | { ok: false; target: 'base'; reason: 'missing' | 'overflow' }
-  | { ok: false; target: 'size'; sizeId: string; sizeLabel: string; reason: 'missing' | 'overflow' };
-
-let counter = 0;
-const draftKey = () => `l${Date.now().toString(36)}${(counter++).toString(36)}`;
-
-export function normalizedModelBase(model: ModelRecord): ModelInput {
-  const input = modelInputOf(model);
-  return {
-    ...input,
-    recipe: input.recipe.map((line) => ({
-      ...line,
-      qty: parseQuantity(line.qty) ?? line.qty,
-      alternatives: [...line.alternatives],
-      note: line.note ?? '',
-    })),
-    variants: input.variants.map((variant) => ({
-      ...variant,
-      multiplier: parseMultiplier(variant.multiplier) ?? variant.multiplier,
-    })),
-  };
-}
-
-export function convertMeasureQty(
-  qty: string,
-  from: 'unidad' | 'paquete',
-  to: 'unidad' | 'paquete',
-  unitsPerPackage: number,
-): string | null {
-  if (from === to) return qty;
-  const clean = parseQuantity(qty);
-  if (!clean) return null;
-  if (unitsPerPackage <= 1) return from === 'paquete' ? clean : null;
-  const ratio = Rational.of(unitsPerPackage);
-  const current = Rational.fromDecimal(clean);
-  const converted = to === 'unidad' ? current.mul(ratio) : current.div(ratio);
-  const candidate = parseQuantity(converted.toFixed(3));
-  if (!candidate) return null;
-  return Rational.fromDecimal(candidate).compare(converted) === 0 ? candidate : null;
-}
-
-export function validateBouquetCosts(model: Model, materials: Material[], factors: Factor[]): BouquetCostValidation {
-  const base = modelCost(model, materials, factors, null);
-  if (!base.ok) return { ok: false, target: 'base', reason: 'missingMaterialId' in base ? 'missing' : 'overflow' };
-  for (const variant of model.variants) {
-    const res = modelCost(model, materials, factors, variant.id);
-    if (!res.ok) {
-      return {
-        ok: false,
-        target: 'size',
-        sizeId: variant.id,
-        sizeLabel: variant.label,
-        reason: 'missingMaterialId' in res ? 'missing' : 'overflow',
-      };
-    }
-  }
-  return { ok: true };
-}
-
-export function bouquetPriceForSize(
-  model: Model, materials: Material[], factors: Factor[], mainFactorId: string | undefined, variantId: string | null,
-): number | null {
-  const result = modelCost(model, materials, factors, variantId);
-  if (!result.ok) return null;
-  const reference = mainFactorId
-    ? result.totals.references.find((entry) => entry.factorId === mainFactorId)
-    : result.totals.references[0];
-  return reference?.priceCents ?? null;
-}
-
-function linesFromInput(recipe: RecipeLine[]): LineDraft[] {
-  return recipe.map((line) => ({
-    key: draftKey(),
-    materialId: line.materialId,
-    measure: line.measure,
-    qty: line.qty,
-    alternatives: [...line.alternatives],
-    note: line.note ?? '',
-  }));
-}
-
-function inputSnapshot(input: ModelInput): string {
-  return JSON.stringify({
-    name: input.name,
-    description: input.description,
-    photoKey: input.photoKey ?? null,
-    active: input.active,
-    sizes: input.variants.map((variant) => ({ id: variant.id, label: variant.label, multiplier: variant.multiplier })),
-    sizeName: input.sizeName ?? null,
-    lines: input.recipe.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note ?? '']),
-  });
-}
-
-function MaterialSearchInline({
-  materials, excludeIds, onPick, onClose, emptyText,
-}: {
-  materials: MaterialRecord[];
-  excludeIds?: ReadonlySet<string>;
-  onPick: (material: MaterialRecord) => void;
-  onClose: () => void;
-  emptyText: string;
+/** Buscar una flor o un insumo dentro de una hoja: los que coinciden, por tipo, con su precio. */
+function MaterialPicker({ materials, exclude, empty, onPick }: {
+  materials: MaterialRecord[]; exclude?: ReadonlySet<string>; empty: string; onPick: (material: MaterialRecord) => void;
 }) {
+  const { c, t } = useSystem();
   const [query, setQuery] = useState('');
-  const pool = materials.filter((material) => material.active && !excludeIds?.has(material.id));
-  const matches = searchMaterials(pool, query);
-  const ids = new Set(matches.map((material) => material.id));
-  const grouped = KIND_GROUPS.flatMap((group) =>
-    pool.filter((material) => ids.has(material.id) && (group.kinds as string[]).includes(material.kind)));
+  const pool = materials.filter((material) => material.active && !exclude?.has(material.id));
+  const ids = new Set(searchMaterials(pool, query).map((material) => material.id));
+  const found = KIND_GROUPS.flatMap((group) => pool.filter((material) => ids.has(material.id) && (group.kinds as string[]).includes(material.kind)));
   return (
-    <View style={styles.search}>
-      <SearchBox autoFocus focusFrame value={query} onChangeText={setQuery} placeholder="Buscar flor o insumo" />
-      {grouped.length === 0 ? (
-        <Body muted>{emptyText}</Body>
-      ) : (
-        grouped.map((material) => (
-          <Tap key={material.id} wide instant onPress={() => onPick(material)} style={[styles.optionRow, kit.recipeLineBorder]}>
-            <Text style={[styles.optionName, styles.flex]}>{material.name}</Text>
-            <Text style={type.small}>{priceLine(material)}</Text>
-          </Tap>
-        ))
-      )}
-      <Button compact variant="quiet" label="Cerrar búsqueda" onPress={onClose} />
+    <View style={styles.group}>
+      <SystemSearch value={query} onChangeText={setQuery} placeholder="Buscar flor o insumo" />
+      {found.length === 0 ? <Text style={[t.body, { color: c.meta }]}>{query.trim() ? `No encontré «${query.trim()}».` : empty}</Text> : null}
+      <View>
+        {found.slice(0, PICKER_ROWS).map((material) => (
+          <ListRow key={material.id} title={material.name} meta={priceLine(material)} chevron={false} onPress={() => onPick(material)} />
+        ))}
+      </View>
+      {found.length > PICKER_ROWS ? <Text style={[t.meta, { color: c.meta }]}>Escribe su nombre para ver las demás.</Text> : null}
     </View>
   );
 }
 
-export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
+export interface RamoScreenProps {
   api: SessionApi;
   model: ModelRecord | null;
-  onDone: (notice: string) => void;
+  initialName?: string;
+  backLabel: string;
+  onBack: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+  /** Alguien quiso salir con cambios: la ficha pregunta. */
+  leaving: boolean;
+  onStay: () => void;
+  onLeave: () => void;
+  /** Un ramo nuevo ya se guardó y tiene su id. */
+  onCreated: (id: string) => void;
+  /** El ramo se borró o dejó de ofrecerse: se vuelve al catálogo con un aviso. */
+  onGone: (notice: string, undo?: () => void) => void;
   onQuote: (model: ModelRecord) => void;
-  onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
-}) {
+}
+
+export function RamoScreen({ api, model, initialName = '', backLabel, onBack, onDirtyChange, leaving, onStay, onLeave, onCreated, onGone, onQuote }: RamoScreenProps) {
+  const { c, t } = useSystem();
+  const toast = useToast();
+  const reserveToast = useReserveToastSpace('pie');
   const catalog = api.catalog;
-  const liveModel = useMemo(
-    () => (model ? catalog?.models.find((entry) => entry.id === model.id) ?? null : null),
-    [catalog, model],
-  );
-  const initialBase = useMemo(() => (model ? normalizedModelBase(liveModel ?? model) : undefined), [model, liveModel]);
-  const [base, setBase] = useState<ModelInput | undefined>(initialBase);
-  const [name, setName] = useState(initialBase?.name ?? '');
-  const [description, setDescription] = useState(initialBase?.description ?? '');
-  const [active, setActiveState] = useState(initialBase?.active ?? true);
-  const [photoKey, setPhotoKey] = useState<string | null>(initialBase?.photoKey ?? null);
-  const [lines, setLines] = useState<LineDraft[]>(() => linesFromInput(initialBase?.recipe ?? []));
-  const [sizes, setSizes] = useState<SizeDraft[]>(() => (initialBase?.variants ?? []).map((variant) => ({ ...variant })));
-  const [sizeName, setSizeName] = useState<string | null>(initialBase?.sizeName ?? null);
-  const [initial, setInitial] = useState(() => (initialBase ? inputSnapshot(initialBase) : ''));
+  const liveModel = useMemo(() => (model ? catalog?.models.find((entry) => entry.id === model.id) ?? null : null), [catalog, model]);
 
-  const [panel, setPanel] = useState<ActivePanel>(() => (model ? null : 'name'));
-  const [showAllLines, setShowAllLines] = useState(false);
+  const [start] = useState<ModelInput>(() => (model ? normalizedModelBase(liveModel ?? model) : EMPTY_BOUQUET));
+  const [base, setBase] = useState<ModelInput | undefined>(model ? start : undefined);
+  const [initial, setInitial] = useState(() => inputSnapshot(start));
+  const [name, setName] = useState(model ? start.name : initialName);
+  const [description, setDescription] = useState(start.description);
+  const [active, setActiveState] = useState(start.active);
+  const [lines, setLines] = useState<LineDraft[]>(() => linesFromInput(start.recipe));
+  const [sizes, setSizes] = useState<SizeDraft[]>(() => start.variants.map((variant) => ({ ...variant })));
+  const [sizeName, setSizeName] = useState<string | null>(start.sizeName ?? null);
+  const photo = usePhotoDraft(api, start.photoKey ?? null);
+  const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());
+
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const lastPanel = useRef<Panel>({ kind: 'texto' });
+  if (panel) lastPanel.current = panel;
   const [problem, setProblem] = useState('');
-  const [photoNote, setPhotoNote] = useState('');
-  const [pickingPhoto, setPickingPhoto] = useState(false);
-  const [pendingPhoto, setPendingPhoto] = useState<{ key: string; image: StoredImage; uri: string } | null>(null);
+  const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [sizeChoices, setSizeChoices] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-
+  const [deleting, setDeleting] = useState(false);
   const writing = useRef(false);
-  const photoSeq = useRef(0);
-  const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
 
-  const controls = useRef(new Map<string, View | TextInput>()).current;
-  const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null);
-  const focus = useCallback((target: string) => setFocusRequest({ target }), []);
-  const control = (target: string) => (node: View | TextInput | null) => {
-    if (node) controls.set(target, node);
-    else controls.delete(target);
+  const load = (input: ModelInput) => {
+    setBase(input);
+    setName(input.name);
+    setDescription(input.description);
+    setActiveState(input.active);
+    photo.reset(input.photoKey ?? null);
+    setLines(linesFromInput(input.recipe));
+    setSizes(input.variants.map((variant) => ({ ...variant })));
+    setSizeName(input.sizeName ?? null);
+    setInitial(inputSnapshot(input));
   };
-  useLayoutEffect(() => {
-    if (!focusRequest) return;
-    const node = controls.get(focusRequest.target);
-    if (!node) return;
-    if (Platform.OS === 'android' && focusRequest.target === 'add') {
-      // Let Android move input focus away from the removed search field first.
-      const frame = requestAnimationFrame(() => {
-        if (controls.get('add') === node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
-      });
-      return () => cancelAnimationFrame(frame);
-    }
-    node.focus();
-    if (Platform.OS !== 'web') {
-      const tag = findNodeHandle(node);
-      if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
-    }
-  }, [controls, focusRequest]);
 
-  const { uri: storedPhotoUri, pending: storedPhotoPending } = useImageSource(api, photoKey);
-  const photoUri = pendingPhoto && pendingPhoto.key === photoKey ? pendingPhoto.uri : storedPhotoUri;
+  const dirty = inputSnapshot({ name, description, photoKey: photo.key, active, sizeName, variants: sizes, recipe: lines }) !== initial;
+  useEffect(() => { onDirtyChange(dirty); }, [dirty]);
+
+  // Si la ficha está sin cambios y la cuenta trae una versión nueva, se muestra esa.
+  useEffect(() => {
+    if (!liveModel || dirty || writing.current) return;
+    const next = normalizedModelBase(liveModel);
+    if (inputSnapshot(next) !== initial) load(next);
+  }, [liveModel, dirty, initial]);
 
   const materials = useMemo(() => catalog?.materials ?? [], [catalog]);
   const byId = useMemo(() => new Map(materials.map((material) => [material.id, material])), [materials]);
-  const factors = catalog?.factors ?? [];
-
-  const parsedLines = lines.map((line) => ({ line, qty: parseQuantity(line.qty) }));
-  const parsedSizes = sizes.map((size) => ({ size, multiplier: parseMultiplier(size.multiplier) }));
-  const linesValid = lines.length > 0 && parsedLines.every((entry) => entry.qty !== null);
-  const sizesValid = parsedSizes.every((entry) => entry.multiplier !== null && entry.size.label.trim() !== '');
-  const recipe: RecipeLine[] = parsedLines.map(({ line, qty }) => ({
-    materialId: line.materialId, measure: line.measure, qty: qty ?? '0', alternatives: line.alternatives, note: line.note,
-  }));
-  const variantList: Variant[] = parsedSizes.map(({ size, multiplier }) => ({
-    id: size.id, label: size.label, multiplier: multiplier ?? '0',
-  }));
-  const mainFactor = baseFactor(factors);
-  const previewModel: Model = { id: model?.id ?? 'nuevo', name, recipe, variants: variantList, active };
-  const basePreview = linesValid ? modelCost(previewModel, materials, factors, null) : null;
-  const basePriceCents = basePreview?.ok
-    ? (mainFactor ? basePreview.totals.references.find((entry) => entry.factorId === mainFactor.id)?.priceCents : basePreview.totals.references[0]?.priceCents) ?? null
-    : null;
-
-  const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());
-  const look = bouquetFor(bouquetId);
-  const snapshot = JSON.stringify({
-    name, description, photoKey, active, sizes, sizeName,
-    lines: lines.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note]),
-  });
-  // A new bouquet counts as changed only once something was written or chosen: blank, it leaves without asking.
-  const [blank] = useState(snapshot);
-  const dirty = model === null ? snapshot !== blank : snapshot !== initial;
-
-  // Keep a clean bouquet synchronized if background sync updates it before the florist starts editing.
-  useEffect(() => {
-    if (!model || !liveModel || dirty) return;
-    const nextBase = normalizedModelBase(liveModel);
-    const nextSnap = inputSnapshot(nextBase);
-    if (nextSnap === initial) return;
-    setBase(nextBase);
-    setName(nextBase.name);
-    setDescription(nextBase.description);
-    setActiveState(nextBase.active);
-    setPhotoKey(nextBase.photoKey ?? null);
-    setLines(linesFromInput(nextBase.recipe));
-    setSizes(nextBase.variants.map((variant) => ({ ...variant })));
-    setSizeName(nextBase.sizeName ?? null);
-    setInitial(nextSnap);
-  }, [model, liveModel, dirty, initial]);
-
-  const guardRef = useRef({ dirty, panel, confirmDelete, leaving });
-  guardRef.current = { dirty, panel, confirmDelete, leaving };
-
-  const leaveTo = useRef<(() => void) | null>(null);
-  const requestTabLeave = useCallback((onLeave?: () => void) => {
-    if (writing.current) return false;
-    if (!guardRef.current.dirty) return true;
-    leaveTo.current = onLeave ?? null;
-    setConfirmDelete(false);
-    setPanel(null);
-    setLeaving(true);
-    return false;
-  }, [focus]);
-
-  useEffect(() => {
-    onGuardChange?.(requestTabLeave);
-    return () => onGuardChange?.(null);
-  }, [onGuardChange, requestTabLeave]);
-
-  const goBack = () => {
-    if (writing.current) return;
-    if (leaving) {
-      setLeaving(false);
-      focus('back');
-      return;
-    }
-    if (confirmDelete || menuOpen) {
-      setConfirmDelete(false);
-      setMenuOpen(false);
-      focus('menu');
-      return;
-    }
-    // The name field of a new bouquet stays in view while it is empty, so closing it would change nothing visible:
-    // «‹ Catálogo» goes on and leaves (or asks, if something was written).
-    if (panel === 'name' && name.trim() === '') setPanel(null);
-    else if (panel !== null) {
-      const returnTarget = panel === 'add' ? 'add'
-        : panel === 'photo' ? 'photoButton'
-          : panel === 'name' ? 'nameButton'
-            : typeof panel === 'object' ? `line:${panel.key}` : null;
-      setPanel(null);
-      if (returnTarget) focus(returnTarget);
-      return;
-    }
-    if (dirty) {
-      leaveTo.current = null;
-      setLeaving(true);
-      return;
-    }
-    onDone('');
-  };
-  useBack(goBack, api.phase === 'lista');
-
-  const updateLine = (key: string, patch: Partial<LineDraft>) =>
-    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
-
   if (!catalog) return null;
+  const { factors } = catalog;
+  const mainFactorId = baseFactor(factors)?.id;
 
-  const choosePhoto = async (source: 'camera' | 'library') => {
-    if (writing.current) return;
-    const session = api.session;
-    const seq = ++photoSeq.current;
-    setPickingPhoto(true);
-    setPhotoNote('');
-    try {
-      const result = await takePhoto(source);
-      if (!mounted.current || seq !== photoSeq.current) return;
-      if ('cancelled' in result) return;
-      if ('problem' in result) {
-        setPhotoNote(result.problem);
-        return;
-      }
-      if (!session) return;
-      if (base64Bytes(result.image.base64) > IMAGE_MAX_BYTES) {
-        setPhotoNote('La foto sigue pesando más de 400 KB. Prueba con otra.');
-        return;
-      }
-      const key = newImageKey((count) => Crypto.getRandomBytes(count));
-      const uri = toDataUri(result.image);
-      setPendingPhoto({ key, image: result.image, uri });
-      setPhotoKey(key);
-      setPanel(null);
-      focus('photoButton');
-    } catch (error) {
-      if (mounted.current && seq === photoSeq.current) {
-        setPhotoNote(error instanceof Error ? error.message : 'No se pudo cargar la foto.');
-      }
-    } finally {
-      if (mounted.current && seq === photoSeq.current) setPickingPhoto(false);
-    }
+  const quantities = lines.map((line) => parseQuantity(line.qty));
+  const recipe: RecipeLine[] = lines.map((line, index) => ({
+    materialId: line.materialId, measure: line.measure, qty: quantities[index] ?? '0', alternatives: line.alternatives, note: line.note,
+  }));
+  const variants: Variant[] = sizes.map((size) => ({ id: size.id, label: size.label, multiplier: parseMultiplier(size.multiplier) ?? '0' }));
+  const readable = lines.length > 0 && quantities.every((qty) => qty !== null);
+  const preview: Model = { id: bouquetId, name, recipe, variants, active };
+  const cost = readable ? modelCost(preview, materials, factors, null) : null;
+  const price = readable ? bouquetPriceForSize(preview, materials, factors, mainFactorId, null) : null;
+  const sizePrice = (size: SizeDraft) => {
+    const multiplier = parseMultiplier(size.multiplier);
+    if (!readable || multiplier === null) return null;
+    return bouquetPriceForSize({ ...preview, variants: [{ id: size.id, label: size.label.trim() || 'Tamaño', multiplier }] }, materials, factors, mainFactorId, size.id);
+  };
+  const money = (cents: number | null) => (cents === null ? '—' : formatMoney(cents));
+
+  const updateLine = (key: string, patch: Partial<LineDraft>) => setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
+  const updateSize = (id: string, patch: Partial<SizeDraft>) => setSizes((current) => current.map((size) => (size.id === id ? { ...size, ...patch } : size)));
+  const lineUnit = (line: LineDraft) => (line.measure === 'paquete' ? 'paquete' : byId.get(line.materialId)?.recipeUnit ?? 'pieza');
+
+  /** Lo que falta para guardar, y la hoja donde se arregla. */
+  const missing = (): { text: string; panel?: Panel } | null => {
+    if (name.trim() === '') return { text: 'Escribe el nombre del ramo.', panel: { kind: 'texto' } };
+    if (lines.length === 0) return { text: 'Agrega al menos una flor o insumo.', panel: { kind: 'agregar' } };
+    const badLine = lines.find((_, index) => quantities[index] === null);
+    if (badLine) return { text: 'Revisa las cantidades de la receta.', panel: { kind: 'linea', key: badLine.key } };
+    const badSize = sizes.find((size) => size.label.trim() === '' || parseMultiplier(size.multiplier) === null);
+    if (badSize) return { text: badSize.label.trim() === '' ? 'Escribe el nombre de cada tamaño.' : 'Revisa cuántas veces cambia cada tamaño.', panel: { kind: 'tamano', id: badSize.id } };
+    const check = validateBouquetCosts(preview, materials, factors);
+    if (check.ok) return null;
+    if (check.target === 'size') return { text: `El precio de «${check.sizeLabel.trim()}» es demasiado alto. Baja cuántas veces cambia.`, panel: { kind: 'tamano', id: check.sizeId } };
+    if (check.reason === 'overflow') return { text: 'El precio del ramo es demasiado alto. Revisa las cantidades.' };
+    const gone = lines.find((line) => !byId.has(line.materialId));
+    return { text: 'Una flor o insumo de la receta ya no está en tu catálogo. Cámbialo por otro o quítalo.', panel: gone ? { kind: 'linea', key: gone.key, pick: 'cambiar' } : undefined };
   };
 
-  // «Guardar y cotizar» (P-04, #245) saves exactly like «Guardar ramo» and then opens the quote of what was saved, so
-  // quoting from the sheet never disappears while there are changes.
-  const save = async (then: 'done' | 'quote' = 'done') => {
-    if (writing.current || pickingPhoto) return;
-    if (name.trim() === '') {
-      setProblem('Escribe el nombre del ramo.');
-      setPanel('name');
-      focus('nameInput');
-      return;
+  const save = async (): Promise<boolean> => {
+    if (writing.current || photo.picking) return false;
+    const gap = missing();
+    if (gap) {
+      setProblem(gap.text);
+      onStay();
+      if (gap.panel) setPanel(gap.panel);
+      return false;
     }
-    if (lines.length === 0) {
-      setProblem('Agrega al menos una flor o insumo.');
-      focus('add');
-      return;
-    }
-    const invalidLineIndex = parsedLines.findIndex((entry) => entry.qty === null);
-    if (invalidLineIndex !== -1) {
-      if (invalidLineIndex >= VISIBLE_LINES_COLLAPSED) setShowAllLines(true);
-      setProblem('Revisa las cantidades de la receta.');
-      const badLine = parsedLines[invalidLineIndex];
-      if (badLine) focus(`qty:${badLine.line.key}`);
-      return;
-    }
-    const emptySize = sizes.find((entry) => entry.label.trim() === '');
-    if (emptySize) {
-      setProblem('Escribe el nombre de cada tamaño.');
-      focus(`sizeName:${emptySize.id}`);
-      return;
-    }
-    const invalidSize = parsedSizes.find((entry) => entry.multiplier === null);
-    if (invalidSize) {
-      setProblem('Revisa cuántas veces cambia cada tamaño.');
-      focus(`sizeMult:${invalidSize.size.id}`);
-      return;
-    }
-    const costCheck = validateBouquetCosts(previewModel, materials, factors);
-    if (!costCheck.ok) {
-      if (costCheck.target === 'base') {
-        if (costCheck.reason === 'missing') {
-          const missingIndex = lines.findIndex((entry) => !byId.has(entry.materialId));
-          if (missingIndex >= VISIBLE_LINES_COLLAPSED) setShowAllLines(true);
-          setProblem('Una flor o insumo de la receta ya no está en tu catálogo: cámbialo abajo.');
-          const missingLine = missingIndex !== -1 ? lines[missingIndex] : undefined;
-          if (missingLine) focus(`line:${missingLine.key}`);
-        } else {
-          setProblem('El importe del ramo supera el límite permitido. Revisa las cantidades.');
-          if (lines[0]) focus(`qty:${lines[0].key}`);
-        }
-      } else {
-        const sizeName = costCheck.sizeLabel.trim() || 'ese tamaño';
-        setProblem(`El importe de «${sizeName}» supera el límite permitido. Ajusta cuántas veces cambia.`);
-        focus(`sizeMult:${costCheck.sizeId}`);
-      }
-      return;
-    }
-
     setProblem('');
+    setNotice('');
     writing.current = true;
     setSaving(true);
     try {
-      if (pendingPhoto && pendingPhoto.key === photoKey && api.session) {
-        await keepImage(api.session.store, pendingPhoto.key, pendingPhoto.image);
-        rememberImage(pendingPhoto.key, pendingPhoto.uri);
-        setPendingPhoto(null);
-      }
-      const result = await api.change((deps) =>
-        saveModel(model ? deps : { ...deps, newId: () => bouquetId }, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, sizeName, active }, base),
-      );
-      if (!result) return;
-      onDone(result.duplicates.length > 0 ? `Se guardó «${name.trim()}». Ojo: ya había otro ramo con ese nombre.` : `Se guardó «${name.trim()}».`);
-      // The quote starts from the bouquet as it was stored, not from the form (review Minor 3).
-      if (then === 'quote' && result.model.active) onQuote(result.model);
+      await photo.keep();
+      const result = await api.change((deps) => saveModel(model ? deps : { ...deps, newId: () => bouquetId }, model?.id ?? null,
+        { name, description, photoKey: photo.key, recipe, variants, sizeName, active }, base));
+      if (!result) { onStay(); return false; }
+      load(normalizedModelBase(result.model));
+      if (result.duplicates.length > 0) setNotice('Ya había otro ramo con ese nombre. Revisa si es el mismo.');
+      toast.show({ text: 'Ramo guardado' });
+      if (!model) onCreated(bouquetId);
+      return true;
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'No se pudo guardar el ramo.');
+      onStay();
+      return false;
     } finally {
       writing.current = false;
       setSaving(false);
     }
   };
 
-  const startQuote = () => {
-    if (writing.current || saving || pickingPhoto) return;
-    if (!liveModel) {
-      setProblem('Este ramo ya no está en tu catálogo.');
-      return;
-    }
-    if (!liveModel.active) {
-      setProblem('Este ramo dejó de ofrecerse al cotizar.');
-      return;
-    }
-    const costCheck = validateBouquetCosts(liveModel, materials, factors);
-    if (!costCheck.ok) {
-      if (costCheck.reason === 'missing') {
-        setProblem('Una flor o insumo de la receta ya no está en tu catálogo: cámbialo abajo.');
-      } else {
-        setProblem('El importe del ramo supera el límite permitido. Revisa sus cantidades.');
-      }
-      return;
-    }
+  const quote = () => {
+    const gap = liveModel ? missing() : { text: 'Este ramo ya no está en tu catálogo.' };
+    if (gap || !liveModel) { setProblem(gap?.text ?? ''); return; }
     onQuote(liveModel);
-  };
-
-  const remove = async () => {
-    if (!model || writing.current) return;
-    writing.current = true;
-    setSaving(true);
-    try {
-      const ok = await api.change((deps) => removeModel(deps, model.id).then(() => true));
-      if (ok) onDone(`Se borró «${model.name}».`);
-    } finally {
-      writing.current = false;
-      setSaving(false);
-    }
   };
 
   const toggleOffer = async () => {
     if (!model || writing.current) return;
-    if (dirty) {
-      setActiveState((current) => !current);
-      setConfirmDelete(false);
-      focus('menu');
-      return;
-    }
+    setPanel(null);
+    // Con cambios sin guardar, esto es un cambio más: se guarda con los otros.
+    if (dirty) { setActiveState(!active); return; }
+    // Mientras se escribe, la ficha no acepta otro toque ni cambios: al terminar sale sin preguntar.
     writing.current = true;
     setSaving(true);
-    try {
-      const ok = await api.change((deps) => setActive(deps, 'model', model.id, !model.active).then(() => true));
-      if (ok) onDone(model.active ? `«${model.name}» ya no se ofrece al cotizar.` : `«${model.name}» se ofrece otra vez.`);
-    } finally {
-      writing.current = false;
-      setSaving(false);
-    }
+    const ok = await api.change((deps) => setActive(deps, 'model', model.id, !active).then(() => true)).finally(() => { writing.current = false; setSaving(false); });
+    if (!ok) return;
+    if (active) onGone(shortToast(`${model.name} ya no se ofrece`, 'El ramo ya no se ofrece'), () => { void api.change((deps) => setActive(deps, 'model', model.id, true)); });
+    else toast.show({ text: 'El ramo se ofrece otra vez' });
   };
 
-  const photoRejected = Boolean(photoKey && !(pendingPhoto && pendingPhoto.key === photoKey) && api.rejectedPhotoKeys?.has(photoKey));
-  const longRecipe = lines.length > VISIBLE_LINES_COLLAPSED;
-  const linePanelKey = typeof panel === 'object' && panel?.kind === 'line' ? panel.key : null;
-  const visibleLines = longRecipe && !showAllLines ? lines.slice(0, VISIBLE_LINES_COLLAPSED) : lines;
-  const canQuoteClean = Boolean(liveModel?.active && !dirty);
-  // P-33 (#351): «Cotizar a partir de este ramo» is the outline at the foot; with changes it saves first. A bouquet that
-  // is not offered has nothing to quote, and the line under its price says so.
-  const showQuote = canQuoteClean || (active && dirty);
-  const extraSizeLabels = new Set(sizes.map((size) => size.label.trim().toLowerCase()));
-  const usedSizeLabels = new Set([...extraSizeLabels, ...(sizeName ? [sizeName.toLowerCase()] : [])]);
-  const addSize = (label: string, multiplier: string) => {
-    const newId = `v${draftKey()}`;
-    setSizes((current) => [...current, { id: newId, label, multiplier }]);
-    setSizeChoices(false);
-    focus(label === '' ? `sizeName:${newId}` : `sizeMult:${newId}`);
+  const remove = async () => {
+    if (!model) return false;
+    const ok = await api.change((deps) => removeModel(deps, model.id).then(() => true));
+    if (ok) onGone(shortToast(`Se borró ${model.name}`, 'Ramo borrado'));
+    return ok;
   };
-  const footer = dirty ? (
-    <View style={styles.footer}>
-      {active ? (
+
+  const addSize = (label: string, multiplier: string) => {
+    const id = `v${draftKey()}`;
+    setSizes((current) => [...current, { id, label, multiplier }]);
+    setPanel({ kind: 'tamano', id });
+  };
+
+  const closePanel = () => { setPanel(null); setProblem(''); };
+  const done = <SystemButton label="Listo" onPress={closePanel} />;
+  const view = lastPanel.current;
+
+  const sheet = (): { title: string; body: ReactNode; footer?: ReactNode } => {
+    if (view.kind === 'texto') {
+      return { title: model ? 'Nombre y descripción' : 'Ramo nuevo', footer: done, body: (
         <>
-          <TextAction label={saving ? 'Guardando…' : 'Guardar ramo'} disabled={saving || pickingPhoto} onPress={() => void save()} />
-          <Button variant="filled" compact label="Guardar y cotizar" accessibilityLabel="Guardar y cotizar a partir de este ramo"
-            disabled={saving || pickingPhoto} onPress={() => void save('quote')} style={styles.footerQuote} />
+          <SystemField label="Nombre del ramo" value={name} onChangeText={setName} placeholder="Rosas para celebrar" autoFocus={name === ''}
+            error={problem !== '' && name.trim() === '' ? problem : null} />
+          <SystemField label="Descripción (opcional)" value={description} onChangeText={setDescription} multiline
+            placeholder="12 rosas rojas con eucalipto en papel kraft" hint="La clienta la lee en la cotización." />
         </>
-      ) : (
-        <Button variant="quiet" label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving || pickingPhoto} />
-      )}
-    </View>
-  ) : showQuote ? (
-    <View style={styles.footerWide}>
-      <Button variant="filled" label="Cotizar a partir de este ramo" disabled={saving || pickingPhoto} onPress={startQuote} />
-    </View>
-  ) : undefined;
+      ) };
+    }
+    if (view.kind === 'agregar') {
+      return { title: 'Agregar a la receta', body: (
+        <MaterialPicker key="agregar" materials={materials} empty="Primero agrega tus flores e insumos en Catálogo."
+          onPick={(material) => {
+            const key = draftKey();
+            const bundle = material.unitsPerPackage > 1 && (material.kind === 'follaje' || material.kind === 'surtido');
+            setLines((current) => [...current, { key, materialId: material.id, measure: bundle ? 'paquete' : 'unidad', qty: bundle ? '0.5' : '1', alternatives: [], note: '' }]);
+            setProblem('');
+            setPanel({ kind: 'linea', key });
+          }} />
+      ) };
+    }
+    if (view.kind === 'linea') {
+      const line = lines.find((entry) => entry.key === view.key);
+      if (!line) return { title: 'Receta', body: null };
+      const material = byId.get(line.materialId);
+      const title = material?.name ?? 'Ya no está en tu catálogo';
+      const removeLine = (
+        <SystemButton label="Quitar del ramo" level="terciario" destructive onPress={() => { closePanel(); setLines((current) => current.filter((entry) => entry.key !== line.key)); }} />
+      );
+      if (view.pick) {
+        const changing = view.pick === 'cambiar';
+        // Un renglón cuya flor ya no existe abre aquí: si no hay otra que elegir, siempre queda quitarlo.
+        return { title: changing ? `Cambiar ${material ? title : 'por otra'}` : 'Agregar una opción', footer: changing && !material ? removeLine : undefined, body: (
+          <MaterialPicker key={view.pick} materials={materials} exclude={new Set([line.materialId, ...(changing ? [] : line.alternatives)])} empty="No hay otras flores o insumos."
+            onPick={(picked) => {
+              updateLine(line.key, changing
+                ? { materialId: picked.id, measure: picked.unitsPerPackage > 1 ? line.measure : 'unidad', alternatives: line.alternatives.filter((id) => id !== picked.id) }
+                : { alternatives: [...line.alternatives, picked.id] });
+              setProblem('');
+              setPanel({ kind: 'linea', key: line.key });
+            }} />
+        ) };
+      }
+      const qty = parseQuantity(line.qty);
+      const step = line.measure === 'paquete' ? 0.5 : 1;
+      return { title, footer: (
+        <>
+          {done}
+          {removeLine}
+        </>
+      ), body: (
+        <>
+          <View style={styles.tight}>
+            <Stepper label={`Cantidad en ${unitWord(lineUnit(line), 2)}`} value={Number(qty ?? 0)} min={step} step={step}
+              onChange={(next) => updateLine(line.key, { qty: String(next) })}
+              input={{ text: line.qty, onChangeText: (text) => updateLine(line.key, { qty: text }), invalid: qty === null }} />
+            {qty === null ? <Text style={[t.meta, { color: c.terracota }]}>Escribe la cantidad, por ejemplo 12 o 0.5.</Text> : null}
+          </View>
+          {material && material.unitsPerPackage > 1 ? (
+            <Segmented label="Se cuenta" value={line.measure}
+              options={[{ value: 'unidad', label: `Por ${material.recipeUnit}` }, { value: 'paquete', label: `Por paquete de ${material.unitsPerPackage}` }]}
+              onChange={(measure) => updateLine(line.key, { measure, qty: convertMeasureQty(line.qty, line.measure, measure, material.unitsPerPackage) ?? '' })} />
+          ) : null}
+          <View>
+            <ListRow title="Cambiar por otra" onPress={() => setPanel({ kind: 'linea', key: line.key, pick: 'cambiar' })} />
+            {line.alternatives.map((id) => {
+              const option = byId.get(id)?.name ?? 'Ya no está en tu catálogo';
+              return <ListRow key={id} title={option} meta="También puede llevar esta"
+                trailing={<IconButton icon={X} label={`Quitar la opción ${option}`} onPress={() => updateLine(line.key, { alternatives: line.alternatives.filter((entry) => entry !== id) })} />} />;
+            })}
+            {line.alternatives.length < MAX_ALTERNATIVES
+              ? <ListRow title="Agregar una opción, por si no hay" onPress={() => setPanel({ kind: 'linea', key: line.key, pick: 'opcion' })} divider={false} /> : null}
+          </View>
+          <SystemField label="Nota (opcional)" value={line.note} onChangeText={(note) => updateLine(line.key, { note })} placeholder="Tallo largo" />
+        </>
+      ) };
+    }
+    if (view.kind === 'tamano-receta') {
+      return { title: 'Tamaño de la receta', footer: done, body: (
+        <>
+          <Text style={[t.body, { color: c.ink }]}>¿Qué tamaño lleva las cantidades de la receta?</Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Tamaño de la receta" style={styles.chips}>
+            {[null, ...RECIPE_SIZE_NAMES].map((word) => (
+              <Chip key={word ?? 'Normal'} role="radio" label={word ?? 'Normal'} selected={sizeName === word}
+                disabled={word !== sizeName && word !== null && sizes.some((size) => size.label.trim().toLowerCase() === word.toLowerCase())} onPress={() => setSizeName(word)} />
+            ))}
+          </View>
+        </>
+      ) };
+    }
+    if (view.kind === 'otro-tamano') {
+      const used = new Set([...sizes.map((size) => size.label.trim().toLowerCase()), (sizeName ?? '').toLowerCase()]);
+      return { title: 'Agregar tamaño', body: (
+        <View>
+          {SIZE_PRESETS.filter((preset) => !used.has(preset.label.toLowerCase())).map((preset) => (
+            <ListRow key={preset.label} title={preset.label} meta={`${preset.multiplier} veces la receta`} value={money(sizePrice({ id: 'nuevo', ...preset }))}
+              onPress={() => addSize(preset.label, preset.multiplier)} />
+          ))}
+          <ListRow title="Otro" meta="Tú le pones nombre" onPress={() => addSize('', '1.5')} divider={false} />
+        </View>
+      ) };
+    }
+    if (view.kind === 'tamano') {
+      const size = sizes.find((entry) => entry.id === view.id);
+      if (!size) return { title: 'Tamaño', body: null };
+      return { title: size.label.trim() || 'Otro tamaño', footer: (
+        <>
+          {done}
+          <SystemButton label="Quitar tamaño" level="terciario" destructive onPress={() => { closePanel(); setSizes((current) => current.filter((entry) => entry.id !== size.id)); }} />
+        </>
+      ), body: (
+        <>
+          <SystemField label="Nombre" value={size.label} onChangeText={(label) => updateSize(size.id, { label })} placeholder="Grande"
+            error={problem !== '' && size.label.trim() === '' ? 'Escribe el nombre del tamaño.' : null} />
+          <SystemField label="Veces la receta" value={size.multiplier} onChangeText={(multiplier) => updateSize(size.id, { multiplier })} keyboardType="decimal-pad" inputMode="decimal"
+            hint="Con 1.5 lleva la mitad más de cada flor." error={parseMultiplier(size.multiplier) === null ? 'Escribe un número, por ejemplo 1.5.' : null} />
+          <SystemField readOnly label="Precio" value={money(sizePrice(size))} onChangeText={() => undefined} />
+        </>
+      ) };
+    }
+    return { title: model?.name ?? 'Ramo', body: (
+      <View>
+        <ListRow title={active ? 'Dejar de ofrecerlo' : 'Ofrecerlo otra vez'} meta={active ? 'Pasa a Archivados y no sale al cotizar' : 'Vuelve a salir al cotizar'} chevron={false} onPress={() => void toggleOffer()} />
+        <ListRow title="Borrar ramo" chevron={false} divider={false} onPress={() => { setPanel(null); setDeleting(true); }} />
+      </View>
+    ) };
+  };
+  const open = sheet();
+  const editing = dirty || !model;
 
   return (
-    <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={goBack} controlRef={control('back')} right={model ? (
-        <Tap ref={control('menu')} instant disabled={saving} accessibilityLabel="Ofrecer o borrar el ramo" expanded={menuOpen || confirmDelete}
-          onPress={() => { setConfirmDelete(false); setMenuOpen(true); }} style={styles.menuTap}>
-          <Icon name="menu" size={22} />
-        </Tap>
-      ) : undefined} />
-      {model && (
-        <ConfirmWindow open={menuOpen} anchor={() => controls.get('menu') as View | undefined} label="Ofrecer o borrar el ramo" disabled={saving}
-          raised={<View style={styles.menuTap}><Icon name="menu" size={22} /></View>}
-          choices={[
-            { label: active ? 'Dejar de ofrecerlo en Cotizar' : 'Ofrecerlo otra vez en Cotizar', onPress: () => void toggleOffer() },
-            // The ⋮ takes the focus back first, so the delete window grows from it and returns the focus to it (#201).
-            { label: 'Borrar ramo', danger: true, onPress: () => requestAnimationFrame(() => setConfirmDelete(true)) },
-          ]}
-          onClose={() => { setMenuOpen(false); focus('menu'); }} />
-      )}
-      {model && (
-        <ConfirmWindow open={confirmDelete} anchor={() => controls.get('menu') as View | undefined}
-          label={`¿Borrar «${model.name}»?`} disabled={saving}
-          raised={<View style={styles.menuTap}><Icon name="menu" size={22} /></View>}
-          choices={[
-            { label: `Sí, borrar «${model.name}»`, danger: true, onPress: () => void remove() },
-            { label: active ? 'Dejar de ofrecerlo' : 'Ofrecerlo otra vez', onPress: () => void toggleOffer() },
-          ]}
-          onClose={() => { setConfirmDelete(false); focus('menu'); }} />
-      )}
-      <ConfirmWindow open={leaving} anchor={() => controls.get('back') as View | undefined} label="¿Salir sin guardar los cambios?"
-        raised={<View style={kit.backTap}><Icon name="back" size={22} /><Text style={type.strong}>Catálogo</Text></View>}
-        choices={[
-          {
-            label: 'Descartar cambios', danger: true, onPress: () => {
-              const target = leaveTo.current;
-              leaveTo.current = null;
-              onDone('');
-              target?.();
-            },
-          },
-          { label: 'Seguir editando', onPress: () => { leaveTo.current = null; } },
-        ]}
-        onClose={() => { setLeaving(false); focus('back'); }} />
-      <Screen
-        contentStyle={styles.content}
-        footer={footer}
-      >
-        <View style={styles.gapXs}>
-          <PhotoPicker
-            ref={control('photoButton')}
-            uri={photoUri}
-            pending={!photoUri && storedPhotoPending}
-            fallback={look}
-            height={172}
-            open={panel === 'photo'}
-            hasPhoto={Boolean(photoKey)}
-            rejected={photoRejected}
-            disabled={saving}
-            onOpen={() => setPanel('photo')}
-            onClose={() => { setPanel(null); focus('photoButton'); }}
-            onTake={() => void choosePhoto('camera')}
-            onPick={() => void choosePhoto('library')}
-            onRemove={() => {
-              photoSeq.current += 1;
-              setPickingPhoto(false);
-              setPendingPhoto(null);
-              setPhotoKey(null);
-              setPanel(null);
-              focus('photoButton');
-            }}
-          />
-          {photoRejected && (
-            <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
-          )}
-          {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
+    <View style={[styles.flex, { backgroundColor: c.bg }]}>
+      <TopBar backLabel={backLabel} onBack={onBack} trailing={model ? <IconButton icon={EllipsisVertical} label="Opciones del ramo" onPress={() => { if (!writing.current) setPanel({ kind: 'mas' }); }} /> : undefined} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <PhotoField photo={photo} disabled={saving} />
+        <View style={styles.identity}>
+          <Text accessibilityRole="header" style={[t.cardTitle, { color: name.trim() ? c.ink : c.meta }]}>{name.trim() || 'Ramo nuevo'}</Text>
+          {description.trim() ? <Text style={[t.body, { color: c.meta }]}>{description.trim()}</Text> : null}
+          {price !== null ? <Text style={[t.hero, { color: c.ink }]}>{formatMoney(price)}</Text> : null}
+          {cost?.ok ? <Text style={[t.meta, { color: c.meta }]}>Te cuesta <Text style={t.money}>{formatMoney(cost.totals.costCents)}</Text></Text> : null}
+          <SystemButton level="terciario" inline style={styles.textAction} label={name.trim() ? 'Cambiar nombre y descripción' : 'Escribir el nombre'} disabled={saving} onPress={() => setPanel({ kind: 'texto' })} />
         </View>
+        {notice ? <Notice tone="ocre" text={notice} /> : null}
+        {problem && !panel ? <Notice tone="terracota" text={problem} /> : null}
+        {api.message ? <Notice tone="terracota" text={api.message} /> : null}
+        {!active ? <Notice text="Este ramo está archivado: no sale al cotizar." action={{ label: 'Ofrecer', disabled: saving, onPress: () => void toggleOffer() }} /> : null}
 
-        <View style={styles.titleRow}>
-          <View style={styles.nameColumn}>
-            {panel === 'name' || name.trim() === '' ? (
-              <View style={styles.nameRow}>
-                <TextInput
-                  ref={control('nameInput')}
-                  maxFontSizeMultiplier={TITLE_MAX_SCALE}
-                  autoFocus={panel === 'name'}
-                  accessibilityLabel="Nombre del ramo"
-                  value={name}
-                  editable={!saving}
-                  onChangeText={setName}
-                  placeholder="Nombre del ramo"
-                  placeholderTextColor={color.muted}
-                  returnKeyType="done"
-                  onSubmitEditing={() => {
-                    if (name.trim() !== '') {
-                      setPanel(null);
-                      focus('nameButton');
-                    }
-                  }}
-                  style={styles.nameInput}
-                />
-                <Icon name="pencil" size={14} />
-              </View>
-            ) : (
-              <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre del ramo, ${name}`}
-                onPress={() => setPanel('name')} style={styles.nameRow}>
-                <EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>
-              </Tap>
-            )}
-          </View>
-          <View style={styles.priceRow}>
-            <Text
-              accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
-              maxFontSizeMultiplier={TITLE_MAX_SCALE}
-              style={styles.titlePrice}
-            >
-              {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
-            </Text>
-            {basePreview?.ok && <Text style={styles.cost}>{`te cuesta ${formatMoney(basePreview.totals.costCents)}`}</Text>}
-          </View>
-          {model && !active && <Text style={type.small}>No aparece en Cotizar. Lo ofreces otra vez desde ⋮.</Text>}
-        </View>
-
-        {model !== null && !liveModel && (
-          <Notice tone="warn">Este ramo ya no está en tu catálogo.</Notice>
-        )}
-
-        {basePreview && !basePreview.ok && (
-          <Notice tone="error">
-            {'missingMaterialId' in basePreview
-              ? 'Una flor o insumo de la receta ya no está en tu catálogo: cámbialo abajo.'
-              : 'El importe del ramo supera el límite permitido. Revisa las cantidades.'}
-          </Notice>
-        )}
-
-        <View style={styles.recipe}>
-          {visibleLines.map((line, index) => {
+        <View>
+          <Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>Receta</Text>
+          {lines.map((line, index) => {
             const material = byId.get(line.materialId);
-            const qty = Number(line.qty);
-            const unit = line.measure === 'paquete' ? unitWord('paquete', qty) : unitWord(material?.recipeUnit ?? 'pieza', qty);
-            const label = material ? material.name : 'Ya no está en tu catálogo';
-            const lineOpen = linePanelKey === line.key;
-            const pickingAlt = typeof panel === 'object' && panel?.kind === 'line' && panel.key === line.key && Boolean(panel.pickingAlt);
-            const excludeAlt = new Set([line.materialId, ...line.alternatives]);
+            const qty = quantities[index];
+            const options = line.alternatives.map((id) => byId.get(id)?.name).filter(Boolean).join(', ');
+            const meta = [options ? `O ${options}` : '', line.note.trim()].filter(Boolean);
             return (
-              <RecipeRow
-                key={line.key}
-                inline
-                first={index === 0}
-                name={label}
-                detail={material ? priceLine(material) : 'Toca el nombre para cambiarlo'}
-                note={line.alternatives.length > 0 ? `Opciones: ${line.alternatives.map((id) => byId.get(id)?.name ?? 'otro').join(', ')}` : line.note || null}
-                action={{
-                  label: 'Cambiar',
-                  accessibilityLabel: `Editar o cambiar ${label}`,
-                  expanded: lineOpen,
-                  disabled: saving,
-                  controlRef: control(`line:${line.key}`),
-                  onPress: () => setPanel((current) => (typeof current === 'object' && current?.kind === 'line' && current.key === line.key ? null : { kind: 'line', key: line.key })),
-                }}
-                stepper={<Stepper
-                  disabled={saving}
-                  value={line.qty}
-                  onChange={(value) => updateLine(line.key, { qty: value })}
-                  step={line.measure === 'paquete' ? 0.5 : 1}
-                  unit={unit}
-                  name={label}
-                  inputRef={control(`qty:${line.key}`) as Ref<TextInput>}
-                  invalid={parseQuantity(line.qty) === null}
-                />}
-                below={lineOpen && (
-                  <View style={styles.linePanel}>
-                    <MaterialSearchInline
-                      materials={materials}
-                      excludeIds={new Set([line.materialId])}
-                      emptyText="No hay otras flores o insumos activos."
-                      onPick={(picked) => {
-                        const nextMeasure: 'unidad' | 'paquete' = picked.unitsPerPackage > 1 ? line.measure : 'unidad';
-                        updateLine(line.key, {
-                          materialId: picked.id,
-                          measure: nextMeasure,
-                          alternatives: line.alternatives.filter((id) => id !== picked.id),
-                        });
-                        setPanel(null);
-                        focus(`line:${line.key}`);
-                      }}
-                      onClose={() => { setPanel(null); focus(`line:${line.key}`); }}
-                    />
-                    {material && material.unitsPerPackage > 1 && (
-                      <View accessibilityRole="radiogroup" accessibilityLabel="Unidad de la línea" style={styles.unitGroup}>
-                        {(['unidad', 'paquete'] as const).map((option) => (
-                          <Tap key={option} wide instant accessibilityRole="radio" checked={line.measure === option}
-                            style={[styles.optionRow, kit.recipeLineBorder]}
-                            onPress={() => {
-                              if (line.measure === option) return;
-                              const nextQty = convertMeasureQty(line.qty, line.measure, option, material.unitsPerPackage);
-                              updateLine(line.key, { measure: option, qty: nextQty ?? '' });
-                              if (nextQty === null) {
-                                setProblem('Escribe la cantidad exacta en la nueva unidad.');
-                                focus(`qty:${line.key}`);
-                              }
-                            }}>
-                            <Text style={line.measure === option ? type.strong : type.body}>
-                              {option === 'paquete' ? 'Por paquete' : `Por ${unitWord(material.recipeUnit, 1)}`}
-                            </Text>
-                            {line.measure === option && <Icon name="check" size={16} />}
-                          </Tap>
-                        ))}
-                      </View>
-                    )}
-                    <TextInput
-                      accessibilityLabel={`Nota para ${label}`}
-                      value={line.note}
-                      editable={!saving}
-                      onChangeText={(note) => updateLine(line.key, { note })}
-                      placeholder="Nota (opcional)"
-                      placeholderTextColor={color.muted}
-                      style={styles.inlineNote}
-                    />
-                    {line.alternatives.length < MAX_ALTERNATIVES && (
-                      pickingAlt ? (
-                        <MaterialSearchInline
-                          materials={materials}
-                          excludeIds={excludeAlt}
-                          emptyText="No quedan opciones distintas para agregar."
-                          onPick={(picked) => {
-                            updateLine(line.key, { alternatives: [...line.alternatives, picked.id] });
-                            setPanel({ kind: 'line', key: line.key, pickingAlt: false });
-                            focus(`line:${line.key}`);
-                          }}
-                          onClose={() => { setPanel({ kind: 'line', key: line.key, pickingAlt: false }); focus(`line:${line.key}`); }}
-                        />
-                      ) : (
-                        <Button compact variant="quiet" label="Agregar opción de cambio"
-                          onPress={() => setPanel({ kind: 'line', key: line.key, pickingAlt: true })} />
-                      )
-                    )}
-                    <Row>
-                      {line.alternatives.length > 0 && (
-                        <Button compact variant="quiet" label="Quitar opciones" onPress={() => updateLine(line.key, { alternatives: [] })} />
-                      )}
-                      <TextAction label="Quitar" tone="danger" accessibilityLabel={`Quitar ${label} del ramo`}
-                        onPress={() => {
-                          setLines((current) => current.filter((entry) => entry.key !== line.key));
-                          setPanel(null);
-                          focus('add');
-                        }} />
-                    </Row>
-                  </View>
-                )}
-              />
+              <ListRow key={line.key} title={material?.name ?? 'Ya no está en tu catálogo'} disabled={saving} meta={meta.length > 0 ? meta : undefined}
+                value={qty ? `${line.qty.trim()} ${unitWord(lineUnit(line), Number(qty))}` : 'Falta la cantidad'}
+                onPress={() => setPanel({ kind: 'linea', key: line.key, ...(material ? {} : { pick: 'cambiar' as const }) })} />
             );
           })}
-          {longRecipe && (
-            <Tap wide instant expanded={showAllLines} style={[styles.more, kit.recipeLineBorder]}
-              onPress={() => {
-                if (showAllLines && linePanelKey && lines.findIndex((item) => item.key === linePanelKey) >= VISIBLE_LINES_COLLAPSED) setPanel(null);
-                setShowAllLines((open) => !open);
-              }}>
-              <Text style={styles.actionText}>{showAllLines ? 'Ver menos' : `Ver ${lines.length - VISIBLE_LINES_COLLAPSED} más`}</Text>
-              <View style={{ transform: [{ rotate: showAllLines ? '-90deg' : '90deg' }] }}>
-                <Icon name="chevron" size={16} tint={color.muted} />
-              </View>
-            </Tap>
-          )}
+          {lines.length < LIST_MAX_ITEMS ? <SystemButton level="terciario" inline style={styles.textAction} icon={Plus} label="Agregar flor o insumo" disabled={saving} onPress={() => setPanel({ kind: 'agregar' })} /> : null}
         </View>
 
-        <View style={styles.addBlock}>
-          {panel === 'add' ? (
-            <View style={styles.linePanel}>
-              <MaterialSearchInline
-                materials={materials}
-                emptyText={materials.length === 0 ? 'Primero agrega flores e insumos en tu catálogo.' : 'No encontré esa flor o insumo.'}
-                onPick={(material) => {
-                  const key = draftKey();
-                  const measure = material.unitsPerPackage > 1 && (material.kind === 'follaje' || material.kind === 'surtido') ? 'paquete' : 'unidad';
-                  setLines((current) => [...current, {
-                    key, materialId: material.id, measure, qty: measure === 'paquete' ? '0.5' : '1',
-                    alternatives: [], note: '',
-                  }]);
-                  if (lines.length >= VISIBLE_LINES_COLLAPSED) setShowAllLines(true);
-                  setPanel(null);
-                  focus(`qty:${key}`);
-                }}
-                onClose={() => { setPanel(null); focus('add'); }}
-              />
-            </View>
-          ) : lines.length < LIST_MAX_ITEMS && (
-            <RecipeAddRow inline controlRef={control('add')} label="Agregar flor o insumo" disabled={saving} onPress={() => setPanel('add')} />
-          )}
-        </View>
-
-        <View style={styles.sizes}>
-          <View style={styles.recipeSize}>
-            <Text style={type.small}>Tamaño de la receta</Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Tamaño de la receta" style={styles.recipeSizeChoices}>
-              {RECIPE_SIZE_NAMES.map((word) => {
-                const chosen = sizeName === word;
-                // A word another size already uses stays off: two sizes with one name would read as one.
-                const taken = !chosen && extraSizeLabels.has(word.toLowerCase());
-                return (
-                  <Tap key={word} instant accessibilityRole="radio" checked={chosen} disabled={saving || taken}
-                    accessibilityLabel={taken ? `${word}, ya es otro tamaño` : word}
-                    onPress={() => setSizeName(chosen ? null : word)}
-                    style={[styles.recipeSizeChoice, chosen && styles.recipeSizeChosen, taken && styles.recipeSizeTaken]}>
-                    {chosen && <Icon name="check" size={16} />}
-                    <Text style={chosen ? styles.recipeSizeChosenText : type.body}>{word}</Text>
-                  </Tap>
-                );
-              })}
-            </View>
+        {lines.length > 0 ? (
+          <View>
+            <Text accessibilityRole="header" style={[t.sectionTitle, { color: c.ink }]}>Tamaños</Text>
+            <ListRow title={sizeName ?? 'Normal'} meta="La receta de arriba" value={money(price)} disabled={saving} onPress={() => setPanel({ kind: 'tamano-receta' })} />
+            {sizes.map((size) => (
+              <ListRow key={size.id} title={size.label.trim() || 'Sin nombre'} meta={`${size.multiplier.trim() || '—'} veces la receta`} value={money(sizePrice(size))} disabled={saving}
+                onPress={() => setPanel({ kind: 'tamano', id: size.id })} />
+            ))}
+            {sizes.length < MAX_SIZES ? <SystemButton level="terciario" inline style={styles.textAction} icon={Plus} label="Agregar tamaño" disabled={saving} onPress={() => setPanel({ kind: 'otro-tamano' })} /> : null}
           </View>
-          {sizes.length > 0 && (
-            <View style={[styles.sizeRow, kit.recipeLineBorder]}>
-              <View style={styles.sizeLeft}>
-                <Text style={styles.sizeLabel}>{sizeName ?? 'Normal'}</Text>
-                <Text style={type.small}>la receta</Text>
-              </View>
-              <Text style={styles.sizePrice}>{basePriceCents !== null ? formatMoney(basePriceCents) : '—'}</Text>
-            </View>
-          )}
-          {sizes.map((size, index) => {
-            const mult = parseMultiplier(size.multiplier);
-            const sizeResult = linesValid && mult !== null
-              ? modelCost({
-                id: model?.id ?? 'nuevo', name, recipe,
-                variants: [{ id: size.id, label: size.label.trim() || 'Tamaño', multiplier: mult }],
-                active,
-              }, materials, factors, size.id)
-              : null;
-            const sizeOverflow = Boolean(sizeResult && !sizeResult.ok && 'overflow' in sizeResult);
-            const sizePrice = sizeResult?.ok
-              ? (mainFactor ? sizeResult.totals.references.find((entry) => entry.factorId === mainFactor.id)?.priceCents : sizeResult.totals.references[0]?.priceCents) ?? null
-              : null;
-            return (
-              <View key={size.id} style={[styles.sizeRow, kit.recipeLineBorder]}>
-                <View style={styles.sizeLeft}>
-                  <TextInput
-                    ref={control(`sizeName:${size.id}`)}
-                    accessibilityLabel={`Nombre del tamaño ${index + 1}`}
-                    value={size.label}
-                    editable={!saving}
-                    placeholder="Grande"
-                    placeholderTextColor={color.muted}
-                    onChangeText={(label) => setSizes((current) => current.map((entry) => (entry.id === size.id ? { ...entry, label } : entry)))}
-                    style={[styles.sizeInput, styles.sizeNameInput, size.label.trim() === '' && problem !== '' && styles.invalidInput]}
-                  />
-                  <Text style={type.small}>×</Text>
-                  <TextInput
-                    ref={control(`sizeMult:${size.id}`)}
-                    accessibilityLabel={`Veces que cambia ${size.label || `tamaño ${index + 1}`}`}
-                    value={size.multiplier}
-                    editable={!saving}
-                    keyboardType="decimal-pad"
-                    inputMode="decimal"
-                    onChangeText={(multiplier) => setSizes((current) => current.map((entry) => (entry.id === size.id ? { ...entry, multiplier } : entry)))}
-                    style={[styles.sizeInput, styles.sizeMultInput, (mult === null || sizeOverflow) && styles.invalidInput]}
-                  />
-                </View>
-                <View style={styles.sizeRight}>
-                  <Text style={styles.sizePrice}>{sizePrice !== null ? formatMoney(sizePrice) : '—'}</Text>
-                  <Tap instant disabled={saving} accessibilityLabel={`Quitar tamaño ${size.label || index + 1}`}
-                    onPress={() => {
-                      setSizes((current) => current.filter((entry) => entry.id !== size.id));
-                      focus('addSize');
-                    }} style={styles.removeSizeTap}>
-                    <Text style={styles.removeSizeText}>Quitar</Text>
-                  </Tap>
-                </View>
-              </View>
-            );
-          })}
-          {sizes.length < MAX_SIZES && (sizeChoices ? (
-            <View accessibilityRole="radiogroup" accessibilityLabel="Otro tamaño" style={styles.sizeChoices}>
-              {SIZE_PRESETS.filter((preset) => !usedSizeLabels.has(preset.label.toLowerCase())).map((preset) => (
-                <Tap key={preset.label} instant disabled={saving} accessibilityLabel={`${preset.label}, por ${preset.multiplier}`}
-                  onPress={() => addSize(preset.label, preset.multiplier)} style={styles.sizeChoice}>
-                  <Text style={styles.actionText}>{preset.label}</Text>
-                  <Text style={type.small}>{`×${preset.multiplier}`}</Text>
-                </Tap>
-              ))}
-              <Tap instant disabled={saving} accessibilityLabel="Otro nombre" onPress={() => addSize('', '1.5')} style={styles.sizeChoice}>
-                <Text style={styles.actionText}>Otro</Text>
-                <Text style={type.small}>tú lo nombras</Text>
-              </Tap>
-            </View>
-          ) : (
-            <RecipeAddRow inline controlRef={control('addSize')} label="Agregar otro tamaño" disabled={saving}
-              onPress={() => setSizeChoices(true)} />
-          ))}
+        ) : null}
+      </ScrollView>
+      {editing || active ? (
+        <View onLayout={reserveToast} style={styles.footer}>
+          {editing ? <SystemButton label="Guardar" busy={saving} busyLabel="Guardando…" disabled={photo.picking || !dirty} onPress={() => void save()} />
+            : <SystemButton label="Cotizar este ramo" disabled={saving} onPress={quote} />}
         </View>
+      ) : null}
 
-        {problem !== '' && <Notice tone="error">{problem}</Notice>}
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-
-        <View style={styles.gapXs}>
-          <Text nativeID="ramo-desc-label" style={type.small}>Descripción que lee la clienta en la cotización</Text>
-          <TextInput
-            accessibilityLabel="Descripción que lee la clienta en la cotización"
-            aria-labelledby="ramo-desc-label"
-            value={description}
-            editable={!saving}
-            multiline
-            onChangeText={setDescription}
-            placeholder="Ej.: 12 rosas rojas con eucalipto en papel kraft"
-            placeholderTextColor={color.muted}
-            style={[styles.inlineNote, styles.multilineNote]}
-          />
-        </View>
-      </Screen>
+      <SystemSheet open={panel !== null} title={open.title} onClose={closePanel} footer={open.footer}>{open.body}</SystemSheet>
+      {model ? (
+        <ConfirmSheet open={deleting} question={`¿Borrar «${model.name}»?`} consequence="No se puede deshacer. Las cotizaciones y los pedidos que ya hiciste se quedan como están." confirmLabel="Borrar ramo"
+          onConfirm={remove} onCancel={() => setDeleting(false)} />
+      ) : null}
+      <LeaveSheet open={leaving} consequence={name.trim() ? `Tienes cambios sin guardar en «${name.trim()}».` : 'Tienes un ramo a medias, sin guardar.'} busy={saving}
+        onSave={() => { void save().then((ok) => { if (ok) onLeave(); }); }} onDiscard={onLeave} onStay={onStay} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
-  content: { gap: space.md },
-  gapXs: { gap: space.xs },
-  gapSm: { gap: space.sm },
-  titleRow: { gap: space.xs },
-  nameColumn: { minWidth: 0 },
-  nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  // The name and the price are the title of the screen, with its cap (r2-1).
-  nameText: { ...displayTitle },
-  nameInput: { ...displayTitle, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
-  titlePrice: { ...displayTitle, fontVariant: ['tabular-nums'] },
-  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md },
-  menuTap: { minHeight: TARGET, minWidth: TARGET, alignItems: 'center', justifyContent: 'center' },
-  addBlock: { marginTop: space.sm },
-  sizeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, paddingVertical: space.xs },
-  sizeChoice: { minHeight: TARGET, minWidth: 72, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
-  cost: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
-  recipe: { borderTopWidth: 1, borderColor: color.line },
-  linePanel: { paddingVertical: space.sm, gap: space.sm },
-  search: { gap: space.xs },
-  optionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, paddingVertical: space.xs },
-  optionName: { ...type.strong },
-  unitGroup: { borderTopWidth: 1, borderColor: color.line },
-  inlineNote: { ...textInputTarget, ...type.body, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingVertical: space.xs },
-  multilineNote: { minHeight: 68, textAlignVertical: 'top' },
-  more: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  actionText: { ...type.strong, color: color.blue },
-  sizes: { borderTopWidth: 1, borderColor: color.line },
-  sizeRow: { minHeight: TARGET + 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, paddingVertical: space.xs },
-  sizeLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.xs },
-  sizeRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
-  sizeLabel: { ...type.heading },
-  recipeSize: { gap: space.xs, paddingVertical: space.sm },
-  recipeSizeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  // [Local] P-38: rule 2 (no boxes) and rule 5 (gold means chosen): plain words, the chosen one gold with the check of
-  // «elegir una entre pocas». No underline: in this sheet an underline means «you can write here» (rule 7).
-  recipeSizeChoice: { minHeight: TARGET, minWidth: 72, flexGrow: 1, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
-  recipeSizeChosen: {},
-  recipeSizeChosenText: { ...type.strong, color: color.goldText },
-  recipeSizeTaken: { opacity: 0.45 },
-  sizeInput: { ...textInputTarget, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink, paddingHorizontal: 2, ...editableInputLine },
-  sizeNameInput: { minWidth: 74, flexShrink: 1 },
-  sizeMultInput: { width: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  invalidInput: { borderBottomColor: color.danger },
-  sizePrice: { fontFamily: fontAssets.sansSemibold, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
-  removeSizeTap: { minHeight: TARGET, minWidth: TARGET, alignItems: 'center', justifyContent: 'center' },
-  removeSizeText: { ...type.small, color: color.danger },
-  footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
-  footerQuote: { flexGrow: 1 },
-  footerWide: { paddingHorizontal: space.xl, paddingVertical: space.sm, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.s32, gap: spacing.s24 },
+  identity: { gap: spacing.s4 },
+  tight: { gap: spacing.s4 },
+  // El botón de texto trae 12 de aire a cada lado: así su palabra queda en la línea de lo demás.
+  textAction: { marginLeft: -spacing.s12 },
+  group: { gap: spacing.s12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
+  footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.s12 },
 });

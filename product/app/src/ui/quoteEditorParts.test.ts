@@ -63,9 +63,9 @@ function draft(finalPriceCents: number | null = 104000, budgetCents: number | nu
 }
 
 describe('la hoja del precio (#416, paso 3)', () => {
-  it('«Te cuesta $400.00 · ganas $640.00», sin color en la ganancia', () => {
+  it('«Te cuesta $400.00 · tu ganancia: $640.00», sin color en la ganancia', () => {
     const markup = draw(createElement(PriceSummary, { draft: draft() }));
-    expect(plain(markup)).toContain('Te cuesta $400.00 · ganas $640.00');
+    expect(plain(markup)).toContain('Te cuesta $400.00 · tu ganancia: $640.00');
     // #416, 5.3: el verde es solo de lo pagado y lo entregado.
     expect(markup).not.toContain('#2F6B4F');
     expect(markup).toMatch(/"fontFamily":"PublicSans_600SemiBold"[^>]*"color":"#1F2933"\}">\$640\.00</);

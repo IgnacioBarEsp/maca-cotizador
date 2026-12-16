@@ -503,6 +503,7 @@ function QuoteCard({ api, quote, description, onChangeDescription, photoKey, bac
     if (shareable) {
       options.push({ key: 'sent', label: sentAfterAllAction.label, onPress: choose(unsent ? () => setSheet('sent') : sentElsewhere) });
     }
+    if (!toReview) options.push({ key: 'client', label: 'Cambiar clienta o fotos', onPress: choose(onClient) });
     options.push({ key: 'save-model', label: 'Guardar como ramo nuevo', onPress: choose(() => { setCopyName(current.title); setSheet('copy'); }) });
   } else if (waiting) {
     if (expired) options.push({ key: 'accepted', label: quoteAnswers.aceptada.label, onPress: choose(() => give('aceptada')) });

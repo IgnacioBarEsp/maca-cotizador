@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { ReferencePhoto } from '../../../shared/src/domain/reference-photos';
 import { keepImage, newImageKey, toDataUri } from '../catalog/images';
 import { takePhoto } from '../platform/photo';
-import { addPhoto, photosView, removePhoto } from '../quote/referencePhotos';
+import { addPhoto, photosView, removePhoto, restorePhoto, type RemovedPhoto } from '../quote/referencePhotos';
 import { saveQuotePhotos, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { SystemSheet } from './system/BottomSheet';
@@ -20,6 +20,7 @@ import { spacing } from './system/tokens';
 import { rememberImage, useImageSource } from './useImage';
 
 const NOT_SAVED = 'No se guardó el cambio. Intenta otra vez.';
+const FULL = 'Ya hay 3 fotos. Quita una para agregar esta.';
 
 export function QuotePhotos({ api, quote, disabled = false }: { api: SessionApi; quote: QuoteRecord; disabled?: boolean }) {
   const { c, t } = useSystem();
@@ -29,7 +30,7 @@ export function QuotePhotos({ api, quote, disabled = false }: { api: SessionApi;
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<ReferencePhoto[] | null>(null);
+  const [removed, setRemoved] = useState<RemovedPhoto | null>(null);
 
   const perform = async (task: () => Promise<string | null>) => {
     if (working.current) return;
@@ -45,7 +46,11 @@ export function QuotePhotos({ api, quote, disabled = false }: { api: SessionApi;
       setBusy(false);
     }
   };
-  const save = async (next: ReferencePhoto[]) => ((await api.change((deps) => saveQuotePhotos(deps, quote.id, next))) ? null : api.message || NOT_SAVED);
+  const save = async (change: (saved: ReferencePhoto[]) => ReferencePhoto[], has?: string) => {
+    const saved = await api.change((deps) => saveQuotePhotos(deps, quote.id, change));
+    if (!saved) return api.message || NOT_SAVED;
+    return has && !saved.photos?.some((photo) => photo.key === has) ? FULL : null;
+  };
   const add = (source: 'camera' | 'library') => void perform(async () => {
     const taken = await takePhoto(source, { crop: false });
     if ('cancelled' in taken) return null;
@@ -55,15 +60,16 @@ export function QuotePhotos({ api, quote, disabled = false }: { api: SessionApi;
     await keepImage(api.session.store, key, taken.image);
     rememberImage(key, toDataUri(taken.image));
     setRemoved(null);
-    return save(addPhoto(photos, key));
+    return save((saved) => addPhoto(saved, key), key);
   });
   const remove = (key: string) => void perform(async () => {
-    const failed = await save(removePhoto(photos, key).photos);
-    if (!failed) setRemoved(photos);
+    let gone: RemovedPhoto | null = null;
+    const failed = await save((saved) => { const next = removePhoto(saved, key); gone = next.removed; return next.photos; });
+    if (!failed) setRemoved(gone);
     return failed;
   });
   const undo = () => void perform(async () => {
-    const failed = removed ? await save(removed) : null;
+    const failed = removed ? await save((saved) => restorePhoto(saved, removed), removed.photo.key) : null;
     if (!failed) setRemoved(null);
     return failed;
   });

@@ -13,6 +13,7 @@ vi.mock('../textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.
 
 import { SystemProvider } from './SystemProvider';
 import { readable } from './testDoubles';
+import { TOAST_ROOM } from '../catalogView';
 import { TOAST_LIFE_MS, TOAST_MAX_CHARS, toastBottom, toastCopyFits, toastLook, toastQueue, UndoToast } from './Toast';
 import { contrast, palettes, SHADOWS } from './tokens';
 
@@ -68,6 +69,8 @@ describe('UndoToast', () => {
     // El que Fable vio cortado con «…» y una tercera línea asomando.
     expect(toastCopyFits('Ramo Luna archivado con sus 2 cotizaciones enviadas')).toBe(false);
     expect(TOAST_MAX_CHARS).toBe(44);
+    // Catálogo usa su propia copia para decidir entre aviso breve y línea en la lista.
+    expect(TOAST_ROOM).toBe(TOAST_MAX_CHARS);
   });
 
   it('en Día y en Noche, texto y «Deshacer» leen a 4.5:1', () => {

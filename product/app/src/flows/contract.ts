@@ -118,9 +118,9 @@ function jsxTag(node: ts.Node): string | null {
   return null;
 }
 
-// Una pantalla es la que dibuja la vuelta «‹ …»: la del kit (Screen, BackBar) o la del sistema base (TopBar y la
-// de la tarjeta de cotización).
-const SCREEN_TAGS = new Set(['Screen', 'BackBar', 'TopBar', 'CardTopBar']);
+// Una pantalla es la que dibuja la vuelta «‹ …»: la del kit (Screen, BackBar) o la del sistema base (TopBar, la del
+// editor y la de la tarjeta de cotización).
+const SCREEN_TAGS = new Set(['Screen', 'BackBar', 'TopBar', 'EditorTopBar', 'CardTopBar']);
 
 /** La raíz de una pestaña: `function OrdersTab() { … return <OrdersScreen … />; }` en src/nav. */
 function tabRoot(node: ts.Node): string | null {

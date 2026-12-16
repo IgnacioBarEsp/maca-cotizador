@@ -26,6 +26,9 @@ export type StackParams = {
   VentaRamos: undefined;
   Venta: { source: Extract<OrderSource, { kind: 'counter' }>; orderId: string };
   Pedido: { id: string; notice?: string };
+  /** Sin `id` es uno nuevo; `name` llega escrito desde la búsqueda. */
+  Ramo: { id: string | null; name?: string };
+  Insumo: { id: string | null; name?: string };
   Ajustes: { open?: 'cuenta'; promo?: { key: string; name: string } } | undefined;
 };
 
@@ -34,7 +37,7 @@ export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos
 const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
   NuevaCotizacion: 'Ramos', Especial: 'Desde cero', Ajustar: 'Receta', ParaQuien: 'Clienta',
   Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Día', ApartarEntrega: 'Entrega', ApartarAnticipo: 'Anticipo', Apartado: 'Apartado', Comprobante: 'Comprobante', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
-  Pedido: 'Pedido', Ajustes: 'Ajustes',
+  Pedido: 'Pedido', Ramo: 'Ramo', Insumo: 'Flor o insumo', Ajustes: 'Ajustes',
 };
 
 interface RouteLike { name: string; state?: { index?: number; routes: readonly { name: string }[] }; params?: unknown }
