@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { clockHint, deliveryInput, NEW_RESERVE, ordersPerDay, parseClock, reserveFooter, reserveSummary, type ReserveDraft } from './orderReserveView';
 
 const draft = (change: Partial<ReserveDraft>): ReserveDraft => ({ ...NEW_RESERVE, date: '2026-12-19', ...change });
-const NOW = new Date('2026-12-15T18:00:00Z');
 
 describe('apartar, en números', () => {
   it('el envío de $80 se suma al saldo y conserva los $540 prometidos', () => {
@@ -16,7 +15,7 @@ describe('apartar, en números', () => {
 
   it('sin recibir nada no hay importe, aunque ya se hubiera elegido uno', () => {
     expect(reserveSummary(draft({ received: false, mode: 'todo' }), 108000, 50)).toMatchObject({ advance: 0, balance: 108000 });
-    expect(deliveryInput(draft({ received: false, method: 'efectivo' }), reserveSummary(draft({ received: false }), 108000, 50), NOW).payment).toBeUndefined();
+    expect(deliveryInput(draft({ received: false, method: 'efectivo' }), reserveSummary(draft({ received: false }), 108000, 50)).payment).toBeUndefined();
   });
 
   it('todo pagado dice el total, nunca un saldo negativo', () => {
@@ -27,7 +26,7 @@ describe('apartar, en números', () => {
 
   it('cambiar a tienda no guarda el domicilio que quedó escrito', () => {
     const changed = draft({ address: 'Calle Ficticia 12', refs: 'Portón', phone: '5550001234', shiftId: 'tarde', zoneId: 'centro', shipping: '80', received: false });
-    const input = deliveryInput(changed, reserveSummary(changed, 108000, 50), NOW);
+    const input = deliveryInput(changed, reserveSummary(changed, 108000, 50));
     expect(input).toMatchObject({ modality: 'recoleccion', shippingCents: 0, pickupByOther: false });
     for (const key of ['address', 'addressRefs', 'recipientPhone', 'shiftId', 'zoneId'] as const) expect(input[key]).toBeUndefined();
   });

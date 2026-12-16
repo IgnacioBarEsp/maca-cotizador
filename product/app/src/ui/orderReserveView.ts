@@ -1,6 +1,6 @@
 // Las cuentas de «Apartar» (#416, pasos 7 a 9), sin React: lo que se va eligiendo, qué falta en cada paso, cuánto se
 // anota y qué se guarda. El anticipo prometido no cambia con el envío: el envío solo se suma a lo que falta.
-import { addDays, localDate } from '../../../shared/src/domain/quote';
+import { addDays } from '../../../shared/src/domain/quote';
 import type { DeliveryMode, PaymentMethod } from '../../../shared/src/domain/order';
 import { formatMoney, formatShopClockTime, parseMoney } from '../catalog/format';
 import { reservationPayment, suggestedAdvance } from '../order/payments';
@@ -17,6 +17,7 @@ export interface ReserveDraft {
   address: string;
   refs: string;
   recipient: string;
+  pickupName: string;
   phone: string;
   zoneId: string | null;
   shipping: string;
@@ -24,15 +25,17 @@ export interface ReserveDraft {
   /** Nadie responde por ella: sin tocar es `null` y no deja apartar. */
   received: boolean | null;
   mode: AdvanceMode;
+  /** Importe que se vio al elegir «Todo». El total puede cambiar al volver a Entrega. */
+  allCents: number | null;
   other: string;
   method: PaymentMethod | null;
-  /** El día que llegó el dinero; `null` es hoy, aunque pase la medianoche con la pantalla abierta. */
+  /** El día que se mostró o eligió cuando se indicó que llegó el dinero. */
   paidOn: string | null;
 }
 
 export const NEW_RESERVE: ReserveDraft = {
-  date: null, modality: 'recoleccion', shiftId: null, time: '', address: '', refs: '', recipient: '', phone: '', zoneId: null, shipping: '', card: '',
-  received: null, mode: 'sugerido', other: '', method: null, paidOn: null,
+  date: null, modality: 'recoleccion', shiftId: null, time: '', address: '', refs: '', recipient: '', pickupName: '', phone: '', zoneId: null, shipping: '', card: '',
+  received: null, mode: 'sugerido', allCents: null, other: '', method: null, paidOn: null,
 };
 
 type Agenda = Parameters<typeof offeredShifts>[0];
@@ -78,7 +81,7 @@ export function reserveSummary(draft: ReserveDraft, priceCents: number, depositP
   const total = priceCents + (shippingCents(draft) ?? 0);
   const suggested = suggestedAdvance(priceCents, depositPercent);
   const other = draft.other.trim() ? parseMoney(draft.other) : null;
-  const chosen = draft.mode === 'sugerido' ? suggested : draft.mode === 'todo' ? total : Math.max(0, other ?? 0);
+  const chosen = draft.mode === 'sugerido' ? suggested : draft.mode === 'todo' ? draft.allCents ?? 0 : Math.max(0, other ?? 0);
   const advance = draft.received ? chosen : 0;
   return { total, suggested, advance, balance: Math.max(0, total - advance) };
 }
@@ -117,9 +120,9 @@ export function depositGap(draft: ReserveDraft, summary: ReserveSummary, needsCo
 /** Con 0 % pactado no hay anticipo que esperar: el pedido queda confirmado y la razón es esa, no una inventada. */
 export const NO_DEPOSIT_AGREED = 'La cotización no pide anticipo';
 
-export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary, now: Date): DeliveryInput {
+export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary): DeliveryInput {
   const delivery = draft.modality === 'envio';
-  const recipient = draft.recipient.trim();
+  const recipient = delivery ? draft.recipient : draft.pickupName;
   return {
     modality: draft.modality,
     deliveryDate: draft.date ?? '',
@@ -129,13 +132,13 @@ export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary, now:
     shippingCents: shippingCents(draft) ?? 0,
     address: delivery ? draft.address : undefined,
     addressRefs: delivery ? draft.refs : undefined,
-    recipientName: draft.recipient,
+    recipientName: recipient,
     recipientPhone: delivery ? draft.phone : undefined,
     cardMessage: draft.card,
-    pickupByOther: !delivery && recipient !== '',
+    pickupByOther: !delivery && recipient.trim() !== '',
     advanceReason: !draft.received && summary.suggested <= 0 ? NO_DEPOSIT_AGREED : undefined,
     payment: reservationPayment(draft.received
-      ? { received: true, amountCents: summary.advance, method: draft.method, effectiveDate: draft.paidOn ?? localDate(now) }
+      ? { received: true, amountCents: summary.advance, method: draft.method, effectiveDate: draft.paidOn ?? '' }
       : { received: false }),
   };
 }

@@ -1,6 +1,8 @@
 // Apartar en tres pasos (#416, F3): las pantallas montadas de verdad (react-dom/client sobre un DOM falso) y recorridas
 // como la florista, del día al anticipo. Se lee lo que llega a `convertOrder`. Los componentes del sistema son dobles que
 // guardan sus props por etiqueta; los datos son ficticios.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,11 +22,12 @@ const ui = vi.hoisted(() => {
     notices: [] as Record<string, any>[],
     texts: [] as string[],
     footer: null as Record<string, any> | null,
+    reread: null as Record<string, any> | null,
     back: null as (() => void) | null,
     // useBack corre una vez en el cuerpo de la pantalla, antes que sus hijos: cada render empieza con el registro limpio.
     reset() {
       state.chips.clear(); state.fields.clear(); state.segmented.clear(); state.groups.clear();
-      state.topBar = null; state.notices = []; state.texts = []; state.footer = null; state.calendar = null; state.days = null;
+      state.topBar = null; state.notices = []; state.texts = []; state.footer = null; state.calendar = null; state.days = null; state.reread = null;
     },
   };
   return state;
@@ -57,13 +60,20 @@ vi.mock('react-native', async () => {
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'id-ficticio' }));
 vi.mock('../platform/haptics', () => ({ successHaptic() {} }));
 vi.mock('../platform/sounds', () => ({ playSound() {} }));
-vi.mock('./kit', () => ({ useBack: (fn: () => void) => { ui.reset(); ui.back = fn; } }));
+vi.mock('./kit', async () => {
+  const { useContext } = await import('react');
+  return {
+    useBack: (fn: () => void) => { ui.reset(); ui.back = fn; },
+    Notice: ({ children }: Props) => { ui.notices.push({ text: textOf(children), where: useContext(ui.place) }); return null; },
+    Body: ({ children }: Props) => { ui.texts.push(textOf(children)); return null; },
+    Button: (props: Props) => { ui.reread = props; return null; },
+  };
+});
 vi.mock('./system/TopBar', () => ({ TopBar: (props: Props) => { ui.topBar = props; return null; } }));
 vi.mock('./system/CalendarPicker', () => ({
   CalendarPicker: (props: Props) => { ui.calendar = props; return null; },
   DayChips: (props: Props) => { ui.days = props; return null; },
 }));
-vi.mock('./StaleViewNotice', () => ({ StaleViewNotice: () => null, screenMessage: (message: string) => message }));
 vi.mock('./system/tokens', () => ({ spacing: new Proxy({}, { get: () => 8 }) }));
 vi.mock('./system/SystemProvider', () => ({
   SystemProvider: ({ children }: { children?: ReactNode }) => children ?? null,
@@ -84,16 +94,19 @@ vi.mock('../order/repository', async (importOriginal) => ({
   convertOrder: vi.fn(async (_deps: unknown, orderId: string) => ({ id: orderId, folio: 'L0-ficticio' })),
 }));
 
-import type { DeliveryInput } from '../order/repository';
-import { convertOrder } from '../order/repository';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
+import { useReserveDrafts } from '../nav/reserveDrafts';
+import { convertOrder, type DeliveryInput } from '../order/repository';
+import { REFRESH_FAILED } from '../shell/session-action';
 import type { SessionApi } from '../shell/useSession';
-import { NEW_RESERVE, type ReserveDraft } from './orderReserveView';
+import type { ReserveDraft } from './orderReserveView';
 import { ReserveDay, ReserveDelivery, ReserveDeposit } from './ReserveSteps';
 
 const convert = vi.mocked(convertOrder);
 // Martes 15 de diciembre de 2026, mediodía en la tienda.
 const NOW = new Date('2026-12-15T18:00:00Z');
 const quote = { id: 'cot-aceptada', status: 'aceptada', clientId: 'cli-1', modelId: null, title: 'Ramo Primaveral', finalPriceCents: 108000, lines: [] };
+const secondQuote = { ...quote, id: 'otra-cot-aceptada', title: 'Otro ramo' };
 const shift = { id: 'turno-tarde', label: 'Tarde', start: '11:30', end: '14:30', weekdays: [0, 1, 2, 3, 4, 5, 6] };
 const zone = { id: 'zona-centro', name: 'Centro', suggestedCents: 8000 };
 
@@ -153,20 +166,29 @@ async function mount({ depositPercent = 50, shareDepositPercent, change }: {
 } = {}) {
   const onBack = vi.fn();
   const onSaved = vi.fn();
-  // Lo mismo que hace el navegador: un paso a la vez y lo elegido fuera de ellos.
+  let gestureEnabled = true;
+  const onSavingChange = vi.fn((saving: boolean) => { gestureEnabled = !saving; });
+  let open: (id: string) => void;
+  let edgeBack: () => void;
+  // Los pasos se desmontan al salir. La captura vive en el mismo hook que usa el navegador.
   function Flow({ api }: { api: SessionApi }) {
     const [step, setStep] = useState(0);
-    const [draft, setDraft] = useState<ReserveDraft>(NEW_RESERVE);
-    const props = { api, source: { kind: 'quote' as const, id: quote.id }, backLabel: 'Atrás', draft,
-      onDraft: (next: Partial<ReserveDraft>) => setDraft((old) => ({ ...old, ...next })), onBack: () => (step === 0 ? onBack() : setStep(step - 1)) };
+    const [quoteId, setQuoteId] = useState<string | null>(quote.id);
+    const reserve = useReserveDrafts();
+    open = (id) => { setQuoteId(id); setStep(0); };
+    edgeBack = () => { if (gestureEnabled) setStep((current) => Math.max(0, current - 1)); };
+    if (quoteId === null) return null;
+    const leave = () => { onBack(); setQuoteId(null); };
+    const props = { api, source: { kind: 'quote' as const, id: quoteId }, backLabel: 'Atrás', draft: reserve.get(quoteId),
+      onDraft: (next: Partial<ReserveDraft>) => reserve.update(quoteId, next), onBack: () => (step === 0 ? leave() : setStep(step - 1)) };
     return step === 0 ? createElement(ReserveDay, { ...props, onNext: () => setStep(1) })
       : step === 1 ? createElement(ReserveDelivery, { ...props, onNext: () => setStep(2) })
-        : createElement(ReserveDeposit, { ...props, orderId: 'pedido-nuevo', onSaved });
+        : createElement(ReserveDeposit, { ...props, orderId: 'pedido-nuevo', onSavingChange, onSaved: (order) => { reserve.forget(quoteId); onSaved(order); } });
   }
   const api = {
     phase: 'lista', message: '', setMessage() {}, ordersEnabled: true, viewStale: false, busy: false, reread: async () => true, conflicts: [],
     change: change ?? vi.fn(async (task: (deps: unknown) => unknown) => task({ deps: 'ficticios' })),
-    quoteData: { depositPercent, quotes: [{ ...quote, shareDepositPercent }], clients: [{ id: 'cli-1', name: 'Lía Ficticia' }] },
+    quoteData: { depositPercent, quotes: [{ ...quote, shareDepositPercent }, secondQuote], clients: [{ id: 'cli-1', name: 'Lía Ficticia' }] },
     orderData: { orders: [{ state: 'confirmado', deliveryDate: '2026-12-19' }, { state: 'cancelado', deliveryDate: '2026-12-19' }], payments: [], shifts: [shift], zones: [zone], noDeliveryDates: ['2026-12-25'] },
   } as unknown as SessionApi;
   const container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
@@ -177,7 +199,10 @@ async function mount({ depositPercent = 50, shareDepositPercent, change }: {
   await draw(api);
   /** La sesión cambia (por ejemplo, su mensaje) y la pantalla se vuelve a dibujar con ella. */
   const rerender = (patch: Partial<SessionApi>) => draw({ ...api, ...patch } as SessionApi);
-  return { api, onBack, onSaved, rerender };
+  return { api, onBack, onSaved, rerender, onSavingChange,
+    reopen: (id: string) => act(async () => { open(id); }),
+    edgeBack: () => act(async () => { edgeBack(); }),
+  };
 }
 function chip(label: string) {
   const found = ui.chips.get(label);
@@ -287,6 +312,29 @@ describe('paso 8 · cómo se entrega', () => {
     expect(selected()).toEqual([]);
   });
 
+  it('quien recoge y quien recibe conservan sus nombres por separado al cambiar de modalidad', async () => {
+    await mount();
+    await day('2026-12-19');
+    await press();
+    await deliver();
+    await tap('Tarde');
+    await write('Quién recibe (opcional)', 'Ana Ficticia');
+    const pickupLabel = 'Si recoge otra persona, ¿quién? (opcional)';
+    const pickup = () => act(async () => { ui.segmented.get('Entrega')!.onChange('recoleccion'); });
+    await pickup();
+    expect(field(pickupLabel).value).toBe('');
+    await write(pickupLabel, 'Luz Ficticia');
+    await deliver();
+    expect(field('Quién recibe (opcional)').value).toBe('Ana Ficticia');
+    await pickup();
+    expect(field(pickupLabel).value).toBe('Luz Ficticia');
+    await write(pickupLabel, '');
+    await press();
+    await answer('no');
+    await press();
+    expect(saved()).toMatchObject({ modality: 'recoleccion', recipientName: '', pickupByOther: false });
+  });
+
   it('un costo mal escrito no pasa como cero', async () => {
     await mount();
     await day('2026-12-19');
@@ -376,6 +424,56 @@ describe('paso 9 · anticipo', () => {
     expect(saved().payment).toMatchObject({ amountCents: 108000 });
   });
 
+  it('con 100 % recibido en tienda, añadir envío conserva el anticipo y deja el envío por cobrar', async () => {
+    await mount({ shareDepositPercent: 100 });
+    await toDeposit();
+    await answer('si');
+    expect(selected()).toEqual(['Todo']);
+    await tap('Transferencia');
+    await back();
+    await deliver();
+    await tap('Tarde');
+    await write('Calle, número y colonia', 'Calle Ficticia 12');
+    await tap('Centro');
+    await press();
+    expect(chip('Anticipo').detail).toBe('$1,080.00');
+    expect(chip('Todo').detail).toBe('$1,160.00');
+    expect(selected()).toEqual(['Anticipo', 'Transferencia']);
+    expect(ui.footer).toMatchObject({ label: 'Falta', figure: '$80.00' });
+    await press();
+    expect(saved()).toMatchObject({ shippingCents: 8000, payment: { amountCents: 108000 } });
+  });
+
+  it('si cambia el precio del envío después de elegir «Todo», conserva las cifras recibidas', async () => {
+    await mount();
+    await day('2026-12-19');
+    await press();
+    await deliver();
+    await tap('Tarde');
+    await write('Calle, número y colonia', 'Calle Ficticia 12');
+    await tap('Centro');
+    await press();
+    await answer('si');
+    await tap('Todo');
+    await tap('Efectivo');
+    expect(ui.footer).toMatchObject({ label: 'Pagado', figure: '$1,160.00' });
+    await back();
+    await write('Costo del envío', '40');
+    await press();
+    expect(reason()).toBe('Confirma la cantidad de más');
+    expect(notices()).toContain('Es más de lo que falta: quedan $40.00 a favor de la clienta.');
+    await press();
+    expect(convert).not.toHaveBeenCalled();
+    await back();
+    await write('Costo del envío', '120');
+    await press();
+    expect(selected()).toEqual(['Otra cantidad', 'Efectivo']);
+    expect(field('Cantidad recibida').value).toBe('1,160.00');
+    expect(ui.footer).toMatchObject({ label: 'Falta', figure: '$40.00' });
+    await press();
+    expect(saved()).toMatchObject({ shippingCents: 12000, payment: { amountCents: 116000 } });
+  });
+
   it('regresar conserva todo, y el doble toque guarda una sola vez', async () => {
     let finish: (() => void) | null = null;
     const change = vi.fn((task: (deps: unknown) => unknown) => new Promise((resolve) => { finish = () => resolve(task({})); })) as unknown as SessionApi['change'];
@@ -396,6 +494,59 @@ describe('paso 9 · anticipo', () => {
     expect(convert).toHaveBeenCalledTimes(1);
   });
 
+  it('el gesto del borde se bloquea mientras se guarda y se habilita tras un fallo', async () => {
+    let finish: (() => void) | undefined;
+    const change = vi.fn(() => new Promise((resolve) => { finish = () => resolve(null); })) as unknown as SessionApi['change'];
+    const { edgeBack, onSavingChange, onSaved } = await mount({ change });
+    await toDeposit();
+    await answer('no');
+    await press();
+    expect(onSavingChange).toHaveBeenLastCalledWith(true);
+    await edgeBack();
+    expect(ui.footer!.action.label).toBe('Apartar');
+    await act(async () => { finish?.(); });
+    expect(onSavingChange.mock.calls).toEqual([[true], [false]]);
+    expect(onSaved).not.toHaveBeenCalled();
+    await edgeBack();
+    expect(ui.segmented.has('Entrega')).toBe(true);
+  });
+
+  it('la ruta conecta el guardado con el gesto de la pila nativa', () => {
+    const navigator = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
+    expect(navigator).toContain('onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}');
+  });
+
+  it('salir de Apartar y guardar otra cotización conserva la captura de la primera', async () => {
+    const { onBack, reopen } = await mount();
+    await day('2026-12-19');
+    await press();
+    await write('Hora (opcional)', '5 pm');
+    await press();
+    await answer('si');
+    await tap('Efectivo');
+    await back();
+    await back();
+    await back();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await reopen(quote.id);
+    expect(ui.calendar!.value).toBe('2026-12-19');
+    await back();
+    await reopen(secondQuote.id);
+    expect(ui.calendar!.value).toBeNull();
+    await toDeposit('2026-12-20');
+    await answer('no');
+    await press();
+    expect(convert.mock.calls[0]![2]).toMatchObject({ id: secondQuote.id });
+    await reopen(quote.id);
+    expect(ui.calendar!.value).toBe('2026-12-19');
+    await press();
+    expect(field('Hora (opcional)').value).toBe('5 pm');
+    await press();
+    expect(selected()).toEqual(['Anticipo', 'Efectivo']);
+    await reopen(secondQuote.id);
+    expect(ui.calendar!.value).toBeNull();
+  });
+
   it('si pasa la medianoche con hoy elegido, no guarda con un día pasado', async () => {
     await mount();
     await toDeposit('2026-12-15');
@@ -404,6 +555,18 @@ describe('paso 9 · anticipo', () => {
     await press();
     expect(convert).not.toHaveBeenCalled();
     expect(notices()).toContain('Ese día ya pasó. Regresa y elige otro.');
+  });
+
+  it.each([false, true])('tras medianoche conserva el día del pago (tocó Hoy: %s)', async (choseToday) => {
+    await mount();
+    await toDeposit();
+    await answer('si');
+    expect(ui.days!.value).toBe('2026-12-15');
+    if (choseToday) await act(async () => { ui.days!.onChange('2026-12-15'); });
+    await tap('Efectivo');
+    vi.setSystemTime(new Date('2026-12-16T06:01:00Z'));
+    await press();
+    expect(saved().payment).toMatchObject({ effectiveDate: '2026-12-15' });
   });
 
   it('si no se pudo guardar, lo dice junto al botón y sigue ahí', async () => {
@@ -415,5 +578,36 @@ describe('paso 9 · anticipo', () => {
     expect(onSaved).not.toHaveBeenCalled();
     expect(ui.notices.find(({ text }) => text === 'No pude guardar el pedido.')?.where.scroll).toBe(false);
     expect(reason()).toBeNull();
+  });
+
+  it('la vista desactualizada mantiene un solo aviso y permite volver a leer sin perder la captura', async () => {
+    const { rerender } = await mount();
+    await toDeposit();
+    await answer('no');
+    const reread = vi.fn(async () => false);
+    await rerender({ viewStale: true, message: REFRESH_FAILED, reread });
+    expect(ui.notices.filter(({ text }) => text === REFRESH_FAILED)).toEqual([expect.objectContaining({ where: expect.objectContaining({ scroll: true }) })]);
+    expect(ui.reread).toMatchObject({ label: 'Volver a leer', disabled: false });
+    await act(async () => { ui.reread!.onPress(); });
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(has('No se pudo volver a leer. Prueba otra vez.')).toBe(true);
+    expect(notices()).toContain(REFRESH_FAILED);
+    await back();
+    expect(notices()).toContain(REFRESH_FAILED);
+    await rerender({ viewStale: false });
+    expect(notices()).not.toContain(REFRESH_FAILED);
+    await press();
+    expect(ui.segmented.get('¿Ya recibiste el anticipo?')!.value).toBe('no');
+  });
+
+  it('si se pausan los pedidos durante Apartar, avisa e impide guardar', async () => {
+    const { rerender } = await mount();
+    await toDeposit();
+    await answer('no');
+    await rerender({ ordersEnabled: false });
+    expect(notices()).toContain(ORDERS_PAUSED);
+    expect(reason()).toBe('Los pedidos están en pausa');
+    await press();
+    expect(convert).not.toHaveBeenCalled();
   });
 });

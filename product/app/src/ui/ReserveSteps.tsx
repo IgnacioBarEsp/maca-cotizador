@@ -149,7 +149,7 @@ export function ReserveDelivery({ api, backLabel, onBack, draft, onDraft, onNext
       {delivery ? null : (
         <>
           <SystemField label="Hora (opcional)" hint={clockHint(draft.time)} value={draft.time} onChangeText={(time) => onDraft({ time })} />
-          <SystemField label="Si recoge otra persona, ¿quién? (opcional)" value={draft.recipient} onChangeText={(recipient) => onDraft({ recipient })} />
+          <SystemField label="Si recoge otra persona, ¿quién? (opcional)" value={draft.pickupName} onChangeText={(pickupName) => onDraft({ pickupName })} />
         </>
       )}
       {delivery && shifts.length === 0 ? null
@@ -161,7 +161,9 @@ export function ReserveDelivery({ api, backLabel, onBack, draft, onDraft, onNext
 const ANSWERS = [{ value: 'no', label: 'Todavía no' }, { value: 'si', label: 'Ya lo recibí' }] as const;
 
 /** Paso 9: guarda el pedido. «Todavía no» no anota ningún pago. */
-export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft, onDraft, onSaved }: ReserveStepProps & { orderId: string; onSaved: (order: OrderRecord) => void }) {
+export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft, onDraft, onSavingChange, onSaved }: ReserveStepProps & {
+  orderId: string; onSavingChange: (saving: boolean) => void; onSaved: (order: OrderRecord) => void;
+}) {
   const { c, t } = useSystem();
   const { quote, firstName } = useReserved({ api, source });
   const [busy, setBusy] = useState(false);
@@ -170,39 +172,44 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
   const [extraConfirmed, setExtraConfirmed] = useState<{ cents: number; balance: bigint } | null>(null);
   const price = quote?.finalPriceCents ?? null;
   const percent = quote?.shareDepositPercent ?? api.quoteData?.depositPercent ?? 0;
+  const today = localDate(new Date());
   const summary = reserveSummary(draft, price ?? 0, percent);
   const shipping = shippingCents(draft) ?? 0;
-  const otherCents = draft.other.trim() ? parseMoney(draft.other) : null;
-  const { excess, needsConfirm } = draft.received && draft.mode === 'otro' ? overpayment(otherCents, BigInt(summary.total), extraConfirmed) : { excess: 0n, needsConfirm: false };
+  const previousTotal = draft.mode === 'todo' && draft.allCents !== summary.total ? draft.allCents : null;
+  // Si cambia el total, el importe recibido se muestra en «Otra cantidad». El sugerido de 100 % solo se pinta como «Todo» si coinciden.
+  const suggestedIsTotal = summary.suggested > 0 && summary.suggested === summary.total;
+  const mode = previousTotal !== null ? 'otro' : draft.mode === 'sugerido' && suggestedIsTotal ? 'todo' : draft.mode;
+  const other = previousTotal !== null ? moneyInput(previousTotal) : draft.other;
+  const otherCents = other.trim() ? parseMoney(other) : null;
+  const { excess, needsConfirm } = draft.received && mode === 'otro' ? overpayment(otherCents, BigInt(summary.total), extraConfirmed) : { excess: 0n, needsConfirm: false };
   const reason = price === null || !Number.isSafeInteger(summary.total) ? 'La cotización no tiene precio'
     : !api.ordersEnabled ? 'Los pedidos están en pausa'
-    : dateGap(draft, localDate(new Date())) ?? deliveryGap(draft, api.orderData) ?? depositGap(draft, summary, needsConfirm);
+    : dateGap(draft, today) ?? deliveryGap(draft, api.orderData) ?? depositGap(draft, summary, needsConfirm);
   const amounts: { value: AdvanceMode; label: string; detail?: string }[] = [
-    ...(summary.suggested > 0 && summary.suggested !== summary.total ? [{ value: 'sugerido' as const, label: 'Anticipo', detail: formatMoney(summary.suggested) }] : []),
+    ...(summary.suggested > 0 && !suggestedIsTotal ? [{ value: 'sugerido' as const, label: 'Anticipo', detail: formatMoney(summary.suggested) }] : []),
     { value: 'todo', label: 'Todo', detail: formatMoney(summary.total) },
     { value: 'otro', label: 'Otra cantidad' },
   ];
-  // Un anticipo del 100 % o de 0 % no tiene su propia ficha: el primero es «Todo» y el segundo se elige.
-  const mode = amounts.some(({ value }) => value === draft.mode) ? draft.mode : summary.suggested > 0 ? 'todo' : null;
-
   const save = async () => {
     if (saving.current || reason) return;
-    const now = new Date();
-    // Con la pantalla abierta de un día para otro, «hoy» se vuelve a leer al guardar.
-    const passed = dateGap(draft, localDate(now));
+    // El día de entrega aún debe ser válido al guardar, aunque la pantalla lleve abierta desde ayer.
+    const passed = dateGap(draft, localDate(new Date()));
     if (passed) { setLate(`${passed}. Regresa y elige otro.`); return; }
     saving.current = true;
+    onSavingChange(true);
     setBusy(true);
+    let order: OrderRecord | null;
     try {
-      const order = await api.change((deps) => convertOrder(deps, orderId, source, deliveryInput(draft, summary, now)));
-      if (order) {
-        successHaptic();
-        playSound('liston');
-        onSaved(order);
-      }
+      order = await api.change((deps) => convertOrder(deps, orderId, source, deliveryInput(draft, summary)));
     } finally {
       saving.current = false;
+      onSavingChange(false);
       setBusy(false);
+    }
+    if (order) {
+      successHaptic();
+      playSound('liston');
+      onSaved(order);
     }
   };
 
@@ -214,23 +221,29 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
   );
 
   return (
-    <ReserveStep api={api} backLabel={backLabel} onBack={onBack} busy={busy} problem={late ?? (screenMessage(api.message) || undefined)}
+    <ReserveStep api={api} backLabel={backLabel} onBack={() => { if (!saving.current) onBack(); }} busy={busy} problem={late ?? (screenMessage(api.message) || undefined)}
       title={summary.suggested <= 0 ? '¿Ya pagó algo?' : firstName ? `${firstName} debe dar ${formatMoney(summary.suggested)}` : `Anticipo de ${formatMoney(summary.suggested)}`}
       detail={summary.suggested <= 0 ? undefined : shipping > 0 ? 'El envío se paga después, con lo que falta.' : `Es el ${percent} % para apartar.`}
       footer={{ ...reserveFooter(summary), action: { label: 'Apartar', busy, busyLabel: 'Apartando…', disabled: busy || reason !== null, reason: reason ?? undefined, onPress: () => void save() } }}>
       <Segmented label={summary.suggested > 0 ? '¿Ya recibiste el anticipo?' : 'Pago'} options={ANSWERS} value={draft.received === null ? null : draft.received ? 'si' : 'no'}
-        onChange={(answer) => { if (!busy) onDraft({ received: answer === 'si', mode: mode ?? 'sugerido' }); }} />
+        onChange={(answer) => {
+          if (!busy) onDraft(answer === 'si' ? { received: true, paidOn: draft.paidOn ?? today } : { received: false });
+        }} />
       {draft.received ? (
         <>
           <Choices label="Cuánto">
             {amounts.map((item) => (
               <Chip key={item.value} role="radio" label={item.label} detail={item.detail} selected={mode === item.value} disabled={busy}
-                onPress={() => { setExtraConfirmed(null); onDraft({ mode: item.value }); }} />
+                onPress={() => {
+                  setExtraConfirmed(null);
+                  onDraft(item.value === 'todo' ? { mode: 'todo', allCents: summary.total } : { mode: item.value, other });
+                }} />
             ))}
           </Choices>
-          {draft.mode === 'otro' ? (
-            <SystemField label="Cantidad recibida" prefix="$" inputMode="decimal" keyboardType="decimal-pad" placeholder="0.00" autoFocus={!draft.other} editable={!busy}
-              value={draft.other} onChangeText={(other) => { setExtraConfirmed(null); onDraft({ other }); }} onBlur={() => onDraft({ other: amountOnBlur(draft.other) })} />
+          {mode === 'otro' ? (
+            <SystemField label="Cantidad recibida" prefix="$" inputMode="decimal" keyboardType="decimal-pad" placeholder="0.00" autoFocus={!other} editable={!busy}
+              value={other} onChangeText={(other) => { setExtraConfirmed(null); onDraft({ mode: 'otro', other }); }}
+              onBlur={() => { if (draft.mode === 'otro') onDraft({ other: amountOnBlur(other) }); }} />
           ) : null}
           {excess > 0n ? (
             <Notice tone="ocre" text={`Es más de lo que falta: quedan ${formatMoney(excess)} a favor de la clienta.`}
@@ -243,8 +256,7 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
           </Choices>
           <View style={styles.group}>
             <Text style={[t.label, { color: c.meta }]}>Qué día</Text>
-            <DayChips value={draft.paidOn ?? localDate(new Date())} today={localDate(new Date())}
-              onChange={(day) => onDraft({ paidOn: day === localDate(new Date()) ? null : day })} />
+            <DayChips value={draft.paidOn ?? today} today={today} onChange={(paidOn) => { if (!busy) onDraft({ paidOn }); }} />
           </View>
         </>
       ) : null}
