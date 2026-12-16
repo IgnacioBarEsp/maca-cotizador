@@ -1,6 +1,6 @@
 // Cuenta (#416, 5.2; #174, P-21): quién está dentro, entrar, salir o pedir una cuenta, las personas del taller para una
 // administradora, lo que otra cuenta dejó aquí y, al final, borrar la cuenta. Lo que falta guardar vive en «Guardado».
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, findNodeHandle, Linking, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { newPasswordProblem } from '../../../shared/src/domain/password-rule';
 import { formatShopDate } from '../catalog/format';
@@ -48,6 +48,18 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
   const saving = useSavingSummary(api);
   const toast = useToast();
   useEffect(() => { if (notice) { toast.show({ text: notice }); onNoticeSeen?.(); } }, [notice]);
+  const peopleRow = useRef<View>(null);
+  const passwordRow = useRef<View>(null);
+  const returnFocus = useRef<RefObject<View | null> | null>(null);
+  useEffect(() => {
+    const previous = returnFocus.current;
+    if (!active || !previous) return;
+    const frame = requestAnimationFrame(() => {
+      returnFocus.current = null;
+      focusOn(previous.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
   const privacy = privacyUrl();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -276,9 +288,15 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
       {linked && !formOpen && !prompt ? (
         <View>
           {isAdmin ? <ListRow title={PEOPLE_COPY.heading} meta={waitingPeople > 0 ? PEOPLE_COPY.waiting(waitingPeople) : undefined}
-            value={api.people ? String(api.people.filter((entry) => entry.status === 'activa').length) : undefined} disabled={api.busy} onPress={onOpenPeople} /> : null}
+            value={api.people ? String(api.people.filter((entry) => entry.status === 'activa').length) : undefined} disabled={api.busy} controlRef={peopleRow}
+            onPress={() => { returnFocus.current = peopleRow; onOpenPeople(); }} /> : null}
           <ListRow title="Guardado" meta={saving.label} onPress={onOpenSaved} />
-          <ListRow title="Cambiar contraseña" disabled={api.busy} onPress={() => { api.setMessage(''); api.clearAccountNote(); onOpenPassword(); }} />
+          <ListRow title="Cambiar contraseña" disabled={api.busy} controlRef={passwordRow} onPress={() => {
+            api.setMessage('');
+            api.clearAccountNote();
+            returnFocus.current = passwordRow;
+            onOpenPassword();
+          }} />
           <ListRow title="Cambiar de cuenta" chevron={false} disabled={api.busy} onPress={() => { setSwitching(true); setEmail(''); setPassword(''); api.clearAccountNote(); }} />
           <ListRow title="Cerrar sesión" chevron={false} disabled={api.busy} onPress={() => setLeavingOpen(true)} />
         </View>

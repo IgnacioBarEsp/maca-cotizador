@@ -1,8 +1,8 @@
 // Run locally with node --test scripts/test-settings-routes.mjs.
 // Set MACA_PLAYWRIGHT_MODULE to the installed Playwright entry point when it isn't in node_modules.
 import assert from 'node:assert/strict';
-import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { buildRouteFixture, serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -635,6 +635,57 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
     await browser?.close();
     server?.close();
     // mkdtemp owns this single child of the system's temporary directory.
+    if (dirname(folder) === resolve(tmpdir())) await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('Cuenta devuelve el foco al renglón que abrió cada pantalla', { timeout: 120_000 }, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'maca-account-focus-'));
+  let server;
+  let browser;
+  try {
+    const web = await buildRouteFixture(folder, {
+      fixture: 'settings-routes', wrapper: 'SettingsFixture', photo,
+      customize: (project) => cp(resolve(import.meta.dirname, '../babel.config.js'), join(project, 'babel.config.js')),
+    });
+    server = await serveRouteFixture(web);
+    browser = await chromium.launch({ executablePath: edge, headless: true });
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(10_000);
+    const url = 'http://127.0.0.1:' + server.address().port;
+    await page.route(/^https?:/, (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    const button = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
+    const back = button('Regresar a Cuenta');
+    const people = button(/^Personas del taller(?:,|$)/);
+    const password = button('Cambiar contraseña');
+    const focused = (row) => row.and(page.locator(':focus')).waitFor();
+    await page.goto(url + '/?cuenta=admin');
+    await skipWelcome(page);
+    await button('Ajustes').click();
+    await button(/^Cuenta(?:,|$)/).click();
+
+    await people.press('Enter');
+    await back.click();
+    await focused(people);
+
+    await password.press('Enter');
+    await back.click();
+    await focused(password);
+
+    await password.press('Enter');
+    await page.getByLabel('Contraseña actual', { exact: true }).fill('anterior-ficticia-1');
+    await page.getByLabel('Contraseña nueva', { exact: true }).fill('ramo-ficticio-2026');
+    await page.getByLabel('Repite la contraseña nueva', { exact: true }).fill('ramo-ficticio-2026');
+    await password.click();
+    await page.getByText('Cambiaste tu contraseña.', { exact: true }).waitFor();
+    await focused(password);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    server?.close();
     if (dirname(folder) === resolve(tmpdir())) await rm(folder, { recursive: true, force: true });
   }
 });
