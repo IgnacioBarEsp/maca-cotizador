@@ -182,8 +182,8 @@ const ROLE_FILES = ['DeliverySheets.tsx', 'DeviceScreen.tsx', 'ImportScreen.tsx'
 function buttonRoleViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
   for (const file of [...ROLE_FILES, 'kit.tsx']) if (/variant="outline"|^\s*outline: \{/m.test(read(file))) violations.push(`contorno en ${file}`);
-  // «Anotar pago» y «Volver a leer» conviven con el lleno del pie de su pantalla.
-  if (!read('OrderDetail.tsx').includes('<SystemButton level="secundario" label="Anotar pago"')) violations.push('dos llenos en el pedido');
+  // «Anotar pago» (un renglón) y «Volver a leer» conviven con el lleno del pie de su pantalla.
+  if (!read('OrderDetail.tsx').includes('<ListRow title="Anotar pago"')) violations.push('dos llenos en el pedido');
   if (!read('StaleViewNotice.tsx').includes('<Button variant="ruled" label={look.label}')) violations.push('dos llenos con el aviso de releer');
   const people = read('PeopleSection.tsx');
   if (!people.includes('const oneRequest = pending.length === 1 && editing === null;')
@@ -269,7 +269,7 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
   if (!detail.includes('<ListRow key={index} title={line.name}')
     || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
   // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
-  if (!detail.includes('<ListRow title="Comprobante del pedido"') || !detail.includes('<SystemButton level="terciario" destructive label="Cancelar pedido"')) {
+  if (!detail.includes('<ListRow title="Comprobante del pedido"') || !detail.includes('<SystemButton level="terciario" destructive inline style={styles.textAction} label="Cancelar pedido"')) {
     violations.push('pie del pedido en filas');
   }
   if (!detail.includes("order.practice ? 'Práctica' : null") || !read('OrdersScreen.tsx').includes('if (order.practice) return null;')) {
@@ -845,7 +845,7 @@ describe('contrato visual', () => {
     const read = (name: string) => readFileSync(join(__dirname, name), 'utf8');
     expect(buttonRoleViolations(read)).toEqual([]);
     for (const [file, before, after, rule] of [
-      ['OrderDetail.tsx', '<SystemButton level="secundario" label="Anotar pago"', '<SystemButton label="Anotar pago"', 'dos llenos en el pedido'],
+      ['OrderDetail.tsx', '<ListRow title="Anotar pago"', '<SystemButton label="Anotar pago"', 'dos llenos en el pedido'],
       ['StaleViewNotice.tsx', '<Button variant="ruled" label={look.label}', '<Button variant="filled" label={look.label}', 'dos llenos con el aviso de releer'],
       ['PeopleSection.tsx', 'const oneRequest = pending.length === 1 && editing === null;', 'const oneRequest = pending.length >= 1;', 'dos llenos en Personas'],
       ['PeopleSection.tsx', "variant={pending.length === 0 ? 'filled' : 'ruled'}", "variant=\"filled\"", 'dos llenos en Personas'],
@@ -902,7 +902,7 @@ describe('contrato visual', () => {
       ['DeviceScreen.tsx', 'section: { gap: space.md },', 'section: { gap: space.md, backgroundColor: color.paper, padding: space.lg },', 'sección sobre el crema en DeviceScreen.tsx'],
       ['OrderPayments.tsx', 'return <View style={styles.section}>', 'return <Card>', 'tarjeta o píldora en OrderPayments.tsx'],
       ['OrderDetail.tsx', '<ListRow title="Comprobante del pedido"', '<SystemButton label="Comprobante del pedido"', 'pie del pedido en filas'],
-      ['OrderDetail.tsx', 'destructive label="Cancelar pedido"', 'label="Cancelar pedido"', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', 'destructive inline style={styles.textAction} label="Cancelar pedido"', 'label="Cancelar pedido"', 'pie del pedido en filas'],
       ['OrderDetail.tsx', '<ListRow key={index} title={line.name}', '<Card key={index}', 'receta del pedido en renglones'],
       ['OrderDetail.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
       ['OrdersScreen.tsx', 'if (order.practice) return null;', 'if (order.practice) return <Tag tone="neutral">Práctica</Tag>;', 'tarjeta o píldora en OrdersScreen.tsx'],

@@ -11,7 +11,7 @@ import { OrderReceiptScreen } from './OrderReceiptScreen';
 import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments, overpayment, PaymentReview, paymentGuard } from './OrderPayments';
-import { OrderDetail, paymentSavedLine, paymentSavedNotice } from './OrderDetail';
+import { OrderDetail, OrderHistory, orderMovements, paymentSavedLine, paymentSavedNotice } from './OrderDetail';
 import { floristError } from '../shell/floristError';
 import { REFRESH_FAILED } from '../shell/session-action';
 import { SystemButton } from './system/Button';
@@ -181,8 +181,10 @@ describe('Pedido sin enviar y autoría (lote 1, veredicto de Fable)', () => {
   });
 
   it('lo que anotó la propia usuaria dice «tú», y lo de otra cuenta «tu socia»', () => {
-    expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'cuenta-ficticia' })).toContain('Lo anotaste tú');
-    expect(detail({ dataScope: 'scope-1', linkedCode: 'D4', author: 'otra-cuenta' })).toContain('Lo anotó tu socia');
+    const paid = (author?: string) => orderMovements(order, [payment(400)], author, now).find(({ id }) => id === 'payment-abono-ficticio')!.detail;
+    expect(paid('cuenta-ficticia')).toMatch(/ · Tú$/);
+    expect(paid('otra-cuenta')).toMatch(/ · Tu socia$/);
+    expect(paid()).not.toMatch(/Tú|socia/);
   });
 });
 
@@ -296,9 +298,9 @@ describe('segunda revisión de Astra (R2, #402)', () => {
       expect(fresh).not.toContain(REFRESH_FAILED);
     });
 
-    it('el historial deja su título y dice que los movimientos se ven al releer, sin cifras', () => {
+    it('el historial deja su renglón apagado y dice por qué, sin cifras', () => {
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
-      expect(detail).toMatch(/Historial del pedido(?:<\/span>)*(?:<span>)*El historial se ve al volver a leer el pedido\./);
+      expect(detail).toMatch(/<button disabled=""[^>]*>Historial del pedido · Se activa al volver a leer el pedido\./);
       expect(detail).not.toContain('Pago · $');
     });
 
@@ -416,9 +418,9 @@ describe('relectura fallida después de cobrar (lote 1, Blocker 2 de Astra)', ()
   it('con la vista sin releer no ofrece otro cobro y conserva el aviso', () => {
     const stale = detail(REFRESH_FAILED);
     expect(stale).toContain(REFRESH_FAILED);
-    // P-53, tarea 3.6: «Anotar pago» convive con el lleno del pie: secundario con raya.
-    expect(stale).toMatch(/<button disabled="" data-level="secundario">Anotar pago/);
-    expect(detail('')).toMatch(/<button data-level="secundario">Anotar pago/);
+    // «Anotar pago» es un renglón: el único botón lleno es el del pie.
+    expect(stale).toMatch(/<button disabled="" data-fila="true">Anotar pago · /);
+    expect(detail('')).toContain('<button data-fila="true">Anotar pago</button>');
   });
 
   it('el aviso del pago no afirma un saldo que no se volvió a leer', () => {
@@ -794,14 +796,16 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toContain('data-level="terciario">Conservar pedido</button>');
   });
 
-  it('muestra tres movimientos recientes y permite abrir el historial completo', () => {
+  it('el historial es un renglón que dice cuántos movimientos hay; su hoja los muestra todos, del último al primero', () => {
     const payments = Array.from({ length: 4 }, (_, index) => ({ ...payment((index + 1) * 100), id: String(index),
       createdAt: new Date(now.getTime() + (index + 1) * 60000).toISOString() }));
     const detailApi = { ...api, orderData: { ...api.orderData!, payments } };
     const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
-    expect(detail.match(/Pago · /g)).toHaveLength(3);
-    expect(detail).toContain('Ver los 5 movimientos');
-    expect(detail).not.toContain('Pedido guardado');
+    expect(detail).toContain('Historial del pedido · 5 movimientos');
+    expect(detail).not.toMatch(/Pago · |Pedido guardado/);
+    const sheet = renderToStaticMarkup(createElement(OrderHistory, { movements: orderMovements(order, payments, 'cuenta-ficticia', now) }));
+    expect(sheet.match(/Pago · \$\d/g)).toEqual(['Pago · $4', 'Pago · $3', 'Pago · $2', 'Pago · $1']);
+    expect(sheet.indexOf('Pedido guardado')).toBeGreaterThan(sheet.lastIndexOf('Pago · '));
   });
 
   // «Apartar pedido» se prueba en ReserveSteps.test.ts y la venta en tienda, en StoreSaleScreen.test.ts.

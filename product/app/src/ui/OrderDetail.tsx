@@ -40,7 +40,7 @@ import { TopBar } from './system/TopBar';
 import { spacing } from './system/tokens';
 import { useImageSource } from './useImage';
 
-type Panel = 'correction' | 'cancel' | 'payments' | 'payment-history';
+type Panel = 'correction' | 'cancel' | 'payments' | 'payment-history' | 'history';
 const REREAD = 'Se activa al volver a leer el pedido';
 
 const dialable = (number: string): string | null => (looksLikePhone(number) ? completePhone(number) : null);
@@ -140,6 +140,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const paymentNotice = mode ? null : paymentSavedNotice(paymentSaved, state, balance, stale);
   const problem = mode ? '' : screenMessage(api.message);
   const at = stageIndex(state);
+  const movements = orderMovements(order, payments, api.session?.author, now);
   const contact = (who: string, number: string) => {
     const phone = dialable(number);
     return phone ? (
@@ -163,7 +164,12 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           </View>
         </View>
 
-        {state === 'cancelado' ? <Text style={[t.sectionTitle, { color: c.terracota }]}>Cancelado</Text> : (
+        {state === 'cancelado' ? (
+          <View>
+            <Text style={[t.sectionTitle, { color: c.terracota }]}>Cancelado</Text>
+            {text('cancelNote') ? <Text style={[t.body, { color: c.ink }]}>{text('cancelNote')}</Text> : null}
+          </View>
+        ) : (
           <View accessible accessibilityRole="image" accessibilityLabel={`Va en ${stageLabel(state)}${state === 'en_camino' ? ', ya salió' : ''}. Paso ${at + 1} de 4`} style={styles.stages}>
             {STAGES.map((label, index) => (
               <View key={label} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.stage}>
@@ -182,8 +188,6 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {paused ? <Notice tone="ocre" text={ORDERS_PAUSED} /> : null}
         {order.folioReview ? <Notice tone="ocre" text={`Confirma el folio ${order.folio} con tu cliente.`} /> : null}
         <StaleViewNotice api={api} label="Volver a leer el pedido" />
-        {advanced && advanced.to === state && !mode && !stale
-          ? <Notice tone="salvia" text={state === 'en_camino' ? 'Ya salió.' : `Pasó a ${stageLabel(state)}.`} action={{ label: 'Deshacer', disabled: busy, onPress: () => void undo() }} /> : null}
         {paymentNotice ? <Notice tone="salvia" text={paymentNotice} /> : null}
         {feedback ? <Notice text={feedback} /> : null}
         {problem ? <Notice tone="terracota" text={problem} /> : null}
@@ -236,11 +240,10 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           )}
           {state === 'cancelado' ? <Text style={[t.body, { color: c.meta }]}>{cancelAgreement(order)}</Text> : null}
           {state === 'pendiente_anticipo' && paid <= 0n && !stale ? <Text style={[t.body, { color: c.meta }]}>Todavía no da el anticipo.</Text> : null}
-          {balance > 0n && state !== 'cancelado' ? <SystemButton level="secundario" label="Anotar pago" disabled={locked} reason={why} onPress={() => select('payments')} /> : null}
-          {payments.length > 0 ? (
-            <ListRow title="Ver pagos" meta={stale ? `${REREAD}.` : payments.length === 1 ? '1 movimiento' : `${payments.length} movimientos`} disabled={busy || stale}
-              onPress={() => select('payment-history')} />
-          ) : null}
+          <View>
+            {balance > 0n && state !== 'cancelado' ? <ListRow title="Anotar pago" meta={why && `${why}.`} disabled={locked} onPress={() => select('payments')} /> : null}
+            {payments.length > 0 ? <ListRow title="Ver pagos" meta={stale ? `${REREAD}.` : movementCount(payments.length)} disabled={busy || stale} onPress={() => select('payment-history')} /> : null}
+          </View>
         </Section>
 
         <Section title="Qué lleva">
@@ -263,18 +266,23 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           </Section>
         ) : null}
 
-        <OrderMovements order={order} payments={payments} author={api.session?.author} stale={stale} />
-
         <View>
           <ListRow title="Comprobante del pedido" meta={stale ? `${REREAD}.` : undefined} disabled={busy || stale} onPress={() => { api.setMessage(''); onReceipt(); }} />
+          <ListRow title="Historial del pedido" meta={stale ? `${REREAD}.` : movementCount(movements.length)} disabled={busy || stale} onPress={() => select('history')} />
           {!paused && earlier.length > 0 ? <ListRow title="Corregir la etapa" meta="Si la marcaste por error" disabled={busy} onPress={() => select('correction')} /> : null}
           {!paused && state !== 'entregado' && state !== 'cancelado'
-            ? <View style={styles.cancel}><SystemButton level="terciario" destructive label="Cancelar pedido" disabled={busy} onPress={() => select('cancel')} /></View> : null}
+            ? <View style={styles.cancel}><SystemButton level="terciario" destructive inline style={styles.textAction} label="Cancelar pedido" disabled={busy} onPress={() => select('cancel')} /></View> : null}
         </View>
       </ScrollView>
 
       {step ? (
         <View style={[styles.footer, { borderTopColor: c.line, backgroundColor: c.surface, paddingBottom: spacing.s12 + insets.bottom }]}>
+          {/* Fijo en el pie: se ve aunque el pedido esté desplazado, y dura hasta el siguiente paso o salir. */}
+          {advanced && advanced.to === state && !mode && !stale ? (
+            <View style={styles.undo}>
+              <Notice tone="salvia" text={state === 'en_camino' ? 'Ya salió.' : `Pasó a ${stageLabel(state)}.`} action={{ label: 'Deshacer', disabled: busy, onPress: () => void undo() }} />
+            </View>
+          ) : null}
           <SystemButton label={NEXT_LABEL[step]} haptic busy={busy && !mode} busyLabel="Guardando…" disabled={locked} reason={why} onPress={goNext} />
           {state === 'listo' && shipping ? <SystemButton level="terciario" label="Ya salió" disabled={locked} onPress={() => advance('en_camino')} /> : null}
           {state === 'listo' && !shipping && tell ? <SystemButton level="terciario" label={`${tell} que ya está listo`} disabled={busy} onPress={share} /> : null}
@@ -284,6 +292,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       <SystemSheet open={mode === 'payments' || mode === 'payment-history'} title={mode === 'payment-history' ? 'Pagos' : 'Anotar pago'} dismissible={!busy} onClose={back}>
         <OrderPayments key={mode ?? 'cerrada'} api={api} order={order} payments={payments} historyFirst={mode === 'payment-history'} saving={busy}
           onPaymentSaved={(cents) => { closePanel(); setPaymentSaved(cents); }} onSavingChange={setSaving} />
+      </SystemSheet>
+      <SystemSheet open={mode === 'history' && !stale} title="Historial del pedido" onClose={back}>
+        <OrderHistory movements={movements} />
       </SystemSheet>
       <SystemSheet open={mode === 'cancel' && state !== 'entregado' && state !== 'cancelado'} title="Cancelar pedido" dismissible={!busy} onClose={back}>
         <OrderOutcome api={api} order={order} busy={busy} paidLabel={stale ? undefined : 'Pagado ' + formatMoney(paid)} run={(action) => void run(action)} onBack={back} />
@@ -324,49 +335,35 @@ export function paymentSavedLine(cents: number, balance: bigint, stale = false):
   return 'Pago de ' + formatMoney(cents) + ' anotado · ' + rest;
 }
 
-function OrderMovements({ order, payments, author, stale = false }: { order: OrderRecord; payments: Payment[]; author?: string | null; stale?: boolean }) {
-  const { c, t } = useSystem();
-  const [expanded, setExpanded] = useState(false);
-  const [now] = useState(() => new Date());
-  const movements = [
+const movementCount = (count: number) => (count === 1 ? '1 movimiento' : `${count} movimientos`);
+
+export interface OrderMovement { id: string; at: string; title: string; detail: string; note: string | null }
+
+/** Lo que pasó con el pedido, de lo último a lo primero. Sin saber quién usa el teléfono no dice quién lo hizo. */
+export function orderMovements(order: OrderRecord, payments: Payment[], author: string | null | undefined, now: Date): OrderMovement[] {
+  const who = (by: string | null | undefined) => (!author ? null : by === author ? 'Tú' : 'Tu socia');
+  const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
+  return [
     { id: 'created', at: order.createdAt, title: 'Pedido guardado', detail: agendaDateTime(order.createdAt), note: null },
     ...order.stateHistory.map((change, index) => ({
       id: 'state-' + index, at: change.at, title: change.to === 'en_camino' ? 'Ya salió' : stageLabel(change.to),
-      detail: agendaDateTime(change.at) + (change.by === author ? ' · Lo cambiaste tú' : ' · Lo cambió tu socia'),
-      note: change.reason,
+      detail: line(agendaDateTime(change.at), who(change.by)), note: change.reason ?? null,
     })),
     ...deliveriesOf(order.fields).map((delivery, index) => ({
       id: 'delivery-' + index, at: delivery.deliveryCapturedAt, title: 'Entrega · ' + agendaDateTime(delivery.deliveredAt),
-      detail: [receiverLine(delivery), delivery.deliveryCapturedBy === author ? 'La anotaste tú' : 'La anotó tu socia'].filter(Boolean).join(' · '),
-      note: null,
+      detail: line(receiverLine(delivery), who(delivery.deliveryCapturedBy)), note: null,
     })),
     ...payments.map((payment) => ({
       id: 'payment-' + payment.id, at: payment.createdAt,
       title: (payment.reverses ? 'Pago anulado' : 'Pago') + ' · ' + formatMoney(payment.amountCents),
-      detail: [formatShopDate(payment.effectiveDate, now), PAYMENT_NAMES[payment.method], payment.createdBy === author ? 'Lo anotaste tú' : 'Lo anotó tu socia'].join(' · '),
-      note: payment.note,
+      detail: line(formatShopDate(payment.effectiveDate, now), PAYMENT_NAMES[payment.method], who(payment.createdBy)), note: payment.note,
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const visible = expanded ? movements : movements.slice(0, 3);
-  // R4 (Fable): the movements come from the same old read; the title stays and no figure is shown.
-  if (stale) return <Section title="Historial del pedido"><Text style={[t.body, { color: c.meta }]}>El historial se ve al volver a leer el pedido.</Text></Section>;
-  return (
-    <Section title="Historial del pedido">
-      {visible.map((entry) => (
-        <View key={entry.id}>
-          <Text style={[t.body, { color: c.ink }]}>{entry.title}</Text>
-          <Text style={[t.meta, { color: c.meta }]}>{entry.detail}</Text>
-          {entry.note ? <Text style={[t.meta, { color: c.meta }]}>{entry.note}</Text> : null}
-        </View>
-      ))}
-      {order.state === 'cancelado' && typeof order.fields.cancelNote === 'string' ? <Text style={[t.meta, { color: c.meta }]}>{order.fields.cancelNote}</Text> : null}
-      {movements.length > 3 ? (
-        <View style={styles.actions}>
-          <SystemButton level="terciario" inline label={expanded ? 'Ver menos' : `Ver los ${movements.length} movimientos`} onPress={() => setExpanded(!expanded)} />
-        </View>
-      ) : null}
-    </Section>
-  );
+}
+
+/** Va en su hoja: se consulta pocas veces y no debe pesar más que la receta. */
+export function OrderHistory({ movements }: { movements: readonly OrderMovement[] }) {
+  return <View>{movements.map(({ id, title, detail, note }) => <ListRow key={id} title={title} meta={[detail, note ?? ''].filter(Boolean)} />)}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -379,10 +376,13 @@ const styles = StyleSheet.create({
   stage: { flex: 1, minWidth: 0, gap: spacing.s4 },
   bar: { height: 4, borderRadius: 2 },
   section: { gap: spacing.s12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s24 },
+  // El texto del botón cae en el margen; su zona de toque sobresale 12 a la izquierda.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s8, marginLeft: -spacing.s12 },
+  textAction: { marginLeft: -spacing.s12 },
   photos: { flexDirection: 'row', gap: spacing.s12 },
   clientPhoto: { flex: 1, maxWidth: '50%', gap: spacing.s4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
   cancel: { paddingTop: spacing.s12 },
+  undo: { paddingBottom: spacing.s8 },
   footer: { borderTopWidth: 1, paddingHorizontal: spacing.page, paddingTop: spacing.s12, gap: spacing.s4 },
 });
