@@ -12,34 +12,44 @@ import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
-import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
+import { ActionRow, ActionRows, Body, Button, Heading, Notice, Toggle } from './kit';
+import { GoldDrawing, PaperRow, ShopDateWrite } from './OrderKit';
 import { useSheetState } from './sheet';
+import { SystemButton } from './system/Button';
+import { DayChips } from './system/CalendarPicker';
+import { Chip } from './system/Chips';
+import { Notice as SystemNotice } from './system/Notice';
+import { useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { spacing } from './system/tokens';
 import { space, type } from './theme';
 
 /**
  * Lote 1 (Astra B1): an amount she wrote (or a shortcut filled) remembers the balance she saw. If another payment moves
  * that balance first, the sheet asks her to review before saving, and the write itself checks that balance under the
- * lock, so «Liquidar restante» never pays twice. After «Ya revisé el importe» an overpayment is deliberate.
+ * lock, so «Todo» never pays twice. After «Ya revisé el importe» an overpayment is deliberate.
  */
-export function paymentGuard(draft: { amount: string; balance: bigint } | null, balance: bigint, settleBalance: boolean) {
-  if (draft) return { stale: draft.balance !== balance, reviewedBalance: draft.balance };
-  return { stale: false, reviewedBalance: settleBalance ? balance : undefined };
+export function paymentGuard(draft: { amount: string; balance: bigint } | null, balance: bigint) {
+  return draft ? { stale: draft.balance !== balance, reviewedBalance: draft.balance } : { stale: false, reviewedBalance: undefined };
 }
 
 export { overpayment } from './overpayment';
 import { overpayment } from './overpayment';
 
-export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, saving = false, onBack, onPaymentSaved, onSavingChange }: {
-  api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
-  settleBalance?: boolean; historyFirst?: boolean; saving?: boolean; onPaymentSaved: (cents: number) => void; onSavingChange: (saving: boolean) => void;
+/** «Anotar pago» y «Ver pagos», con las piezas del sistema (#416, F4). El título lo pone la hoja. */
+export function OrderPayments({ api, order, payments, historyFirst = false, saving = false, onPaymentSaved, onSavingChange }: {
+  api: SessionApi; order: OrderRecord; payments: Payment[]; historyFirst?: boolean; saving?: boolean;
+  onPaymentSaved: (cents: number) => void; onSavingChange: (saving: boolean) => void;
 }) {
+  const { c, t } = useSystem();
   const { balance } = paymentSummary(order.totalCents, payments);
   const reversed = new Set(payments.map((payment) => payment.reverses));
   const suggestMethod = () => payments.reduce<Payment | undefined>((latest, item) =>
-    !item.reverses && !reversed.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? 'efectivo';
+    !item.reverses && !reversed.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? null;
+  const [adding, setAdding] = useSheetState('payment.adding', !historyFirst);
   const [draft, setDraft] = useSheetState<{ amount: string; balance: bigint } | null>('payment.draft', null);
-  const [method, setMethod] = useSheetState<PaymentMethod | null>('payment.method', () => historyFirst ? null : suggestMethod());
+  // Se propone lo último con lo que pagó; si es su primer pago, ella elige: nunca se supone efectivo.
+  const [method, setMethod] = useSheetState<PaymentMethod | null>('payment.method', suggestMethod);
   const [today] = useState(() => new Date());
   const [date, setDate] = useSheetState('payment.date', () => localDate(today));
   const [note, setNote] = useSheetState('payment.note', '');
@@ -51,21 +61,24 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const [saved, setSaved] = useState('');
   const writing = useRef(false);
   const savedCents = useRef(0);
-  // Lote 1 (veredicto de Fable): the shortcut fills what is still missing of the deposit, never the whole deposit again;
-  // once the deposit is covered it goes, and «Liquidar restante» is the only shortcut left.
   const paid = BigInt(order.totalCents) - balance;
-  const deposit = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
+  const quote = api.quoteData?.quotes?.find(({ id }) => id === order.quoteId);
+  // El anticipo es el que se prometió al cotizar: del ramo, sin el envío, y con el porcentaje que se envió. El atajo
+  // llena solo lo que le falta; ya cubierto, se va.
+  const deposit = suggestedAdvance(order.itemsCents, quote?.shareDepositPercent ?? api.quoteData?.depositPercent ?? 0);
   const suggested = Math.max(0, deposit - Number(paid > 0n ? paid : 0n));
-  const suggestedLabel = (paid > 0n ? 'Completar anticipo · ' : 'Anticipo sugerido · ') + formatMoney(suggested);
-  const amount = draft?.amount ?? (settleBalance && balance > 0n ? moneyInput(Number(balance)) : '');
-  const setAmount = (amount: string) => setDraft({ amount, balance: draft?.balance ?? balance });
-  const { stale: balanceChanged, reviewedBalance } = paymentGuard(draft, balance, !!settleBalance);
+  const amount = draft?.amount ?? '';
+  const setAmount = (next: string) => setDraft({ amount: next, balance: draft?.balance ?? balance });
+  const { stale: balanceChanged, reviewedBalance } = paymentGuard(draft, balance);
   const balanceMessage = balance < 0n ? 'Pagado de más: ' + formatMoney(-balance) + '.'
-    : balance === 0n ? 'El pedido ya está liquidado.' : 'El saldo cambió a ' + formatMoney(balance) + '.';
+    : balance === 0n ? 'El pedido ya está pagado.' : 'El saldo cambió a ' + formatMoney(balance) + '.';
   const cents = parseMoney(amount);
   const { excess, needsConfirm } = overpayment(cents, balance, overConfirmed);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
   const locked = busy || !api.ordersEnabled;
+  const cancelled = order.state === 'cancelado';
+  const reason = cents === null || cents <= 0 ? 'Escribe cuánto pagó' : balanceChanged ? 'Revisa el importe'
+    : needsConfirm ? 'Confirma que pagó de más' : !method ? 'Elige cómo pagó' : undefined;
   const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
     if (writing.current || saving || !api.ordersEnabled) return;
     writing.current = true;
@@ -93,76 +106,84 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
       setBusy(false);
     }
   };
-  // #204: without its box, the error is a note right under what failed: «Guardar pago» or «Confirmar anulación».
-  const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
-  return <>
-    <Heading>{advance ? 'Anotar anticipo' : historyFirst ? 'Ver pagos' : 'Anotar pago'}</Heading>
-    {/* Lote 1, punto 1: what is still owed stays in sight while she writes the amount. */}
-    {!historyFirst && balance > 0n && order.state !== 'cancelado' && <Body>Falta {formatMoney(balance)}</Body>}
-    {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-    {saved !== '' && <Notice tone="ok">{saved}</Notice>}
-    {/* Lote 1 (Astra M12): a cancelled order keeps its history and «Anular pago», never another payment. */}
-    {historyFirst && method === null && !reversing && order.state !== 'cancelado' && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setMethod(suggestMethod())} />}
-    {/* R2 de Astra (Major 12): a cancellation that arrives with the sheet open ends the payment being written. */}
-    {!reversing && method !== null && order.state === 'cancelado' && !historyFirst && <Notice>{CANCELLED_TAKES_NO_PAYMENT}</Notice>}
-    {!reversing && method !== null && order.state !== 'cancelado' && <View>
-      <OrderWrite plainLabel inkControl label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
-        editable={!locked} value={amount} onChangeText={setAmount} onBlur={() => { if (amountOnBlur(amount) !== amount) setAmount(amountOnBlur(amount)); }} />
-      <Row>
-        {suggested > 0 && (advance || (!settleBalance && !historyFirst)) &&
-          <Button compact variant="quiet" label={suggestedLabel} disabled={locked} onPress={() => setAmount(moneyInput(suggested))} />}
-        <Button compact variant="quiet" label={'Liquidar restante' + (balance > 0n ? ' · ' + formatMoney(balance) : '')} disabled={locked || balance <= 0n}
-          onPress={() => settleBalance ? setDraft(null) : setAmount(moneyInput(Number(balance)))} />
-      </Row>
-      {balanceChanged && <>
-        <Notice>{balanceMessage} Revisa el importe antes de guardar.</Notice>
-        <Button compact variant="quiet" label="Ya revisé el importe" disabled={locked}
-          onPress={() => setDraft((current) => current && { ...current, balance })} />
-      </>}
-      {settleBalance && !balanceChanged && balance <= 0n && <Notice>{balanceMessage}</Notice>}
-      {!balanceChanged && excess > 0n && <>
-        <Notice>{(balance > 0n ? 'Es más de lo que falta' : 'Ya está liquidado') + ': quedan ' + formatMoney(excess) + ' a favor de la clienta.'}</Notice>
-        {needsConfirm && <Button compact variant="quiet" label="Sí, anotar de más" disabled={locked} onPress={() => cents && setOverConfirmed({ cents, balance })} />}
-      </>}
-      <Heading>Forma de pago</Heading>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
-        {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}
-          disabled={locked} onPress={() => setMethod(item)} />)}
-      </View>
-      <OrderDisclosure inkSign label="Fecha y nota del pago">
-        <ShopDateWrite plainLabel inkControl label="Fecha en que se recibió" now={today} editable={!locked} value={date} onDate={setDate} />
-        <OrderWrite plainLabel inkControl label="Nota del pago" accessibilityHint="Opcional" editable={!locked} multiline value={note} onChangeText={setNote} />
-      </OrderDisclosure>
-      <Button label={advance ? 'Guardar anticipo' : 'Guardar pago'} busy={busy} disabled={locked || balanceChanged || needsConfirm || cents === null || cents <= 0}
-        onPress={() => {
-          if (!cents || balanceChanged || needsConfirm) return;
-          savedCents.current = cents;
-          void run(() => api.change((deps) => savePayment(deps, order.id,
-            { amountCents: cents, method, effectiveDate: date, note }, undefined, reviewedBalance ?? (excess > 0n ? balance : undefined))), paymentCue(balance, cents));
-        }} />
-      {error}
-    </View>}
-    {rejected && <Notice>Ya se anuló este pago.</Notice>}
-    {payments.length > 0 && <OrderDisclosure inkSign label="Historial de pagos" openByDefault={historyFirst}>
-    {payments.map((payment) => <View key={payment.id}>
-      <Body>{payment.reverses ? 'Pago anulado' : PAYMENT_NAMES[payment.method]} · {formatMoney(payment.amountCents)}</Body>
-      <Body muted>{formatShopDate(payment.effectiveDate, today)} · {payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}</Body>
-      {payment.note && <Body muted>{payment.note}</Body>}
-      {reversing === payment.id ? <View>
-        <Body>Se agrega una anulación y se conserva el pago original en el historial.</Body>
-        <Button compact variant="quiet" label="Confirmar anulación" disabled={busy || !api.ordersEnabled} onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
-        {error}
-        <Button compact variant="quiet" label="Conservar pago" disabled={busy} onPress={() => setReversing(null)} />
-      </View> : payment.amountCents > 0 && (reversed.has(payment.id)
-        ? <Body muted>Ya se anuló este pago.</Body>
-        : <Button compact variant="quiet" label="Anular pago" disabled={busy || !api.ordersEnabled} onPress={() => setReversing(payment.id)} />)}
-    </View>)}
-    </OrderDisclosure>}
-    {historyFirst && payments.length === 0 && <Body muted>Todavía no hay pagos anotados.</Body>}
-    {reversing !== null && !payments.some((payment) => payment.id === reversing) && error}
-    <Button compact variant="quiet" label={settleBalance ? 'Volver a la entrega' : 'Volver al pedido'} disabled={busy} onPress={onBack} />
-  </>;
+  const error = api.message !== '' ? <SystemNotice tone="terracota" text={api.message} /> : null;
+  return (
+    <View style={formStyles.form}>
+      {!api.ordersEnabled ? <SystemNotice tone="ocre" text={ORDERS_PAUSED} /> : null}
+      {saved !== '' ? <SystemNotice tone="salvia" text={saved} /> : null}
+      {/* R2 de Astra (Major 12): a cancellation that arrives with the sheet open ends the payment being written. */}
+      {!reversing && adding && cancelled && !historyFirst ? <SystemNotice tone="ocre" text={CANCELLED_TAKES_NO_PAYMENT} /> : null}
+      {!reversing && adding && !cancelled ? (
+        <>
+          {balance > 0n ? <Text style={[t.rowTitle, { color: c.ink }]}>{`Falta ${formatMoney(balance)}`}</Text> : null}
+          <SystemField label="Importe del pago" prefix="$" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" editable={!locked}
+            value={amount} onChangeText={setAmount} onBlur={() => { if (amountOnBlur(amount) !== amount) setAmount(amountOnBlur(amount)); }} />
+          {balance > 0n ? (
+            <View style={formStyles.chips}>
+              <Chip label="Todo" detail={formatMoney(balance)} selected={cents !== null && BigInt(cents) === balance} disabled={locked} onPress={() => setAmount(moneyInput(Number(balance)))} />
+              {suggested > 0 && BigInt(suggested) < balance
+                ? <Chip label={paid > 0n ? 'Completar anticipo' : 'Anticipo'} detail={formatMoney(suggested)} selected={cents === suggested} disabled={locked} onPress={() => setAmount(moneyInput(suggested))} /> : null}
+            </View>
+          ) : null}
+          {balanceChanged ? <SystemNotice tone="ocre" text={`${balanceMessage} Revisa el importe antes de guardar.`}
+            action={{ label: 'Ya revisé el importe', disabled: locked, onPress: () => setDraft((current) => current && { ...current, balance }) }} /> : null}
+          {!balanceChanged && excess > 0n ? <SystemNotice tone="ocre" text={(balance > 0n ? 'Es más de lo que falta' : 'Ya está pagado') + ': quedan ' + formatMoney(excess) + ' a favor de la clienta.'}
+            action={needsConfirm ? { label: 'Sí, anotar de más', disabled: locked, onPress: () => { if (cents) setOverConfirmed({ cents, balance }); } } : undefined} /> : null}
+          <View style={formStyles.group}>
+            <Text style={[t.label, { color: c.meta }]}>Cómo pagó</Text>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Cómo pagó" style={formStyles.chips}>
+              {PAYMENT_METHODS.map((item) => <Chip key={item} role="radio" label={PAYMENT_NAMES[item]} selected={method === item} disabled={locked} onPress={() => setMethod(item)} />)}
+            </View>
+          </View>
+          <View style={formStyles.group}>
+            <Text style={[t.label, { color: c.meta }]}>Qué día</Text>
+            <DayChips value={date} today={localDate(today)} onChange={setDate} />
+          </View>
+          <SystemField label="Nota (opcional)" editable={!locked} multiline value={note} onChangeText={setNote} />
+          {error}
+          <SystemButton label="Guardar pago" busy={busy} busyLabel="Guardando…" disabled={locked || reason !== undefined} reason={busy ? undefined : reason}
+            onPress={() => {
+              if (!cents || !method || reason) return;
+              savedCents.current = cents;
+              void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note }, undefined,
+                reviewedBalance ?? (excess > 0n ? balance : undefined))), paymentCue(balance, cents));
+            }} />
+        </>
+      ) : null}
+      {rejected ? <SystemNotice tone="ocre" text="Ya se anuló este pago." /> : null}
+      {historyFirst ? payments.map((payment) => (
+        <View key={payment.id} style={[formStyles.payment, { borderBottomColor: c.line }]}>
+          <Text style={[t.rowTitle, { color: c.ink }]}>{`${payment.reverses ? 'Pago anulado' : PAYMENT_NAMES[payment.method]} · ${formatMoney(payment.amountCents)}`}</Text>
+          <Text style={[t.meta, { color: c.meta }]}>{`${formatShopDate(payment.effectiveDate, today)} · ${payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}`}</Text>
+          {payment.note ? <Text style={[t.meta, { color: c.meta }]}>{payment.note}</Text> : null}
+          {reversing === payment.id ? (
+            <View style={formStyles.group}>
+              <Text style={[t.body, { color: c.ink }]}>El pago se anula y los dos movimientos quedan en el historial.</Text>
+              {error}
+              <SystemButton destructive label="Confirmar anulación" busy={busy} busyLabel="Anulando…" disabled={locked}
+                onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
+              <SystemButton level="terciario" label="Conservar pago" disabled={busy} onPress={() => setReversing(null)} />
+            </View>
+          ) : payment.amountCents <= 0 ? null : reversed.has(payment.id)
+            ? <Text style={[t.meta, { color: c.meta }]}>Ya se anuló este pago.</Text>
+            : <View style={formStyles.start}><SystemButton level="terciario" inline destructive label="Anular pago" disabled={locked} onPress={() => setReversing(payment.id)} /></View>}
+        </View>
+      )) : null}
+      {historyFirst && payments.length === 0 ? <Text style={[t.body, { color: c.meta }]}>Todavía no hay pagos anotados.</Text> : null}
+      {reversing !== null && !payments.some((payment) => payment.id === reversing) ? error : null}
+      {/* Lote 1 (Astra M12): a cancelled order keeps its history and «Anular pago», never another payment. */}
+      {historyFirst && !adding && !reversing && !cancelled ? <SystemButton level="secundario" label="Anotar otro pago" disabled={locked} onPress={() => setAdding(true)} /> : null}
+    </View>
+  );
 }
+
+const formStyles = StyleSheet.create({
+  form: { gap: spacing.s16 },
+  group: { gap: spacing.s8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
+  payment: { gap: spacing.s4, paddingBottom: spacing.s12, borderBottomWidth: 1 },
+  start: { flexDirection: 'row' },
+});
 
 type CachedRecovered = RecoveredPaymentInfo & { trace: 'failed' | 'conflict' };
 

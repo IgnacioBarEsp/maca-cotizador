@@ -164,6 +164,7 @@ describe('P-51 · tarjeta de cotización', () => {
   it('aceptada: el pie aparta el pedido o lo abre; si está bloqueado o pausado, otra versión con su aviso', () => {
     const accepted = render({ status: 'aceptada' });
     expect(accepted).toContain('Aceptada');
+    expect(accepted).toContain('Falta elegir el día de entrega.');
     expect(footer(accepted)).toMatch(/aria-label="Apartar pedido"/);
     expect(options(accepted)).toEqual(['Hacer otra versión']);
     const withOrder = render({ status: 'aceptada' }, { orderData: { orders: [{ id: 'ord-1', folio: 'D4-0142-B', quoteId: 'cot-estado' }] } as never });
@@ -171,6 +172,7 @@ describe('P-51 · tarjeta de cotización', () => {
     const blocked = render({ status: 'aceptada' }, { failed: [{ opId: 'op-1', op: { entity: 'order', entityId: 'ord-1', kind: 'create', fields: { quoteId: 'cot-estado' } } }] as never });
     expect(footer(blocked)).toMatch(/aria-label="Hacer otra versión"/);
     expect(blocked).toContain('Revisa el aviso de este pedido.');
+    expect(withOrder + blocked).not.toContain('Falta elegir el día');
     expect(options(blocked)).toEqual([]);
     const paused = render({ status: 'aceptada' }, { ordersEnabled: false } as never);
     expect(footer(paused)).toMatch(/aria-label="Hacer otra versión"/);

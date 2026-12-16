@@ -443,6 +443,22 @@ describe('ficha de una flor o un insumo montada', () => {
     expect(ui.presses.has('Agregar una foto')).toBe(false);
   });
 
+  it('si la foto montada pasa a rechazada, abre «Más detalles» una vez y se puede cerrar', async () => {
+    const material = { ...rose, photoKey: 'a'.repeat(32) };
+    const rejected = new Set<string>();
+    const api = apiOf(catalogOf([luna]), { rejectedPhotoKeys: rejected });
+    await mount(() => createElement(InsumoScreen, { api, material, backLabel: 'Catálogo', onBack() {}, onDirtyChange: on.dirty, leaving, onStay: on.stay, onLeave: on.leave, onDone: on.done }));
+    expect(ui.rows.has('Más detalles')).toBe(true);
+    expect(ui.notices.has(PHOTO_REJECTED)).toBe(false);
+    rejected.add(material.photoKey);
+    await redraw();
+    expect(ui.rows.has('Menos detalles')).toBe(true);
+    expect(ui.notices.has(PHOTO_REJECTED)).toBe(true);
+    await row('Menos detalles');
+    expect(ui.rows.has('Más detalles')).toBe(true);
+    expect(ui.notices.has(PHOTO_REJECTED)).toBe(false);
+  });
+
   it('uno nuevo que llega con su nombre ya es algo que guardar; uno vacío, no', async () => {
     await show(null);
     expect(on.dirty).toHaveBeenLastCalledWith(false);

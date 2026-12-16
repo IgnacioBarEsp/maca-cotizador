@@ -80,8 +80,14 @@ export function InsumoScreen({ api, material, initialName = '', backLabel, onBac
   const [problem, setProblem] = useState('');
   const [inUse, setInUse] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
-  // Si la cuenta rechazó su foto, la ficha abre con la foto y su aviso a la vista.
+  // Si la cuenta rechazó su foto, la ficha abre con la foto y su aviso a la vista. Si el rechazo llega con la ficha
+  // ya abierta, también se abre una vez; cerrarla después la deja cerrada.
   const [more, setMore] = useState(photo.rejected);
+  const rejectedBefore = useRef(photo.rejected);
+  useEffect(() => {
+    if (photo.rejected && !rejectedBefore.current) setMore(true);
+    rejectedBefore.current = photo.rejected;
+  }, [photo.rejected]);
   const [menu, setMenu] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const writing = useRef(false);

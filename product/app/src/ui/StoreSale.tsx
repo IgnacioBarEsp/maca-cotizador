@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
-import { orderLabel, PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
+import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDateTime } from '../catalog/format';
@@ -11,6 +11,7 @@ import type { OrderRecord, OrderSource } from '../order/repository';
 import { canRegisterStoreSale, continueStoreSale, recoverableStoreSales, registerStoreSale } from '../order/storeSale';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
+import { stageDetail } from '../order/stage';
 import type { SessionApi } from '../shell/useSession';
 import { useBack } from './kit';
 import { ActionFooter } from './system/ActionFooter';
@@ -103,7 +104,7 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
       {candidates.length > 0 ? <>
         {!api.ordersEnabled && <Notice tone="ocre" text={ORDERS_PAUSED} />}
         {candidates.map(({ order, payment }) => <View key={order.id} style={styles.group}>
-          <Text style={[t.rowTitle, { color: c.ink }]}>{order.folio} · {orderLabel(order.state, order.modality)}</Text>
+          <Text style={[t.rowTitle, { color: c.ink }]}>{order.folio} · {stageDetail(order.state)}</Text>
           <Text style={[t.meta, { color: c.meta }]}>{formatShopDateTime(order.createdAt, new Date())}</Text>
           {payment && <Text style={[t.meta, { color: c.meta }]}>
             <Amount>{formatMoney(payment.amountCents)}</Amount> · {PAYMENT_NAMES[payment.method]}

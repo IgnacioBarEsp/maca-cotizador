@@ -36,6 +36,8 @@ interface QuoteValues {
   shareImage: boolean;
   /** Monto de la clienta cuando se cotizó «Por presupuesto» (#48); viaja hasta la cotización guardada. */
   budgetCents: number | null;
+  /** Fotos que mandó la clienta (#92). Privadas: nunca entran en lo que se comparte. */
+  photos?: ReferencePhoto[];
 }
 
 export interface QuoteRecord extends QuoteValues {
@@ -51,8 +53,6 @@ export interface QuoteRecord extends QuoteValues {
   sharePhotoKey: string | null;
   acceptedAt: string | null;
   closedAt: string | null;
-  /** Fotos que mandó la clienta (#92). Privadas: nunca entran en lo que se comparte. */
-  photos?: ReferencePhoto[];
 }
 
 export interface QuoteDraft extends QuoteValues {
@@ -685,6 +685,7 @@ function fieldsChanged(before: Fields, after: Fields): Fields {
 export function counterQuoteFields(draft: QuoteDraft, author: string, at: string): Fields {
   const fields = {
     ...editableFields(draft),
+    ...(draft.photos?.length ? photoFields(draft.photos, {}) : {}),
     modelId: draft.modelId, entry: 'mostrador', status: 'aceptada',
     createdBy: author, createdAt: at, acceptedAt: at, shareImage: false,
   };

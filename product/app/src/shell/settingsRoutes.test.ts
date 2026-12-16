@@ -14,7 +14,7 @@ describe('navegación de la app (#416)', () => {
   });
 
   it.each([['TodayTab', 'TodayScreen'], ['OrdersTab', 'OrdersScreen'], ['CatalogTab', 'CatalogScreen'], ['ClientsTab', 'ClientsScreen']])('%s abre %s', (tab, screen) => {
-    expect(nav.split(`function ${tab}()`)[1]?.split('\n}\n')[0]).toContain(`return <${screen} `);
+    expect(nav.split(`function ${tab}(`)[1]?.split('\n}\n')[0]).toContain(`return <${screen} `);
   });
 
   it('«‹» dice la pantalla que está debajo, y en las pestañas, la que se ve', () => {

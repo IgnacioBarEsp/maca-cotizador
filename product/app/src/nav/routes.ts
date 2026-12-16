@@ -2,8 +2,9 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { OrderSource } from '../order/repository';
 import type { QuoteDraft, QuoteRecord } from '../quote/repository';
+import type { OrdersTab } from '../ui/ordersView';
 
-export type TabParams = { Hoy: undefined; Pedidos: undefined; Catalogo: undefined; Clientas: undefined };
+export type TabParams = { Hoy: undefined; Pedidos: { vista?: OrdersTab } | undefined; Catalogo: undefined; Clientas: undefined };
 
 export interface ReserveParams { source: Extract<OrderSource, { kind: 'quote' }>; orderId: string }
 
@@ -12,7 +13,6 @@ export type StackParams = {
   /** Elegir el ramo. Desde la ficha de una clienta, la cotización ya es para ella. */
   NuevaCotizacion: { clientId: string | null };
   Especial: undefined;
-  Cotizaciones: { sinPedido?: boolean };
   /** `version` cambia cuando el registro guardado sustituye al borrador: la pantalla se monta otra vez con él. */
   Ajustar: { quote: QuoteDraft; version?: number };
   ParaQuien: { quote: QuoteRecord };
@@ -26,6 +26,9 @@ export type StackParams = {
   VentaRamos: undefined;
   Venta: { source: Extract<OrderSource, { kind: 'counter' }>; orderId: string };
   Pedido: { id: string; notice?: string };
+  /** Cobrar lo que falta y anotar la entrega; al guardar la sustituye «Entregado». */
+  Entregar: { id: string };
+  Entregado: { id: string };
   /** Sin `id` es uno nuevo; `name` llega escrito desde la búsqueda. */
   Ramo: { id: string | null; name?: string };
   Insumo: { id: string | null; name?: string };
@@ -52,8 +55,8 @@ export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos
 
 const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
   NuevaCotizacion: 'Ramos', Especial: 'Desde cero', Ajustar: 'Receta', ParaQuien: 'Clienta',
-  Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Día', ApartarEntrega: 'Entrega', ApartarAnticipo: 'Anticipo', Apartado: 'Apartado', Comprobante: 'Comprobante', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
-  Pedido: 'Pedido', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
+  Cotizacion: 'Cotización', Apartar: 'Día', ApartarEntrega: 'Entrega', ApartarAnticipo: 'Anticipo', Apartado: 'Apartado', Comprobante: 'Comprobante', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
+  Pedido: 'Pedido', Entregar: 'Entrega', Entregado: 'Entregado', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
   Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Temporada: 'Resultados', Cuenta: 'Cuenta',
   Personas: 'Personas', Contrasena: 'Contraseña', Guardado: 'Guardado', Ayuda: 'Ayuda',
 };

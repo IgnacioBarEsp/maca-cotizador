@@ -23,12 +23,12 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-03 Cotizar un ramo especial | Cotizar | Cotizar → Ramo especial → Ajustar la cotización → Lista para enviar | 15 · 19 (código) | Borrador con la lista de flores en su tarjeta |
 | F-03b Fotos de referencia (integración pendiente) | Cotizar | Previsto: Ajustar la cotización › Fotos de referencia → visor; consulta en Detalle del pedido | 2 · 4 (componente aislado) | Previsto: hasta 3 fotos con nota que pasan al pedido y quedan privadas (P-26 A2, #92) |
 | F-04 Cotizar por presupuesto | Cotizar | Cotizar → Por presupuesto → Ajustar la cotización | 8 · 10 (código) | Borrador con su presupuesto |
-| F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Ver cotizaciones («Pendientes», P-34) → Tarjeta | 3 · 10 (seguir una pendiente: 4) | Aceptada, rechazada, cancelada o versión nueva |
+| F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Hoy → Pedidos › Cotizaciones → Tarjeta | 3 · 10 (seguir una pendiente: 4) | Aceptada, rechazada, cancelada o versión nueva |
 | F-06 Apartar el pedido | Hoy | Cotización aceptada → ¿Cuándo? → ¿Cómo se entrega? → Anticipo → Apartado | 6 · 13 | Pedido apartado en su día |
 | F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
 | F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
 | F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
-| F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 8 | Entregado |
+| F-09 Armar, entregar y avisar | Hoy | Detalle → Entregar y cobrar → Entregado | 6 · 10 | Entregado |
 | F-09b Cancelar un pedido | Pedidos | Detalle → Pedidos | 3 · 5 | Cancelado |
 | F-10 Clientas | Clientas | Clientas → Ficha → Datos de la clienta | 4 · 13 | Ficha al día |
 | F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 3 · 9 | Lo cargado marcado «Nuevo», o ramo o insumo guardado |
@@ -105,7 +105,7 @@ El recorrido de Edge (`test-price-flow.mjs`, P-50) mide 8 toques en el caso usua
 - Salida: ‹ Por presupuesto conserva el monto y la lista; − y + se revierten entre sí y quitar una flor ofrece «Deshacer». Nada mueve dinero ni borra.
 - Toques estimados con el código: 8 en el caso usual y 10 en el largo. Falta medirlos con el recorrido.
 
-**F-05 Enviar y dar seguimiento.** En la tarjeta, el único botón lleno está en el pie, junto al precio y el anticipo, y es siempre el siguiente paso: «Compartir», «Ya aceptó» y «Apartar pedido»; lo demás vive en «⋮» y sus hojas (P-51). Después se vuelve desde «Ver cotizaciones», que abre en «Pendientes» con el título como filtro (P-34):
+**F-05 Enviar y dar seguimiento.** En la tarjeta, el único botón lleno está en el pie, junto al precio y el anticipo, y es siempre el siguiente paso: «Compartir», «Ya aceptó» y «Apartar pedido»; lo demás vive en «⋮» y sus hojas (P-51). Después se vuelve desde Hoy o desde Pedidos › «Cotizaciones», que las agrupa por lo que esperan: «Falta apartar», «Sin respuesta», «Vencidas» y «Borradores» (#416):
 - «Compartir» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. El aviso dice «Quedó por responder.» con «Deshacer» de 5 s. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
 - «Ya la mandé», en «⋮», la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta en una hoja y la deja como estaba, sin cambiar su fecha ni su vigencia;
 - «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: como «Deshacer» del aviso al compartir y, después, en «⋮». Si los precios cambiaron, queda «Por revisar» y el botón es «Ajustar la cotización»;
@@ -123,29 +123,29 @@ El caso usual cuenta 6 toques desde la cotización aceptada: «Apartar pedido»,
 
 **F-07 Cobrar.** Ocurre dentro del detalle del pedido:
 1. «Anotar pago»;
-2. el importe, o «Liquidar restante»;
+2. «Todo», «Anticipo» o el importe escrito;
 3. «Guardar pago».
 
-Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El recorrido largo abre también «Fecha y nota del pago», cambia la fecha y escribe una nota. Un pago se anula desde «Historial de pagos», con «Confirmar anulación».
+La forma de pago se propone solo si ya hubo otro pago; en el primero se elige. Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El recorrido largo cambia además el día y escribe una nota. Un pago se anula desde «Ver pagos», con «Confirmar anulación».
 
-**F-08 Agenda y detalle.** En Pedidos, el título elige el día: Hoy, Mañana, Próximos días o Cancelados. También hay búsqueda. El detalle reúne:
-- la hora y quién recoge o recibe, arriba;
-- el estado en tres pasos y su acción siguiente en el pie fijo;
-- el saldo y los pagos;
-- los datos de la recolección o del envío; en un envío, el teléfono de quien recibe con «Llamar» y «Escribir» y el costo de envío (#260);
-- la receta;
+**F-08 Agenda y detalle.** Pedidos abre en «Por entregar»: primero los atrasados y después un título por día. Las otras dos pestañas son «Cotizaciones» y «Entregados», con los cancelados al final. Un buscador encuentra por clienta, ramo o folio en las tres; el calendario dice cuántos pedidos tiene cada día y enseña los del que se toca; «Por cobrar» suma lo que deben y empieza por lo ya entregado (#416, 5.1). El detalle reúne:
+- la foto, el día y la hora, arriba;
+- la etapa, una de cuatro (Apartado, Armando, Listo, Entregado), y el paso siguiente en el pie fijo;
+- la calle con «Abrir mapa», quién recibe y la clienta, con «Llamar» y «Escribir»;
+- el saldo y los pagos, con el costo del envío;
+- la receta y las fotos de la clienta, sin abrir nada;
 - el historial;
-- el comprobante;
-- «Cancelar pedido».
+- el comprobante, «Corregir la etapa» y «Cancelar pedido».
 
-**F-09 Armar, entregar y comprobante.** La acción siguiente cambia con el estado:
+**F-09 Armar, entregar y avisar.** El botón de abajo siempre es el paso siguiente:
 1. «Empezar a armar»;
-2. «Marcar listo para recoger»;
-3. «Marcar entregado» abre la hoja. Con saldo ofrece «Cobrar ahora», «Entregar con saldo pendiente» y «Volver». Tras cobrar, se vuelve a la hoja de entrega.
+2. «Ya está listo». Cada avance ofrece «Deshacer»;
+3. «Entregado» abre su pantalla. Si falta cobrar, pregunta «Ya lo recibí» o «Todavía no» y cómo pagó. Quién lo recibió es opcional. Todo se guarda junto;
+4. «Avisarle a …» abre el mensaje para la clienta.
 
-El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar (4). El largo cobra el saldo propuesto antes de confirmar y abre y comparte el comprobante (8). Son conteos del código para una recolección con los datos de entrega ya puestos. «Volver a un estado anterior» permite corregir el estado con motivo.
+El caso usual desde el detalle son 6 toques y deja el pedido cobrado: armar, listo, entregado, «Ya lo recibí», la forma de pago y «Entregado». Si ya estaba pagado son 4. El largo (10) marca también «Ya salió», quién recibió, la hora y el aviso. Si queda a deber, el pedido sale en «Por cobrar» de Hoy. «Corregir la etapa» arregla una entrega anotada por error, con su motivo.
 
-**F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
+**F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de «Por entregar» y aparece en «Entregados» › «Cancelados».
 
 **F-10 Clientas.** En Clientas se busca por nombre o teléfono y se abre a quien ya está. Si no está, «Crear «nombre»» con lo buscado, o «Agregar clienta», abre sus datos: nombre, teléfono, por dónde te contacta y una nota. Nada se guarda hasta «Guardar», y salir con algo escrito ofrece guardarlo, descartarlo o seguir. Si el teléfono ya está en otra ficha, la pantalla dice de quién es y su botón pasa a «Usar la ficha de …». Un nombre igual, o un teléfono que sin su «+» es de alguien, avisa y deja guardar. La ficha (#416) tiene «Llamar» y «Escribir»: sin teléfono se apagan y una línea dice por qué, y «Escribir» pregunta si por WhatsApp o por mensaje de texto, salvo que ya se anotó que contacta por WhatsApp. Siguen la nota, el Club Florece en un renglón («3 de 8»), sus pedidos y sus cotizaciones, con qué fue y cuándo. El caso usual son 4 toques (pestaña, ficha, escribir, por dónde), el largo 13 y una clienta nueva, 7 hasta cotizar. «Nueva cotización» lleva a F-01. El renglón del Club (#199, P-28) abre una hoja con la tarjeta de 8 d'tallitos y por qué cada pedido suma o no. Con 8 de 8, «Canjear d'tallito sorpresa» abre la tarjeta siguiente en 0 de 8 y ofrece «Deshacer» mientras el regalo no se entregue; el canje se guarda solo en ese teléfono hasta que exista su registro de sincronización.
 
@@ -186,13 +186,13 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 52. Cada una tiene una vuelta atrás:
+El registro declara 49. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 26 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
+| Confirmar en su lugar | 24 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
 | «Deshacer» | 13 | «Quitar» una foto de referencia (P-26), «Quitar precio», «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Guardado, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
-| Sin guardar hasta otra acción | 7 | «Liquidar restante», los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
+| Sin guardar hasta otra acción | 6 | Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
 | Inversa a la vista | 6 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; y «Registrar venta», que se anula en el detalle |
 | **Sin vuelta atrás** | 0 | — |
 
@@ -209,7 +209,7 @@ Fuente: el recorrido de la fase A de alma v2 (#127), hecho en la mañana del 9 d
 | F-06 | 6 | 2 | — | — | La fecha llega con el día de hoy y se confirma en dos toques | — |
 | F-06b | 7 + 4 | 4 | La venta queda abierta y en la agenda | Usa el asistente de Apartar | — | — |
 | F-07 | 3 · 6 | 1 | — | — | La hoja se cierra al guardar y muestra el saldo actualizado en el detalle | — |
-| F-08 y F-09 | 2 · 5 y 4 · 8 | 2 | — | — | El pie conserva su posición y la entrega con saldo pide una decisión en la hoja | — |
+| F-08 y F-09 | 2 · 5 y 6 · 10 | 2 | — | — | El pie conserva su posición y la entrega con saldo pregunta en su pantalla si ya pagó | — |
 | F-09b | 3 · 5 | 2 | — | — | — | — |
 | F-10 | 4 · 15 | 2 | Una ficha a medias se queda como duplicada | — | — | — |
 | F-11 | 8 · 21 | 4 | — | — | Cargar el Excel son tres pasos para una decisión, y el resultado no se ve | — |

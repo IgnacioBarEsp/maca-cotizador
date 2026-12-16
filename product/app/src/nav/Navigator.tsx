@@ -1,7 +1,7 @@
 // Navegación de la app (#416, F1): pestañas Hoy, Pedidos, Catálogo y Clientas, y una pila nativa encima. Sustituye el
 // cambio de pantallas a mano que vivía en Root. El teléfono pone el deslizamiento y el gesto de regresar; las pantallas
 // que todavía no se rehacen siguen funcionando aquí dentro con sus mismas propiedades.
-import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { createBottomTabNavigator, type BottomTabBarProps, type BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import {
   CommonActions, createNavigationContainerRef, DefaultTheme, NavigationContainer, StackActions, useIsFocused, useNavigation, useNavigationState,
   usePreventRemove, useRoute, type InitialState, type NavigationAction,
@@ -16,7 +16,6 @@ import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
-import { isPendingQuote } from '../quote/history';
 import type { NewClientDraft } from '../quote/newClient';
 import { closeSoldDraft, draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -35,6 +34,8 @@ import { FechasScreen } from '../ui/FechasScreen';
 import { HelpScreen } from '../ui/HelpScreen';
 import { InsumoScreen } from '../ui/InsumoScreen';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
+import { DeliveredScreen } from '../ui/DeliveredScreen';
+import { DeliverScreen } from '../ui/DeliverScreen';
 import { OrderDetail } from '../ui/OrderDetail';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import type { ReserveDraft } from '../ui/orderReserveView';
@@ -42,12 +43,12 @@ import { PeopleScreen } from '../ui/PeopleSection';
 import { PickBouquetScreen } from '../ui/PickBouquetScreen';
 import { PreferencesScreen } from '../ui/PreferencesScreen';
 import { QuoteEditor, QuoteReview, type SavedDraft } from '../ui/QuoteFlow';
-import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { QuoteRulesScreen } from '../ui/QuoteRulesScreen';
 import { OrderReceiptScreen } from '../ui/OrderReceiptScreen';
 import { ReservedScreen } from '../ui/ReservedScreen';
 import { ReserveDay, ReserveDelivery, ReserveDeposit } from '../ui/ReserveSteps';
 import { RamoScreen } from '../ui/RamoScreen';
+import { SalePickScreen } from '../ui/SalePickScreen';
 import { SavedScreen } from '../ui/SavedScreen';
 import { SeasonResultsScreen } from '../ui/SeasonResultsScreen';
 import { SettingsScreen } from '../ui/SettingsScreen';
@@ -146,7 +147,7 @@ function useActions() {
       else nav.navigate('Apartar', { source, orderId: randomUUID() });
     },
     /** Un pedido recién guardado queda sobre la pestaña de donde salió: «‹» ya no regresa al formulario. */
-    finishOrder: (order: OrderRecord, notice?: string, screen: 'Pedido' | 'Apartado' = 'Pedido') => {
+    finishOrder: (order: OrderRecord, notice?: string, screen: 'Pedido' | 'Apartado' | 'Entregado' = 'Pedido') => {
       nav.dispatch((state) => CommonActions.reset({ ...state, index: 1, routes: [
         // «Inicio» es la misma ruta, no una nueva: lo que quedó a medias en las pestañas sigue ahí.
         state.routes[0]!,
@@ -204,14 +205,14 @@ function TodayTab() {
   const { api } = useShell();
   const { nav, newQuote, openQuote, openOrder } = useActions();
   return <TodayScreen api={api} onNewQuote={() => { if (api.firstTip) api.dismissFirstTip(); newQuote(); }} onOpenQuote={openQuote} onOpenOrder={openOrder}
-    onSettings={() => { api.setMessage(''); nav.navigate('Ajustes'); }} onQuotes={() => nav.navigate('Cotizaciones', {})} onOrders={() => nav.navigate('Inicio', { screen: 'Pedidos' })} />;
+    onSettings={() => { api.setMessage(''); nav.navigate('Ajustes'); }} onQuotes={() => nav.navigate('Inicio', { screen: 'Pedidos', params: { vista: 'cotizaciones' } })} onOrders={() => nav.navigate('Inicio', { screen: 'Pedidos', params: { vista: 'entregar' } })} />;
 }
 
-function OrdersTab() {
+function OrdersTab({ navigation, route }: BottomTabScreenProps<TabParams, 'Pedidos'>) {
   const { api } = useShell();
-  const { nav, newQuote, openOrder, recoverOrder } = useActions();
-  return <OrdersScreen api={api} onSale={() => { api.setMessage(''); nav.navigate('VentaRamos'); }} onOpen={openOrder} onRecover={recoverOrder} onQuote={() => newQuote()}
-    onReserve={(accepted) => { if (accepted > 0) nav.navigate('Cotizaciones', { sinPedido: true }); else newQuote(); }} />;
+  const { nav, newQuote, openOrder, openQuote, recoverOrder } = useActions();
+  return <OrdersScreen api={api} onSale={() => { api.setMessage(''); nav.navigate('VentaRamos'); }} onOpen={openOrder} onOpenQuote={openQuote} onRecover={recoverOrder}
+    onQuote={() => newQuote()} requested={route.params?.vista} onRequestSeen={() => navigation.setParams({ vista: undefined })} />;
 }
 
 function CatalogTab() {
@@ -287,14 +288,6 @@ function SpecialRoute({ navigation, route }: Props<'Especial'>) {
         api.setMessage('No pude calcular este ramo. Revisa las cantidades de sus flores e insumos.');
       }
     }} />;
-}
-
-function QuotesRoute({ navigation, route }: Props<'Cotizaciones'>) {
-  const { api } = useShell();
-  const { openQuote } = useActions();
-  const withoutOrder = route.params.sinPedido === true;
-  return <QuoteHistoryScreen api={api} active={useIsFocused()} onBack={navigation.goBack} onOpen={openQuote} backLabel={useBackLabel(route.key)} withoutOrder={withoutOrder}
-    initialFilter={withoutOrder ? 'aceptada' : (api.quoteData?.quotes ?? []).some(isPendingQuote) ? 'pendientes' : 'todas'} />;
 }
 
 /** Paso 3. Al volver de los pasos siguientes se monta otra vez con lo guardado, que ya trae a la clienta. */
@@ -409,10 +402,10 @@ function ReceiptRoute({ navigation, route }: Props<'Comprobante'>) {
   return order ? <OrderReceiptScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} /> : <MissingOrder onBack={navigation.goBack} />;
 }
 
-function SalePickRoute({ navigation }: Props<'VentaRamos'>) {
+function SalePickRoute({ navigation, route }: Props<'VentaRamos'>) {
   const { api } = useShell();
   const { startOrder } = useActions();
-  return <BouquetPicker api={api} title="Venta en tienda" backLabel="Pedidos" onBack={navigation.goBack} onPick={(model) => {
+  return <SalePickScreen api={api} backLabel={useBackLabel(route.key)} onBack={navigation.goBack} onPick={(model) => {
     if (!api.catalog) return;
     try {
       startOrder({ kind: 'counter', id: randomUUID(), draft: openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode) });
@@ -446,7 +439,6 @@ function MissingOrder({ backLabel = 'Atrás', onBack }: { backLabel?: string; on
 
 function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   const { api } = useShell();
-  const { showAgenda } = useActions();
   const backLabel = useBackLabel(route.key);
   const { id, notice } = route.params;
   // Si la cuenta ya tenía este pedido con otro id, se muestra el que quedó (#262).
@@ -455,7 +447,28 @@ function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   if (!order) {
     return <MissingOrder backLabel={backLabel} onBack={navigation.goBack} />;
   }
-  return <OrderDetail key={order.id} api={api} order={order} recovered={Boolean(conflict)} savedNotice={notice} backLabel={backLabel} onBack={navigation.goBack} onAgenda={showAgenda} />;
+  return <OrderDetail key={order.id} api={api} order={order} recovered={Boolean(conflict)} savedNotice={notice} backLabel={backLabel} onBack={navigation.goBack}
+    onDeliver={() => navigation.navigate('Entregar', { id: order.id })} onReceipt={() => navigation.navigate('Comprobante', { id: order.id })} />;
+}
+
+/** Paso 12. */
+function DeliverRoute({ navigation, route }: Props<'Entregar'>) {
+  const { api } = useShell();
+  const { finishOrder } = useActions();
+  const backLabel = useBackLabel(route.key);
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  return order ? <DeliverScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack}
+    onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}
+    onDelivered={() => finishOrder(order, undefined, 'Entregado')} />
+    : <MissingOrder onBack={navigation.goBack} />;
+}
+
+function DeliveredRoute({ navigation, route }: Props<'Entregado'>) {
+  const { api } = useShell();
+  const backLabel = useBackLabel(route.key);
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  return order ? <DeliveredScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} onOrder={() => navigation.replace('Pedido', { id: order.id })} />
+    : <MissingOrder onBack={navigation.goBack} />;
 }
 
 /**
@@ -646,7 +659,6 @@ function Routes() {
       <Stack.Screen name="NuevaCotizacion" component={NewQuoteRoute} />
       <Stack.Screen name="Especial" component={SpecialRoute} />
       <Stack.Screen name="ParaQuien" component={ClientStepRoute} />
-      <Stack.Screen name="Cotizaciones" component={QuotesRoute} />
       {/* Estas guardan o preguntan antes de salir: en iPhone el gesto del borde se saltaría esa pregunta. */}
       <Stack.Screen name="Ajustar" component={AdjustRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Cotizacion" component={QuoteRoute} options={{ gestureEnabled: false }} />
@@ -675,6 +687,8 @@ function Routes() {
       <Stack.Screen name="VentaRamos" component={SalePickRoute} />
       <Stack.Screen name="Venta" component={SaleRoute} />
       <Stack.Screen name="Pedido" component={OrderRoute} />
+      <Stack.Screen name="Entregar" component={DeliverRoute} />
+      <Stack.Screen name="Entregado" component={DeliveredRoute} options={{ animation: 'fade' }} />
     </Stack.Navigator>
   );
 }

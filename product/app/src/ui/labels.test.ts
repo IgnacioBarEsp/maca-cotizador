@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorLabel, percentDifference, phoneForDisplay, theUnit } from './labels';
+import { authorLabel, percentDifference, phoneForDisplay, theUnit, unbrokenFolio } from './labels';
 
 describe('quién hizo la cotización', () => {
   it('distingue a quien usa el teléfono, a la socia y lo hecho antes de entrar con la cuenta', () => {
@@ -23,6 +23,16 @@ describe('unidad con su artículo', () => {
     expect(theUnit('varita')).toBe('la varita');
     expect(theUnit('pieza')).toBe('la pieza');
     expect(['tallo', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete'].map(theUnit)).toEqual(['el tallo', 'el manojo', 'el pliego', 'el cuadro', 'el metro', 'el paquete']);
+  });
+});
+
+describe('folio que no se parte (#288)', () => {
+  it('mete un WORD JOINER tras el guion sin cambiar las letras ni las cifras', () => {
+    expect(unbrokenFolio('D1-0001')).toBe('D1-\u20600001');
+    expect(unbrokenFolio('Pedido D4-0142-B se borra')).toBe('Pedido D4-\u20600142-B se borra');
+    // Un folio con sufijo conserva el sufijo y no se toca dos veces.
+    expect(unbrokenFolio('D1-\u20600001')).toBe('D1-\u20600001');
+    expect(unbrokenFolio('sin folio')).toBe('sin folio');
   });
 });
 
