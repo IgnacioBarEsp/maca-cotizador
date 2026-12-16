@@ -24,6 +24,8 @@ export interface ReserveDraft {
   /** Nadie responde por ella: sin tocar es `null` y no deja apartar. */
   received: boolean | null;
   mode: AdvanceMode;
+  /** Importe que se vio al elegir «Todo». El total puede cambiar al volver a Entrega. */
+  allCents: number | null;
   other: string;
   method: PaymentMethod | null;
   /** El día que llegó el dinero; `null` es hoy, aunque pase la medianoche con la pantalla abierta. */
@@ -32,7 +34,7 @@ export interface ReserveDraft {
 
 export const NEW_RESERVE: ReserveDraft = {
   date: null, modality: 'recoleccion', shiftId: null, time: '', address: '', refs: '', recipient: '', phone: '', zoneId: null, shipping: '', card: '',
-  received: null, mode: 'sugerido', other: '', method: null, paidOn: null,
+  received: null, mode: 'sugerido', allCents: null, other: '', method: null, paidOn: null,
 };
 
 type Agenda = Parameters<typeof offeredShifts>[0];
@@ -78,7 +80,7 @@ export function reserveSummary(draft: ReserveDraft, priceCents: number, depositP
   const total = priceCents + (shippingCents(draft) ?? 0);
   const suggested = suggestedAdvance(priceCents, depositPercent);
   const other = draft.other.trim() ? parseMoney(draft.other) : null;
-  const chosen = draft.mode === 'sugerido' ? suggested : draft.mode === 'todo' ? total : Math.max(0, other ?? 0);
+  const chosen = draft.mode === 'sugerido' ? suggested : draft.mode === 'todo' ? draft.allCents ?? 0 : Math.max(0, other ?? 0);
   const advance = draft.received ? chosen : 0;
   return { total, suggested, advance, balance: Math.max(0, total - advance) };
 }

@@ -376,6 +376,49 @@ describe('paso 9 · anticipo', () => {
     expect(saved().payment).toMatchObject({ amountCents: 108000 });
   });
 
+  it('con 100 % recibido en tienda, añadir envío conserva el anticipo y deja el envío por cobrar', async () => {
+    await mount({ shareDepositPercent: 100 });
+    await toDeposit();
+    await answer('si');
+    expect(selected()).toEqual(['Todo']);
+    await tap('Transferencia');
+    await back();
+    await deliver();
+    await tap('Tarde');
+    await write('Calle, número y colonia', 'Calle Ficticia 12');
+    await tap('Centro');
+    await press();
+    expect(chip('Anticipo').detail).toBe('$1,080.00');
+    expect(chip('Todo').detail).toBe('$1,160.00');
+    expect(selected()).toEqual(['Anticipo', 'Transferencia']);
+    expect(ui.footer).toMatchObject({ label: 'Falta', figure: '$80.00' });
+    await press();
+    expect(saved()).toMatchObject({ shippingCents: 8000, payment: { amountCents: 108000 } });
+  });
+
+  it('si cambia el precio del envío después de elegir «Todo», conserva las cifras recibidas', async () => {
+    await mount();
+    await day('2026-12-19');
+    await press();
+    await deliver();
+    await tap('Tarde');
+    await write('Calle, número y colonia', 'Calle Ficticia 12');
+    await tap('Centro');
+    await press();
+    await answer('si');
+    await tap('Todo');
+    await tap('Efectivo');
+    expect(ui.footer).toMatchObject({ label: 'Pagado', figure: '$1,160.00' });
+    await back();
+    await write('Costo del envío', '120');
+    await press();
+    expect(selected()).toEqual(['Otra cantidad', 'Efectivo']);
+    expect(field('Cantidad recibida').value).toBe('1,160.00');
+    expect(ui.footer).toMatchObject({ label: 'Falta', figure: '$40.00' });
+    await press();
+    expect(saved()).toMatchObject({ shippingCents: 12000, payment: { amountCents: 116000 } });
+  });
+
   it('regresar conserva todo, y el doble toque guarda una sola vez', async () => {
     let finish: (() => void) | null = null;
     const change = vi.fn((task: (deps: unknown) => unknown) => new Promise((resolve) => { finish = () => resolve(task({})); })) as unknown as SessionApi['change'];
