@@ -72,10 +72,12 @@ El validador conserva el campo y el formato. Desplegar el Worker antes de distri
 
 ## F4 Entregar y cobrar
 
-- [ ] 4.1 Paso 11. Desde Hoy abrir dirección, mapa, receta y saldo. Avanzar de Apartado a Armando, Listo y Entregado con salida opcional para envío.
-- [ ] 4.2 Paso 12. Cobrar ahí mismo, permitir anular y registrar recepción opcional. Ofrecer avisar a la clienta y verificar Por cobrar tras entregar.
+- [x] 4.1 Paso 11. Desde Hoy abrir dirección, mapa, receta y saldo. Avanzar de Apartado a Armando, Listo y Entregado con salida opcional para envío.
+- [x] 4.2 Paso 12. Cobrar ahí mismo, permitir anular y registrar recepción opcional. Ofrecer avisar a la clienta y verificar Por cobrar tras entregar.
 
 ### Evidencia de F4
+
+- [#428](https://github.com/IgnacioBarEsp/maca-cotizador/pull/428) fusionado en main con CI 12/12. La comprobación en el teléfono sigue en 6.4.
 
 - Revisión de diseño P-55 en Edge, taller ficticio a 390 × 844 y 360 × 800: pedido, acción fija con «Deshacer» visible al desplazar, historial completo y hoja de pago. Capturas en `RedTeam-MACA/rehacer/f4-diseno/`.
 - Casos de etapas, cobro con entrega, recepción opcional, saldo concurrente y «Por cobrar» en `stage.test.ts`, `advance.test.ts`, `DeliverScreen.test.ts` y `today.test.ts`. `OrdersComponents.test.ts` comprueba el mapa, la receta, las fotos privadas y el historial.
