@@ -5,8 +5,9 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
-import { photoFields, readPhotos } from './referencePhotos';
-import { anotherVersion, draftFromRecord, editDraft, loadQuotes, openScratchQuote, saveDraft, saveQuotePhotos } from './repository';
+import { convertOrder, defaultDelivery, readOrders } from '../order/repository';
+import { addPhoto, photoFields, readPhotos, removePhoto } from './referencePhotos';
+import { anotherVersion, closeSoldDraft, draftFromRecord, editDraft, loadQuotes, openScratchQuote, saveDraft, saveQuotePhotos } from './repository';
 
 const key = (digit: string) => digit.repeat(32);
 
@@ -34,6 +35,47 @@ describe('fotos de la clienta en la cotización', () => {
     expect(await read()).toMatchObject({ title: 'Otro nombre ficticio', photos: [{ key: key('a') }, { key: key('b') }] });
     const { fields } = (await deps.store.getRecord('quote', quote.id))!;
     expect(orderQuoteSnapshot(fields).imageKeys).toBe(JSON.stringify([key('a'), key('b')]));
+  });
+
+  it('el taller las ve en el pedido, leído como lo lee la app', async () => {
+    const { deps, quote, read } = await fixture();
+    await saveQuotePhotos(deps, quote.id, [{ key: key('a') }]);
+    const saved = (await deps.store.getRecord('quote', quote.id))!;
+    await deps.engine.update('quote', quote.id, { status: 'aceptada', acceptedAt: deps.now(), finalPriceCents: (await read()).finalPriceCents ?? 50000 });
+    expect(saved.fields.imageKeys).toBeTruthy();
+    const order = await convertOrder(deps, 'pedido-1', { kind: 'quote', id: quote.id }, defaultDelivery(new Date(deps.now())));
+    const listed = readOrders(await deps.store.listRecords()).orders.find(({ id }) => id === order.id)!;
+    expect(readPhotos(listed.fields)).toEqual([{ key: key('a') }]);
+  });
+
+  it('una foto que llegó del otro teléfono mientras se elegía la mía no se pierde', async () => {
+    const { deps, quote, read } = await fixture();
+    await saveQuotePhotos(deps, quote.id, [{ key: key('a') }]);
+    // Se abrió la galería con una foto; mientras tanto llegó «b».
+    await saveQuotePhotos(deps, quote.id, (saved) => addPhoto(saved, key('b')));
+    await saveQuotePhotos(deps, quote.id, (saved) => addPhoto(saved, key('c')));
+    expect((await read()).photos?.map((photo) => photo.key)).toEqual([key('a'), key('b'), key('c')]);
+    await saveQuotePhotos(deps, quote.id, (saved) => removePhoto(saved, key('a')).photos);
+    expect((await read()).photos?.map((photo) => photo.key)).toEqual([key('b'), key('c')]);
+  });
+
+  it('si la foto llega justo entre leer y guardar, se vuelve a unir', async () => {
+    const { deps, quote, read } = await fixture();
+    let late = true;
+    await saveQuotePhotos(deps, quote.id, (saved) => {
+      if (late) { late = false; void deps.engine.update('quote', quote.id, photoFields([{ key: key('b') }], {}) as never); }
+      return addPhoto(saved, key('c'));
+    });
+    expect((await read()).photos?.map((photo) => photo.key)).toEqual([key('b'), key('c')]);
+  });
+
+  it('la venta en tienda cierra el borrador del que salió, y solo si sigue siendo borrador', async () => {
+    const { deps, quote, read } = await fixture();
+    await closeSoldDraft(deps, quote.id);
+    expect((await read()).status).toBe('cancelada');
+    await closeSoldDraft(deps, quote.id);
+    await closeSoldDraft(deps, 'no-existe');
+    expect((await read()).status).toBe('cancelada');
   });
 
   it('quitarlas todas deja la cotización sin fotos, y «Hacer otra versión» las copia', async () => {

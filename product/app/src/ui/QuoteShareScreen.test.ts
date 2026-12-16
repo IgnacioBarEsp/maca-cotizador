@@ -113,7 +113,7 @@ describe('P-51 · tarjeta de cotización', () => {
     expect(pie).toContain('Anticipo $725.00');
     expect(pie.match(/<button/g)).toHaveLength(1);
     expect(pie).toMatch(/aria-label="Enviar"/);
-    expect(options(html)).toEqual(['Ya la mandé', 'Guardar como ramo nuevo']);
+    expect(options(html)).toEqual(['Ya la mandé', 'Cambiar clienta o fotos', 'Guardar como ramo nuevo']);
     expect(sheet(html, MENU)).toContain('data-open="false"');
   });
 
@@ -130,7 +130,7 @@ describe('P-51 · tarjeta de cotización', () => {
 
   it('un Ramo especial cambia su lista en una hoja, no en un panel dentro de la pantalla (#49)', () => {
     const html = render({}, {}, { description: 'Doce rosas', onChangeDescription() {} });
-    expect(options(html)).toEqual(['Cambiar la lista de flores', 'Ya la mandé', 'Guardar como ramo nuevo']);
+    expect(options(html)).toEqual(['Cambiar la lista de flores', 'Ya la mandé', 'Cambiar clienta o fotos', 'Guardar como ramo nuevo']);
     expect(sheet(html, 'Lista de flores de la tarjeta')).toContain('data-open="false"');
   });
 
@@ -138,7 +138,7 @@ describe('P-51 · tarjeta de cotización', () => {
     const html = render({ clientId: null });
     expect(footer(html)).toMatch(/aria-label="Elegir clienta"/);
     expect(footer(html)).not.toMatch(/aria-label="Enviar"/);
-    expect(options(html)).toEqual(['Guardar como ramo nuevo']);
+    expect(options(html)).toEqual(['Cambiar clienta o fotos', 'Guardar como ramo nuevo']);
   });
 
   it('por responder: «Ya aceptó» en el pie; la otra respuesta, compartir otra vez, otra versión, «No la mandé» y cancelar en «⋮»', () => {

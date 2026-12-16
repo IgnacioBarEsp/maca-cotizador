@@ -36,6 +36,7 @@
 - PR #419. PASS en Vitest de app (1,799), `tsc --noEmit`, flujos y exportaciones web y Android. Pruebas nuevas en `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `quotePhotos.test.ts`.
 - Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con texto al 200 %, sin errores de consola: presupuesto, desde cero, clienta nueva, «Después», fotos, motivo del precio, otra versión y «No la mandé».
 - Sin probar en teléfono: la cámara, la hoja de compartir del sistema y la vibración.
+- Revisión de código del PR #419: un borrador por presupuesto nunca se reabre para otra clienta, «Cambiar clienta o fotos» en la tarjeta, un presupuesto ilegible no deja elegir ramo, las fotos se unen con las del otro teléfono, la venta en tienda cierra su borrador, el pedido enseña las fotos y «Nueva clienta» conserva lo escrito. Pruebas en `budgetDrafts.test.ts`, `quotePhotos.test.ts`, `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `OrdersComponents.test.ts`.
 
 ## F3 Apartar
 

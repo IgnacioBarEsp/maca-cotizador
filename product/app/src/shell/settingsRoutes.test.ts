@@ -29,6 +29,14 @@ describe('navegación de la app (#416)', () => {
     expect(routeLabel({ name: 'Inicio', params: { screen: 'Catalogo' } })).toBe('Catálogo');
   });
 
+  it('una cotización nueva empieza sin el presupuesto ni los borradores de la anterior (#416)', () => {
+    expect(nav).toMatch(/newQuote: \(clientId: string \| null = null\) => \{\s+api\.setMessage\(''\);\s+setBudget\(NO_BUDGET\);/);
+  });
+
+  it('una venta en tienda que salió de una cotización cierra su borrador (#416)', () => {
+    expect(nav.split('function SaleRoute(')[1]?.split('\n}\n')[0]).toContain('closeSoldDraft(deps, draftId)');
+  });
+
   it('la hora y los íconos del teléfono se leen sobre el fondo de todas las pantallas, también el bloqueo (#256)', () => {
     expect(root.match(/<StatusBar\b[^>]*>/g)).toEqual(['<StatusBar style="dark" />']);
     expect(root).toContain("root: { flex: 1, backgroundColor: color.cream }");

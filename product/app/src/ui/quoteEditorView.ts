@@ -59,18 +59,18 @@ export function tariffChips(draft: Pick<QuoteDraft, 'references' | 'finalPriceCe
 
 export interface GainLine {
   cost: string;
-  /** «ganas $640.00» or «pierdes $40.00»: a loss is said with its word, never with a minus sign. */
-  verb: 'ganas' | 'pierdes';
+  /** «tu ganancia: $640.00» or «pierdes $40.00»: a loss is said with its word, never with a minus sign. */
+  verb: 'tu ganancia:' | 'pierdes';
   amount: string;
   loss: boolean;
 }
 
-/** «Te cuesta $400.00 · ganas $640.00» under the price; null while there is no price. */
+/** «Te cuesta $400.00 · tu ganancia: $640.00» under the price; null while there is no price. */
 export function gainLine(draft: Pick<QuoteDraft, 'costCents' | 'finalPriceCents'>): GainLine | null {
   if (draft.finalPriceCents === null) return null;
   const gain = draft.finalPriceCents - draft.costCents;
   const loss = gain < 0;
-  return { cost: formatMoney(draft.costCents), verb: loss ? 'pierdes' : 'ganas', amount: formatMoney(Math.abs(gain)), loss };
+  return { cost: formatMoney(draft.costCents), verb: loss ? 'pierdes' : 'tu ganancia:', amount: formatMoney(Math.abs(gain)), loss };
 }
 
 /** The season switch appears only when it can change something (lote 1, V6): some active supply has a season price. */

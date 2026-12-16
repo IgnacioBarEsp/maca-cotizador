@@ -17,7 +17,8 @@ import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
 import { isPendingQuote } from '../quote/history';
-import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
+import type { NewClientDraft } from '../quote/newClient';
+import { closeSoldDraft, draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
 import { AjustesScreen } from '../ui/AjustesScreen';
@@ -47,6 +48,7 @@ import { overdueOrders } from '../ui/today';
 import { TodayScreen } from '../ui/TodayScreen';
 import { savingInput } from '../ui/useSavingSummary';
 import { TAB_MS, webEntrance, type Entrance } from './motion';
+import { budgetDraft, budgetKey, draftById } from './budgetDrafts';
 import { previousLabel, TAB_LABELS, type StackParams, type TabParams } from './routes';
 
 const Stack = createNativeStackNavigator<StackParams>();
@@ -61,6 +63,9 @@ interface Flow {
   setBudget: (next: Flow['budget']) => void;
   special: { picks: ScratchPick[]; query: string; budgetCents: number | null; clientId?: string | null; draftId?: string };
   setSpecial: (next: Flow['special']) => void;
+  /** Lo escrito en «Nueva clienta» sin guardar: sigue ahí al ir a la receta y volver. */
+  clientForm: { quoteId: string; form: NewClientDraft } | null;
+  setClientForm: (next: Flow['clientForm']) => void;
   /** Lo que dejó dicho la ficha de un ramo o de un insumo; Catálogo lo muestra al volver. */
   catalogResult: CatalogResult | null;
   setCatalogResult: (next: CatalogResult | null) => void;
@@ -80,7 +85,7 @@ type Props<T extends keyof StackParams> = NativeStackScreenProps<StackParams, T>
 
 /** Las acciones que varias pantallas comparten: abrir una cotización, un pedido, apartar. */
 function useActions() {
-  const { api } = useShell();
+  const { api, setBudget } = useShell();
   const nav = useNavigation<Nav>();
   return {
     nav,
@@ -92,6 +97,7 @@ function useActions() {
     openOrder: (id: string) => nav.navigate('Pedido', { id }),
     newQuote: (clientId: string | null = null) => {
       api.setMessage('');
+      setBudget(NO_BUDGET);
       nav.navigate('NuevaCotizacion', { clientId });
     },
     beginQuote: (model: ModelRecord, clientId: string | null = null) => {
@@ -239,7 +245,7 @@ function NewQuoteRoute({ navigation, route }: Props<'NuevaCotizacion'>) {
       const model = api.catalog?.models.find(({ id }) => id === option.modelId);
       if (!api.catalog || !model) return;
       try {
-        const reopened = savedDraft(api, budget.drafts?.[budgetKey(model.id, option.variantId, budgetCents)]);
+        const reopened = budgetDraft(api.quoteData?.quotes ?? [], budget.drafts, budgetKey(model.id, option.variantId, budgetCents), clientId ?? null);
         adjust(reopened ? draftFromRecord(reopened)
           : openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode));
       } catch {
@@ -248,12 +254,7 @@ function NewQuoteRoute({ navigation, route }: Props<'NuevaCotizacion'>) {
     }} />;
 }
 
-const budgetKey = (modelId: string | null, variantId: string | null, budgetCents: number | null) => `${modelId}|${variantId ?? ''}|${budgetCents}`;
-
-function savedDraft(api: SessionApi, id: string | undefined) {
-  const record = id ? api.quoteData?.quotes.find((item) => item.id === id) : undefined;
-  return record?.status === 'borrador' ? record : undefined;
-}
+const savedDraft = (api: SessionApi, id: string | undefined) => draftById(api.quoteData?.quotes ?? [], id);
 
 function SpecialRoute({ navigation, route }: Props<'Especial'>) {
   const { api, special, setSpecial } = useShell();
@@ -323,10 +324,10 @@ function AdjustRoute({ navigation, route }: Props<'Ajustar'>) {
 
 /** Paso 4. */
 function ClientRoute({ navigation, route }: Props<'ParaQuien'>) {
-  const { api } = useShell();
+  const { api, clientForm, setClientForm } = useShell();
   const { startOrder } = useActions();
   const { quote } = route.params;
-  return <ClientStep api={api} quote={quote} backLabel={useBackLabel(route.key)} onBack={() => { api.setMessage(''); navigation.goBack(); }}
+  return <ClientStep api={api} kept={clientForm?.quoteId === quote.id ? clientForm.form : null} onKeep={(form) => setClientForm(form && { quoteId: quote.id, form })} quote={quote} backLabel={useBackLabel(route.key)} onBack={() => { api.setMessage(''); navigation.goBack(); }}
     onNext={(record) => { api.setMessage(''); navigation.navigate('Cotizacion', { quote: record }); }}
     onStoreSale={api.ordersEnabled ? () => startOrder({ kind: 'counter', id: randomUUID(), draft: draftFromRecord(savedDraft(api, quote.id) ?? quote) }) : undefined} />;
 }
@@ -371,8 +372,14 @@ function SalePickRoute({ navigation }: Props<'VentaRamos'>) {
 function SaleRoute({ navigation, route }: Props<'Venta'>) {
   const { api } = useShell();
   const { finishOrder } = useActions();
-  return <StoreSale api={api} orderId={route.params.orderId} source={route.params.source} backLabel={useBackLabel(route.key)}
-    onBack={navigation.goBack} onFinished={finishOrder} />;
+  const { source } = route.params;
+  // Si la venta salió de una cotización a medias, ese borrador ya no espera nada.
+  const draftId = source.kind === 'counter' ? source.draft.id : null;
+  return <StoreSale api={api} orderId={route.params.orderId} source={source} backLabel={useBackLabel(route.key)}
+    onBack={navigation.goBack} onFinished={(order, ...rest) => {
+      finishOrder(order, ...rest);
+      if (draftId) void api.change((deps) => closeSoldDraft(deps, draftId));
+    }} />;
 }
 
 function OrderRoute({ navigation, route }: Props<'Pedido'>) {
@@ -517,7 +524,8 @@ function FlowProvider({ api, children }: { api: SessionApi; children: ReactNode 
   const [budget, setBudget] = useState(NO_BUDGET);
   const [special, setSpecial] = useState(NO_SPECIAL);
   const [catalogResult, setCatalogResult] = useState<CatalogResult | null>(null);
-  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, catalogResult, setCatalogResult }}>{children}</ShellContext.Provider>;
+  const [clientForm, setClientForm] = useState<Flow['clientForm']>(null);
+  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, clientForm, setClientForm, catalogResult, setCatalogResult }}>{children}</ShellContext.Provider>;
 }
 
 /** Tocar un aviso del teléfono abre su pedido, o Precios con la promoción de la fecha. */
