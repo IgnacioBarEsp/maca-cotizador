@@ -287,6 +287,29 @@ describe('paso 8 · cómo se entrega', () => {
     expect(selected()).toEqual([]);
   });
 
+  it('quien recoge y quien recibe conservan sus nombres por separado al cambiar de modalidad', async () => {
+    await mount();
+    await day('2026-12-19');
+    await press();
+    await deliver();
+    await tap('Tarde');
+    await write('Quién recibe (opcional)', 'Ana Ficticia');
+    const pickupLabel = 'Si recoge otra persona, ¿quién? (opcional)';
+    const pickup = () => act(async () => { ui.segmented.get('Entrega')!.onChange('recoleccion'); });
+    await pickup();
+    expect(field(pickupLabel).value).toBe('');
+    await write(pickupLabel, 'Luz Ficticia');
+    await deliver();
+    expect(field('Quién recibe (opcional)').value).toBe('Ana Ficticia');
+    await pickup();
+    expect(field(pickupLabel).value).toBe('Luz Ficticia');
+    await write(pickupLabel, '');
+    await press();
+    await answer('no');
+    await press();
+    expect(saved()).toMatchObject({ modality: 'recoleccion', recipientName: '', pickupByOther: false });
+  });
+
   it('un costo mal escrito no pasa como cero', async () => {
     await mount();
     await day('2026-12-19');

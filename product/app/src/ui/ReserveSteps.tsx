@@ -149,7 +149,7 @@ export function ReserveDelivery({ api, backLabel, onBack, draft, onDraft, onNext
       {delivery ? null : (
         <>
           <SystemField label="Hora (opcional)" hint={clockHint(draft.time)} value={draft.time} onChangeText={(time) => onDraft({ time })} />
-          <SystemField label="Si recoge otra persona, ¿quién? (opcional)" value={draft.recipient} onChangeText={(recipient) => onDraft({ recipient })} />
+          <SystemField label="Si recoge otra persona, ¿quién? (opcional)" value={draft.pickupName} onChangeText={(pickupName) => onDraft({ pickupName })} />
         </>
       )}
       {delivery && shifts.length === 0 ? null

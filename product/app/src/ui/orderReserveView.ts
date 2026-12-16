@@ -17,6 +17,7 @@ export interface ReserveDraft {
   address: string;
   refs: string;
   recipient: string;
+  pickupName: string;
   phone: string;
   zoneId: string | null;
   shipping: string;
@@ -33,7 +34,7 @@ export interface ReserveDraft {
 }
 
 export const NEW_RESERVE: ReserveDraft = {
-  date: null, modality: 'recoleccion', shiftId: null, time: '', address: '', refs: '', recipient: '', phone: '', zoneId: null, shipping: '', card: '',
+  date: null, modality: 'recoleccion', shiftId: null, time: '', address: '', refs: '', recipient: '', pickupName: '', phone: '', zoneId: null, shipping: '', card: '',
   received: null, mode: 'sugerido', allCents: null, other: '', method: null, paidOn: null,
 };
 
@@ -121,7 +122,7 @@ export const NO_DEPOSIT_AGREED = 'La cotización no pide anticipo';
 
 export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary): DeliveryInput {
   const delivery = draft.modality === 'envio';
-  const recipient = draft.recipient.trim();
+  const recipient = delivery ? draft.recipient : draft.pickupName;
   return {
     modality: draft.modality,
     deliveryDate: draft.date ?? '',
@@ -131,10 +132,10 @@ export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary): Del
     shippingCents: shippingCents(draft) ?? 0,
     address: delivery ? draft.address : undefined,
     addressRefs: delivery ? draft.refs : undefined,
-    recipientName: draft.recipient,
+    recipientName: recipient,
     recipientPhone: delivery ? draft.phone : undefined,
     cardMessage: draft.card,
-    pickupByOther: !delivery && recipient !== '',
+    pickupByOther: !delivery && recipient.trim() !== '',
     advanceReason: !draft.received && summary.suggested <= 0 ? NO_DEPOSIT_AGREED : undefined,
     payment: reservationPayment(draft.received
       ? { received: true, amountCents: summary.advance, method: draft.method, effectiveDate: draft.paidOn ?? '' }
