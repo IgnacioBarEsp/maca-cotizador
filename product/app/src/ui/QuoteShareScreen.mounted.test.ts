@@ -1,5 +1,5 @@
 // Tarjeta de cotización (P-51, QA R2 del #406, m1 y m6): la pantalla montada de verdad (react-dom/client sobre un DOM
-// falso) y manejada como la florista: el pie «Compartir», «⋮», la hoja de cancelar y el «Deshacer» de la banda y del
+// falso) y manejada como la florista: el pie «Enviar», «⋮», la hoja de cancelar y el «Deshacer» de la banda y del
 // aviso flotante. Lo escrito va a un almacén real en memoria. Los componentes del sistema son dobles que guardan sus
 // props por etiqueta; el aviso flotante es un doble de `useToast` que recuerda lo que muestra. Datos ficticios.
 import { act, createElement, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -11,6 +11,7 @@ const ui = vi.hoisted(() => {
     notices: [] as Record<string, any>[],
     options: [] as Record<string, any>[],
     sheets: new Map<string, Record<string, any>>(),
+    title: null as string | null,
     topBar: null as Record<string, any> | null,
     footer: null as Record<string, any> | null,
     confirm: null as Record<string, any> | null,
@@ -18,7 +19,7 @@ const ui = vi.hoisted(() => {
     toast: null as { text: string; onUndo?: () => void } | null,
     // useBack corre en el cuerpo de la tarjeta, antes que sus hijos: cada render empieza con el registro limpio.
     reset() {
-      state.notices = []; state.options = []; state.sheets.clear(); state.topBar = null; state.footer = null; state.confirm = null;
+      state.notices = []; state.options = []; state.sheets.clear(); state.topBar = null; state.title = null; state.footer = null; state.confirm = null;
     },
   };
   return state;
@@ -32,7 +33,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: <T,>(styles: T) => styles },
   View: pass,
   ScrollView: pass,
-  Text: () => null,
+  Text: (props: Props) => { if (props.accessibilityRole === 'header') ui.title = props.children; return null; },
   Image: () => null,
   AppState: { addEventListener: () => ({ remove() {} }) },
 }));
@@ -191,7 +192,7 @@ async function mount() {
     } as unknown as SessionApi;
     return createElement(QuoteShareScreen, {
       api, quote, description: 'Doce rosas ficticias', photoKey: null, backLabel: 'Cotizaciones',
-      onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {},
+      onBack() {}, onAdjust() {}, onClient() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {},
     });
   }
 
@@ -208,7 +209,7 @@ async function settle() {
   for (let round = 0; round < 30; round += 1) await act(async () => { await Promise.resolve(); });
 }
 
-const title = () => ui.topBar!.title as string;
+const title = () => ui.title;
 const band = () => ui.notices.find((notice) => notice.testID === 'aviso-aviso') ?? null;
 /** Todo «Deshacer» que la florista podría tocar ahora: en la banda o en el aviso flotante. */
 const undos = () => [
@@ -217,7 +218,7 @@ const undos = () => [
 ];
 
 async function share() {
-  expect(ui.footer!.action.label).toBe('Compartir');
+  expect(ui.footer!.action.label).toBe('Enviar');
   expect(ui.footer!.action.disabled).toBe(false);
   await act(async () => { ui.footer!.action.onPress(); });
   await settle();
@@ -243,10 +244,10 @@ async function cancelQuote() {
 describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)', () => {
   it('sin hoja de compartir, el aviso largo va a la banda con «Deshacer»; tocarlo la deja «Lista para enviar»', async () => {
     const { writes, stored } = await mount();
-    expect(title()).toBe('Lista para enviar');
+    expect(title()).toBe('Revisa y envía');
     shareCtl.result = 'downloaded-and-copied';
     await share();
-    expect(title()).toBe('Por responder');
+    expect(title()).toBe('Esperando respuesta de Lía');
     expect(await stored()).toBe('enviada');
     expect(ui.toast).toBeNull();
     const shown = band();
@@ -257,7 +258,7 @@ describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)',
     await settle();
     expect(writes).toEqual(['enviada', 'borrador']);
     expect(await stored()).toBe('borrador');
-    expect(title()).toBe('Lista para enviar');
+    expect(title()).toBe('Revisa y envía');
     expect(band()).toBeNull();
   });
 
@@ -272,14 +273,14 @@ describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)',
     await act(async () => { vi.advanceTimersByTime(200); });
     expect(band()).toMatchObject({ text: LONG, action: undefined });
     expect(undos()).toEqual([]);
-    expect(title()).toBe('Por responder');
+    expect(title()).toBe('Esperando respuesta de Lía');
   });
 
   it('m6 · compartir con aviso flotante y luego cancelar: ya no queda ningún «Deshacer»', async () => {
     const { stored } = await mount();
     await share();
-    expect(title()).toBe('Por responder');
-    expect(undos()).toEqual(['flotante: Quedó por responder.']);
+    expect(title()).toBe('Esperando respuesta de Lía');
+    expect(undos()).toEqual(['flotante: Queda esperando respuesta de Lía.']);
     await cancelQuote();
     expect(await stored()).toBe('cancelada');
     expect(title()).toBe('Cancelada');
@@ -301,8 +302,8 @@ describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)',
     const first = await mount();
     await menu('Ya la mandé');
     expect(await first.stored()).toBe('enviada');
-    expect(title()).toBe('Por responder');
-    expect(ui.toast).toEqual({ text: 'Quedó por responder.', onUndo: undefined });
+    expect(title()).toBe('Esperando respuesta de Lía');
+    expect(ui.toast).toEqual({ text: 'Le mandaste la cotización a Lía.', onUndo: undefined });
     expect(undos()).toEqual([]);
     await act(async () => root?.unmount());
     root = null;
@@ -310,11 +311,11 @@ describe('P-51 · «Deshacer» de la tarjeta montada (QA R2 del #406, m1 y m6)',
 
     const second = await mount();
     await share();
-    expect(ui.toast?.text).toBe('Quedó por responder.');
+    expect(ui.toast?.text).toBe('Queda esperando respuesta de Lía.');
     expect(ui.toast?.onUndo).toBeTypeOf('function');
     await act(async () => { ui.toast!.onUndo!(); });
     await settle();
     expect(await second.stored()).toBe('borrador');
-    expect(title()).toBe('Lista para enviar');
+    expect(title()).toBe('Revisa y envía');
   });
 });

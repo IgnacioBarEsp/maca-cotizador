@@ -49,12 +49,12 @@ async function jpegOverBackground(uri: string): Promise<StoredImage | null> {
   return null;
 }
 
-export async function takePhoto(source: 'camera' | 'library'): Promise<PhotoResult> {
+export async function takePhoto(source: 'camera' | 'library', { crop = true }: { crop?: boolean } = {}): Promise<PhotoResult> {
   const permission = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     return { problem: source === 'camera' ? 'Para tomar la foto, permite que MACA use la cámara en los ajustes del teléfono.' : 'Para elegir una foto, permite que MACA vea tus fotos en los ajustes del teléfono.' };
   }
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 1 };
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], ...(crop ? { allowsEditing: true, aspect: [4, 3] } : {}), quality: 1 };
   const picked = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (picked.canceled || !picked.assets[0]) return { cancelled: true };
   const asset = picked.assets[0];

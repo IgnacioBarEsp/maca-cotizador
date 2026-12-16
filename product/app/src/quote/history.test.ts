@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterQuotes, HISTORY_FILTERS } from './history';
+import { filterQuotes, HISTORY_FILTERS, pendingOrder } from './history';
 import type { QuoteRecord } from './repository';
 
 describe('quote history filtering', () => {
@@ -49,4 +49,14 @@ describe('«Pendientes» en la lista de cotizaciones (P-34, #356)', () => {
     expect(filterQuotes(quotes, '', 'pendientes', now, new Map(), new Map()).map((quote) => quote.id)).toEqual(['espera', 'vencida', 'borrador']);
     expect(HISTORY_FILTERS[0]).toBe('pendientes');
   });
+});
+
+it('ordena marcas de tiempo con y sin milisegundos del mismo estado (#171)', () => {
+  const q = (id: string, createdAt: string) => ({ id, status: 'borrador', createdAt, sentAt: null, validUntil: null }) as unknown as QuoteRecord;
+  const quotes = [
+    q('sin-ms-antigua', '2026-12-03T10:00:00Z'), q('sin-ms-media', '2026-12-03T10:00:00.500Z'),
+    q('con-ms-reciente', '2026-12-03T10:00:00.900Z'), q('mas-vieja', '2026-12-02T10:00:00Z'),
+  ];
+  expect(pendingOrder(quotes, new Date('2026-12-04T10:00:00Z')).map((quote) => quote.id))
+    .toEqual(['con-ms-reciente', 'sin-ms-media', 'sin-ms-antigua', 'mas-vieja']);
 });

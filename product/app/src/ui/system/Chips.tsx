@@ -64,7 +64,9 @@ export interface ChipProps {
 
 export function Chip({ label, selected, onPress, detail, role = 'button', icon, disabled = false, accessibilityLabel, accessibilityHint, style, controlRef }: ChipProps) {
   const { c, t } = useSystem();
-  const look = chipLook(c, selected);
+  // Un modo apagado se enciende al tocarlo: va en el azul de lo que se toca, igual que el atajo que tiene al lado.
+  const base = chipLook(c, selected);
+  const look = role === 'switch' && !selected ? { ...base, text: c.link } : base;
   const mark = icon ?? (look.check ? Check : null);
   const state = role === 'button' ? { selected, disabled } : { checked: selected, disabled };
   // react-native-web 0.21 no lee accessibilityState: en la web el estado viaja también en aria-* (Android lee los dos).

@@ -1,14 +1,20 @@
 // «Ramo especial» (#49, P-09 variante A, F-03): armar un ramo desde cero con las flores e insumos del catálogo.
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
-import { formatMoney, keepTogether } from '../catalog/format';
+import { formatMoney, stepQuantity } from '../catalog/format';
 import { pickQty, scratchFullCents, type ScratchPick } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Empty, Notice, RecipeRow, Screen, SearchBox, Stepper, Tap, Title, useBack } from './kit';
-import { theUnit, unitPriceCents, unitWord } from './labels';
-import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
-import { color, fontAssets, space, TARGET, type } from './theme';
+import { useBack } from './kit';
+import { unitWord } from './labels';
+import { ActionFooter } from './system/ActionFooter';
+import { ListRow } from './system/ListRow';
+import { Notice } from './system/Notice';
+import { SystemSearch } from './system/SearchField';
+import { Stepper } from './system/Stepper';
+import { useSystem } from './system/SystemProvider';
+import { TopBar } from './system/TopBar';
+import { spacing } from './system/tokens';
 
 /**
  * Under the total, when the amount came from «Por presupuesto»: «Quedan $125.20» or «Te pasas $93.20» (P-09, round 2).
@@ -62,6 +68,7 @@ export function SpecialScreen({ api, picks, query, budgetCents, useSeasonPrices 
   useSeasonPrices?: boolean; backLabel: string;
   onChangePicks: (picks: ScratchPick[]) => void; onChangeQuery: (query: string) => void; onBack: () => void; onNext: () => void;
 }) {
+  const { c, t } = useSystem();
   useBack(onBack, api.phase === 'lista');
   // Rows only move when the screen opens or the search changes, never under the finger.
   const [risen, setRisen] = useState(() => pickedIds(picks));
@@ -75,66 +82,38 @@ export function SpecialScreen({ api, picks, query, budgetCents, useSeasonPrices 
   const amounts = new Map(picks.map((pick) => [pick.materialId, pick.qty]));
   const shown = listOrder(searchMaterials(active, query), risen);
   const fullCents = scratchFullCents(catalog.materials, catalog.factors, picks, useSeasonPrices);
-  const ready = fullCents !== null;
+  const step = (id: string, qty: string, up: boolean) => onChangePicks(setPick(picks, id, stepQuantity(pickQty(qty) ?? '0', 1, up ? 1 : -1) ?? '0'));
 
   return (
-    <View style={styles.page}>
-      <BackBar label={backLabel} onPress={onBack} />
-      <Screen footer={(
-        <View style={styles.footer} testID="special-footer">
-          <View style={styles.sum}>
-            <Text style={styles.total} maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}>{formatMoney(fullCents ?? 0)}</Text>
-            <Text style={type.small}>{`al ${keepTogether('100 %')}`}</Text>
-            {budgetCents !== null && (
-              <Text style={[type.small, styles.balance]} testID="special-balance" accessibilityLiveRegion="polite">
-                {scratchBalance(budgetCents, fullCents)}
-              </Text>
-            )}
-          </View>
-          <Tap instant style={styles.next} disabled={!ready} onPress={onNext}
-            accessibilityLabel={ready ? `Seguir con ${formatMoney(fullCents)} al 100 %` : 'Seguir, elige al menos una flor o insumo'}>
-            <Text style={[styles.nextText, !ready && styles.nextDisabled]}>Seguir</Text>
-          </Tap>
-        </View>
-      )}>
-        <Title>Ramo especial</Title>
-        <SearchBox plain value={query} onChangeText={search} placeholder="Busca una flor o insumo" />
-        {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
-        {active.length === 0 ? (
-          <Empty title="Aún no hay flores ni insumos">
-            <Body muted center>Agrega tus flores e insumos con su precio en «Catálogo» para armar un ramo aquí.</Body>
-          </Empty>
-        ) : shown.length === 0 ? (
-          <Body muted>{`No encontré «${query.trim()}» en tus flores e insumos.`}</Body>
-        ) : (
-          <View accessibilityRole="list" accessibilityLabel="Flores e insumos">
-            {shown.map((material, index) => {
-              const qty = amounts.get(material.id) ?? '0';
-              return (
-                <RecipeRow key={material.id} plain first={index === 0} name={material.name}
-                  detail={`${formatMoney(unitPriceCents(material))} ${theUnit(material.recipeUnit)}`}
-                  stepper={<Stepper allowZero value={qty} step={1} name={material.name} unit={unitWord(material.recipeUnit, Number(qty))}
-                    invalid={unreadableQty(qty)} onChange={(next) => onChangePicks(setPick(picks, material.id, next))} />} />
-              );
-            })}
-          </View>
-        )}
-      </Screen>
+    <View style={[styles.page, { backgroundColor: c.bg }]}>
+      <TopBar backLabel={backLabel} onBack={onBack} />
+      <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>Armar desde cero</Text>
+        {active.length > 0 ? <SystemSearch value={query} onChangeText={search} placeholder="Buscar flor o insumo" /> : null}
+        {api.message !== '' && <Notice tone="terracota" text={api.message} />}
+        {active.length === 0 ? <Text style={[t.body, { color: c.meta }]}>Aún no hay flores ni insumos. Agrégalos con su precio en tu Catálogo.</Text>
+          : shown.length === 0 ? <Text style={[t.body, { color: c.meta }]}>{`No encontré «${query.trim()}» en tus flores e insumos.`}</Text> : (
+            <View accessibilityRole="list" accessibilityLabel="Flores e insumos">
+              {shown.map((material) => {
+                const qty = amounts.get(material.id) ?? '0';
+                return (
+                  <ListRow key={material.id} title={material.name}
+                    trailing={<Stepper label={material.name} labelHidden unit={unitWord(material.recipeUnit, Number(qty))} value={Number(pickQty(qty) ?? 0)} step={1} min={0}
+                      onChange={(next) => step(material.id, qty, next > Number(pickQty(qty) ?? 0))}
+                      input={{ text: qty, onChangeText: (text) => onChangePicks(setPick(picks, material.id, text)), invalid: unreadableQty(qty) }} />} />
+                );
+              })}
+            </View>
+          )}
+      </ScrollView>
+      <ActionFooter figure={formatMoney(fullCents ?? 0)} money="total" detail={budgetCents === null ? undefined : scratchBalance(budgetCents, fullCents)}
+        detailTone={budgetCents !== null && (fullCents ?? 0) > budgetCents ? 'terracota' : 'meta'}
+        action={{ label: 'Continuar', disabled: fullCents === null, reason: fullCents === null ? 'Elige una flor' : undefined, onPress: onNext }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.cream },
-  footer: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.sm,
-    paddingHorizontal: space.xl, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.cream,
-  },
-  sum: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.xs, flexShrink: 1 },
-  // The sum stays on one line: it grows at most to 1.2× with the text, like the quote price (#190).
-  total: { fontFamily: fontAssets.serif, fontSize: cappedSize(24, ONE_LINE_MAX_SCALE), color: color.ink },
-  balance: { fontFamily: fontAssets.sansSemibold, color: color.text },
-  next: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'flex-end' },
-  nextText: { ...type.button, color: color.blue },
-  nextDisabled: { color: color.muted },
+  page: { flex: 1 },
+  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.s32, gap: spacing.s16 },
 });

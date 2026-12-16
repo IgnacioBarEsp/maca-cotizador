@@ -7,13 +7,14 @@ export type TabParams = { Hoy: undefined; Pedidos: undefined; Catalogo: undefine
 
 export type StackParams = {
   Inicio: NavigatorScreenParams<TabParams> | undefined;
-  NuevaCotizacion: undefined;
-  ElegirRamo: { clientId: string | null };
-  Presupuesto: undefined;
+  /** Elegir el ramo. Desde la ficha de una clienta, la cotización ya es para ella. */
+  NuevaCotizacion: { clientId: string | null };
   Especial: undefined;
   Cotizaciones: { sinPedido?: boolean };
   /** `version` cambia cuando el registro guardado sustituye al borrador: la pantalla se monta otra vez con él. */
-  Cotizacion: { quote: QuoteDraft | QuoteRecord; version?: number };
+  Ajustar: { quote: QuoteDraft; version?: number };
+  ParaQuien: { quote: QuoteRecord };
+  Cotizacion: { quote: QuoteRecord };
   Apartar: { source: Extract<OrderSource, { kind: 'quote' }>; orderId: string };
   VentaRamos: undefined;
   Venta: { source: Extract<OrderSource, { kind: 'counter' }>; orderId: string };
@@ -43,7 +44,7 @@ export type StackParams = {
 export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos: 'Pedidos', Catalogo: 'Catálogo', Clientas: 'Clientas' };
 
 const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
-  NuevaCotizacion: 'Nueva cotización', ElegirRamo: 'Ramos', Presupuesto: 'Por presupuesto', Especial: 'Ramo especial',
+  NuevaCotizacion: 'Ramos', Especial: 'Desde cero', Ajustar: 'Receta', ParaQuien: 'Clienta',
   Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Apartar', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
   Pedido: 'Pedido', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
   Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Temporada: 'Resultados', Cuenta: 'Cuenta',

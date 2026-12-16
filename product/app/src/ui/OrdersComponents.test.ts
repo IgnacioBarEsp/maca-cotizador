@@ -64,6 +64,8 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('expo-crypto', () => ({}));
+vi.mock('../platform/photo', () => ({ takePhoto: vi.fn() }));
+vi.mock('./system/PhotoCard', () => ({ PhotoFrame: () => null }));
 vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
@@ -426,6 +428,13 @@ describe('Contacto y costo en Datos del envío', () => {
   const detail = (overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
     api: { ...api, phase: 'lista' }, order: { ...order, ...overrides }, onBack() {}, onAgenda() {}, recovered: false,
   }));
+
+  it('el taller ve en el pedido las fotos que mandó la clienta (#416)', () => {
+    const fields = { ...order.fields, imageKeys: JSON.stringify(['a'.repeat(32), 'b'.repeat(32)]), imageNotes: JSON.stringify({ ['a'.repeat(32)]: 'Como esta' }) };
+    const draw = (over: Partial<OrderRecord>) => renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, ...over }, onBack() {}, onAgenda() {}, recovered: false } as never));
+    expect(draw({ fields })).toMatch(/Fotos de la clienta.*aria-label="Como esta".*aria-label="Foto de la clienta 2"/);
+    expect(draw({})).not.toContain('Fotos de la clienta');
+  });
 
   it('muestra el teléfono mexicano y sus acciones junto al cargo de envío', () => {
     const markup = detail({ fields: { recipientPhone: '(55) 5000 0001' } });
