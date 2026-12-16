@@ -51,7 +51,9 @@ vi.mock('./system/SystemProvider', () => ({
   SystemProvider: ({ children }: { children?: ReactNode }) => children ?? null,
   useSystem: () => ({ c: {}, t: {} }),
 }));
-vi.mock('./system/Notice', () => ({ Notice: ({ text, tone }: { text: string; tone?: string }) => createElement('aside', { 'data-tone': tone }, text) }));
+// Del botón del aviso interesa lo que oye el lector: «Volver a leer el pedido».
+vi.mock('./system/Notice', () => ({ Notice: ({ text, tone, action }: { text: string; tone?: string; action?: { label: string; accessibilityLabel?: string; disabled?: boolean } }) =>
+  createElement(Fragment, null, createElement('aside', { 'data-tone': tone }, text), action ? createElement('button', { disabled: action.disabled }, action.accessibilityLabel ?? action.label) : null) }));
 vi.mock('./system/ActionFooter', () => ({ ActionFooter: ({ action }: { action: { label: string; disabled?: boolean } }) => createElement('button', { disabled: action.disabled }, action.label) }));
 vi.mock('./system/BottomSheet', () => ({ SystemSheet: () => null }));
 vi.mock('./system/Button', () => ({ SystemButton: () => null }));

@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', () => ({ Platform: { OS: 'web' }, StyleSheet: { create: (styles: object) => styles } }));
 vi.mock('expo', () => ({ requireNativeModule: () => ({}) }));
 vi.mock('expo-crypto', () => ({}));
-vi.mock('./kit', () => ({ scalableSize: (size: number) => size }));
+// Aquí solo se usan las decisiones de la carga, no su dibujo.
+for (const piece of ['BottomSheet', 'Button', 'ListRow', 'Notice', 'SystemProvider', 'TextField', 'Toast', 'TopBar']) vi.doMock(`./system/${piece}`, () => ({}));
+vi.mock('./back', () => ({}));
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
@@ -22,8 +24,9 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
 
   it('salir de la carga desde Excel con avance pregunta con la ventana de la casa; descartar sale y avisa a Catálogo', () => {
     const screen = source('ImportScreen.tsx');
-    expect(screen).toMatch(/<ConfirmWindow open=\{leaving\}/);
-    expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);/);
+    expect(screen).toMatch(/<SystemSheet open=\{leaving\} title="¿Salir sin cargar la lista\?" onClose=\{stay\}/);
+    expect(screen).toMatch(/destructive label="Descartar la carga" onPress=\{discard\}/);
+    expect(screen).toMatch(/const discard = \(\) => \{[\s\S]*?request\.current \+= 1;[\s\S]*?onDone\(''\);/);
     // El botón de atrás del teléfono hace lo mismo que «‹ Catálogo».
     expect(screen).toContain("useBack(back, api.phase === 'lista');");
   });
@@ -61,7 +64,7 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
 
   it('al cerrar la ventana de la carga el foco vuelve a «‹ Catálogo», como en el ramo y el insumo (revisión M2)', () => {
     const screen = source('ImportScreen.tsx');
-    expect(screen).toMatch(/onClose=\{\(\) => \{\s*setLeaving\(false\);\s*focusBack\(\);\s*\}\}/);
+    expect(screen).toMatch(/const stay = \(\) => \{\s*setLeaving\(false\);\s*focusBack\(\);\s*\}/);
     expect(screen).toMatch(/const focusBack = \(\) => \{[\s\S]*?backControl\.current[\s\S]*?setAccessibilityFocus/);
   });
 

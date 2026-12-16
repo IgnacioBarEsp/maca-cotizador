@@ -22,12 +22,11 @@ const ui = vi.hoisted(() => {
     notices: [] as Record<string, any>[],
     texts: [] as string[],
     footer: null as Record<string, any> | null,
-    reread: null as Record<string, any> | null,
     back: null as (() => void) | null,
     // useBack corre una vez en el cuerpo de la pantalla, antes que sus hijos: cada render empieza con el registro limpio.
     reset() {
       state.chips.clear(); state.fields.clear(); state.segmented.clear(); state.groups.clear();
-      state.topBar = null; state.notices = []; state.texts = []; state.footer = null; state.calendar = null; state.days = null; state.reread = null;
+      state.topBar = null; state.notices = []; state.texts = []; state.footer = null; state.calendar = null; state.days = null;
     },
   };
   return state;
@@ -66,7 +65,6 @@ vi.mock('./kit', async () => {
     useBack: (fn: () => void) => { ui.reset(); ui.back = fn; },
     Notice: ({ children }: Props) => { ui.notices.push({ text: textOf(children), where: useContext(ui.place) }); return null; },
     Body: ({ children }: Props) => { ui.texts.push(textOf(children)); return null; },
-    Button: (props: Props) => { ui.reread = props; return null; },
   };
 });
 vi.mock('./system/TopBar', () => ({ TopBar: (props: Props) => { ui.topBar = props; return null; } }));
@@ -587,11 +585,11 @@ describe('paso 9 · anticipo', () => {
     const reread = vi.fn(async () => false);
     await rerender({ viewStale: true, message: REFRESH_FAILED, reread });
     expect(ui.notices.filter(({ text }) => text === REFRESH_FAILED)).toEqual([expect.objectContaining({ where: expect.objectContaining({ scroll: true }) })]);
-    expect(ui.reread).toMatchObject({ label: 'Volver a leer', disabled: false });
-    await act(async () => { ui.reread!.onPress(); });
+    const action = () => ui.notices.find(({ text }) => String(text).startsWith(REFRESH_FAILED))!.action;
+    expect(action()).toMatchObject({ label: 'Volver a leer', accessibilityLabel: 'Volver a leer', disabled: false });
+    await act(async () => { action().onPress(); });
     expect(reread).toHaveBeenCalledTimes(1);
-    expect(has('No se pudo volver a leer. Prueba otra vez.')).toBe(true);
-    expect(notices()).toContain(REFRESH_FAILED);
+    expect(notices()).toContain(`${REFRESH_FAILED} No se pudo volver a leer. Prueba otra vez.`);
     await back();
     expect(notices()).toContain(REFRESH_FAILED);
     await rerender({ viewStale: false });
