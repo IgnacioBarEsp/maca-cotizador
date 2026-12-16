@@ -27,17 +27,17 @@ it('identifica la versión guardada en un conflicto sin atribuirla a una cuenta'
   );
 });
 
-it('un aviso de precios usa el nombre Precios y descuentos', () => {
+it('un aviso de precios usa el nombre Precios', () => {
   expect(failedChangeNotice({ localSeq: 3, op: { ...op, entity: 'setting', entityId: 'global' }, record: null, reason: 'bad_fields:factors:lista' }))
-    .toMatch(/^Precios y descuentos\b/);
+    .toMatch(/^Precios\b/);
 });
 
 it.each([
-  [{ quoteValidDays: 10 }, 'quoteValidDays', 'Reglas de tus cotizaciones'],
-  [{ depositPercent: 30 }, 'depositPercent', 'Reglas de tus cotizaciones'],
-  [{ quoteValidDays: 10, depositPercent: 30 }, 'quoteValidDays', 'Reglas de tus cotizaciones'],
-  [{ factors: '[]' }, 'factors', 'Precios y descuentos'],
-  [{ factors: '[]', depositPercent: 30 }, 'depositPercent', 'Precios y descuentos'],
+  [{ quoteValidDays: 10 }, 'quoteValidDays', 'Reglas de cotización'],
+  [{ depositPercent: 30 }, 'depositPercent', 'Reglas de cotización'],
+  [{ quoteValidDays: 10, depositPercent: 30 }, 'quoteValidDays', 'Reglas de cotización'],
+  [{ factors: '[]' }, 'factors', 'Precios'],
+  [{ factors: '[]', depositPercent: 30 }, 'depositPercent', 'Precios'],
 ] as const)('señala la pantalla de recuperación para %j en rechazos y conflictos', (fields, field, title) => {
   const settingOp = { ...op, entity: 'setting' as const, entityId: 'global', fields };
   const current = { ...record, entity: 'setting' as const, id: 'global', fields: { factors: '[]', quoteValidDays: 10, depositPercent: 30 } };

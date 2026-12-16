@@ -38,7 +38,7 @@ const SOURCES = [
 const BANNED: { word: RegExp; instead: string }[] = [
   // The old «Más» tab. «Más detalles» of the supply sheet is the row approved in round 3 of that sheet (#120).
   { word: /\bMás\b(?! detalles)/, instead: 'Ajustes u otro nombre que describa la acción' },
-  { word: /mis precios/i, instead: 'Precios y descuentos' },
+  { word: /mis precios/i, instead: 'Precios' },
   { word: /este teléfono y tu cuenta/i, instead: 'Cuenta' },
   { word: /\bmateriales?\b/i, instead: 'flores e insumos' },
   { word: /\bmodelos?\b/i, instead: 'ramos' },
@@ -108,11 +108,6 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     const texts = visibleTexts(`<Button label='Pasar a producción' /><BackBar label="Editar cotización" /><Notice>Se guardó “Ramo”.</Notice><Text>En preparación</Text>`);
     expect(texts.filter((text) => BANNED.some(({ word }) => word.test(text))))
       .toEqual(['Pasar a producción', 'Editar cotización', 'Se guardó “Ramo”.', 'En preparación']);
-  });
-
-  it('la ficha dice «cotización» en singular cuando es una (A-10)', () => {
-    const source = readFileSync(join(ROOT, 'src', 'ui', 'ClientRelationships.tsx'), 'utf8');
-    expect(source).toContain("{quoteCount === 1 ? ' cotización se volvió pedido' : ' cotizaciones se volvieron pedido'}");
   });
 
   it('detecta los errores técnicos originales aunque estén en minúsculas', () => {

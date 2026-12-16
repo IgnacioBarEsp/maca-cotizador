@@ -4,7 +4,8 @@
   "change": "rehacer-experiencia-app",
   "surfaces": [
     "documentation",
-    "ui"
+    "ui",
+    "backend-api"
   ],
   "validations": [
     {
@@ -107,7 +108,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/rehacer-experiencia-app/proposal.md",
-      "justification": "Documentación y ui. Se conservan registros, diccionario, API y sincronización en F0.",
+      "justification": "F0 conserva registros, API y sincronización. F2 relaja la validación del motivo del precio en el diccionario compartido por la app y el Worker, con el mismo campo y formato.",
       "profileCondition": null
     },
     {

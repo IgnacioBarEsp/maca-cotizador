@@ -584,8 +584,8 @@ describe('Pedidos en el árbol renderizado', () => {
   it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
     const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {}, onReserve() {} }));
     expect(agendaScreen).toContain('Hoy');
-    expect(agendaScreen).toMatch(/<button>Resultados de (San Valentín|Día de las Madres)<\/button>/);
-    expect(agendaScreen).not.toMatch(/<div data-divider="1"><button>Resultados de /);
+    // Los resultados de temporada se leen desde Ajustes, fuera del camino de los pedidos (#416, 5.3).
+    expect(agendaScreen).not.toContain('Resultados');
     expect(agendaScreen).toContain('Venta en tienda');
 
     const quote = {

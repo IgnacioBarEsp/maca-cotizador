@@ -27,7 +27,7 @@ Ignacio acordó confirmar a distancia los supuestos reversibles de Pedidos con u
 
 - **Vigencia de 3 días.** Comprobar la fecha que se muestra al preparar el envío.
 - **Anticipo en lo compartido.** Confirmar que aparece en la tarjeta y en el texto.
-- **Motivo obligatorio para un precio por debajo de la referencia más baja.** Intentar avanzar con un precio inferior y confirmar que la app pide el motivo.
+- **Motivo opcional para un precio por debajo de la referencia más baja.** Probar que se puede avanzar con el campo vacío y que se conserva si se llena.
 - **Cliente obligatorio para enviar.** Intentar avanzar sin cliente y confirmar que la app pide elegir o crear una ficha.
 - **Nombres de los precios.** La app los muestra por su porcentaje real del completo, como «Al 69 %» para × 1.80 y «Al 67 %» para × 1.75 ([E-020](../evidence/E-020-prices-and-discounts.md)). Anotar si los reconocen o si los renombran desde Precios y descuentos.
 

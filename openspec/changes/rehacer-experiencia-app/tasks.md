@@ -30,6 +30,7 @@
 - [x] 2.2 Paso 3. Ajustar receta y precio en hoja. Reservar costo y ganancia para la hoja y dar a la foto la transición disponible.
 - [x] 2.3 Paso 4. Buscar o crear con nombre y teléfono. Al pulsar «Listo», guardar y vincular lo escrito antes de cerrar. Conservarlo si falla. Ofrecer Después y hasta tres fotos privadas. El envío se pide al apartar (3.2), por decisión del 15 de diciembre.
 - [x] 2.4 Paso 5. Revisar la tarjeta real, compartir imagen y texto sin datos internos y volver a la respuesta pendiente.
+- [x] 2.5 Permitir cerrar Precio, continuar, guardar y enviar con descuento y sin motivo. Conservar el motivo si se escribe. Comprobar app, diccionario y sincronización del Worker.
 
 ### Evidencia de F2 · 15 de diciembre de 2026
 
@@ -37,6 +38,21 @@
 - Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con botones agrandados y opciones apiladas, sin errores de consola. El resto del texto no llegó al 200 %. Casos: presupuesto, desde cero, clienta nueva, «Después», fotos, motivo del precio, otra versión y «No la mandé».
 - Sin probar en teléfono: la cámara, la hoja de compartir del sistema y la vibración.
 - Revisión de código del PR #419: un borrador por presupuesto nunca se reabre para otra clienta, «Cambiar clienta o fotos» en la tarjeta, un presupuesto ilegible no deja elegir ramo, las fotos se unen con las del otro teléfono, la venta en tienda cierra su borrador, el pedido enseña las fotos y «Nueva clienta» conserva lo escrito. Pruebas en `budgetDrafts.test.ts`, `quotePhotos.test.ts`, `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `OrdersComponents.test.ts`.
+
+#### Revisión visual del motivo opcional
+
+Elegido por Ignacio en P-55. Edge con taller ficticio, antes y después a 360 × 800 al 100 % y al 200 % simulado mediante la utilidad `large-text.mjs`. Capturas locales en `RedTeam-MACA/rehacer/motivo-opcional/`.
+
+| Pregunta | Evidencia |
+| --- | --- |
+| Huecos y cercanía | La fila queda debajo del precio y la pérdida. Se retira la causa de bloqueo del pie. |
+| Alcance del patrón | La hoja conserva el campo, las opciones y «Listo» en su pie. |
+| Significado de los símbolos | La marca de selección conserva su significado. La etiqueta visible explicita que el motivo es opcional. |
+| Familia visual | Se conservan las piezas y los colores del sistema. |
+
+La etiqueta pasó de 13 a 26 px al 200 % simulado y cupo en dos líneas dentro de los 320 px de contenido. «Listo» conserva altura táctil de al menos 48 px. En ambos tamaños, «Listo» y «Continuar» llevaron a marcar la cotización como enviada con el motivo vacío. Falta la comprobación nativa de F2.
+
+El validador conserva el campo y el formato. Desplegar el Worker antes de distribuir el APK, y actualizar ambos teléfonos antes de usar descuentos sin motivo: un APK anterior todavía exige el motivo para registrar respuestas a esas cotizaciones. La prueba de integración del Worker confirma escritura y lectura. Complementarla con un recorrido en el entorno desplegado antes de distribuir el APK.
 
 ## F3 Apartar
 
@@ -69,7 +85,11 @@
 - [ ] 5.1 Reunir por entregar, cotizaciones, entregados, Por cobrar, buscador y calendario en Pedidos. Probar vencidos y búsquedas vacías.
 - [ ] 5.2 Adaptar Catálogo, guardar al salir de un insumo y conservar el aviso de cambio de precio. Adaptar Clientas con llamada, mensaje e historial y trasladar Ajustes al icono.
   - [x] Catálogo: cuadrícula con buscador, fichas propias del ramo y del insumo, hojas para editar y «Guardar» al salir.
+  - [x] Clientas: lista con buscador, ficha con «Llamar» y «Escribir», sus pedidos, y sus datos en una pantalla propia. El jardín del Club Florece queda en un renglón.
+  - [x] Ajustes: un renglón por tema en el engrane, precios con los nombres de las floristas en su hoja, y Envíos, Avisos, Cuenta, Guardado y Ayuda con el sistema nuevo.
 - [ ] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
+  - [x] Resultados de temporada solo en Ajustes; fechas fuertes en un interruptor; Club Florece en un renglón; sin textos técnicos en Ajustes.
+  - [x] Modo Mostrador: salió con F2 (#419). El motivo solo se pide dentro de «Cambiar precio» cuando el precio baja del más barato; esa regla es del motor y sigue igual.
 
 ## F6 Venta en tienda y cierre
 

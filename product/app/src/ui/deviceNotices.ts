@@ -7,13 +7,13 @@ import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Precios y descuentos', order: 'Pedido', payment: 'Pago',
+  setting: 'Precios', order: 'Pedido', payment: 'Pago',
 };
 
 function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
   if (entity === 'setting') {
     const names = Object.keys(proposed);
-    if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de tus cotizaciones';
+    if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de cotización';
     return entityNames.setting;
   }
   // #262 (M1): an order has no name; its folio says which one it is.
@@ -101,7 +101,7 @@ export function quoteProblem(reason: string): string | undefined {
   if (field === 'registro' && detail === 'tamaño') return 'La cotización es demasiado grande. Quita algunas líneas o acorta las notas.';
   switch (field) {
     case 'clientId': return 'Primero elige para quién es la cotización.';
-    case 'finalReason': return 'Escribe el motivo de ese precio antes de continuar.';
+    case 'finalReason': return detail === 'texto' ? 'El motivo del precio es demasiado largo.' : undefined;
     case 'finalPriceCents': return 'Revisa el precio final.';
     case 'lines': return 'La receta debe tener de 1 a 60 líneas con cantidades y precios válidos.';
     case 'title': return 'Escribe un título corto para la cotización.';

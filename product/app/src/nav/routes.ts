@@ -32,7 +32,23 @@ export type StackParams = {
   /** Sin `id` es uno nuevo; `name` llega escrito desde la búsqueda. */
   Ramo: { id: string | null; name?: string };
   Insumo: { id: string | null; name?: string };
-  Ajustes: { open?: 'cuenta'; promo?: { key: string; name: string } } | undefined;
+  Clienta: { id: string };
+  /** Sin `id` es una nueva; `name` y `phone` llegan escritos desde la búsqueda. */
+  DatosClienta: { id: string | null; name?: string; phone?: string };
+  Ajustes: undefined;
+  /** `promo`: la promoción que preparó el aviso de una fecha; abre su precio ya escrito. */
+  Precios: { promo?: { key: string; name: string } } | undefined;
+  Reglas: undefined;
+  Envios: undefined;
+  Zonas: undefined;
+  Avisos: undefined;
+  Fechas: undefined;
+  Temporada: undefined;
+  Cuenta: { notice?: string } | undefined;
+  Personas: undefined;
+  Contrasena: undefined;
+  Guardado: undefined;
+  Ayuda: undefined;
 };
 
 export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos: 'Pedidos', Catalogo: 'Catálogo', Clientas: 'Clientas' };
@@ -40,7 +56,9 @@ export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos
 const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
   NuevaCotizacion: 'Ramos', Especial: 'Desde cero', Ajustar: 'Receta', ParaQuien: 'Clienta',
   Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Día', ApartarEntrega: 'Entrega', ApartarAnticipo: 'Anticipo', Apartado: 'Apartado', Comprobante: 'Comprobante', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
-  Pedido: 'Pedido', Entregar: 'Entrega', Entregado: 'Entregado', Ramo: 'Ramo', Insumo: 'Flor o insumo', Ajustes: 'Ajustes',
+  Pedido: 'Pedido', Entregar: 'Entrega', Entregado: 'Entregado', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
+  Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Temporada: 'Resultados', Cuenta: 'Cuenta',
+  Personas: 'Personas', Contrasena: 'Contraseña', Guardado: 'Guardado', Ayuda: 'Ayuda',
 };
 
 interface RouteLike { name: string; state?: { index?: number; routes: readonly { name: string }[] }; params?: unknown }
@@ -57,4 +75,10 @@ export function routeLabel(route: RouteLike | undefined): string {
 export function previousLabel(routes: readonly (RouteLike & { key: string })[], key: string): string {
   const index = routes.findIndex((route) => route.key === key);
   return routeLabel(index > 0 ? routes[index - 1] : undefined);
+}
+
+/** Al cambiar de cuenta la pila empieza de nuevo: estas pantallas se vuelven a abrir, con Ajustes debajo. */
+export function settingsTrail(name: string | undefined): string[] {
+  if (name === 'Cuenta' || name === 'Guardado') return ['Ajustes', name];
+  return name && ['Ajustes', 'Precios', 'Reglas', 'Envios', 'Zonas', 'Avisos', 'Fechas', 'Temporada', 'Personas', 'Contrasena', 'Ayuda'].includes(name) ? ['Ajustes'] : [];
 }

@@ -19,7 +19,7 @@ import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
 import { editDraft as editBudgetDraft, selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
-import { createSpecialDatesStore, saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
+import { createSpecialDatesStore, saveSpecialDateBack, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
 import { planSpecialDateReminders } from '../../src/specialDates/notifications';
 import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
@@ -31,7 +31,7 @@ import { readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion }
 import { localDate } from '../../../shared/src/domain/quote';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 
-// «Días y horas de envío» and «Zonas de envío» (P-11, F-18): ?turnos seeds the shifts, dates and zones of the prototype,
+// «Envíos» and «Zonas y costos» (P-11, F-18): ?turnos seeds the shifts, dates and zones of the prototype,
 // with orders waiting in «Tarde» and «Sábado temprano» and none in «Domingo», so the walkthrough measures a day left
 // without shifts and a shift turned off with orders. Fictitious data only (D-031).
 const TODAY = localDate(new Date());
@@ -318,7 +318,7 @@ const lastPull = createLastPullStore();
 const accountFlag = screenFlags.get('cuenta');
 const SELF: MyAccount | null = accountFlag === 'admin' ? { uid: 'ficticia-1', name: 'Ana Ficticia', role: 'admin', permissions: ['catalogo', 'pedidos'], pending: 1 }
   : accountFlag === 'colaboradora' ? { uid: 'ficticia-3', name: 'Berta Ficticia', role: 'colaboradora', permissions: ['pedidos'] } : null;
-// A linked phone has read its account: «Guardado y avisos» says «Guardado · 10:42 a. m.», as B-R2 (NUBE-174C).
+// A linked phone has read its account: «Guardado» says «Guardado · 10:42 a. m.», as B-R2 (NUBE-174C).
 // Fictitious time; the app sets it after each full read (META.lastPullAt).
 const FIXTURE_LAST_PULL = '2026-12-14T16:42:00Z';
 if (SELF) lastPull.set(FIXTURE_LAST_PULL);
@@ -332,8 +332,6 @@ const PEOPLE: AccountEntry[] = [
   { uid: 'ficticia-4', name: 'Dora Ficticia', email: 'dora@ejemplo.test', emailVerified: false, role: 'colaboradora', status: 'pendiente', permissions: [], requestedAt: '2026-12-13T18:00:00.000Z' },
 ];
 const session = { store, images: transport, linkedCode: SELF ? 'TALLER-FICTICIO' : null };
-// #352 (P-39, ?tutorial): the tutorial of Precios not seen yet on this phone; «Entendido» counts its marks.
-const tutorialFlag = screenFlags.has('tutorial');
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold });
@@ -346,7 +344,6 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
   const [deliveryQuestions, setDeliveryQuestions] = useState<DeliveryQuestion[]>([]);
-  const [tutorialSeen, setTutorialSeen] = useState(!tutorialFlag);
   // The delivery rules and their questions are read from the store, as the app's session does after each write.
   const refreshDelivery = async () => {
     const records = await store.listRecords();
@@ -490,7 +487,6 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
     toggleSpecialDates: (enabled: boolean) => dateStore.save((current) => ({ ...current, enabled })),
     saveSpecialDate: (date: SpecialDate) => dateStore.save((current) => withSpecialDate(current, date)),
-    turnSpecialDate: (id: string, on: boolean) => dateStore.save((current) => withDateOff(current, id, !on)),
     removeSpecialDate: (id: string) => dateStore.save((current) => withoutSpecialDate(current, id)),
     // True only when the date is in the list once saved, as in the app (r3).
     bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),
@@ -555,8 +551,6 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
       return true;
     },
     welcomeReady: true, welcomeOpen: false, firstTip: false,
-    pricingTutorialSeen: tutorialSeen,
-    finishPricingTutorial: () => { setTutorialSeen(true); browser.tutorialMarks = (Number(browser.tutorialMarks) || 0) + 1; },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {

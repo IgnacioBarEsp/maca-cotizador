@@ -21,14 +21,14 @@ const api = {
   recovered: [copy('D1-0007'), copy('D1-0008'), copy('D1-0009', true)],
 } as unknown as Parameters<typeof savingInput>[0];
 
-describe('#402, revisión 5 y 15: «Guardado y avisos» cuenta las filas reales tras una sincronización exitosa', () => {
+describe('#402, revisión 5 y 15: «Guardado» cuenta las filas reales tras una sincronización exitosa', () => {
   it('un rechazo y dos copias visibles (la oculta no cuenta) son 3 por resolver, sin decir que todo está en la cuenta', () => {
     expect(savingInput(api)).toMatchObject({ linked: true, state: 'synced', pending: 0, notices: 1, recovered: 2 });
     const summary = savingSummaryOf(api, '2026-12-14T16:42:00Z', () => '10:42');
     expect(summary).toEqual({
       label: '3 por resolver', tone: 'warn', needsAction: true,
       // Review B: the rejected quote kept no copy to erase here (no `erasingFailed`), so only the two copies are only here.
-      detail: 'Revisa abajo lo que falta resolver. Estado: tu cuenta respondió; 2 de los avisos de abajo siguen solo en este teléfono.',
+      detail: 'Revisa abajo lo que falta resolver. Tu cuenta respondió; 2 de los avisos de abajo siguen solo en este teléfono.',
     });
     expect(summary.detail).not.toMatch(/al día|nada pendiente|guardado en tu cuenta/);
   });
@@ -36,8 +36,8 @@ describe('#402, revisión 5 y 15: «Guardado y avisos» cuenta las filas reales 
   it('sin rechazos ni copias, la misma sincronización sí dice «Guardado» y que todo está en la cuenta', () => {
     const clean = { ...api, failed: [], recovered: [copy('D1-0009', true)] };
     expect(savingSummaryOf(clean, '2026-12-14T16:42:00Z', () => '10:42')).toEqual({
-      label: 'Guardado · 10:42', tone: 'ok', needsAction: false,
-      detail: 'No hay nada pendiente. Estado: todo está guardado en tu cuenta y al día.',
+      label: 'Al día · 10:42', tone: 'ok', needsAction: false,
+      detail: 'No hay nada pendiente. Todo está guardado en tu cuenta y al día.',
     });
   });
 
@@ -47,7 +47,7 @@ describe('#402, revisión 5 y 15: «Guardado y avisos» cuenta las filas reales 
   });
 });
 
-describe('revisión B: la línea de «Guardado y avisos» dice qué sigue solo en este teléfono, caso por caso', () => {
+describe('revisión B: la línea de «Guardado» dice qué sigue solo en este teléfono, caso por caso', () => {
   const kept: FailedOp = { localSeq: 2, op: { ...op, opId: 'op-2', entity: 'model', entityId: 'ramo-sol' }, reason: 'bad_fields:name:texto',
     record: { entity: 'model', id: 'ramo-sol', revision: 3, fields: { name: 'Ramo Sol' } } as unknown as FailedOp['record'] };
   const conflict = { opId: 'op-3', op: { ...op, opId: 'op-3', entity: 'client', entityId: 'ficha' },
@@ -57,7 +57,7 @@ describe('revisión B: la línea de «Guardado y avisos» dice qué sigue solo e
     const both = { ...api, failed: [kept], conflicts: [conflict], recovered: [], erasingFailed: new Map() } as unknown as Parameters<typeof savingInput>[0];
     const summary = savingSummaryOf(both, null, () => '');
     expect(summary.label).toBe('2 por resolver');
-    expect(summary.detail).toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió; abajo dice qué pasó con cada cambio.');
+    expect(summary.detail).toBe('Revisa abajo lo que falta resolver. Tu cuenta respondió; abajo dice qué pasó con cada cambio.');
     expect(summary.detail).not.toMatch(/solo en este teléfono/);
   });
 
@@ -66,7 +66,7 @@ describe('revisión B: la línea de «Guardado y avisos» dice qué sigue solo e
       erasingFailed: new Map([['op-1', { title: 'Boda' }]]) } as unknown as Parameters<typeof savingInput>[0];
     expect(savingInput(mixed)).toMatchObject({ notices: 3, recovered: 1, onlyHere: 2 });
     expect(savingSummaryOf(mixed, null, () => '').detail)
-      .toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió; 2 de los avisos de abajo siguen solo en este teléfono.');
+      .toBe('Revisa abajo lo que falta resolver. Tu cuenta respondió; 2 de los avisos de abajo siguen solo en este teléfono.');
   });
 });
 
@@ -114,7 +114,7 @@ describe('M6: la vista sigue a la red del navegador sin esperar otra sincronizac
 describe('Hora: «Guardado · hh:mm» es la última lectura completa, que confirma todo lo enviado', () => {
   it('solo lleva hora cuando no queda nada en cola: con un cambio en cola no hay hora de un envío sin confirmar', () => {
     const clean = { ...api, failed: [], recovered: [], erasingFailed: new Map() } as unknown as Parameters<typeof savingInput>[0];
-    expect(savingSummaryOf(clean, '2026-12-14T16:42:00Z', () => '10:42').label).toBe('Guardado · 10:42');
+    expect(savingSummaryOf(clean, '2026-12-14T16:42:00Z', () => '10:42').label).toBe('Al día · 10:42');
     expect(savingSummaryOf({ ...clean, pending: 1 }, '2026-12-14T16:42:00Z', () => '10:42').label).toBe('Por guardar · 1 solo aquí');
   });
 });

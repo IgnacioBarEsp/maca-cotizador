@@ -669,7 +669,7 @@ function quoteValidation(entity: 'client' | 'quote', fields: Fields): void {
     clientId: 'Primero elige para quién es la cotización.',
     phone: 'Revisa el número de teléfono.',
     channel: 'Elige cómo te contactó.',
-    finalReason: 'Escribe el motivo de ese precio antes de continuar.',
+    finalReason: 'El motivo del precio es demasiado largo.',
     finalPriceCents: 'Revisa el precio final.',
     lines: detail === 'tamaño' ? 'La receta ocupa más de 16 KB. Quita algunas líneas o acorta las notas.'
       : 'La receta debe tener de 1 a 60 líneas con cantidades y precios válidos.',

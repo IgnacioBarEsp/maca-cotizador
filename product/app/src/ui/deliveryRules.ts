@@ -1,4 +1,4 @@
-// What the screens of «Días y horas de envío» and «Zonas de envío» say (P-11, #95, F-18). Pure, so each wording is
+// What the screens of «Envíos» and «Zonas y costos» say (P-11, #95, F-18). Pure, so each wording is
 // tested without drawing a screen.
 import {
   shiftsOfDay, type DeliveryConflict, type DeliveryRules, type DeliveryShift, type DeliveryZone, type ShiftHours,

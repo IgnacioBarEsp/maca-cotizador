@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AccessibilityInfo, AppState, findNodeHandle, Platform, ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import { FINAL_REASONS, lineFromMaterial, reasonRequired } from '../../../shared/src/domain/quote';
+import { FINAL_REASONS, lineFromMaterial, reasonSuggested } from '../../../shared/src/domain/quote';
 import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import { formatMoney, moneyInput, parseMoney, parseQuoteQuantity, stepQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
@@ -267,7 +267,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onNext }: QuoteEd
     if (target !== null) focus(target);
   }, [focus]);
 
-  const requiresReason = draft.finalPriceCents !== null && reasonRequired(draft.lines, draft.references, draft.finalPriceCents);
+  const offerPriceReason = draft.finalPriceCents !== null && reasonSuggested(draft.lines, draft.references, draft.finalPriceCents);
   const invalidIndex = draft.lines.findIndex((_, index) => quantities[index] !== undefined && parseQuoteQuantity(quantities[index]) === null);
   const invalidQty = invalidIndex !== -1;
   const revealInvalidQuantity = () => {
@@ -300,7 +300,6 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onNext }: QuoteEd
   useBack(back, api.phase === 'lista');
   const invalidPrice = parseMoney(amount) === null;
   const invalidTitle = quoteTitleForClient(title) === null;
-  const invalidReason = requiresReason && !draft.finalReason?.trim();
   const mainReference = draft.references[0];
   const suggestedPrice = changedPriceSuggestion(draft);
   const stale = draftStaleLines(draft, materials);
@@ -309,7 +308,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onNext }: QuoteEd
     setShowChecks(true);
     if (busyRef.current || confirmOpen.current) return;
     if (invalidQty) { revealInvalidQuantity(); return; }
-    if (invalidPrice || invalidReason) { openSheet('price', 'price'); return; }
+    if (invalidPrice) { openSheet('price', 'price'); return; }
     if (invalidTitle) { openSheet('name', 'name'); return; }
     busyRef.current = true;
     setBusy(true);
@@ -468,16 +467,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onNext }: QuoteEd
         action={{ label: 'Continuar', busy, busyLabel: 'Guardando…', onPress: () => goOn() }} />
 
       <SystemSheet onClosed={sheetClosed} open={sheet === 'price'} title="Precio" onClose={() => closeSheet()}
-        footer={<SystemButton label="Listo" disabled={invalidPrice || invalidReason} reason={invalidPrice ? 'Escribe el precio' : invalidReason ? 'Elige el motivo' : undefined} onPress={() => closeSheet()} />}>
+        footer={<SystemButton label="Listo" disabled={invalidPrice} reason={invalidPrice ? 'Escribe el precio' : undefined} onPress={() => closeSheet()} />}>
         <TariffChips chips={tariffChips(draft)} disabled={busy}
           onChoose={(factorId) => { setEnteredAmount(null); update((current) => selectQuoteReference(current, factorId)); }} />
         <AmountField label="Otro precio" value={amount} error={priceError}
           onChangeText={changeAmount} onBlur={() => { if (!invalidPrice) setEnteredAmount(null); }} />
         <PriceSummary draft={draft} />
-        {requiresReason ? (
+        {offerPriceReason ? (
           <ReasonChoice options={REASONS.slice(1)} names={REASON_NAMES} value={reason} onChange={chooseReason}
-            other={reason === 'Otro' ? { text: otherReason, onChangeText: (text) => { setOtherReason(text); update((current) => editDraft(current, { finalReason: text.trim() || null })); } } : null}
-            error={showChecks && invalidReason ? 'Elige un motivo para continuar.' : null} />
+            other={reason === 'Otro' ? { text: otherReason, onChangeText: (text) => { setOtherReason(text); update((current) => editDraft(current, { finalReason: text.trim() || null })); } } : null} />
         ) : null}
         {seasonAvailable(draft.useSeasonPrices, materials) ? (
           <SeasonRow on={draft.useSeasonPrices} disabled={busy}

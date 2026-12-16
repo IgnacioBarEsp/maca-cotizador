@@ -4,7 +4,7 @@
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import {
   CommonActions, createNavigationContainerRef, DefaultTheme, NavigationContainer, StackActions, useIsFocused, useNavigation, useNavigationState,
-  usePreventRemove, type InitialState, type NavigationAction,
+  usePreventRemove, useRoute, type InitialState, type NavigationAction,
 } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
@@ -24,8 +24,15 @@ import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { BackScope } from '../ui/back';
 import { CatalogScreen, type CatalogResult } from '../ui/CatalogScreen';
+import { ChangePasswordScreen } from '../ui/ChangePasswordScreen';
+import { ClientaFormScreen } from '../ui/ClientaFormScreen';
+import { ClientaScreen } from '../ui/ClientaScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { ClientStep } from '../ui/ClientStep';
+import { DeliveryScreen } from '../ui/DeliveryScreen';
+import { DeviceScreen } from '../ui/DeviceScreen';
+import { FechasScreen } from '../ui/FechasScreen';
+import { HelpScreen } from '../ui/HelpScreen';
 import { InsumoScreen } from '../ui/InsumoScreen';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
 import { DeliveredScreen } from '../ui/DeliveredScreen';
@@ -33,17 +40,21 @@ import { DeliverScreen } from '../ui/DeliverScreen';
 import { OrderDetail } from '../ui/OrderDetail';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import type { ReserveDraft } from '../ui/orderReserveView';
+import { PeopleScreen } from '../ui/PeopleSection';
 import { PickBouquetScreen } from '../ui/PickBouquetScreen';
+import { PreferencesScreen } from '../ui/PreferencesScreen';
 import { QuoteEditor, QuoteReview, type SavedDraft } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
+import { QuoteRulesScreen } from '../ui/QuoteRulesScreen';
 import { OrderReceiptScreen } from '../ui/OrderReceiptScreen';
 import { ReservedScreen } from '../ui/ReservedScreen';
 import { ReserveDay, ReserveDelivery, ReserveDeposit } from '../ui/ReserveSteps';
 import { RamoScreen } from '../ui/RamoScreen';
-import { saveStatus } from '../ui/saveStatus';
+import { SavedScreen } from '../ui/SavedScreen';
+import { SeasonResultsScreen } from '../ui/SeasonResultsScreen';
+import { SettingsScreen } from '../ui/SettingsScreen';
 import { SpecialScreen } from '../ui/SpecialScreen';
 import { StoreSale } from '../ui/StoreSale';
-import { ConfirmSheet } from '../ui/system/ConfirmSheet';
 import { NavBar, type NavItem } from '../ui/system/NavBar';
 import { EmptyState } from '../ui/system/EmptyState';
 import { SystemProvider } from '../ui/system/SystemProvider';
@@ -51,11 +62,11 @@ import { ToastProvider } from '../ui/system/Toast';
 import { palettes } from '../ui/system/tokens';
 import { overdueOrders } from '../ui/today';
 import { TodayScreen } from '../ui/TodayScreen';
-import { savingInput } from '../ui/useSavingSummary';
+import { ZonesScreen } from '../ui/ZonesScreen';
 import { TAB_MS, webEntrance, type Entrance } from './motion';
 import { budgetDraft, budgetKey, draftById } from './budgetDrafts';
 import { useReserveDrafts } from './reserveDrafts';
-import { previousLabel, TAB_LABELS, type StackParams, type TabParams } from './routes';
+import { previousLabel, settingsTrail, TAB_LABELS, type StackParams, type TabParams } from './routes';
 
 const Stack = createNativeStackNavigator<StackParams>();
 const Tabs = createBottomTabNavigator<TabParams>();
@@ -210,13 +221,14 @@ function CatalogTab() {
   const { nav } = useActions();
   return <CatalogScreen api={api} onOpenRamo={(id, name) => { api.setMessage(''); nav.navigate('Ramo', { id, name }); }}
     onOpenInsumo={(id, name) => { api.setMessage(''); nav.navigate('Insumo', { id, name }); }} result={catalogResult} onResultSeen={() => setCatalogResult(null)}
-    onOpenAccount={() => { api.setMessage(''); nav.navigate('Ajustes', { open: 'cuenta' }); }} />;
+    onOpenAccount={() => { api.setMessage(''); nav.navigate('Cuenta'); }} />;
 }
 
 function ClientsTab() {
   const { api } = useShell();
-  const { newQuote, openOrder, openQuote } = useActions();
-  return <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={openOrder} onNewQuote={newQuote} />;
+  const { nav } = useActions();
+  return <ClientsScreen api={api} onOpen={(id) => { api.setMessage(''); nav.navigate('Clienta', { id }); }}
+    onNew={(start) => { api.setMessage(''); nav.navigate('DatosClienta', { id: null, ...start }); }} />;
 }
 
 function HomeTabs() {
@@ -326,7 +338,7 @@ function AdjustRoute({ navigation, route }: Props<'Ajustar'>) {
 }
 
 /** Paso 4. */
-function ClientRoute({ navigation, route }: Props<'ParaQuien'>) {
+function ClientStepRoute({ navigation, route }: Props<'ParaQuien'>) {
   const { api, clientForm, setClientForm } = useShell();
   const { startOrder } = useActions();
   const { quote } = route.params;
@@ -468,26 +480,29 @@ function DeliveredRoute({ navigation, route }: Props<'Entregado'>) {
 
 /**
  * Una ficha con cambios pregunta antes de irse, venga de donde venga la salida: «‹», «atrás» de Android o el navegador.
- * `finish` sale sin preguntar, cuando la ficha ya guardó o borró.
+ * `finish` sale sin preguntar, cuando la ficha ya guardó o borró: regresa, o sigue a donde diga `next`.
  */
 function useLeaveGuard(navigation: { dispatch: (action: NavigationAction) => void; goBack: () => void }) {
   const [dirty, setDirty] = useState(false);
   const [action, setAction] = useState<NavigationAction | null>(null);
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState<{ next?: NavigationAction } | null>(null);
   usePreventRemove(dirty && !finished, ({ data }) => setAction(data.action));
-  useEffect(() => { if (finished) navigation.goBack(); }, [finished]);
+  useEffect(() => {
+    if (finished?.next) navigation.dispatch(finished.next);
+    else if (finished) navigation.goBack();
+  }, [finished]);
   return {
     onDirtyChange: setDirty,
     leaving: action !== null,
     onStay: () => setAction(null),
     onLeave: () => { setAction(null); if (action) navigation.dispatch(action); },
-    finish: () => { setAction(null); setFinished(true); },
+    finish: (next?: NavigationAction) => { setAction(null); setFinished({ next }); },
   };
 }
 
 /** Se borró en otro teléfono mientras su ficha estaba por abrirse. */
-const goneFromCatalog = (title: string, onBack: () => void) => (
-  <View style={styles.centered}><EmptyState kind="primer-uso" title={title} body="Puede que alguien del taller lo haya borrado." action={{ label: 'Volver', onPress: onBack }} /></View>
+const goneFile = (title: string, onBack: () => void) => (
+  <View style={styles.centered}><EmptyState kind="primer-uso" title={title} body="Puede que alguien del taller lo borrara." action={{ label: 'Volver', onPress: onBack }} /></View>
 );
 
 function BouquetRoute({ navigation, route }: Props<'Ramo'>) {
@@ -499,7 +514,7 @@ function BouquetRoute({ navigation, route }: Props<'Ramo'>) {
   // Se recuerda el último que se vio: al borrarlo, la ficha no parpadea mientras se va.
   const seen = useRef<ModelRecord | null>(null);
   seen.current = api.catalog?.models.find((model) => model.id === id) ?? seen.current;
-  if (id && !seen.current) return goneFromCatalog('Este ramo ya no está en tu catálogo.', navigation.goBack);
+  if (id && !seen.current) return goneFile('Este ramo ya no está en tu catálogo.', navigation.goBack);
   return (
     <ToastProvider>
       <RamoScreen {...guard} api={api} model={seen.current} initialName={name} backLabel={backLabel} onBack={navigation.goBack} onQuote={beginQuote}
@@ -516,30 +531,130 @@ function SupplyRoute({ navigation, route }: Props<'Insumo'>) {
   const { id, name } = route.params;
   const seen = useRef<MaterialRecord | null>(null);
   seen.current ??= api.catalog?.materials.find((material) => material.id === id) ?? null;
-  if (id && !seen.current) return goneFromCatalog('Esta flor o insumo ya no está en tu catálogo.', navigation.goBack);
+  if (id && !seen.current) return goneFile('Esta flor o insumo ya no está en tu catálogo.', navigation.goBack);
   return <InsumoScreen {...guard} api={api} material={seen.current} initialName={name} backLabel={backLabel} onBack={navigation.goBack}
     onDone={(text, undo) => { setCatalogResult({ text, undo, tab: 'insumos' }); finish(); }} />;
 }
 
-/** Precios a medio cambiar: salir de Ajustes los perdería, así que se pregunta, venga de donde venga la salida. */
-function SettingsRoute({ navigation, route }: Props<'Ajustes'>) {
+function ClientRoute({ navigation, route }: Props<'Clienta'>) {
   const { api } = useShell();
-  const { openQuote, showAgenda } = useActions();
-  const focused = useIsFocused();
-  const open = route.params?.open ?? null;
-  const promo = route.params?.promo ?? null;
-  const [dirty, setDirty] = useState(false);
-  const [leaving, setLeaving] = useState<NavigationAction | null>(null);
-  usePreventRemove(dirty, ({ data }) => setLeaving(data.action));
+  const { newQuote, openOrder, openQuote } = useActions();
+  const backLabel = useBackLabel(route.key);
+  const { id } = route.params;
+  const client = api.quoteData?.clients.find((entry) => entry.id === id);
+  if (!client) return goneFile('Esta ficha ya no está.', navigation.goBack);
   return (
-    <>
-    <AjustesScreen api={api} initialOpen={open} status={saveStatus(savingInput(api))} onOpenQuote={openQuote} preparedPromo={promo}
-      onConsumePreparedPromo={() => navigation.setParams({ promo: undefined })} active={focused && api.phase === 'lista'} onOpenOrders={showAgenda}
-      backLabel={useBackLabel(route.key)} onBack={navigation.goBack} onDirtyChange={setDirty} />
-    <ConfirmSheet open={leaving !== null} question="¿Salir sin guardar los precios?" consequence="Se pierde lo que cambiaste en Precios." confirmLabel="Salir sin guardar"
-      onConfirm={() => { const action = leaving; setLeaving(null); if (action) navigation.dispatch(action); }} onCancel={() => setLeaving(null)} />
-    </>
+    <ToastProvider>
+      <ClientaScreen api={api} client={client} backLabel={backLabel} onBack={navigation.goBack} onOpenOrder={openOrder} onNewQuote={() => newQuote(id)}
+        onEdit={() => { api.setMessage(''); navigation.navigate('DatosClienta', { id }); }}
+        onOpenQuote={(quoteId) => { const quote = api.quoteData?.quotes.find((entry) => entry.id === quoteId); if (quote) openQuote(quote); }} />
+    </ToastProvider>
   );
+}
+
+function ClientFormRoute({ navigation, route }: Props<'DatosClienta'>) {
+  const { api } = useShell();
+  const { finish, ...guard } = useLeaveGuard(navigation);
+  const backLabel = useBackLabel(route.key);
+  const { id, name, phone } = route.params;
+  const client = api.quoteData?.clients.find((entry) => entry.id === id) ?? null;
+  if (id && !client) return goneFile('Esta ficha ya no está.', navigation.goBack);
+  return <ClientaFormScreen {...guard} api={api} client={client} start={{ name, phone }} backLabel={backLabel} onBack={navigation.goBack}
+    onOpen={(other) => navigation.push('Clienta', { id: other })} onDone={(saved) => finish(id ? undefined : StackActions.replace('Clienta', { id: saved }))} />;
+}
+
+/** Las pantallas de Ajustes son de la pila, como las demás; cada una pinta sus propios avisos. */
+function useSettings() {
+  const { api } = useShell();
+  const navigation = useNavigation<Nav>();
+  const focused = useIsFocused();
+  const { key } = useRoute();
+  return {
+    api, backLabel: useBackLabel(key), onBack: navigation.goBack, active: focused && api.phase === 'lista',
+    open: (page: 'Precios' | 'Reglas' | 'Envios' | 'Zonas' | 'Avisos' | 'Fechas' | 'Temporada' | 'Cuenta' | 'Personas' | 'Contrasena' | 'Guardado' | 'Ayuda') => {
+      api.setMessage('');
+      navigation.navigate(page);
+    },
+  };
+}
+
+function SettingsRoute() {
+  const { api, backLabel, onBack, open } = useSettings();
+  return <AjustesScreen api={api} backLabel={backLabel} onBack={onBack} onOpen={open} />;
+}
+
+function PricesRoute({ navigation, route }: Props<'Precios'>) {
+  const { api, backLabel, onBack, open } = useSettings();
+  const { finish: _finish, ...guard } = useLeaveGuard(navigation);
+  return (
+    <ToastProvider>
+      <SettingsScreen {...guard} api={api} backLabel={backLabel} onBack={onBack} promo={route.params?.promo ?? null}
+        onPromoUsed={() => navigation.setParams({ promo: undefined })} onOpenAccount={() => open('Cuenta')} />
+    </ToastProvider>
+  );
+}
+
+function QuoteRulesRoute({ navigation }: Props<'Reglas'>) {
+  const { api, backLabel, onBack, open } = useSettings();
+  const { finish: _finish, ...guard } = useLeaveGuard(navigation);
+  return <ToastProvider><QuoteRulesScreen {...guard} api={api} backLabel={backLabel} onBack={onBack} onOpenAccount={() => open('Cuenta')} /></ToastProvider>;
+}
+
+function DeliveryRoute() {
+  const { api, backLabel, onBack, open } = useSettings();
+  const { showAgenda } = useActions();
+  return <ToastProvider><DeliveryScreen api={api} backLabel={backLabel} onBack={onBack} onOpenZones={() => open('Zonas')} onOpenOrders={showAgenda} onOpenAccount={() => open('Cuenta')} /></ToastProvider>;
+}
+
+function ZonesRoute() {
+  const { api, backLabel, onBack, open } = useSettings();
+  return <ToastProvider><ZonesScreen api={api} backLabel={backLabel} onBack={onBack} onOpenAccount={() => open('Cuenta')} /></ToastProvider>;
+}
+
+function NoticesRoute() {
+  const { api, backLabel, onBack, open } = useSettings();
+  return <ToastProvider><PreferencesScreen api={api} backLabel={backLabel} onBack={onBack} onOpenDates={() => open('Fechas')} /></ToastProvider>;
+}
+
+function DatesRoute() {
+  const { api, backLabel, onBack } = useSettings();
+  return <ToastProvider><FechasScreen api={api} backLabel={backLabel} onBack={onBack} /></ToastProvider>;
+}
+
+function SeasonRoute() {
+  const { api, backLabel, onBack } = useSettings();
+  const { newQuote, openOrder } = useActions();
+  return <SeasonResultsScreen api={api} backLabel={backLabel} onBack={onBack} onOpen={openOrder} onQuote={() => newQuote()} />;
+}
+
+function AccountRoute({ navigation, route }: Props<'Cuenta'>) {
+  const { api, backLabel, onBack, active, open } = useSettings();
+  return <ToastProvider><DeviceScreen api={api} active={active} backLabel={backLabel} onBack={onBack}
+    notice={route.params?.notice} onNoticeSeen={() => navigation.setParams({ notice: undefined })} onOpenPeople={() => open('Personas')}
+    onOpenPassword={() => open('Contrasena')} onOpenSaved={() => open('Guardado')} /></ToastProvider>;
+}
+
+function PeopleRoute() {
+  const { api, backLabel, onBack, active } = useSettings();
+  return <ToastProvider><PeopleScreen api={api} active={active} backLabel={backLabel} onBack={onBack} /></ToastProvider>;
+}
+
+function PasswordRoute({ navigation }: Props<'Contrasena'>) {
+  const { api, backLabel, onBack } = useSettings();
+  return <ToastProvider><ChangePasswordScreen onChange={api.changeMyPassword} backLabel={backLabel} onBack={onBack}
+    onDone={() => navigation.popTo('Cuenta', { notice: 'Cambiaste tu contraseña.' })} /></ToastProvider>;
+}
+
+function SavedRoute() {
+  const { api, backLabel, onBack, active, open } = useSettings();
+  const { openQuote } = useActions();
+  return <ToastProvider><SavedScreen api={api} active={active} backLabel={backLabel} onBack={onBack} onOpenQuote={openQuote} onOpenPrices={() => open('Precios')}
+    onOpenAccount={() => open('Cuenta')} /></ToastProvider>;
+}
+
+function HelpRoute() {
+  const { api, backLabel, onBack } = useSettings();
+  return <HelpScreen api={api} backLabel={backLabel} onBack={onBack} />;
 }
 
 function Routes() {
@@ -550,7 +665,7 @@ function Routes() {
       <Stack.Screen name="Inicio" component={HomeTabs} />
       <Stack.Screen name="NuevaCotizacion" component={NewQuoteRoute} />
       <Stack.Screen name="Especial" component={SpecialRoute} />
-      <Stack.Screen name="ParaQuien" component={ClientRoute} />
+      <Stack.Screen name="ParaQuien" component={ClientStepRoute} />
       <Stack.Screen name="Cotizaciones" component={QuotesRoute} />
       {/* Estas guardan o preguntan antes de salir: en iPhone el gesto del borde se saltaría esa pregunta. */}
       <Stack.Screen name="Ajustar" component={AdjustRoute} options={{ gestureEnabled: false }} />
@@ -560,9 +675,23 @@ function Routes() {
       <Stack.Screen name="ApartarAnticipo" component={ReserveDepositRoute} />
       <Stack.Screen name="Apartado" component={ReservedRoute} options={{ animation: 'fade' }} />
       <Stack.Screen name="Comprobante" component={ReceiptRoute} />
-      <Stack.Screen name="Ajustes" component={SettingsRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Precios" component={PricesRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Reglas" component={QuoteRulesRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Ramo" component={BouquetRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Insumo" component={SupplyRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Clienta" component={ClientRoute} />
+      <Stack.Screen name="Ajustes" component={SettingsRoute} />
+      <Stack.Screen name="Envios" component={DeliveryRoute} />
+      <Stack.Screen name="Zonas" component={ZonesRoute} />
+      <Stack.Screen name="Avisos" component={NoticesRoute} />
+      <Stack.Screen name="Fechas" component={DatesRoute} />
+      <Stack.Screen name="Temporada" component={SeasonRoute} />
+      <Stack.Screen name="Cuenta" component={AccountRoute} />
+      <Stack.Screen name="Personas" component={PeopleRoute} />
+      <Stack.Screen name="Contrasena" component={PasswordRoute} />
+      <Stack.Screen name="Guardado" component={SavedRoute} />
+      <Stack.Screen name="Ayuda" component={HelpRoute} />
+      <Stack.Screen name="DatosClienta" component={ClientFormRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="VentaRamos" component={SalePickRoute} />
       <Stack.Screen name="Venta" component={SaleRoute} />
       <Stack.Screen name="Pedido" component={OrderRoute} />
@@ -574,15 +703,17 @@ function Routes() {
 
 export function Shell({ api }: { api: SessionApi }) {
   // De quién son los datos abiertos. Al entrar o salir una cuenta, toda la navegación empieza de nuevo: nada de lo que se
-  // estaba viendo o escribiendo pasa a la otra (#250). Si se estaba en Ajustes, ahí se queda.
+  // estaba viendo o escribiendo pasa a la otra (#250). Si se estaba en Ajustes, ahí se queda;
+  // en Cuenta, también, para leer cómo terminó.
   const dataScope = api.session ? (api.session.dataScope ?? 'default') : 'none';
-  const inSettings = useRef(false);
-  const initialState: InitialState | undefined = inSettings.current ? { index: 1, routes: [{ name: 'Inicio' }, { name: 'Ajustes' }] } : undefined;
+  const settings = useRef<string[]>([]);
+  const initialState: InitialState | undefined = settings.current.length > 0
+    ? { index: settings.current.length, routes: ['Inicio', ...settings.current].map((name) => ({ name })) } : undefined;
   return (
     <SystemProvider scheme="dia">
       <FlowProvider key={dataScope} api={api}>
         <NavigationContainer ref={navigationRef} theme={theme} initialState={initialState} documentTitle={{ enabled: false }}
-          onStateChange={(state) => { inSettings.current = state?.routes[state.index ?? 0]?.name === 'Ajustes'; }}>
+          onStateChange={(state) => { settings.current = settingsTrail(state?.routes[state.index ?? 0]?.name); }}>
           <Routes />
           <Reminders api={api} />
         </NavigationContainer>
@@ -613,8 +744,16 @@ function Reminders({ api }: { api: SessionApi }) {
     date: (payload) => {
       const name = resolveSpecialDateOpenTarget(payload, api.specialDates.dates);
       if (!name || !navigationRef.isReady()) return;
-      navigationRef.dispatch(StackActions.popToTop());
-      navigationRef.navigate('Ajustes', { promo: { key: randomUUID(), name } });
+      const state = navigationRef.getRootState();
+      const home = state?.routes[0];
+      if (!state || !home) return;
+      const promo = { key: randomUUID(), name };
+      // Conservar la pestaña de origen y abrir Ajustes → Precios en la misma acción de salida.
+      navigationRef.resetRoot({ ...state, index: 2, routes: [
+        home,
+        { key: `Ajustes-${promo.key}`, name: 'Ajustes' },
+        { key: `Precios-${promo.key}`, name: 'Precios', params: { promo } },
+      ] });
     },
   };
   const ordersReady = api.phase === 'lista' && api.orderData !== null;

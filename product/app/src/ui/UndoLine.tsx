@@ -1,14 +1,16 @@
 import { useCallback, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
-import { TextAction } from './kit';
-import { space, TARGET, type } from './theme';
+import { SystemButton } from './system/Button';
+import { useSystem } from './system/SystemProvider';
+import { heights, spacing } from './system/tokens';
 
 /** What was just taken away and «Deshacer», in the place it had. It has no clock: the screen decides how long it lives (P-07). */
 export function UndoLine({ text, spoken, onUndo, controlRef }: { text: string; spoken: string; onUndo: () => void; controlRef?: Ref<View> }) {
+  const { c, t } = useSystem();
   return (
     <View style={styles.line}>
-      <Text accessibilityLiveRegion="polite" style={styles.text}>{text}</Text>
-      <TextAction label="Deshacer" accessibilityLabel={`Deshacer: ${spoken}`} onPress={onUndo} controlRef={controlRef} />
+      <Text accessibilityLiveRegion="polite" style={[t.meta, styles.text, { color: c.meta }]}>{text}</Text>
+      <SystemButton level="terciario" inline label="Deshacer" accessibilityLabel={`Deshacer: ${spoken}`} onPress={onUndo} controlRef={controlRef} />
     </View>
   );
 }
@@ -33,6 +35,6 @@ export function useControlFocus() {
 }
 
 const styles = StyleSheet.create({
-  line: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
-  text: { ...type.small, flexShrink: 1 },
+  line: { minHeight: heights.touch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.s12 },
+  text: { flexShrink: 1 },
 });

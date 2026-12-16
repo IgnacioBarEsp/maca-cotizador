@@ -1,59 +1,28 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Catalog, MaterialRecord, ModelRecord } from '../catalog/repository';
-import { accountLine, pendingBadge, preferenceSummary, settingsRows } from './settingsRows';
-import { prefersReducedMotion } from './motion';
+import type { WorkshopPrice } from '../../../shared/src/domain/workshop-pricing';
+import { readCatalog } from '../catalog/repository';
+import { priceNamesLine, shownPriceName } from './priceNames';
+import { accountLine, noticesLine, pendingBadge, settingsRows } from './settingsRows';
 
-const stamp = { createdBy: 'florista-ficticia', createdAt: '2026-11-29T00:00:00Z', active: true };
-const flower: MaterialRecord = {
-  ...stamp, id: 'flor-ficticia', name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo',
-  packagePriceCents: 20000, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true,
-  synonyms: [], notes: '', photoKey: null,
-};
-const model: ModelRecord = {
-  ...stamp, id: 'ramo-ficticio', name: 'Ramo ficticio', description: null, photoKey: null, variants: [],
-  recipe: [{ materialId: flower.id, qty: '1', measure: 'unidad', alternatives: [] }],
-};
-const broken = { ...model, id: 'incompleto', recipe: [{ ...model.recipe[0]!, materialId: 'no-existe' }] };
-const catalog: Catalog = {
-  models: [broken, model, { ...model, id: 'otro', recipe: [{ ...model.recipe[0]!, qty: '2' }] }],
-  materials: [flower], settingsEditable: true,
-  pricing: { mode: 'percentage', prices: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true, percent: '100', isPromo: false }] },
-  factors: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true }],
-};
-const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
+const plain = (text: string) => text.replace(/\u00a0/g, ' ');
+const rows = (extra: Partial<Parameters<typeof settingsRows>[0]> = {}) => settingsRows({
+  prices: '100 %, 80 % y 75 %', book: { validDays: 10, depositPercent: 0 }, delivery: 'Envíos ficticios', notices: 'De pedidos', account: 'Ana Ficticia · Administradora', ...extra,
+});
 
-describe('portada y pantallas de Ajustes', () => {
-  it.each([
-    [false, 'sistema', 'según el teléfono', false],
-    [true, 'sistema', 'según el teléfono', true],
-    [false, 'reducido', 'menos movimiento', true],
-    [true, 'reducido', 'menos movimiento', true],
-  ] as const)('resume movimiento con el sistema en %s y la app en %s', (system, motion, label, reduced) => {
-    expect(preferenceSummary({ vibration: false, sounds: false, reminders: true, motion }, false)).toBe('Sin vibrar · sin avisos · ' + label);
-    expect(preferenceSummary({ vibration: false, sounds: false, reminders: true, motion }, true)).toBe('Sin vibrar · con avisos · ' + label);
-    expect(prefersReducedMotion(system, motion)).toBe(reduced);
-  });
-  it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {
-    expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, 'Ana Ficticia · Administradora', undefined, { label: 'Todo guardado · 10:42 a. m.', tone: 'calm' })).toEqual([
-      { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: 'Te cuesta $200.00, lo vendes en $500.00' },
-      { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: 'Vigencia 10 días · anticipo 0 %' },
-      { page: 'preferencias', title: 'Preferencias', detail: 'Vibración, avisos y fechas especiales' },
-      { page: 'cuenta', title: 'Cuenta', value: 'Ana Ficticia · Administradora', inline: true },
-      { page: 'guardado', title: 'Guardado y avisos', value: 'Todo guardado · 10:42 a. m.', inline: true, tone: 'calm' },
-      { page: 'ayuda', title: 'Ayuda' },
+describe('los renglones de Ajustes (#416, 5.2)', () => {
+  it('cada renglón dice su dato real; «Envíos» y «Avisos» tienen el suyo', () => {
+    expect(rows()).toEqual([
+      { page: 'Precios', title: 'Precios', meta: '100 %, 80 % y 75 %' },
+      { page: 'Reglas', title: 'Reglas de cotización', meta: 'Vigencia de 10 días · anticipo de 0 %' },
+      { page: 'Envios', title: 'Envíos', meta: 'Envíos ficticios' },
+      { page: 'Avisos', title: 'Avisos', meta: 'De pedidos' },
+      { page: 'Temporada', title: 'Resultados de temporada' },
+      { page: 'Cuenta', title: 'Cuenta', meta: 'Ana Ficticia · Administradora' },
+      { page: 'Ayuda', title: 'Ayuda' },
     ]);
-    expect(settingsRows(catalog, null, 'x', '2 por aprobar')[3]).toMatchObject({ page: 'cuenta', badge: '2 por aprobar' });
-    expect(settingsRows(catalog, null, 'x', undefined, { label: '1 cambio con conflicto', tone: 'warn' })[4]).toMatchObject({ page: 'guardado', tone: 'warn' });
-  });
-
-  it('sin un ramo calculable usa la fórmula sin importes de ejemplo', () => {
-    expect(settingsRows({ ...catalog, models: [broken] }, null, 'Sin cuenta', undefined, { label: 'Guardado solo aquí', tone: 'calm' })).toMatchObject([
-      { value: '× 2.5' }, { detail: 'Vigencia 3 días · anticipo 50 %' },
-      { page: 'preferencias' }, { value: 'Sin cuenta' }, { page: 'guardado', value: 'Guardado solo aquí' }, { page: 'ayuda' },
-    ]);
-    expect(settingsRows({ ...catalog, models: [] }, null, '')[0]?.detail).toBeUndefined();
+    expect(rows({ book: { validDays: 1, depositPercent: 50 } })[1]?.meta).toBe('Vigencia de 1 día · anticipo de 50 %');
+    expect(rows({ book: null })[1]?.meta).toBe('Vigencia de 3 días · anticipo de 50 %');
+    expect(rows({ pending: 2 })[5]).toMatchObject({ page: 'Cuenta', value: '2 por aprobar' });
   });
 
   it('la fila «Cuenta» dice quién está dentro y cuántas solicitudes esperan, sin el guardado (P-21, #174)', () => {
@@ -66,30 +35,32 @@ describe('portada y pantallas de Ajustes', () => {
     expect(pendingBadge(3)).toBe('3 por aprobar');
   });
 
-  it('Precios y descuentos conserva diez precios y el aviso del borrador lo nombra', () => {
-    const prices = source('SettingsScreen.tsx');
-    expect(prices).toContain('<Title>Precios y descuentos</Title>');
-    expect(prices).toContain('pricing.prices.length < MAX_PRICES');
-    expect(prices).toContain('saveFactors(deps, compiled, {}, edit.seen)');
-    expect(prices).not.toMatch(/Días de vigencia|Anticipo para reservar/);
-    expect(source('QuoteFlow.tsx')).toContain('quoteStaleNotice(pricesChanged, stale.length)');
+  it('«Avisos» dice lo que de verdad va a llegar', () => {
+    expect(noticesLine({ orders: true, dates: true })).toBe('De pedidos y de fechas fuertes');
+    expect(noticesLine({ orders: true, dates: false })).toBe('De pedidos');
+    expect(noticesLine({ orders: false, dates: true })).toBe('De fechas fuertes');
+    expect(noticesLine({ orders: false, dates: false })).toBe('Apagados');
+  });
+});
+
+describe('los nombres de los precios (#416, 5.2)', () => {
+  const { prices } = readCatalog([]).pricing;
+
+  it('los del taller se leen «100 %», «80 %» y «75 %», aunque el guardado diga otra cosa', () => {
+    expect(prices.map((price) => plain(shownPriceName(price)))).toEqual(['100 %', '80 %', '75 %']);
+    expect(prices.map(({ label }) => label)).toContain('Al 69 %');
+    expect(plain(priceNamesLine(prices))).toBe('100 %, 80 % y 75 %');
   });
 
-  it('las reglas editan solo vigencia y anticipo y conservan sus límites', () => {
-    const rules = source('QuoteRulesScreen.tsx');
-    expect(rules).toMatch(/parseCount\(.*60\)/);
-    expect(rules).toMatch(/parseCount\(.*100, 0\)/);
-    expect(rules).toMatch(/saveFactors\(deps, undefined, \{\s*quoteValidDays:[^\n]+\s*depositPercent:/);
+  it('un precio que cambió de número, una promoción o uno propio dice su nombre, sin «Al»', () => {
+    const eighty = prices.find(({ label }) => label === 'Al 69 %')!;
+    const price = (change: Partial<WorkshopPrice>) => plain(shownPriceName({ ...eighty, ...change }));
+    expect(price({ multiplier: '2', label: 'Al 77 %' })).toBe('77 %');
+    expect(price({ isPromo: true, label: 'Promo ficticia' })).toBe('Promo ficticia');
+    expect(price({ id: 'propio', label: 'Mayoreo' })).toBe('Mayoreo');
   });
 
-  it('muestra la ayuda técnica en Ayuda y deja la sesión y los avisos en la cuenta', () => {
-    const account = source('DeviceScreen.tsx');
-    expect(account).toContain("<Title>{accountView ? 'Cuenta' : 'Guardado y avisos'}</Title>");
-    expect(account).toContain('Cambiar contraseña');
-    expect(account).toContain('Aviso de privacidad');
-    expect(account).toContain('Entrar con mi cuenta');
-    expect(account).toContain('Cambios al mismo tiempo');
-    expect(account).not.toContain('runContractSuite');
-    expect(source('HelpScreen.tsx')).toContain('runContractSuite');
+  it('con más de tres dice cuántos son', () => {
+    expect(priceNamesLine([...prices, { ...prices[1]!, id: 'otro', label: 'Mayoreo' }])).toBe('4 precios');
   });
 });

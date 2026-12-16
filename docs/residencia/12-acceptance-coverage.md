@@ -60,7 +60,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | ID | Estado | Pruebas | Falta |
 |---|---|---|---|
 | CA-COT-01 | Automatizada | `product/shared/test/pricing.test.ts` “CA-COT-01: referencias y factor efectivo del ejemplo de HU-02”<br>`product/shared/test/quote.test.ts` “CA-COT-01: referencias 260.00, 180.00 y 175.00, y ×2.1000 con 210.00” | — |
-| CA-COT-02 | Automatizada | `product/shared/test/pricing.test.ts` “CA-COT-02: sin costo con factor, el factor efectivo queda vacío”<br>`product/shared/test/quote.test.ts` “CA-COT-02: un descuento debajo de la referencia más baja pide motivo” · “CA-COT-02: solo líneas a su propio precio no tienen factor; debajo de su costo pide motivo”<br>`product/app/src/quote/repository.test.ts` “guarda un borrador con descuento mientras falta el motivo y lo exige antes de enviar” | — |
+| CA-COT-02 | Automatizada | `product/shared/test/pricing.test.ts` “CA-COT-02: sin costo con factor, el factor efectivo queda vacío”<br>`product/shared/test/quote.test.ts` “CA-COT-02: un descuento debajo de la referencia más baja sugiere anotar el motivo” · “CA-COT-02: solo líneas a su propio precio no tienen factor y debajo del costo sugieren anotar el motivo”<br>`product/app/src/quote/repository.test.ts` “guarda y envía una cotización con descuento y sin motivo” | — |
 | CA-COT-03 | Manual | — | Usa material privado de MACA. El resultado, sin montos, está en [E-013](evidence/E-013-calculation-validation-cases.md); se repite desde la carpeta privada si cambia el cálculo. |
 | CA-COT-04 | Automatizada | `product/shared/test/quote.test.ts` “copia nombre, tipo, unidad y nota de cada línea y nunca cambia el ramo”<br>`product/app/src/quote/repository.test.ts` “CA-COT-04: ajustar, cambiar de tamaño o guardar como ramo nuevo conserva la receta original” | — |
 | CA-COT-05 | Pendiente | — | La búsqueda por presupuesto (#48). Inicio ya muestra la entrada «Por presupuesto». |
@@ -554,7 +554,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Foto en espera con esqueleto | Menos movimiento | Vitest `product/app/src/ui/skeletonState.test.ts` “sin pulso cuando la persona pidió menos movimiento; con pulso de opacidad, sin brillo, si no” |
 | Foto en espera con esqueleto | Lector de pantalla | Vitest `product/app/src/ui/skeletonState.test.ts` “el bloque es decorativo: queda fuera del lector, que no repite «Cargando» por cada foto” |
 | The saving indicator never claims what is not true | No network and nothing waiting | Vitest `product/app/src/ui/saveStatus.test.ts` “sin red y sin nada por enviar dice «Sin conexión», a secas, sin palomita (decisión de Fable, Major 6)” |
-| The saving indicator never claims what is not true | Copies to capture again | Vitest `product/app/src/ui/saveStatus.test.ts` “las copias por recapturar cuentan como por resolver, igual que las filas de «Guardado y avisos»” |
+| The saving indicator never claims what is not true | Copies to capture again | Vitest `product/app/src/ui/saveStatus.test.ts` “las copias por recapturar cuentan como por resolver, igual que las filas de «Guardado»” |
 | A cancelled order owes nothing and takes no new payment | Paying a cancelled order | Vitest `product/app/src/order/payments.test.ts` “no anota un pago nuevo en un pedido cancelado y sí deja anular el anterior (lote 1, V2)” |
 | A cancelled order owes nothing and takes no new payment | Reversing after cancelling | Vitest `product/app/src/order/payments.test.ts` “no anota un pago nuevo en un pedido cancelado y sí deja anular el anterior (lote 1, V2)” |
 | A saved payment says how much and what is left | Settling the balance | Vitest `product/app/src/ui/OrdersComponents.test.ts` “el aviso del pago no afirma un saldo que no se volvió a leer”<br>Vitest `product/app/src/ui/OrdersComponents.test.ts` “muestra el saldo de un pedido con %s centavos pagados y solo cobra lo que falta” |
@@ -740,7 +740,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Reference prices and the final price | References and the effective factor | sin cobertura |
 | Reference prices and the final price | Choosing a reference price in one tap | sin cobertura |
 | Reference prices and the final price | A chosen reference follows the recipe | sin cobertura |
-| Reference prices and the final price | A discount needs a reason | sin cobertura |
+| Reference prices and the final price | A discount below the lowest reference | sin cobertura |
 | Reference prices and the final price | Only lines charged at their own price | sin cobertura |
 | Reference prices and the final price | Below the cost of the lines charged at their own price | sin cobertura |
 | Reference prices and the final price | Independent references in a new quote | sin cobertura |

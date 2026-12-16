@@ -40,7 +40,7 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
 
   it('rerevisión 2 de 262b, m5: si solo la cuenta salió del allowlist no pide volver a entrar con ella', () => {
     const status = saveStatus({ ...base, linked: false, state: 'revoked', revoked: 'account' });
-    // R2 de Fable (punto 9): the closed list counts it; the line of «Guardado y avisos» says which of the two it is.
+    // R2 de Fable (punto 9): the closed list counts it; the line of «Guardado» says which of the two it is.
     expect(status).toEqual({ label: '1 por resolver', tone: 'warn', needsAction: true });
     expect(saveStatus({ ...base, linked: false, state: 'revoked', revoked: 'device' }).label).toBe('1 por resolver');
     expect(syncStateName({ state: 'revoked', revoked: 'account' })).toBe('tu cuenta ya no tiene acceso a MACA');
@@ -50,10 +50,10 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
   });
 });
 
-describe('fila «Guardado y avisos» (#174, B-R2)', () => {
+describe('fila «Guardado» (#174, B-R2)', () => {
   const base = { linked: true, state: 'synced' as const, revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' };
   it('dice los tres estados (#399, lote 1): guardado con hora, sin conexión con lo que queda aquí y por resolver', () => {
-    expect(savingSummary(base)).toEqual({ label: 'Guardado · 10:42', tone: 'ok', needsAction: false });
+    expect(savingSummary(base)).toEqual({ label: 'Al día · 10:42', tone: 'ok', needsAction: false });
     expect(savingSummary({ ...base, state: 'offline', pending: 2 })).toEqual({ label: 'Sin conexión · 2 solo aquí', tone: 'calm', needsAction: false });
     expect(savingSummary({ ...base, notices: 1, conflicts: 1 })).toEqual({ label: '1 por resolver', tone: 'warn', needsAction: true });
     expect(savingSummary({ ...base, notices: 3, conflicts: 3 })).toMatchObject({ label: '3 por resolver' });
@@ -92,7 +92,7 @@ describe('#399, lote 1: el guardado nunca dice «Guardado» si no es verdad (E3)
   it('sin red con cambios dice cuántos quedan solo en este teléfono', () => {
     expect(saveStatus({ ...base, state: 'offline', pending: 2 }).label).toBe('Sin conexión · 2 solo aquí');
   });
-  it('las copias por recapturar cuentan como por resolver, igual que las filas de «Guardado y avisos»', () => {
+  it('las copias por recapturar cuentan como por resolver, igual que las filas de «Guardado»', () => {
     expect(saveStatus({ ...base, recovered: 1 })).toMatchObject({ label: '1 por resolver', tone: 'warn', needsAction: true });
     expect(saveStatus({ ...base, notices: 2, recovered: 1 }).label).toBe('3 por resolver');
     expect(savingSummary({ ...summary, notices: 1, conflicts: 1, recovered: 2 }).label).toBe('3 por resolver');
@@ -103,7 +103,7 @@ describe('#399, lote 1: el guardado nunca dice «Guardado» si no es verdad (E3)
   });
   it('al día dice «Guardado», con la hora en Ajustes', () => {
     expect(saveStatus(base).label).toBe('Guardado');
-    expect(savingSummary({ ...summary, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Guardado · 10:42');
+    expect(savingSummary({ ...summary, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Al día · 10:42');
   });
 });
 
@@ -125,7 +125,7 @@ describe('#402, revisión 6: conexión, reintento y avisos van por separado', ()
 describe('#402, revisión 5: la explicación sale de los mismos datos que el titular', () => {
   it('con «synced», cola vacía y dos copias no dice que todo está guardado y al día', () => {
     const detail = savingDetail({ ...base, recovered: 2 });
-    expect(detail).toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');
+    expect(detail).toBe('Revisa abajo lo que falta resolver. Tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');
     expect(detail).not.toMatch(/al día|nada pendiente/);
   });
   it('con la contraseña vencida y un rechazo no dice «No hay nada pendiente»', () => {
@@ -137,9 +137,9 @@ describe('#402, revisión 5: la explicación sale de los mismos datos que el tit
     expect(savingDetail({ ...base, linked: false, state: 'revoked' })).toBe('Entra otra vez con tu cuenta en «Cuenta».');
   });
   it('dice lo que espera envío, el reintento y la falta de red con sus palabras', () => {
-    expect(savingDetail({ ...base, state: 'backoff', pending: 2 })).toBe('2 cambios por enviar. Estado: la cuenta respondió pero no lo recibió todo; se vuelve a intentar solo.');
-    expect(savingDetail({ ...base, online: false, pending: 1 })).toBe('1 cambio por enviar. Estado: sin internet; se envía solo cuando vuelva.');
-    expect(savingDetail(base)).toBe('No hay nada pendiente. Estado: todo está guardado en tu cuenta y al día.');
+    expect(savingDetail({ ...base, state: 'backoff', pending: 2 })).toBe('2 cambios por enviar. La cuenta respondió pero no lo recibió todo; se vuelve a intentar solo.');
+    expect(savingDetail({ ...base, online: false, pending: 1 })).toBe('1 cambio por enviar. Sin internet; se envía solo cuando vuelva.');
+    expect(savingDetail(base)).toBe('No hay nada pendiente. Todo está guardado en tu cuenta y al día.');
     expect(savingDetail({ ...base, state: null })).toBe('No hay nada pendiente.');
   });
   it('sin cuenta no repite un estado viejo de la cuenta, salvo que la sesión se cerró', () => {
@@ -163,16 +163,16 @@ describe('R2 de Fable, punto 9: la lista cerrada de textos del indicador', () =>
 describe('revisión B: tras una sincronización exitosa, «solo en este teléfono» solo para lo que nunca llegó a la cuenta', () => {
   it('rechazos que conservaron lo guardado o conflictos: la cuenta respondió y cada fila dice qué pasó', () => {
     const detail = savingDetail({ ...base, notices: 3 });
-    expect(detail).toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió; abajo dice qué pasó con cada cambio.');
+    expect(detail).toBe('Revisa abajo lo que falta resolver. Tu cuenta respondió; abajo dice qué pasó con cada cambio.');
     expect(detail).not.toMatch(/solo en este teléfono/);
   });
   it('cuenta aparte lo que sigue solo aquí; si es todo, lo dice de todo', () => {
     expect(savingDetail({ ...base, notices: 2, recovered: 1 }))
-      .toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió; 1 de los avisos de abajo sigue solo en este teléfono.');
+      .toBe('Revisa abajo lo que falta resolver. Tu cuenta respondió; 1 de los avisos de abajo sigue solo en este teléfono.');
     expect(savingDetail({ ...base, notices: 1, onlyHere: 1 }))
-      .toBe('Revisa abajo lo que falta resolver. Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');
+      .toBe('Revisa abajo lo que falta resolver. Tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.');
   });
   it('con solo cambios nuevos en cola no habla de filas de abajo que no existen', () => {
-    expect(savingDetail({ ...base, pending: 2 })).toBe('2 cambios por enviar. Estado: tu cuenta respondió; lo nuevo se envía solo.');
+    expect(savingDetail({ ...base, pending: 2 })).toBe('2 cambios por enviar. Tu cuenta respondió; lo nuevo se envía solo.');
   });
 });

@@ -1,55 +1,7 @@
-import { createElement, type ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+// Lo que calcula «Resultados»; la pantalla se prueba montada, en ajustesMounted.test.ts.
+import { describe, expect, it } from 'vitest';
 import type { SeasonOrder, SeasonQuote } from '../../../shared/src/domain/season-report';
-import type { SessionApi } from '../shell/useSession';
-import { SeasonResultsScreen } from './SeasonResultsScreen';
-import { defaultSeason, readOtherSeason, seasonDatesLine, seasonOrdersOf, seasonResultsView } from './seasonResults';
-
-vi.mock('react-native', () => ({
-  AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
-  findNodeHandle: () => null,
-  StyleSheet: { create: (styles: object) => styles },
-  Platform: { OS: 'web' },
-  useWindowDimensions: () => ({ width: 360, height: 800, scale: 1, fontScale: 1 }),
-  Pressable: ({ children, accessibilityRole, accessibilityLabel }: {
-    children: ReactNode | ((state: { pressed: boolean }) => ReactNode); accessibilityRole?: string; accessibilityLabel?: string;
-  }) => createElement('button', { role: accessibilityRole, 'aria-label': accessibilityLabel }, typeof children === 'function' ? children({ pressed: false }) : children),
-  Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
-  View: ({ children, accessibilityRole, accessibilityLabel, style }: {
-    children: ReactNode; accessibilityRole?: string; accessibilityLabel?: string;
-    style?: { borderTopWidth?: number; borderBottomWidth?: number };
-  }) => createElement('div', { role: accessibilityRole, 'aria-label': accessibilityLabel,
-    'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined }, children),
-  ScrollView: ({ children }: { children: ReactNode }) => createElement('div', null, children),
-  TextInput: () => null,
-  Modal: () => null,
-}));
-vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: ReactNode }) => children }));
-vi.mock('./art', () => ({ Icon: ({ name }: { name: string }) => createElement('span', { 'data-icon': name, 'aria-hidden': true }) }));
-vi.mock('expo-crypto', () => ({}));
-vi.mock('./sheet', () => ({ Modal: () => null, KeyboardRoom: () => null }));
-vi.mock('./NewClientSheet', () => ({ SheetField: () => null }));
-vi.mock('./kit', () => {
-  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
-  return {
-    Body: block, Heading: ({ children }: { children?: ReactNode }) => createElement('h2', null, children), Notice: block,
-    displayTitle: {}, editableInputLine: {}, scalableSize: (size: number) => size,
-    BackBar: ({ label }: { label: string }) => createElement('nav', null, '‹ ' + label),
-    TextAction: ({ label }: { label: string }) => createElement('button', null, label),
-    Tap: ({ children, accessibilityLabel, style }: {
-      children?: ReactNode; accessibilityLabel?: string;
-      style?: { minHeight?: number; borderTopWidth?: number } | object[];
-    }) => {
-      const { minHeight, borderTopWidth } = (Array.isArray(style) ? Object.assign({}, ...style) : style) ?? {};
-      return createElement('button', { 'aria-label': accessibilityLabel, 'data-target': minHeight,
-        'data-divider': borderTopWidth }, children);
-    },
-    Screen: ({ children }: { children?: ReactNode }) => createElement('main', null, children),
-    useBack: () => {},
-    Button: ({ label }: { label: string }) => createElement('button', null, label),
-  };
-});
+import { defaultSeason, readOtherSeason, SEASON_NAMES, seasonDatesLine, seasonOrdersOf, seasonResultsView } from './seasonResults';
 
 // Ficticio: 14 de diciembre de 2026; la última temporada que empezó es el Día de las Madres.
 const today = new Date('2026-12-14T18:00:00Z');
@@ -64,11 +16,6 @@ const mayOrders = [
   order('2026-05-09', 'cancelado', 90000), order('2026-05-09', 'entregado', 999900, true), order('2026-06-01', 'entregado', 50000),
 ];
 const mayQuotes = [...Array.from({ length: 19 }, () => sent('aceptada')), ...Array.from({ length: 12 }, () => sent('rechazada')), sent('borrador')];
-const renderResults = (orders: readonly SeasonOrder[], quotes: readonly SeasonQuote[], now = today) => {
-  const records = orders.map((item, index) => ({ ...item, id: 'p' + index, folio: 'D1-' + index, description: 'Ramo ficticio' }));
-  const api = { phase: 'lista', orderData: { orders: records }, quoteData: { quotes } } as unknown as SessionApi;
-  return renderToStaticMarkup(createElement(SeasonResultsScreen, { api, today: now, onDone() {}, onOpen() {}, onQuote() {} }));
-};
 
 describe('Resultados de la temporada (P-27 C2, #66)', () => {
   it('elige la última temporada que empezó', () => {
@@ -114,7 +61,8 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     expect(view.quotes.text).toBe('Ninguna cotización enviada en estas fechas.');
   });
 
-  it('«Otra» lee dos días escritos y rechaza un rango al revés', () => {
+  it('«Otras fechas» lee dos días escritos y rechaza un rango al revés', () => {
+    expect(SEASON_NAMES.otra).toBe('Otras fechas');
     expect(readOtherSeason('20 de febrero', '3/3', today)).toEqual({ kind: 'otra', start: '2026-02-20', end: '2026-03-03' });
     expect(readOtherSeason('20 de diciembre', '6 de enero', new Date('2027-01-10T18:00:00Z')))
       .toEqual({ kind: 'otra', start: '2026-12-20', end: '2027-01-06' });
@@ -133,46 +81,14 @@ describe('Resultados de la temporada (P-27 C2, #66)', () => {
     expect(seasonDatesLine(start, end, today)).toBe(label);
   });
 
-  it('muestra en enero el año de la última temporada, incluida la etiqueta accesible', () => {
-    const html = renderResults(mayOrders, mayQuotes, new Date('2027-01-10T18:00:00Z'));
-    expect(html).toContain('>Entregas del 1 al 10 de mayo de 2026<');
-    expect(html).toContain('aria-label="Temporada: Día de las Madres. Entregas del 1 al 10 de mayo de 2026. Cambiar"');
+  it('muestra en enero el año de la última temporada', () => {
+    const january = new Date('2027-01-10T18:00:00Z');
+    expect(seasonResultsView(mayOrders, mayQuotes, defaultSeason(january), january).dates).toBe('Entregas del 1 al 10 de mayo de 2026');
   });
 
   it('una fila lista solo sus pedidos de la temporada, sin los de práctica', () => {
     const list = seasonOrdersOf(mayOrders, { kind: 'dia-de-las-madres' }, today, 'entregados');
     expect(list).toHaveLength(12);
     expect(list.every((item) => !item.practice && item.deliveryDate <= '2026-05-10')).toBe(true);
-  });
-
-  it('la pantalla dibuja las tres preguntas, sin cronómetro ni tiempos (D-052)', () => {
-    const html = renderResults(mayOrders, mayQuotes);
-    for (const text of ['Resultados', '¿Cuánto vendí?', '¿Cómo van los pedidos?', '¿Cuántas cotizaciones se aceptaron?',
-      '$41,000.00', '22 pedidos', 'aria-label="$41,000.00 · 22 pedidos"', '19 de 31 enviadas · 61 %']) {
-      expect(html).toContain(text);
-    }
-    expect(html).toContain('aria-label="Temporada: Día de las Madres. Entregas del 1 al 10 de mayo. Cambiar"');
-    expect(html).toMatch(/role="header" aria-label="Resultados"/);
-    expect(html).toMatch(/<button aria-label="Además, \$3,200\.00 en 2 por apartar, ver pedidos" data-target="48"><span>Además, \$3,200\.00 en 2 por apartar<\/span><span data-icon="chevron"/);
-    expect(html.match(/>[^<>]*\$3,200\.00[^<>]*</g)).toHaveLength(1);
-    expect(html).not.toContain('Los pedidos cuentan por su fecha de entrega.');
-    expect(html).not.toMatch(/minuto|segundo|cronómetro|tiempo de cotizar|\d+ ?min\b/i);
-  });
-
-  it('separa solo los grupos de cuatro filas o más y muestra las cotizaciones como lectura', () => {
-    const few = renderResults(mayOrders.slice(1, 3), mayQuotes);
-    expect(few).toContain('Además, $2,000.00 en 1 por apartar, ver pedido');
-    expect(few).not.toContain('data-divider');
-    expect(few).toContain('<div aria-label="19 de 31 enviadas, 61 %"><div>19 de 31 enviadas · 61 %</div></div>');
-    const many = renderResults(mayOrders.filter(({ state }) => state !== 'cancelado'), mayQuotes);
-    expect(many.match(/data-divider="1"/g)).toHaveLength(3);
-  });
-
-  it('la pantalla vacía ofrece «Cotizar un ramo»', () => {
-    const html = renderResults([], []);
-    expect(html).toContain('Sin pedidos en estas fechas');
-    expect(html).toContain('Cotizar un ramo');
-    expect(html.match(/>Entregas del 1 al 10 de mayo</g)).toHaveLength(1);
-    expect(html).not.toContain('¿Cuánto vendí?');
   });
 });

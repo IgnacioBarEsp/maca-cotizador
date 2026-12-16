@@ -15,7 +15,7 @@ export const SEASON_KINDS: readonly SeasonKind[] = ['san-valentin', 'dia-de-las-
 export const SEASON_NAMES: Record<SeasonKind, string> = {
   'san-valentin': 'San Valentín',
   'dia-de-las-madres': 'Día de las Madres',
-  otra: 'Otra',
+  otra: 'Otras fechas',
 };
 
 export const GROUP_NAMES: Record<SeasonOrderGroup, string> = {
