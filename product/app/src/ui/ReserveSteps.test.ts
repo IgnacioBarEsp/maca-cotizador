@@ -2,6 +2,7 @@
 // como la florista, del día al anticipo. Se lee lo que llega a `convertOrder`. Los componentes del sistema son dobles que
 // guardan sus props por etiqueta; los datos son ficticios.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,11 +22,12 @@ const ui = vi.hoisted(() => {
     notices: [] as Record<string, any>[],
     texts: [] as string[],
     footer: null as Record<string, any> | null,
+    reread: null as Record<string, any> | null,
     back: null as (() => void) | null,
     // useBack corre una vez en el cuerpo de la pantalla, antes que sus hijos: cada render empieza con el registro limpio.
     reset() {
       state.chips.clear(); state.fields.clear(); state.segmented.clear(); state.groups.clear();
-      state.topBar = null; state.notices = []; state.texts = []; state.footer = null; state.calendar = null; state.days = null;
+      state.topBar = null; state.notices = []; state.texts = []; state.footer = null; state.calendar = null; state.days = null; state.reread = null;
     },
   };
   return state;
@@ -58,13 +60,20 @@ vi.mock('react-native', async () => {
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'id-ficticio' }));
 vi.mock('../platform/haptics', () => ({ successHaptic() {} }));
 vi.mock('../platform/sounds', () => ({ playSound() {} }));
-vi.mock('./kit', () => ({ useBack: (fn: () => void) => { ui.reset(); ui.back = fn; } }));
+vi.mock('./kit', async () => {
+  const { useContext } = await import('react');
+  return {
+    useBack: (fn: () => void) => { ui.reset(); ui.back = fn; },
+    Notice: ({ children }: Props) => { ui.notices.push({ text: textOf(children), where: useContext(ui.place) }); return null; },
+    Body: ({ children }: Props) => { ui.texts.push(textOf(children)); return null; },
+    Button: (props: Props) => { ui.reread = props; return null; },
+  };
+});
 vi.mock('./system/TopBar', () => ({ TopBar: (props: Props) => { ui.topBar = props; return null; } }));
 vi.mock('./system/CalendarPicker', () => ({
   CalendarPicker: (props: Props) => { ui.calendar = props; return null; },
   DayChips: (props: Props) => { ui.days = props; return null; },
 }));
-vi.mock('./StaleViewNotice', () => ({ StaleViewNotice: () => null, screenMessage: (message: string) => message }));
 vi.mock('./system/tokens', () => ({ spacing: new Proxy({}, { get: () => 8 }) }));
 vi.mock('./system/SystemProvider', () => ({
   SystemProvider: ({ children }: { children?: ReactNode }) => children ?? null,
@@ -85,10 +94,11 @@ vi.mock('../order/repository', async (importOriginal) => ({
   convertOrder: vi.fn(async (_deps: unknown, orderId: string) => ({ id: orderId, folio: 'L0-ficticio' })),
 }));
 
-import type { DeliveryInput } from '../order/repository';
-import { convertOrder } from '../order/repository';
-import type { SessionApi } from '../shell/useSession';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { useReserveDrafts } from '../nav/reserveDrafts';
+import { convertOrder, type DeliveryInput } from '../order/repository';
+import { REFRESH_FAILED } from '../shell/session-action';
+import type { SessionApi } from '../shell/useSession';
 import type { ReserveDraft } from './orderReserveView';
 import { ReserveDay, ReserveDelivery, ReserveDeposit } from './ReserveSteps';
 
@@ -448,6 +458,13 @@ describe('paso 9 · anticipo', () => {
     await tap('Efectivo');
     expect(ui.footer).toMatchObject({ label: 'Pagado', figure: '$1,160.00' });
     await back();
+    await write('Costo del envío', '40');
+    await press();
+    expect(reason()).toBe('Confirma la cantidad de más');
+    expect(notices()).toContain('Es más de lo que falta: quedan $40.00 a favor de la clienta.');
+    await press();
+    expect(convert).not.toHaveBeenCalled();
+    await back();
     await write('Costo del envío', '120');
     await press();
     expect(selected()).toEqual(['Otra cantidad', 'Efectivo']);
@@ -495,7 +512,7 @@ describe('paso 9 · anticipo', () => {
   });
 
   it('la ruta conecta el guardado con el gesto de la pila nativa', () => {
-    const navigator = readFileSync(new URL('../nav/Navigator.tsx', import.meta.url), 'utf8');
+    const navigator = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
     expect(navigator).toContain('onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}');
   });
 
@@ -561,5 +578,36 @@ describe('paso 9 · anticipo', () => {
     expect(onSaved).not.toHaveBeenCalled();
     expect(ui.notices.find(({ text }) => text === 'No pude guardar el pedido.')?.where.scroll).toBe(false);
     expect(reason()).toBeNull();
+  });
+
+  it('la vista desactualizada mantiene un solo aviso y permite volver a leer sin perder la captura', async () => {
+    const { rerender } = await mount();
+    await toDeposit();
+    await answer('no');
+    const reread = vi.fn(async () => false);
+    await rerender({ viewStale: true, message: REFRESH_FAILED, reread });
+    expect(ui.notices.filter(({ text }) => text === REFRESH_FAILED)).toEqual([expect.objectContaining({ where: expect.objectContaining({ scroll: true }) })]);
+    expect(ui.reread).toMatchObject({ label: 'Volver a leer', disabled: false });
+    await act(async () => { ui.reread!.onPress(); });
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(has('No se pudo volver a leer. Prueba otra vez.')).toBe(true);
+    expect(notices()).toContain(REFRESH_FAILED);
+    await back();
+    expect(notices()).toContain(REFRESH_FAILED);
+    await rerender({ viewStale: false });
+    expect(notices()).not.toContain(REFRESH_FAILED);
+    await press();
+    expect(ui.segmented.get('¿Ya recibiste el anticipo?')!.value).toBe('no');
+  });
+
+  it('si se pausan los pedidos durante Apartar, avisa e impide guardar', async () => {
+    const { rerender } = await mount();
+    await toDeposit();
+    await answer('no');
+    await rerender({ ordersEnabled: false });
+    expect(notices()).toContain(ORDERS_PAUSED);
+    expect(reason()).toBe('Los pedidos están en pausa');
+    await press();
+    expect(convert).not.toHaveBeenCalled();
   });
 });
