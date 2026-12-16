@@ -786,8 +786,18 @@ describe('Pedidos en el árbol renderizado', () => {
 
   it('escribe «Práctica» en la línea de clienta y folio, sin píldora (#204)', () => {
     const detail = renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, practice: true }, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
-    expect(detail).toMatch(new RegExp(order.folio + ' · Práctica<'));
+    expect(detail).toContain('D4-\u20600142-B · Práctica<');
     expect(detail.match(/Práctica/g)).toHaveLength(1);
+  });
+
+  it('#288: el folio del detalle no se parte en su guion', () => {
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, folio: 'D1-0001', folioReview: false }, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
+    // WORD JOINER tras el guion: invisible en pantalla y en el habla; el dato guardado no cambia.
+    expect(detail).toContain('D1-\u20600001');
+    expect(detail).not.toContain('>D1-0001<');
+    // El aviso de revisar el folio también lo conserva entero.
+    const review = renderToStaticMarkup(createElement(OrderDetail, { api, order, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
+    expect(review).toContain('Confirma el folio D4-\u20600142-B con tu cliente.');
   });
 
   it('cancelar pide el acuerdo, dice por qué está apagado y deja conservar el pedido (#201)', () => {

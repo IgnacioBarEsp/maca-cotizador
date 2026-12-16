@@ -59,6 +59,11 @@ export function phoneForDisplay(phone: string): string {
     : `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
 }
 
+/** #288 (P-10): a folio such as «D1-0007» never splits at its hyphen at 200 %; the word joiner is invisible and silent. */
+export function unbrokenFolio(text: string): string {
+  return text.replace(/([A-Z]\d+)-(\d{4})/g, '$1-\u2060$2');
+}
+
 export function describeInsumo(material: MaterialRecord): string {
   return `${priceLine(material)}${material.applyFactor ? '' : ' · se cobra a su precio'}`;
 }
