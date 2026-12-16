@@ -1,51 +1,36 @@
-// «Cambiar contraseña» (#174, B-R2, P-25): a full view inside «Cuenta», not a sheet, because the keyboard and the
-// errors of three fields do not fit a short sheet at 360 × 800 (local exception to rule 9, recorded in P-25). Each field
-// has its own «Mostrar»; errors sit under their field; «Guardando…» while it works; a plain confirmation at the end.
-// NUBE-174D: «‹ Cuenta» on top, so the way back shows at 200 % without scrolling; fields drawn as a line on cream (B-R2);
-// no fixed help under «Contraseña nueva» (its rule comes as its error), so the action stays close; «Guardando…» stays solid.
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
-import { createSubmitGuard, passwordFormErrors, runOnce, type PasswordChange } from './passwordForm';
+// Cambiar contraseña (#416, 5.2; #174, P-25): tres campos con «Ver», el error debajo del suyo y el botón al pie. Al
+// terminar regresa a Cuenta con el aviso.
+import { useRef, useState } from 'react';
+import { Platform, type TextInput } from 'react-native';
 import { useBack } from './back';
-import { ActionRow, ActionRows, BackBar, Body, Button, Field, Notice, scalableSize, Screen, Title } from './kit';
-import { color, space, type } from './theme';
+import { createSubmitGuard, passwordFormErrors, runOnce, type PasswordChange } from './passwordForm';
+import { SettingsPage } from './SettingsPage';
+import { SystemButton } from './system/Button';
+import { CredentialField } from './system/CredentialField';
+import { Notice } from './system/Notice';
+import { useToast } from './system/Toast';
 
 function offline(): boolean {
   return Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
-function announce(node: View | Text | null) {
-  if (!node) return;
-  (node as unknown as { focus?: () => void }).focus?.();
-  if (Platform.OS !== 'web') {
-    const tag = findNodeHandle(node);
-    if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
-  }
-}
-
-export function ChangePasswordScreen({ onChange, onDone }: {
+export function ChangePasswordScreen({ onChange, backLabel, onBack }: {
   onChange: (current: string, next: string) => Promise<PasswordChange>;
-  onDone: () => void;
+  backLabel: string;
+  onBack: () => void;
 }) {
+  const toast = useToast();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
   const [errors, setErrors] = useState<{ current?: string; next?: string; repeat?: string }>({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState(false);
   const refs = { current: useRef<TextInput>(null), next: useRef<TextInput>(null), repeat: useRef<TextInput>(null) };
-  const confirmation = useRef<View>(null);
-  const heading = useRef<Text>(null);
   // In a ref, not in state: a second tap or Enter arrives before the re-render that disables the button (NUBE-174B, m1).
   const guard = useRef(createSubmitGuard()).current;
-  const leave = () => { if (!saving) onDone(); };
-  useBack(leave);
-  // Opening the view moves focus to its title, so a screen reader starts at «Cambiar contraseña» (NUBE-174B, m3).
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => announce(heading.current));
-    return () => cancelAnimationFrame(frame);
-  }, []);
+  // Mientras guarda, «Atrás» de Android no se lleva la pantalla: todavía falta saber si cambió.
+  useBack(() => undefined, saving);
 
   const edit = (field: 'current' | 'next' | 'repeat', set: (value: string) => void) => (value: string) => {
     set(value);
@@ -72,15 +57,9 @@ export function ChangePasswordScreen({ onChange, onDone }: {
     const result = await onChange(current, next).catch((): PasswordChange => ({ ok: false, message: 'No pude cambiar tu contraseña. Tu contraseña anterior sigue igual.' }));
     setSaving(false);
     if (result.ok) {
-      setCurrent('');
-      setNext('');
-      setRepeat('');
-      setErrors({});
-      setDone(true);
-      requestAnimationFrame(() => announce(confirmation.current));
-      return;
-    }
-    if (result.field) {
+      toast.show({ text: 'Cambiaste tu contraseña.' });
+      onBack();
+    } else if (result.field) {
       setErrors({ [result.field]: result.message });
       refs[result.field].current?.focus();
     } else {
@@ -89,52 +68,15 @@ export function ChangePasswordScreen({ onChange, onDone }: {
   };
 
   return (
-    <View style={styles.flex}>
-      {/* Same as «Cuenta»: the way back sits on its own cream, and the form scrolls clipped under it. */}
-      <View style={styles.header}>
-        <BackBar label="Cuenta" onPress={leave} />
-      </View>
-      <View style={styles.body}>
-      <Screen>
-        <Title focusRef={heading}>Cambiar contraseña</Title>
-        {done ? (
-          <View style={styles.block}>
-            <View ref={confirmation} tabIndex={-1} accessible accessibilityRole="header" accessibilityLiveRegion="polite">
-              <Text style={styles.done}>Contraseña cambiada.</Text>
-            </View>
-            <Body muted>Usa la nueva la próxima vez que entres con tu cuenta. Este teléfono sigue guardando como antes.</Body>
-            <ActionRows>
-              <ActionRow tone="blue" label="Volver a Cuenta" onPress={onDone} />
-            </ActionRows>
-          </View>
-        ) : (
-          <View style={styles.block}>
-            <Field label="Contraseña actual" value={current} onChangeText={edit('current', setCurrent)} secureTextEntry reveal line autoComplete="current-password"
-              autoCapitalize="none" error={errors.current} inputRef={refs.current} editable={!saving} />
-            <Field label="Contraseña nueva" value={next} onChangeText={edit('next', setNext)} secureTextEntry reveal line
-              autoComplete="new-password" autoCapitalize="none" error={errors.next} inputRef={refs.next} editable={!saving} />
-            <Field label="Repite la contraseña nueva" value={repeat} onChangeText={edit('repeat', setRepeat)} secureTextEntry reveal line autoComplete="new-password"
-              autoCapitalize="none" error={errors.repeat} inputRef={refs.repeat} editable={!saving} onSubmitEditing={() => void submit()} />
-            {/* The live region exists before the message appears, so a screen reader announces it. */}
-            <View accessibilityLiveRegion="polite" aria-live="polite">
-              {formError !== '' && <Notice tone="error">{formError}</Notice>}
-            </View>
-            <Button label={saving ? 'Guardando…' : 'Cambiar contraseña'} onPress={() => void submit()} busy={saving} />
-            <ActionRows>
-              <ActionRow label="Cancelar" disabled={saving} onPress={onDone} />
-            </ActionRows>
-          </View>
-        )}
-      </Screen>
-      </View>
-    </View>
+    <SettingsPage title="Cambiar contraseña" backLabel={backLabel} onBack={() => { if (!saving) onBack(); }}
+      footer={<SystemButton label="Cambiar contraseña" busy={saving} busyLabel="Guardando…" onPress={() => void submit()} />}>
+      <CredentialField label="Contraseña actual" kind="contrasena" value={current} onChangeText={edit('current', setCurrent)} error={errors.current} inputRef={refs.current} editable={!saving}
+        onSubmit={() => refs.next.current?.focus()} />
+      <CredentialField label="Contraseña nueva" kind="contrasena-nueva" value={next} onChangeText={edit('next', setNext)} error={errors.next} inputRef={refs.next} editable={!saving}
+        onSubmit={() => refs.repeat.current?.focus()} />
+      <CredentialField label="Repite la contraseña nueva" kind="contrasena-nueva" value={repeat} onChangeText={edit('repeat', setRepeat)} error={errors.repeat} inputRef={refs.repeat} editable={!saving} last
+        onSubmit={() => void submit()} />
+      {formError !== '' ? <Notice tone="terracota" text={formError} /> : null}
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.cream },
-  header: { backgroundColor: color.cream, zIndex: 2 },
-  body: { flex: 1, overflow: 'hidden', zIndex: 0 },
-  block: { gap: space.md },
-  done: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
-});

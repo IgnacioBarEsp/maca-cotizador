@@ -1,31 +1,37 @@
+// Ayuda (#416, 5.2): volver a ver la bienvenida, saber dónde vive lo que guarda y comprobar que todo guarde bien. El
+// detalle técnico solo sale si esa revisión falla, para mandárselo a quien la ayuda.
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import { openScratchStore, storageLine } from '../platform/store';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, ChevronRow, Notice, Screen, TextAction, Title, useBack } from './kit';
-import { BowRule } from './OrderKit';
-import { color, space, type } from './theme';
+import { SettingsGroup, SettingsPage } from './SettingsPage';
+import { SystemButton } from './system/Button';
+import { ListRow } from './system/ListRow';
+import { Notice } from './system/Notice';
+import { useSystem } from './system/SystemProvider';
+import { spacing } from './system/tokens';
 
 const PLATFORM_NAMES: Partial<Record<typeof Platform.OS, string>> = { android: 'Android', ios: 'iOS', web: 'Web' };
 
-export function HelpScreen({ api, onDone, onReplayPrices }: { api: SessionApi; onDone: () => void; onReplayPrices?: () => void }) {
-  const [contract, setContract] = useState<ContractResult[] | null>(null);
+export function HelpScreen({ api, backLabel, onBack }: { api: SessionApi; backLabel: string; onBack: () => void }) {
+  const { c, t } = useSystem();
+  const [checks, setChecks] = useState<ContractResult[] | null>(null);
   const [running, setRunning] = useState(false);
   const [problem, setProblem] = useState(false);
   const reviewing = useRef(false);
   const linked = api.session?.linkedCode;
-  useBack(onDone, api.phase === 'lista');
+  const wrong = checks?.filter((result) => !result.ok) ?? [];
 
   async function review() {
     if (reviewing.current) return;
     reviewing.current = true;
     setRunning(true);
     setProblem(false);
-    setContract(null);
+    setChecks(null);
     const disposers: Array<() => Promise<void>> = [];
     try {
-      setContract(await runContractSuite(async () => {
+      setChecks(await runContractSuite(async () => {
         const scratch = await openScratchStore();
         disposers.push(scratch.dispose);
         return scratch.store;
@@ -40,36 +46,28 @@ export function HelpScreen({ api, onDone, onReplayPrices }: { api: SessionApi; o
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <BackBar label="Ajustes" onPress={onDone} />
-      <Screen>
-        <Title>Ayuda</Title>
-        <BowRule />
-        {linked && <Body>Código de este teléfono: {linked}</Body>}
-        <Body>{storageLine}</Body>
-        {api.web && <Body>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
-        {/* #352 (P-39): «Volver a ver». The welcome ends with the tip on Cotizar (P-32); the price one opens Precios with its
-            line from the first step. Neither changes what this phone marked as seen. */}
-        <Text style={styles.section} accessibilityRole="header">Volver a ver</Text>
-        {/* P-39 round 2 (rule 2): two rows group with air, without dividers; they take another view by its name. */}
-        <View>
-          <ChevronRow label="Bienvenida" onPress={api.replayWelcome} />
-          {onReplayPrices && <ChevronRow label="Cómo sale el precio" onPress={onReplayPrices} />}
-        </View>
-        <Body muted>Versión 0.6.2 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Body>
-        {/* Rule 4 and table 3: no longer the only action of Ayuda, so it is a text action, not a filled button. */}
-        <TextAction label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
-        {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
-        {contract && <Body>
-          {contract.filter((result) => result.ok).length} de {contract.length} revisiones pasan.
-          {contract.filter((result) => !result.ok).map((result) => `\n✗ ${result.name}: ${result.error}`).join('')}
-        </Body>}
-      </Screen>
-    </View>
+    <SettingsPage title="Ayuda" backLabel={backLabel} onBack={onBack}>
+      <ListRow title="Volver a ver la bienvenida" onPress={api.replayWelcome} />
+      <SettingsGroup title="Lo que guardas">
+        <Text style={[t.body, { color: c.ink }]}>{storageLine}</Text>
+        {api.web && api.web.serviceWorker !== 'activo' ? <Text style={[t.body, { color: c.ink }]}>Este navegador todavía no abre MACA sin internet.</Text> : null}
+        <SystemButton level="secundario" label="Revisar que todo guarde bien" busy={running} busyLabel="Revisando…" onPress={() => void review()} style={styles.check} />
+        {problem ? <Notice tone="terracota" text="No pude hacer la revisión. Vuelve a intentarlo." /> : null}
+        {checks && wrong.length === 0 ? <Notice tone="salvia" text="Todo guarda bien." /> : null}
+        {wrong.length > 0 ? (
+          <View style={styles.wrong}>
+            <Notice tone="terracota" text="Algo no guarda bien. Manda una captura de esta pantalla a quien te ayuda con MACA." />
+            {wrong.map((result) => <Text key={result.name} style={[t.meta, { color: c.meta }]}>{result.name}: {result.error}</Text>)}
+          </View>
+        ) : null}
+      </SettingsGroup>
+      <Text style={[t.meta, styles.version, { color: c.meta }]}>{linked ? `Teléfono ${linked} · ` : ''}Versión 0.6.2 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Text>
+    </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  // P-39 round 2: the section reads as a label, not as a third row of the same serif.
-  section: { ...type.strong, color: color.muted, marginTop: space.md },
+  check: { marginTop: spacing.s8 },
+  wrong: { gap: spacing.s8 },
+  version: { paddingTop: spacing.s16 },
 });

@@ -2,8 +2,8 @@
 // or not that day and where «Agregar turno» and «Copiar a otros días» live; the shift's sheet; and a date without
 // delivery. Nothing is written until a switch or a button says so; each write is a small operation on one row.
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Plus } from 'lucide-react-native';
 import {
   planEqualizeDays, planShiftAdd, planShiftEdit, shiftOverlaps, shiftsOfDay, type DeliveryOp, type DeliveryRules, type DeliveryShift,
 } from '../../../shared/src/domain/delivery';
@@ -13,16 +13,18 @@ import { answerDeliveryQuestion, saveDeliveryOps, type DeliveryQuestion } from '
 import { formatShopClockTime } from '../catalog/format';
 import type { OrderRecord } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
-import { Icon } from './art';
 import {
   capital, dayContents, dayName, dayWithoutShiftsText, equalizedText, equalizeLabel, futureOrdersIn, futureOrdersOn, hoursText,
-  keptOrdersText, lossText, offOrdersText, ordersUsing, overlapText, questionText, readClock, readNoDeliveryDate, removableShifts, SHORT_DAYS, waitingText, WEEK, weekdaysText,
+  keptOrdersText, lossText, offOrdersText, ordersUsing, overlapText, questionText, readClock, readNoDeliveryDate, removableShifts, waitingText, WEEK, weekdaysText,
 } from './deliveryRules';
-import { Body, Button, Notice, scalableSize, Tap, TextAction, Toggle } from './kit';
-import { SheetField } from './SheetField';
-import { KeyboardRoom, Modal } from './sheet';
-import { cappedSize, LARGE_TEXT } from './textScale';
-import { color, fontAssets, radius, space, TARGET, type } from './theme';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { Chip } from './system/Chips';
+import { Notice } from './system/Notice';
+import { SystemSwitch } from './system/Switch';
+import { useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { spacing } from './system/tokens';
 
 /** One write at a time; a failure leaves its words in `api.message`, which the sheet shows too. */
 export function useDeliveryWrites(api: SessionApi) {
@@ -49,27 +51,21 @@ export function useDeliveryWrites(api: SessionApi) {
   };
 }
 
-/** A sheet of the house: title and its way out on top, the one button outside the scroll so it stays in reach at 200 %. */
-export function RuleSheet({ title, closeLabel = 'Cancelar', onClose, busy, testID, children, actions }: {
-  title: string; closeLabel?: string; onClose: () => void; busy: boolean; testID: string; children: ReactNode; actions?: ReactNode;
+/** La hoja de una regla: título, contenido y su botón al pie. */
+export function RuleSheet({ title, onClose, busy, testID, children, actions }: {
+  title: string; onClose: () => void; busy: boolean; testID: string; children: ReactNode; actions?: ReactNode;
 }) {
   return (
-    <Modal transparent visible animationType="none" onRequestClose={() => { if (!busy) onClose(); }}
-      aria-label={Platform.OS === 'web' ? title : undefined}>
-      <KeyboardRoom style={styles.veil}>
-        <SafeAreaView testID={testID} edges={['bottom']} style={styles.sheet} accessibilityViewIsModal={Platform.OS !== 'web'}>
-          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fields}>
-            <View style={styles.titleRow}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={LARGE_TEXT} style={styles.title}>{title}</Text>
-              <TextAction label={closeLabel} disabled={busy} onPress={onClose} />
-            </View>
-            {children}
-          </ScrollView>
-          {actions && <View style={styles.action}>{actions}</View>}
-        </SafeAreaView>
-      </KeyboardRoom>
-    </Modal>
+    <SystemSheet open title={title} onClose={onClose} dismissible={!busy} footer={actions}>
+      <View testID={testID} style={styles.fields}>{children}</View>
+    </SystemSheet>
   );
+}
+
+/** Texto corrido y texto chico, en la letra del sistema. */
+export function Line({ children, small = false, live = false }: { children: ReactNode; small?: boolean; live?: boolean }) {
+  const { c, t } = useSystem();
+  return <Text accessibilityLiveRegion={live ? 'polite' : undefined} style={[small ? t.meta : t.body, { color: small ? c.meta : c.ink }]}>{children}</Text>;
 }
 
 /** What the other phone left on the same row, and the two ways to answer (section 8 of P-11). */
@@ -79,37 +75,30 @@ export function QuestionLine({ question, index, busy, onAnswer }: {
   const words = questionText(question.conflict);
   return (
     <View style={styles.question} testID="delivery-question">
-      <View accessibilityLiveRegion="polite"><Notice tone="warn">{words.text}</Notice></View>
+      <Notice tone="ocre" text={words.text} />
       <View style={styles.answers}>
-        <TextAction label={words.theirs} disabled={busy} onPress={() => onAnswer(index, 'theirs')} />
-        {words.mine !== '' && <TextAction tone="ink" label={words.mine} disabled={busy} onPress={() => onAnswer(index, 'mine')} />}
+        <SystemButton level="terciario" inline label={words.theirs} disabled={busy} onPress={() => onAnswer(index, 'theirs')} />
+        {words.mine !== '' && <SystemButton level="terciario" inline label={words.mine} disabled={busy} onPress={() => onAnswer(index, 'mine')} />}
       </View>
     </View>
   );
 }
 
 function Problem({ text }: { text: string }) {
-  return <View accessibilityLiveRegion="polite">{text !== '' && <Notice tone="error">{text}</Notice>}</View>;
+  return text !== '' ? <Notice tone="terracota" text={text} /> : null;
 }
 
 const reason = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 /** Name, start and end as she writes them; the hours are read with `readClock`. */
-function ShiftFields({ name, start, end, busy, onName, onStart, onEnd, onDone, autoFocus }: {
+function ShiftFields({ name, start, end, busy, onName, onStart, onEnd, autoFocus }: {
   name: string; start: string; end: string; busy: boolean; autoFocus?: boolean;
-  onName: (text: string) => void; onStart: (text: string) => void; onEnd: (text: string) => void; onDone: () => void;
+  onName: (text: string) => void; onStart: (text: string) => void; onEnd: (text: string) => void;
 }) {
-  const nameInput = useRef<TextInput>(null);
-  const startInput = useRef<TextInput>(null);
-  const endInput = useRef<TextInput>(null);
   return <>
-    <SheetField label="Nombre" inputRef={nameInput} textStyle={styles.written} value={name} editable={!busy} autoFocus={autoFocus && Platform.OS !== 'web'}
-      maxLength={SHORT_TEXT_MAX} enterKeyHint="next" submitBehavior="submit" onSubmitEditing={() => startInput.current?.focus()} onChangeText={onName} />
-    <SheetField label="Empieza" inputRef={startInput} textStyle={styles.written} value={start} editable={!busy} placeholder="4:00 p. m."
-      placeholderTextColor={color.muted} autoCapitalize="none" enterKeyHint="next" submitBehavior="submit"
-      onSubmitEditing={() => endInput.current?.focus()} onChangeText={onStart} />
-    <SheetField label="Termina" inputRef={endInput} textStyle={styles.written} value={end} editable={!busy} placeholder="7:00 p. m."
-      placeholderTextColor={color.muted} autoCapitalize="none" enterKeyHint="done" onSubmitEditing={onDone} onChangeText={onEnd} />
+    <SystemField label="Nombre" value={name} editable={!busy} autoFocus={autoFocus && Platform.OS !== 'web'} maxLength={SHORT_TEXT_MAX} onChangeText={onName} />
+    <SystemField label="Empieza" value={start} editable={!busy} placeholder="4:00 p. m." onChangeText={onStart} />
+    <SystemField label="Termina" value={end} editable={!busy} placeholder="7:00 p. m." onChangeText={onEnd} />
   </>;
 }
 
@@ -174,9 +163,9 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
   if (mode === 'add') {
     return (
       <RuleSheet testID="delivery-add-shift" title="Turno nuevo" busy={writes.busy} onClose={() => { setProblem(''); setMode('day'); }}
-        actions={<Button variant="filled" label={writes.busy ? 'Guardando…' : 'Agregar turno'} disabled={writes.busy} onPress={() => void add()} />}>
-        <Body>Sale el {dayName(day)}</Body>
-        <ShiftFields autoFocus name={name} start={start} end={end} busy={writes.busy} onDone={() => void add()}
+        actions={<SystemButton label="Agregar turno" busy={writes.busy} busyLabel="Guardando…" onPress={() => void add()} />}>
+        <Line>Sale el {dayName(day)}.</Line>
+        <ShiftFields autoFocus name={name} start={start} end={end} busy={writes.busy}
           onName={(text) => { setName(text); setProblem(''); }} onStart={(text) => { setStart(text); setProblem(''); }}
           onEnd={(text) => { setEnd(text); setProblem(''); }} />
         <Problem text={problem} />
@@ -196,28 +185,25 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
     }
     return (
       <RuleSheet testID="delivery-copy-day" title={Day} busy={writes.busy} onClose={() => { setChosen([]); setMode('day'); }}
-        actions={<Button variant="filled" label={writes.busy ? 'Guardando…' : equalizeLabel(chosen.length)}
-          disabled={writes.busy || chosen.length === 0} onPress={() => void equalize()} />}>
-        <Body>{dayContents(rules.shifts, day)}</Body>
-        <Text style={styles.strong}>Dejar igual que el {dayName(day)}</Text>
-        <View style={styles.days} accessibilityRole="none">
+        actions={<SystemButton label={equalizeLabel(chosen.length)} busy={writes.busy} busyLabel="Guardando…"
+          disabled={chosen.length === 0} onPress={() => void equalize()} />}>
+        <Line>{dayContents(rules.shifts, day)}</Line>
+        <Line>Dejar igual que el {dayName(day)}:</Line>
+        <View style={styles.days}>
           {WEEK.filter((other) => other !== day).map((other) => {
             const on = chosen.includes(other);
             return (
-              <Tap key={other} instant accessibilityRole="checkbox" checked={on} accessibilityLabel={capital(dayName(other))}
-                style={[styles.dayBox, on && styles.dayBoxOn]} disabled={writes.busy}
-                onPress={() => setChosen((current) => on ? current.filter((entry) => entry !== other) : [...current, other])}>
-                <Text style={[styles.dayText, on && styles.dayTextOn]}>{SHORT_DAYS[other]}</Text>
-              </Tap>
+              <Chip key={other} role="checkbox" selected={on} label={capital(dayName(other))} disabled={writes.busy}
+                onPress={() => setChosen((current) => on ? current.filter((entry) => entry !== other) : [...current, other])} />
             );
           })}
         </View>
         {/* What each day stops having, named before the tap (round 2b). */}
         <View accessibilityLiveRegion="polite" style={styles.lines}>
           {plan.losses.map((loss) => (
-            <Text key={`${loss.day}-${loss.shiftId}`} style={styles.small}>
+            <Line key={`${loss.day}-${loss.shiftId}`} small>
               {lossText(loss.day, loss.label, futureOrdersOn(orders, loss.shiftId, loss.day, writes.today))}
-            </Text>
+            </Line>
           ))}
         </View>
         {message}
@@ -227,26 +213,23 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
 
   const live = shiftsOfDay(rules.shifts, day);
   return (
-    <RuleSheet testID="delivery-day-sheet" title={Day} closeLabel="Listo" busy={writes.busy} onClose={onClose}>
-      {shifts.length === 0 && <Body>Todavía no hay turnos. Agrega el primero.</Body>}
+    <RuleSheet testID="delivery-day-sheet" title={Day} busy={writes.busy} onClose={onClose}>
+      {shifts.length === 0 && <Line>Todavía no hay turnos. Agrega el primero.</Line>}
       {shifts.map((shift) => (
-        <Toggle key={shift.id} label={shift.label} hint={hoursText(shift.start, shift.end)} value={shift.weekdays.includes(day)} disabled={writes.busy}
-          accessibilityLabel={`${shift.label}, ${hoursText(shift.start, shift.end)}, el ${dayName(day)}`}
+        <SystemSwitch key={shift.id} label={shift.label} hint={hoursText(shift.start, shift.end)} value={shift.weekdays.includes(day)} disabled={writes.busy}
           onChange={(on) => void writes.save([{ kind: 'shift-day', id: shift.id, day, on }])} />
       ))}
       <View accessibilityLiveRegion="polite" style={styles.lines}>
-        {shifts.length > 0 && live.length === 0 && <Notice tone="warn">{dayWithoutShiftsText(day)}</Notice>}
+        {shifts.length > 0 && live.length === 0 && <Notice tone="ocre" text={dayWithoutShiftsText(day)} />}
         {shiftOverlaps(rules.shifts, day).map((overlap) => (
-          <Notice key={`${overlap.first.id}-${overlap.second.id}`} tone="warn">{overlapText(overlap.first.label, overlap.second.label, overlap.from, overlap.until)}</Notice>
+          <Notice key={`${overlap.first.id}-${overlap.second.id}`} tone="ocre" text={overlapText(overlap.first.label, overlap.second.label, overlap.from, overlap.until)} />
         ))}
       </View>
       {message}
-      <Tap wide instant style={styles.add} accessibilityLabel={`Agregar turno el ${dayName(day)}`} disabled={writes.busy}
-        onPress={() => { api.setMessage(''); setMode('add'); }}>
-        <Icon name="plus" size={18} tint={color.ink} />
-        <Text style={styles.strong}>Agregar turno</Text>
-      </Tap>
-      <TextAction label="Copiar a otros días" disabled={writes.busy} onPress={() => { api.setMessage(''); setMode('copy'); }} />
+      <View>
+        <SystemButton level="terciario" icon={Plus} label="Agregar turno" accessibilityLabel={`Agregar turno el ${dayName(day)}`} disabled={writes.busy} onPress={() => { api.setMessage(''); setMode('add'); }} />
+        <SystemButton level="terciario" label="Copiar a otros días" disabled={writes.busy} onPress={() => { api.setMessage(''); setMode('copy'); }} />
+      </View>
     </RuleSheet>
   );
 }
@@ -306,16 +289,16 @@ export function ShiftSheet({ api, rules, orders, shift, newId, questions, onClos
   return (
     <RuleSheet testID="delivery-shift-sheet" title={shift.label} busy={writes.busy} onClose={onClose}
       actions={<>
-        <Button variant="filled" label={writes.busy ? 'Guardando…' : 'Guardar turno'} disabled={writes.busy} onPress={() => void save()} />
-        <TextAction tone="ink" label={shift.off ? 'Encender turno' : 'Apagar turno'} disabled={writes.busy} onPress={() => void turn(!!shift.off)} />
-        {used === 0 && <TextAction tone="danger" label="Quitar turno" disabled={writes.busy} onPress={() => onRemove(shift)} />}
+        <SystemButton label="Guardar" busy={writes.busy} busyLabel="Guardando…" onPress={() => void save()} />
+        <SystemButton level="terciario" label={shift.off ? 'Encender turno' : 'Apagar turno'} disabled={writes.busy} onPress={() => void turn(!!shift.off)} />
+        {used === 0 && <SystemButton level="terciario" destructive label="Quitar turno" disabled={writes.busy} onPress={() => onRemove(shift)} />}
       </>}>
       {questions.map(({ question, index }) => (
         <QuestionLine key={index} question={question} index={index} busy={writes.busy} onAnswer={(at, answer) => void writes.answer(at, answer)} />
       ))}
-      <Body>{weekdaysText(shift)}</Body>
-      {waiting > 0 && <Text style={styles.small}>{waitingText(waiting)}</Text>}
-      <ShiftFields name={name} start={start} end={end} busy={writes.busy} onDone={() => void save()}
+      <Line>{weekdaysText(shift)}</Line>
+      {waiting > 0 && <Line small>{waitingText(waiting)}</Line>}
+      <ShiftFields name={name} start={start} end={end} busy={writes.busy}
         onName={(text) => { setName(text); setProblem(''); }} onStart={(text) => { setStart(text); setProblem(''); }}
         onEnd={(text) => { setEnd(text); setProblem(''); }} />
       <Problem text={problem} />
@@ -331,7 +314,6 @@ export function NoDeliveryDateSheet({ api, rules, onClose, onAdded }: {
   const writes = useDeliveryWrites(api);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
-  const input = useRef<TextInput>(null);
 
   async function add() {
     const read = readNoDeliveryDate(text, writes.today);
@@ -345,39 +327,19 @@ export function NoDeliveryDateSheet({ api, rules, onClose, onAdded }: {
 
   return (
     <RuleSheet testID="delivery-date-sheet" title="Fecha sin envío" busy={writes.busy} onClose={onClose}
-      actions={<Button variant="filled" label={writes.busy ? 'Guardando…' : 'Agregar fecha'} disabled={writes.busy} onPress={() => void add()} />}>
-      <SheetField label="Fecha" inputRef={input} textStyle={styles.written} value={text} editable={!writes.busy} autoFocus={Platform.OS !== 'web'}
-        autoCapitalize="none" placeholder="25 de diciembre" placeholderTextColor={color.muted} enterKeyHint="done"
-        onSubmitEditing={() => void add()} onChangeText={(value) => { setText(value); setProblem(''); }} />
+      actions={<SystemButton label="Agregar fecha" busy={writes.busy} busyLabel="Guardando…" onPress={() => void add()} />}>
+      <SystemField label="Fecha" value={text} editable={!writes.busy} autoFocus={Platform.OS !== 'web'} placeholder="25 de diciembre"
+        onChangeText={(value) => { setText(value); setProblem(''); }} />
       <Problem text={problem} />
       {api.message !== '' && <Problem text={api.message} />}
     </RuleSheet>
   );
 }
 
-const small = { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) };
-export const sheetStyles = StyleSheet.create({
-  written: { fontFamily: fontAssets.sans, fontSize: scalableSize(type.body.fontSize), color: color.text },
-});
 const styles = StyleSheet.create({
-  veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.ink + '99' },
-  sheet: { backgroundColor: color.cream, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, maxHeight: '90%' },
-  scroll: { flexGrow: 0, flexShrink: 1 },
-  fields: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.md, gap: space.md },
-  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
-  title: { ...type.title, fontSize: cappedSize(type.title.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.title.lineHeight, LARGE_TEXT) },
-  written: sheetStyles.written,
-  strong: { ...type.strong, fontSize: scalableSize(type.strong.fontSize), lineHeight: scalableSize(22) },
-  small,
-  lines: { gap: space.xs },
-  question: { gap: space.xs },
-  answers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg },
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  // A day to pick is a square of the house: a line, never a filled pill.
-  dayBox: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.line, borderRadius: radius.sm, paddingHorizontal: space.sm },
-  dayBoxOn: { borderColor: color.ink, borderWidth: 2 },
-  dayText: { ...type.body, fontSize: scalableSize(type.body.fontSize), color: color.text },
-  dayTextOn: { fontFamily: fontAssets.sansSemibold, color: color.ink },
-  add: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  action: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.lg, gap: space.xs },
+  fields: { gap: spacing.s16, paddingBottom: spacing.s16 },
+  lines: { gap: spacing.s4 },
+  question: { gap: spacing.s4 },
+  answers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s16 },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 },
 });

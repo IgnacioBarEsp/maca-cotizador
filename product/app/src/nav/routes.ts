@@ -24,7 +24,19 @@ export type StackParams = {
   Clienta: { id: string };
   /** Sin `id` es una nueva; `name` y `phone` llegan escritos desde la búsqueda. */
   DatosClienta: { id: string | null; name?: string; phone?: string };
-  Ajustes: { open?: 'cuenta'; promo?: { key: string; name: string } } | undefined;
+  Ajustes: undefined;
+  /** `promo`: la promoción que preparó el aviso de una fecha; abre su precio ya escrito. */
+  Precios: { promo?: { key: string; name: string } } | undefined;
+  Reglas: undefined;
+  Envios: undefined;
+  Zonas: undefined;
+  Avisos: undefined;
+  Fechas: undefined;
+  Cuenta: undefined;
+  Personas: undefined;
+  Contrasena: undefined;
+  Guardado: undefined;
+  Ayuda: undefined;
 };
 
 export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos: 'Pedidos', Catalogo: 'Catálogo', Clientas: 'Clientas' };
@@ -33,6 +45,8 @@ const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
   NuevaCotizacion: 'Nueva cotización', ElegirRamo: 'Ramos', Presupuesto: 'Por presupuesto', Especial: 'Ramo especial',
   Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Apartar', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
   Pedido: 'Pedido', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
+  Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Cuenta: 'Cuenta',
+  Personas: 'Personas', Contrasena: 'Contraseña', Guardado: 'Guardado', Ayuda: 'Ayuda',
 };
 
 interface RouteLike { name: string; state?: { index?: number; routes: readonly { name: string }[] }; params?: unknown }
