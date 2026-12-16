@@ -75,6 +75,7 @@ export function OrdersScreen({ api, onQuote, onSale, onOpen, onOpenQuote, onReco
   const tabRefs = useRef<Partial<Record<OrdersTab, View | null>>>({});
   const go = (next: OrdersTab) => { setTab(next); setFocus(null); setOpened(false); };
   const onTabKey = (current: OrdersTab, event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const index = TABS.findIndex((item) => item.id === current);
     const back = stackTabs ? event.key === 'ArrowUp' : event.key === 'ArrowLeft';
     const forward = stackTabs ? event.key === 'ArrowDown' : event.key === 'ArrowRight';
