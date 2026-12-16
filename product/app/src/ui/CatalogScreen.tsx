@@ -67,6 +67,7 @@ function Catalog({ api, onOpenRamo, onOpenInsumo, onOpenAccount, result, onResul
   const [lastLoad, setLastLoad] = useState<SheetLoad | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [width, setWidth] = useState(0);
+  const lists = useRef<Partial<Record<CatalogTab, FlatList | null>>>({});
   const tabRefs = useRef<Partial<Record<CatalogTab, View | null>>>({});
   const picking = useRef(false);
   const pickerRelease = useRef<(() => void) | null>(null);
@@ -131,6 +132,11 @@ function Catalog({ api, onOpenRamo, onOpenInsumo, onOpenAccount, result, onResul
     setNotice(undoNotice(undone.removed, undone.kept));
   };
 
+  // Lo encontrado se lee desde el principio, aunque la lista estuviera recorrida.
+  const changeQuery = (text: string) => {
+    setQuery(text);
+    Object.values(lists.current).forEach((list) => list?.scrollToOffset({ offset: 0, animated: false }));
+  };
   const selectTab = (next: CatalogTab, focus = false) => {
     setVisited(true);
     setTab(next);
@@ -216,11 +222,11 @@ function Catalog({ api, onOpenRamo, onOpenInsumo, onOpenAccount, result, onResul
       <View style={styles.page}>
         <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>Catálogo</Text>
         <Tabs items={TABS} value={tab} label="Vistas del catálogo" onChange={selectTab} onKeyDown={onTabKey} tabRef={(id, node) => { tabRefs.current[id] = node; }} />
-        <SystemSearch value={query} onChangeText={setQuery} placeholder={onRamos ? 'Buscar ramo' : 'Buscar flor o insumo'} />
+        <SystemSearch value={query} onChangeText={changeQuery} placeholder={onRamos ? 'Buscar ramo' : 'Buscar flor o insumo'} />
       </View>
       <View style={styles.flex} onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
         {width > 0 ? (
-          <FlatList key={`ramos-${columns}`} testID="catalog-panel-ramos" style={onRamos ? styles.flex : styles.off} data={ramos} numColumns={columns} keyExtractor={({ id }) => id}
+          <FlatList ref={(node) => { lists.current.ramos = node; }} key={`ramos-${columns}`} testID="catalog-panel-ramos" style={onRamos ? styles.flex : styles.off} data={ramos} numColumns={columns} keyExtractor={({ id }) => id}
             contentContainerStyle={styles.grid} columnWrapperStyle={columns > 1 ? styles.gridRow : undefined} keyboardShouldPersistTaps="handled"
             initialNumToRender={8} maxToRenderPerBatch={6} windowSize={5} removeClippedSubviews={Platform.OS !== 'web'}
             renderItem={({ item }) => (
@@ -230,7 +236,7 @@ function Catalog({ api, onOpenRamo, onOpenInsumo, onOpenAccount, result, onResul
             ListHeaderComponent={<>{notices('ramos')}</>} ListEmptyComponent={search !== '' ? notFound('ramos') : models.length === 0 ? emptyRamos : null} ListFooterComponent={tools('ramos')} />
         ) : null}
         {visited || !onRamos ? (
-          <FlatList testID="catalog-panel-insumos" style={onRamos ? styles.off : styles.flex} data={insumos} keyExtractor={({ id }) => id}
+          <FlatList ref={(node) => { lists.current.insumos = node; }} testID="catalog-panel-insumos" style={onRamos ? styles.off : styles.flex} data={insumos} keyExtractor={({ id }) => id}
             contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" initialNumToRender={14} maxToRenderPerBatch={10} windowSize={7}
             renderItem={({ item }) => <InsumoRow api={api} material={item} fresh={newIds.includes(item.id)} photo={withPhotos} onPress={() => openInsumo(item.id)} />}
             ListHeaderComponent={<>{notices('insumos')}</>} ListEmptyComponent={search !== '' ? notFound('insumos') : materials.length === 0 ? emptyInsumos : null} ListFooterComponent={tools('insumos')} />
@@ -263,8 +269,6 @@ function InsumoRow({ api, material, fresh, photo, onPress }: { api: SessionApi; 
 /** La tarjeta de un ramo: foto 4:5, nombre y precio. «Venta en tienda» usa la misma. */
 export function CatalogRamoCard({ api, model, price, note, onPress, width }: {
   api: SessionApi; model: ModelRecord; price: string | number | null; note?: string; onPress: () => void; width?: number;
-  /** Lo que lleva la receta: la tarjeta ya no lo dice. */
-  detail?: string;
 }) {
   const { uri, pending } = useImageSource(api, model.photoKey);
   const figure = typeof price === 'number' ? formatMoney(price) : price;
