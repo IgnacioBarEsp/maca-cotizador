@@ -115,12 +115,13 @@ export function withDateOff(state: SpecialDatesState, id: string, off: boolean):
   return { ...state, dates: state.dates.map((entry) => entry.id === id ? { ...entry, off } : entry) };
 }
 
-export function withSpecialDate(state: SpecialDatesState, { id, name, month, day }: SpecialDate): SpecialDatesState {
+export function withSpecialDate(state: SpecialDatesState, { id, name, month, day, off }: SpecialDate): SpecialDatesState {
+  const changes = { name, month, day, ...(off === undefined ? {} : { off }) };
   if (state.dates.some((entry) => entry.id === id)) {
-    return { ...state, dates: state.dates.map((entry) => entry.id === id ? { ...entry, name, month, day } : entry) };
+    return { ...state, dates: state.dates.map((entry) => entry.id === id ? { ...entry, ...changes } : entry) };
   }
   if (!canAddSpecialDate(state)) throw new Error(`Caben ${MAX_SPECIAL_DATES} fechas.`);
-  return { ...state, dates: [...state.dates, { id, name, month, day, custom: true }] };
+  return { ...state, dates: [...state.dates, { id, ...changes, custom: true }] };
 }
 
 /** Only a date the florist added leaves the list; a Mexican one is turned off instead. */

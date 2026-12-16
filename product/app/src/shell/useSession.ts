@@ -19,7 +19,7 @@ import { orderNotificationPlatform, specialDateNotificationPlatform } from '../p
 import { phonePreferences } from '../platform/preferences';
 import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
-import { saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
+import { saveSpecialDateBack, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
 import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, usesPassphrase, verifyPassphrase, writeMaxSecurity } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
@@ -981,8 +981,6 @@ export function useSession() {
   }, [refreshSpecialDateReminders]);
   const saveSpecialDate = useCallback((date: SpecialDate) =>
     updateSpecialDates((current) => withSpecialDate(current, date)), [updateSpecialDates]);
-  const turnSpecialDate = useCallback((id: string, on: boolean) =>
-    updateSpecialDates((current) => withDateOff(current, id, !on)), [updateSpecialDates]);
   const removeSpecialDate = useCallback((id: string) =>
     updateSpecialDates((current) => withoutSpecialDate(current, id)), [updateSpecialDates]);
   const bringBackSpecialDate = useCallback((date: SpecialDate) =>
@@ -1247,7 +1245,6 @@ export function useSession() {
     toggleSpecialDates,
     saveSpecialDate,
     removeSpecialDate,
-    turnSpecialDate,
     bringBackSpecialDate,
     pending: snapshot?.pending ?? 0,
     rejectedPhotoKeys: snapshot?.rejectedPhotoKeys ?? new Set<string>(),
