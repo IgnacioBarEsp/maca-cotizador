@@ -98,21 +98,20 @@ export function SizeChoice({ options, value, onChange }: { options: readonly Seg
 }
 
 /** «Motivo» del precio: chips de un toque y, con «Otro», el campo para escribirlo. */
-export function ReasonChoice<T extends string>({ options, names, value, onChange, other, error }: {
+export function ReasonChoice<T extends string>({ options, names, value, onChange, other }: {
   options: readonly T[]; names: Record<T, string>; value: T; onChange: (value: T) => void;
-  other: { text: string; onChangeText: (text: string) => void } | null; error: string | null;
+  other: { text: string; onChangeText: (text: string) => void } | null;
 }) {
   const { c, t } = useSystem();
   return (
     <View style={styles.choice}>
-      <Text style={[t.label, { color: c.meta }]}>Motivo del precio</Text>
+      <Text style={[t.label, { color: c.meta }]}>Motivo del precio (opcional)</Text>
       <View style={styles.chipRow}>
         {options.map((option) => (
           <Chip key={option || 'ninguno'} label={names[option]} selected={option === value} onPress={() => { if (option !== value) onChange(option); }} />
         ))}
       </View>
       {other ? <SystemField label="Escribe el motivo" value={other.text} onChangeText={other.onChangeText} /> : null}
-      {error ? <EditorProblem>{error}</EditorProblem> : null}
     </View>
   );
 }

@@ -32,8 +32,8 @@ describe('cálculo exacto de costos y referencias (D-044)', () => {
     const check = checkFinalPrice(result, 21000, factors);
     expect(check.effectiveFactorShown).toBe('2.10');
     expect(check.effectiveFactor).toBe('2.1000');
-    expect(check.reasonRequired).toBe(false);
-    expect(checkFinalPrice(result, 17499, factors).reasonRequired).toBe(true);
+    expect(check.reasonSuggested).toBe(false);
+    expect(checkFinalPrice(result, 17499, factors).reasonSuggested).toBe(true);
   });
 
   it('CA-CAT-05: un adicional sin factor suma su propio precio a cada referencia', () => {
@@ -48,8 +48,8 @@ describe('cálculo exacto de costos y referencias (D-044)', () => {
     const check = checkFinalPrice(result, 4000, factors);
     expect(check.effectiveFactor).toBeNull();
     expect(check.belowPlainCost).toBe(true);
-    expect(check.reasonRequired).toBe(true);
-    expect(checkFinalPrice(result, 6000, factors).reasonRequired).toBe(false);
+    expect(check.reasonSuggested).toBe(true);
+    expect(checkFinalPrice(result, 6000, factors).reasonSuggested).toBe(false);
   });
 
   it('CA-COT-07: un ajuste especial de monto libre con o sin factor', () => {

@@ -181,10 +181,10 @@ export function inconsistentNumbers(input: { lines: QuoteSnapshotLine[]; referen
   return null;
 }
 
-/** A final price below the lowest reference (a discount) or below the cost charged at its own price needs a reason. */
-export function reasonRequired(lines: QuoteSnapshotLine[], references: QuoteReference[], finalPriceCents: number): boolean {
+/** Offer an optional reason below the lowest reference or below the cost of lines charged at their own price. */
+export function reasonSuggested(lines: QuoteSnapshotLine[], references: QuoteReference[], finalPriceCents: number): boolean {
   const factors = factorsOf(references);
-  return checkFinalPrice(totals(lines, factors), finalPriceCents, factors).reasonRequired;
+  return checkFinalPrice(totals(lines, factors), finalPriceCents, factors).reasonSuggested;
 }
 
 /** The current catalog line, if its material and purchase are still usable. */

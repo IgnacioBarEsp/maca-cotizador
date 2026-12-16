@@ -13,7 +13,7 @@ import {
   localDate,
   pricePosition,
   quoteNumbers,
-  reasonRequired,
+  reasonSuggested,
   refreshLines,
   staleLines,
   storedNumbers,
@@ -130,21 +130,21 @@ describe('cotización desde un ramo (build-quoter)', () => {
     expect(totals.references.map((reference) => reference.priceCents)).toEqual([26000, 18000, 17500]);
     expect(check?.effectiveFactor).toBe('2.1000');
     expect(check?.effectiveFactorShown).toBe('2.10');
-    expect(check?.reasonRequired).toBe(false);
+    expect(check?.reasonSuggested).toBe(false);
   });
 
-  it('CA-COT-02: un descuento debajo de la referencia más baja pide motivo', () => {
-    expect(reasonRequired(hundredPesos, storedNumbers(hundredPesos, factors, null).references, 17000)).toBe(true);
-    expect(reasonRequired(hundredPesos, storedNumbers(hundredPesos, factors, null).references, 17500)).toBe(false);
+  it('CA-COT-02: un descuento debajo de la referencia más baja sugiere anotar el motivo', () => {
+    expect(reasonSuggested(hundredPesos, storedNumbers(hundredPesos, factors, null).references, 17000)).toBe(true);
+    expect(reasonSuggested(hundredPesos, storedNumbers(hundredPesos, factors, null).references, 17500)).toBe(false);
   });
 
-  it('CA-COT-02: solo líneas a su propio precio no tienen factor; debajo de su costo pide motivo', () => {
+  it('CA-COT-02: solo líneas a su propio precio no tienen factor y debajo del costo sugieren anotar el motivo', () => {
     const plain = [lineFromMaterial(tarjeta, 'unidad', '1', false)];
     const references = storedNumbers(plain, factors, null).references;
     const { check } = quoteNumbers(plain, factors, 5000);
     expect(check?.effectiveFactor).toBeNull();
-    expect(reasonRequired(plain, references, 4000)).toBe(true);
-    expect(reasonRequired(plain, references, 5000)).toBe(false);
+    expect(reasonSuggested(plain, references, 4000)).toBe(true);
+    expect(reasonSuggested(plain, references, 5000)).toBe(false);
   });
 
   it('CA-COT-08: con precios de temporada, solo las flores que lo tienen cambian', () => {
@@ -258,23 +258,23 @@ describe('diccionario de cotizaciones y clientes', () => {
     expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, shareDescription: 'x'.repeat(501) }, 21000))).toBe('bad_fields:shareDescription:texto');
   });
 
-  it('un descuento se guarda en borrador, pero requiere motivo antes de enviar', () => {
+  it('valida un descuento sin motivo en borrador, envío y cancelación', () => {
     const sent = { status: 'enviada', clientId: 'c-1', sentAt: '2026-11-27T19:00:00Z', validUntil: '2026-11-30' };
     expect(validateRecord('quote', quoteRecord(hundredPesos, {}, 17000))).toBeNull();
     expect(validateRecord('quote', quoteRecord(hundredPesos, { status: 'cancelada' }, 17000))).toBeNull();
-    expect(validateRecord('quote', quoteRecord(hundredPesos, sent, 17000))).toBe('bad_fields:finalReason:obligatorio');
-    expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, status: 'cancelada' }, 17000))).toBe('bad_fields:finalReason:obligatorio');
+    expect(validateRecord('quote', quoteRecord(hundredPesos, sent, 17000))).toBeNull();
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, status: 'cancelada' }, 17000))).toBeNull();
     expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, finalReason: 'Cliente recurrente' }, 17000))).toBeNull();
   });
 
-  it('el precio debajo del costo a precio propio conserva el factor negativo exacto con motivo', () => {
+  it('el precio debajo del costo a precio propio conserva el factor negativo exacto con o sin motivo', () => {
     const lines = [...hundredPesos, lineFromMaterial(tarjeta, 'unidad', '1', false)];
     const sent = { status: 'enviada', clientId: 'c-1', sentAt: '2026-11-27T19:00:00Z', validUntil: '2026-11-30' };
     const record = quoteRecord(lines, { ...sent, finalReason: 'Ramo sencillo' }, 4000);
     expect(record.effectiveFactor).toBe('-0.1000');
     expect(validateRecord('quote', record)).toBeNull();
     expect(validateRecord('quote', { ...record, effectiveFactor: '0.1000' })).toBe('bad_fields:effectiveFactor:calculo');
-    expect(validateRecord('quote', { ...record, finalReason: null })).toBe('bad_fields:finalReason:obligatorio');
+    expect(validateRecord('quote', { ...record, finalReason: null })).toBeNull();
   });
 
   it('valida las líneas: tipo, unidad de la receta y cantidad positiva', () => {

@@ -2,7 +2,7 @@
 // every operation with these rules and the app validates before writing to its outbox, so both sides share one code.
 
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
-import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
+import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE } from './material-presentations';
@@ -477,11 +477,6 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (status !== 'borrador' && status !== 'cancelada' && finalPriceCents === null) return 'bad_fields:finalPriceCents:obligatorio';
     if ((status === 'enviada' || (status === 'aceptada' && fields.entry !== 'mostrador')) && !fields.clientId) return 'bad_fields:clientId:obligatorio';
     if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';
-    const reason = typeof fields.finalReason === 'string' ? fields.finalReason.trim() : '';
-    const confirmedPrice = status !== 'borrador' && (status !== 'cancelada' || Boolean(fields.sentAt));
-    if (confirmedPrice && finalPriceCents !== null && !reason && reasonRequired(lines, references, finalPriceCents)) {
-      return 'bad_fields:finalReason:obligatorio';
-    }
     return null;
   },
   order: (fields) => {
