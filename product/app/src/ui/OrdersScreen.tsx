@@ -78,7 +78,12 @@ export function OrdersScreen({ api, onQuote, onSale, onOpen, onOpenQuote, onReco
     onRequestSeen?.();
   }, [requested]);
   const searching = query.trim() !== '';
-  useBack(() => { if (searching) setQuery(''); else setFocus(null); }, api.phase === 'lista' && !calendar && (searching || focus !== null));
+  // Atrás deshace lo más reciente, en el orden en que se abrió: búsqueda, día del calendario y lo plegado.
+  useBack(() => {
+    if (searching) setQuery('');
+    else if (focus !== null) setFocus(null);
+    else setOpened(false);
+  }, api.phase === 'lista' && !calendar && (searching || focus !== null || opened));
 
   const orders = api.orderData?.orders ?? [];
   const shifts = (api.orderData?.shifts ?? []).map(({ id }) => id);

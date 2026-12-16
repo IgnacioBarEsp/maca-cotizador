@@ -22,7 +22,16 @@ export function SalePickScreen({ api, backLabel, onBack, onPick }: {
   const scale = useTextScale();
   const [query, setQuery] = useState('');
   useBack(onBack, api.phase === 'lista');
-  if (!api.catalog) return null;
+  // Sin una lectura del catálogo no se inventa la lista; la barra y el regreso siguen a la vista (P-14, §5 de 08).
+  if (!api.catalog) return (
+    <View style={[styles.flex, { backgroundColor: c.bg }]}>
+      <TopBar backLabel={backLabel} onBack={onBack} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>¿Qué ramo se lleva?</Text>
+        <Notice tone="ocre" text="Los ramos se ven al volver a leer tu Catálogo." />
+      </ScrollView>
+    </View>
+  );
   const { cards } = bouquetChoices(api, query, null);
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>

@@ -37,11 +37,13 @@ export function OrderRow({ api, order, when, place = false, now, onPress }: {
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
   const closed = order.state === 'entregado' || order.state === 'cancelado';
   const moment = when === 'dia' ? agendaDayLabel(order, now) : closed ? null : (order.deliveryTime?.trim() && formatShopClockTime(order.deliveryTime)) || shift || 'Sin hora';
+  // «Por guardar» habla del envío, no del estado del pedido: sin cuenta no hay a dónde guardar y una práctica no se envía.
+  const unsaved = order.pending && !order.practice && api.session?.linkedCode ? 'Por guardar' : null;
   return <ListRow title={order.description} leading={<Photo api={api} modelId={order.modelId} />} onPress={onPress} meta={[
     line(moment, client),
     ...(place && !closed ? [agendaLocation(order, api.orderData?.zones ?? [])] : []),
     line(stageDetail(order.state), agendaAmount(order.state, paymentSummary(order.totalCents, payments).balance, api.viewStale === true),
-      order.practice ? 'Práctica' : null),
+      order.practice ? 'Práctica' : null, unsaved),
   ].filter(Boolean)} />;
 }
 

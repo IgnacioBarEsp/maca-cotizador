@@ -109,6 +109,19 @@ describe('Pedidos: por entregar', () => {
     expect(all()).toContain('Ramo viejo | 20 de noviembre · Rosa Ficticia');
   });
 
+  it('dice «Por guardar» en el renglón solo lo que espera a la cuenta: la práctica lo reemplaza y sin cuenta no se promete', async () => {
+    const meta = (title: string) => [ui.rows.get(title)!.meta].flat().join(' · ');
+    await show(shop([order('sin', { pending: true }), order('practica', { pending: true, practice: true, folio: 'L0-204' }), order('guardado')],
+      { session: { dataScope: 'scope-1', linkedCode: 'D4' } }));
+    expect(meta('Ramo sin')).toContain('Por guardar');
+    expect(meta('Ramo practica')).toContain('Práctica');
+    expect(meta('Ramo practica')).not.toContain('Por guardar');
+    expect(meta('Ramo guardado')).not.toContain('Por guardar');
+    // Sin cuenta los pedidos también viven con seq 0, pero no hay a dónde guardarlos.
+    await show(shop([order('sin', { pending: true })]));
+    expect(meta('Ramo sin')).not.toContain('Por guardar');
+  });
+
   it('trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada', async () => {
     await show(shop([order('x', { deliveryTime: null, fields: { address: 'Col. Ficticia Calle Oculta 99' } }), order('y', { deliveryTime: null, shiftId: null })]));
     expect(all()).toContain('Ramo x | Turno 1 · Rosa Ficticia | Envío · Col. Ficticia | Apartado · Falta $10.00');
@@ -182,6 +195,32 @@ describe('Pedidos: entregados, por cobrar y calendario', () => {
     expect(ui.tabs).not.toBeNull();
   });
 
+  it('Atrás cierra «Cancelados» después de la búsqueda y del día del calendario, en ese orden', async () => {
+    await show(shop(orders));
+    await tab('entregados');
+    await type('rosa');
+    expect(ui.tabs).toBeNull();
+    await press(ui.back!);
+    expect(ui.search!.value).toBe('');
+    expect(ui.tabs!.value).toBe('entregados');
+    await tap('Cancelados');
+    expect(all()).toContain('Ramo canc');
+    await press(ui.back!);
+    expect(ui.rows.has('Cancelados')).toBe(true);
+    expect(all()).not.toContain('Ramo canc');
+    // Con el día abierto desde el calendario, Atrás vuelve a la pestaña y deja «Cancelados» como estaba; otro Atrás lo cierra.
+    await tap('Cancelados');
+    await tap('Ver un día en el calendario');
+    await press(() => ui.calendar!.onChange('2026-11-28'));
+    expect(ui.tabs).toBeNull();
+    await press(ui.back!);
+    expect(ui.tabs!.value).toBe('entregados');
+    expect(all()).toContain('Ramo canc');
+    await press(ui.back!);
+    expect(all()).not.toContain('Ramo canc');
+    expect(ui.rows.has('Cancelados')).toBe(true);
+  });
+
   it('Y: la agenda con «Saldo por leer» lleva el mismo aviso fijo con «Volver a leer»', async () => {
     await show(shop(orders, { viewStale: true }));
     expect(all()).toContain('Saldo por leer');
@@ -212,6 +251,17 @@ describe('Pedidos: cotizaciones y búsqueda', () => {
     await tap('Anteriores');
     expect(all()).toMatch(/Cotización conpedido \| Rosa Ficticia \| Con pedido/);
     expect(all()).toMatch(/Cotización no \| Rosa Ficticia \| Rechazada/);
+  });
+
+  it('Atrás cierra «Anteriores» y deja la pestaña de cotizaciones', async () => {
+    await show(shop(orders, { quotes }));
+    await tab('cotizaciones');
+    await tap('Anteriores');
+    expect(all()).toContain('Cotización no');
+    await press(ui.back!);
+    expect(all()).not.toContain('Cotización no');
+    expect(ui.rows.has('Anteriores')).toBe(true);
+    expect(ui.tabs!.value).toBe('cotizaciones');
   });
 
   it('«Ver todas» en Hoy abre la pestaña de cotizaciones', async () => {
