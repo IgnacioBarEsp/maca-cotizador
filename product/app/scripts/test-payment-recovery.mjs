@@ -155,6 +155,7 @@ try {
   await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
   const button = (name) => page.getByRole('button', { name, exact: true });
   const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
+  const folioText = (name) => page.getByText(new RegExp(`^${[...name].map((char) => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\u2060?')}$`)).filter({ visible: true });
   const capture = async (name) => {
     if (captureDir) await page.screenshot({ path: join(captureDir, name + '.png') });
   };
@@ -226,7 +227,7 @@ try {
   // «Ver el pedido» navega al pedido real A (D1-0101 · Ramo de girasoles con follaje fresco) y limpia esa revisión.
   await button('Ver el pedido').click();
   await text('Ramo de girasoles con follaje fresco').first().waitFor();
-  await text('D1-0101').first().waitFor();
+  await folioText('D1-0101').first().waitFor();
   await button('Anotar pago').click();
   await text('Pagado $350.00 de $520.00').waitFor();
   await text('$170.00').first().waitFor();
@@ -234,8 +235,8 @@ try {
   // #204, alternativa A: en «Guardado y avisos» (#174), «Cambios que no se pudieron guardar» va sobre el crema.
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(url + '/?photo');
-  await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-  await page.getByRole('button', { name: /^Guardado y avisos/ }).click();
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await page.getByRole('button', { name: /^Revisar/ }).click();
   await text('Cambios que no se pudieron guardar').waitFor();
   await plainSection('Cambios que no se pudieron guardar');
   await text('Cambios que no se pudieron guardar').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
@@ -244,8 +245,8 @@ try {
 
   // P-06 (#253): un pedido pagado cuya cotización cambió la socia sigue aquí completo, con su pago, y se recupera.
   await page.goto(url + '/?photo&rechazado');
-  await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-  await page.getByRole('button', { name: /^Guardado y avisos/ }).click();
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await page.getByRole('button', { name: /^Revisar/ }).click();
   await text('Pedido «Ramo de peonias». Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta. El pedido y su pago siguen en este teléfono.').waitFor();
   await text('Revisa esta captura en Pedidos.').waitFor();
   await capture('cuenta-pedido-rechazado');
@@ -253,7 +254,6 @@ try {
   await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
   await text('Pedidos por revisar').waitFor();
   await text('Es el anticipo de D1-0001 · Ramo de peonias. Recupera ese pedido y anótalo en el nuevo.').waitFor();
-  await page.getByRole('button', { name: /D1-0001 · Ramo de peonias/ }).click();
   await text('Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta. La captura quedó en este teléfono.').waitFor();
   await text('30 de noviembre · Efectivo').first().waitFor();
   assert.doesNotMatch(await page.locator('body').innerText(), /\d{4}-\d{2}-\d{2}/);
@@ -262,16 +262,16 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 360), true);
   await capture('pedido-rechazado');
   await button('Recuperar en una cotización').click();
-  await button('Ver para enviar').waitFor();
-  await button('Nombre del ramo en la tarjeta, Ramo de peonias').waitFor();
+  await button('Continuar').waitFor();
+  await text('Ramo de peonias').waitFor();
 
   // Anotar el anticipo en otro pedido no se lleva la captura, y descartarla con el anticipo pendiente lo dice.
   await page.goto(url + '/?photo&rechazado');
   await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
-  await page.getByRole('button', { name: /D1-0001 · Ramo de peonias/ }).click();
   await button('Descartar captura').click();
-  await text('¿Descartar este pedido y su anticipo de $260.00?').waitFor();
-  await button('Conservar').click();
+  await text('¿Descartar este pedido?').waitFor();
+  await text('También se descarta su anticipo de $260.00.').waitFor();
+  await button('Cancelar').click();
   // «Revisar pago» del otro pago pendiente queda primero; el del anticipo, al final.
   await button('Revisar pago').last().click();
   await button('Cerrar').waitFor();
