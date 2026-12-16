@@ -13,9 +13,9 @@ describe('momentos con sonido (#116)', () => {
       "CatalogScreen.tsx: 'petalo'",
       "DeliverScreen.tsx: 'agua'",
       'OrderPayments.tsx: cue',
-      "QuoteLists.tsx: 'petalo'",
       "QuoteShareScreen.tsx: 'firma'",
       "ReserveSteps.tsx: 'liston'",
+      "SalePickScreen.tsx: 'petalo'",
       "StoreSale.tsx: 'liston'",
     ]);
   });
@@ -41,7 +41,7 @@ describe('momentos con sonido (#116)', () => {
 
   it('tocar un ramo suena antes de abrirlo, sin vibrar', () => {
     expect(source('.', 'CatalogScreen.tsx')).toMatch(/onPress=\{\(\) => \{ playSound\('petalo'\); openRamo\(item\.id\); \}\}/);
-    // «Desde un ramo» usa la misma tarjeta (#204) y suena igual.
-    expect(source('.', 'QuoteLists.tsx')).toMatch(/onPress=\{\(\) => \{ playSound\('petalo'\); onPick\(model\); \}\}/);
+    // «Venta en tienda» usa la misma cuadrícula y suena igual.
+    expect(source('.', 'SalePickScreen.tsx')).toMatch(/onPress=\{\(\) => \{ playSound\('petalo'\); onPick\(model\); \}\}/);
   });
 });

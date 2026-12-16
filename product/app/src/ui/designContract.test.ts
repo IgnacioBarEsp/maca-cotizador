@@ -10,19 +10,9 @@ import { color, type as typeStyles } from './theme';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 const styleOf = (file: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(source(file))?.[1] ?? '';
-const hasHistoryListFilterContract = (history: string) =>
-  ['<TitleFilter', '<SearchBox', 'FILTER_TITLES', 'HISTORY_FILTERS'].every((piece) => history.includes(piece))
-  && !/<(?:PaperSegments|OrderDisclosure|AmountPanel|Eyebrow|Tag|Chips|Card|OrderEmpty)\b/.test(history)
-  && !history.includes('Otros estados');
-
-const hasAgendaListFilterContract = (screen: string) =>
-  ['<TitleFilter', '<SearchBox', 'DAYS', 'AGENDA_TABS', 'agendaOrders'].every((piece) => screen.includes(piece))
-  && !/<(?:PaperSegments|Eyebrow|GoldDrawing|OrderEmpty|Chips|Tag|Card|AmountPanel)\b/.test(screen);
-
 const orderScreens = {
   // El pedido, sus pagos y la cancelación ya son del sistema nuevo (#416, F4).
   'OrderDetail.tsx': ['<PhotoFrame', '<ListRow', '<SystemSheet', '<SystemButton'],
-  'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
   'OrderPayments.tsx': ['<SystemField', '<Chip', '<DayChips', '<SystemButton'],
   'OrderOutcome.tsx': ['<SystemField', '<Chip', '<SystemButton'],
 };
@@ -256,12 +246,7 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
   if (!detail.includes('<ListRow title="Comprobante del pedido"') || !detail.includes('<SystemButton level="terciario" destructive inline style={styles.textAction} label="Cancelar pedido"')) {
     violations.push('pie del pedido en filas');
   }
-  if (!detail.includes("order.practice ? 'Práctica' : null") || !read('OrdersScreen.tsx').includes('if (order.practice) return null;')) {
-    violations.push('Práctica en la línea');
-  }
-  const lists = read('QuoteLists.tsx');
-  if (!lists.includes('<PickerCard key={model.id}') || !lists.includes('<CatalogRamoCard {...props} width={useGridWidth()} />')
-    || !read('CatalogScreen.tsx').includes('export function CatalogRamoCard')) violations.push('tarjeta de Catálogo B en «Desde un ramo»');
+  if (!detail.includes("order.practice ? 'Práctica' : null") || !read('OrderRow.tsx').includes("order.practice ? 'Práctica' : null")) violations.push('Práctica en la línea');
   return violations;
 }
 
@@ -331,7 +316,7 @@ function editableLineViolations(read: (name: string) => string): string[] {
 
 /** Wave 1 of the app's soul (#208): one date form, whole figures and text that starts at x = 20. */
 const DATE_SCREENS = ['OrderDetail.tsx', 'ReserveSteps.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderReceiptScreen.tsx', 'OrdersScreen.tsx',
-  'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'TodayScreen.tsx', 'ClientaScreen.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
+  'OrderRow.tsx', 'QuoteShareScreen.tsx', 'TodayScreen.tsx', 'ClientaScreen.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
   '../quote/clientRelationship.ts'];
 function waveOneViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
@@ -412,7 +397,7 @@ describe('contrato visual', () => {
 
   it.each([
     ['fecha suelta en OrderDetail.tsx', 'OrderDetail.tsx', 'export function OrderDetail(', "const legacy = new Date().toLocaleDateString('es-MX');\nexport function OrderDetail("],
-    ['fecha suelta en QuoteLists.tsx', 'QuoteLists.tsx', 'export function BouquetPicker(', "const legacy = { dateStyle: 'short' };\nexport function BouquetPicker("],
+    ['fecha suelta en OrderRow.tsx', 'OrderRow.tsx', 'export function QuoteRow(', "const legacy = { dateStyle: 'short' };\nexport function QuoteRow("],
     ['fecha suelta en OrderPayments.tsx', 'OrderPayments.tsx', '{formatShopDate(String(entry.fields.effectiveDate), today)}', '{String(entry.fields.effectiveDate)}'],
     ['fecha suelta en OrderPayments.tsx', 'OrderPayments.tsx', '{formatShopDate(recoveredInfo.effectiveDate, today)}', '{recoveredInfo.effectiveDate}'],
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
@@ -526,12 +511,11 @@ describe('contrato visual', () => {
     for (const [file, from, to] of mutations) withMutatedCopy(file, from, to, (read) => expect(() => check(read)).toThrow());
   });
 
-  it('QuoteLists pone los ramos en BouquetGrid, en columnas parejas', () => {
-    const text = source('QuoteLists.tsx');
-    // #204, review m7: the picker takes Catálogo B's columns, so large text gives one card per row on a phone.
-    expect(text).toContain('<BouquetGrid columnsFor={(width) => catalogColumns(width, fontScale)}>');
-    expect(text).toContain('const fontScale = useTextScale();');
-    expect(text).not.toMatch(/<View style=\{styles\.grid\}>\s*\{ramos\.map/);
+  it('«Venta en tienda» pone los ramos en BouquetGrid, en columnas parejas', () => {
+    const text = source('SalePickScreen.tsx');
+    // #204, m7: las columnas del Catálogo; con texto grande, un teléfono enseña una tarjeta por renglón.
+    expect(text).toContain('<BouquetGrid columnsFor={(width) => catalogColumns(width, scale)}>');
+    expect(text).toContain('const scale = useTextScale();');
   });
 
   // F5 (#416): Catálogo, el ramo, el insumo y todo Ajustes van en el sistema nuevo. Reemplaza a «Catálogo B», a la ficha editada en el
@@ -655,9 +639,7 @@ describe('contrato visual', () => {
       ['OrderDetail.tsx', 'destructive inline style={styles.textAction} label="Cancelar pedido"', 'label="Cancelar pedido"', 'pie del pedido en filas'],
       ['OrderDetail.tsx', '<ListRow key={index} title={line.name}', '<Card key={index}', 'receta del pedido en renglones'],
       ['OrderDetail.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
-      ['OrdersScreen.tsx', 'if (order.practice) return null;', 'if (order.practice) return <Tag tone="neutral">Práctica</Tag>;', 'tarjeta o píldora en OrdersScreen.tsx'],
-      ['QuoteLists.tsx', '<PickerCard key={model.id}', '<RamoCard key={model.id}', 'tarjeta de Catálogo B en «Desde un ramo»'],
-      ['QuoteLists.tsx', 'state={stateOf(displayQuoteState(quote, now))}', 'state={stateOf(displayQuoteState(quote, now))} /><Tag tone="neutral">Vencida</Tag><View', 'tarjeta o píldora en QuoteLists.tsx'],
+      ['OrderRow.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseNoticeViolations(read)).toContain(rule));
     }
@@ -698,30 +680,15 @@ describe('contrato visual', () => {
     withMutatedCopy('ReserveSteps.tsx', '  group: {', '  group: { borderRadius: 12,', (read) => expect(read('ReserveSteps.tsx')).toMatch(handWritten));
   });
 
-  it('el historial y la agenda usan el título como filtro en el lugar, sin segmentos, eyebrows ni tarjetas repetidas', () => {
-    const history = source('QuoteLists.tsx').split('export function QuoteHistoryScreen')[1] ?? '';
-    const agenda = source('OrdersScreen.tsx').split('export function OrdersScreen')[1] ?? '';
-    expect(hasHistoryListFilterContract(history)).toBe(true);
-    expect(hasAgendaListFilterContract(agenda)).toBe(true);
-    expect(source('QuoteLists.tsx')).not.toMatch(/\bcolor\.gold(?:Text)?\b/);
-    // P-41 (rule 5): gold in the agenda only says «Pagado», through the `paid` style.
-    const agendaRows = source('OrdersScreen.tsx').split('export function AgendaResults')[1] ?? '';
-    expect(agendaRows.replace("  paid: { color: color.goldText },", '')).not.toMatch(/\bcolor\.gold(?:Text)?\b/);
-    expect(agendaRows).toContain('style={[styles.rowPrice, paid && styles.paid]}');
-    for (const forbidden of ['<PaperSegments', '<Eyebrow', '<OrderDisclosure', '<Chips', '<Card', '<AmountPanel']) {
-      expect(hasHistoryListFilterContract(history + `${forbidden} />`)).toBe(false);
+  it('Pedidos va en el sistema nuevo: tres pestañas, un buscador para todo y un solo lleno al pie (#416, 5.1)', () => {
+    for (const file of ['OrdersScreen.tsx', 'OrderRow.tsx', 'SalePickScreen.tsx', 'TodayScreen.tsx']) {
+      expect(source(file), file).not.toMatch(/from '\.\/(?:theme|OrderKit|EditorialKit|art)'|['"]#[0-9a-f]{3,8}\b|font(?:Family|Size)\s*:|borderRadius\s*:/i);
     }
-    for (const forbidden of ['<PaperSegments', '<Eyebrow', '<GoldDrawing', '<OrderEmpty', '<Chips', '<Card']) {
-      expect(hasAgendaListFilterContract(agenda + `${forbidden} />`)).toBe(false);
-    }
-    expect(hasHistoryListFilterContract(history + 'Otros estados')).toBe(false);
+    const screen = source('OrdersScreen.tsx');
+    expect(screen).not.toMatch(/from '\.\/kit'/);
+    for (const piece of ['<Tabs ', '<SystemSearch ', '<CalendarPicker ']) expect(screen.split(piece), piece).toHaveLength(2);
+    expect(screen.match(/<SystemButton (?!level=)/g)).toHaveLength(1);
     expect(source('../shell/Root.tsx')).not.toContain('<BrandBar');
-  });
-
-  it.each(['OrdersScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
-    const screen = source(file);
-    expect(screen).toContain('<AmountPanel');
-    expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
   });
 
   it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx'])('%s evita los controles segmentados y el recuadro de saldo', (file) => {
@@ -778,7 +745,7 @@ describe('contrato visual', () => {
   });
 
   it('los importes van en la sans de cifras iguales (#416) y el dibujo queda estático con movimiento reducido', () => {
-    for (const [file, style] of [['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue'], ['OrdersScreen.tsx', 'day']]) {
+    for (const [file, style] of [['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue']]) {
       expect(styleOf(file!, style!)).toContain('fontAssets.serif');
     }
     expect(source('theme.ts')).toMatch(/bigPrice:\s*\{\s*fontFamily: fontAssets.sansSemibold/);

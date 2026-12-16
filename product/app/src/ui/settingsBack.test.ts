@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionApi } from '../shell/useSession';
-import { BouquetPicker } from './QuoteLists';
+import { SalePickScreen } from './SalePickScreen';
 
 const harness = vi.hoisted(() => ({
   listeners: [] as Array<() => boolean>,
@@ -20,7 +20,7 @@ vi.mock('react', async (original) => ({
   useState: <T,>(value: T) => [value, harness.state],
 }));
 vi.mock('react-native', () => ({
-  StyleSheet: { create: (styles: object) => styles }, View: 'div', Text: 'span',
+  StyleSheet: { create: (styles: object) => styles }, View: 'div', Text: 'span', ScrollView: 'div',
   BackHandler: {
     addEventListener(name: string, listener: () => boolean) {
       if (name !== 'hardwareBackPress') throw new Error(name);
@@ -37,7 +37,11 @@ vi.mock('./kit', async () => ({
 vi.mock('./art', () => ({ Icon: 'i' }));
 vi.mock('./CatalogScreen', () => ({}));
 vi.mock('./textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => 1 }));
-vi.mock('./OrderKit', () => ({ BowRule: 'bow-rule' }));
+vi.mock('./PickBouquetScreen', () => ({ BouquetCell: 'bouquet-cell', bouquetChoices: () => ({ cards: [], closest: false }) }));
+vi.mock('./system/SystemProvider', () => ({ useSystem: () => ({ c: {}, t: {} }) }));
+vi.mock('./system/TopBar', () => ({ TopBar: 'top-bar' }));
+vi.mock('./system/Notice', () => ({ Notice: 'aside' }));
+vi.mock('./system/SearchField', () => ({ SystemSearch: 'input' }));
 vi.mock('../shell/useSession', () => ({ LOCAL_AUTHOR: 'local' }));
 vi.mock('./useImage', () => ({}));
 vi.mock('../platform/sounds', () => ({ playSound: vi.fn() }));
@@ -65,10 +69,10 @@ beforeEach(() => {
 });
 
 describe('listeners de Atrás en Android', () => {
-  it('cierra Desde un ramo con su listener y lo demás es de la navegación', () => {
+  it('cierra «¿Qué ramo se lleva?» con su listener y lo demás es de la navegación', () => {
     const onBack = vi.fn();
-    const view = BouquetPicker({ api, onBack, onPick: vi.fn() });
-    expect(elements(view).find((element) => element.props.label === 'Cotizar')).toBeDefined();
+    const view = SalePickScreen({ api, backLabel: 'Pedidos', onBack, onPick: vi.fn() });
+    expect(elements(view).find((element) => element.props.backLabel === 'Pedidos')).toBeDefined();
     expect(androidBack()).toBe(true);
     expect(onBack).toHaveBeenCalledOnce();
     harness.cleanups.pop()?.();

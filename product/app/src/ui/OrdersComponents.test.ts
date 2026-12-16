@@ -15,8 +15,6 @@ import { OrderDetail, OrderHistory, orderMovements, paymentSavedLine, paymentSav
 import { floristError } from '../shell/floristError';
 import { REFRESH_FAILED } from '../shell/session-action';
 import { SystemButton } from './system/Button';
-import { acceptedWithoutOrder, agendaAmount, AgendaResults, OrdersScreen } from './OrdersScreen';
-import { QuoteHistoryScreen } from './QuoteLists';
 
 vi.mock('react-native', async () => ({
   ...(await import('./system/testDoubles')).reactNativeDouble,
@@ -92,7 +90,6 @@ vi.mock('./OrderKit', () => ({
   PaperRow: ({ label, detail, selected }: { label: string; detail?: string; selected?: boolean }) =>
     createElement('button', { role: 'radio', 'aria-checked': Boolean(selected) }, [label, detail].filter(Boolean).join(' · ')),
   PaymentRing: () => null,
-  TitleFilter: ({ label }: { label: string }) => createElement('h1', null, label),
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
   OrderWrite: ({ label, placeholder, value, emphasis }: { label: string; placeholder?: string; value: string; emphasis?: string }) =>
     createElement('input', { 'aria-label': label, placeholder, defaultValue: value, 'data-emphasis': emphasis }),
@@ -212,16 +209,6 @@ describe('segunda revisión de Astra (R2, #402)', () => {
     expect(renderToStaticMarkup(createElement(OrderReceiptScreen, { api: staleApi(''), order, onBack() {} }))).toContain('Total');
   });
 
-  it('Major 2 (R3): la agenda no reclama un saldo viejo mientras la vista no se relee', () => {
-    expect(agendaAmount('confirmado', 48000n, true)).toEqual({ amount: 'Saldo por leer', paid: false });
-    expect(agendaAmount('confirmado', 0n, true)).toEqual({ amount: 'Saldo por leer', paid: false });
-    expect(agendaAmount('cancelado', 0n, true)).toEqual({ amount: 'Cancelado', paid: false });
-    const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
-    const markup = renderToStaticMarkup(createElement(AgendaResults, { api: away, tab: 'hoy', query: '', now, onOpen() {} }));
-    expect(markup).not.toMatch(/Falta \$|>Pagado</);
-    expect(markup).toContain('Saldo por leer');
-  });
-
   it('Major 2 (R3): un cancelado no muestra lo pagado viejo y ofrece volver a leer', () => {
     const cancelled = { ...order, state: 'cancelado', fields: { ...order.fields, cancelOutcome: 'reembolso' } } as OrderRecord;
     const away = { ...staleApi(''), viewStale: true } as unknown as SessionApi;
@@ -287,15 +274,6 @@ describe('segunda revisión de Astra (R2, #402)', () => {
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: away(), order, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
       expect(detail).toContain(REFRESH_FAILED);
       expect(detail.match(/>Volver a leer el pedido<\/button>/g)).toHaveLength(1);
-    });
-
-    it('Y: la agenda con «Saldo por leer» lleva el mismo aviso fijo con «Volver a leer»', () => {
-      const markup = renderToStaticMarkup(createElement(AgendaResults, { api: away(), tab: 'hoy', query: '', now, onOpen() {} }));
-      expect(markup).toContain('Saldo por leer');
-      expect(markup).toContain(REFRESH_FAILED);
-      expect(markup).toContain('>Volver a leer</button>');
-      const fresh = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query: '', now, onOpen() {} }));
-      expect(fresh).not.toContain(REFRESH_FAILED);
     });
 
     it('el historial deja su renglón apagado y dice por qué, sin cifras', () => {
@@ -535,141 +513,7 @@ describe('Contacto y costo en Datos del envío', () => {
   });
 });
 
-describe('Pedidos en el árbol renderizado', () => {
-  it.each(['D4-0142', 'd4-0142-b'])('filtra los pedidos por %s y muestra zona y saldo en tinta sin domicilio completo', (query) => {
-    const markup = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query, now, onOpen() {} }));
-    expect(markup).toContain('aria-label="Ver pedido D4-0142-B, Ramo ficticio de envío');
-    expect(markup).toContain('Envío · Col. Ficticia');
-    expect(markup).toContain('13:00');
-    expect(markup).toContain('$6.00');
-    expect(markup).not.toMatch(/CALLE_CENTINELA|D4-0199/);
-  });
-
-  it('trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada', () => {
-    const uncommaOrder: OrderRecord = {
-      ...order, id: 'sin-coma', folio: 'D4-0300', deliveryTime: null,
-      fields: { address: 'Col. Ficticia Calle Oculta 99' },
-    };
-    const testApi = { ...api, orderData: { ...api.orderData!, orders: [uncommaOrder] } } as unknown as SessionApi;
-    const markup = renderToStaticMarkup(createElement(AgendaResults, { api: testApi, tab: 'hoy', query: '', now, onOpen() {} }));
-    expect(markup).toContain('Envío · Col. Ficticia');
-    expect(markup).toContain('Sin hora');
-    expect(markup).toContain('Turno 1');
-    expect(markup).not.toMatch(/Calle Oculta|12:30/);
-  });
-
-  it('muestra la modalidad de recolección en su fila', () => {
-    const markup = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query: 'D4-0199', now, onOpen() {} }));
-    expect(markup).toContain('Recoge en tienda');
-  });
-
-  it('muestra Próximos días y etiqueta el día real cuando una búsqueda global coincide fuera de Hoy o en cancelados', () => {
-    const futureOrder: OrderRecord = { ...order, id: 'futuro', folio: 'D4-0250', deliveryDate: '2026-12-03', description: 'Ramo de diciembre', modality: 'recoleccion' };
-    const cancelledOtherDay: OrderRecord = { ...order, id: 'canc-otro', folio: 'D4-0251', state: 'cancelado', deliveryDate: '2026-12-02', description: 'Ramo cancelado de otro día' };
-    const futureApi = { ...api, orderData: { ...api.orderData!, orders: [order, futureOrder, cancelledOtherDay] } } as unknown as SessionApi;
-    const upcoming = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'proximos', query: '', now, onOpen() {} }));
-    expect(upcoming).toContain('Ramo de diciembre');
-    expect(upcoming).not.toContain('Ramo ficticio de envío');
-
-    const globalHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'diciembre', now, onOpen() {} }));
-    expect(globalHit).toContain('Ramo de diciembre');
-    expect(globalHit).toContain('3 de diciembre');
-
-    const cancelHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'D4-0251', now, onOpen() {} }));
-    expect(cancelHit).toContain('Ramo cancelado de otro día');
-    expect(cancelHit).toContain('Cancelado');
-    expect(cancelHit).toContain('2 de diciembre');
-  });
-
-  it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
-    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {}, onReserve() {} }));
-    expect(agendaScreen).toContain('Hoy');
-    // Los resultados de temporada se leen desde Ajustes, fuera del camino de los pedidos (#416, 5.3).
-    expect(agendaScreen).not.toContain('Resultados');
-    expect(agendaScreen).toContain('Venta en tienda');
-
-    const quote = {
-      id: 'q-1', clientId: 'c-1', modelId: null, title: 'Ramo Esperando', status: 'enviada',
-      validUntil: '2099-12-31', finalPriceCents: 68000, createdAt: now.toISOString(), createdBy: 'cuenta-ficticia',
-    } as unknown as QuoteRecord;
-    const histApi = { ...api, quoteData: { ...api.quoteData!, quotes: [quote], clients: [{ id: 'c-1', name: 'Clienta Ficticia' }] } } as unknown as SessionApi;
-    const historyScreen = renderToStaticMarkup(createElement(QuoteHistoryScreen, {
-      api: histApi, active: true, onBack() {}, onOpen() {},
-    }));
-    expect(historyScreen).toContain('Por responder');
-    expect(historyScreen).toContain('Ramo Esperando');
-    expect(historyScreen).toContain('$680.00');
-    expect(historyScreen).not.toContain('Otros estados');
-  });
-
-  it('nombra «Apartar un pedido» y cuenta las aceptadas sin pedido (P-37 A, #353)', () => {
-    const accepted = (id: string) => ({
-      id, clientId: 'c-1', modelId: null, title: 'Ramo Aceptado', status: 'aceptada',
-      validUntil: '2099-12-31', finalPriceCents: 52000, createdAt: now.toISOString(), createdBy: 'cuenta-ficticia',
-    }) as unknown as QuoteRecord;
-    const render = (quotes: QuoteRecord[]) => renderToStaticMarkup(createElement(OrdersScreen, {
-      api: { ...api, quoteData: { ...api.quoteData!, quotes } } as unknown as SessionApi,
-      onSale() {}, onOpen() {}, onRecover() {}, onQuote() {}, onReserve() {},
-    }));
-    expect(render([])).toContain('Apartar un pedido');
-    expect(render([])).not.toContain('sin pedido');
-    expect(render([accepted('q-a')])).toContain('1 cotización aceptada sin pedido');
-    expect(render([accepted('q-a'), accepted('q-b')])).toContain('2 cotizaciones aceptadas sin pedido');
-  });
-
-  it('no cuenta como «sin pedido» la aceptada que ya tiene su pedido (P-41, #353)', () => {
-    const accepted = (id: string) => ({
-      id, clientId: 'c-1', modelId: null, title: 'Ramo Aceptado', status: 'aceptada',
-      validUntil: '2099-12-31', finalPriceCents: 52000, createdAt: now.toISOString(), createdBy: 'cuenta-ficticia',
-    }) as unknown as QuoteRecord;
-    const quotes = [accepted('q-a'), accepted('q-b'), accepted('q-c')];
-    const withOrder = { ...api, quoteData: { ...api.quoteData!, quotes },
-      orderData: { ...api.orderData!, orders: [...api.orderData!.orders, { ...order, id: 'pedido-de-q-b', quoteId: 'q-b' }] } };
-    expect(acceptedWithoutOrder(withOrder as unknown as SessionApi)).toBe(2);
-    const markup = renderToStaticMarkup(createElement(OrdersScreen, {
-      api: withOrder as unknown as SessionApi, onSale() {}, onOpen() {}, onRecover() {}, onQuote() {}, onReserve() {},
-    }));
-    expect(markup).toContain('2 cotizaciones aceptadas sin pedido');
-    expect(markup).not.toContain('3 cotizaciones aceptadas sin pedido');
-  });
-
-  it('Hoy identifica la fecha atrasada y la pone antes de la entrega de hoy (#416)', () => {
-    const orders = [
-      { ...order, id: 'actual', deliveryDate: '2026-11-29', description: 'Ramo actual' },
-      { ...order, id: 'vencido', deliveryDate: '2026-11-28', description: 'Ramo atrasado' },
-    ];
-    const html = renderToStaticMarkup(createElement(AgendaResults, {
-      api: { ...api, orderData: { ...api.orderData!, orders } }, tab: 'hoy', query: '', now, onOpen() {},
-    }));
-    expect(html).toMatch(/Ramo atrasado[\s\S]*28 de noviembre[\s\S]*Ramo actual/);
-  });
-
-  it('cada fila de Hoy dice su etapa y «Falta $X» o «Pagado» (P-41, #349)', () => {
-    const rows = (payments: Payment[], state: OrderRecord['state'] = 'confirmado') => renderToStaticMarkup(createElement(AgendaResults, {
-      api: { ...api, orderData: { ...api.orderData!, orders: [{ ...order, state, deliveryDate: '2026-11-29' }], payments } } as unknown as SessionApi,
-      tab: 'hoy', query: '', now, onOpen() {},
-    }));
-    const owing = rows([payment(400)]);
-    expect(owing).toContain('>Falta $6.00<');
-    expect(owing).toContain('Apartado');
-    expect(owing).not.toContain('Falta cobrar');
-    const paid = rows([payment(1000)], 'en_produccion');
-    expect(paid).toContain('>Pagado<');
-    expect(paid).toContain('Armando');
-    expect(paid).not.toContain('Liquidado');
-    expect(rows([payment(400)], 'cancelado')).not.toContain('Apartado');
-  });
-
-  it('el dorado de la agenda solo dice «Pagado», con saldo en cero (P-41, regla 5)', () => {
-    for (const state of ['pendiente_anticipo', 'confirmado', 'en_produccion', 'listo', 'en_camino', 'entregado'] as const) {
-      expect(agendaAmount(state, 600n)).toEqual({ amount: 'Falta $6.00', paid: false });
-      expect(agendaAmount(state, 0n)).toEqual({ amount: 'Pagado', paid: true });
-      expect(agendaAmount(state, -200n)).toEqual({ amount: 'Pagado de más $2.00', paid: false });
-    }
-    expect(agendaAmount('cancelado', 0n)).toEqual({ amount: 'Cancelado', paid: false });
-    expect(agendaAmount('cancelado', 600n)).toEqual({ amount: 'Cancelado', paid: false });
-  });
-
+describe('El pedido en el árbol renderizado', () => {
   it('dice en cuál de las cuatro etapas va y abajo el paso siguiente (#416, paso 11)', () => {
     const at = (state: OrderRecord['state'], over: Partial<OrderRecord> = {}) =>
       renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, state, ...over }, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
