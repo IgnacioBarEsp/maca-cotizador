@@ -36,7 +36,7 @@ describe('#402, revisión 5 y 15: «Guardado» cuenta las filas reales tras una 
   it('sin rechazos ni copias, la misma sincronización sí dice «Guardado» y que todo está en la cuenta', () => {
     const clean = { ...api, failed: [], recovered: [copy('D1-0009', true)] };
     expect(savingSummaryOf(clean, '2026-12-14T16:42:00Z', () => '10:42')).toEqual({
-      label: 'Guardado · 10:42', tone: 'ok', needsAction: false,
+      label: 'Al día · 10:42', tone: 'ok', needsAction: false,
       detail: 'No hay nada pendiente. Todo está guardado en tu cuenta y al día.',
     });
   });
@@ -114,7 +114,7 @@ describe('M6: la vista sigue a la red del navegador sin esperar otra sincronizac
 describe('Hora: «Guardado · hh:mm» es la última lectura completa, que confirma todo lo enviado', () => {
   it('solo lleva hora cuando no queda nada en cola: con un cambio en cola no hay hora de un envío sin confirmar', () => {
     const clean = { ...api, failed: [], recovered: [], erasingFailed: new Map() } as unknown as Parameters<typeof savingInput>[0];
-    expect(savingSummaryOf(clean, '2026-12-14T16:42:00Z', () => '10:42').label).toBe('Guardado · 10:42');
+    expect(savingSummaryOf(clean, '2026-12-14T16:42:00Z', () => '10:42').label).toBe('Al día · 10:42');
     expect(savingSummaryOf({ ...clean, pending: 1 }, '2026-12-14T16:42:00Z', () => '10:42').label).toBe('Por guardar · 1 solo aquí');
   });
 });

@@ -174,7 +174,7 @@ export function DeliveryScreen({ api, backLabel, onBack, onOpenZones, onOpenOrde
               </View>
             );
           })}
-          {editable ? <SystemButton level="terciario" inline icon={Plus} label="Agregar fecha" accessibilityLabel="Agregar fecha sin envío" controlRef={control('date-add')}
+          {editable ? <SystemButton level="terciario" inline style={styles.textAction} icon={Plus} label="Agregar fecha" accessibilityLabel="Agregar fecha sin envío" controlRef={control('date-add')}
             disabled={writes.busy} onPress={() => openSheet({ kind: 'date' })} /> : null}
         </SettingsGroup>
 
@@ -214,6 +214,7 @@ export function DeliveryScreen({ api, backLabel, onBack, onOpenZones, onOpenOrde
 }
 
 const styles = StyleSheet.create({
+  textAction: { marginLeft: -spacing.s12 },
   // The same gap as the page, around the wrapper the line is measured against.
   content: { gap: spacing.s16 },
   empty: { paddingVertical: spacing.s8 },

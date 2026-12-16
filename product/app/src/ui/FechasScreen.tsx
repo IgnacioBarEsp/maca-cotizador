@@ -105,7 +105,7 @@ export function FechasScreen({ api, backLabel, onBack }: { api: SessionApi; back
             <SystemField label="Día" value={editing.day} placeholder="15 de mayo" editable={!busy}
               error={editing.problem?.at === 'day' ? editing.problem.text : null} onChangeText={(day) => setEditing({ ...editing, day, problem: null })} />
             {editing.date ? <SystemSwitch label="Avisarme de esta fecha" value={editing.on} disabled={busy} onChange={(on) => setEditing({ ...editing, on })} /> : null}
-            {moved && base ? <SystemButton level="terciario" inline label={`Volver a «${base.name}», ${baseDay}`} disabled={busy} onPress={() => setEditing({ ...editing, name: base.name, day: baseDay!, problem: null })} /> : null}
+            {moved && base ? <SystemButton level="terciario" inline style={styles.textAction} label={`Volver a «${base.name}», ${baseDay}`} disabled={busy} onPress={() => setEditing({ ...editing, name: base.name, day: baseDay!, problem: null })} /> : null}
           </View>
         ) : null}
       </SystemSheet>
@@ -113,4 +113,4 @@ export function FechasScreen({ api, backLabel, onBack }: { api: SessionApi; back
   );
 }
 
-const styles = StyleSheet.create({ sheet: { gap: spacing.s16, paddingBottom: spacing.s16 } });
+const styles = StyleSheet.create({ sheet: { gap: spacing.s16, paddingBottom: spacing.s16 }, textAction: { marginLeft: -spacing.s12 } });

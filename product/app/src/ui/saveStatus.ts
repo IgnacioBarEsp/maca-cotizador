@@ -90,7 +90,7 @@ const STATE_NAMES: Record<SyncStateName, string> = {
 export interface SavingSummaryInput extends SaveInput {
   /** Changes that met another phone's change at the same time (the conflict state of B-R2). */
   conflicts: number;
-  /** ISO time of the last sync with the account, for «Guardado · hora». */
+  /** ISO time of the last sync with the account, for «Al día · hora». */
   lastSyncAt: string | null;
   /** The shop's clock for that time; injected so the words can be tested without a time zone. */
   clock: (at: string) => string;
@@ -98,13 +98,13 @@ export interface SavingSummaryInput extends SaveInput {
 
 /**
  * What the «Guardado» row of Ajustes says (#174, B-R2, P-25): the same states as the bar (#399, lote 1), and
- * «Guardado» carries the time of the last read of the account.
+ * «Guardado» becomes «Al día» with the time of the last read of the account.
  */
 export function savingSummary(input: SavingSummaryInput): SaveStatus {
   const base = saveStatus(input);
   if (base.label === 'Guardado' && input.lastSyncAt) {
     const time = input.clock(input.lastSyncAt);
-    if (time) return { ...base, label: `Guardado · ${time}` };
+    if (time) return { ...base, label: `Al día · ${time}` };
   }
   return base;
 }

@@ -303,7 +303,7 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
                     <SystemButton level="terciario" destructive label={words.erase} disabled={api.busy || !ownerReady(entry)} onPress={() => setConfirmParked(entry.uid)} />
                   </>
                 ) : (
-                  <SystemButton level="terciario" inline label={SWITCH_COPY.parkedOpen} disabled={api.busy} onPress={() => { setOwner(entry.uid); setOwnerEmail(''); setOwnerPassword(''); }} />
+                  <SystemButton level="terciario" inline style={styles.textAction} label={SWITCH_COPY.parkedOpen} disabled={api.busy} onPress={() => { setOwner(entry.uid); setOwnerEmail(''); setOwnerPassword(''); }} />
                 )}
                 <ConfirmSheet open={confirmParked === entry.uid} question={words.eraseQuestion(entry.unsent).split('? ')[0] + '?'} consequence={words.eraseQuestion(entry.unsent).split('? ')[1] ?? ''}
                   confirmLabel={SWITCH_COPY.eraseChoice} onConfirm={() => { setConfirmParked(null); void eraseParked(entry.uid); }} onCancel={() => setConfirmParked(null)} />
@@ -315,12 +315,12 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
 
       {linked && !prompt && !formOpen ? (
         <View style={styles.apart}>
-          <SystemButton level="terciario" destructive inline label="Borrar mi cuenta" disabled={api.busy} onPress={() => { api.setMessage(''); setDeletePassword(''); setDeleting(true); }} />
+          <SystemButton level="terciario" destructive inline style={styles.textAction} label="Borrar mi cuenta" disabled={api.busy} onPress={() => { api.setMessage(''); setDeletePassword(''); setDeleting(true); }} />
         </View>
       ) : null}
 
       {privacy ? (
-        <SystemButton level="terciario" inline label="Aviso de privacidad ↗" accessibilityLabel="Aviso de privacidad (se abre en el navegador)"
+        <SystemButton level="terciario" inline style={styles.textAction} label="Aviso de privacidad ↗" accessibilityLabel="Aviso de privacidad (se abre en el navegador)"
           onPress={() => { void Linking.openURL(privacy).catch(() => api.setMessage('No pude abrir el aviso de privacidad. Revisa tu internet.')); }} />
       ) : null}
 
@@ -359,6 +359,7 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
 }
 
 const styles = StyleSheet.create({
+  textAction: { marginLeft: -spacing.s12 },
   who: { gap: spacing.s4 },
   form: { gap: spacing.s16 },
   note: { paddingTop: spacing.s4 },

@@ -80,11 +80,11 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
                 <View style={styles.actions}>
                   {/* P-19 B: «Ya lo capturé» first, because it keeps the copy; «Borrar …» stays in danger ink below it. */}
                   {row.hide && (
-                    <SystemButton level="terciario" inline controlRef={control(row.key)} label={row.hide.label}
+                    <SystemButton level="terciario" inline style={styles.textAction} controlRef={control(row.key)} label={row.hide.label}
                       onPress={() => { const hide = row.hide!; takeAway(row.key, { text: hide.text, spoken: hide.spoken, about: row.key, write: () => api.hideRecovered(row.entity, row.id, dataScope) }); }} />
                   )}
                   {/* Focus comes back to the row's first step after «Deshacer», never straight to «Borrar». */}
-                  <SystemButton level="terciario" inline controlRef={row.hide ? undefined : control(row.key)} label={unbrokenFolio(row.action)} accessibilityLabel={row.action} destructive={row.tone === 'danger'}
+                  <SystemButton level="terciario" inline style={styles.textAction} controlRef={row.hide ? undefined : control(row.key)} label={unbrokenFolio(row.action)} accessibilityLabel={row.action} destructive={row.tone === 'danger'}
                     onPress={() => takeAway(row.key, { text: unbrokenFolio(row.text), spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
                 </View>
               )}
@@ -95,7 +95,7 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
             <View style={styles.entry}>
               <Text style={meta}>{lost.hidden.text}</Text>
               <View style={styles.actions}>
-                <SystemButton level="terciario" inline label={lost.hidden.action} onPress={() => { void api.showHiddenRecovered(dataScope); }} />
+                <SystemButton level="terciario" inline style={styles.textAction} label={lost.hidden.action} onPress={() => { void api.showHiddenRecovered(dataScope); }} />
               </View>
             </View>
           )}
@@ -116,8 +116,8 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
                 : paymentsToReview.has(entry.op.opId) ? (notice.includes('en Pedidos.') ? null : <Text style={meta}>Revisa este pago en Pedidos.</Text>)
                 : action.datum !== '' ? <Text style={meta}>{action.datum}</Text> : null}
               <View style={styles.actions}>
-                {entries.some(({ op }) => changesPricing(op.entity, op.fields)) && <SystemButton level="terciario" inline label="Revisar en Precios" onPress={onOpenPrices} />}
-                {!inOrders(entry) && <SystemButton level="terciario" inline controlRef={control(key)} label={action.label} destructive={Boolean(erased)}
+                {entries.some(({ op }) => changesPricing(op.entity, op.fields)) && <SystemButton level="terciario" inline style={styles.textAction} label="Revisar en Precios" onPress={onOpenPrices} />}
+                {!inOrders(entry) && <SystemButton level="terciario" inline style={styles.textAction} controlRef={control(key)} label={action.label} destructive={Boolean(erased)}
                   onPress={() => takeAway(key, { ...action, about, write: () => api.discardFailed(opIds, { dataScope, erases: !!erased }) })} />}
               </View>
             </View>
@@ -135,9 +135,9 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
                 <Text style={body}>{conflictNotice(entry)}</Text>
                 {paymentsToReview.has(entry.opId) && <Text style={meta}>Revisa este pago en Pedidos.</Text>}
                 <View style={styles.actions}>
-                  {quote && <SystemButton level="terciario" inline label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
-                  {changesPricing(entry.op.entity, entry.op.fields) && <SystemButton level="terciario" inline label="Revisar en Precios" onPress={onOpenPrices} />}
-                  {!paymentsToReview.has(entry.opId) && <SystemButton level="terciario" inline controlRef={control(entry.opId)} label="Entendido"
+                  {quote && <SystemButton level="terciario" inline style={styles.textAction} label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
+                  {changesPricing(entry.op.entity, entry.op.fields) && <SystemButton level="terciario" inline style={styles.textAction} label="Revisar en Precios" onPress={onOpenPrices} />}
+                  {!paymentsToReview.has(entry.opId) && <SystemButton level="terciario" inline style={styles.textAction} controlRef={control(entry.opId)} label="Entendido"
                     onPress={() => takeAway(entry.opId, { ...conflictNoticeAction(entry), about: '', write: () => api.dismissConflict(entry.opId, dataScope) })} />}
                 </View>
               </View>
@@ -154,6 +154,7 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
 }
 
 const styles = StyleSheet.create({
+  textAction: { marginLeft: -spacing.s12 },
   entry: { gap: spacing.s4, paddingVertical: spacing.s8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s16 },
 });

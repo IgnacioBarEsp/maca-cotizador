@@ -33,6 +33,7 @@ Un solo botón lleno por pantalla, abajo. Los demás son de texto.
 | `SystemButton` | Se hunde al tocar. `haptic` solo en enviar, apartar, cobrar y entregar |
 | `ActionFooter` | Pie con importe y el botón lleno |
 | `SystemField`, `AmountField`, `SystemSearch` | Escribir |
+| `CredentialField` | Correo, nombre o contraseña para entrar, con «Ver» y el llenado del teléfono |
 | `ListRow` | Renglón de lista; `leading={<PhotoFrame size="mini" />}` para la foto |
 | `PhotoCard` | Ramo con foto, nombre y precio |
 | `SystemSheet`, `ConfirmSheet` | Hoja que sube y se cierra arrastrando |

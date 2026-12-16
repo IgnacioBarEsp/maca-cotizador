@@ -233,7 +233,7 @@ export function SettingsScreen({ api, backLabel, onBack, promo = null, onPromoUs
               <SystemField label="Costo multiplicado por" prefix="×" value={editing.multiplier} onChangeText={(multiplier) => setEditing({ ...editing, multiplier })}
                 keyboardType="decimal-pad" inputMode="decimal" editable={!saving} />
               {suggested && suggested !== readMultiplier(editing.multiplier) ? (
-                <SystemButton level="terciario" inline label={`Usar ×${suggested}, el ${percent} % de tu precio completo`} onPress={() => setEditing({ ...editing, multiplier: suggested })} />
+                <SystemButton level="terciario" inline style={styles.textAction} label={`Usar ×${suggested}, el ${percent} % de tu precio completo`} onPress={() => setEditing({ ...editing, multiplier: suggested })} />
               ) : null}
             </View>
             {example && typed.sale !== undefined && typed.gain !== undefined ? (
@@ -249,4 +249,4 @@ export function SettingsScreen({ api, backLabel, onBack, promo = null, onPromoUs
   );
 }
 
-const styles = StyleSheet.create({ sheet: { gap: spacing.s16, paddingBottom: spacing.s16 } });
+const styles = StyleSheet.create({ sheet: { gap: spacing.s16, paddingBottom: spacing.s16 }, textAction: { marginLeft: -spacing.s12 } });

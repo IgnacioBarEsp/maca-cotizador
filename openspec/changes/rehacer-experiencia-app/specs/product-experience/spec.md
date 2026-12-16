@@ -1,0 +1,208 @@
+## ADDED Requirements
+
+### Requirement: Season results stay out of the daily path
+
+The season results SHALL open only from «Ajustes → Resultados de temporada». «Hoy» and «Pedidos» SHALL NOT offer them. The screen SHALL be read-only.
+
+#### Scenario: Looking for the results of a season
+- **WHEN** the florist opens «Ajustes» and taps «Resultados de temporada»
+- **THEN** the last season that started shows what was sold, its orders by state and the accepted quotes
+- **AND** «Pedidos» has no row that leads to it.
+
+## MODIFIED Requirements
+
+### Requirement: One place per destination
+
+Each destination of the app SHALL live in exactly one place:
+- clients SHALL be the «Clientas» tab;
+- loading the Excel list of flowers and supplies SHALL be «Cargar desde Excel» in «Catálogo»;
+- «Ajustes» SHALL open from the gear and hold only how the shop works, how this phone behaves and the season results, and SHALL NOT repeat an entry of «Catálogo», «Clientas» or «Pedidos».
+
+#### Scenario: Looking for the Excel import
+- **WHEN** the florist opens «Catálogo»
+- **THEN** it offers «Cargar desde Excel»
+- **AND** «Ajustes» does not offer loading the Excel.
+
+#### Scenario: Opening clients
+- **WHEN** the florist taps the «Clientas» tab
+- **THEN** the client list opens with its search and «Agregar clienta»
+- **AND** a quote opened from a client file returns to that file.
+
+### Requirement: Ajustes explains itself with real data
+
+The «Ajustes» home SHALL list one plain row each for «Precios», «Reglas de cotización», «Envíos», «Avisos», «Resultados de temporada», «Cuenta» and «Ayuda». Each row except «Resultados de temporada» and «Ayuda» SHALL show a real workshop or phone datum. «Precios» SHALL show the names of the prices, or how many there are when there are more than three. «Cuenta» SHALL say how many people wait for approval. When something needs the florist to keep saving, a notice above the rows SHALL say it and open «Guardado»; otherwise «Ajustes» SHALL say nothing about saving. Validity days and deposit percent SHALL be shown and edited in «Reglas de cotización».
+
+#### Scenario: Reading what prices do
+- **WHEN** the workshop keeps the three prices it started with
+- **THEN** the «Precios» row reads «100 %, 80 % y 75 %».
+
+#### Scenario: Catalog without a priced bouquet
+- **WHEN** no bouquet of the catalog has a computable price
+- **THEN** the «Precios» row still shows the names of the prices.
+
+#### Scenario: Changing the deposit
+- **WHEN** the florist changes the deposit percent in «Reglas de cotización» and saves
+- **THEN** new quotes and the «Reglas de cotización» row use the new percent.
+
+### Requirement: Preferences stay on this phone
+
+«Avisos» SHALL let the florist turn vibration and sounds on or off and choose «Reducir movimiento»; while it is off, motion SHALL follow the phone. The order reminders switch SHALL be available only in a supported mobile app with a linked account. Otherwise it SHALL be disabled and explain why. The Ajustes summary SHALL reflect whether reminders can actually be delivered. Preferences SHALL be stored only on this phone, SHALL never be synced or sent to the server, SHALL apply across the app at once, and SHALL be kept after the app restarts.
+
+#### Scenario: Turning vibration off
+- **WHEN** the florist turns vibration off and then taps − or + in a quote
+- **THEN** no haptic fires and the visual change still shows
+- **AND** vibration is still off after the app restarts.
+
+#### Scenario: Turning order reminders off
+- **WHEN** the florist turns order reminders off
+- **THEN** the scheduled order reminders are cancelled and no new one is scheduled until they are turned on again.
+
+#### Scenario: Preferences never leave the phone
+- **WHEN** the florist changes any preference while signed in with the account
+- **THEN** no record or operation with that preference enters the sync outbox
+- **AND** the other phone of the shop keeps its own preferences.
+
+### Requirement: Precios y descuentos muestra los precios del taller
+
+«Precios» SHALL show the workshop prices as plain rows with the names the florists use. The principal price SHALL be the first row. The prices the workshop started with SHALL read «100 %», «80 %» and «75 %», whatever percentage their multiplier gives, and a percentage name SHALL NOT read «Al N %». With a catalog bouquet whose cost can be computed, one line SHALL name that bouquet and its cost, and each row SHALL show its sale price, its multiplier and its gain or loss. A promotion SHALL say «Promoción». The amounts SHALL apply the workshop rules for add-ons charged at their own prices.
+
+#### Scenario: Pricing the demonstration bouquet
+- **WHEN** the bouquet costs $200 entirely subject to the multiplier and the stored factors are × 2.6, × 1.8 and × 1.75
+- **THEN** «100 %», «80 %» and «75 %» show sale prices of $520, $360 and $350 respectively
+- **AND** the rows show gains of $320, $160 and $150.
+
+#### Scenario: A bouquet includes an add-on charged at its own price
+- **WHEN** a bouquet has $100 under the multiplier and a $50 add-on at its own price, with × 2.6 as the base
+- **THEN** the first row shows $310 and a gain of $160.
+
+#### Scenario: No calculable example is available
+- **WHEN** the catalog has no bouquet with a computable cost
+- **THEN** the rows remain available without sample amounts.
+
+### Requirement: The price editor keeps one principal price and previews edits
+
+Tapping a price, or «Agregar precio», SHALL open its sheet with the name, the number that multiplies the cost and what the demonstration bouquet sells for and leaves with that number. «Guardar» SHALL save that price at once and close the sheet; closing the sheet any other way SHALL write nothing. While the name is empty or repeated, or the number is not valid or repeats another price, «Guardar» SHALL be disabled and say why, naming the prices as the list shows them. A new price named as a percentage SHALL offer the multiplier of that percentage of the principal price. «Quitar precio» SHALL be offered for every price except the principal one. The list SHALL hold at most ten prices.
+
+#### Scenario: Live adjustment
+- **WHEN** the florist opens «80 %» and writes 1.85 for a $200 bouquet
+- **THEN** the sheet says that it sells for $370 and leaves $170
+- **AND** nothing is written until «Guardar».
+
+#### Scenario: Adding an incomplete price or reaching the limit
+- **WHEN** the florist opens «Agregar precio» and leaves the name empty
+- **THEN** «Guardar» is disabled and says what is missing.
+- **AND WHEN** the list already contains ten prices
+- **THEN** «Agregar precio» is disabled and says that one must be removed first.
+
+#### Scenario: Discarding a change
+- **WHEN** the florist changes a price in its sheet and closes the sheet without «Guardar»
+- **THEN** the stored prices stay and no operation is queued.
+
+#### Scenario: Closing a review without an overwrite
+- **WHEN** the prices changed on another phone at the same time
+- **THEN** «Precios» says so and «Revisar» shows what the florist had changed here, with «Guardar estos precios» and «Dejar los de ahora»
+- **AND** leaving the review with changes asks first, and nothing is overwritten until she saves.
+
+#### Scenario: An old label is a percentage
+- **WHEN** the starting price «80 %» keeps multiplier × 1.8 and the base is × 2.6
+- **THEN** it is shown as «80 %» with the same multiplier and amounts, and the stored name does not change.
+
+### Requirement: Special date reminders
+
+«Avisos» SHALL offer one switch for the special dates, «Avisarme antes de fechas fuertes». While it is on, one row, «Tus fechas», SHALL say how many dates send a reminder and open the list of Mexican dates, graduations and the florist's own dates, from the nearest to the farthest. While it is off, «Avisos» SHALL show nothing else about dates, and each date SHALL keep its choice for when it is turned on again. Where the platform has no reminders, the switch SHALL be off and disabled and say «Solo en la app del teléfono».
+
+Tapping a date or «Agregar fecha» SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar». An impossible day SHALL say why under its field. The sheet of a saved date SHALL have «Avisarme de esta fecha»; turning it off SHALL stop its reminder, keep it in the list with «Sin aviso» and delete nothing. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, with «Deshacer» in the notice that follows; if the list is full again, the app SHALL say that the date did not come back and why.
+
+Dates saved by an earlier version SHALL be brought in once, only while this version has saved nothing, and SHALL keep their name, day and reminder, even beyond 30. A Mexican date the florist had removed SHALL come back turned off. The key an earlier version wrote SHALL NOT be written again. Every date SHALL be saved in one write; if it fails, nothing SHALL change. If the saved dates are damaged, every date that can still be read SHALL be kept; with none, the Mexican dates SHALL come back with the general switch off. Either way the list SHALL say that the dates need a review, and nothing SHALL be written until the florist saves a change. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count. The limit SHALL apply only when adding: more saved dates SHALL all be kept, and at the limit the list SHALL say in one line why another does not fit.
+
+When enabled, the app SHALL schedule local device notifications (`maca-fechas-` prefix, separate from order reminders `maca-pedidos-`) 7 days before each date that is turned on at `09:00` (`America/Mexico_City`), and tapping a notification — including cold start — SHALL open «Ajustes → Precios» with the sheet of a promotional price already written, without saving it.
+
+#### Scenario: Ajustes displays Fechas especiales switch and upcoming dates inline
+- **WHEN** the florist opens «Ajustes → Avisos» with the dates off
+- **THEN** she sees only the switch «Avisarme antes de fechas fuertes»
+- **AND** turning it on shows «Tus fechas» with how many dates send a reminder.
+
+#### Scenario: Turning one date off
+- **WHEN** the florist turns off «Navidad» in its sheet and later turns it on
+- **THEN** its reminder stops and the date stays in the list as «25 de diciembre» with «Sin aviso»
+- **AND** turning it on schedules it again with the day it had.
+
+#### Scenario: Turning every reminder off
+- **WHEN** the florist turns off the general switch
+- **THEN** «Tus fechas» is not shown and no date reminder stays scheduled
+- **AND** turning it on again restores the choice of each date.
+
+#### Scenario: Removing her own date
+- **WHEN** the florist removes «Aniversario del taller» from its sheet
+- **THEN** the notice says «Quitaste «Aniversario del taller».» with «Deshacer», which returns the same date, day and reminder
+- **AND** a Mexican date does not offer «Quitar fecha».
+
+#### Scenario: Opening dates saved by an earlier version
+- **WHEN** the saved list has «Día de las Madres» moved to 9 May, one date of her own and no «Navidad»
+- **THEN** the first two keep their day and their reminder, and «Navidad» appears turned off.
+
+#### Scenario: Damaged saved dates
+- **WHEN** the saved dates were cut while being written, after one date of her own
+- **THEN** that date appears, the list asks her to review it and nothing is written
+- **AND** with nothing readable, the Mexican dates appear with the general switch off and the same request.
+
+#### Scenario: Tapping a special date reminder opens Precios y descuentos without saving automatically
+- **WHEN** the florist receives a scheduled reminder 7 days before an active date and taps it
+- **THEN** the app opens «Ajustes → Precios» with «Promoción de <fecha>» written in a new price and saves nothing until «Guardar»
+- **AND** toggling or updating special dates never cancels or alters order reminders (`maca-pedidos-`).
+
+### Requirement: Ajustes takes nothing away without a way back
+
+In «Ajustes», every price, date, shift, zone or day without delivery that is taken away SHALL be followed by a notice that says what was removed and offers «Deshacer», which returns it to its place. Removing a person's access and deleting the account SHALL ask first and say what is lost.
+
+In «Guardado», the action of a rejected change SHALL say its real effect: «Quitar aviso» when the account keeps what was already saved, and «Borrar» with the name of the record when it never reached the account and would be deleted from this phone. Its line SHALL keep «Deshacer», without a timer, while that screen stays open. Several rejected changes of one record SHALL be one notice, except those reviewed on another screen. A record SHALL NOT be deleted while another notice of it remains, a later change is pending or another record names it. Prices and quote rules SHALL never be deleted: their notice SHALL say «Quitar aviso». That action and «Entendido» SHALL be written only when the florist leaves the screen. While «Deshacer» is open, the lock, the background, closing the app or changing the account SHALL write nothing and delete nothing. If the record changed in the meantime and the action would now delete it without having said so, it SHALL NOT delete it and the notice SHALL stay.
+
+#### Scenario: Discarding price changes by mistake
+- **WHEN** the florist removes a price and then taps «Deshacer»
+- **THEN** the same price comes back to its place, with its name and its multiplier.
+
+#### Scenario: Taking away the notice of a bouquet that never reached the account
+- **WHEN** «Ramo Luna» was rejected and the account does not have it
+- **THEN** the notice says «Solo está en este teléfono.» and its action is «Borrar Ramo Luna»
+- **AND** after tapping it, the line says «Ramo Luna se borra al salir de aquí.» and the bouquet stays saved until she leaves the screen.
+
+#### Scenario: Two rejected changes of the same bouquet
+- **WHEN** the account rejected «Ramo Luna» twice and the florist taps «Borrar Ramo Luna», «Deshacer» and leaves the screen
+- **THEN** there was one notice for both, and the bouquet and both rejected changes are still saved
+- **AND** if the bouquet is saved again while «Deshacer» is open, leaving the screen does not delete it.
+
+#### Scenario: A client that a quote still names
+- **WHEN** a new client was rejected and a quote or an order names her
+- **THEN** the action is «Quitar aviso» and the client stays saved.
+
+#### Scenario: Taking away the notice of a bouquet the account has
+- **WHEN** only the last change of «Ramo Sol» was rejected and the florist taps «Quitar aviso» and leaves the screen
+- **THEN** the notice is gone and «Ramo Sol» stays in the catalog as the account has it.
+
+#### Scenario: The phone locks or another account enters
+- **WHEN** «Deshacer» is open for «Ramo Luna» and MACA locks, closes or opens another account's data
+- **THEN** nothing is deleted, and the notice is there again when its account opens the screen after a restart.
+
+### Requirement: The saving indicator never claims what is not true
+
+The saving indicator SHALL say «Guardado» only when the account holds every change, SHALL say «Sin conexión», with how many changes are only on the phone, whenever there is no network, and SHALL say «N por resolver» counting the same rows that the «Guardado» screen shows.
+
+#### Scenario: No network and nothing waiting
+- **WHEN** the phone is linked, has no pending change and loses the network
+- **THEN** the indicator says «Sin conexión» and never «Guardado».
+
+#### Scenario: Copies to capture again
+- **WHEN** one rejected change and two copies left by a restore are shown in the «Guardado» screen
+- **THEN** the indicator says «3 por resolver».
+
+## REMOVED Requirements
+
+### Requirement: The florist can calculate and add a percentage of the complete price
+
+**Reason**: The separate calculator was one more screen for a number the price sheet can offer.
+**Migration**: In «Agregar precio», a name such as «85 %» offers the multiplier of that percentage.
+
+### Requirement: Long lists keep their action in view
+
+**Reason**: The price list has at most ten plain rows and shows them all, with «Agregar precio» fixed at the bottom; nothing is folded.
+**Migration**: The client list and file are described in `product-quoting`, «Minimal client file».

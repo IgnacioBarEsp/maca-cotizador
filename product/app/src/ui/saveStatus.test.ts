@@ -53,7 +53,7 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
 describe('fila «Guardado» (#174, B-R2)', () => {
   const base = { linked: true, state: 'synced' as const, revoked: null, pending: 0, notices: 0, conflicts: 0, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' };
   it('dice los tres estados (#399, lote 1): guardado con hora, sin conexión con lo que queda aquí y por resolver', () => {
-    expect(savingSummary(base)).toEqual({ label: 'Guardado · 10:42', tone: 'ok', needsAction: false });
+    expect(savingSummary(base)).toEqual({ label: 'Al día · 10:42', tone: 'ok', needsAction: false });
     expect(savingSummary({ ...base, state: 'offline', pending: 2 })).toEqual({ label: 'Sin conexión · 2 solo aquí', tone: 'calm', needsAction: false });
     expect(savingSummary({ ...base, notices: 1, conflicts: 1 })).toEqual({ label: '1 por resolver', tone: 'warn', needsAction: true });
     expect(savingSummary({ ...base, notices: 3, conflicts: 3 })).toMatchObject({ label: '3 por resolver' });
@@ -103,7 +103,7 @@ describe('#399, lote 1: el guardado nunca dice «Guardado» si no es verdad (E3)
   });
   it('al día dice «Guardado», con la hora en Ajustes', () => {
     expect(saveStatus(base).label).toBe('Guardado');
-    expect(savingSummary({ ...summary, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Guardado · 10:42');
+    expect(savingSummary({ ...summary, lastSyncAt: '2026-12-14T16:42:00Z', clock: () => '10:42' }).label).toBe('Al día · 10:42');
   });
 });
 

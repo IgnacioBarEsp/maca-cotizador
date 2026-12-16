@@ -45,7 +45,10 @@
 - [ ] 5.2 Adaptar Catálogo, guardar al salir de un insumo y conservar el aviso de cambio de precio. Adaptar Clientas con llamada, mensaje e historial y trasladar Ajustes al icono.
   - [x] Catálogo: cuadrícula con buscador, fichas propias del ramo y del insumo, hojas para editar y «Guardar» al salir.
   - [x] Clientas: lista con buscador, ficha con «Llamar» y «Escribir», sus pedidos, y sus datos en una pantalla propia. El jardín del Club Florece queda en un renglón.
+  - [x] Ajustes: un renglón por tema en el engrane, precios con los nombres de las floristas en su hoja, y Envíos, Avisos, Cuenta, Guardado y Ayuda con el sistema nuevo.
 - [ ] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
+  - [x] Resultados de temporada solo en Ajustes; fechas fuertes en un interruptor; Club Florece en un renglón; sin textos técnicos en Ajustes.
+  - [ ] Modo Mostrador y motivo del precio: salen con F2 (#419). Comprobarlo al fusionar.
 
 ## F6 Venta en tienda y cierre
 
