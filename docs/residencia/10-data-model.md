@@ -158,7 +158,7 @@ La forma antigua de cuatro campos se normaliza al leer y se materializa al guard
 | `budgetCents` | Dinero | No | No | Presupuesto del cliente, en la entrada por presupuesto |
 | `finalPriceCents` | Dinero | No | No | Lo escribe la usuaria; obligatorio para enviar o aceptar |
 | `effectiveFactor` | Factor | No | No | Se calcula al fijar el precio final (abajo) |
-| `finalReason` | Nota | No | No | Motivo del precio final, opcional (D-012); obligatorio en los casos de abajo |
+| `finalReason` | Nota | No | No | Motivo del precio final, opcional también con descuento ([#416](https://github.com/IgnacioBarEsp/maca-cotizador/issues/416)) |
 | `status` | `borrador`, `enviada`, `aceptada`, `rechazada`, `cancelada` | Sí | No | Transiciones en la sección 5 |
 | `optionGroupId` | UUID | No | No | Agrupa dos o más opciones para el mismo cliente (HU-14) |
 | `imageKeys` | Lista de llaves | No | Sí | Hasta 3 imágenes de referencia de 400 KB como máximo cada una, comprimidas (D-022) |
@@ -182,9 +182,9 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 
 **Factor efectivo** = `(precio final − C_p) ÷ C_f`, calculado con `C_f` y `C_p` sin redondear, guardado con 4 decimales y mostrado con 2 (al medio hacia arriba).
 - Si `C_f` es 0 (por ejemplo, una venta de solo un regalo de otra marca), el factor queda vacío y no se muestra.
-- Si el precio final es menor que `C_p`, se advierte y el motivo es obligatorio.
+- Si el precio final es menor que `C_p`, la hoja de precio muestra la pérdida y ofrece anotar un motivo.
 - El motivo es opcional en general (D-012, HU-02) y se elige rápido entre "cliente recurrente", "ramo sencillo", "flor de temporada barata" u "otro" con texto.
-- Si el precio final queda por debajo de la referencia más baja, es un descuento y el motivo es obligatorio (D-013). Es un supuesto que MACA revisa en la sesión de D-043.
+- Si el precio final queda por debajo de la referencia más baja, es un descuento. El motivo es opcional y, si se anota, se conserva ([#416](https://github.com/IgnacioBarEsp/maca-cotizador/issues/416), decisión del 15 de diciembre).
 - Sin ajustes ni adicionales a su propio precio, el ejemplo de HU-02 da referencias de 260.00, 180.00 y 175.00 para un costo de 100.00, y un factor efectivo de ×2.10 para un precio final de 210.00.
 
 ### 4.6 `order` — pedido

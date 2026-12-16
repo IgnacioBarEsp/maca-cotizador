@@ -92,7 +92,7 @@ export interface FinalPriceCheck {
   effectiveFactor: string | null;
   /** Shown with 2 decimals. */
   effectiveFactorShown: string | null;
-  reasonRequired: boolean;
+  reasonSuggested: boolean;
   belowPlainCost: boolean;
 }
 
@@ -103,13 +103,13 @@ export function checkFinalPrice(result: Totals, finalPriceCents: number, factors
   const lowest = result.references.reduce((min, reference) => Math.min(min, reference.priceCents), Number.POSITIVE_INFINITY);
   const belowLowest = finalPriceCents < lowest;
   if (result.factorCost.isZero()) {
-    return { effectiveFactor: null, effectiveFactorShown: null, reasonRequired: belowPlainCost, belowPlainCost };
+    return { effectiveFactor: null, effectiveFactorShown: null, reasonSuggested: belowPlainCost, belowPlainCost };
   }
   const factor = final.sub(result.plainCost).div(result.factorCost);
   return {
     effectiveFactor: factor.toFixed(4),
     effectiveFactorShown: factor.toFixed(2),
-    reasonRequired: belowPlainCost || belowLowest,
+    reasonSuggested: belowPlainCost || belowLowest,
     belowPlainCost,
   };
 }

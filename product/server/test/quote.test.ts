@@ -98,6 +98,26 @@ describe('cotizaciones y clientes en el Worker', () => {
     } });
   });
 
+  it('sincroniza una cotización por debajo de las referencias sin motivo', async () => {
+    const client = await newClient();
+    const clientId = crypto.randomUUID();
+    expect(await pushOne(client, 'client', clientId, 'create', clientFields(client))).toMatchObject({ status: 'applied' });
+    const finalPriceCents = 100;
+    const id = crypto.randomUUID();
+    const fields = quoteFields(client, finalPriceCents, { clientId });
+    const lowestReference = Math.min(...JSON.parse(String(fields.references)).map((reference: { priceCents: number }) => reference.priceCents));
+    expect(finalPriceCents).toBeLessThan(lowestReference);
+    expect(await pushOne(client, 'quote', id, 'create', fields)).toMatchObject({ status: 'applied' });
+
+    const sent = { status: 'enviada', sentAt, validUntil };
+    expect(await pushOne(client, 'quote', id, 'update', sent, 1)).toMatchObject({ status: 'applied' });
+    const pulled = await client.transport.pull(0, client.link.epoch);
+    expect(pulled).toMatchObject({
+      status: 200,
+      body: { records: expect.arrayContaining([expect.objectContaining({ id, fields: { ...fields, ...sent } })]) },
+    });
+  });
+
   it('exige comenzar como borrador y rechaza saltar a aceptada salvo en mostrador', async () => {
     const client = await newClient();
     expect(await pushOne(client, 'quote', crypto.randomUUID(), 'create', quoteFields(client, 1000, {
