@@ -6,10 +6,11 @@ import type { ModelRecord } from '../catalog/repository';
 import { displayQuoteState, filterQuotes, HISTORY_FILTERS, type HistoryFilter } from '../quote/history';
 import type { QuoteRecord } from '../quote/repository';
 import { quoteOrder } from '../order/repository';
+import { playSound } from '../platform/sounds';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { CatalogRamoCard, catalogColumns } from './CatalogScreen';
-import { authorLabel, basePriceOf, recipeSummary, unreadableText } from './labels';
+import { authorLabel, basePriceOf, unreadableText } from './labels';
 import { Icon } from './art';
 import { BackBar, Body, BouquetGrid, displayTitle, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack, useGridWidth } from './kit';
 import { TitleFilter } from './OrderKit';
@@ -42,7 +43,7 @@ function stateOf(state: keyof typeof STATUS_LABELS) {
 }
 
 /** «Desde un ramo» shows the Catálogo B photo card, sized by the grid column (#204, alternative B). */
-function PickerCard(props: { api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void }) {
+function PickerCard(props: { api: SessionApi; model: ModelRecord; price: number | null; onPress: () => void }) {
   return <CatalogRamoCard {...props} width={useGridWidth()} />;
 }
 
@@ -76,7 +77,7 @@ export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', ba
         ) : (
           <BouquetGrid columnsFor={(width) => catalogColumns(width, fontScale)}>
             {ramos.map((model) => (
-              <PickerCard key={model.id} api={api} model={model} price={basePriceOf(model, catalog.materials, catalog.factors)} detail={recipeSummary(model, catalog.materials)} onPress={() => onPick(model)} />
+              <PickerCard key={model.id} api={api} model={model} price={basePriceOf(model, catalog.materials, catalog.factors)} onPress={() => { playSound('petalo'); onPick(model); }} />
             ))}
           </BouquetGrid>
         )}

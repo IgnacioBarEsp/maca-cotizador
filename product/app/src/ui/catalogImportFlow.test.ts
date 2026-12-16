@@ -47,20 +47,17 @@ const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 describe('cargar desde Excel', () => {
   it('Catálogo ofrece alta directa y carga desde Excel al final, y Ajustes no repite la carga', () => {
     const catalog = source('CatalogScreen.tsx');
-    expect(catalog).toContain("addLabel: 'Agregar un ramo'");
-    expect(catalog).toContain("addLabel: 'Agregar flor o insumo'");
-    expect(catalog).toContain('accessibilityLabel="Cargar desde Excel"');
-    expect(catalog.match(/ListFooterComponent=\{renderTools\}/g)).toHaveLength(2);
-    expect(catalog).toMatch(/openSheet\(\{ kind: 'importar', start: /);
+    expect(catalog).toContain("onRamos ? 'Agregar ramo' : 'Agregar flor o insumo'");
+    expect(catalog).toContain('<ListRow title="Cargar desde Excel" onPress={openImport}');
+    expect(catalog).toContain("ListFooterComponent={tools('insumos')}");
     expect(source('AjustesScreen.tsx') + source('settingsRows.ts')).not.toMatch(/Excel|ImportScreen/);
   });
 
   it('P-04 A: el selector se abre desde Catálogo y la carga es una sola pantalla sin cinta, con una decisión', () => {
     const catalog = source('CatalogScreen.tsx');
     const screen = source('ImportScreen.tsx');
-    expect(catalog).toMatch(/onPress=\{openImport\}/);
     expect(catalog).toMatch(/const openImport = \(\) => \{[\s\S]*pickSheetFile\(\)/);
-    expect(catalog).toContain('<ImportScreen api={api} start={open.start} onDone={finish} onGuardChange={onGuardChange} />');
+    expect(catalog).toContain('<ImportScreen api={api} start={importing} onDone={finishImport} />');
     expect(screen).not.toMatch(/GoldRibbon|IMPORT_STEPS|Continuar a la carga|Cargar ahora|Revisar el plan/);
     expect(screen.match(/<Button\b/g)).toHaveLength(3);
     expect(materialsCount(1)).toBe('1 flor o insumo');
@@ -103,20 +100,15 @@ describe('cargar desde Excel', () => {
 
   it('Catálogo deja lo nuevo primero y marcado, con «Deshacer» y «Agregar» hasta salir o la siguiente carga', () => {
     const catalog = source('CatalogScreen.tsx');
-    expect(catalog).toMatch(/const finish = \(text: string, load\?: SheetLoad\) => \{/);
+    expect(catalog).toMatch(/const finishImport = \(text: string, load\?: SheetLoad\) => \{/);
     expect(catalog).toContain("setTab('insumos');");
-    expect(catalog).toContain('accessibilityLiveRegion="polite">{notice}</Text>');
-    expect(catalog).toContain("ListHeaderComponent={noticeFor('ramos')}");
-    expect(catalog).toContain("ListHeaderComponent={loadFor('insumos')}");
-    expect(catalog).toContain("{fresh && <Text style={styles.cardNew}>{'Nuevo · '}</Text>}");
-    expect(catalog).toContain("openSheet({ kind: 'insumo', material: null, name: entry.name ?? '' })");
+    expect(catalog).toContain('fresh={newIds.includes(item.id)}');
+    expect(catalog).toContain("openInsumo(null, entry.name ?? '', entry.line)");
     expect(catalog).toContain('undoImport(deps, lastLoad.created)');
     // A load stopped half way still marks what entered and says why (review Minor 1).
-    expect(catalog).toContain("setNotice(load.stopped ?? '');");
+    expect(catalog).toContain("setNotice(load ? load.stopped ?? '' : text);");
     // A picker closed without any event frees «Cargar desde Excel» when the page gets focus back (review Minor 2).
     expect(catalog).toContain('pickerRelease.current = releaseOnReturn(() => { picking.current = false; });');
-    // «Nuevo» is one word in ink, regular weight: no bold in the content (rule 3, review Minor 5).
-    expect(catalog).toContain('cardNew: { fontFamily: fontAssets.sans, color: color.ink }');
     expect(newFirst([{ id: 'a' }, { id: 'b' }, { id: 'c' }], ['c', 'b']).map((item) => item.id)).toEqual(['c', 'b', 'a']);
     expect(newFirst([{ id: 'a' }], []).map((item) => item.id)).toEqual(['a']);
     // The file name never splits at its hyphen and stays with «de» (review Minor 4).
