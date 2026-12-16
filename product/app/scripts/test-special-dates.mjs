@@ -1,12 +1,12 @@
 // Run locally with node --test scripts/test-special-dates.mjs.
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { brokenWords, setTextSize } from './large-text.mjs';
-import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
+import { buildRouteFixture, serveRouteFixture, skipWelcome } from './web-route-fixture.mjs';
 
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
@@ -21,6 +21,65 @@ async function exposeNativeOpen(project) {
   await writeFile(source, code.replace(start, start + '\n'
     + '  (globalThis as typeof globalThis & Record<string, unknown>).openDateFixture = _onOpen;'));
 }
+
+test('El aviso de una fecha abre Precios sobre Ajustes', { timeout: 120_000 }, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'maca-promo-ruta-'));
+  let server;
+  let browser;
+  try {
+    const web = await buildRouteFixture(folder, {
+      fixture: 'settings-routes', wrapper: 'SettingsFixture',
+      photo: resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos/demo-rosas-pastel.webp'),
+      customize: async (project) => {
+        await exposeNativeOpen(project);
+        await cp(resolve(import.meta.dirname, '../babel.config.js'), join(project, 'babel.config.js'));
+      },
+    });
+    server = await serveRouteFixture(web);
+    browser = await chromium.launch({ executablePath: edge, headless: true });
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(10_000);
+    const url = 'http://127.0.0.1:' + server.address().port;
+    await page.route(/^https?:/, (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    const button = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
+    const orders = page.getByRole('tab', { name: 'Pedidos', exact: true });
+    const name = page.getByRole('textbox', { name: 'Nombre', exact: true }).filter({ visible: true });
+    await page.goto(url);
+    await skipWelcome(page);
+    await orders.click();
+    await page.waitForFunction(() => typeof globalThis.openDateFixture === 'function');
+    const before = await page.evaluate(() => globalThis.pricingPendingFixture());
+    await page.evaluate(() => globalThis.openDateFixture({ dateId: 'navidad' }));
+    assert.equal(await name.inputValue(), 'Promoción de Navidad');
+    await button('Cerrar').click();
+    await name.waitFor({ state: 'hidden' });
+    await button('Regresar a Ajustes').click();
+    await button(/^Precios(?:,|$)/).waitFor();
+    await button('Regresar a Pedidos').click();
+    await button('Venta en tienda').waitFor();
+    assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), before);
+
+    await page.getByRole('tab', { name: 'Clientas', exact: true }).click();
+    await button('Agregar clienta').click();
+    await name.fill('Alma Ficticia');
+    await page.evaluate(() => globalThis.openDateFixture({ dateId: 'navidad' }));
+    await button('Seguir editando').click();
+    assert.equal(await name.inputValue(), 'Alma Ficticia');
+    await page.evaluate(() => globalThis.openDateFixture({ dateId: 'navidad' }));
+    await button('Descartar').click();
+    const promotion = name.and(page.locator('input[value="Promoción de Navidad"]'));
+    await promotion.waitFor();
+    assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), before);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    server?.close();
+    if (dirname(folder) === resolve(tmpdir())) await rm(folder, { recursive: true, force: true });
+  }
+});
 
 test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-fechas-edge-'));
