@@ -170,6 +170,7 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
   const [extraConfirmed, setExtraConfirmed] = useState<{ cents: number; balance: bigint } | null>(null);
   const price = quote?.finalPriceCents ?? null;
   const percent = quote?.shareDepositPercent ?? api.quoteData?.depositPercent ?? 0;
+  const today = localDate(new Date());
   const summary = reserveSummary(draft, price ?? 0, percent);
   const shipping = shippingCents(draft) ?? 0;
   const previousTotal = draft.mode === 'todo' && draft.allCents !== summary.total ? draft.allCents : null;
@@ -181,7 +182,7 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
   const { excess, needsConfirm } = draft.received && mode === 'otro' ? overpayment(otherCents, BigInt(summary.total), extraConfirmed) : { excess: 0n, needsConfirm: false };
   const reason = price === null || !Number.isSafeInteger(summary.total) ? 'La cotización no tiene precio'
     : !api.ordersEnabled ? 'Los pedidos están en pausa'
-    : dateGap(draft, localDate(new Date())) ?? deliveryGap(draft, api.orderData) ?? depositGap(draft, summary, needsConfirm);
+    : dateGap(draft, today) ?? deliveryGap(draft, api.orderData) ?? depositGap(draft, summary, needsConfirm);
   const amounts: { value: AdvanceMode; label: string; detail?: string }[] = [
     ...(summary.suggested > 0 && !suggestedIsTotal ? [{ value: 'sugerido' as const, label: 'Anticipo', detail: formatMoney(summary.suggested) }] : []),
     { value: 'todo', label: 'Todo', detail: formatMoney(summary.total) },
@@ -189,14 +190,13 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
   ];
   const save = async () => {
     if (saving.current || reason) return;
-    const now = new Date();
-    // Con la pantalla abierta de un día para otro, «hoy» se vuelve a leer al guardar.
-    const passed = dateGap(draft, localDate(now));
+    // El día de entrega aún debe ser válido al guardar, aunque la pantalla lleve abierta desde ayer.
+    const passed = dateGap(draft, localDate(new Date()));
     if (passed) { setLate(`${passed}. Regresa y elige otro.`); return; }
     saving.current = true;
     setBusy(true);
     try {
-      const order = await api.change((deps) => convertOrder(deps, orderId, source, deliveryInput(draft, summary, now)));
+      const order = await api.change((deps) => convertOrder(deps, orderId, source, deliveryInput(draft, summary)));
       if (order) {
         successHaptic();
         playSound('liston');
@@ -221,7 +221,9 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
       detail={summary.suggested <= 0 ? undefined : shipping > 0 ? 'El envío se paga después, con lo que falta.' : `Es el ${percent} % para apartar.`}
       footer={{ ...reserveFooter(summary), action: { label: 'Apartar', busy, busyLabel: 'Apartando…', disabled: busy || reason !== null, reason: reason ?? undefined, onPress: () => void save() } }}>
       <Segmented label={summary.suggested > 0 ? '¿Ya recibiste el anticipo?' : 'Pago'} options={ANSWERS} value={draft.received === null ? null : draft.received ? 'si' : 'no'}
-        onChange={(answer) => { if (!busy) onDraft({ received: answer === 'si' }); }} />
+        onChange={(answer) => {
+          if (!busy) onDraft(answer === 'si' ? { received: true, paidOn: draft.paidOn ?? today } : { received: false });
+        }} />
       {draft.received ? (
         <>
           <Choices label="Cuánto">
@@ -249,8 +251,7 @@ export function ReserveDeposit({ api, source, orderId, backLabel, onBack, draft,
           </Choices>
           <View style={styles.group}>
             <Text style={[t.label, { color: c.meta }]}>Qué día</Text>
-            <DayChips value={draft.paidOn ?? localDate(new Date())} today={localDate(new Date())}
-              onChange={(day) => onDraft({ paidOn: day === localDate(new Date()) ? null : day })} />
+            <DayChips value={draft.paidOn ?? today} today={today} onChange={(paidOn) => { if (!busy) onDraft({ paidOn }); }} />
           </View>
         </>
       ) : null}

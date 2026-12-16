@@ -449,6 +449,18 @@ describe('paso 9 · anticipo', () => {
     expect(notices()).toContain('Ese día ya pasó. Regresa y elige otro.');
   });
 
+  it.each([false, true])('tras medianoche conserva el día del pago (tocó Hoy: %s)', async (choseToday) => {
+    await mount();
+    await toDeposit();
+    await answer('si');
+    expect(ui.days!.value).toBe('2026-12-15');
+    if (choseToday) await act(async () => { ui.days!.onChange('2026-12-15'); });
+    await tap('Efectivo');
+    vi.setSystemTime(new Date('2026-12-16T06:01:00Z'));
+    await press();
+    expect(saved().payment).toMatchObject({ effectiveDate: '2026-12-15' });
+  });
+
   it('si no se pudo guardar, lo dice junto al botón y sigue ahí', async () => {
     const { rerender, onSaved } = await mount({ change: vi.fn(async () => null) as unknown as SessionApi['change'] });
     await toDeposit();

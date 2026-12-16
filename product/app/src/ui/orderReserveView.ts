@@ -1,6 +1,6 @@
 // Las cuentas de «Apartar» (#416, pasos 7 a 9), sin React: lo que se va eligiendo, qué falta en cada paso, cuánto se
 // anota y qué se guarda. El anticipo prometido no cambia con el envío: el envío solo se suma a lo que falta.
-import { addDays, localDate } from '../../../shared/src/domain/quote';
+import { addDays } from '../../../shared/src/domain/quote';
 import type { DeliveryMode, PaymentMethod } from '../../../shared/src/domain/order';
 import { formatMoney, formatShopClockTime, parseMoney } from '../catalog/format';
 import { reservationPayment, suggestedAdvance } from '../order/payments';
@@ -28,7 +28,7 @@ export interface ReserveDraft {
   allCents: number | null;
   other: string;
   method: PaymentMethod | null;
-  /** El día que llegó el dinero; `null` es hoy, aunque pase la medianoche con la pantalla abierta. */
+  /** El día que se mostró o eligió cuando se indicó que llegó el dinero. */
   paidOn: string | null;
 }
 
@@ -119,7 +119,7 @@ export function depositGap(draft: ReserveDraft, summary: ReserveSummary, needsCo
 /** Con 0 % pactado no hay anticipo que esperar: el pedido queda confirmado y la razón es esa, no una inventada. */
 export const NO_DEPOSIT_AGREED = 'La cotización no pide anticipo';
 
-export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary, now: Date): DeliveryInput {
+export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary): DeliveryInput {
   const delivery = draft.modality === 'envio';
   const recipient = draft.recipient.trim();
   return {
@@ -137,7 +137,7 @@ export function deliveryInput(draft: ReserveDraft, summary: ReserveSummary, now:
     pickupByOther: !delivery && recipient !== '',
     advanceReason: !draft.received && summary.suggested <= 0 ? NO_DEPOSIT_AGREED : undefined,
     payment: reservationPayment(draft.received
-      ? { received: true, amountCents: summary.advance, method: draft.method, effectiveDate: draft.paidOn ?? localDate(now) }
+      ? { received: true, amountCents: summary.advance, method: draft.method, effectiveDate: draft.paidOn ?? '' }
       : { received: false }),
   };
 }
