@@ -5,6 +5,7 @@ import { factorFromPercent, initializePrices, resolveFactors, type WorkshopPrici
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
 import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, pricingMoney, proposedPricing, pricingSaveState, quoteStaleNotice, repeatedPercentPriceNotice, withPriceBack } from './pricingPreview';
+import { shownPriceName } from './priceNames';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -147,12 +148,12 @@ describe('vista previa de precios', () => {
 
   it('combina cambio de modo y conteo de líneas del catálogo en el aviso', () => {
     expect(quoteStaleNotice(true, 2)).toBe(
-      'Este borrador usa precios anteriores de «Precios y descuentos» y hay 2 precios para revisar en tu cotización.',
+      'Este borrador usa precios anteriores de «Precios» y hay 2 precios para revisar en tu cotización.',
     );
     expect(quoteStaleNotice(true, 1)).toBe(
-      'Este borrador usa precios anteriores de «Precios y descuentos» y hay un precio para revisar en tu cotización.',
+      'Este borrador usa precios anteriores de «Precios» y hay un precio para revisar en tu cotización.',
     );
-    expect(quoteStaleNotice(true, 0)).toBe('Este borrador usa precios anteriores de «Precios y descuentos».');
+    expect(quoteStaleNotice(true, 0)).toBe('Este borrador usa precios anteriores de «Precios».');
     expect(quoteStaleNotice(false, 3)).toBe('Hay 3 precios para revisar en tu cotización.');
   });
 
@@ -201,12 +202,12 @@ describe('dos precios «Al N %» con el mismo multiplicador (revisión #402, pun
     expect(repeatedPercentPriceNotice(compilePriceDraft({ pricing, newIds: [] }))).toBeNull();
   });
 
-  it('«Precios y descuentos» muestra el aviso y no deja guardar mientras dos precios chocan', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { join } = await import('node:path');
-    const screen = readFileSync(join(__dirname, 'SettingsScreen.tsx'), 'utf8');
-    expect(screen).toContain('const { readable, notice: repeated, valid } = pricingSaveState(compiled, !!edit);');
-    expect(screen).toContain('{repeated && <Notice tone="error">{repeated}</Notice>}');
+  it('el aviso usa los nombres que se ven en Precios', () => {
+    const lowered = { ...pricing, prices: pricing.prices.map((row) => row.id === 'f80' ? { ...row, multiplier: '1.75' } : row) };
+    const names = new Map(pricing.prices.map((row) => [row.id, shownPriceName(row)]));
+    const { valid, notice } = pricingSaveState(compilePriceDraft({ pricing: lowered, newIds: [] }), true, ({ id }) => names.get(id)!);
+    expect(valid).toBe(false);
+    expect(notice?.replace(/\u00a0/g, ' ')).toBe('«80 %» y «75 %» quedaron en el mismo ×1.75. Cambia uno o quita uno para guardar.');
   });
 });
 

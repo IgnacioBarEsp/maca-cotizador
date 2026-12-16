@@ -38,7 +38,7 @@ const SOURCES = [
 const BANNED: { word: RegExp; instead: string }[] = [
   // The old «Más» tab. «Más detalles» of the supply sheet is the row approved in round 3 of that sheet (#120).
   { word: /\bMás\b(?! detalles)/, instead: 'Ajustes u otro nombre que describa la acción' },
-  { word: /mis precios/i, instead: 'Precios y descuentos' },
+  { word: /mis precios/i, instead: 'Precios' },
   { word: /este teléfono y tu cuenta/i, instead: 'Cuenta' },
   { word: /\bmateriales?\b/i, instead: 'flores e insumos' },
   { word: /\bmodelos?\b/i, instead: 'ramos' },

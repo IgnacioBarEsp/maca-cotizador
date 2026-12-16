@@ -1,4 +1,4 @@
-// The saving state in the words of «Guardado y avisos» (#174, B-R2, P-25), shared by its row in Ajustes and its view.
+// The saving state in the words of «Guardado» (#174, B-R2, P-25), shared by its row in Ajustes and its view.
 import { useSyncExternalStore } from 'react';
 import { formatShopTime } from '../catalog/format';
 import type { SessionApi } from '../shell/useSession';
@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import { savingDetail, savingSummary, type SaveInput, type SaveStatus } from './saveStatus';
 
 /**
- * M6: the browser's network as a store, so the bar and «Guardado y avisos» redraw when it goes offline or comes back,
+ * M6: the browser's network as a store, so the bar and «Guardado» redraw when it goes offline or comes back,
  * without waiting for a sync that may be held. `false` only when the browser says so; on the phone there are no window
  * network events and the engine's report is the only word about the network (`undefined`).
  */
@@ -30,8 +30,8 @@ export const networkStatus = {
 type SavingSource = Pick<SessionApi, 'session' | 'report' | 'pending' | 'failed' | 'conflicts' | 'recovered' | 'erasingFailed'>;
 
 /**
- * #399, lote 1: what the bar and «Guardado y avisos» read, built once so both say the same. The count to resolve is
- * the rows of «Guardado y avisos»: rejected changes, conflicts and the copies to capture again that are still shown.
+ * #399, lote 1: what the bar and «Guardado» read, built once so both say the same. The count to resolve is
+ * the rows of «Guardado»: rejected changes, conflicts and the copies to capture again that are still shown.
  */
 export function savingInput(api: SavingSource): SaveInput {
   const recovered = api.recovered.filter((entry) => !entry.hidden).length;
@@ -44,7 +44,7 @@ export function savingInput(api: SavingSource): SaveInput {
   };
 }
 
-/** The state and the line under it in «Guardado y avisos», from one reading of the session (#402, review 5). */
+/** The state and the line under it in «Guardado», from one reading of the session (#402, review 5). */
 export interface SavingSummary extends SaveStatus {
   detail: string;
 }

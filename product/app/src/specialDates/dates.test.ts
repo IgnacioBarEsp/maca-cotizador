@@ -170,6 +170,13 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
     expect(planSpecialDateReminders(reopened.getSnapshot().dates, at).some(({ id }) => id === 'maca-fechas-navidad-2026-12-24')).toBe(true);
   });
 
+  it('editar una fecha sin indicar su aviso conserva la elección guardada', () => {
+    const nameOnly = { ...own, name: 'Aniversario actualizado' };
+    const state = { enabled: true, dates: [{ ...own, off: true }] };
+    expect(find(withSpecialDate(state, nameOnly), own.id)).toEqual({ ...nameOnly, off: true });
+    expect(find(withSpecialDate(state, { ...nameOnly, off: false }), own.id)).toEqual({ ...nameOnly, off: false });
+  });
+
   it('quien había quitado una fecha de México la encuentra apagada; sus días corregidos y sus fechas propias siguen igual', async () => {
     const before = [{ id: 'navidad', name: 'Navidad', month: 12, day: 24 }, own];
     const phone = memory({ [SPECIAL_DATES_KEY]: JSON.stringify({ enabled: true, dates: before }) });

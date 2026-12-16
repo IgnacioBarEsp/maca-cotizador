@@ -47,7 +47,7 @@ export interface RecoveredEntry {
 
 const NAMES: Record<EntityName, string> = {
   quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Precios y descuentos', order: 'Pedido', payment: 'Pago',
+  setting: 'Precios', order: 'Pedido', payment: 'Pago',
 };
 
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -117,7 +117,7 @@ function recipeOfQuote(lines: unknown): string {
 /**
  * What she can change of the shop's settings, in the words of each screen where she types it, keyed by field (N1). A
  * price that is a promotion says so (re-revisión 2, m1). Shifts, dates without delivery and zones are typed in this
- * branch (#95), so they are here too (re-revisión 3 de #95, m-B): each shift shown in «Días y horas de envío» with its
+ * branch (#95), so they are here too (re-revisión 3 de #95, m-B): each shift shown in «Envíos» with its
  * hours and days, each upcoming date and each zone with its cost. A list the copy emptied says so, since that is what
  * the account lacks. The rest of the record (retention, lead times, earlier shifts hidden behind the one that replaced
  * them…) is not typed in the app, so there is nothing to recapture.
@@ -157,28 +157,24 @@ function settingChanges(fields: Fields, account: Fields | null, now: Date): [str
 }
 
 /**
- * m1: prices are typed in Precios y descuentos, the deposit and how long a quote lasts in the quote rules; m-B (#95):
- * shifts and dates without delivery in «Días y horas de envío», zones in «Zonas de envío». Both open from «Reglas de tus
- * cotizaciones», so changes in more than one of those three go there; with prices too, to Ajustes, which opens both.
+ * m1: where each setting is typed, named as its row in Ajustes: prices in «Precios», the deposit and how long a quote
+ * lasts in «Reglas de cotización», and shifts, dates without delivery and zones in «Envíos» (m-B, #95; #416, 5.2).
  */
 const SETTING_PLACES: Record<string, string> = {
-  factors: 'Precios y descuentos', depositPercent: 'Reglas de tus cotizaciones', quoteValidDays: 'Reglas de tus cotizaciones',
-  shifts: 'Días y horas de envío', noDeliveryDates: 'Días y horas de envío', zones: 'Zonas de envío',
+  factors: 'Precios', depositPercent: 'Reglas de cotización', quoteValidDays: 'Reglas de cotización',
+  shifts: 'Envíos', noDeliveryDates: 'Envíos', zones: 'Zonas y costos',
 };
-const RULES_PLACE = 'Reglas de tus cotizaciones';
-/**
- * The way to a screen that does not open from Ajustes itself (re-revisión 4, nit 5): «Días y horas de envío» and «Zonas
- * de envío» open from «Reglas de tus cotizaciones». Prices and the quote rules are rows of Ajustes, named as they are.
- */
+/** The way to a screen that does not open from Ajustes itself (re-revisión 4, nit 5): the zones open from «Envíos». */
 function placePath(place: string): string {
-  return place === SETTING_PLACES.shifts || place === SETTING_PLACES.zones ? `Ajustes › ${RULES_PLACE} › ${place}` : place;
+  return place === SETTING_PLACES.zones ? `Ajustes › ${SETTING_PLACES.shifts} › ${place}` : place;
 }
 function settingPlace(changes: readonly [string, string[]][]): string {
   const places = new Set(changes.map(([key]) => SETTING_PLACES[key] ?? 'Ajustes'));
   // Nothing she types changed: the row names no screen of its own (re-revisión 3, nit of the setting with no lines).
   if (places.size === 0) return 'Ajustes';
   if (places.size === 1) return [...places][0]!;
-  return places.has(SETTING_PLACES.factors!) || places.has('Ajustes') ? 'Ajustes' : RULES_PLACE;
+  // Shifts and zones share «Envíos»; any other mix starts from Ajustes, which opens them all.
+  return [...places].every((place) => place === SETTING_PLACES.shifts || place === SETTING_PLACES.zones) ? SETTING_PLACES.shifts! : 'Ajustes';
 }
 
 const QUOTE_STATES: Record<string, string> = {
@@ -403,7 +399,7 @@ const NAMELESS: Record<EntityName, string> = {
 /** Where she finds the account's version of a record, to compare it (N2). */
 const PLACES: Record<EntityName, string> = {
   quote: 'Cotizar', client: 'Clientes', material: 'Catálogo', model: 'Catálogo',
-  setting: 'Precios y descuentos', order: 'Pedidos', payment: 'Pedidos',
+  setting: 'Precios', order: 'Pedidos', payment: 'Pedidos',
 };
 
 /**

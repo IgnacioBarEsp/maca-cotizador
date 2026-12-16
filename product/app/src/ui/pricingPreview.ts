@@ -74,18 +74,15 @@ export function compilePriceDraft({ pricing, newIds }: PriceDraft): WorkshopPric
 
 export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): string | null {
   if (pricesChanged && staleCount > 0) {
-    return `Este borrador usa precios anteriores de «Precios y descuentos» y hay ${staleCount === 1 ? 'un precio' : `${staleCount} precios`} para revisar en tu cotización.`;
+    return `Este borrador usa precios anteriores de «Precios» y hay ${staleCount === 1 ? 'un precio' : `${staleCount} precios`} para revisar en tu cotización.`;
   }
-  if (pricesChanged) return 'Este borrador usa precios anteriores de «Precios y descuentos».';
+  if (pricesChanged) return 'Este borrador usa precios anteriores de «Precios».';
   if (staleCount === 1) return 'Hay un precio para revisar en tu cotización.';
   if (staleCount > 1) return `Hay ${staleCount} precios para revisar en tu cotización.`;
   return null;
 }
 
-const listNames = (prices: WorkshopPrice[]) => {
-  const names = prices.map((price) => `«${priceName(price)}»`);
-  return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
-};
+const listWords = (names: string[]) => `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
 
 /**
  * Why the list can't be saved because an «Al N %» name would contradict its multiplier, or null. Rule (revisión #402,
@@ -95,7 +92,8 @@ const listNames = (prices: WorkshopPrice[]) => {
  * 3. A name left with another percentage (the rename was refused): «Al 68 % −31 %».
  * She changes or removes one; no saved name is changed for her, so sent quotes keep theirs.
  */
-export function repeatedPercentPriceNotice(pricing: WorkshopPricing): string | null {
+export function repeatedPercentPriceNotice(pricing: WorkshopPricing, nameOf: (price: WorkshopPrice) => string = priceName): string | null {
+  const listNames = (prices: readonly WorkshopPrice[]) => listWords(prices.map((price) => `«${nameOf(price)}»`));
   const group = repeatedPercentFactors(pricing.prices)[0];
   if (group) return `${listNames(group)} quedaron en el mismo ×${group[0]!.multiplier.trim()}. Cambia uno o quita uno para guardar.`;
   const shown = shownPercentCollisions(pricing.prices)[0];
@@ -104,14 +102,14 @@ export function repeatedPercentPriceNotice(pricing: WorkshopPricing): string | n
     return `${listNames(shown.prices)} se ven como el mismo ${shown.percent} % (${multipliers.slice(0, -1).join(', ')} y ${multipliers.at(-1)}). Cambia uno o quita uno para guardar.`;
   }
   const stale = stalePercentNames(pricing.prices)[0];
-  if (stale) return `«${priceName(stale.price)}» ya no dice su porcentaje: ×${stale.price.multiplier.trim()} es el ${stale.percent} % de tu precio completo. Cambia ese precio o quítalo para guardar.`;
+  if (stale) return `«${nameOf(stale.price)}» ya no dice su porcentaje: ×${stale.price.multiplier.trim()} es el ${stale.percent} % de tu precio completo. Cambia ese precio o quítalo para guardar.`;
   return null;
 }
 
 /** Whether «Guardar precios» can save the compiled list, and the notice that says why not (only while she edits). */
-export function pricingSaveState(compiled: WorkshopPricing, editing: boolean) {
+export function pricingSaveState(compiled: WorkshopPricing, editing: boolean, nameOf?: (price: WorkshopPrice) => string) {
   const readable = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
-  const notice = editing ? repeatedPercentPriceNotice(compiled) : null;
+  const notice = editing ? repeatedPercentPriceNotice(compiled, nameOf) : null;
   return { readable, notice, valid: readable && !notice };
 }
 

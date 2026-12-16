@@ -3,7 +3,7 @@ import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersR
 import { motion } from './theme';
 
 describe('feedback de movimiento', () => {
-  it('respeta la reducción de movimiento del teléfono o de Preferencias', () => {
+  it('respeta la reducción de movimiento del teléfono o de Avisos', () => {
     expect(prefersReducedMotion(false, 'sistema')).toBe(false);
     expect(prefersReducedMotion(true, 'sistema')).toBe(true);
     expect(prefersReducedMotion(false, 'reducido')).toBe(true);

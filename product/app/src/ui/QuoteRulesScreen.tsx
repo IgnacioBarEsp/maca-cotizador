@@ -1,104 +1,75 @@
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { localDate } from '../../../shared/src/domain/quote';
+// Reglas de cotización (#416, 5.2): cuántos días vale una cotización y qué anticipo se pide. Nada se escribe hasta
+// «Guardar»; salir con cambios pregunta.
+import { useEffect, useRef, useState } from 'react';
 import { parseCount } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
-import { Icon } from './art';
-import { DeliveryScreen } from './DeliveryScreen';
-import { deliverySummary, rulesOf, zonesSummary } from './deliveryRules';
-import { BackBar, Body, Button, Field, Notice, scalableSize, Screen, Tap, Title, useBack } from './kit';
-import { BowRule } from './OrderKit';
+import { SettingsPage } from './SettingsPage';
 import { quoteRuleValues } from './settingsRows';
-import { color, space, TARGET, type } from './theme';
-import { ZonesScreen } from './ZonesScreen';
+import { SystemButton } from './system/Button';
+import { LeaveSheet } from './system/LeaveSheet';
+import { Notice } from './system/Notice';
+import { SystemField } from './system/TextField';
+import { useToast } from './system/Toast';
 
-export function QuoteRulesScreen({ api, onDone, onOpenOrders }: { api: SessionApi; onDone: () => void; onOpenOrders?: () => void }) {
-  // P-11 (#95, F-18): the delivery rules open from here, each in its own screen, and come back to Reglas.
-  const [page, setPage] = useState<'dias' | 'zonas' | null>(null);
+export interface QuoteRulesScreenProps {
+  api: SessionApi;
+  backLabel: string;
+  onBack: () => void;
+  onOpenAccount: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+  leaving: boolean;
+  onStay: () => void;
+  onLeave: () => void;
+}
+
+export function QuoteRulesScreen({ api, backLabel, onBack, onOpenAccount, onDirtyChange, leaving, onStay, onLeave }: QuoteRulesScreenProps) {
+  const toast = useToast();
   const editable = api.catalog?.settingsEditable ?? false;
   const { validDays, depositPercent } = quoteRuleValues(api.quoteData);
   const [enteredDays, setEnteredDays] = useState<string | null>(null);
   const [enteredDeposit, setEnteredDeposit] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const writing = useRef(false);
   const days = parseCount(enteredDays ?? String(validDays), 60);
   const deposit = parseCount(enteredDeposit ?? String(depositPercent), 100, 0);
-  const back = () => { if (!writing.current) onDone(); };
-  useBack(back, api.phase === 'lista' && page === null);
-  const delivery = rulesOf(api.orderData);
-  if (page === 'dias') return <DeliveryScreen api={api} onDone={() => setPage(null)} onOpenOrders={onOpenOrders} />;
-  if (page === 'zonas') return <ZonesScreen api={api} onDone={() => setPage(null)} />;
+  const dirty = (enteredDays !== null && enteredDays !== String(validDays)) || (enteredDeposit !== null && enteredDeposit !== String(depositPercent));
+  const blocked = days === null ? 'Escribe de 1 a 60 días.' : deposit === null ? 'Escribe un anticipo de 0 a 100.' : null;
+  useEffect(() => { onDirtyChange(dirty); }, [dirty]);
 
   async function save() {
     if (days === null || deposit === null || writing.current) return;
     writing.current = true;
     setSaving(true);
-    setSaved(false);
+    api.setMessage('');
+    let ok = false;
     try {
-      const ok = await api.change(async (deps) => {
+      ok = await api.change(async (deps) => {
         await saveFactors(deps, undefined, {
           quoteValidDays: enteredDays === null ? undefined : days,
           depositPercent: enteredDeposit === null ? undefined : deposit,
         });
         return true;
-      });
-      if (ok) {
-        setEnteredDays(null);
-        setEnteredDeposit(null);
-        setSaved(true);
-      }
+      }) === true;
     } finally {
       writing.current = false;
       setSaving(false);
     }
+    if (ok) { setEnteredDays(null); setEnteredDeposit(null); toast.show({ text: 'Guardé tus reglas.' }); }
+    // Guardado desde la pregunta de salida, se va a donde iba; si falló, se queda a verlo.
+    if (leaving) (ok ? onLeave : onStay)();
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <BackBar label="Ajustes" onPress={back} />
-      <Screen>
-        <Title>Reglas de tus cotizaciones</Title>
-        <BowRule />
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        {saved && <Notice>Guardé la vigencia y el anticipo de tus cotizaciones.</Notice>}
-        {editable ? <>
-          <Field plain label="Días de vigencia" value={enteredDays ?? String(validDays)} inputMode="numeric" enterKeyHint="next"
-            editable={!saving} error={days === null ? 'Escribe de 1 a 60 días.' : null} onChangeText={(value) => { setSaved(false); setEnteredDays(value); }} />
-          <Field plain label="Anticipo para reservar (%)" value={enteredDeposit ?? String(depositPercent)} inputMode="numeric" enterKeyHint="done"
-            editable={!saving} error={deposit === null ? 'Escribe de 0 a 100.' : null} onChangeText={(value) => { setSaved(false); setEnteredDeposit(value); }} />
-          <Button label={saving ? 'Guardando' : 'Guardar reglas'} onPress={() => void save()}
-            disabled={saving || days === null || deposit === null || (enteredDays === null && enteredDeposit === null)} />
-        </> : <>
-          <Body>Vigencia de {validDays} días</Body>
-          <Body>Anticipo para reservar: {depositPercent} %</Body>
-          <Notice>Entra con tu cuenta en «Cuenta» para cambiar estas reglas.</Notice>
-        </>}
-        <View style={styles.rows}>
-          {[
-            { id: 'dias' as const, title: 'Días y horas de envío', detail: deliverySummary(delivery, localDate(new Date())) },
-            { id: 'zonas' as const, title: 'Zonas de envío', detail: zonesSummary(delivery.zones) },
-          ].map(({ id, title, detail }) => (
-            <Tap key={id} wide instant style={styles.row} accessibilityLabel={`${title}. ${detail}`}
-              onPress={() => { if (!writing.current) { api.setMessage(''); setSaved(false); setPage(id); } }}>
-              <View style={styles.copy}>
-                <Text style={styles.heading}>{title}</Text>
-                <Text style={styles.small}>{detail}</Text>
-              </View>
-              <Icon name="chevron" size={14} tint={color.muted} />
-            </Tap>
-          ))}
-        </View>
-      </Screen>
-    </View>
+    <SettingsPage title="Reglas de cotización" backLabel={backLabel} onBack={onBack}
+      footer={editable ? <SystemButton label="Guardar" busy={saving} busyLabel="Guardando…" disabled={!dirty || blocked !== null} onPress={() => void save()} /> : undefined}>
+      {!editable ? <Notice text="Entra con tu cuenta para cambiar estas reglas." action={{ label: 'Entrar', onPress: onOpenAccount }} /> : null}
+      {api.message !== '' ? <Notice tone="terracota" text={api.message} /> : null}
+      <SystemField label="Vigencia de una cotización" suffix="días" value={enteredDays ?? String(validDays)} onChangeText={setEnteredDays} keyboardType="number-pad" inputMode="numeric"
+        readOnly={!editable} editable={!saving} error={days === null ? 'Escribe de 1 a 60 días.' : null} hint="Después de esos días, la cotización se marca como vencida." />
+      <SystemField label="Anticipo para apartar" suffix="%" value={enteredDeposit ?? String(depositPercent)} onChangeText={setEnteredDeposit} keyboardType="number-pad" inputMode="numeric"
+        readOnly={!editable} editable={!saving} error={deposit === null ? 'Escribe de 0 a 100.' : null} hint="Se sugiere en cada pedido; ahí se puede cambiar." />
+      <LeaveSheet open={leaving} consequence="Cambiaste tus reglas y no las has guardado." blocked={blocked} busy={saving} onSave={() => void save()} onDiscard={onLeave} onStay={onStay} />
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  rows: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
-  row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  copy: { flex: 1, minWidth: 0, gap: 2 },
-  heading: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
-  small: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
-});

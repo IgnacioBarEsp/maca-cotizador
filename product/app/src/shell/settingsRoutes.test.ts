@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { previousLabel, routeLabel, TAB_LABELS } from '../nav/routes';
+import { previousLabel, routeLabel, settingsTrail, TAB_LABELS } from '../nav/routes';
 
 const root = readFileSync(join(__dirname, 'Root.tsx'), 'utf8');
 const nav = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
-const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
+const screenOf = (name: string) => nav.split(`function ${name}(`)[1]?.split('\n}\n')[0] ?? '';
 
 describe('navegación de la app (#416)', () => {
   it('son cuatro pestañas, en el orden en que se usan', () => {
@@ -52,13 +52,17 @@ describe('navegación de la app (#416)', () => {
   });
 
   it('los precios sin guardar preguntan antes de perderse, venga de donde venga la salida', () => {
-    expect(nav).toContain('usePreventRemove(dirty, ({ data }) => setLeaving(data.action));');
-    expect(ajustes).toContain('useEffect(() => { onDirtyChange?.(pricesDirty); }, [pricesDirty, onDirtyChange]);');
+    for (const name of ['PricesRoute', 'QuoteRulesRoute']) expect(screenOf(name)).toContain('useLeaveGuard(navigation)');
+    expect(nav).toMatch(/<Stack\.Screen name="Precios" component=\{PricesRoute\} options=\{\{ gestureEnabled: false \}\} \/>/);
+    expect(nav).toMatch(/<Stack\.Screen name="Reglas" component=\{QuoteRulesRoute\} options=\{\{ gestureEnabled: false \}\} \/>/);
   });
 
-  it('Cuenta y Guardado y avisos siguen siendo dos renglones de Ajustes (#174)', () => {
-    expect(ajustes).toContain("if (open === 'cuenta' || open === 'guardado') return <DeviceScreen view={open}");
-    expect(ajustes).toContain('const saving = useSavingSummary(api);');
+  it('entrar o salir de la cuenta deja a la florista en Cuenta o en Guardado, con Ajustes debajo', () => {
+    expect(settingsTrail('Cuenta')).toEqual(['Ajustes', 'Cuenta']);
+    expect(settingsTrail('Guardado')).toEqual(['Ajustes', 'Guardado']);
+    // De lo demás de Ajustes se vuelve a Ajustes; de otra pantalla, al inicio.
+    expect(settingsTrail('Personas')).toEqual(['Ajustes']);
+    expect(settingsTrail('Pedido')).toEqual([]);
   });
 
   it('apartar o vender deja el pedido sobre la pestaña de donde salió, sin el formulario debajo', () => {

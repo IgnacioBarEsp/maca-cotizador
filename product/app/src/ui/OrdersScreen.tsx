@@ -18,8 +18,6 @@ import { PaymentReview } from './OrderPayments';
 import { rejectedOrderReason } from './deviceNotices';
 import { ActionRow, ActionRows, AmountPanel, Body, Button, ChevronRow, Heading, Notice, Row, Screen, SearchBox, StateText, Tap } from './kit';
 import { OrderDisclosure, TitleFilter } from './OrderKit';
-import { SeasonResultsScreen } from './SeasonResultsScreen';
-import { defaultSeason, SEASON_NAMES } from './seasonResults';
 import { color, fontAssets, space, TARGET, type } from './theme';
 import { StaleViewNotice } from './StaleViewNotice';
 
@@ -94,7 +92,6 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserv
   api: SessionApi; onSale: () => void; onOpen: (id: string, backLabel?: string) => void; onRecover: (order: OrderRecord) => void; onQuote: () => void;
   onReserve: (accepted: number) => void;
 }) {
-  const [results, setResults] = useState(false);
   const [tab, setTab] = useState<AgendaTab>('hoy');
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -104,9 +101,7 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserv
     setLastOpenedOrder((current) => ({ id, seq: (current?.seq ?? 0) + 1 }));
     onOpen(id, backLabel);
   };
-  useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen && !results);
-  if (results) return <SeasonResultsScreen api={api} today={now} onDone={() => setResults(false)} onOpen={openOrder} onQuote={onQuote} />;
-  const resultsLabel = 'Resultados de ' + SEASON_NAMES[defaultSeason(now).kind];
+  useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen);
   return (
     <View style={styles.root}>
       <Screen contentStyle={styles.content}>
@@ -124,8 +119,6 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover, onQuote, onReserv
           titleMaxScale={DAY_MAX_SCALE}
           iconSize={20}
         />
-        {/* P-27 C2: the season's results start here, one row under the day (F-19). */}
-        <ChevronRow label={resultsLabel} onPress={() => setResults(true)} />
         <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
         {/* #353 and 13-referentes: the quick sale sits by the list it adds to, not alone at the foot after a gap (rule 4). */}
         <View style={styles.saleRow}>

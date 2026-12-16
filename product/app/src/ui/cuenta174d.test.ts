@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-
-
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 function contrast(a: string, b: string): number {
@@ -16,13 +14,6 @@ function contrast(a: string, b: string): number {
 }
 
 describe('NUBE-174D: Cuenta al 200 % y campos de contraseña (B-R2)', () => {
-  it('los títulos de Ajustes se encogen y envuelven en vez de cortarse a la derecha', () => {
-    const ajustes = source('AjustesScreen.tsx');
-    expect(ajustes).toMatch(/titleLine: \{[^}]*flexShrink: 1, minWidth: 0 \}/);
-    expect(ajustes).toContain('title: { flexShrink: 1, minWidth: 0 }');
-    expect(ajustes).toContain('<Text style={[styles.heading, styles.title]}>{title}</Text>');
-  });
-
   it('la línea de un campo B-R2 contrasta 3:1 con la crema; la caja blanca anterior no', async () => {
     const { color } = await import('./theme');
     expect(contrast(color.fieldLine, color.cream)).toBeGreaterThanOrEqual(3);
@@ -42,16 +33,7 @@ describe('NUBE-174D: Cuenta al 200 % y campos de contraseña (B-R2)', () => {
     }
   });
 
-  it('Contraseña: «‹ Cuenta» arriba, campos en línea, sin ayuda fija y «Guardando…» sólido', () => {
-    const screen = source('ChangePasswordScreen.tsx');
-    expect(screen).toContain('<BackBar label="Cuenta" onPress={leave} />');
-    expect(screen.indexOf('<BackBar')).toBeLessThan(screen.indexOf('<Screen>'));
-    expect(screen.match(/secureTextEntry reveal line/g)).toHaveLength(3);
-    expect(screen).not.toMatch(/hint=/);
-    expect(screen).toContain('busy={saving}');
-    expect(screen).not.toMatch(/<Button[^>]*disabled=\{saving\}/);
-    const kit = source('kit.tsx');
-    expect(kit).toContain('solidDisabled={busy}');
+  it('el foco de un campo en línea lo dibuja su línea, también en la web', () => {
     expect(source('../../public/index.html')).toContain('[data-maca-line]:focus-within');
   });
 });

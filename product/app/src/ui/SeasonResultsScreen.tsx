@@ -1,241 +1,113 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { seasonDates, type Season, type SeasonOrderGroup } from '../../../shared/src/domain/season-report';
+// «Resultados» (#66, #416): se lee desde Ajustes, fuera del camino de los pedidos. No escribe nada ni muestra tiempos
+// (D-052). La temporada elegida vive mientras la pantalla está abierta.
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { type Season, type SeasonOrderGroup } from '../../../shared/src/domain/season-report';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import type { SessionApi } from '../shell/useSession';
 import { formatSpecialDate } from '../specialDates/dates';
-import { Icon } from './art';
-import { BackBar, Body, Button, displayTitle, editableInputLine, Heading, Notice, scalableSize, Screen, TextAction, Tap, useBack } from './kit';
-import { SheetField } from './SheetField';
+import { useBack } from './back';
 import {
-  defaultSeason, GROUP_NAMES, readOtherSeason, SEASON_KINDS, SEASON_NAMES, seasonDatesLine, seasonOrdersOf, seasonResultsView,
-  type SeasonKind,
+  defaultSeason, GROUP_NAMES, readOtherSeason, SEASON_KINDS, SEASON_NAMES, seasonOrdersOf, seasonResultsView, type SeasonKind,
 } from './seasonResults';
-import { KeyboardRoom, Modal } from './sheet';
-import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE } from './textScale';
-import { color, fontAssets, radius, space, TARGET, type } from './theme';
+import { SettingsGroup, SettingsPage } from './SettingsPage';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { Chip } from './system/Chips';
+import { EmptyState } from './system/EmptyState';
+import { ListRow } from './system/ListRow';
+import { useSystem } from './system/SystemProvider';
+import { SystemField } from './system/TextField';
+import { spacing } from './system/tokens';
+import { useQuoteClock } from '../quote/useQuoteClock';
 
-/**
- * «Resultados» (#66, P-27 C2): a reading screen opened from Pedidos. Nothing is written; the chosen season lives
- * while the screen is open. It shows no timer and no time spent quoting (D-052).
- */
-export function SeasonResultsScreen({ api, today, onDone, onOpen, onQuote }: {
-  api: SessionApi; today: Date; onDone: () => void; onOpen: (id: string, backLabel: string) => void; onQuote: () => void;
+type Problem = { text: string; at: 'from' | 'to' };
+
+export function SeasonResultsScreen({ api, today, backLabel, onBack, onOpen, onQuote }: {
+  api: SessionApi; today?: Date; backLabel: string; onBack: () => void; onOpen: (id: string) => void; onQuote: () => void;
 }) {
-  const [season, setSeason] = useState<Season>(() => defaultSeason(today));
+  const { c, t } = useSystem();
+  const clock = useQuoteClock();
+  const now = today ?? clock;
+  const [season, setSeason] = useState<Season>(() => defaultSeason(now));
   const [group, setGroup] = useState<SeasonOrderGroup | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const title = useRef<View>(null);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [problem, setProblem] = useState<Problem | null>(null);
   const orders = api.orderData?.orders ?? [];
-  const quotes = api.quoteData?.quotes ?? [];
-  const view = seasonResultsView(orders, quotes, season, today);
-  const back = () => (group ? setGroup(null) : onDone());
-  useBack(back, api.phase === 'lista' && !choosing);
-  // The focus starts on the title of what just opened: «Resultados» or the list of one row.
-  useLayoutEffect(() => {
-    const node = title.current;
-    if (!node) return;
-    if (Platform.OS === 'web') (node as unknown as { focus?: () => void }).focus?.();
-    else {
-      const tag = findNodeHandle(node);
-      if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
-    }
-  }, [group]);
-
-  const titleText = group ? `${GROUP_NAMES[group]} · ${view.name}` : 'Resultados';
-  const header = (
-    <View ref={title} tabIndex={-1} accessible accessibilityRole="header" accessibilityLabel={titleText} style={styles.titleBox}>
-      <Text style={styles.title}>{titleText}</Text>
-    </View>
-  );
+  const view = seasonResultsView(orders, api.quoteData?.quotes ?? [], season, now);
+  useBack(() => setGroup(null), api.phase === 'lista' && group !== null);
 
   if (group) {
-    const list = seasonOrdersOf(orders, season, today, group);
     return (
-      <View style={styles.root}>
-        <BackBar label="Resultados" onPress={back} />
-        <Screen contentStyle={styles.content}>
-          {header}
-          <Body muted>{view.dates}</Body>
-          <View>
-            {list.map((order, index) => {
-              const day = formatShopDate(order.deliveryDate, today);
-              return (
-                <Tap key={order.id} wide instant style={[styles.row, list.length >= 4 && index > 0 && styles.rowBorder]}
-                  accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}, ${day}, ${formatMoney(order.totalCents)}`}
-                  onPress={() => onOpen(order.id, 'Resultados')}>
-                  <View style={styles.rowCopy}>
-                    <Text style={styles.rowTitle}>{order.description}</Text>
-                    <Text style={type.small}>{day} · {order.folio}</Text>
-                  </View>
-                  <Text style={styles.rowAmount}>{formatMoney(order.totalCents)}</Text>
-                </Tap>
-              );
-            })}
-          </View>
-        </Screen>
-      </View>
+      <SettingsPage title={GROUP_NAMES[group]} backLabel="Resultados" onBack={() => setGroup(null)}>
+        <Text style={[t.body, { color: c.meta }]}>{view.name} · {view.dates}</Text>
+        <View>
+          {seasonOrdersOf(orders, season, now, group).map((order) => {
+            const day = formatShopDate(order.deliveryDate, now);
+            return <ListRow key={order.id} title={order.description} meta={[day, order.folio]} value={formatMoney(order.totalCents)}
+              accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}, ${day}, ${formatMoney(order.totalCents)}`} onPress={() => onOpen(order.id)} />;
+          })}
+        </View>
+      </SettingsPage>
     );
   }
 
-  return (
-    <View style={styles.root}>
-      <BackBar label="Pedidos" onPress={back} />
-      <Screen contentStyle={styles.content}>
-        {header}
-        <Tap wide instant style={styles.season} accessibilityLabel={`Temporada: ${view.name}. ${view.dates}. Cambiar`}
-          expanded={choosing} onPress={() => setChoosing(true)}>
-          <View style={styles.seasonName}>
-            <Text style={[styles.seasonText, editableInputLine]}>{view.name}</Text>
-            {/* «▾» opens a choice here; «›» is kept for rows that lead to another screen (rule 6). */}
-            <Text style={styles.caret} aria-hidden>▾</Text>
-          </View>
-          <Text style={type.small}>{view.dates}</Text>
-        </Tap>
-        {view.empty ? (
-          <View style={styles.empty}>
-            {/* Rule 4: the action weighs less than the data, so a text action; the dates are already in the season row. */}
-            <Text style={styles.emptyTitle} accessibilityRole="header">Sin pedidos en estas fechas</Text>
-            <TextAction label="Cotizar un ramo" onPress={onQuote} />
-          </View>
-        ) : <>
-          <Heading>¿Cuánto vendí?</Heading>
-          {/* The amount stays on one line, so it grows at most 1.2× (P-07); the count wraps under it at 200 %. */}
-          <View style={styles.soldLine} accessible accessibilityLabel={view.sold}>
-            {/* The dot ends the amount's line, so at 200 % no line starts with it. */}
-            <Text style={styles.big} maxFontSizeMultiplier={ONE_LINE_MAX_SCALE}>{view.soldAmount}<Text style={styles.soldCount}> ·</Text></Text>
-            <Text style={styles.soldCount}>{view.soldCount}</Text>
-          </View>
-          <Heading>¿Cómo van los pedidos?</Heading>
-          <View>
-            {view.rows.map((row, index) => (
-              <Tap key={row.group} wide instant style={[styles.row, view.rows.length >= 4 && index > 0 && styles.rowBorder]}
-                accessibilityLabel={row.accessibilityLabel} onPress={() => setGroup(row.group)}>
-                <Text style={[styles.rowTitle, styles.rowCopy]}>{row.label}</Text>
-                {row.count !== undefined && <Text style={styles.rowAmount}>{row.count}</Text>}
-                <Icon name="chevron" size={15} tint={color.muted} />
-              </Tap>
-            ))}
-          </View>
-          <Heading>¿Cuántas cotizaciones se aceptaron?</Heading>
-          <View accessible accessibilityLabel={view.quotes.accessibilityLabel}>
-            <Body>{view.quotes.text}</Body>
-          </View>
-        </>}
-      </Screen>
-      {choosing && <SeasonSheet season={season} today={today} onClose={() => setChoosing(false)}
-        onChoose={(next) => { setSeason(next); setChoosing(false); }} />}
-    </View>
-  );
-}
-
-function SeasonSheet({ season, today, onClose, onChoose }: {
-  season: Season; today: Date; onClose: () => void; onChoose: (season: Season) => void;
-}) {
-  const [kind, setKind] = useState<SeasonKind>(season.kind);
-  const [from, setFrom] = useState(() => season.kind === 'otra' ? dayWords(season.start) : '');
-  const [to, setTo] = useState(() => season.kind === 'otra' ? dayWords(season.end) : '');
-  const [problem, setProblem] = useState<{ text: string; at: 'from' | 'to' } | null>(null);
-  const fromInput = useRef<TextInput>(null);
-  const toInput = useRef<TextInput>(null);
-  useBack(onClose);
-  const done = () => {
-    if (kind !== 'otra') { onChoose({ kind }); return; }
-    const read = readOtherSeason(from, to, today);
-    if ('problem' in read) { setProblem({ text: read.problem, at: read.at }); (read.at === 'from' ? fromInput : toInput).current?.focus(); return; }
-    onChoose(read);
+  const choose = (kind: SeasonKind) => {
+    if (kind !== 'otra') { setSeason({ kind }); return; }
+    if (season.kind === 'otra') { setFrom(dayWords(season.start)); setTo(dayWords(season.end)); }
+    setProblem(null);
+    setChoosing(true);
   };
-  const told = (at: 'from' | 'to') => (
-    <View accessibilityLiveRegion="polite">{problem?.at === at && <View style={styles.told}><Notice tone="error">{problem.text}</Notice></View>}</View>
-  );
-  return (
-    <Modal transparent visible animationType="none" onRequestClose={onClose} aria-label={Platform.OS === 'web' ? 'Temporada' : undefined}>
-      <KeyboardRoom style={styles.veil}>
-        <SafeAreaView edges={['bottom']} style={styles.sheet} accessibilityViewIsModal={Platform.OS !== 'web'}>
-          <ScrollView style={styles.sheetScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetFields}>
-            <View style={styles.sheetTitleRow}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={LARGE_TEXT} style={styles.sheetTitle}>Temporada</Text>
-              <TextAction label="Cancelar" onPress={onClose} />
-            </View>
-            <View accessibilityRole="radiogroup" aria-label="Temporada">
-              {SEASON_KINDS.map((option) => {
-                const dates = option === 'otra' ? 'Tú eliges las fechas' : seasonDatesLine(...range(option, today), today);
-                return (
-                  <Tap key={option} wide instant accessibilityRole="radio" checked={kind === option}
-                    accessibilityLabel={`${SEASON_NAMES[option]}, ${dates}`}
-                    style={styles.choice}
-                    onPress={() => { setKind(option); setProblem(null); }}>
-                    <View style={styles.check}>{kind === option && <Icon name="check" size={18} tint={color.ink} weight={2.4} />}</View>
-                    <View style={styles.rowCopy}>
-                      <Text style={styles.rowTitle}>{SEASON_NAMES[option]}</Text>
-                      <Text style={type.small}>{dates}</Text>
-                    </View>
-                  </Tap>
-                );
-              })}
-            </View>
-            {kind === 'otra' && <>
-              <View>
-                <SheetField label="Entregas desde" inputRef={fromInput} textStyle={styles.written} value={from} autoCapitalize="none"
-                  placeholder="20 de febrero" placeholderTextColor={color.muted} enterKeyHint="next" submitBehavior="submit"
-                  onSubmitEditing={() => toInput.current?.focus()} onChangeText={(text) => { setFrom(text); setProblem(null); }} />
-                {told('from')}
-              </View>
-              <View>
-                <SheetField label="Hasta" inputRef={toInput} textStyle={styles.written} value={to} autoCapitalize="none"
-                  placeholder="3 de marzo" placeholderTextColor={color.muted} enterKeyHint="done"
-                  onSubmitEditing={done} onChangeText={(text) => { setTo(text); setProblem(null); }} />
-                {told('to')}
-              </View>
-            </>}
-          </ScrollView>
-          <View style={styles.sheetAction}>
-            <Button variant="filled" label="Listo" onPress={done} />
-          </View>
-        </SafeAreaView>
-      </KeyboardRoom>
-    </Modal>
-  );
-}
+  const done = () => {
+    const read = readOtherSeason(from, to, now);
+    if ('problem' in read) { setProblem({ text: read.problem, at: read.at }); return; }
+    setSeason(read);
+    setChoosing(false);
+  };
 
-function range(kind: Exclude<SeasonKind, 'otra'>, today: Date): [string, string] {
-  const { start, end } = seasonDates({ kind }, today);
-  return [start, end];
+  return (
+    <SettingsPage title="Resultados" backLabel={backLabel} onBack={onBack}>
+      <View style={styles.seasons} accessibilityRole="radiogroup" accessibilityLabel="Temporada">
+        {SEASON_KINDS.map((kind) => (
+          <Chip key={kind} role="radio" label={SEASON_NAMES[kind]} selected={season.kind === kind} onPress={() => choose(kind)} />
+        ))}
+      </View>
+      <Text style={[t.body, { color: c.meta }]}>{view.dates}</Text>
+      {view.empty ? (
+        <EmptyState kind="primer-uso" title="Sin pedidos en estas fechas" body="Prueba con otras fechas o cotiza un ramo." action={{ label: 'Cotizar un ramo', onPress: onQuote }} />
+      ) : (
+        <>
+          <SettingsGroup title="Vendido">
+            <View accessible accessibilityLabel={view.sold}>
+              <Text style={[t.money, { color: c.ink }]}>{view.soldAmount}</Text>
+              <Text style={[t.body, { color: c.meta }]}>{view.soldCount}</Text>
+            </View>
+          </SettingsGroup>
+          <SettingsGroup title="Pedidos">
+            <View>
+              {view.rows.map((row) => <ListRow key={row.group} title={row.label} value={row.count === undefined ? undefined : String(row.count)} accessibilityLabel={row.accessibilityLabel}
+                onPress={() => setGroup(row.group)} />)}
+            </View>
+          </SettingsGroup>
+          <SettingsGroup title="Cotizaciones aceptadas">
+            <Text accessibilityLabel={view.quotes.accessibilityLabel} style={[t.body, { color: c.ink }]}>{view.quotes.text}</Text>
+          </SettingsGroup>
+        </>
+      )}
+      <SystemSheet open={choosing} title="Otras fechas" onClose={() => setChoosing(false)} footer={<SystemButton label="Ver resultados" onPress={done} />}>
+        <SystemField label="Entregas desde" value={from} placeholder="20 de febrero" error={problem?.at === 'from' ? problem.text : null}
+          onChangeText={(text) => { setFrom(text); setProblem(null); }} />
+        <SystemField label="Hasta" value={to} placeholder="3 de marzo" error={problem?.at === 'to' ? problem.text : null}
+          onChangeText={(text) => { setTo(text); setProblem(null); }} />
+      </SystemSheet>
+    </SettingsPage>
+  );
 }
 
 function dayWords(iso: string): string {
   return formatSpecialDate(Number(iso.slice(5, 7)), Number(iso.slice(8, 10)));
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.cream },
-  content: { gap: space.md },
-  titleBox: { flexShrink: 1, minWidth: 0 },
-  title: { ...displayTitle, flexShrink: 1, minWidth: 0 },
-  season: { minHeight: TARGET, justifyContent: 'center', gap: 2, alignSelf: 'stretch' },
-  seasonName: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs, minWidth: 0 },
-  seasonText: { fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink, flexShrink: 1, minWidth: 0 },
-  caret: { flexShrink: 0, fontFamily: fontAssets.sans, fontSize: 15, lineHeight: 28, color: color.muted },
-  soldLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
-  big: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.bigPrice.lineHeight, ONE_LINE_MAX_SCALE), fontVariant: ['tabular-nums'] },
-  soldCount: { ...type.title, flexShrink: 1, minWidth: 0 },
-  empty: { gap: space.sm, paddingTop: space.md },
-  emptyTitle: { ...type.title, flexShrink: 1, minWidth: 0 },
-  row: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
-  rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
-  rowCopy: { flex: 1, minWidth: 0, flexShrink: 1, gap: 2 },
-  rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
-  rowAmount: { flexShrink: 0, fontFamily: fontAssets.sansSemibold, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
-  veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.ink + '99' },
-  sheet: { backgroundColor: color.cream, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, maxHeight: '90%' },
-  sheetScroll: { flexGrow: 0, flexShrink: 1 },
-  sheetFields: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.md },
-  sheetTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
-  sheetTitle: { ...type.title, fontSize: cappedSize(type.title.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.title.lineHeight, LARGE_TEXT), flexShrink: 1, minWidth: 0 },
-  choice: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
-  check: { width: 22, flexShrink: 0, alignItems: 'center' },
-  written: { fontFamily: fontAssets.sans, fontSize: scalableSize(type.body.fontSize), color: color.text },
-  told: { paddingTop: space.sm },
-  sheetAction: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.lg, gap: space.xs },
-});
+const styles = StyleSheet.create({ seasons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s8 } });

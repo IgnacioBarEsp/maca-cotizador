@@ -1,28 +1,30 @@
-// P-30 «Máxima seguridad» (variant A): a short sheet over Preferencias. Turning it on captures the new key twice;
-// turning it off asks for the current one. Nothing is deleted either way: the same data key stays in use.
-import { useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+// P-30 «Máxima seguridad»: la hoja corta de la web. Activarla pide la clave nueva dos veces; quitarla, la de ahora. Nada
+// se borra: la llave de los datos sigue siendo la misma.
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
 import { passphraseProblem } from '../storage/web-crypto';
-import { Button, Notice, scalableSize, TextAction } from './kit';
-import { SheetField } from './SheetField';
-import { KeyboardRoom, Modal, useSheetState } from './sheet';
-import { cappedSize, LARGE_TEXT } from './textScale';
-import { color, fontAssets, radius, space, type } from './theme';
+import { SystemSheet } from './system/BottomSheet';
+import { SystemButton } from './system/Button';
+import { CredentialField } from './system/CredentialField';
+import { Notice } from './system/Notice';
+import { useSystem } from './system/SystemProvider';
+import { spacing } from './system/tokens';
 
-export function MaxSecuritySheet({ turningOn, onSubmit, onClose }: {
+export function MaxSecuritySheet({ open, turningOn, onSubmit, onClose }: {
+  open: boolean;
   turningOn: boolean;
-  /** Resolves when the option changed; throws a florist's message. */
+  /** Termina cuando la opción cambió; si no, lanza el mensaje para la florista. */
   onSubmit: (passphrase: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [secret, setSecret] = useSheetState('max-security-secret', '');
-  const [repeat, setRepeat] = useSheetState('max-security-repeat', '');
-  const [problem, setProblem] = useState<string | null>(null);
+  const { c, t } = useSystem();
+  const [secret, setSecret] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
-  const first = useRef<TextInput>(null);
   const second = useRef<TextInput>(null);
-  const title = turningOn ? 'Activar máxima seguridad' : 'MACA abrirá sin clave';
+  // Cada vez que se abre empieza vacía: una clave a medias no se queda escrita.
+  useEffect(() => { if (open) { setSecret(''); setRepeat(''); setProblem(''); } }, [open]);
   const weakness = turningOn && secret !== '' ? passphraseProblem(secret) : null;
   const mismatch = turningOn && repeat !== '' && repeat !== secret ? 'Las dos no son iguales.' : null;
   const ready = secret !== '' && (!turningOn || (weakness === null && repeat === secret));
@@ -30,59 +32,32 @@ export function MaxSecuritySheet({ turningOn, onSubmit, onClose }: {
   async function submit() {
     if (!ready || saving) return;
     setSaving(true);
-    setProblem(null);
+    setProblem('');
     try {
       await onSubmit(secret);
       onClose();
     } catch (error) {
       setProblem(error instanceof Error && error.message ? error.message : 'No se pudo cambiar. Inténtalo otra vez.');
+    } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={onClose} aria-label={Platform.OS === 'web' ? title : undefined}>
-      <KeyboardRoom style={styles.veil}>
-        <SafeAreaView testID="max-security-sheet" edges={['bottom']} style={styles.sheet} accessibilityViewIsModal={Platform.OS !== 'web'}>
-          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fields}>
-            <View style={styles.titleRow}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={LARGE_TEXT} style={styles.title}>{title}</Text>
-              <TextAction label="Cancelar" disabled={saving} onPress={onClose} />
-            </View>
-            <Text style={styles.body}>{turningOn
-              ? 'MACA pedirá esta clave al abrir y tras 5 minutos sin uso. Si la olvidas, se borra lo de este navegador.'
-              : 'Quien abra MACA aquí ve todo lo que guardas.'}</Text>
-            <SheetField label={turningOn ? 'Tu clave nueva' : 'Tu clave actual'} inputRef={first} textStyle={styles.written} value={secret}
-              secureTextEntry autoCapitalize="none" autoFocus editable={!saving} enterKeyHint={turningOn ? 'next' : 'done'}
-              onSubmitEditing={() => (turningOn ? second.current?.focus() : void submit())}
-              onChangeText={(text) => { setSecret(text); setProblem(null); }} />
-            {weakness && <Notice tone="error">{weakness}</Notice>}
-            {turningOn && (
-              <SheetField label="Escríbela otra vez" inputRef={second} textStyle={styles.written} value={repeat}
-                secureTextEntry autoCapitalize="none" editable={!saving} enterKeyHint="done" onSubmitEditing={() => void submit()}
-                onChangeText={(text) => { setRepeat(text); setProblem(null); }} />
-            )}
-            {mismatch && <Notice tone="error">{mismatch}</Notice>}
-            <View accessibilityLiveRegion="polite">{problem && <Notice tone="error">{problem}</Notice>}</View>
-          </ScrollView>
-          <View style={styles.action}>
-            <Button variant="filled" label={saving ? 'Guardando…' : turningOn ? 'Activar' : 'Quitar la clave'} disabled={!ready || saving} onPress={() => void submit()} />
-          </View>
-        </SafeAreaView>
-      </KeyboardRoom>
-    </Modal>
+    <SystemSheet open={open} title={turningOn ? 'Activar máxima seguridad' : 'MACA abrirá sin clave'} onClose={onClose} dismissible={!saving}
+      footer={<SystemButton label={turningOn ? 'Activar' : 'Quitar la clave'} busy={saving} busyLabel="Guardando…" disabled={!ready} onPress={() => void submit()} />}>
+      <View style={styles.sheet}>
+        <Text style={[t.body, { color: c.ink }]}>{turningOn
+          ? 'MACA pedirá esta clave al abrir y tras 5 minutos sin uso. Si la olvidas, se borra lo de este navegador.'
+          : 'Quien abra MACA aquí ve todo lo que guardas.'}</Text>
+        <CredentialField label={turningOn ? 'Tu clave nueva' : 'Tu clave actual'} kind={turningOn ? 'contrasena-nueva' : 'contrasena'} value={secret} autoFocus editable={!saving} last={!turningOn}
+          error={weakness} onSubmit={() => (turningOn ? second.current?.focus() : void submit())} onChangeText={(text) => { setSecret(text); setProblem(''); }} />
+        {turningOn ? <CredentialField label="Escríbela otra vez" kind="contrasena-nueva" value={repeat} inputRef={second} editable={!saving} last error={mismatch} onSubmit={() => void submit()}
+          onChangeText={(text) => { setRepeat(text); setProblem(''); }} /> : null}
+        {problem !== '' ? <Notice tone="terracota" text={problem} /> : null}
+      </View>
+    </SystemSheet>
   );
 }
 
-const styles = StyleSheet.create({
-  veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.ink + '99' },
-  sheet: { backgroundColor: color.cream, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, maxHeight: '90%' },
-  scroll: { flexGrow: 0, flexShrink: 1 },
-  fields: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.md },
-  // Review of #337: «Cancelar» stays beside the title at 360 px; the long title wraps instead.
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
-  title: { flexShrink: 1, minWidth: 0, ...type.title, fontSize: cappedSize(type.title.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.title.lineHeight, LARGE_TEXT) },
-  body: { ...type.body, fontSize: scalableSize(type.body.fontSize), lineHeight: scalableSize(type.body.lineHeight) },
-  written: { fontFamily: fontAssets.sans, fontSize: scalableSize(type.body.fontSize), color: color.text },
-  action: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.lg, gap: space.xs },
-});
+const styles = StyleSheet.create({ sheet: { gap: spacing.s16, paddingBottom: spacing.s16 } });
