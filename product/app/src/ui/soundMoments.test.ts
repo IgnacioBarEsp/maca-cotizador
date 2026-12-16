@@ -11,7 +11,7 @@ describe('momentos con sonido (#116)', () => {
       [...source(dir, file).matchAll(/playSound\(([^)]*)\)/g)].map((match) => `${file}: ${match[1]}`)));
     expect(calls.sort()).toEqual([
       "CatalogScreen.tsx: 'petalo'",
-      "OrderDetail.tsx: 'agua'",
+      "DeliverScreen.tsx: 'agua'",
       'OrderPayments.tsx: cue',
       "QuoteLists.tsx: 'petalo'",
       "QuoteShareScreen.tsx: 'firma'",
@@ -23,7 +23,7 @@ describe('momentos con sonido (#116)', () => {
   it('cada logro suena junto a la vibración de éxito que ya tenía', () => {
     expect(source('.', 'ReserveSteps.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('liston'\);/);
     expect(source('.', 'StoreSale.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('liston'\);/);
-    expect(source('.', 'OrderDetail.tsx')).toMatch(/if \(mode === 'delivery'\) \{\n\s+successHaptic\(\);\n\s+playSound\('agua'\);/);
+    expect(source('.', 'DeliverScreen.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('agua'\);/);
     expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);
     const share = source('.', 'QuoteShareScreen.tsx');
     expect(share).toMatch(/successHaptic\(\);\n\s+playSound\('firma'\);/);
@@ -35,7 +35,7 @@ describe('momentos con sonido (#116)', () => {
 
   it('el pago elige moneda o monedas y la anulación no suena', () => {
     const payments = source('.', 'OrderPayments.tsx');
-    expect(payments).toMatch(/savePayment\(deps, order\.id,\s*\{[^}]*\}, undefined, reviewedBalance \?\? \(excess > 0n \? balance : undefined\)\)\), paymentCue\(balance, cents\)\);/);
+    expect(payments).toMatch(/savePayment\(deps, order\.id, \{[^}]*\}, undefined,\s+reviewedBalance \?\? \(excess > 0n \? balance : undefined\)\)\), paymentCue\(balance, cents\)\);/);
     expect(payments).toMatch(/run\(\(\) => api\.change\(\(deps\) => reversePayment\(deps, payment\)\)\)\}/);
   });
 

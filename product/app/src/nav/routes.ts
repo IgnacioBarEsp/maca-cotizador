@@ -26,6 +26,9 @@ export type StackParams = {
   VentaRamos: undefined;
   Venta: { source: Extract<OrderSource, { kind: 'counter' }>; orderId: string };
   Pedido: { id: string; notice?: string };
+  /** Cobrar lo que falta y anotar la entrega; al guardar la sustituye «Entregado». */
+  Entregar: { id: string };
+  Entregado: { id: string };
   /** Sin `id` es uno nuevo; `name` llega escrito desde la búsqueda. */
   Ramo: { id: string | null; name?: string };
   Insumo: { id: string | null; name?: string };
@@ -53,7 +56,7 @@ export const TAB_LABELS: Record<keyof TabParams, string> = { Hoy: 'Hoy', Pedidos
 const STACK_LABELS: Record<Exclude<keyof StackParams, 'Inicio'>, string> = {
   NuevaCotizacion: 'Ramos', Especial: 'Desde cero', Ajustar: 'Receta', ParaQuien: 'Clienta',
   Cotizaciones: 'Cotizaciones', Cotizacion: 'Cotización', Apartar: 'Día', ApartarEntrega: 'Entrega', ApartarAnticipo: 'Anticipo', Apartado: 'Apartado', Comprobante: 'Comprobante', VentaRamos: 'Ramos', Venta: 'Venta en tienda',
-  Pedido: 'Pedido', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
+  Pedido: 'Pedido', Entregar: 'Entrega', Entregado: 'Entregado', Ramo: 'Ramo', Insumo: 'Flor o insumo', Clienta: 'Clienta', DatosClienta: 'Datos de la clienta', Ajustes: 'Ajustes',
   Precios: 'Precios', Reglas: 'Reglas', Envios: 'Envíos', Zonas: 'Zonas', Avisos: 'Avisos', Fechas: 'Tus fechas', Temporada: 'Resultados', Cuenta: 'Cuenta',
   Personas: 'Personas', Contrasena: 'Contraseña', Guardado: 'Guardado', Ayuda: 'Ayuda',
 };

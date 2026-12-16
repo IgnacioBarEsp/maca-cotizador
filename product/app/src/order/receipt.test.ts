@@ -26,8 +26,8 @@ describe('receipt projection', () => {
       id: 'pago', orderId: order.id, amountCents: 2000, method: 'efectivo', effectiveDate: '2026-11-29',
       createdAt: order.createdAt, createdBy: order.createdBy, note: 'PAGO_PRIVADO', reverses: null,
     }], 'Turno 1');
-    expect(receiptText(original)).toContain('Confirmado');
-    expect(receiptText(updated)).toContain('Listo, falta enviarlo');
+    expect(receiptText(original)).toContain('Apartado');
+    expect(receiptText(updated)).toContain('Listo');
     expect(receiptText(updated)).toContain('Pagado ✓');
     expect(receiptText(updated)).toMatch(/Envío · 29 de noviembre( de 2026)? · Turno 1 · 12:15/);
     for (const output of [receiptText(original), receiptText(updated), JSON.stringify(original), JSON.stringify(updated)]) {

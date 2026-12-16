@@ -1,9 +1,9 @@
-import { orderLabel } from '../../../shared/src/domain/order';
 import { referenceImages } from '../../../shared/src/protocol/retention';
 import { formatMoney, formatShopClockTime, formatShopDate } from '../catalog/format';
 import type { QuoteRecord } from '../quote/repository';
 import { paymentSummary, type Payment } from './payments';
 import type { OrderRecord } from './repository';
+import { stageDetail } from './stage';
 
 const BRAND = "MACA D'tallitos florales";
 
@@ -41,7 +41,7 @@ export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: 
     brand: BRAND,
     folio: order.folio,
     title: order.description,
-    state: orderLabel(order.state, order.modality),
+    state: stageDetail(order.state),
     delivery: [order.modality === 'envio' ? 'Envío' : 'Recogen en tienda', date, shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · '),
     items: breakdown?.items ?? null,
     shipping: breakdown?.shipping ?? null,

@@ -1,4 +1,4 @@
-import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
 import { deliveriesOf, orderTransition, type CancelOutcome, type DeliveryEvent, type OrderState } from '../../../shared/src/domain/order';
 import { localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
 import type { Fields } from '../../../shared/src/protocol/types';
@@ -13,26 +13,34 @@ export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
   en_camino: 'Marcar entregado',
 };
 
-export async function moveOrder(deps: CatalogDeps, order: OrderRecord, to: OrderState, options: {
+type MoveOptions = {
   reason?: string; advanceReason?: string; hasAdvance?: boolean; details?: Fields;
-} = {}) {
+};
+
+function prepareMove(deps: CatalogDeps, order: OrderRecord, to: OrderState, options: MoveOptions = {}) {
   const kind = orderTransition(order.state, to, order.modality);
   const reason = options.reason?.trim() || null;
-  if (!kind || (kind === 'correction' && !reason)) throw new Error('Elige un estado anterior y escribe el motivo.');
+  if (!kind || (kind === 'correction' && !reason)) {
+    throw new Error(to === 'entregado' ? 'El pedido no está listo para entregar.' : 'Elige un estado anterior y escribe el motivo.');
+  }
   const advance = order.state === 'pendiente_anticipo' && to === 'confirmado';
   const advanceReason = options.advanceReason?.trim();
   if (advance && !options.hasAdvance && !advanceReason) throw new Error('Anota el anticipo o escribe por qué sigues sin él.');
   const at = deps.now();
   const by = deps.author;
+  const history = [...order.stateHistory, { from: order.state, to, at, by, ...(reason && { reason }) }];
   const patch: Fields = {
-    ...options.details,
-    state: to, stateHistory: JSON.stringify([...order.stateHistory, { from: order.state, to, at, by, ...(reason && { reason }) }]),
+    ...options.details, state: to, stateHistory: JSON.stringify(history),
   };
   if (advance && advanceReason) {
     const previous = JSON.parse(String(order.fields.ruleOverrides ?? '[]'));
     patch.ruleOverrides = JSON.stringify([...previous, { rule: 'anticipo', reason: advanceReason, at, by }]);
   }
   if (validateRecord('order', { ...order.fields, ...patch })) throw new Error('Revisa los datos antes de guardar el cambio.');
+  return { patch, history };
+}
+
+async function writeMove(deps: CatalogDeps, order: OrderRecord, patch: Fields): Promise<true> {
   await deps.engine.update('order', order.id, patch, (current) => {
     if (current.fields.state !== order.state || current.fields.stateHistory !== order.fields.stateHistory
       || current.fields.ruleOverrides !== order.fields.ruleOverrides) {
@@ -40,6 +48,11 @@ export async function moveOrder(deps: CatalogDeps, order: OrderRecord, to: Order
     }
   });
   return true;
+}
+
+export async function moveOrder(deps: CatalogDeps, order: OrderRecord, to: OrderState, options?: MoveOptions) {
+  const { patch } = prepareMove(deps, order, to, options);
+  return writeMove(deps, order, patch);
 }
 
 export function shopTime(instant: Date): string {
@@ -52,7 +65,9 @@ export function shopInstant(date: string, time: string): Date | undefined {
     .find((value) => Number.isFinite(value.getTime()) && localDate(value) === date && shopTime(value) === time);
 }
 
-export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input: { date: string; time: string; name: string; relation: string }) {
+type DeliveryCapture = { date: string; time: string; name: string; relation: string };
+
+function prepareDelivery(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture) {
   const { date, time } = input;
   const name = input.name.trim();
   const relation = input.relation.trim();
@@ -61,13 +76,31 @@ export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input:
   if (!effective || effective.getTime() > Date.parse(capturedAt)) throw new Error('Revisa cuándo lo entregaste. Usa una fecha y hora que ya pasaron.');
   if ((order.modality === 'envio' || order.fields.pickupByOther) && !name) throw new Error('Escribe quién recibió el ramo.');
   if (order.modality === 'envio' && !relation) throw new Error('Escribe la relación de quien recibió el ramo.');
+  if (name.length > SHORT_TEXT_MAX) throw new Error('Escribe un nombre más corto para quien recibió el ramo.');
+  if (order.modality === 'envio' && relation.length > SHORT_TEXT_MAX) throw new Error('Escribe una relación más corta para quien recibió el ramo.');
   const event: DeliveryEvent = {
     deliveredAt: effective.toISOString(), deliveryCapturedAt: capturedAt, deliveryCapturedBy: deps.author,
     receiverName: name || null, receiverRelation: order.modality === 'envio' ? relation : null,
   };
-  return moveOrder(deps, order, 'entregado', {
+  return prepareMove(deps, order, 'entregado', {
     details: { ...event, deliveryHistory: JSON.stringify([...deliveriesOf(order.fields), event]) },
-  });
+  }).patch;
+}
+
+export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture) {
+  return writeMove(deps, order, prepareDelivery(deps, order, input));
+}
+
+/** Validate the exact departure and delivery patches before handover records a payment. */
+export function prepareHandover(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture) {
+  const departure = order.modality === 'envio' && order.state === 'listo' ? prepareMove(deps, order, 'en_camino') : null;
+  const onRoad: OrderRecord = departure ? { ...order, state: 'en_camino', stateHistory: departure.history,
+    fields: { ...order.fields, ...departure.patch } } : order;
+  const delivery = prepareDelivery(deps, onRoad, input);
+  return async () => {
+    if (departure) await writeMove(deps, order, departure.patch);
+    return writeMove(deps, onRoad, delivery);
+  };
 }
 
 export async function cancelOrder(deps: CatalogDeps, order: OrderRecord, outcome: CancelOutcome, note: string) {
