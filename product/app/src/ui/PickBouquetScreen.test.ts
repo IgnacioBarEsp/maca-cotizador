@@ -18,7 +18,7 @@ vi.mock('./system/SearchField', () => ({ SystemSearch: () => null }));
 vi.mock('./system/SystemProvider', () => ({ useSystem: () => ({}) }));
 vi.mock('./system/TopBar', () => ({ TopBar: () => null }));
 
-import { bouquetChoices } from './PickBouquetScreen';
+import { bouquetChoices, readBudget } from './PickBouquetScreen';
 
 const factors = [{ id: 'f100', label: '100 %', multiplier: '2', isBase: true }, { id: 'f75', label: '75 %', multiplier: '1.5', isBase: false }];
 const rosa = { id: 'rosa', name: 'Rosa', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, seasonPriceCents: null, active: true };
@@ -49,5 +49,13 @@ describe('elegir el ramo', () => {
     expect(closest).toBe(true);
     expect(cards[0]).toMatchObject({ title: 'Ramo Alba', price: '$200.00' });
     expect(cards[0]!.note).toMatch(/^Desde /);
+  });
+
+  it('un presupuesto que no se entiende no deja elegir un ramo al precio normal', () => {
+    expect(readBudget('1.250')).toEqual({ cents: null, unreadable: true });
+    expect(readBudget('1,250.50')).toEqual({ cents: 125050, unreadable: false });
+    expect(readBudget('')).toEqual({ cents: null, unreadable: false });
+    expect(readBudget(null)).toEqual({ cents: null, unreadable: false });
+    expect(bouquetChoices(api, '', null, true).cards).toEqual([]);
   });
 });

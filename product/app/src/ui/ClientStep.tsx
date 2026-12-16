@@ -21,17 +21,19 @@ import { spacing } from './system/tokens';
 
 const NOT_SAVED = 'No se guardó. Lo que escribiste sigue aquí; intenta otra vez.';
 
-export function ClientStep({ api, quote, backLabel, onBack, onNext, onStoreSale }: {
+export function ClientStep({ api, quote, kept, onKeep, backLabel, onBack, onNext, onStoreSale }: {
   api: SessionApi; quote: QuoteRecord; backLabel: string; onBack: () => void;
   /** Con la clienta ya guardada en la cotización, o sin ella con «Después». */
   onNext: (quote: QuoteRecord) => void;
   onStoreSale?: () => void;
+  /** Lo escrito en «Nueva clienta» sin guardar: vive fuera para no perderse al salir de la pantalla. */
+  kept: NewClientDraft | null;
+  onKeep: (form: NewClientDraft | null) => void;
 }) {
   const { c, t } = useSystem();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<NewClientDraft | null>(null);
-  const kept = useRef<NewClientDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export function ClientStep({ api, quote, backLabel, onBack, onNext, onStoreSale 
   const nearPhone = form && !owner ? ownerWithoutPlus(clients, form.phone) : null;
   const same = form && !owner ? sameNameClients(clients, form.name) : [];
 
-  const closeForm = () => { if (writing.current) return; kept.current = form; setForm(null); setProblem(null); };
+  const closeForm = () => { if (writing.current) return; onKeep(form); setForm(null); setProblem(null); };
   const back = () => { if (writing.current) return; if (form) closeForm(); else onBack(); };
   useBack(back, api.phase === 'lista');
 
@@ -64,7 +66,7 @@ export function ClientStep({ api, quote, backLabel, onBack, onNext, onStoreSale 
       setBusy(false);
     }
     if (!linked) return;
-    kept.current = null;
+    onKeep(null);
     setForm(null);
     onNext(linked);
   };
@@ -88,7 +90,7 @@ export function ClientStep({ api, quote, backLabel, onBack, onNext, onStoreSale 
     });
   };
   const change = (values: Partial<NewClientDraft>) => { if (!writing.current && form) { setProblem(null); setForm({ ...form, ...values }); } };
-  const openForm = () => { setProblem(null); setForm(startNewClient(query, kept.current)); };
+  const openForm = () => { setProblem(null); setForm(startNewClient(query, kept)); };
 
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
@@ -104,7 +106,7 @@ export function ClientStep({ api, quote, backLabel, onBack, onNext, onStoreSale 
             <ListRow key={client.id} title={client.name} meta={client.phone ?? undefined} chevron={false} disabled={busy}
               value={client.id === current.clientId ? 'Elegida' : undefined} onPress={() => pick(client.id)} />
           ))}
-          {onStoreSale && query === '' ? <ListRow title="Venta en tienda" meta="Se la lleva ahora, sin ficha" leading={<Store size={24} color={c.link} />} onPress={onStoreSale} disabled={busy} /> : null}
+          {onStoreSale && query === '' ? <ListRow title="Venta en tienda" meta="Se la lleva ahora, sin anotar sus datos" leading={<Store size={24} color={c.link} />} onPress={onStoreSale} disabled={busy} /> : null}
         </View>
         {found.length === 0 && query.trim() !== '' ? <Text accessibilityLiveRegion="polite" style={[t.body, { color: c.meta }]}>{`No encontré «${query.trim()}».`}</Text> : null}
       </ScrollView>

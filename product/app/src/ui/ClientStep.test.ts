@@ -3,7 +3,7 @@ import { act, createElement, useState, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 type Props = Record<string, any>;
-const ui = vi.hoisted(() => ({ rows: [] as Record<string, any>[], buttons: [] as Record<string, any>[], fields: [] as Record<string, any>[], notices: [] as string[], open: false }));
+const ui = vi.hoisted(() => ({ rows: [] as Record<string, any>[], buttons: [] as Record<string, any>[], fields: [] as Record<string, any>[], notices: [] as string[], open: false, close: undefined as undefined | (() => void) }));
 const pass = vi.hoisted(() => ({ children }: { children?: ReactNode }) => children ?? null);
 vi.mock('react-native', () => ({ StyleSheet: { create: <T,>(styles: T) => styles }, View: pass, ScrollView: pass, Text: () => null }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -20,7 +20,7 @@ vi.mock('./system/TextField', () => ({ SystemField: (props: Props) => { ui.field
 vi.mock('./system/Notice', () => ({ Notice: (props: Props) => { ui.notices.push(props.text); return null; } }));
 vi.mock('./system/BottomSheet', async () => {
   const { createElement: h, Fragment } = await import('react');
-  return { SystemSheet: (props: Props) => { ui.open = props.open; return props.open ? h(Fragment, null, props.children, props.footer) : null; } };
+  return { SystemSheet: (props: Props) => { ui.open = props.open; ui.close = props.onClose; return props.open ? h(Fragment, null, props.children, props.footer) : null; } };
 });
 
 import { SyncEngine } from '../../../shared/src/protocol/engine';
@@ -29,6 +29,7 @@ import { loadCatalog, saveMaterial, type CatalogDeps } from '../catalog/reposito
 import { loadQuotes, openScratchQuote, saveClient, saveDraft, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { UnlinkedTransport } from '../sync/http-transport';
+import type { NewClientDraft } from '../quote/newClient';
 import { ClientStep } from './ClientStep';
 
 // ── DOM falso mínimo, como ReserveSteps.test.ts: los dobles no dibujan nodos, solo hace falta que react-dom monte.
@@ -77,7 +78,7 @@ afterEach(async () => {
 });
 
 // ── Una cotización lista para enviar, guardada de verdad, y la tarjeta montada sobre lo que el almacén tiene.
-async function mount() {
+async function mount(memory: { form: NewClientDraft | null } = { form: null }) {
   const store = new MemoryRecordStore();
   let nextId = 0;
   const newId = () => `id-${++nextId}`;
@@ -101,7 +102,7 @@ async function mount() {
         setBook(await loadQuotes(store));
         return result;
       } } as unknown as SessionApi;
-    return createElement(ClientStep, { api, quote: quote as QuoteRecord, backLabel: 'Receta', onBack() {}, onNext: (saved: QuoteRecord) => { next.push(saved.clientId); } });
+    return createElement(ClientStep, { api, kept: memory.form, onKeep: (form: NewClientDraft | null) => { memory.form = form; }, quote: quote as QuoteRecord, backLabel: 'Receta', onBack() {}, onNext: (saved: QuoteRecord) => { next.push(saved.clientId); } });
   }
   root = createRoot(Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc }));
   await act(async () => { root?.render(createElement(Session)); });
@@ -166,6 +167,20 @@ describe('¿Para quién?', () => {
     await button('Usar la ficha de Lía Ficticia');
     expect(screen.next).toEqual([screen.known]);
     expect((await screen.read()).clients).toHaveLength(1);
+  });
+
+  it('lo escrito en «Nueva clienta» sigue ahí al ir a la receta y volver', async () => {
+    const memory = { form: null as NewClientDraft | null };
+    await mount(memory);
+    await button('Nueva clienta');
+    await type('Nombre', 'Rosa Ficticia');
+    await type('Teléfono', '555000');
+    await act(async () => { ui.close!(); });
+    await act(async () => root?.unmount());
+    root = null;
+    await mount(memory);
+    await button('Nueva clienta');
+    expect(ui.fields.map((field) => field.value)).toEqual(['Rosa Ficticia', '555000']);
   });
 
   it('«Después» sigue sin clienta y la cotización queda guardada', async () => {

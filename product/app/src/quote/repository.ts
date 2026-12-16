@@ -137,19 +137,33 @@ function presentQuote(id: string, fields: Fields): QuoteRecord {
   };
 }
 
-/** Guarda las fotos de la clienta en un borrador, aparte de la receta y del precio. */
-export async function saveQuotePhotos(deps: CatalogDeps, id: string, photos: readonly ReferencePhoto[]): Promise<QuoteRecord> {
-  const existing = await deps.store.getRecord('quote', id);
-  if (!existing || existing.deleted) throw new Error('Esta cotización ya no está disponible.');
-  const assertDraft = (current: LocalRecord) => {
-    if (current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
-  };
-  assertDraft(existing);
-  const patch = photoFields(photos, existing.fields);
-  const updated = { ...existing.fields, ...patch };
-  quoteValidation('quote', updated);
-  await deps.engine.update('quote', id, patch, assertDraft);
-  return presentQuote(id, updated);
+/**
+ * Guarda las fotos de la clienta en un borrador, aparte de la receta y del precio. El cambio se aplica sobre las fotos
+ * que hay al guardar, no sobre las que se veían: la galería puede tardar y el otro teléfono, agregar una.
+ */
+export async function saveQuotePhotos(
+  deps: CatalogDeps, id: string, change: readonly ReferencePhoto[] | ((saved: ReferencePhoto[]) => readonly ReferencePhoto[]),
+): Promise<QuoteRecord> {
+  for (let attempt = 0; ; attempt += 1) {
+    const existing = await deps.store.getRecord('quote', id);
+    if (!existing || existing.deleted) throw new Error('Esta cotización ya no está disponible.');
+    let moved = false;
+    const assertSame = (current: LocalRecord) => {
+      if (current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
+      moved = current.fields.imageKeys !== existing.fields.imageKeys || current.fields.imageNotes !== existing.fields.imageNotes;
+      if (moved) throw new Error('Llegó otra foto. Intenta otra vez.');
+    };
+    assertSame(existing);
+    const patch = photoFields(typeof change === 'function' ? change(readPhotos(existing.fields)) : change, existing.fields);
+    const updated = { ...existing.fields, ...patch };
+    quoteValidation('quote', updated);
+    try {
+      await deps.engine.update('quote', id, patch, assertSame);
+      return presentQuote(id, updated);
+    } catch (error) {
+      if (!moved || attempt >= 2) throw error;
+    }
+  }
 }
 
 /** An anonymized client (#97, retention) is treated like a merged or deleted one: never listed nor offered. */
@@ -916,6 +930,14 @@ export async function discardDraft(deps: CatalogDeps, quote: QuoteRecord | Quote
     throw new Error('Esta cotización cambió. Ábrela otra vez para continuar.');
   }
   return transitionQuote(deps, quote.id, 'cancelada', { expected: record });
+}
+
+/** Una venta en tienda que salió de una cotización a medias cierra ese borrador; si ya no es borrador, no hace nada. */
+export async function closeSoldDraft(deps: CatalogDeps, id: string): Promise<boolean> {
+  const existing = await deps.store.getRecord('quote', id);
+  const record = existing && !existing.deleted ? readQuote(existing) : null;
+  if (record?.status === 'borrador') await transitionQuote(deps, id, 'cancelada', { expected: record });
+  return true;
 }
 
 export async function saveQuoteAsModel(deps: CatalogDeps, quote: Pick<QuoteValues, 'lines'>, name: string, description = '') {

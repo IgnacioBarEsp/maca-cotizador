@@ -36,6 +36,7 @@
 - PR #419. PASS en Vitest de app (1,799), `tsc --noEmit`, flujos y exportaciones web y Android. Pruebas nuevas en `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `quotePhotos.test.ts`.
 - Recorrido en Edge con el taller ficticio a 390 y 1280, y a 360 con texto al 200 %, sin errores de consola: presupuesto, desde cero, clienta nueva, «Después», fotos, motivo del precio, otra versión y «No la mandé».
 - Sin probar en teléfono: la cámara, la hoja de compartir del sistema y la vibración.
+- Revisión de código del PR #419: un borrador por presupuesto nunca se reabre para otra clienta, «Cambiar clienta o fotos» en la tarjeta, un presupuesto ilegible no deja elegir ramo, las fotos se unen con las del otro teléfono, la venta en tienda cierra su borrador, el pedido enseña las fotos y «Nueva clienta» conserva lo escrito. Pruebas en `budgetDrafts.test.ts`, `quotePhotos.test.ts`, `PickBouquetScreen.test.ts`, `ClientStep.test.ts` y `OrdersComponents.test.ts`.
 
 ## F3 Apartar
 
@@ -61,6 +62,7 @@
 
 - [ ] 5.1 Reunir por entregar, cotizaciones, entregados, Por cobrar, buscador y calendario en Pedidos. Probar vencidos y búsquedas vacías.
 - [ ] 5.2 Adaptar Catálogo, guardar al salir de un insumo y conservar el aviso de cambio de precio. Adaptar Clientas con llamada, mensaje e historial y trasladar Ajustes al icono.
+  - [x] Catálogo: cuadrícula con buscador, fichas propias del ramo y del insumo, hojas para editar y «Guardar» al salir.
 - [ ] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
 
 ## F6 Venta en tienda y cierre

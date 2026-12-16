@@ -12,19 +12,21 @@ import { ClipboardList, Flower2, House, UsersRound } from 'lucide-react-native';
 import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import type { ModelRecord } from '../catalog/repository';
+import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
 import { isPendingQuote } from '../quote/history';
-import { draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
+import type { NewClientDraft } from '../quote/newClient';
+import { closeSoldDraft, draftFromRecord, editDraft, openBouquetQuote, openBudgetQuote, openScratchQuote, recoverQuoteDraft, reopenScratchQuote, scratchPicks, type QuoteDraft, type QuoteRecord, type ScratchPick } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { BackScope } from '../ui/back';
-import { CatalogScreen } from '../ui/CatalogScreen';
+import { CatalogScreen, type CatalogResult } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { ClientStep } from '../ui/ClientStep';
+import { InsumoScreen } from '../ui/InsumoScreen';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
 import { DeliveredScreen } from '../ui/DeliveredScreen';
 import { DeliverScreen } from '../ui/DeliverScreen';
@@ -37,17 +39,21 @@ import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { OrderReceiptScreen } from '../ui/OrderReceiptScreen';
 import { ReservedScreen } from '../ui/ReservedScreen';
 import { ReserveDay, ReserveDelivery, ReserveDeposit } from '../ui/ReserveSteps';
+import { RamoScreen } from '../ui/RamoScreen';
 import { saveStatus } from '../ui/saveStatus';
 import { SpecialScreen } from '../ui/SpecialScreen';
 import { StoreSale } from '../ui/StoreSale';
 import { ConfirmSheet } from '../ui/system/ConfirmSheet';
 import { NavBar, type NavItem } from '../ui/system/NavBar';
+import { EmptyState } from '../ui/system/EmptyState';
 import { SystemProvider } from '../ui/system/SystemProvider';
+import { ToastProvider } from '../ui/system/Toast';
 import { palettes } from '../ui/system/tokens';
 import { overdueOrders } from '../ui/today';
 import { TodayScreen } from '../ui/TodayScreen';
 import { savingInput } from '../ui/useSavingSummary';
 import { TAB_MS, webEntrance, type Entrance } from './motion';
+import { budgetDraft, budgetKey, draftById } from './budgetDrafts';
 import { previousLabel, TAB_LABELS, type StackParams, type TabParams } from './routes';
 
 const Stack = createNativeStackNavigator<StackParams>();
@@ -65,6 +71,12 @@ interface Flow {
   /** Lo elegido al apartar una cotización. Regresar o salir no lo borra; se olvida al apartar o al abrir otra. */
   reserve: { quoteId: string | null; draft: ReserveDraft };
   setReserve: Dispatch<SetStateAction<Flow['reserve']>>;
+  /** Lo escrito en «Nueva clienta» sin guardar: sigue ahí al ir a la receta y volver. */
+  clientForm: { quoteId: string; form: NewClientDraft } | null;
+  setClientForm: (next: Flow['clientForm']) => void;
+  /** Lo que dejó dicho la ficha de un ramo o de un insumo; Catálogo lo muestra al volver. */
+  catalogResult: CatalogResult | null;
+  setCatalogResult: (next: CatalogResult | null) => void;
 }
 const NO_BUDGET: Flow['budget'] = { amount: null };
 const NO_RESERVE: Flow['reserve'] = { quoteId: null, draft: NEW_RESERVE };
@@ -82,7 +94,7 @@ type Props<T extends keyof StackParams> = NativeStackScreenProps<StackParams, T>
 
 /** Las acciones que varias pantallas comparten: abrir una cotización, un pedido, apartar. */
 function useActions() {
-  const { api } = useShell();
+  const { api, setBudget } = useShell();
   const nav = useNavigation<Nav>();
   return {
     nav,
@@ -94,6 +106,7 @@ function useActions() {
     openOrder: (id: string) => nav.navigate('Pedido', { id }),
     newQuote: (clientId: string | null = null) => {
       api.setMessage('');
+      setBudget(NO_BUDGET);
       nav.navigate('NuevaCotizacion', { clientId });
     },
     beginQuote: (model: ModelRecord, clientId: string | null = null) => {
@@ -194,9 +207,11 @@ function OrdersTab() {
 }
 
 function CatalogTab() {
-  const { api } = useShell();
-  const { nav, beginQuote } = useActions();
-  return <CatalogScreen api={api} onQuote={beginQuote} onOpenAccount={() => { api.setMessage(''); nav.navigate('Ajustes', { open: 'cuenta' }); }} />;
+  const { api, catalogResult, setCatalogResult } = useShell();
+  const { nav } = useActions();
+  return <CatalogScreen api={api} onOpenRamo={(id, name) => { api.setMessage(''); nav.navigate('Ramo', { id, name }); }}
+    onOpenInsumo={(id, name) => { api.setMessage(''); nav.navigate('Insumo', { id, name }); }} result={catalogResult} onResultSeen={() => setCatalogResult(null)}
+    onOpenAccount={() => { api.setMessage(''); nav.navigate('Ajustes', { open: 'cuenta' }); }} />;
 }
 
 function ClientsTab() {
@@ -234,7 +249,7 @@ function NewQuoteRoute({ navigation, route }: Props<'NuevaCotizacion'>) {
       const model = api.catalog?.models.find(({ id }) => id === option.modelId);
       if (!api.catalog || !model) return;
       try {
-        const reopened = savedDraft(api, budget.drafts?.[budgetKey(model.id, option.variantId, budgetCents)]);
+        const reopened = budgetDraft(api.quoteData?.quotes ?? [], budget.drafts, budgetKey(model.id, option.variantId, budgetCents), clientId ?? null);
         adjust(reopened ? draftFromRecord(reopened)
           : openBudgetQuote(model, api.catalog.materials, api.catalog.factors, option.variantId, budgetCents, api.catalog.pricing.mode));
       } catch {
@@ -243,12 +258,7 @@ function NewQuoteRoute({ navigation, route }: Props<'NuevaCotizacion'>) {
     }} />;
 }
 
-const budgetKey = (modelId: string | null, variantId: string | null, budgetCents: number | null) => `${modelId}|${variantId ?? ''}|${budgetCents}`;
-
-function savedDraft(api: SessionApi, id: string | undefined) {
-  const record = id ? api.quoteData?.quotes.find((item) => item.id === id) : undefined;
-  return record?.status === 'borrador' ? record : undefined;
-}
+const savedDraft = (api: SessionApi, id: string | undefined) => draftById(api.quoteData?.quotes ?? [], id);
 
 function SpecialRoute({ navigation, route }: Props<'Especial'>) {
   const { api, special, setSpecial } = useShell();
@@ -318,10 +328,10 @@ function AdjustRoute({ navigation, route }: Props<'Ajustar'>) {
 
 /** Paso 4. */
 function ClientRoute({ navigation, route }: Props<'ParaQuien'>) {
-  const { api } = useShell();
+  const { api, clientForm, setClientForm } = useShell();
   const { startOrder } = useActions();
   const { quote } = route.params;
-  return <ClientStep api={api} quote={quote} backLabel={useBackLabel(route.key)} onBack={() => { api.setMessage(''); navigation.goBack(); }}
+  return <ClientStep api={api} kept={clientForm?.quoteId === quote.id ? clientForm.form : null} onKeep={(form) => setClientForm(form && { quoteId: quote.id, form })} quote={quote} backLabel={useBackLabel(route.key)} onBack={() => { api.setMessage(''); navigation.goBack(); }}
     onNext={(record) => { api.setMessage(''); navigation.navigate('Cotizacion', { quote: record }); }}
     onStoreSale={api.ordersEnabled ? () => startOrder({ kind: 'counter', id: randomUUID(), draft: draftFromRecord(savedDraft(api, quote.id) ?? quote) }) : undefined} />;
 }
@@ -404,8 +414,14 @@ function SalePickRoute({ navigation }: Props<'VentaRamos'>) {
 function SaleRoute({ navigation, route }: Props<'Venta'>) {
   const { api } = useShell();
   const { finishOrder } = useActions();
-  return <StoreSale api={api} orderId={route.params.orderId} source={route.params.source} backLabel={useBackLabel(route.key)}
-    onBack={navigation.goBack} onFinished={finishOrder} />;
+  const { source } = route.params;
+  // Si la venta salió de una cotización a medias, ese borrador ya no espera nada.
+  const draftId = source.kind === 'counter' ? source.draft.id : null;
+  return <StoreSale api={api} orderId={route.params.orderId} source={source} backLabel={useBackLabel(route.key)}
+    onBack={navigation.goBack} onFinished={(order, ...rest) => {
+      finishOrder(order, ...rest);
+      if (draftId) void api.change((deps) => closeSoldDraft(deps, draftId));
+    }} />;
 }
 
 function MissingOrder({ backLabel = 'Atrás', onBack }: { backLabel?: string; onBack: () => void }) {
@@ -449,6 +465,61 @@ function DeliveredRoute({ navigation, route }: Props<'Entregado'>) {
     : <MissingOrder onBack={navigation.goBack} />;
 }
 
+/**
+ * Una ficha con cambios pregunta antes de irse, venga de donde venga la salida: «‹», «atrás» de Android o el navegador.
+ * `finish` sale sin preguntar, cuando la ficha ya guardó o borró.
+ */
+function useLeaveGuard(navigation: { dispatch: (action: NavigationAction) => void; goBack: () => void }) {
+  const [dirty, setDirty] = useState(false);
+  const [action, setAction] = useState<NavigationAction | null>(null);
+  const [finished, setFinished] = useState(false);
+  usePreventRemove(dirty && !finished, ({ data }) => setAction(data.action));
+  useEffect(() => { if (finished) navigation.goBack(); }, [finished]);
+  return {
+    onDirtyChange: setDirty,
+    leaving: action !== null,
+    onStay: () => setAction(null),
+    onLeave: () => { setAction(null); if (action) navigation.dispatch(action); },
+    finish: () => { setAction(null); setFinished(true); },
+  };
+}
+
+/** Se borró en otro teléfono mientras su ficha estaba por abrirse. */
+const goneFromCatalog = (title: string, onBack: () => void) => (
+  <View style={styles.centered}><EmptyState kind="primer-uso" title={title} body="Puede que alguien del taller lo haya borrado." action={{ label: 'Volver', onPress: onBack }} /></View>
+);
+
+function BouquetRoute({ navigation, route }: Props<'Ramo'>) {
+  const { api, setCatalogResult } = useShell();
+  const { beginQuote } = useActions();
+  const { finish, ...guard } = useLeaveGuard(navigation);
+  const backLabel = useBackLabel(route.key);
+  const { id, name } = route.params;
+  // Se recuerda el último que se vio: al borrarlo, la ficha no parpadea mientras se va.
+  const seen = useRef<ModelRecord | null>(null);
+  seen.current = api.catalog?.models.find((model) => model.id === id) ?? seen.current;
+  if (id && !seen.current) return goneFromCatalog('Este ramo ya no está en tu catálogo.', navigation.goBack);
+  return (
+    <ToastProvider>
+      <RamoScreen {...guard} api={api} model={seen.current} initialName={name} backLabel={backLabel} onBack={navigation.goBack} onQuote={beginQuote}
+        onCreated={(created) => navigation.setParams({ id: created, name: undefined })}
+        onGone={(text, undo) => { setCatalogResult({ text, undo, tab: 'ramos' }); finish(); }} />
+    </ToastProvider>
+  );
+}
+
+function SupplyRoute({ navigation, route }: Props<'Insumo'>) {
+  const { api, setCatalogResult } = useShell();
+  const { finish, ...guard } = useLeaveGuard(navigation);
+  const backLabel = useBackLabel(route.key);
+  const { id, name } = route.params;
+  const seen = useRef<MaterialRecord | null>(null);
+  seen.current ??= api.catalog?.materials.find((material) => material.id === id) ?? null;
+  if (id && !seen.current) return goneFromCatalog('Esta flor o insumo ya no está en tu catálogo.', navigation.goBack);
+  return <InsumoScreen {...guard} api={api} material={seen.current} initialName={name} backLabel={backLabel} onBack={navigation.goBack}
+    onDone={(text, undo) => { setCatalogResult({ text, undo, tab: 'insumos' }); finish(); }} />;
+}
+
 /** Precios a medio cambiar: salir de Ajustes los perdería, así que se pregunta, venga de donde venga la salida. */
 function SettingsRoute({ navigation, route }: Props<'Ajustes'>) {
   const { api } = useShell();
@@ -489,6 +560,8 @@ function Routes() {
       <Stack.Screen name="Apartado" component={ReservedRoute} options={{ animation: 'fade' }} />
       <Stack.Screen name="Comprobante" component={ReceiptRoute} />
       <Stack.Screen name="Ajustes" component={SettingsRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Ramo" component={BouquetRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Insumo" component={SupplyRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="VentaRamos" component={SalePickRoute} />
       <Stack.Screen name="Venta" component={SaleRoute} />
       <Stack.Screen name="Pedido" component={OrderRoute} />
@@ -521,7 +594,9 @@ function FlowProvider({ api, children }: { api: SessionApi; children: ReactNode 
   const [budget, setBudget] = useState(NO_BUDGET);
   const [special, setSpecial] = useState(NO_SPECIAL);
   const [reserve, setReserve] = useState(NO_RESERVE);
-  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, reserve, setReserve }}>{children}</ShellContext.Provider>;
+  const [catalogResult, setCatalogResult] = useState<CatalogResult | null>(null);
+  const [clientForm, setClientForm] = useState<Flow['clientForm']>(null);
+  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, reserve, setReserve, clientForm, setClientForm, catalogResult, setCatalogResult }}>{children}</ShellContext.Provider>;
 }
 
 /** Tocar un aviso del teléfono abre su pedido, o Precios con la promoción de la fecha. */
@@ -548,4 +623,4 @@ function Reminders({ api }: { api: SessionApi }) {
   return null;
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1, backgroundColor: background } });
+const styles = StyleSheet.create({ centered: { flex: 1, justifyContent: 'center' }, flex: { flex: 1, backgroundColor: background } });

@@ -45,8 +45,8 @@ describe('tarifas en chips (P4 A)', () => {
 });
 
 describe('ganancia y anticipo', () => {
-  it('«Te cuesta $400.00 · ganas $640.00» y la pérdida con su palabra', () => {
-    expect(gainLine(draft(104000))).toEqual({ cost: '$400.00', verb: 'ganas', amount: '$640.00', loss: false });
+  it('«Te cuesta $400.00 · tu ganancia: $640.00» y la pérdida con su palabra', () => {
+    expect(gainLine(draft(104000))).toEqual({ cost: '$400.00', verb: 'tu ganancia:', amount: '$640.00', loss: false });
     expect(gainLine(draft(36000))).toEqual({ cost: '$400.00', verb: 'pierdes', amount: '$40.00', loss: true });
     expect(gainLine(draft(null))).toBeNull();
   });

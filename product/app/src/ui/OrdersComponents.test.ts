@@ -40,8 +40,8 @@ vi.mock('react-native', async () => ({
   }, typeof children === 'function' ? children({ pressed: false }) : children),
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
   ScrollView: ({ children }: { children: ReactNode }) => createElement('div', null, children),
-  View: ({ children, style }: { children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number } }) =>
-    createElement('div', { 'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined }, children),
+  View: ({ children, style, accessibilityLabel }: { children: ReactNode; style?: { borderTopWidth?: number; borderBottomWidth?: number }; accessibilityLabel?: string }) =>
+    createElement('div', { 'data-divider': style?.borderTopWidth || style?.borderBottomWidth || undefined, 'aria-label': accessibilityLabel }, children),
 }));
 // El comprobante usa las piezas del sistema (#416, paso 10); aquí solo importa lo que dicen.
 vi.mock('lucide-react-native', () => ({ Check: () => null, Share2: () => null, Camera: () => null, ImagePlus: () => null, Images: () => null }));
@@ -431,6 +431,12 @@ describe('Contacto y costo en Datos del envío', () => {
   const detail = (overrides: Partial<OrderRecord> = {}) => renderToStaticMarkup(createElement(OrderDetail, {
     api: { ...api, phase: 'lista' }, order: { ...order, ...overrides }, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false,
   }));
+
+  it('el taller ve en el pedido las fotos que mandó la clienta (#416)', () => {
+    const fields = { ...order.fields, imageKeys: JSON.stringify(['a'.repeat(32), 'b'.repeat(32)]), imageNotes: JSON.stringify({ ['a'.repeat(32)]: 'Como esta' }) };
+    expect(detail({ fields })).toMatch(/Fotos de la clienta.*aria-label="Como esta".*aria-label="Foto de la clienta 2"/);
+    expect(detail({})).not.toContain('Fotos de la clienta');
+  });
 
   it('muestra la dirección con «Abrir mapa», el teléfono mexicano con sus acciones y el costo del envío', () => {
     const markup = detail({ fields: { address: 'CALLE_CENTINELA 13', addressRefs: 'Portón verde', recipientName: 'Luis Ficticio', recipientPhone: '(55) 5000 0001' } });

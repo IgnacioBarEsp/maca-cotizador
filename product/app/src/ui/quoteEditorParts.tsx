@@ -23,7 +23,7 @@ import { SystemField } from './system/TextField';
 import { Surface } from './system/Surface';
 import { spacing } from './system/tokens';
 
-/** En la hoja del precio: «Te cuesta $400.00 · ganas $640.00»; la pérdida, en rojo y con su palabra. */
+/** En la hoja del precio: «Te cuesta $400.00 · tu ganancia: $640.00»; la pérdida, en rojo y con su palabra. */
 export function PriceSummary({ draft }: { draft: Pick<QuoteDraft, 'costCents' | 'finalPriceCents'> }) {
   const { c, t } = useSystem();
   const gain = gainLine(draft);

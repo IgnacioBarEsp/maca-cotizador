@@ -65,14 +65,13 @@ describe('esqueleto de carga (P-14)', () => {
 
   it('las fotos que se leen del teléfono o del servidor pasan su espera a Photo', () => {
     const callers: Record<string, RegExp> = {
-      'CatalogScreen.tsx': /<Photo uri=\{uri\} pending=\{pending\}/g,
+      'CatalogScreen.tsx': /<PhotoCard [^>]*uri=\{uri\} pending=\{pending\}/,
       'OrderDetail.tsx': /<PhotoFrame uri=\{photo\} pending=\{photoPending\}/,
       'QuoteFlow.tsx': /<PhotoFrame uri=\{image\} pending=\{imagePending\}/,
-      'RamoScreen.tsx': /pending=\{!photoUri && storedPhotoPending\}/,
-      'InsumoScreen.tsx': /pending=\{!photoUri && storedPhotoPending\}/,
+      'PhotoField.tsx': /<PhotoFrame uri=\{photo\.uri\} pending=\{photo\.pending\}/,
     };
     for (const [file, pattern] of Object.entries(callers)) expect(source(file), file).toMatch(pattern);
-    expect(source('CatalogScreen.tsx').match(/<Photo uri=\{uri\} pending=\{pending\}/g)).toHaveLength(2);
+    expect(source('CatalogScreen.tsx')).toContain('<PhotoFrame uri={uri} pending={pending} size="mini" />');
   });
 
   it('no se usa para guardar ni para sincronizar', () => {
