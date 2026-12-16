@@ -19,7 +19,7 @@ import {
   keptOrdersText, lossText, offOrdersText, ordersUsing, overlapText, questionText, readClock, readNoDeliveryDate, removableShifts, SHORT_DAYS, waitingText, WEEK, weekdaysText,
 } from './deliveryRules';
 import { Body, Button, Notice, scalableSize, Tap, TextAction, Toggle } from './kit';
-import { SheetField } from './NewClientSheet';
+import { SheetField } from './SheetField';
 import { KeyboardRoom, Modal } from './sheet';
 import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';

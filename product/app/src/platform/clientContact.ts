@@ -1,7 +1,8 @@
 import { Linking } from 'react-native';
 import { completePhone } from '../quote/phone';
 
-export function openClientContact(action: 'write' | 'call', phone: string | null): Promise<unknown> {
+/** `write` abre WhatsApp; `sms`, un mensaje de texto. Quien llama decide cuál: un teléfono no dice que haya WhatsApp. */
+export function openClientContact(action: 'write' | 'sms' | 'call', phone: string | null): Promise<unknown> {
   if (!phone || completePhone(phone) !== phone) return Promise.resolve();
-  return Linking.openURL(action === 'write' ? `https://wa.me/${phone.slice(1)}` : `tel:${phone}`);
+  return Linking.openURL(action === 'write' ? `https://wa.me/${phone.slice(1)}` : `${action === 'sms' ? 'sms' : 'tel'}:${phone}`);
 }

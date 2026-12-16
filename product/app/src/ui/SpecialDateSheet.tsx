@@ -5,7 +5,7 @@ import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import type { SessionApi } from '../shell/useSession';
 import { formatSpecialDate, mexicanDate, readSpecialDay, type SpecialDate } from '../specialDates/dates';
 import { Button, Notice, scalableSize, TextAction } from './kit';
-import { SheetField } from './NewClientSheet';
+import { SheetField } from './SheetField';
 import { KeyboardRoom, Modal } from './sheet';
 import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, radius, space, type } from './theme';
