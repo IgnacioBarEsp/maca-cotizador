@@ -80,7 +80,8 @@ export function InsumoScreen({ api, material, initialName = '', backLabel, onBac
   const [problem, setProblem] = useState('');
   const [inUse, setInUse] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
-  const [more, setMore] = useState(false);
+  // Si la cuenta rechazó su foto, la ficha abre con la foto y su aviso a la vista.
+  const [more, setMore] = useState(photo.rejected);
   const [menu, setMenu] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const writing = useRef(false);
@@ -127,6 +128,13 @@ export function InsumoScreen({ api, material, initialName = '', backLabel, onBac
     }
   };
 
+  /** Mientras se escribe, la ficha no acepta otro toque ni cambios: al terminar sale sin preguntar. */
+  const lock = <T,>(task: Promise<T>): Promise<T> => {
+    writing.current = true;
+    setSaving(true);
+    return task.finally(() => { writing.current = false; setSaving(false); });
+  };
+
   const remove = async () => {
     if (!material) return false;
     const result = await api.change((deps) => removeMaterial(deps, material.id));
@@ -136,15 +144,16 @@ export function InsumoScreen({ api, material, initialName = '', backLabel, onBac
   };
 
   const toggleOffer = async () => {
+    if (writing.current) return;
     setMenu(false);
     // Con cambios sin guardar, esto es un cambio más: se guarda con los otros.
     if (dirty || !material) { setActiveState(!active); setInUse(null); return; }
     if (!active) {
-      const ok = await api.change((deps) => setActive(deps, 'material', material.id, true).then(() => true));
+      const ok = await lock(api.change((deps) => setActive(deps, 'material', material.id, true).then(() => true)));
       if (ok) onDone(shortToast(`${material.name} se ofrece otra vez`, 'Se ofrece otra vez'));
       return;
     }
-    const result = await api.change((deps) => deactivateMaterial(deps, material.id));
+    const result = await lock(api.change((deps) => deactivateMaterial(deps, material.id)));
     if (!result) return;
     const review = priceNotes(result);
     onDone(review.length > 0 ? [`${material.name} ya no se ofrece.`, ...review].join(' ') : shortToast(`${material.name} ya no se ofrece`, 'Ya no se ofrece'),
@@ -165,9 +174,9 @@ export function InsumoScreen({ api, material, initialName = '', backLabel, onBac
         <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>{material ? material.name : 'Flor o insumo nuevo'}</Text>
         {problem ? <Notice tone="terracota" text={problem} /> : null}
         {api.message ? <Notice tone="terracota" text={api.message} /> : null}
-        {!active ? <Notice text="No se ofrece: no sale al armar ramos." action={{ label: 'Ofrecer', onPress: () => void toggleOffer() }} /> : null}
+        {!active ? <Notice text="No se ofrece: no sale al armar ramos." action={{ label: 'Ofrecer', disabled: saving, onPress: () => void toggleOffer() }} /> : null}
         {inUse ? (
-          <Notice tone="ocre" text={`No se puede borrar porque lo llevan estos ramos: ${inUse.join(', ')}.`} action={{ label: 'Dejar de ofrecer', onPress: () => void toggleOffer() }} />
+          <Notice tone="ocre" text={`No se puede borrar porque lo llevan estos ramos: ${inUse.join(', ')}.`} action={{ label: 'Dejar de ofrecer', disabled: saving, onPress: () => void toggleOffer() }} />
         ) : null}
         <SystemField label="Nombre" value={name} onChangeText={setName} placeholder="Girasol" autoFocus={!material && initialName === ''} editable={!saving} />
         <View style={styles.group}>

@@ -6,11 +6,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 type Props = Record<string, any>;
 const ui = vi.hoisted(() => {
-  const kinds = ['rows', 'cards', 'buttons', 'icons', 'fields', 'chips', 'segments', 'steppers', 'switches', 'sheets', 'confirms', 'notices', 'empties'] as const;
+  const kinds = ['rows', 'cards', 'buttons', 'icons', 'fields', 'chips', 'segments', 'steppers', 'switches', 'sheets', 'confirms', 'notices', 'empties', 'presses'] as const;
   const maps = Object.fromEntries(kinds.map((kind) => [kind, new Map<string, Record<string, any>>()])) as Record<(typeof kinds)[number], Map<string, Record<string, any>>>;
   const state = {
     ...maps, texts: [] as string[], tabs: null as Record<string, any> | null, search: null as Record<string, any> | null, create: null as Record<string, any> | null,
-    photo: null as Record<string, any> | null, toasts: [] as { text: string; onUndo?: () => void }[],
+    photo: null as Record<string, any> | null, toasts: [] as { text: string; onUndo?: () => void }[], scrolls: [] as string[],
     reset() { for (const kind of kinds) maps[kind].clear(); state.texts = []; state.create = null; },
   };
   return state;
@@ -27,22 +27,28 @@ vi.mock('react-native', async () => {
     useEffect(() => { onLayout?.({ nativeEvent: { layout: { width: 360, height: 640 } } }); }, []);
     return h(Fragment, null, children);
   };
-  const list = ({ data, renderItem, ListHeaderComponent, ListFooterComponent, ListEmptyComponent }: Props) =>
-    h(Fragment, null, ListHeaderComponent, data.length === 0 ? ListEmptyComponent
+  const list = ({ ref, testID, data, renderItem, ListHeaderComponent, ListFooterComponent, ListEmptyComponent }: Props) => {
+    useEffect(() => { ref?.({ scrollToOffset: ({ offset }: { offset: number }) => ui.scrolls.push(`${testID} ${offset}`) }); }, []);
+    return h(Fragment, null, ListHeaderComponent, data.length === 0 ? ListEmptyComponent
       : data.map((item: { id: string }, index: number) => h(Fragment, { key: item.id }, renderItem({ item, index }))), ListFooterComponent);
+  };
+  const press = (props: Props) => { if (props.accessibilityLabel) ui.presses.set(props.accessibilityLabel, props); return box(props); };
   return {
     Platform: { OS: 'android' }, StyleSheet: { create: <T,>(styles: T) => styles, absoluteFill: {} },
-    View: box, ScrollView: box, FlatList: list, Pressable: box, Image: () => null,
+    View: box, ScrollView: box, FlatList: list, Pressable: press, Image: () => null,
     Text: ({ children }: Props) => { ui.texts.push(textOf(children).replace(/\u00a0/g, ' ')); return null; },
   };
 });
 vi.mock('lucide-react-native', () => ({ Plus: () => null, X: () => null, EllipsisVertical: () => null, Camera: () => null }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'ramo-nuevo', getRandomBytes: () => new Uint8Array(16) }));
 vi.mock('../platform/sounds', () => ({ playSound() {} }));
-vi.mock('../platform/photo', () => ({ takePhoto: async () => ({ cancelled: true }) }));
+vi.mock('../platform/photo', () => ({ takePhoto: vi.fn(async () => ({ cancelled: true })) }));
 vi.mock('./textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => 1 }));
 vi.mock('./useImage', () => ({ useImageSource: () => ({ uri: null, pending: false }), rememberImage() {} }));
-vi.mock('./PhotoField', () => ({ PhotoField: ({ photo }: Props) => { ui.photo = photo; return null; } }));
+vi.mock('./PhotoField', async (importOriginal) => {
+  const { PhotoField: Real } = await importOriginal<typeof import('./PhotoField')>();
+  return { PhotoField: (props: Parameters<typeof Real>[0]) => { ui.photo = props.photo; return createElement(Real, props); } };
+});
 vi.mock('./ImportScreen', () => ({ ImportScreen: () => null, pickSheetFile: async () => null, releaseOnReturn: () => () => undefined }));
 vi.mock('./system/SystemProvider', () => ({ useSystem: () => ({ c: new Proxy({}, { get: () => '#000' }), t: new Proxy({}, { get: () => ({}) }), reduced: true, scheme: 'dia' }) }));
 vi.mock('./system/Toast', () => ({
@@ -77,10 +83,14 @@ vi.mock('../catalog/repository', async (importOriginal) => ({
 }));
 
 import { modelInputOf, readCatalog, removeMaterial, saveMaterial, saveModel, setActive, type Catalog, type MaterialRecord, type ModelRecord } from '../catalog/repository';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { readImage } from '../catalog/images';
+import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { CatalogScreen, type CatalogResult } from './CatalogScreen';
 import { InsumoScreen, insumoBlocked } from './InsumoScreen';
 import { RamoScreen } from './RamoScreen';
+import { PHOTO_REJECTED } from './usePhotoDraft';
 
 const spies = { active: vi.mocked(setActive), material: vi.mocked(saveMaterial), model: vi.mocked(saveModel), removeMaterial: vi.mocked(removeMaterial) };
 const { factors, pricing } = readCatalog([]);
@@ -137,7 +147,7 @@ beforeAll(async () => {
 afterAll(() => {
   Object.assign(globals, { IS_REACT_ACT_ENVIRONMENT: previous.act, document: previous.document, window: previous.window, requestAnimationFrame: previous.raf, cancelAnimationFrame: previous.caf });
 });
-beforeEach(() => { Object.values(spies).forEach((spy) => spy.mockClear()); ui.toasts = []; });
+beforeEach(() => { Object.values(spies).forEach((spy) => spy.mockClear()); ui.toasts = []; ui.scrolls = []; });
 afterEach(async () => {
   if (root) await act(async () => root?.unmount());
   root = null;
@@ -197,6 +207,15 @@ describe('Catálogo montado', () => {
     await redraw();
     await tap(ui.create!, 'Crear');
     expect(open.insumo).toHaveBeenCalledWith(null, 'Girasol');
+  });
+
+  it('escribir en el buscador devuelve las dos listas al principio', async () => {
+    await show(apiOf(catalogOf([luna])));
+    await act(async () => { ui.tabs!.onChange('insumos'); });
+    await redraw();
+    ui.scrolls = [];
+    await act(async () => { ui.search!.onChangeText('luna'); });
+    expect([...ui.scrolls].sort()).toEqual(['catalog-panel-insumos 0', 'catalog-panel-ramos 0']);
   });
 
   it('al volver de una ficha: lo corto pasa como aviso con «Deshacer»; lo largo se queda arriba', async () => {
@@ -314,6 +333,60 @@ describe('ficha del ramo montada', () => {
     expect(spies.active).toHaveBeenLastCalledWith(deps, 'model', 'r-luna', true);
   });
 
+  it('un renglón cuya flor ya no existe se puede quitar aunque no haya otra que elegir', async () => {
+    const orphan: ModelRecord = { ...luna, recipe: [...luna.recipe, { materialId: 'm-borrado', measure: 'unidad', qty: '2', alternatives: [] }] };
+    await show(orphan, apiOf(catalogOf([orphan], [rose])));
+    await row('Ya no está en tu catálogo');
+    expect(ui.sheets.has('Cambiar por otra')).toBe(true);
+    await button('Quitar del ramo');
+    expect(ui.rows.has('Ya no está en tu catálogo')).toBe(false);
+    await button('Guardar');
+    expect(spies.model.mock.calls[0]![2].recipe.map(({ materialId }) => materialId)).toEqual(['m-rosa']);
+  });
+
+  it('mientras «Ofrecer» se escribe, otro toque no lo repite', async () => {
+    let finish: (value: boolean) => void = () => undefined;
+    const change = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+    await show(brisa, apiOf(catalogOf([brisa]), { change }));
+    const offer = [...ui.notices.values()].find((notice) => notice.action?.label === 'Ofrecer')!.action;
+    await act(async () => { offer.onPress(); offer.onPress(); });
+    await redraw();
+    expect(change).toHaveBeenCalledTimes(1);
+    expect([...ui.notices.values()].find((notice) => notice.action?.label === 'Ofrecer')!.action.disabled).toBe(true);
+    await act(async () => { finish(true); });
+    await redraw();
+    expect([...ui.notices.values()].find((notice) => notice.action?.label === 'Ofrecer')?.action.disabled ?? false).toBe(false);
+  });
+
+  it('la foto se toma, se guarda con la ficha y se puede quitar', async () => {
+    const store = new MemoryRecordStore();
+    const image = { type: 'image/png', base64: 'aW1hZ2U=' };
+    vi.mocked(takePhoto).mockResolvedValueOnce({ image } as never);
+    await show(luna, apiOf(catalogOf([luna]), { session: { linkedCode: 'L0', store } }));
+    await tap(ui.presses.get('Agregar una foto'), 'la foto');
+    expect(['Tomar foto', 'Elegir de tus fotos', 'Quitar la foto'].map((label) => ui.rows.has(label))).toEqual([true, true, false]);
+    await row('Tomar foto');
+    expect(takePhoto).toHaveBeenLastCalledWith('camera');
+    expect(ui.sheets.has('Foto')).toBe(false);
+    const key = ui.photo!.key as string;
+    // Hasta guardar la ficha, la foto no se escribe en el teléfono.
+    expect(await readImage(store, key)).toBeNull();
+    await button('Guardar');
+    expect(spies.model.mock.calls[0]![2].photoKey).toBe(key);
+    expect(await readImage(store, key)).toEqual(image);
+    // Otro día: el ramo ya trae su foto.
+    await act(async () => root?.unmount());
+    const withPhoto = { ...luna, photoKey: key };
+    await show(withPhoto, apiOf(catalogOf([withPhoto]), { session: { linkedCode: 'L0', store } }));
+    await tap(ui.presses.get('Cambiar la foto'), 'la foto');
+    await row('Elegir de tus fotos');
+    expect(takePhoto).toHaveBeenLastCalledWith('library');
+    await row('Quitar la foto');
+    expect(ui.sheets.has('Foto')).toBe(false);
+    await button('Guardar');
+    expect(spies.model.mock.calls[1]![2].photoKey).toBeNull();
+  });
+
   it('un ramo guardado con todo en orden se abre sin cambios', async () => {
     const full: ModelRecord = { ...luna, description: 'Doce rosas', variants: [{ id: 'v', label: 'Grande', multiplier: '1.5000' }] };
     expect(modelInputOf(full).variants[0]?.multiplier).toBe('1.5000');
@@ -358,6 +431,16 @@ describe('ficha de una flor o un insumo montada', () => {
     await write('Precio del paquete', '310');
     await button('Guardar');
     expect(on.done).toHaveBeenCalledTimes(1);
+  });
+
+  it('si la cuenta rechazó su foto, la ficha abre con el aviso a la vista', async () => {
+    const material = { ...rose, photoKey: 'a'.repeat(32) };
+    const api = apiOf(catalogOf([luna]), { rejectedPhotoKeys: new Set([material.photoKey]) });
+    await mount(() => createElement(InsumoScreen, { api, material, backLabel: 'Catálogo', onBack() {}, onDirtyChange: on.dirty, leaving, onStay: on.stay, onLeave: on.leave, onDone: on.done }));
+    expect(ui.notices.has(PHOTO_REJECTED)).toBe(true);
+    await act(async () => root?.unmount());
+    await show(rose);
+    expect(ui.presses.has('Agregar una foto')).toBe(false);
   });
 
   it('uno nuevo que llega con su nombre ya es algo que guardar; uno vacío, no', async () => {

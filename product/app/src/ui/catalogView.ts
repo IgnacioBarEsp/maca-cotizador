@@ -6,7 +6,7 @@ import { modelCost, type BouquetPriceImpact, type MaterialRecord, type ModelReco
 import { baseFactor, unitPriceCents } from './labels';
 import { spacing } from './system/tokens';
 
-/** Igual a `TOAST_MAX_CHARS` de system/Toast, sin importar react-native aquí; lo compara catalogView.test. */
+/** Igual a `TOAST_MAX_CHARS` de system/Toast, sin importar react-native aquí; lo compara system/Toast.test. */
 export const TOAST_ROOM = 44;
 
 /** El precio al 100 % de la receta y de cada tamaño; `null` donde la receta no se puede costear. */
