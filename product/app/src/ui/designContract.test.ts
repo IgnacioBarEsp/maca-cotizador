@@ -19,12 +19,7 @@ const hasAgendaListFilterContract = (screen: string) =>
   ['<TitleFilter', '<SearchBox', 'DAYS', 'AGENDA_TABS', 'agendaOrders'].every((piece) => screen.includes(piece))
   && !/<(?:PaperSegments|Eyebrow|GoldDrawing|OrderEmpty|Chips|Tag|Card|AmountPanel)\b/.test(screen);
 
-const hasBouquetSheetInPlaceContract = (text: string) =>
-  ['<RecipeRow', '<Stepper', '<RecipeAddRow', '<SearchBox', 'styles.recipe', 'bouquetPriceForSize'].every((piece) => text.includes(piece))
-  && !/\b(?:InsumoPicker|PriceBox|color\.softGold)\b|<(?:Chips|Eyebrow|PaperSegments|AmountPanel|Card|Tag)\b/.test(text);
-
 const orderScreens = {
-  'StoreSale.tsx': ['<OrderWrite', '<OrderPaymentMethods', 'type.bigPrice'],
   'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
   'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
   'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
@@ -184,8 +179,8 @@ function findBoxedButtons(file: string, text: string): string[] {
  * P-53, tarea 3.6 (Fable por delegación de Ignacio, 15 dic, noche; ESPECIFICACION §2.7): los botones de contorno se reparten
  * por su papel y nunca hay dos llenos a la vista. Lo que convive con un lleno es secundario con raya.
  */
-const ROLE_FILES = ['CatalogScreen.tsx', 'DeliverySheets.tsx', 'DeviceScreen.tsx', 'ImportScreen.tsx', 'MaxSecuritySheet.tsx',
-  'NewClientSheet.tsx', 'OrderDetail.tsx', 'OrderOutcome.tsx', 'PeopleSection.tsx', 'RamoScreen.tsx', 'SeasonResultsScreen.tsx',
+const ROLE_FILES = ['DeliverySheets.tsx', 'DeviceScreen.tsx', 'ImportScreen.tsx', 'MaxSecuritySheet.tsx',
+  'NewClientSheet.tsx', 'OrderDetail.tsx', 'OrderOutcome.tsx', 'PeopleSection.tsx', 'SeasonResultsScreen.tsx',
   'SettingsScreen.tsx', 'SpecialDateSheet.tsx', 'StaleViewNotice.tsx', 'StoreSale.tsx', 'ZonesScreen.tsx'];
 
 function buttonRoleViolations(read: (name: string) => string): string[] {
@@ -236,12 +231,6 @@ function houseActionViolations(read: (name: string) => string): string[] {
     violations.push('ventana anclada');
   }
   if (/<(?:Button|Card|Notice)\b/.test(window)) violations.push('caja en la ventana');
-  const ramo = read('RamoScreen.tsx');
-  if ((ramo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !ramo.includes("label: 'Descartar cambios', danger: true")
-    || !ramo.includes('label: `Sí, borrar «${model.name}»`, danger: true')) violations.push('confirmaciones de la ficha en la ventana');
-  if (!ramo.includes("{ label: 'Borrar ramo', danger: true,") || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
-    violations.push('texto rojo en la ficha');
-  }
   // Ronda 2, alternativa A: Cuenta va sobre el crema. P-21: el título de la sección es el nombre de la cuenta, o «Sin
   // cuenta». P-53, tarea 3.6 (Fable por delegación de Ignacio), sustituye al contorno de P3: su única acción es el lleno B3,
   // dibujado por el botón del sistema, y el kit ya no tiene contorno ni opacidad para un botón apagado.
@@ -249,10 +238,6 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!/<View style=\{styles\.account\}>\s*\{linked \? \(\s*<>\s*<Heading>/.test(device)) violations.push('cuenta sin tarjeta');
   if (!device.includes(`<Button variant="filled" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
     || /^\s*outline: \{/m.test(kit) || !kit.includes("level={variant === 'filled' ? 'primario' : 'secundario'}")) violations.push('lleno en Tu cuenta');
-  // #204: la ficha del insumo y la conversión a pedido confirman con la misma ventana que la ficha del ramo.
-  const insumo = read('InsumoScreen.tsx');
-  if ((insumo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !insumo.includes("{ label: 'Descartar cambios', danger: true")
-    || !insumo.includes('label: `Sí, borrar «${material.name}»`, danger: true')) violations.push('confirmaciones del insumo en la ventana');
   return violations;
 }
 
@@ -317,9 +302,6 @@ function largeTextViolations(read: (name: string) => string): string[] {
   if (!share.includes('<ActionFooter figure={shared?.finalPrice}')) violations.push('total apilado');
   const card = read('quoteCardParts.tsx');
   if (!card.includes('<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.hero, styles.center')) violations.push('precio en una línea');
-  const catalog = read('CatalogScreen.tsx');
-  if (!catalog.includes('<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}')
-    || !styleIn(catalog, 'title').includes('...displayTitle')) violations.push('título de Catálogo en una línea');
   const total = card.split('testID="bloque-precio"')[1]?.split('<View style={styles.shop}>')[0] ?? '';
   if (!total) violations.push('piezas de #190');
   for (const [file, text] of [['quoteCardParts.tsx', total], ['kit.tsx', nav]] as const) {
@@ -415,13 +397,10 @@ function editableLineViolations(read: (name: string) => string): string[] {
   if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
     violations.push('línea de escritura');
   }
-  for (const file of ['ClientRelationships.tsx', 'RamoScreen.tsx', 'InsumoScreen.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
+  for (const file of ['ClientRelationships.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
     if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
       violations.push(`subrayado propio en ${file}`);
     }
-  }
-  for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx']) {
-    if (!read(file).includes('<EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>')) violations.push(`nombre sin subrayado en ${file}`);
   }
   return violations;
 }
@@ -440,14 +419,11 @@ function waveOneViolations(read: (name: string) => string): string[] {
   for (const file of ['PriceEditor.tsx', 'PriceCalculator.tsx']) {
     if (!read(file).includes("keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))")) violations.push(`cifra sola en ${file}`);
   }
-  if (!read('CatalogScreen.tsx').includes('{keepTogether(` · ${detail}`)}')) violations.push('unidad sola en Insumos');
   const orderKit = read('OrderKit.tsx');
   if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
     || !/footer:\s*\{[^}]*paddingHorizontal:\s*space\.xl\b/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
   if (!read('../shell/Root.tsx').includes("'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'")) violations.push('A-14 bienvenida');
   const ramo = read('RamoScreen.tsx');
-  if (!ramo.includes('nameColumn: { minWidth: 0 }') || !/nameInput: \{[^}]*minWidth: 0/.test(ramo)) violations.push('A-15 nombre que no empuja');
-  if (!ramo.includes('titleRow: { gap: space.xs }') || !ramo.includes('{sizes.length > 0 && (')) violations.push('A-16 línea del precio');
   if (!ramo.includes('const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());')
     || !ramo.includes('saveModel(model ? deps : { ...deps, newId: () => bouquetId }')) violations.push('A-17 ramo nuevo con su id');
   if (!read('HelpScreen.tsx').includes('<Body>{storageLine}</Body>')) violations.push('A-26 dónde viven los datos');
@@ -671,26 +647,6 @@ describe('contrato visual', () => {
     expect(contrast(color.switchOff, color.paper)).toBeGreaterThanOrEqual(3);
   });
 
-  // P-50 (lote 4) reemplaza en el editor la receta de RecipeRow sin tarjeta: allí la receta va en la tarjeta de superficie
-  // del sistema base, con el selector en cada renglón (prueba de abajo). La ficha del ramo sigue igual.
-  it.each(['RamoScreen.tsx'])('%s arma la receta con RecipeRow sin tarjeta alrededor', (file) => {
-    const text = source(file);
-    expect(text).toContain('<RecipeRow');
-    expect(text).toContain('style={styles.recipe}');
-    // Every stepper sits inside a recipe row, never stacked under the name with its own buttons below.
-    expect(text.match(/<Stepper/g)?.length).toBe(text.match(/stepper=\{<Stepper/g)?.length);
-    expect(text).not.toMatch(/<Row>\s*<Button compact variant="quiet" label="Cambiar por…"/);
-  });
-
-  it('la ficha del ramo edita receta y tamaños en el lugar sin InsumoPicker, chips ni eyebrows', () => {
-    const sheet = source('RamoScreen.tsx');
-    expect(hasBouquetSheetInPlaceContract(sheet)).toBe(true);
-    for (const forbidden of ['InsumoPicker', '<Chips', '<Eyebrow', '<PaperSegments', '<AmountPanel', '<Card', 'color.softGold']) {
-      expect(hasBouquetSheetInPlaceContract(sheet + `${forbidden} />`)).toBe(false);
-    }
-  });
-
-
   it('la ola 1 deja una sola forma de fecha, cifras enteras y el margen de 20 (A-03 a A-05)', () => {
     expect(waveOneViolations(source)).toEqual([]);
   });
@@ -702,12 +658,8 @@ describe('contrato visual', () => {
     ['fecha suelta en OrderPayments.tsx', 'OrderPayments.tsx', '{formatShopDate(recoveredInfo.effectiveDate, today)}', '{recoveredInfo.effectiveDate}'],
     ['cifra sola en PriceEditor.tsx', 'PriceEditor.tsx', "{keepTogether(gain < 0 ? 'pierdes '", "{(gain < 0 ? 'pierdes '"],
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
-    ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
     ['margen de 20', 'OrderDetail.tsx', 'paddingHorizontal: space.xl, paddingVertical: space.sm', 'paddingHorizontal: space.xs, paddingVertical: space.sm'],
     ['A-14 bienvenida', '../shell/Root.tsx', "'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'", "'Crea una clave de 10 letras o más.'"],
-    ['A-15 nombre que no empuja', 'RamoScreen.tsx', 'nameColumn: { minWidth: 0 }', 'nameColumn: { minWidth: 160 }'],
-    ['A-16 línea del precio', 'RamoScreen.tsx', 'titleRow: { gap: space.xs }', "titleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }"],
-    ['A-16 línea del precio', 'RamoScreen.tsx', '{sizes.length > 0 && (', '{true && ('],
     ['A-17 ramo nuevo con su id', 'RamoScreen.tsx', '{ ...deps, newId: () => bouquetId }', '{ ...deps }'],
     ['A-26 dónde viven los datos', 'HelpScreen.tsx', '<Body>{storageLine}</Body>', '<Body>{storageLabel}</Body>'],
   ])('la ola 1 detecta %s en una copia modificada', (rule, file, before, after) => {
@@ -723,8 +675,6 @@ describe('contrato visual', () => {
     ['subrayado de lectura', 'kit.tsx', 'recipeEditableText: { flexShrink: 1 },', "recipeEditableText: { flexShrink: 1, textDecorationLine: 'underline' },"],
     ['lápiz al final', 'kit.tsx', '<Icon name="pencil" size={14} />\n      </View>\n    </View>\n  );\n}\n\n/** An action written', '</View>\n    </View>\n  );\n}\n\n/** An action written'],
     ['línea de escritura', 'kit.tsx', '{ borderBottomWidth: 1, borderBottomColor: color.clientEditable }', '{ borderBottomWidth: 1.5, borderBottomColor: color.clientEditable }'],
-    ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...displayTitle },', "nameText: { ...displayTitle, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
-    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableValue maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.nameText}>{name}</EditableValue>', '<Text style={styles.nameText}>{name}</Text>'],
   ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
   });
@@ -826,58 +776,38 @@ describe('contrato visual', () => {
     expect(text).not.toMatch(/<View style=\{styles\.grid\}>\s*\{ramos\.map/);
   });
 
-  it('Catálogo B conserva pestañas accesibles, cuadrícula medida y cero chips, eyebrows, tarjetas blancas o dorados extra', () => {
-    const catalogViolations = (text: string): string[] => {
-      const violations = reorganizedViolations(text);
-      if (/<(?:Segmented|Card|CatalogMenu)\b/.test(text)) violations.push('pieza retirada de Catálogo');
-      if (/\bbackgroundColor:\s*(?:color\.paper|'#fff|#fffdf9|white)\b/i.test(text)) violations.push('tarjeta blanca');
-      if (/color\.(?:gold|goldText|goldInk|softGold|priceSelected|logoGold\w*)\b|variant="gold"|<(?:BowRule|GoldRibbon|GoldDrawing)\b/.test(text)) {
-        violations.push('dorado extra');
-      }
-      if (!text.includes('accessibilityRole="tablist"') || !text.includes('accessibilityRole="tab"')) {
-        violations.push('pestañas accesibles');
-      }
-      if (!text.includes('Math.floor((innerWidth - space.md * (columns - 1)) / columns)')) {
-        violations.push('columnas medidas');
-      }
-      return violations;
-    };
+  // F5 (#416): Catálogo, el ramo y el insumo van en el sistema nuevo. Reemplaza a «Catálogo B», a la ficha editada en el
+  // lugar (P-33, P-53 regla 7) y a la ficha del insumo de #120: cada dato se cambia en su hoja y hay un solo lleno al pie.
+  it.each(['CatalogScreen.tsx', 'RamoScreen.tsx', 'InsumoScreen.tsx', 'PhotoField.tsx'])('%s usa solo el sistema nuevo: sin piezas del kit, colores a mano ni texto cortado', (file) => {
+    const systemViolations = (text: string): string[] => [
+      ...(/from '\.\/(?:kit|theme|OrderKit|EditorialKit|art)'/.test(text) ? ['pieza del kit anterior'] : []),
+      ...(/#[\da-f]{3,8}\b|\brgba?\(/i.test(text.replace(/#\d{3}\b/g, '')) ? ['color a mano'] : []),
+      ...(/\b(?:numberOfLines|ellipsizeMode|adjustsFontSizeToFit)\s*=/.test(text) ? ['texto cortado'] : []),
+      ...(/\bfont(?:Size|Family)\s*:/.test(text) ? ['letra a mano'] : []),
+    ];
+    expect(systemViolations(source(file))).toEqual([]);
+    expect(systemViolations(source(file) + "\nimport { Button } from './kit';\nconst x = { color: '#ffffff', fontSize: 12 };\n<Text numberOfLines={1} />;")).toHaveLength(4);
+  });
 
-    const catalog = source('CatalogScreen.tsx');
-    expect(catalogViolations(catalog)).toEqual([]);
-    expect(styleOf('CatalogScreen.tsx', 'card')).not.toMatch(/\b(width|maxWidth|flexGrow)\s*:/);
-    for (const [rule, before, after] of [
-      ['píldora', '<Text style={styles.cardName}>', '<Tag tone="gold">Nuevo</Tag><Text style={styles.cardName}>'],
-      ['píldora', '<Text style={styles.cardName}>', '<Chips options={[]} value="" onChange={() => {}} /><Text style={styles.cardName}>'],
-      ['etiqueta sobre el título', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}', '<Eyebrow>Catálogo</Eyebrow><Text style={styles.title}'],
-      ['etiqueta sobre el título', '<Text style={styles.cardName}>', '<Text style={type.label}>Flores</Text><Text style={styles.cardName}>'],
-      ['pieza retirada de Catálogo', 'accessibilityRole="tablist"', 'accessibilityRole="tablist" /><Segmented'],
-      ['tarjeta blanca', 'card: { alignSelf: \'stretch\' },', 'card: { alignSelf: \'stretch\', backgroundColor: color.paper },'],
-      ['dorado extra', 'color: color.ink', 'color: color.goldText'],
-      ['texto cortado', '<Text style={styles.cardName}>', '<Text numberOfLines={2} style={styles.cardName}>'],
-    ] as const) {
-      withMutatedCopy('CatalogScreen.tsx', before, after, (read) => {
-        expect(catalogViolations(read('CatalogScreen.tsx'))).toContain(rule);
-      });
-    }
+  it('salir de una ficha con cambios ofrece «Guardar» primero, y «Descartar» y «Seguir editando» (5.3)', () => {
+    const leave = source('system/LeaveSheet.tsx');
+    const order = ['label="Guardar"', 'label="Descartar"', 'label="Seguir editando"'].map((label) => leave.indexOf(label));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx']) expect(source(file)).toContain('<LeaveSheet open={leaving}');
+    expect(source('../nav/Navigator.tsx')).toContain('usePreventRemove(dirty && !finished');
   });
 
   // P-53, tarea 3.6: el contorno de P-04 y P-33 pasa al lleno B3; cada estado de la carga sigue con una sola acción.
-  it('P-04 A: la carga es una pantalla con un solo lleno por estado, «Nuevo» es palabra de tinta y «Cotizar a partir de este ramo» es el lleno al pie (P-33)', () => {
+  it('P-04 A: la carga es una pantalla con un solo lleno por estado, y la ficha del ramo cotiza con el suyo al pie', () => {
     const screen = source('ImportScreen.tsx');
     expect(screen.match(/<Button variant="filled"/g)).toHaveLength(3);
     expect(screen).not.toMatch(/<Button(?![^>]*variant="filled")/);
     expect(screen).toContain('fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT)');
-    const catalog = source('CatalogScreen.tsx');
-    expect(styleOf('CatalogScreen.tsx', 'cardNew')).toContain('color: color.ink');
-    expect(catalog).not.toMatch(/<(?:Tag|Chips|Badge)\b/);
     const ramo = source('RamoScreen.tsx');
-    expect(ramo).toContain('<Button variant="filled" label="Cotizar a partir de este ramo"');
-    expect(ramo).toContain('footer={footer}');
-    expect(ramo).not.toContain('Cotizar este ramo');
-    // P-33: ⋮ only for the rare actions of the whole screen, never for quoting or saving.
-    expect(ramo).toContain("<Icon name=\"menu\" size={22} />");
-    expect(ramo).not.toMatch(/Otras opciones/);
+    expect(ramo).toContain('<SystemButton label="Cotizar este ramo"');
+    // ⋮ solo para lo raro de toda la ficha, nunca para cotizar o guardar (P-33).
+    expect(ramo.split("return { title: model?.name ?? 'Ramo'")[1]?.split('const open = sheet()')[0]).not.toMatch(/Cotizar este|Guardar/);
   });
 
   it('P-05 B: buscar encuentra o crea, y la clienta nueva va en una hoja de dos datos con un solo lleno (P-53, 3.6)', () => {
@@ -899,68 +829,6 @@ describe('contrato visual', () => {
     expect(sheet).not.toMatch(/(?:owner|client)\.(?:phone|notes)|phoneForDisplay/);
   });
 
-  it('el borde del buscador de Catálogo contrasta al menos 3:1 con crema y papel', () => {
-    expect(source('CatalogScreen.tsx')).toMatch(/<SearchBox\s+compact\s+focusFrame/);
-    expect(styleOf('kit.tsx', 'searchCompact')).toContain('borderColor: color.clientEditable');
-    expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
-    expect(contrast(color.clientEditable, color.paper)).toBeGreaterThanOrEqual(3);
-  });
-
-  it('la ficha del insumo va en el lugar, su foto se toca y abre la ventana que nace de la cámara, sin cajas blancas, y un insumo sin foto se dibuja suelto (#120)', () => {
-    const sheetViolations = (text: string): string[] => {
-      const violations: string[] = [];
-      const picker = text.split('<PhotoPicker')[1]?.split('/>')[0] ?? '';
-      if (!picker.includes('height={172}')) violations.push('foto de 172 px');
-      if (!text.includes('<PhotoPicker')) violations.push('foto que se toca');
-      for (const label of ['Guardar insumo', 'Compra', 'Unidad en la receta', 'Tipo', 'Precio de temporada', 'Más detalles']) {
-        if (!text.includes(`'${label}'`) && !text.includes(`"${label}"`)) violations.push(`fila ${label}`);
-      }
-      if (/bouquetFor\(/.test(text)) violations.push('ramo envuelto');
-      if (/<(Button|Chips|Choice|Field|Card|Tag)\b/.test(text)) violations.push('caja blanca o formulario');
-      return violations;
-    };
-    const optionViolations = (text: string): string[] => {
-      const block = text.split('export const PhotoPicker')[1]?.split('\nexport ')[0] ?? '';
-      const violations: string[] = [];
-      for (const label of ['Tomar foto', 'Elegir de tus fotos', 'Quitar la foto']) {
-        if (!block.includes(`"${label}"`)) violations.push(`opción ${label}`);
-      }
-      for (const icon of ['camera', 'image', 'minus']) {
-        if (!block.includes(`<Icon name="${icon}"`)) violations.push(`ícono ${icon}`);
-      }
-      if (!block.includes('style={styles.photoCamera}')) violations.push('cámara en la esquina');
-      if (!block.includes('<Modal') || !block.includes('measureInWindow')) violations.push('ventana de la casa anclada');
-      // Both placements, under and above the camera, grow from its center.
-      if ((block.match(/transformOrigin: `\$\{originX\}px/g) ?? []).length < 2) violations.push('nace de la cámara');
-      if (/<Button\b/.test(block)) violations.push('caja blanca');
-      return violations;
-    };
-    expect(sheetViolations(source('InsumoScreen.tsx'))).toEqual([]);
-    expect(optionViolations(source('kit.tsx'))).toEqual([]);
-    expect(styleOf('kit.tsx', 'photoMenu')).toContain('backgroundColor: color.paper');
-    expect(styleOf('kit.tsx', 'photoCamera')).toContain('borderColor: color.clientEditable');
-    expect(source('RamoScreen.tsx')).toContain('<PhotoPicker');
-    const card = source('CatalogScreen.tsx').split('function InsumoCard')[1] ?? '';
-    expect(card).toContain('fallback={{ material: material.kind }}');
-    expect(card).not.toContain('bouquetFor(');
-    for (const [rule, before, after] of [
-      ['foto de 172 px', 'height={172}', 'height={120}'],
-      ['foto que se toca', '<PhotoPicker', '<PhotoButtons'],
-      ['ramo envuelto', 'fallback={{ material: kind }}', 'fallback={bouquetFor(name)}'],
-      ['caja blanca o formulario', '<TextAction label={saving', '<Button label={saving'],
-    ] as const) {
-      withMutatedCopy('InsumoScreen.tsx', before, after, (read) => {
-        expect(sheetViolations(read('InsumoScreen.tsx'))).toContain(rule);
-      });
-    }
-    withMutatedCopy('kit.tsx', '<Icon name="image" size={22} />', '<Button compact variant="secondary" label="Galería" onPress={onPick} />', (read) => {
-      expect(optionViolations(read('kit.tsx'))).toEqual(expect.arrayContaining(['ícono image', 'caja blanca']));
-    });
-    withMutatedCopy('kit.tsx', 'transformOrigin: `${originX}px ${-PHOTO_MENU_GAP', 'transformOrigen: `${originX}px ${-PHOTO_MENU_GAP', (read) => {
-      expect(optionViolations(read('kit.tsx'))).toContain('nace de la cámara');
-    });
-  });
-
   it('con el texto al 200 % ninguna palabra se parte: pestañas en una línea y total apilado (#190)', () => {
     expect(largeTextViolations(source)).toEqual([]);
     for (const [file, before, after, rule] of [
@@ -971,8 +839,6 @@ describe('contrato visual', () => {
       ['QuoteShareScreen.tsx', '<ActionFooter figure={shared?.finalPrice}', '<View figure={shared?.finalPrice}', 'total apilado'],
       ['quoteCardParts.tsx', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={[t.hero', '<Text style={[t.hero', 'precio en una línea'],
       ['quoteCardParts.tsx', '{shared.finalPrice}</Text>', '{shared.finalPrice}</Text><Text numberOfLines={1}>…</Text>', 'texto cortado en quoteCardParts.tsx'],
-      ['CatalogScreen.tsx', 'title: { ...displayTitle,', 'title: { ...type.display, fontSize: scalableSize(type.display.fontSize),', 'título de Catálogo en una línea'],
-      ['CatalogScreen.tsx', '<Text maxFontSizeMultiplier={TITLE_MAX_SCALE} style={styles.title}', '<Text style={styles.title}', 'título de Catálogo en una línea'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(largeTextViolations(read)).toContain(rule));
     }
@@ -1014,15 +880,10 @@ describe('contrato visual', () => {
         'transparent animationType="none" statusBarTranslucent navigationBarTranslucent>\n      <View style={styles.photoLayer}>\n        <Pressable onPress={onClose}', 'ventana anclada'],
       ['kit.tsx', '<Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>',
         '<Button compact variant="quiet" label={choice.label} onPress={choice.onPress} />', 'caja en la ventana'],
-      ['RamoScreen.tsx', "label: 'Descartar cambios', danger: true", "label: 'Salir sin guardar', danger: true", 'confirmaciones de la ficha en la ventana'],
-      ['RamoScreen.tsx', "{ label: 'Borrar ramo', danger: true,", "{ label: 'Borrar ramo',", 'texto rojo en la ficha'],
-      ['RamoScreen.tsx', '<TextAction label="Quitar" tone="danger"', '<Button compact variant="danger" label="Quitar"', 'caja blanca en RamoScreen.tsx'],
       ['DeviceScreen.tsx', '<View style={styles.account}>', '<Card>', 'cuenta sin tarjeta'],
       ['DeviceScreen.tsx', '<Button variant="filled" label={api.busy', '<Button label={api.busy', 'lleno en Tu cuenta'],
       ['kit.tsx', "level={variant === 'filled' ? 'primario' : 'secundario'}", 'level="terciario"', 'lleno en Tu cuenta'],
       ['kit.tsx', "  quiet: { bg: 'transparent', fg: color.blue },\n};", "  quiet: { bg: 'transparent', fg: color.blue },\n  outline: { bg: 'transparent', fg: color.ink, border: color.ink },\n};", 'lleno en Tu cuenta'],
-      ['InsumoScreen.tsx', '<ConfirmWindow open={leaving}', '<LeaveBar open={leaving}', 'confirmaciones del insumo en la ventana'],
-      ['InsumoScreen.tsx', '<ConfirmWindow open={confirmDelete}', '<DeleteBar open={confirmDelete}', 'confirmaciones del insumo en la ventana'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
     }
@@ -1070,10 +931,14 @@ describe('contrato visual', () => {
 
   // P-52 (lote 4, variante A de Fable) reemplaza P-02 y el punto 6 del lote 1 en «Apartar»: una sola pantalla sobre el sistema
   // base, la fecha en chips y una sola salida llena en el pie que cambia de nombre con el dinero.
-  it('P-02 muestra la venta en tienda en una pantalla sin pasos ni panel de importe', () => {
+  it('P-55 muestra la venta en tienda en una pantalla con el pie, los chips y los campos del sistema', () => {
     const sale = source('StoreSale.tsx');
     expect(hasOrderConversionSingleScreenContract(sale)).toBe(true);
-    expect(sale).toContain('variant="filled" wrapLabel');
+    expect(sale.match(/<ActionFooter\b/g)).toHaveLength(1);
+    expect(sale).toContain('<SystemField');
+    expect(sale).toContain('<Chip');
+    expect(sale).toContain('t.money');
+    expect(sale).not.toMatch(/from '\.\/(?:theme|OrderKit)'|#[0-9a-f]{3,8}\b|font(?:Family|Size)\s*:|borderRadius\s*:/i);
     expect(sale).not.toContain('<Photo');
     for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
       expect(hasOrderConversionSingleScreenContract(sale + regression)).toBe(false);

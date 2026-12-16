@@ -54,11 +54,12 @@
 
 - [ ] 5.1 Reunir por entregar, cotizaciones, entregados, Por cobrar, buscador y calendario en Pedidos. Probar vencidos y búsquedas vacías.
 - [ ] 5.2 Adaptar Catálogo, guardar al salir de un insumo y conservar el aviso de cambio de precio. Adaptar Clientas con llamada, mensaje e historial y trasladar Ajustes al icono.
+  - [x] Catálogo: cuadrícula con buscador, fichas propias del ramo y del insumo, hojas para editar y «Guardar» al salir.
 - [ ] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
 
 ## F6 Venta en tienda y cierre
 
-- [ ] 6.1 Adaptar la venta desde «+» en Pedidos. Probar pago, entrega, recuperación y reversión. Revisar los recorridos restantes.
+- [x] 6.1 Adaptar la venta desde «+» en Pedidos. Probar pago, entrega, recuperación y reversión. Revisar los recorridos restantes.
 - [ ] 6.2 Completar sin ayuda ramo conocido, presupuesto y foto. Verificar todos los pendientes visibles, fechas sin escribir y controles comunes. Actualizar mapa, cobertura y guías.
 - [ ] 6.3 Repetir `npm run sdd:ready:propose -- --issue 416` y verificar Project. Registrar evidencia de documentación, drift y superficies en readiness. Añadir los deltas de cada flujo antes de aplicarlo.
 - [ ] 6.4 Por PR ejecutar Vitest y typecheck de app y shared, flujos, OpenSpec estricto, project-os y CI. Revisar cada flujo completo una vez en teléfono con 6 a 8 capturas ficticias, accesibilidad, carga, vacío, error y sin conexión.

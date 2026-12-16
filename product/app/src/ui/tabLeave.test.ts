@@ -11,46 +11,27 @@ const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 // #264: changing tabs while editing an insumo or loading from Excel lost the work without asking.
 describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
-  it('Catálogo pasa la guarda de pestaña a la ficha del insumo y a la carga desde Excel, como a la del ramo', () => {
-    const catalog = source('CatalogScreen.tsx');
-    expect(catalog).toMatch(/<RamoScreen [^>]*onGuardChange=\{onGuardChange\}/);
-    expect(catalog).toMatch(/<InsumoScreen [^>]*onGuardChange=\{onGuardChange\}/);
-    expect(catalog).toMatch(/<ImportScreen [^>]*onGuardChange=\{onGuardChange\}/);
+  it('las fichas del ramo y del insumo son pantallas propias: cambiar de pestaña las deja como están y salir con cambios pregunta (#416)', () => {
+    const nav = source('../nav/Navigator.tsx');
+    expect(nav).toContain('<Stack.Screen name="Ramo" component={BouquetRoute} options={{ gestureEnabled: false }} />');
+    expect(nav).toContain('<Stack.Screen name="Insumo" component={SupplyRoute} options={{ gestureEnabled: false }} />');
+    expect(nav).toMatch(/usePreventRemove\(dirty && !finished, \(\{ data \}\) => setAction\(data\.action\)\)/);
+    // Descartar sigue con la salida que se detuvo; guardar o borrar sale sin volver a preguntar.
+    expect(nav).toContain('if (action) navigation.dispatch(action);');
   });
 
-  it('la ficha del insumo se registra como guarda, la suelta al cerrarse y, al descartar, sigue a la pestaña tocada', () => {
-    const insumo = source('InsumoScreen.tsx');
-    expect(insumo).toMatch(/onGuardChange\?: \(guard: null \| \(\(onLeave\?: \(\) => void\) => boolean\)\) => void/);
-    expect(insumo).toContain('onGuardChange?.(requestTabLeave);');
-    expect(insumo).toContain('return () => onGuardChange?.(null);');
-    expect(insumo).toMatch(/const requestTabLeave = useCallback\([\s\S]*tabLeave\(guardRef\.current\.saving, guardRef\.current\.dirty\)/);
-    // «Descartar cambios» closes the sheet and then goes where the florist touched; «Seguir editando» forgets it.
-    expect(insumo).toMatch(/label: 'Descartar cambios', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
-    expect(insumo).toMatch(/label: 'Seguir editando', onPress: \(\) => \{ leaveTo\.current = null; \}/);
-  });
-
-  it('la carga desde Excel se registra como guarda y pregunta con la ventana de la casa antes de perder el avance', () => {
+  it('salir de la carga desde Excel con avance pregunta con la ventana de la casa; descartar sale y avisa a Catálogo', () => {
     const screen = source('ImportScreen.tsx');
-    expect(screen).toMatch(/onGuardChange\?: \(guard: null \| \(\(onLeave\?: \(\) => void\) => boolean\)\) => void/);
-    expect(screen).toContain('onGuardChange?.(requestTabLeave);');
-    expect(screen).toContain('return () => onGuardChange?.(null);');
-    expect(screen).toMatch(/const requestTabLeave = useCallback\([\s\S]*tabLeave\(writing\.current, progressRef\.current\)/);
     expect(screen).toMatch(/<ConfirmWindow open=\{leaving\}/);
-    expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
+    expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);/);
+    // El botón de atrás del teléfono hace lo mismo que «‹ Catálogo».
+    expect(screen).toContain("useBack(back, api.phase === 'lista');");
   });
 
   it('«‹ Catálogo» dentro de la carga desde Excel decide con importBack antes de salir', () => {
     const screen = source('ImportScreen.tsx');
     const back = screen.slice(screen.indexOf('const back = () => {'), screen.indexOf('useBack(back,'));
     expect(back).toMatch(/importBack\(\{ writing: writing\.current, leaving, progress: progressRef\.current \}\)/);
-  });
-
-  it('decide entre salir, quedarse quieta mientras guarda o preguntar', async () => {
-    const { tabLeave } = await import('./tabLeave');
-    expect(tabLeave(false, false)).toBe('salir');
-    expect(tabLeave(false, true)).toBe('preguntar');
-    expect(tabLeave(true, true)).toBe('quedarse');
-    expect(tabLeave(true, false)).toBe('quedarse');
   });
 
   it('la carga desde Excel tiene avance solo cuando hay algo que cargar o una lista pegada en curso', async () => {

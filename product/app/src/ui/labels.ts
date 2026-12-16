@@ -97,20 +97,6 @@ export function basePriceOf(model: ModelRecord, materials: MaterialRecord[], fac
   return result.totals.references.find((reference) => reference.factorId === base?.id)?.priceCents ?? null;
 }
 
-/** «24 rosas · follaje»: the first two lines of the recipe, as the deck showed them. */
-export function recipeSummary(model: ModelRecord, materials: MaterialRecord[]): string {
-  const byId = new Map(materials.map((material) => [material.id, material]));
-  return model.recipe.slice(0, 2).map((line) => {
-    const material = byId.get(line.materialId);
-    if (!material) return null;
-    const name = material.name.toLowerCase();
-    const qty = Number(line.qty);
-    // Names are the florist's own (they cannot be put in plural safely), so the amount follows the name.
-    if (line.measure === 'paquete') return qty === 1 ? name : `${name} ×${qty === 0.5 ? '½' : line.qty}`;
-    return qty > 1 ? `${name} ×${line.qty}` : name;
-  }).filter(Boolean).join(' · ');
-}
-
 /** What to tell the florist when a quote arrived that this version of the app cannot show. */
 export function unreadableText(count: number): string {
   return count === 1

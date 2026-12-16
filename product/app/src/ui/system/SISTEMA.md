@@ -8,7 +8,7 @@ Para quien adapte Pedidos, Catálogo, Clientas y Ajustes (F5). Primero lo conoci
 - Una pantalla nueva: su ruta en `routes.ts`, su `…Route` en `Navigator.tsx`. Se abre con `navigation.navigate`.
 - «‹» siempre dice la pantalla de abajo: `useBackLabel(route.key)`. No escribas el nombre a mano.
 - Android «atrás»: `useBack` dentro de la pantalla para cerrar lo suyo (una hoja, un paso). Lo demás lo hace la navegación.
-- Si salir pierde algo escrito, `usePreventRemove` y `ConfirmSheet`, como en Ajustes.
+- Si salir pierde algo escrito, `usePreventRemove` y una hoja: `LeaveSheet` si se puede guardar ahí mismo (la ficha de un ramo), `ConfirmSheet` si no.
 - Cambiar de pestaña no desmonta la pantalla. Cambiar de cuenta empieza todo de nuevo.
 
 ## Estilo (`tokens.ts`)
@@ -36,6 +36,8 @@ Un solo botón lleno por pantalla, abajo. Los demás son de texto.
 | `ListRow` | Renglón de lista; `leading={<PhotoFrame size="mini" />}` para la foto |
 | `PhotoCard` | Ramo con foto, nombre y precio |
 | `SystemSheet`, `ConfirmSheet` | Hoja que sube y se cierra arrastrando |
+| `LeaveSheet` | Salir de una ficha con cambios: «Guardar», «Descartar» y «Seguir editando» |
+| `Tabs` | Dos o tres vistas de una misma pantalla, como «Ramos» · «Flores e insumos» |
 | `CalendarPicker` | Elegir un día: cuenta de pedidos y días sin envío en gris |
 | `DayChips` | «Hoy · Ayer · Otro día» |
 | `Chip`, `Segmented`, `Switch`, `Stepper` | Elegir y contar |
