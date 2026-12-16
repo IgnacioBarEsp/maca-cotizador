@@ -10,7 +10,7 @@ export interface SaveInput {
   revoked?: 'device' | 'account' | null;
   pending: number;
   notices: number;
-  /** #399: copies left on this phone after the account was restored, each one a row of «Guardado y avisos». */
+  /** #399: copies left on this phone after the account was restored, each one a row of «Guardado». */
   recovered?: number;
   /** #399: the browser says it has no network (`navigator.onLine`); unknown on the phone until a sync fails. */
   online?: boolean;
@@ -31,7 +31,7 @@ export interface SaveStatus {
 /**
  * Lote 1 (#399, E3): truthful states. «Guardado» only when a sync report says the account has everything; «Sin
  * conexión · N solo en este teléfono» when there is no network, also with nothing waiting; «N por resolver» counts the
- * same rows that «Guardado y avisos» shows: rejected changes, conflicts and the copies to capture again.
+ * same rows that «Guardado» shows: rejected changes, conflicts and the copies to capture again.
  * #402 (review 6): connection, retry and notices are separate facts. A server that answered and asked to retry (413,
  * 429, a cut batch) is not «Sin conexión»; no network stays visible next to the notices; and a linked phone says
  * nothing is saved before its first sync report, which on the phone is also the first word about the network.
@@ -97,7 +97,7 @@ export interface SavingSummaryInput extends SaveInput {
 }
 
 /**
- * What the «Guardado y avisos» row of Ajustes says (#174, B-R2, P-25): the same states as the bar (#399, lote 1), and
+ * What the «Guardado» row of Ajustes says (#174, B-R2, P-25): the same states as the bar (#399, lote 1), and
  * «Guardado» carries the time of the last read of the account.
  */
 export function savingSummary(input: SavingSummaryInput): SaveStatus {
@@ -110,7 +110,7 @@ export function savingSummary(input: SavingSummaryInput): SaveStatus {
 }
 
 /**
- * The line under the state in «Guardado y avisos» (#402, review 5). It reads the same counts as `saveStatus`, never its
+ * The line under the state in «Guardado» (#402, review 5). It reads the same counts as `saveStatus`, never its
  * words, so a 'synced' pass that left rejections or recovered copies behind (the engine ends 'synced' with failed ops)
  * cannot say that everything is in the account, and an expired password cannot say that nothing waits.
  */
@@ -134,18 +134,20 @@ export function savingDetail({ linked, state, revoked, pending, notices, recover
   const shown = state === 'revoked' || (linked && state !== null) ? (online === false && state !== 'revoked' ? 'offline' : state) : null;
   // Review B: after a pass that answered, each case is told apart; each row below already says what happened to it.
   if (shown === 'synced' && resolve > 0) parts.push(syncedWithRows(resolve, Math.min(onlyHere, resolve)));
-  else if (shown === 'synced' && pending > 0) parts.push('Estado: tu cuenta respondió; lo nuevo se envía solo.');
-  else if (shown) parts.push(`Estado: ${syncStateName({ state: shown, revoked })}.`);
+  else if (shown === 'synced' && pending > 0) parts.push('Tu cuenta respondió; lo nuevo se envía solo.');
+  else if (shown) parts.push(`${sentence(syncStateName({ state: shown, revoked }))}.`);
   return parts.join(' ');
 }
 
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 function syncedWithRows(resolve: number, onlyHere: number): string {
-  if (onlyHere === 0) return 'Estado: tu cuenta respondió; abajo dice qué pasó con cada cambio.';
-  if (onlyHere === resolve) return 'Estado: tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.';
-  return `Estado: tu cuenta respondió; ${onlyHere} de los avisos de abajo ${onlyHere === 1 ? 'sigue' : 'siguen'} solo en este teléfono.`;
+  if (onlyHere === 0) return 'Tu cuenta respondió; abajo dice qué pasó con cada cambio.';
+  if (onlyHere === resolve) return 'Tu cuenta respondió, pero lo de abajo sigue solo en este teléfono.';
+  return `Tu cuenta respondió; ${onlyHere} de los avisos de abajo ${onlyHere === 1 ? 'sigue' : 'siguen'} solo en este teléfono.`;
 }
 
-/** The sync state in «Guardado y avisos». An account that left the allowlist is not a phone that was revoked (m5). */
+/** The sync state in «Guardado». An account that left the allowlist is not a phone that was revoked (m5). */
 export function syncStateName({ state, revoked }: { state: SyncStateName; revoked?: 'device' | 'account' | null }): string {
   if (state === 'revoked' && revoked === 'account') return 'tu cuenta ya no tiene acceso a MACA';
   return STATE_NAMES[state] ?? state;

@@ -10,7 +10,7 @@
 // - «Sin conexión» sin pendientes (nube tachada), «Comprobando…» y «Solo en este teléfono»: texto meta 400.
 // - «N por resolver» (triángulo) y «Sin conexión · N por resolver» (nube tachada): glifo y texto terracota 600.
 // Ningún glifo es un círculo: los círculos son del estado del pedido. Nunca dice «Guardado» sin red, con registros solo en
-// el teléfono o con rechazos: quien lo use le pasa el estado verdadero. Abre «Guardado y avisos».
+// el teléfono o con rechazos: quien lo use le pasa el estado verdadero. Abre «Guardado».
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowUp, Check, CloudOff, TriangleAlert, type LucideIcon } from 'lucide-react-native';
 import { SystemIcon } from './Icon';
@@ -48,7 +48,7 @@ type Look = {
   weight: 400 | 500 | 600;
   /** Palomita solo para «Guardado»; flecha arriba si algo espera con red; nube tachada sin red; triángulo por resolver. */
   icon: 'check' | 'subir' | 'sin-red' | 'resolver' | null;
-  /** La línea de «Guardado y avisos» que explica el estado, cuando hace falta. */
+  /** La línea de «Guardado» que explica el estado, cuando hace falta. */
   detail?: string;
 };
 
@@ -75,7 +75,7 @@ const GLYPHS: Record<NonNullable<Look['icon']>, LucideIcon> = { check: Check, su
 
 export function saveIndicatorLook(state: SaveState): Look & { spoken: string } {
   const found = look(state);
-  return { ...found, spoken: `${found.text}. Abrir Guardado y avisos` };
+  return { ...found, spoken: `${found.text}. Abrir Guardado` };
 }
 
 /**

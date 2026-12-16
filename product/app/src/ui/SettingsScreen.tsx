@@ -51,7 +51,9 @@ function editProblem(pricing: WorkshopPricing, editing: Editing): { at: 'name' |
   if (pricing.prices.some((row) => row.id !== editing.price.id && (priceNameKey(shownPriceName(row)) === key || priceNameKey(row.label) === key))) {
     return { at: 'name', text: `Ya tienes un precio «${name}».` };
   }
-  const { notice, valid } = pricingSaveState(withEdited(pricing, editing), true);
+  // Los nombres del aviso son los que ella ve: el de la hoja como lo escribió y los demás como están en la lista.
+  const shown = new Map(pricing.prices.map((row) => [row.id, shownPriceName(row)]));
+  const { notice, valid } = pricingSaveState(withEdited(pricing, editing), true, ({ id, label }) => id === editing.price.id ? name : shown.get(id) ?? label);
   return valid ? null : { at: 'multiplier', text: notice ?? 'Revisa el nombre y el número.' };
 }
 
@@ -182,7 +184,7 @@ export function SettingsScreen({ api, backLabel, onBack, promo = null, onPromoUs
   // Un nombre como «85 %» dice su porcentaje: se ofrece el número que le toca.
   const percent = editing?.isNew ? PERCENT_LABEL.exec(editing.name.trim())?.[1]?.replace(',', '.') : undefined;
   const suggested = percent && base ? factorFromPercent(base.multiplier, percent) : null;
-  const reviewProblem = review ? pricingSaveState(review.pricing, true) : null;
+  const reviewProblem = review ? pricingSaveState(review.pricing, true, shownPriceName) : null;
   const pending = review || !editable ? [] : [
     ...api.conflicts.flatMap((conflict) => {
       const proposal = proposedPricing(conflict, catalog.pricing);

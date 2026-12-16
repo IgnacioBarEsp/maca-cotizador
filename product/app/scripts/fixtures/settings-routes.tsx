@@ -31,7 +31,7 @@ import { readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion }
 import { localDate } from '../../../shared/src/domain/quote';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 
-// «Días y horas de envío» and «Zonas de envío» (P-11, F-18): ?turnos seeds the shifts, dates and zones of the prototype,
+// «Envíos» and «Zonas y costos» (P-11, F-18): ?turnos seeds the shifts, dates and zones of the prototype,
 // with orders waiting in «Tarde» and «Sábado temprano» and none in «Domingo», so the walkthrough measures a day left
 // without shifts and a shift turned off with orders. Fictitious data only (D-031).
 const TODAY = localDate(new Date());
@@ -304,7 +304,7 @@ const lastPull = createLastPullStore();
 const accountFlag = screenFlags.get('cuenta');
 const SELF: MyAccount | null = accountFlag === 'admin' ? { uid: 'ficticia-1', name: 'Ana Ficticia', role: 'admin', permissions: ['catalogo', 'pedidos'], pending: 1 }
   : accountFlag === 'colaboradora' ? { uid: 'ficticia-3', name: 'Berta Ficticia', role: 'colaboradora', permissions: ['pedidos'] } : null;
-// A linked phone has read its account: «Guardado y avisos» says «Guardado · 10:42 a. m.», as B-R2 (NUBE-174C).
+// A linked phone has read its account: «Guardado» says «Guardado · 10:42 a. m.», as B-R2 (NUBE-174C).
 // Fictitious time; the app sets it after each full read (META.lastPullAt).
 const FIXTURE_LAST_PULL = '2026-12-14T16:42:00Z';
 if (SELF) lastPull.set(FIXTURE_LAST_PULL);

@@ -336,7 +336,7 @@ describe('indicador de guardado (veredicto §3, regla 3)', () => {
 
   it('P-53 (D1): «N por resolver» es triángulo y texto terracota 600, sin relleno; es un botón de 48 que dice a dónde lleva', () => {
     const bad = draw(createElement(SaveIndicator, { state: { kind: 'por-resolver', count: 3 }, onPress: () => undefined }));
-    expect(bad).toContain('aria-label="3 por resolver. Abrir Guardado y avisos"');
+    expect(bad).toContain('aria-label="3 por resolver. Abrir Guardado"');
     expect(bad).toContain('"minHeight":48');
     expect(bad).toContain('data-icon="TriangleAlert"');
     expect(bad).toContain('"fontFamily":"PublicSans_600SemiBold"');

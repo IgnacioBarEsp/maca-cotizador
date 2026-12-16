@@ -23,10 +23,6 @@ export const color = {
   // #174 (B-R2, NUBE-174D): the line under a field on flat cream, 3.14:1 (a white box with lineStrong was 1.53:1).
   fieldLine: '#7D8A96',
   clientEditable: '#7D8A96',
-  priceEditable: '#7D8A96',
-  priceEditableSelected: '#5A6F81',
-  priceSelected: '#F1E5C3',
-  pricePlaceholder: '#76838F',
   switchOff: '#6F7C89',
   danger: '#9B2C2C',
   dangerLine: '#D7A9A7',

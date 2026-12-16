@@ -223,10 +223,10 @@ const settingRow = async (lost: Record<string, unknown>, account: Record<string,
   rowOf(await storeWith([{ entity: 'setting', id: 'global', deleted: false, fields: lost }], [{ entity: 'setting', id: 'global', fields: account }]));
 
 describe('re-revisión 2 nube 262a: ajustes (m1)', () => {
-  it('revisor: un ajuste que solo cambió el anticipo manda a comparar donde se escribe el anticipo, no a Precios y descuentos', async () => {
+  it('revisor: un ajuste que solo cambió el anticipo manda a comparar donde se escribe el anticipo, no a Precios', async () => {
     const row = await settingRow(setting({ depositPercent: 30 }));
     expect(row.detail).toEqual(['Anticipo para reservar: 30 %']);
-    expect(row.datum).toMatch(/Reglas de tus cotizaciones/);
+    expect(row.datum).toMatch(/Reglas de cotización/);
   });
 
   it('revisor: un ajuste que solo marcó un precio como promoción no se queda sin detalle', async () => {
@@ -234,16 +234,16 @@ describe('re-revisión 2 nube 262a: ajustes (m1)', () => {
     expect(row.detail.length).toBeGreaterThan(0);
   });
 
-  it('la promoción se nombra en su precio, y un cambio de precios manda a Precios y descuentos', async () => {
+  it('la promoción se nombra en su precio, y un cambio de precios manda a Precios', async () => {
     const row = await settingRow(setting({ factors: prices(true) }));
     expect(row.detail).toEqual(['Precios: 100 % ×2.5, Al 80 % ×2 (promoción)']);
-    expect(row).toMatchObject({ label: 'Precios y descuentos',
-      datum: 'Tu cuenta tiene otra versión, en Precios y descuentos: compárala y corrige lo que falte.' });
+    expect(row).toMatchObject({ label: 'Precios',
+      datum: 'Tu cuenta tiene otra versión, en Precios: compárala y corrige lo que falte.' });
   });
 
   it('la fila se llama como el lugar de lo que cambió; precios y reglas a la vez van a Ajustes', async () => {
     const rules = await settingRow(setting({ quoteValidDays: 15 }));
-    expect(rules).toMatchObject({ label: 'Reglas de tus cotizaciones', action: 'Quitar la copia de este ajuste' });
+    expect(rules).toMatchObject({ label: 'Reglas de cotización', action: 'Quitar la copia de este ajuste' });
     const both = await settingRow(setting({ factors: prices(true), depositPercent: 30 }));
     expect(both).toMatchObject({ label: 'Ajustes', datum: 'Tu cuenta tiene otra versión, en Ajustes: compárala y corrige lo que falte.' });
   });
@@ -387,7 +387,7 @@ describe('re-revisión 2 nube 262a: antes del primer pull completo tras restaura
 
 // Re-revisión 3 nube de #95 (m-B): tras fusionar la ronda 3 de 262a, en #95 los turnos, los días sin envío y las zonas sí
 // se escriben en la app. Las marcadas «revisor» son las de app-zz-rr3-95-recovered.test.ts.
-describe('re-revisión 3 nube de #95: lo perdido de Días y horas de envío y de Zonas de envío (m-B)', () => {
+describe('re-revisión 3 nube de #95: lo perdido de los días, los turnos y las zonas de envío (m-B)', () => {
   const shift = (o: Record<string, unknown> = {}) => ({ id: 'manana', label: 'Mañana', start: '09:00', end: '13:00', weekdays: [1, 2, 3, 4, 5], ...o });
   const delivery = (o: Record<string, unknown> = {}) =>
     setting({ shifts: JSON.stringify([shift()]), noDeliveryDates: JSON.stringify([]), zones: JSON.stringify([]), ...o });
@@ -406,31 +406,31 @@ describe('re-revisión 3 nube de #95: lo perdido de Días y horas de envío y de
     expect(row.detail.length).toBeGreaterThan(0);
   });
 
-  it('una zona se nombra con su costo y la fila manda a Zonas de envío; su acción solo quita la copia', async () => {
+  it('una zona se nombra con su costo y la fila manda a Zonas y costos; su acción solo quita la copia', async () => {
     const row = await lostDelivery({ zones: zone });
     expect(shown(row.detail)).toBe('Zona «Zona Poniente ficticia»: $55.00');
-    expect(row).toMatchObject({ label: 'Zonas de envío', action: 'Quitar la copia de este ajuste',
-      datum: 'Tu cuenta tiene otra versión, en Ajustes › Reglas de tus cotizaciones › Zonas de envío: compárala y corrige lo que falte.' });
+    expect(row).toMatchObject({ label: 'Zonas y costos', action: 'Quitar la copia de este ajuste',
+      datum: 'Tu cuenta tiene otra versión, en Ajustes › Envíos › Zonas y costos: compárala y corrige lo que falte.' });
   });
 
-  it('un turno se nombra con sus horas y sus días, y un día sin envío con su fecha: la fila manda a Días y horas de envío', async () => {
+  it('un turno se nombra con sus horas y sus días, y un día sin envío con su fecha: la fila manda a Envíos', async () => {
     const hours = await lostDelivery({ shifts: JSON.stringify([shift({ start: '10:00', end: '14:00' }), shift({ id: 'tarde', label: 'Tarde', start: '16:00', end: '19:00', weekdays: [], off: true })]) });
     expect(shown(hours.detail)).toBe([
       'Turno «Mañana»: 10:00 a. m. a 2:00 p. m., sale de lunes a viernes',
       'Turno «Tarde»: 4:00 a 7:00 p. m., apagado: no se ofrece ningún día',
     ].join('\n'));
-    expect(hours).toMatchObject({ label: 'Días y horas de envío', datum: 'Tu cuenta tiene otra versión, en Ajustes › Reglas de tus cotizaciones › Días y horas de envío: compárala y corrige lo que falte.' });
+    expect(hours).toMatchObject({ label: 'Envíos', datum: 'Tu cuenta tiene otra versión, en Envíos: compárala y corrige lo que falte.' });
     const dates = await lostDelivery({ noDeliveryDates: JSON.stringify(['2026-12-31', '2026-12-24', '2027-01-01']) });
     expect(shown(dates.detail)).toBe('Días sin envío: 24 de diciembre, 31 de diciembre, 1 de enero de 2027');
-    expect(dates.label).toBe('Días y horas de envío');
+    expect(dates.label).toBe('Envíos');
   });
 
   it('lo que la copia quitó también se ve: su lista, aunque quede vacía', async () => {
     const account = delivery({ zones: zone, noDeliveryDates: JSON.stringify(['2026-12-24']) });
     const row = await settingRow(delivery(), account);
     expect(shown(row.detail)).toBe(['Días sin envío: ninguno', 'Zonas: ninguna'].join('\n'));
-    // Días y zonas a la vez: las dos filas están en Reglas de tus cotizaciones.
-    expect(row.label).toBe('Reglas de tus cotizaciones');
+    // Días y zonas a la vez: las dos están en «Envíos».
+    expect(row.label).toBe('Envíos');
   });
 
   it('con precios también, la fila va a Ajustes; un turno escondido detrás del que lo reemplazó no se muestra', async () => {
@@ -491,11 +491,10 @@ describe('re-revisión 3 nube 262a: lo que «Borrar …» se lleva y cómo leer 
     expect(comment).toContain('D-056');
   });
 
-  it('«Tu cuenta» le dice a la sección cuándo dibuja el formulario en vez de «Guardar todo ahora»', () => {
-    const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
-    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null })');
-    // P-21: el formulario de entrar se dibuja en su lugar cuando falta la cuenta o se cambia de cuenta.
-    expect(screen).toMatch(/\{showSignIn && \(/);
-    expect(screen).toMatch(/const showSignIn = \(needsLink \|\| switching\)/);
+  it('«Guardado» le dice a la sección cuándo ofrece entrar en vez de «Guardar todo ahora»', () => {
+    const screen = readFileSync(join(__dirname, '../ui/SavedScreen.tsx'), 'utf8');
+    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: false })');
+    expect(screen).toMatch(/\{needsLink \? <SystemButton [^>]*onPress=\{onOpenAccount\} \/>\s*: <SystemButton level="secundario" label="Guardar todo ahora"/);
   });
+
 });

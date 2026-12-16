@@ -71,7 +71,7 @@ const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
-const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Guardado y avisos».';
+const NOTICE_FAILED = 'No pude quitar ese aviso. Sigue en «Guardado».';
 /** P-21: signing out keeps her unsent work aside on this phone, like a switch of account (P-13). */
 export const SIGNED_OUT = 'Cerraste sesión. Lo que guardes ahora se queda solo en este teléfono.';
 export const SIGNED_OUT_PARKED = 'Cerraste sesión. Lo que no se envió quedó apartado aquí; se envía cuando vuelvas a entrar.';

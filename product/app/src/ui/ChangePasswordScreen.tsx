@@ -8,18 +8,18 @@ import { SettingsPage } from './SettingsPage';
 import { SystemButton } from './system/Button';
 import { CredentialField } from './system/CredentialField';
 import { Notice } from './system/Notice';
-import { useToast } from './system/Toast';
 
 function offline(): boolean {
   return Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
-export function ChangePasswordScreen({ onChange, backLabel, onBack }: {
+export function ChangePasswordScreen({ onChange, backLabel, onBack, onDone }: {
   onChange: (current: string, next: string) => Promise<PasswordChange>;
   backLabel: string;
   onBack: () => void;
+  /** Cambió: se vuelve a Cuenta, que lo dice en un aviso. */
+  onDone: () => void;
 }) {
-  const toast = useToast();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
@@ -57,8 +57,7 @@ export function ChangePasswordScreen({ onChange, backLabel, onBack }: {
     const result = await onChange(current, next).catch((): PasswordChange => ({ ok: false, message: 'No pude cambiar tu contraseña. Tu contraseña anterior sigue igual.' }));
     setSaving(false);
     if (result.ok) {
-      toast.show({ text: 'Cambiaste tu contraseña.' });
-      onBack();
+      onDone();
     } else if (result.field) {
       setErrors({ [result.field]: result.message });
       refs[result.field].current?.focus();

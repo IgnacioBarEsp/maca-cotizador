@@ -7,13 +7,13 @@ import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Precios y descuentos', order: 'Pedido', payment: 'Pago',
+  setting: 'Precios', order: 'Pedido', payment: 'Pago',
 };
 
 function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
   if (entity === 'setting') {
     const names = Object.keys(proposed);
-    if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de tus cotizaciones';
+    if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de cotización';
     return entityNames.setting;
   }
   // #262 (M1): an order has no name; its folio says which one it is.

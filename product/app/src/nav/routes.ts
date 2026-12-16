@@ -33,7 +33,7 @@ export type StackParams = {
   Avisos: undefined;
   Fechas: undefined;
   Temporada: undefined;
-  Cuenta: undefined;
+  Cuenta: { notice?: string } | undefined;
   Personas: undefined;
   Contrasena: undefined;
   Guardado: undefined;

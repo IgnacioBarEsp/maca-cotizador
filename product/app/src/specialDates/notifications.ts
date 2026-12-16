@@ -68,7 +68,7 @@ export function planSpecialDateReminders(
       at: reminderAt,
       content: {
         title: `Se acerca ${cleanName}`,
-        body: 'Falta una semana. Prepara una promoción en Precios y descuentos.',
+        body: 'Falta una semana. Prepara una promoción en Precios.',
         data: {
           kind: 'special-date',
           dateId: entry.id,

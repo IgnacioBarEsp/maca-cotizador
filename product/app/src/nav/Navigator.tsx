@@ -539,9 +539,10 @@ function SeasonRoute() {
   return <SeasonResultsScreen api={api} backLabel={backLabel} onBack={onBack} onOpen={openOrder} onQuote={() => newQuote()} />;
 }
 
-function AccountRoute() {
+function AccountRoute({ navigation, route }: Props<'Cuenta'>) {
   const { api, backLabel, onBack, active, open } = useSettings();
-  return <ToastProvider><DeviceScreen api={api} active={active} backLabel={backLabel} onBack={onBack} onOpenPeople={() => open('Personas')}
+  return <ToastProvider><DeviceScreen api={api} active={active} backLabel={backLabel} onBack={onBack}
+    notice={route.params?.notice} onNoticeSeen={() => navigation.setParams({ notice: undefined })} onOpenPeople={() => open('Personas')}
     onOpenPassword={() => open('Contrasena')} onOpenSaved={() => open('Guardado')} /></ToastProvider>;
 }
 
@@ -550,9 +551,10 @@ function PeopleRoute() {
   return <ToastProvider><PeopleScreen api={api} active={active} backLabel={backLabel} onBack={onBack} /></ToastProvider>;
 }
 
-function PasswordRoute() {
+function PasswordRoute({ navigation }: Props<'Contrasena'>) {
   const { api, backLabel, onBack } = useSettings();
-  return <ToastProvider><ChangePasswordScreen onChange={api.changeMyPassword} backLabel={backLabel} onBack={onBack} /></ToastProvider>;
+  return <ToastProvider><ChangePasswordScreen onChange={api.changeMyPassword} backLabel={backLabel} onBack={onBack}
+    onDone={() => navigation.popTo('Cuenta', { notice: 'Cambiaste tu contraseña.' })} /></ToastProvider>;
 }
 
 function SavedRoute() {

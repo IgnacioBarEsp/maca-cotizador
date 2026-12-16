@@ -7,7 +7,6 @@ const textScale = vi.hoisted(() => ({ value: 1 }));
 vi.mock('./textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { AjustesScreen } from './AjustesScreen';
 import { HomeScreen } from './HomeScreen';
 import { pendingOrder } from '../quote/history';
 
@@ -21,14 +20,8 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('./art', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'fecha' }));
-vi.mock('./SpecialDateSheet', () => ({ SpecialDateSheet: () => null }));
 vi.mock('./UndoLine', () => ({ UndoLine: () => null, useControlFocus: () => ({ control: () => undefined, focus: () => {} }) }));
 vi.mock('./OrderKit', () => ({ BowRule: () => createElement('hr') }));
-vi.mock('./DeviceScreen', () => ({ DeviceScreen: () => null }));
-vi.mock('./HelpScreen', () => ({ HelpScreen: () => null }));
-vi.mock('./PreferencesScreen', () => ({ PreferencesScreen: () => null }));
-vi.mock('./QuoteRulesScreen', () => ({ QuoteRulesScreen: () => null }));
-vi.mock('./SettingsScreen', () => ({ SettingsScreen: () => null }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   return {
@@ -230,16 +223,4 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
     expect(ordered).toEqual(['con-ms-reciente', 'sin-ms-media', 'sin-ms-antigua', 'mas-vieja']);
   });
 
-  it('conserva las alertas accionables de cuenta en Ajustes al retirar BrandBar, ahora en la fila «Guardado y avisos» (#174)', () => {
-    const needsPassword = renderToStaticMarkup(createElement(AjustesScreen, {
-      api: {
-        ...baseApi, session: { linkedCode: 'ficticio' }, report: { state: 'needs_password' }, pending: 0, failed: [], conflicts: [], recovered: [],
-        lastPull: { get: () => null, subscribe: () => () => undefined },
-      } as unknown as SessionApi,
-      onOpenQuote() {},
-    }));
-    expect(needsPassword).toContain('Guardado y avisos');
-    expect(needsPassword).toContain('Guardado y avisos. 1 por resolver');
-    expect(needsPassword).not.toContain('Hay un aviso en «Cuenta».');
-  });
 });

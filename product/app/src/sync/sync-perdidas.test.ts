@@ -120,8 +120,8 @@ describe('pérdidas al sincronizar en la app', () => {
     expect(recoveredSection(await readRecovered(store))).toBeNull();
 
     // La pantalla dibuja esa sección y la sesión la llena con lo que el motor guardó.
-    const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
-    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: prompt !== null })');
+    const screen = readFileSync(join(__dirname, '../ui/SavedScreen.tsx'), 'utf8');
+    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink, deciding: false })');
     expect(screen).toContain('lost.rows.map((row) => undoLine(row.key) ??');
     // With the account of the tap: since D-056 each account has its own list (rerevisión 2 de 262b, m1).
     expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id, dataScope)');
@@ -172,7 +172,7 @@ describe('pérdidas al sincronizar en la app', () => {
     expect(await store.getMeta(META.recoveredHidden)).toBeNull();
 
     // La pantalla dibuja la acción y la línea de lo oculto, con la cuenta del toque (D-056).
-    const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
+    const screen = readFileSync(join(__dirname, '../ui/SavedScreen.tsx'), 'utf8');
     expect(screen).toContain('write: () => api.hideRecovered(row.entity, row.id, dataScope)');
     expect(screen).toContain('api.showHiddenRecovered(dataScope)');
   });

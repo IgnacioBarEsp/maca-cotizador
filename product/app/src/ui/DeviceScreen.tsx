@@ -20,6 +20,7 @@ import { CredentialField } from './system/CredentialField';
 import { ListRow } from './system/ListRow';
 import { Notice } from './system/Notice';
 import { useSystem } from './system/SystemProvider';
+import { useToast } from './system/Toast';
 import { spacing } from './system/tokens';
 
 function focusOn(control: View | null) {
@@ -37,12 +38,16 @@ type AccessMode = (typeof ACCESS_MODES)[number]['value'];
 /** Who asked for the switch decision on this screen: the sign-in form, or the owner of some parked work (#262). */
 type DecisionAsker = { kind: 'form' } | { kind: 'parked'; uid: string };
 
-export function DeviceScreen({ api, active = true, backLabel, onBack, onOpenPeople, onOpenPassword, onOpenSaved }: {
+export function DeviceScreen({ api, active = true, backLabel, onBack, notice, onNoticeSeen, onOpenPeople, onOpenPassword, onOpenSaved }: {
   api: SessionApi; active?: boolean; backLabel: string; onBack: () => void;
+  /** Lo que dejó dicho una pantalla de Cuenta al terminar. */
+  notice?: string; onNoticeSeen?: () => void;
   onOpenPeople: () => void; onOpenPassword: () => void; onOpenSaved: () => void;
 }) {
   const { c, t } = useSystem();
   const saving = useSavingSummary(api);
+  const toast = useToast();
+  useEffect(() => { if (notice) { toast.show({ text: notice }); onNoticeSeen?.(); } }, [notice]);
   const privacy = privacyUrl();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

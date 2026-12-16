@@ -12,8 +12,7 @@ describe('modo sin cuenta', () => {
     expect(catalog).toContain('api.session !== null && !api.session.linkedCode && onOpenAccount');
     expect(catalog).toContain("action={{ label: 'Entrar con mi cuenta', onPress: onOpenAccount }} secondary={{ label: 'Empezar uno aquí', onPress: () => openRamo(null) }}");
     const nav = source('../nav/Navigator.tsx');
-    // Only this visit: the gear opens the board of Ajustes, without `open`.
-    expect(nav).toContain("nav.navigate('Ajustes', { open: 'cuenta' })");
+    expect(nav).toContain("nav.navigate('Cuenta')");
     expect(nav).toContain("onSettings={() => { api.setMessage(''); nav.navigate('Ajustes'); }}");
   });
   // «Un ramo nuevo sin nada escrito no cuenta como cambiado» se prueba montado, en catalogMounted.test.ts.

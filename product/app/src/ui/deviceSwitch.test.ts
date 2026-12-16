@@ -1,5 +1,5 @@
-// #262, Codex review of P-13 variant C: what the account screen draws when another account signs in, read from its source
-// because the app has no render tests (the kit needs a phone). Fictitious data only (D-031).
+// #262, Codex review of P-13 variant C: what the account screen draws when another account signs in, read from its source.
+// What she sees and taps is driven in ajustesMounted.test.ts. Fictitious data only (D-031).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,6 @@ import { parkedWords, SWITCH_COPY } from './switchCopy';
 
 const screen = readFileSync(join(__dirname, 'DeviceScreen.tsx'), 'utf8');
 const session = readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8');
-const kit = readFileSync(join(__dirname, 'kit.tsx'), 'utf8');
 const at = (text: string) => {
   const index = screen.indexOf(text);
   expect(index, text).toBeGreaterThan(-1);
@@ -33,7 +32,7 @@ describe('#262 (Codex): the switch decision', () => {
 
   it('«Volver» opens the previous account\'s password and focuses it', () => {
     expect(screen).toContain('onPress={() => setReturning(true)}');
-    expect(screen).toMatch(/label=\{SWITCH_COPY\.backPassword\}[^>]*secureTextEntry autoFocus/);
+    expect(screen).toMatch(/label=\{SWITCH_COPY\.backPassword\} kind="contrasena" autoFocus/);
   });
 
   it('shows only how much waits and a masked e-mail before the account is verified', () => {
@@ -70,11 +69,10 @@ describe('#262 (Orquestador): a decision the screen did not ask for', () => {
 });
 
 describe('#262 (Codex): erasing parked work', () => {
-  it('asks for the owner\'s password first, and the window shows «Conservar» first', () => {
+  it('asks for the owner\'s password first, and then asks before erasing', () => {
     expect(at('label={SWITCH_COPY.parkedPassword}')).toBeLessThan(at('label={words.erase}'));
-    expect(screen).toMatch(/disabled=\{api\.busy \|\| !ownerReady\(entry\)\}\s*ref=/);
-    expect(at('label: SWITCH_COPY.keepChoice')).toBeLessThan(at('label: SWITCH_COPY.eraseChoice'));
-    expect(SWITCH_COPY.keepChoice).toBe('Conservar');
+    // ConfirmSheet puts the safe way out first and the destructive one, named, below.
+    expect(screen).toMatch(/<ConfirmSheet open=\{confirmParked === entry\.uid\}[\s\S]*?confirmLabel=\{SWITCH_COPY\.eraseChoice\}/);
     // The session erases only when that password signs in as the owner of the work.
     // With the e-mail saved, an account behind it that is not the owner is named as such (rerevisión 262b, Q1).
     expect(session).toMatch(/if \(tokenUid\(idToken\) !== uid\) \{\s*throw new Error\(`\$\{saved \? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta\.'\} No se borró nada\.`\);/);
@@ -82,14 +80,9 @@ describe('#262 (Codex): erasing parked work', () => {
 });
 
 describe('#262 (Codex): 320 px wide with text at 200 %', () => {
-  it('the e-mail, the button and the erase text can wrap', () => {
+  it('a long e-mail can wrap', () => {
     // A long domain wraps at its dots instead of pushing the line past the screen.
     expect(maskEmail('florista@floreria-muy-larga-ficticia.ejemplo.com.mx')?.split('​').length).toBeGreaterThan(3);
-    expect(screen).toMatch(/wrapLabel label=\{api\.busy \? 'Entrando…' : SWITCH_COPY\.backEnter\}/);
-    expect(screen).toMatch(/wrapLabel label=\{api\.busy \? 'Entrando…' : words\.enter\}/);
-    expect(kit).toMatch(/photoMenuText: \{[^}]*flexShrink: 1/);
-    expect(kit).toMatch(/actionRowText: \{[^}]*flexShrink: 1/);
-    expect(kit).toContain('choices.length * TARGET * scale');
   });
 });
 
@@ -118,7 +111,7 @@ describe('#262 (revisión nube 262b): lo apartado sin correo y la decisión pedi
     expect(screen).not.toContain('canSignIn');
     expect(SWITCH_COPY.parkedEmail).toBe('Correo de esa cuenta');
     // The e-mail goes before the password, and neither entering nor erasing works without it.
-    expect(screen).toMatch(/\{entry\.needsEmail && <Field label=\{SWITCH_COPY\.parkedEmail\}/);
+    expect(screen).toMatch(/\{entry\.needsEmail \? <CredentialField label=\{SWITCH_COPY\.parkedEmail\}/);
     expect(at('label={SWITCH_COPY.parkedEmail}')).toBeLessThan(at('label={SWITCH_COPY.parkedPassword}'));
     expect(screen).toContain("const ownerReady = (entry: { needsEmail: boolean }) => ownerPassword !== '' && (!entry.needsEmail || ownerEmail.trim() !== '');");
     expect(screen).toMatch(/label=\{words\.erase\} disabled=\{api\.busy \|\| !ownerReady\(entry\)\}/);
@@ -134,18 +127,14 @@ describe('#262 (revisión nube 262b): lo apartado sin correo y la decisión pedi
   it('m4: pedida desde lo apartado, la decisión no ofrece volver a la cuenta en la que ya está ni un formulario que no aparece', () => {
     expect(SWITCH_COPY.stay).toBe('Seguir en la cuenta que usas ahora');
     expect(screen).toContain("const fromParked = asker?.kind === 'parked';");
-    expect(screen).toMatch(/\{fromParked \? \(\s*<ActionRow tone="blue" label=\{SWITCH_COPY\.stay\}/);
-    expect(screen).toMatch(/\{!fromParked && \(\s*<ActionRows>\s*<ActionRow label=\{SWITCH_COPY\.other\}/);
+    expect(screen).toMatch(/\{fromParked \? \(\s*<SystemButton level="secundario" label=\{SWITCH_COPY\.stay\}/);
+    expect(screen).toMatch(/\{!fromParked \? <SystemButton level="terciario" label=\{SWITCH_COPY\.other\}/);
     // The words say whose work waits: this account's, not «la cuenta anterior».
     expect(SWITCH_COPY.waitingHere('1 clienta', 'b•••@ejemplo.com')).toBe('En este teléfono hay 1 clienta de la cuenta que usas ahora (b•••@ejemplo.com) sin enviar. Solo esa cuenta puede enviarlo.');
     expect(SWITCH_COPY.keepNoteHere).toBe('Sigue solo en este teléfono hasta que vuelvas a entrar con la cuenta que usas ahora.');
     // The heading «Esta cuenta es otra» names the entering account; the body must not call the other one «esta cuenta».
     expect(SWITCH_COPY.waitingHere('1 clienta', null)).not.toMatch(/esta cuenta/i);
     expect(screen).toMatch(/fromParked \? SWITCH_COPY\.waitingHere\(prompt\.unsent, prompt\.account\) : SWITCH_COPY\.waiting\(prompt\.unsent, prompt\.account\)/);
-  });
-
-  it('m5: las filas que abren un campo en su lugar no llevan el chevron de «lleva a otra pantalla»', () => {
-    expect(screen).not.toMatch(/icon="chevron" label=\{SWITCH_COPY\.(back|parkedOpen)\}/);
   });
 });
 
@@ -171,20 +160,17 @@ describe('#262 rerevisión 2 de 262b: textos que no mientan', () => {
     expect(work.eraseQuestion('1 clienta')).toBe(SWITCH_COPY.eraseQuestion('1 clienta'));
     // The screen takes its words from the row, and the session says whether only the lost records wait.
     expect(screen).toContain('const words = parkedWords(entry.onlyLost);');
-    expect(screen).toContain('<Body>{words.line(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>');
-    expect(screen).toContain('label={words.eraseQuestion(entry.unsent)}');
-    expect(screen).toContain('<Text style={[kit.actionRowText, kit.actionRowDanger]}>{words.erase}</Text>');
+    expect(screen).toContain('{words.line(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}');
+    expect(screen).toContain('question={words.eraseQuestion(entry.unsent)');
+    expect(screen).toContain('destructive label={words.erase}');
     expect(session).toContain('onlyLost: onlyLost(summary)');
   });
 
   it('m5: si solo la cuenta salió del allowlist, la pantalla no dice que se desconectó el teléfono', () => {
     // #402 (review 5): the line under the state comes from savingDetail, which names the state with syncStateName.
-    expect(screen).toContain('<Body muted>{saving.detail}</Body>');
-    expect(readFileSync(join(__dirname, 'saveStatus.ts'), 'utf8')).toContain('Estado: ${syncStateName({ state: shown, revoked })}.');
+    expect(readFileSync(join(__dirname, 'SavedScreen.tsx'), 'utf8')).toContain('{saving.detail}');
+    expect(readFileSync(join(__dirname, 'saveStatus.ts'), 'utf8')).toContain('sentence(syncStateName({ state: shown, revoked }))');
     expect(screen).not.toContain('STATE_NAMES');
-    const root = readFileSync(join(__dirname, '../nav/Navigator.tsx'), 'utf8');
-    // #399: the bar reads the same input as «Guardado y avisos», which carries the revoked scope.
-    expect(root).toContain('saveStatus(savingInput(api))');
     expect(readFileSync(join(__dirname, 'useSavingSummary.ts'), 'utf8')).toContain('state: api.report?.state ?? null, revoked: api.report?.revoked ?? null,');
   });
 });

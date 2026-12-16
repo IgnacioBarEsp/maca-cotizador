@@ -100,7 +100,7 @@ export function SeasonResultsScreen({ api, today, backLabel, onBack, onOpen, onQ
         <SystemField label="Entregas desde" value={from} placeholder="20 de febrero" error={problem?.at === 'from' ? problem.text : null}
           onChangeText={(text) => { setFrom(text); setProblem(null); }} />
         <SystemField label="Hasta" value={to} placeholder="3 de marzo" error={problem?.at === 'to' ? problem.text : null}
-          onChangeText={(text) => { setTo(text); setProblem(null); }} onSubmitEditing={done} />
+          onChangeText={(text) => { setTo(text); setProblem(null); }} />
       </SystemSheet>
     </SettingsPage>
   );

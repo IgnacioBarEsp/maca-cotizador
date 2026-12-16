@@ -26,7 +26,7 @@ it('?cambio reaches the decision as the app does: typing the e-mail and password
   expect(apiObject).toContain("if (screenFlags.get('cambio') === 'lento') await new Promise((resolve) => setTimeout(resolve, LINK_DELAY));");
 });
 
-it('a linked fixture phone has read its account, so «Guardado y avisos» shows the time as B-R2 (NUBE-174C)', () => {
+it('a linked fixture phone has read its account, so «Guardado» shows the time as B-R2 (NUBE-174C)', () => {
   const at = fixture.match(/const FIXTURE_LAST_PULL = '([^']+)';/)?.[1];
   expect(at).toBeTruthy();
   expect(fixture).toContain('if (SELF) lastPull.set(FIXTURE_LAST_PULL);');

@@ -1,4 +1,4 @@
-// The sheets of «Días y horas de envío» (P-11, #95, F-18, B′ rounds 2 and 2b): the day's sheet, where a shift goes out
+// The sheets of «Envíos» (P-11, #95, F-18, B′ rounds 2 and 2b): the day's sheet, where a shift goes out
 // or not that day and where «Agregar turno» and «Copiar a otros días» live; the shift's sheet; and a date without
 // delivery. Nothing is written until a switch or a button says so; each write is a small operation on one row.
 import { useRef, useState, type ReactNode } from 'react';
