@@ -32,7 +32,7 @@ import { UnlinkedTransport } from '../sync/http-transport';
 import type { NewClientDraft } from '../quote/newClient';
 import { ClientStep } from './ClientStep';
 
-// ── DOM falso mínimo, como OrderWizard.save.test.ts: los dobles no dibujan nodos, solo hace falta que react-dom monte.
+// ── DOM falso mínimo, como ReserveSteps.test.ts: los dobles no dibujan nodos, solo hace falta que react-dom monte.
 function makeNode(nodeType: number, tagName = ''): Record<string, any> {
   const node: Record<string, any> = {
     nodeType, tagName, childNodes: [], style: {}, namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: null, parentNode: null,

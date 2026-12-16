@@ -32,10 +32,13 @@ import { InsumoScreen } from '../ui/InsumoScreen';
 import { BackBar, Notice, Screen, SideNav, sideNavWidth, useReducedMotion } from '../ui/kit';
 import { OrderDetail } from '../ui/OrderDetail';
 import { OrdersScreen } from '../ui/OrdersScreen';
-import { OrderWizard } from '../ui/OrderWizard';
+import type { ReserveDraft } from '../ui/orderReserveView';
 import { PickBouquetScreen } from '../ui/PickBouquetScreen';
 import { QuoteEditor, QuoteReview, type SavedDraft } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
+import { OrderReceiptScreen } from '../ui/OrderReceiptScreen';
+import { ReservedScreen } from '../ui/ReservedScreen';
+import { ReserveDay, ReserveDelivery, ReserveDeposit } from '../ui/ReserveSteps';
 import { RamoScreen } from '../ui/RamoScreen';
 import { saveStatus } from '../ui/saveStatus';
 import { SpecialScreen } from '../ui/SpecialScreen';
@@ -51,6 +54,7 @@ import { TodayScreen } from '../ui/TodayScreen';
 import { savingInput } from '../ui/useSavingSummary';
 import { TAB_MS, webEntrance, type Entrance } from './motion';
 import { budgetDraft, budgetKey, draftById } from './budgetDrafts';
+import { useReserveDrafts } from './reserveDrafts';
 import { previousLabel, TAB_LABELS, type StackParams, type TabParams } from './routes';
 
 const Stack = createNativeStackNavigator<StackParams>();
@@ -65,6 +69,8 @@ interface Flow {
   setBudget: (next: Flow['budget']) => void;
   special: { picks: ScratchPick[]; query: string; budgetCents: number | null; clientId?: string | null; draftId?: string };
   setSpecial: (next: Flow['special']) => void;
+  /** Lo elegido al apartar se guarda por cotización hasta que se completa su apartado. */
+  reserve: ReturnType<typeof useReserveDrafts>;
   /** Lo escrito en «Nueva clienta» sin guardar: sigue ahí al ir a la receta y volver. */
   clientForm: { quoteId: string; form: NewClientDraft } | null;
   setClientForm: (next: Flow['clientForm']) => void;
@@ -130,18 +136,13 @@ function useActions() {
       if (source.kind === 'counter') nav.navigate('Venta', { source, orderId: randomUUID() });
       else nav.navigate('Apartar', { source, orderId: randomUUID() });
     },
-    /** Un pedido recién guardado se ve con la agenda debajo: «‹» ya no regresa al formulario. */
-    finishOrder: (order: OrderRecord, notice?: string) => {
-      nav.dispatch((state) => {
-        // «Inicio» es la misma ruta, no una nueva: lo que quedó a medias en otra pestaña sigue ahí.
-        const home = state.routes[0]!;
-        const tabs = home.state;
-        const index = tabs?.routes.findIndex(({ name }) => name === 'Pedidos') ?? -1;
-        return CommonActions.reset({ ...state, index: 1, routes: [
-          tabs && index >= 0 ? { ...home, state: { ...tabs, index } } : home,
-          { key: `Pedido-${order.id}`, name: 'Pedido', params: { id: order.id, notice } },
-        ] } as Parameters<typeof CommonActions.reset>[0]);
-      });
+    /** Un pedido recién guardado queda sobre la pestaña de donde salió: «‹» ya no regresa al formulario. */
+    finishOrder: (order: OrderRecord, notice?: string, screen: 'Pedido' | 'Apartado' = 'Pedido') => {
+      nav.dispatch((state) => CommonActions.reset({ ...state, index: 1, routes: [
+        // «Inicio» es la misma ruta, no una nueva: lo que quedó a medias en las pestañas sigue ahí.
+        state.routes[0]!,
+        { key: `${screen}-${order.id}`, name: screen, params: { id: order.id, notice } },
+      ] } as Parameters<typeof CommonActions.reset>[0]));
     },
     showAgenda: () => nav.popTo('Inicio', { screen: 'Pedidos' }),
   };
@@ -353,10 +354,50 @@ function QuoteRoute({ navigation, route }: Props<'Cotizacion'>) {
     onOrder={(id) => navigation.navigate('Pedido', { id })} />;
 }
 
-function ReserveRoute({ navigation, route }: Props<'Apartar'>) {
-  const { api } = useShell();
+function useReserve(quoteId: string) {
+  const { api, reserve } = useShell();
+  return {
+    api, draft: reserve.get(quoteId),
+    onDraft: (change: Partial<ReserveDraft>) => reserve.update(quoteId, change),
+    forget: () => reserve.forget(quoteId),
+  };
+}
+
+/** Pasos 7, 8 y 9. */
+function ReserveDayRoute({ navigation, route }: Props<'Apartar'>) {
+  const { forget: _, ...step } = useReserve(route.params.source.id);
+  return <ReserveDay {...step} source={route.params.source} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+    onNext={() => navigation.navigate('ApartarEntrega', route.params)} />;
+}
+
+function ReserveDeliveryRoute({ navigation, route }: Props<'ApartarEntrega'>) {
+  const { forget: _, ...step } = useReserve(route.params.source.id);
+  return <ReserveDelivery {...step} source={route.params.source} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+    onNext={() => navigation.navigate('ApartarAnticipo', route.params)} />;
+}
+
+function ReserveDepositRoute({ navigation, route }: Props<'ApartarAnticipo'>) {
+  const { forget, ...step } = useReserve(route.params.source.id);
   const { finishOrder } = useActions();
-  return <OrderWizard api={api} orderId={route.params.orderId} source={route.params.source} onBack={navigation.goBack} onSaved={(order) => finishOrder(order, 'Pedido apartado.')} />;
+  return <ReserveDeposit {...step} {...route.params} backLabel={useBackLabel(route.key)} onBack={navigation.goBack}
+    onSavingChange={(saving) => navigation.setOptions({ gestureEnabled: !saving })}
+    onSaved={(order) => { finishOrder(order, undefined, 'Apartado'); forget(); }} />;
+}
+
+/** Paso 10. */
+function ReservedRoute({ navigation, route }: Props<'Apartado'>) {
+  const { api } = useShell();
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  const backLabel = useBackLabel(route.key);
+  return order ? <ReservedScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack}
+    onReceipt={() => navigation.navigate('Comprobante', { id: order.id })} onOrder={() => navigation.replace('Pedido', { id: order.id })} /> : <MissingOrder onBack={navigation.goBack} />;
+}
+
+function ReceiptRoute({ navigation, route }: Props<'Comprobante'>) {
+  const { api } = useShell();
+  const order = api.orderData?.orders.find(({ id }) => id === route.params.id);
+  const backLabel = useBackLabel(route.key);
+  return order ? <OrderReceiptScreen api={api} order={order} backLabel={backLabel} onBack={navigation.goBack} /> : <MissingOrder onBack={navigation.goBack} />;
 }
 
 function SalePickRoute({ navigation }: Props<'VentaRamos'>) {
@@ -385,6 +426,15 @@ function SaleRoute({ navigation, route }: Props<'Venta'>) {
     }} />;
 }
 
+function MissingOrder({ backLabel = 'Atrás', onBack }: { backLabel?: string; onBack: () => void }) {
+  return (
+    <View style={styles.flex}>
+      <BackBar label={backLabel} onPress={onBack} />
+      <Screen><Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Ajustes.</Notice></Screen>
+    </View>
+  );
+}
+
 function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   const { api } = useShell();
   const { showAgenda } = useActions();
@@ -394,12 +444,7 @@ function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.kind === 'create' && op.entityId !== current.id && (op.entityId === id || current.id === id));
   const order = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? id));
   if (!order) {
-    return (
-      <View style={styles.flex}>
-        <BackBar label={backLabel} onPress={navigation.goBack} />
-        <Screen><Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Ajustes.</Notice></Screen>
-      </View>
-    );
+    return <MissingOrder backLabel={backLabel} onBack={navigation.goBack} />;
   }
   return <OrderDetail key={order.id} api={api} order={order} recovered={Boolean(conflict)} savedNotice={notice} backLabel={backLabel} onBack={navigation.goBack} onAgenda={showAgenda} />;
 }
@@ -523,7 +568,11 @@ function Routes() {
       {/* Estas guardan o preguntan antes de salir: en iPhone el gesto del borde se saltaría esa pregunta. */}
       <Stack.Screen name="Ajustar" component={AdjustRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Cotizacion" component={QuoteRoute} options={{ gestureEnabled: false }} />
-      <Stack.Screen name="Apartar" component={ReserveRoute} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Apartar" component={ReserveDayRoute} />
+      <Stack.Screen name="ApartarEntrega" component={ReserveDeliveryRoute} />
+      <Stack.Screen name="ApartarAnticipo" component={ReserveDepositRoute} />
+      <Stack.Screen name="Apartado" component={ReservedRoute} options={{ animation: 'fade' }} />
+      <Stack.Screen name="Comprobante" component={ReceiptRoute} />
       <Stack.Screen name="Ajustes" component={SettingsRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Ramo" component={BouquetRoute} options={{ gestureEnabled: false }} />
       <Stack.Screen name="Insumo" component={SupplyRoute} options={{ gestureEnabled: false }} />
@@ -558,9 +607,10 @@ export function Shell({ api }: { api: SessionApi }) {
 function FlowProvider({ api, children }: { api: SessionApi; children: ReactNode }) {
   const [budget, setBudget] = useState(NO_BUDGET);
   const [special, setSpecial] = useState(NO_SPECIAL);
+  const reserve = useReserveDrafts();
   const [catalogResult, setCatalogResult] = useState<CatalogResult | null>(null);
   const [clientForm, setClientForm] = useState<Flow['clientForm']>(null);
-  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, clientForm, setClientForm, catalogResult, setCatalogResult }}>{children}</ShellContext.Provider>;
+  return <ShellContext.Provider value={{ api, budget, setBudget, special, setSpecial, reserve, clientForm, setClientForm, catalogResult, setCatalogResult }}>{children}</ShellContext.Provider>;
 }
 
 /** Tocar un aviso del teléfono abre su pedido, o Precios con la promoción de la fecha. */

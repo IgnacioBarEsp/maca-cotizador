@@ -115,7 +115,8 @@ export interface SegmentOption<T extends string> { value: T; label: string; }
 export interface SegmentedProps<T extends string> {
   /** Dos o tres opciones; más de tres van en chips. */
   options: readonly SegmentOption<T>[];
-  value: T;
+  /** `null`: todavía no se elige ninguna. */
+  value: T | null;
   onChange: (value: T) => void;
   /** Nombre del grupo, escrito arriba y hablado: «Tamaño». */
   label: string;
