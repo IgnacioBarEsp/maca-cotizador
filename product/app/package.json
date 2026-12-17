@@ -54,7 +54,7 @@
     "export:web": "node scripts/check-web-export-env.mjs && npm run export:web:local",
     "export:web:local": "expo export --platform web --clear && node scripts/check-no-vitrina.mjs && node scripts/build-service-worker.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node --test scripts/check-web-export-env.test.mjs scripts/audit-orders-dom.test.mjs scripts/precache-fonts.test.mjs scripts/fixture-patches.test.mjs scripts/app-variant.test.mjs scripts/workshop-install.test.mjs scripts/qa-icon-contrast.test.mjs scripts/check-no-vitrina.test.mjs"
+    "test": "vitest run && node --test scripts/check-web-export-env.test.mjs scripts/audit-orders-dom.test.mjs scripts/precache-fonts.test.mjs scripts/offline-policy.test.mjs scripts/fixture-patches.test.mjs scripts/app-variant.test.mjs scripts/workshop-install.test.mjs scripts/qa-icon-contrast.test.mjs scripts/check-no-vitrina.test.mjs"
   },
   "private": true,
   "description": "App del producto MACA: Expo SDK 57 para Android, iPhone y web (ADR-001).",

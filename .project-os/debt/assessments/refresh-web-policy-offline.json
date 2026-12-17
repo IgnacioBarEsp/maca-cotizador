@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "refresh-web-policy-offline",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Revisión de Workbox acotada al documento, pruebas de regeneración, actualización, restauración y almacenamiento sintético en Edge. Se conservan la política y los datos del usuario."
+}
