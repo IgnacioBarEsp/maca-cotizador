@@ -14,16 +14,17 @@ export interface SettingsPageProps {
   footer?: ReactNode;
   scrollRef?: Ref<ScrollView>;
   scroll?: Pick<ScrollViewProps, 'onScroll' | 'onLayout' | 'scrollEventThrottle'>;
+  compactTitle?: boolean;
 }
 
-export function SettingsPage({ title, backLabel, onBack, children, footer, scrollRef, scroll }: SettingsPageProps) {
+export function SettingsPage({ title, backLabel, onBack, children, footer, scrollRef, scroll, compactTitle }: SettingsPageProps) {
   const { c, t } = useSystem();
   const reserve = useReserveToastSpace('pie');
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
       <TopBar backLabel={backLabel} onBack={onBack} />
       <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" {...scroll}>
-        <Text accessibilityRole="header" style={[t.screenTitle, { color: c.ink }]}>{title}</Text>
+        <Text accessibilityRole="header" style={[compactTitle ? t.cardTitle : t.screenTitle, { color: c.ink }]}>{title}</Text>
         {children}
       </ScrollView>
       {footer ? <View onLayout={reserve} style={styles.footer}>{footer}</View> : null}

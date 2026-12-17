@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 447,
+  "change": "repair-edge-account-walkthroughs",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · OpenSpec local 44/44 antes de archivar.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · DoR 13/13 y expediente con TLDR y base.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Nueve enlaces relativos comprobados antes de archivar.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · AGENTS enlaza residencia y mapa. Galería enlaza E-447.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Ajuste P-56 A-R2 documentado, datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Revisión de diff y fuentes privadas sin secretos ni datos reales.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Sin cambios de dependencias o versiones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Constructor 62/62, incluye recuperación interrumpida.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Dos pasadas sin diferencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Paridad del constructor y pruebas de capacidades.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Dos ejecuciones de project-os:check sin deriva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · OPSX sin transacciones abiertas.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Vitest app 1850/1850, tsc y Edge 37/37 y 4/4.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Roles del diálogo, foco, etiquetas, 48 px y escala al 200 %.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · P-56 A-R2, capturas y contraste en E-447.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md · Edge a 320 y 360 px, 100 y 200 %.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+      "justification": "Revisión independiente de código y diseño. Major de nombre de diálogo corregido y comprobado.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/447",
+      "justification": "Incidencia enriquecida y vinculada.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+      "justification": "Documentación, herramientas y ajuste de Guardado y diálogos web.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+      "justification": "Se mantienen operaciones y datos existentes. Recorridos sintéticos.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+      "justification": "Rutas vigentes de #416 y P-19 B. Se documenta diferencia de escala con 08.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+      "justification": "WARN y SKIP enumerados en tareas. Prueba física diferida.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+      "justification": "adoption cubre transacción interrumpida y recuperación de originales.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-447-edge.md",
+      "justification": "P-56 A-R2, referencia P-19 B y capturas de Guardado.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-447-edge.md",
+      "justification": "Foco, texto ampliado, nombre accesible del diálogo y botones en Edge. Sin prueba física.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-447-edge.md",
+      "justification": "Sin conexión, cola, rechazo, revocación y dispositivo nuevo comprobados en Edge.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el ajuste local y los guiones juntos, conservar las pruebas originales y el estado de las cuentas.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+    "justification": "Repetir las comprobaciones de sesión y almacenamiento con Vitest y comparar el guion anterior."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/archive/2026-12-17-repair-edge-account-walkthroughs/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

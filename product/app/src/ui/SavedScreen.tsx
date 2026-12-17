@@ -53,7 +53,7 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
   };
 
   return (
-    <SettingsPage title="Guardado" backLabel={backLabel} onBack={onBack}>
+    <SettingsPage title="Guardado" backLabel={backLabel} onBack={onBack} compactTitle>
       {api.message !== '' ? <Notice tone="terracota" text={api.message} /> : null}
       <View>
         <Text style={[t.rowTitle, { color: saving.tone === 'warn' ? c.terracota : c.ink }]} accessibilityLiveRegion="polite">{saving.label}</Text>
@@ -75,14 +75,14 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
               <Text style={meta}>{row.datum}</Text>
               {/* m3: no action until the account is read after the restore; the datum says how to read it. */}
               {row.action !== null && (
-                <View style={styles.actions}>
+                <View style={styles.recoveredActions}>
                   {/* P-19 B: «Ya lo capturé» first, because it keeps the copy; «Borrar …» stays in danger ink below it. */}
                   {row.hide && (
-                    <SystemButton level="terciario" inline style={styles.textAction} controlRef={control(row.key)} label={row.hide.label}
+                    <SystemButton level="terciario" inline style={styles.recoveredAction} controlRef={control(row.key)} label={row.hide.label}
                       onPress={() => { const hide = row.hide!; takeAway(row.key, { text: hide.text, spoken: hide.spoken, about: row.key, write: () => api.hideRecovered(row.entity, row.id, dataScope) }); }} />
                   )}
                   {/* Focus comes back to the row's first step after «Deshacer», never straight to «Borrar». */}
-                  <SystemButton level="terciario" inline style={styles.textAction} controlRef={row.hide ? undefined : control(row.key)} label={unbrokenFolio(row.action)} accessibilityLabel={row.action} destructive={row.tone === 'danger'}
+                  <SystemButton level="terciario" inline style={styles.recoveredAction} controlRef={row.hide ? undefined : control(row.key)} label={unbrokenFolio(row.action)} accessibilityLabel={row.action} destructive={row.tone === 'danger'}
                     onPress={() => takeAway(row.key, { text: unbrokenFolio(row.text), spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
                 </View>
               )}
@@ -155,4 +155,7 @@ const styles = StyleSheet.create({
   textAction: { marginLeft: -spacing.s12 },
   entry: { gap: spacing.s4, paddingVertical: spacing.s8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.s16 },
+  recoveredAction: { marginLeft: -spacing.s12, maxWidth: '100%' },
+  // P56: recovered rows stack their actions vertically so neither label overflows.
+  recoveredActions: { flexDirection: 'column', rowGap: spacing.s8 },
 });
