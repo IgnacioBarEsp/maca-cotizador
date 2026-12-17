@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "check-public-catalog-preview",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Ejemplo aislado sin escritores ni dependencias nuevas. La implementación de publicación sigue en #118. El mapa identifica la cobertura del contrato local, no una validación de la landing."
+}

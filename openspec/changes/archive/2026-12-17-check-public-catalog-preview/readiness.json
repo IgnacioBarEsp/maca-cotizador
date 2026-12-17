@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 439,
+  "change": "check-public-catalog-preview",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · OpenSpec 1.6.0 validó 44/44.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · DoR 13/13 y 4 artefactos de OpenSpec, TLDR, línea base y guías comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · Los siete enlaces relativos resolvieron.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · AGENTS.md enlaza la entrada de residencia y el mapa de contexto. El TLDR del expediente enlaza incidencia y tareas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · Los formatos de identificadores y nombres de archivo son ejemplos sintéticos del contrato. No fijan las claves o rutas de producción. La prueba no valida los bytes GLB ni el renderizador.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · Revisión de los archivos de la entrega y control de fuentes privadas sin credenciales ni datos del taller.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · Vitest y TypeScript existentes. Sin cambios de paquetes ni dependencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · 62/62 en harness-capabilities, adoption y readiness del constructor 1.0.0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · project-os:sync:check IN_SYNC en dos pasadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · Pruebas de harness-capabilities y doctor harness.parity sin diferencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · Doctor 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · Segunda ejecución de project-os:check sin deriva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md · project-os:opsx:check pasó en ambas ejecuciones.",
+      "justification": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+      "justification": "Revisión independiente en contexto limpio. 0 Blocker y 0 Major. Se observaron dos Minor de cobertura en el caso de alias de entrada y la combinación de vista previa antigua con revisión esperada actual. La prueba auxiliar en memoria produjo un aviso experimental de Node al quitar tipos. La suite oficial no depende de esa operación. El implementador corrigió ambos Minor y el revisor repitió cuatro comprobaciones adicionales sin hallazgos abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/439",
+      "justification": "#439 en el Project 2. DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+      "justification": "Prueba aislada y documentación del contrato, sin UI, producto distribuido, publicación o acceso a datos.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+      "justification": "Los formatos de identificadores y nombres de archivo son ejemplos sintéticos del contrato. No fijan las claves o rutas de producción. La prueba no valida los bytes GLB ni el renderizador.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+      "justification": "La idea de gestionar el catálogo de #118 se separa de la publicación real. Continúa pendiente el adaptador de servidor y la revisión pública previa a su activación.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+      "justification": "Separación de perfiles, MCP e índices omitidos respecto a pruebas ejecutadas. Ver doctor en tareas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+      "justification": "El ensayo interrupted adoption del tag v1.0.0 verifica la recuperación sin perder originales.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la prueba y su documentación.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+    "justification": "La suite de 0a9d9915 sin la nueva prueba pasó 341/341. El árbol landing sigue en 85550a9ed98358b4925756c68a6c2445a735fef3. No hubo escrituras ni migración."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/archive/2026-12-17-check-public-catalog-preview/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
