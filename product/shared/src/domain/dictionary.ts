@@ -245,20 +245,46 @@ const isZone = (entry: unknown): boolean =>
 
 const isPresentationId = isId;
 
-const isPresentation = (entry: unknown): boolean =>
-  isObject(entry) && isPresentationId(entry.id) && isShortText(entry.label) && typeof entry.active === 'boolean'
-  && isValidPresentation({
+const isHexColor = (value: unknown): boolean => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value);
+
+const isMaterialColor = (entry: unknown): boolean =>
+  isObject(entry) && isId(entry.id) && isShortText(entry.label) && isHexColor(entry.hex) && typeof entry.active === 'boolean';
+
+const readJsonArray = (value: unknown): unknown[] | null => {
+  if (value == null) return [];
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const isPresentation = (entry: unknown): boolean => {
+  if (!isObject(entry) || !isPresentationId(entry.id) || !isShortText(entry.label) || typeof entry.active !== 'boolean') return false;
+  if (entry.size !== undefined && !isShortText(entry.size)) return false;
+  if (entry.colorId !== undefined && !isPresentationId(entry.colorId)) return false;
+  if (entry.packagePriceCents === undefined) return false;
+  if (entry.packagePriceCents === null) {
+    return entry.seasonPriceCents == null
+      && Number.isInteger(entry.unitsPerPackage) && (entry.unitsPerPackage as number) >= 1
+      && (entry.unitsPerPackage as number) <= MAX_UNITS_PER_PACKAGE;
+  }
+  return isValidPresentation({
     unitsPerPackage: entry.unitsPerPackage,
     packagePriceCents: entry.packagePriceCents,
     seasonPriceCents: entry.seasonPriceCents,
   });
+};
 
 const isRecipeLine = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.materialId) && typeof entry.measure === 'string' && (MEASURES as readonly string[]).includes(entry.measure)
   && typeof entry.qty === 'string' && decimalPattern(3).test(entry.qty) && isPositiveDecimal(entry.qty)
   && Array.isArray(entry.alternatives) && entry.alternatives.length <= 10 && entry.alternatives.every(isId)
   && (entry.note === undefined || entry.note === null || (typeof entry.note === 'string' && entry.note.length <= SHORT_TEXT_MAX))
-  && (entry.presentationId == null || isPresentationId(entry.presentationId));
+  && (entry.presentationId == null || isPresentationId(entry.presentationId))
+  && (entry.colorId == null || isId(entry.colorId));
 
 const isVariant = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
@@ -275,6 +301,15 @@ const isQuoteLine = (entry: unknown): boolean => {
     && isSafeCents(entry.packagePriceCents)
     && Number.isInteger(entry.unitsPerPackage) && (entry.unitsPerPackage as number) >= 1 && (entry.unitsPerPackage as number) <= MAX_UNITS_PER_PACKAGE
     && (entry.presentationId === undefined || isPresentationId(entry.presentationId))
+    && (entry.colorId === undefined || isId(entry.colorId))
+    && (entry.colorLabel === undefined || isShortText(entry.colorLabel))
+    && (entry.colorHex === undefined || isHexColor(entry.colorHex))
+    && ((entry.colorId === undefined && entry.colorLabel === undefined && entry.colorHex === undefined)
+      || (entry.colorId !== undefined && entry.colorLabel !== undefined && entry.colorHex !== undefined))
+    && (entry.presentationLabel === undefined || isShortText(entry.presentationLabel))
+    && (entry.presentationSize === undefined || isShortText(entry.presentationSize))
+    && ((entry.presentationLabel === undefined && entry.presentationSize === undefined) || entry.presentationId !== undefined)
+    && (entry.presentationMissing === undefined || entry.presentationMissing === true)
     && typeof entry.seasonApplied === 'boolean'
     && (entry.otherPriceCents === undefined || entry.otherPriceCents === null
       || isSafeCents(entry.otherPriceCents))
@@ -334,6 +369,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     packagePriceCents: req(integer(0)),
     unitsPerPackage: req(integer(1, MAX_UNITS_PER_PACKAGE)),
     seasonPriceCents: opt(integer(0)),
+    colors: opt(jsonList(isMaterialColor, 0, LIST_MAX_ITEMS, uniqueIds)),
     presentations: opt(jsonList(isPresentation, 0, LIST_MAX_ITEMS, uniqueIds)),
     applyFactor: req(bool),
     active: req(bool),
@@ -452,6 +488,20 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
 
 /** Rules over the whole record, after every field passed (build-quoter design, decision 3). */
 const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
+  material: (fields) => {
+    const colors = readJsonArray(fields.colors);
+    const presentations = readJsonArray(fields.presentations);
+    if (colors === null || presentations === null) return null;
+    const colorIds = new Set<string>();
+    for (const entry of colors) {
+      if (isObject(entry) && typeof entry.id === 'string') colorIds.add(entry.id);
+    }
+    for (const entry of presentations) {
+      if (!isObject(entry) || entry.colorId === undefined) continue;
+      if (typeof entry.colorId !== 'string' || !colorIds.has(entry.colorId)) return 'bad_fields:presentations:color';
+    }
+    return null;
+  },
   setting: (fields) => {
     const prices = JSON.parse(fields.factors as string) as WorkshopPrice[];
     if (!isPricingMode(fields.pricingMode)) {

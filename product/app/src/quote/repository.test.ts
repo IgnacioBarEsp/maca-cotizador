@@ -438,6 +438,66 @@ describe('cotizaciones y clientes de la app', () => {
     });
   });
 
+  it('CA-COT-09: la presentación usa su propia temporada y no hereda la del material', async () => {
+    const rojo = { id: 'c-rojo', label: 'Rojo', hex: '#c1121f', active: true };
+    const azul = { id: 'c-azul', label: 'Azul', hex: '#1d4ed8', active: true };
+    const rosa = {
+      id: 'm-rosa-presentacion', name: 'Rosa ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo', packagePriceCents: 20000, unitsPerPackage: 10, seasonPriceCents: null, applyFactor: true, active: true,
+      colors: [rojo, azul],
+      presentations: [
+        { id: 'p-rosa-grande', label: 'Ramo Grande', size: 'Grande', unitsPerPackage: 10, packagePriceCents: 30000, seasonPriceCents: 36000, applyFactor: true, active: true },
+      ],
+    };
+    const sinTemporada = lineFromMaterial(rosa, 'unidad', '12', false, null, 'p-rosa-grande');
+    expect(sinTemporada).toMatchObject({
+      materialId: 'm-rosa-presentacion', presentationId: 'p-rosa-grande', presentationLabel: 'Ramo Grande', presentationSize: 'Grande', measure: 'unidad', qty: '12', packagePriceCents: 30000, seasonApplied: false,
+    });
+    const conTemporada = lineFromMaterial(rosa, 'unidad', '12', true, null, 'p-rosa-grande');
+    expect(conTemporada).toMatchObject({
+      materialId: 'm-rosa-presentacion', presentationId: 'p-rosa-grande', presentationLabel: 'Ramo Grande', presentationSize: 'Grande', measure: 'unidad', qty: '12', packagePriceCents: 36000, seasonApplied: true,
+    });
+    const rosaConTemporadaBase = {
+      ...rosa, id: 'm-rosa-base-temporada', seasonPriceCents: 26000,
+      presentations: [
+        { id: 'p-rosa-pequena', label: 'Ramo Pequeño', size: 'Pequeño', unitsPerPackage: 10, packagePriceCents: 18000, seasonPriceCents: null, applyFactor: true, active: true },
+      ],
+    };
+    const sinTemporadaPropia = lineFromMaterial(rosaConTemporadaBase, 'unidad', '6', true, null, 'p-rosa-pequena');
+    expect(sinTemporadaPropia).toMatchObject({
+      materialId: 'm-rosa-base-temporada', presentationId: 'p-rosa-pequena', presentationLabel: 'Ramo Pequeño', presentationSize: 'Pequeño', measure: 'unidad', qty: '6', packagePriceCents: 18000, seasonApplied: false,
+    });
+    const { draft } = await fixture();
+    const on = toggleSeasonPrices(editDraft(draft, { lines: [sinTemporada] }), [rosa], true);
+    const off = toggleSeasonPrices(on, [rosa], false);
+    expect(on.lines[0]).toMatchObject({ packagePriceCents: 36000, qty: '12', presentationId: 'p-rosa-grande' });
+    expect(off.lines[0]).toMatchObject({ packagePriceCents: 30000, qty: '12', presentationId: 'p-rosa-grande' });
+    expect(toggleSeasonPrices(editDraft(draft, { lines: [sinTemporadaPropia] }), [rosaConTemporadaBase], true).lines[0]).toMatchObject({ packagePriceCents: 18000, qty: '6', presentationId: 'p-rosa-pequena' });
+  });
+
+  it('CA-COT-10: la instantánea conserva color y presentación originales y rechaza un color distinto', () => {
+    const rojo = { id: 'c-rojo', label: 'Rojo', hex: '#c1121f', active: true };
+    const azul = { id: 'c-azul', label: 'Azul', hex: '#1d4ed8', active: true };
+    const rosa = {
+      id: 'm-rosa-color', name: 'Rosa ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo', packagePriceCents: 20000, unitsPerPackage: 10, seasonPriceCents: null, applyFactor: true, active: true,
+      colors: [rojo, azul],
+      presentations: [
+        { id: 'p-rosa-roja', label: 'Ramo Rojo', size: 'Grande', colorId: 'c-rojo', unitsPerPackage: 10, packagePriceCents: 32000, seasonPriceCents: 38000, applyFactor: true, active: true },
+      ],
+    };
+    const line = lineFromMaterial(rosa, 'unidad', '12', false, null, 'p-rosa-roja', 'c-rojo');
+    expect(line).toMatchObject({
+      materialId: 'm-rosa-color', presentationId: 'p-rosa-roja', colorId: 'c-rojo', colorLabel: 'Rojo', colorHex: '#c1121f', presentationLabel: 'Ramo Rojo', presentationSize: 'Grande', measure: 'unidad', qty: '12', packagePriceCents: 32000,
+    });
+    expect(() => lineFromMaterial(rosa, 'unidad', '12', false, null, 'p-rosa-roja', 'c-azul')).toThrow();
+    rosa.colors[0]!.label = 'Azul';
+    rosa.colors[0]!.hex = '#1d4ed8';
+    rosa.presentations[0]!.label = 'Ramo Grande';
+    rosa.presentations[0]!.size = 'Pequeño';
+    expect(line).toMatchObject({
+      materialId: 'm-rosa-color', presentationId: 'p-rosa-roja', colorId: 'c-rojo', colorLabel: 'Rojo', colorHex: '#c1121f', presentationLabel: 'Ramo Rojo', presentationSize: 'Grande', qty: '12',
+    });
+  });
+
   it('CA-COT-08: la temporada solo cambia las flores que la tienen y no borra el aviso de precios', async () => {
     const { draft } = await fixture();
     const rosa = { id: 'm-rosa-t', name: 'Rosa ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo', packagePriceCents: 20000, unitsPerPackage: 10, seasonPriceCents: 26000, applyFactor: true, active: true };

@@ -2,6 +2,8 @@
 
 ## Empieza aquí
 
+**Decisión del 17 de diciembre de 2026.** El HTML v1.17 es la única referencia visual aprobada por Ignacio. Las [diferencias y opciones aplazadas](descartadas.md) se revisarán después del prototipo. [Evidencia de compras y recetas](evidence/E-176-presentaciones.md).
+
 Estado al 9 de diciembre de 2026:
 - la residencia termina el 18 de diciembre;
 - la landing está cerrada (#195);

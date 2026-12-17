@@ -1,0 +1,220 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 176,
+  "change": "add-material-presentation-unit-cost",
+  "surfaces": [
+    "data-migration-sync",
+    "documentation",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · OpenSpec local 43/43.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Costos enteros y fraccionarios, precio pendiente y cero, compra base y selección por ID.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · DoR vigente 13/13. Base, TLDR, propuesta, diseño, tareas y evidencia presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · 96 enlaces locales de documentación, índice y expediente verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · README y AGENTS enlazan el índice de residencia, que enlaza diferencias y E-176.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Decisiones, opciones aplazadas y límites de la evidencia separados sin datos privados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · El Worker en laboratorio acepta registros anteriores y nuevos en D1 sin alterar el esquema.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Prueba backup.test.ts con dos clientes. Restauración del material, sus presentaciones y colores sin revivir bajas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · sync.test.ts pierde la respuesta al envío y reintenta. Una revisión por registro y 500 centavos por cliente.",
+      "justification": null,
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Revisión de adiciones y patrones de credenciales sin señales. 16 carpetas privadas ignoradas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Sin paquetes ni versiones nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Diccionario, sync.test.ts, quote.test.ts y backup.test.ts.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Selección incompatible, costo pendiente, desborde, borrado de referencia y cambio rechazado tras envío.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Registros previos y recuperación de una presentación tardía. No escribir opciones hasta actualizar todos los lectores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md · Laboratorio de Worker, desconexión y vuelta a synced, revisión única y estado del respaldo verificado.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/176",
+      "justification": "DoR 13/13 el 17 de diciembre, dependencia #168 cerrada.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+      "justification": "El diccionario admitía compras. Se preservan al editar y se aplazan las alternativas de diseño según la decisión vigente.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-176-presentaciones.md",
+      "justification": "Revisiones independientes de diseño y código. Se confirmaron las correcciones de los cinco Major y los Minor.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-176-presentaciones.md",
+      "justification": "Datos, API y documentos revisados. Se conservan las pantallas y los controles existentes. Sin diseño alterno.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-176-presentaciones.md",
+      "justification": "Se distingue el cálculo aprobado de las alternativas pendientes de decisión de Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+      "justification": "Ignacio autorizó el trabajo de #176 y #177 en el laboratorio con insumos y precios ficticios. La aprobación para cargar datos reales queda fuera de esta autorización.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+      "justification": "Prueba backup.test.ts con dos clientes. Restauración del material, sus presentaciones y colores sin revivir bajas.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+      "justification": "Los campos de compra no introducen datos de clientas ni cambian la retención. El respaldo cifrado recupera opciones sintéticas sin reactivar registros eliminados. Se excluyen libros, medios y mapeos privados.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+      "justification": "Diccionario, sync.test.ts, quote.test.ts y backup.test.ts.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+      "justification": "Laboratorio de Worker, desconexión y vuelta a synced, revisión única y estado del respaldo verificado.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+      "justification": "Registros previos y recuperación de una presentación tardía. No escribir opciones hasta actualizar todos los lectores.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Detener escrituras de opciones, respaldar registros y colas y revertir el PR solo si los lectores de destino admiten todos los campos presentes. Sin migración D1.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-17-add-material-presentation-unit-cost/tasks.md",
+    "justification": "Respaldo y restauración de laboratorio preservan las compras y colores. No volver a un lector que rechace campos presentes."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-176-presentaciones.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

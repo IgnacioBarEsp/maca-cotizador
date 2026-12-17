@@ -652,8 +652,24 @@ export function toggleSeasonPrices(draft: QuoteDraft, materials: Material[], use
   const lines = draft.lines.map((line) => {
     if (line.type !== 'material') return line;
     const material = byId.get(line.materialId);
-    if (!material || !material.active || typeof material.seasonPriceCents !== 'number') return line;
-    const updated = lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null);
+    const selectedPresentation =
+      material && line.presentationId
+        ? material.presentations?.find((presentation) => presentation.id === line.presentationId)
+        : null;
+    if (
+      !material ||
+      !material.active ||
+      line.presentationMissing ||
+      (line.colorId != null &&
+        !material.colors?.some((color) => color.id === line.colorId)) ||
+      (line.presentationId &&
+        (!selectedPresentation || typeof selectedPresentation.packagePriceCents !== 'number')) ||
+      (selectedPresentation &&
+        selectedPresentation.colorId != null &&
+        selectedPresentation.colorId !== line.colorId) ||
+      typeof (selectedPresentation ?? material).seasonPriceCents !== 'number'
+    ) return line;
+    const updated = lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null, line.presentationId, line.colorId);
     const base = unscaledByLine.get(line);
     if (base) unscaledByLine.set(updated, base);
     return updated;
@@ -943,7 +959,8 @@ export async function closeSoldDraft(deps: CatalogDeps, id: string): Promise<boo
 
 export async function saveQuoteAsModel(deps: CatalogDeps, quote: Pick<QuoteValues, 'lines'>, name: string, description = '') {
   const recipe = quote.lines.flatMap((line) => line.type === 'material' ? [{
-    materialId: line.materialId, measure: line.measure, qty: trimDecimal(line.qty), note: line.note ?? undefined, alternatives: [],
+    materialId: line.materialId, measure: line.measure, qty: trimDecimal(line.qty), note: line.note ?? undefined,
+    presentationId: line.presentationId, colorId: line.colorId, alternatives: [],
   }] : []);
   if (recipe.some(({ qty }) => (qty.split('.')[1]?.length ?? 0) > 3)) {
     throw new ValidationError('bad_fields:recipe:elemento', 'Una cantidad tiene más de tres decimales. Ajústala antes de guardar el ramo nuevo.');
@@ -1073,4 +1090,3 @@ function clientFields(input: ClientInput): Fields {
     notes: input.notes.trim() || null,
   };
 }
-

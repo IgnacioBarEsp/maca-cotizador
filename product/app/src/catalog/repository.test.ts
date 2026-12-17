@@ -13,6 +13,7 @@ import {
   importMaterialsWithIds,
   loadCatalog,
   materialInputOf,
+  materialPriceImpact,
   modelInputOf,
   modelCost,
   readCatalog,
@@ -57,6 +58,56 @@ const material = (patch: Partial<MaterialInput> = {}): MaterialInput => ({
 const line = (materialId: string, qty = '3', measure: 'unidad' | 'paquete' = 'unidad') => ({ materialId, measure, qty, alternatives: [] as string[] });
 
 describe('catálogo de la app', () => {
+  it('precio por color, receta estable e inactivo', async () => {
+    const d = deps();
+    const rosa = (await saveMaterial(d, null, material({
+      packagePriceCents: 25000,
+      colors: [{ id: 'c-rojo', label: 'Rojo', hex: '#ff0000', active: true }, { id: 'c-blanco', label: 'Blanco', hex: '#ffffff', active: true }],
+      presentations: [{ id: 'p-rojo', label: 'Rojo', unitsPerPackage: 10, active: true, colorId: 'c-rojo', packagePriceCents: 10000 }, { id: 'p-comun', label: 'Común', unitsPerPackage: 10, active: true, packagePriceCents: 10000 }],
+    }))).id;
+    const rojo = { ...line(rosa, '2'), presentationId: 'p-rojo', colorId: 'c-rojo' };
+    const blanco = { ...line(rosa, '2'), presentationId: 'p-comun', colorId: 'c-blanco' };
+    await saveModel(d, null, { name: 'Rojo', description: '', recipe: [rojo], variants: [], active: true });
+    await saveModel(d, null, { name: 'Blanco', description: '', recipe: [blanco], variants: [], active: true });
+    const catalog = await loadCatalog(d.store);
+    const base = materialInputOf(catalog.materials[0]!);
+    expect(materialPriceImpact(catalog, rosa, base, material({ name: 'Solo nombre' }))).toEqual({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 });
+    await saveMaterial(d, rosa, material({ name: 'Solo nombre' }), base);
+    const renamedCatalog = await loadCatalog(d.store);
+    expect(renamedCatalog.materials[0]!.colors).toEqual(catalog.materials[0]!.colors);
+    expect(renamedCatalog.materials[0]!.presentations).toEqual(catalog.materials[0]!.presentations);
+    await expect(saveModel(d, null, { name: 'Mezcla', description: '', recipe: [{ ...rojo, colorId: 'c-blanco' }], variants: [], active: true })).rejects.toBeInstanceOf(ValidationError);
+    await saveMaterial(d, rosa, material({
+      name: 'Rosa renombrada',
+      packagePriceCents: 25000,
+      colors: [{ id: 'c-rojo', label: 'Carmesí', hex: '#ff0000', active: true }, { id: 'c-blanco', label: 'Blanco', hex: '#ffffff', active: false }],
+      presentations: [{ id: 'p-rojo', label: 'Carmesí', unitsPerPackage: 10, active: true, colorId: 'c-rojo', packagePriceCents: 10000 }, { id: 'p-comun', label: 'Común', unitsPerPackage: 10, active: true, packagePriceCents: 10000 }],
+    }));
+    const costos = async () => {
+      const { models, materials, factors } = await loadCatalog(d.store);
+      return models.map((model) => {
+        const result = modelCost(model, materials, factors);
+        return result.ok ? result.totals.costCents : null;
+      });
+    };
+    expect(await costos()).toEqual([2000, 2000]);
+    await expect(saveModel(d, null, { name: 'Inactivo', description: '', recipe: [blanco], variants: [], active: true })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('rechaza pendiente y acepta cero explícito', async () => {
+    const d = deps();
+    const rosa = (await saveMaterial(d, null, material({
+      packagePriceCents: 25000,
+      presentations: [{ id: 'p-pendiente', label: 'Pendiente', unitsPerPackage: 10, active: true, packagePriceCents: null }, { id: 'p-gratis', label: 'Gratis', unitsPerPackage: 10, active: true, packagePriceCents: 0 }],
+    }))).id;
+    await expect(saveModel(d, null, { name: 'Pendiente', description: '', recipe: [{ ...line(rosa, '2'), presentationId: 'p-pendiente' }], variants: [], active: true })).rejects.toBeInstanceOf(ValidationError);
+    await saveModel(d, null, { name: 'Gratis', description: '', recipe: [{ ...line(rosa, '2'), presentationId: 'p-gratis' }], variants: [], active: true });
+    const { models, materials, factors } = await loadCatalog(d.store);
+    expect(models.map((model) => {
+      const result = modelCost(model, materials, factors);
+      return result.ok ? result.totals.costCents : null;
+    })).toEqual([0]);
+  });
   it('un ramo con una presentación colgante se carga y cuesta como la compra base', async () => {
     const d = deps();
     const rose = (await saveMaterial(d, null, material())).id;

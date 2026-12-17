@@ -6,6 +6,7 @@ import { MissingMaterialError, duplicateNames, modelTotals, modelsUsingMaterial,
 import { draftFields, type MaterialDraft } from '../../../shared/src/domain/catalog-import';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { PricingRangeError, totals, type Factor, type Totals } from '../../../shared/src/domain/pricing';
+import { InvalidPresentationError } from '../../../shared/src/domain/material-presentations';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { DEFAULT_PRICING_MODE, initializePrices, isPricingMode, normalizeHistoricalPriceLabels, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
@@ -104,6 +105,8 @@ function toMaterial(record: Pick<LocalRecord, 'id' | 'fields'>): MaterialRecord 
     name: str(f.name),
     kind: str(f.kind),
     synonyms: list<string>(f.synonyms),
+    ...(f.colors !== undefined ? { colors: list<NonNullable<Material['colors']>[number]>(f.colors) } : {}),
+    ...(f.presentations !== undefined ? { presentations: list<NonNullable<Material['presentations']>[number]>(f.presentations) } : {}),
     recipeUnit: str(f.recipeUnit),
     packagePriceCents: num(f.packagePriceCents),
     unitsPerPackage: num(f.unitsPerPackage, 1),
@@ -168,8 +171,8 @@ export function modelCost(model: Model, materials: Material[], factors: Factor[]
   try {
     return { ok: true, totals: modelTotals(model, new Map(materials.map((material) => [material.id, material])), factors, variantId) };
   } catch (error) {
-    if (error instanceof MissingMaterialError) return { ok: false, missingMaterialId: error.materialId };
     if (error instanceof PricingRangeError) return { ok: false, overflow: true };
+    if (error instanceof MissingMaterialError || error instanceof InvalidPresentationError) return { ok: false, missingMaterialId: error.materialId };
     throw error;
   }
 }
@@ -186,6 +189,8 @@ export interface MaterialInput {
   notes: string;
   photoKey?: string | null;
   active: boolean;
+  colors?: Material['colors'];
+  presentations?: Material['presentations'];
 }
 
 /** The form values of a stored material; also the base its edit is compared against. */
@@ -202,6 +207,8 @@ export function materialInputOf(material: MaterialRecord): MaterialInput {
     notes: material.notes ?? '',
     photoKey: material.photoKey,
     active: material.active,
+    ...(material.colors !== undefined ? { colors: material.colors } : {}),
+    ...(material.presentations !== undefined ? { presentations: material.presentations } : {}),
   };
 }
 
@@ -219,6 +226,8 @@ export function materialFields(input: MaterialInput): Fields {
     notes: input.notes.trim() || null,
     photoKey: input.photoKey ?? null,
     active: input.active,
+    ...(input.colors !== undefined ? { colors: JSON.stringify(input.colors) } : {}),
+    ...(input.presentations !== undefined ? { presentations: JSON.stringify(input.presentations) } : {}),
   };
 }
 
@@ -240,7 +249,15 @@ export function modelInputOf(model: ModelRecord): ModelInput {
 export function modelFields(input: ModelInput): Fields {
   const recipe = input.recipe.map((line) => {
     const note = line.note?.trim();
-    return { materialId: line.materialId, measure: line.measure, qty: line.qty, alternatives: [...new Set(line.alternatives)], ...(note ? { note } : {}) };
+    return {
+      materialId: line.materialId,
+      measure: line.measure,
+      qty: line.qty,
+      alternatives: [...new Set(line.alternatives)],
+      ...(line.presentationId !== undefined && line.presentationId !== null ? { presentationId: line.presentationId } : {}),
+      ...(line.colorId !== undefined && line.colorId !== null ? { colorId: line.colorId } : {}),
+      ...(note ? { note } : {}),
+    };
   });
   return {
     name: input.name.trim(),
@@ -301,7 +318,11 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
   const bouquets = catalog.models.filter((model) => model.recipe.some((line) => line.materialId === id));
   if (before.active && !after.active) impact.needsReview = bouquets.length;
 
-  const ruleChanged = before.unitsPerPackage !== after.unitsPerPackage || before.applyFactor !== after.applyFactor;
+  const ruleChanged =
+    before.unitsPerPackage !== after.unitsPerPackage ||
+    before.applyFactor !== after.applyFactor ||
+    edit.before.presentations !== edit.after.presentations ||
+    edit.before.colors !== edit.after.colors;
   const regularChanged = ruleChanged || before.packagePriceCents !== after.packagePriceCents;
   const seasonalChanged = ruleChanged || (before.seasonPriceCents ?? before.packagePriceCents) !== (after.seasonPriceCents ?? after.packagePriceCents);
   if (!regularChanged && !seasonalChanged) return impact;
@@ -315,7 +336,7 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
     try {
       return totals(recipeLines(model, materials, variantId, useSeason), catalog.factors).references;
     } catch (error) {
-      if (error instanceof PricingRangeError) return null;
+      if (error instanceof PricingRangeError || error instanceof InvalidPresentationError) return null;
       throw error;
     }
   };
@@ -341,7 +362,7 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
  */
 export function materialPriceImpact(catalog: Catalog, id: string | null, base: MaterialInput | undefined, input: MaterialInput): BouquetPriceImpact {
   if (id === null || !base) return { priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 };
-  return bouquetPriceImpact(catalog, id, { before: materialFields(base), after: materialFields(input) });
+  return bouquetPriceImpact(catalog, id, { before: materialFields(base), after: { ...materialFields(base), ...materialFields(input) } });
 }
 
 /** Saves a material, then reports duplicate names and the effect on existing bouquets. */
@@ -355,13 +376,49 @@ export async function saveMaterial(deps: CatalogDeps, id: string | null, input: 
 /** Saves the bouquet and returns it as it was stored, so «Guardar y cotizar» quotes exactly what was saved (#245). */
 export async function saveModel(deps: CatalogDeps, id: string | null, input: ModelInput, base?: ModelInput): Promise<{ id: string; duplicates: string[]; model: ModelRecord }> {
   const { materials, models } = await loadCatalog(deps.store);
-  const known = new Set(materials.map((material) => material.id));
+  const materialById = new Map<string, (typeof materials)[number]>();
+  for (const material of materials) {
+    materialById.set(material.id, material);
+  }
+  const previousModel = id === null ? undefined : models.find((model) => model.id === id);
+  const remainingInactiveLines = new Map<string, number>();
+  for (const line of previousModel?.recipe ?? []) {
+    const key = JSON.stringify([line.materialId, line.presentationId ?? null, line.colorId ?? null]);
+    remainingInactiveLines.set(key, (remainingInactiveLines.get(key) ?? 0) + 1);
+  }
   for (const line of input.recipe) {
-    if (!known.has(line.materialId) || line.alternatives.some((alternative) => !known.has(alternative))) {
+    if (!materialById.has(line.materialId) || line.alternatives.some((alternative) => !materialById.has(alternative))) {
       throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
     }
     if (line.alternatives.includes(line.materialId)) {
       throw new ValidationError('bad_fields:recipe:elemento', 'No se puede cambiar algo por sí mismo.');
+    }
+    const material = materialById.get(line.materialId);
+    if (!material) {
+      throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
+    }
+    const presentation = line.presentationId == null
+      ? undefined
+      : material.presentations?.find((option) => option.id === line.presentationId);
+    if (presentation?.packagePriceCents === null) {
+      throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
+    }
+    const selectedColor = line.colorId == null
+      ? undefined
+      : material.colors?.find((color) => color.id === line.colorId);
+    if (line.colorId != null && !selectedColor) {
+      throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
+    }
+    if (presentation?.colorId != null && presentation.colorId !== line.colorId) {
+      throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
+    }
+    if (presentation?.active === false || selectedColor?.active === false) {
+      const key = JSON.stringify([line.materialId, line.presentationId ?? null, line.colorId ?? null]);
+      const remaining = remainingInactiveLines.get(key) ?? 0;
+      if (remaining === 0) {
+        throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
+      }
+      remainingInactiveLines.set(key, remaining - 1);
     }
   }
   const duplicates = input.active ? duplicateNames(models, { id: id ?? undefined, name: input.name }).map((model) => model.name) : [];

@@ -67,4 +67,12 @@ describe('receta', () => {
     // Encendido, se queda para poder apagarlo aunque el insumo ya no tenga precio de temporada.
     expect(seasonAvailable(true, [])).toBe(true);
   });
+
+  it('el interruptor de temporada respeta la presentación seleccionada', () => {
+    const rosaConCaja = { id: 'rosa', active: true, seasonPriceCents: null, presentations: [{ id: 'p1', label: 'Caja', active: true, unitsPerPackage: 10, packagePriceCents: 10000, seasonPriceCents: 12500 }] };
+    expect(seasonAvailable(false, [rosaConCaja], [ROSA])).toBe(false);
+    expect(seasonAvailable(false, [rosaConCaja], [{ ...ROSA, presentationId: 'p1' }])).toBe(true);
+    const cajaSinTemporada = { ...rosaConCaja, presentations: [{ ...rosaConCaja.presentations[0]!, seasonPriceCents: null }] };
+    expect(seasonAvailable(false, [cajaSinTemporada], [{ ...ROSA, presentationId: 'p1' }])).toBe(false);
+  });
 });

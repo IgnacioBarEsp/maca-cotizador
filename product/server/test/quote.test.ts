@@ -27,6 +27,19 @@ async function quoteDraft(client: TestClient, patch: Fields = {}) {
 }
 
 describe('cotizaciones y clientes en el Worker', () => {
+  it('conserva la presentación y el color de la primera línea material al enviar la cotización', async () => {
+    const client = await newClient();
+    const base = quoteFields(client, 1000, { clientId: 'cliente-ficticio' });
+    const [first, ...rest] = JSON.parse(String(base.lines)) as Fields[];
+    const lines = [{ ...first, presentationId: 'p1', presentationLabel: 'Caja', presentationSize: 'M', colorId: 'c1', colorLabel: 'Rojo', colorHex: '#ff0000' }, ...rest];
+    const draft = await quoteDraft(client, { clientId: 'cliente-ficticio', lines: JSON.stringify(lines) });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', sentAt, validUntil }, 1)).toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { lines: base.lines! }, 2)).not.toMatchObject({ status: 'applied' });
+    const stored = JSON.parse((await serverRecord('quote', draft.id))?.fields ?? '{}') as Fields;
+    expect(JSON.parse(String(stored.lines))).toEqual(lines);
+    expect(stored.costCents).toBe(base.costCents);
+    expect(stored.finalPriceCents).toBe(base.finalPriceCents);
+  });
   it('sincroniza notas solo para sus fotos y conserva las restantes si se editan únicamente las claves', async () => {
     const client = await newClient();
     const first = 'a'.repeat(32);

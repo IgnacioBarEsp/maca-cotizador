@@ -477,7 +477,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onNext }: QuoteEd
           <ReasonChoice options={REASONS.slice(1)} names={REASON_NAMES} value={reason} onChange={chooseReason}
             other={reason === 'Otro' ? { text: otherReason, onChangeText: (text) => { setOtherReason(text); update((current) => editDraft(current, { finalReason: text.trim() || null })); } } : null} />
         ) : null}
-        {seasonAvailable(draft.useSeasonPrices, materials) ? (
+        {seasonAvailable(draft.useSeasonPrices, materials, draft.lines) ? (
           <SeasonRow on={draft.useSeasonPrices} disabled={busy}
             onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />
         ) : null}

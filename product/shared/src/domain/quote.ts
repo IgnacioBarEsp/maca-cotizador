@@ -45,9 +45,14 @@ export const WRITTEN_BY_SEND = ['sentAt', 'validUntil', 'shareDescription', 'sha
 export interface QuoteMaterialLine extends MaterialLine {
   materialId: string;
   presentationId?: string;
+  colorId?: string;
   name: string;
   kind: string;
   recipeUnit: string;
+  colorLabel?: string;
+  colorHex?: string;
+  presentationLabel?: string;
+  presentationSize?: string;
   seasonApplied: boolean;
   /** The catalog price that was not applied: regular if this used season, or season (possibly absent) otherwise. */
   otherPriceCents?: number | null;
@@ -77,13 +82,17 @@ export function linesFromModel(model: Model, materials: Map<string, Material>, v
   return priced.map((line, index) => {
     const recipe = model.recipe[index] as Model['recipe'][number];
     const material = materials.get(recipe.materialId) as Material;
-    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipe.note ?? null, recipe.presentationId);
+    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipe.note ?? null, recipe.presentationId, recipe.colorId);
   });
 }
 
 /** A line for «Agregar flor o insumo» or «Cambiar por…», priced from the catalog today. */
-export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquete', qty: string, useSeasonPrices: boolean, note: string | null = null, presentationId?: string | null): QuoteMaterialLine {
+export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquete', qty: string, useSeasonPrices: boolean, note: string | null = null, presentationId?: string | null, colorId?: string | null): QuoteMaterialLine {
   const purchase = purchaseFor(material, presentationId, useSeasonPrices);
+  const presentation = presentationId == null ? undefined : material.presentations?.find((candidate) => candidate.id === presentationId);
+  const color = colorId == null ? undefined : material.colors?.find((candidate) => candidate.id === colorId);
+  if (colorId != null && color === undefined) throw new InvalidPresentationError(material.id, presentationId ?? '');
+  if (presentation?.colorId != null && presentation.colorId !== colorId) throw new InvalidPresentationError(material.id, presentationId ?? '');
   return {
     type: 'material',
     measure,
@@ -92,7 +101,11 @@ export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquet
     unitsPerPackage: purchase.unitsPerPackage,
     applyFactor: material.applyFactor,
     materialId: material.id,
-    ...(purchase.presentationId === null ? {} : { presentationId: purchase.presentationId }),
+    ...(presentationId == null ? {} : { presentationId }),
+    ...(colorId == null ? {} : { colorId }),
+    ...(presentation === undefined ? {} : { presentationLabel: presentation.label }),
+    ...(presentation?.size == null ? {} : { presentationSize: presentation.size }),
+    ...(color === undefined ? {} : { colorLabel: color.label, colorHex: color.hex }),
     ...(purchase.presentationMissing ? { presentationMissing: true as const } : {}),
     name: material.name,
     kind: material.kind,
@@ -190,8 +203,9 @@ export function reasonSuggested(lines: QuoteSnapshotLine[], references: QuoteRef
 /** The current catalog line, if its material and purchase are still usable. */
 function currentQuoteLine(line: QuoteMaterialLine, material: Material | undefined, useSeasonPrices: boolean): QuoteMaterialLine | undefined {
   if (!material?.active) return undefined;
+  if (line.presentationMissing && !line.presentationId) return undefined;
   try {
-    const current = lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null, line.presentationId);
+    const current = lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null, line.presentationId, line.colorId);
     // A vanished presentation never falls back to the base price on a stored line: the snapshot stays.
     return current.presentationMissing ? undefined : current;
   } catch (error) {
@@ -206,7 +220,7 @@ export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Ma
   lines.forEach((line, index) => {
     if (line.type !== 'material') return;
     const current = currentQuoteLine(line, materials.get(line.materialId), useSeasonPrices ?? line.seasonApplied);
-    if (!current || current.packagePriceCents !== line.packagePriceCents || current.seasonApplied !== line.seasonApplied
+    if (line.presentationMissing === true || !current || current.packagePriceCents !== line.packagePriceCents || current.seasonApplied !== line.seasonApplied
       || (line.otherPriceCents !== undefined && line.otherPriceCents !== current.otherPriceCents)
       || current.unitsPerPackage !== line.unitsPerPackage || current.applyFactor !== line.applyFactor) stale.push(index);
   });

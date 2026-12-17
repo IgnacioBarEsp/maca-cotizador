@@ -57,6 +57,29 @@ describe('bouquets that fit a budget (#48)', () => {
     expect(closest).toEqual([]);
   });
 
+  it('excludes a bouquet whose presentation price is pending', () => {
+    const pendingPresentation = {
+      id: 'p-pending',
+      label: 'Pendiente',
+      active: true,
+      unitsPerPackage: 10,
+      packagePriceCents: null,
+    };
+    const pendingMaterial: Material = {
+      ...material('m-pending', 100),
+      presentations: [pendingPresentation],
+    };
+    const pendingModel = model('Ramo Pendiente', 'm-pending', {
+      recipe: [{ materialId: 'm-pending', measure: 'unidad', qty: '1', alternatives: [], presentationId: pendingPresentation.id }],
+    });
+    const pendingById = new Map(byId);
+    pendingById.set(pendingMaterial.id, pendingMaterial);
+
+    const { fits, closest } = budgetOptions(90000, [catalog[0]!, pendingModel], pendingById, factors);
+    expect(fits.map((option) => option.modelId)).toEqual(['Ramo A']);
+    expect(closest).toEqual([]);
+  });
+
   it('fits right at the floor and right at the 100 %', () => {
     expect(budgetOptions(70000, [catalog[1]!], byId, factors).fits[0]?.chargeCents).toBe(70000);
     expect(budgetOptions(69999, [catalog[1]!], byId, factors).fits).toEqual([]);
