@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 435,
+  "change": "pass-archive-change-selector",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · OpenSpec 1.6.0 validó 44/44.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · DoR 13/13 y 4 artefactos de OpenSpec, TLDR, línea base y guías comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · Los siete enlaces relativos resolvieron.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · AGENTS.md enlaza la entrada de residencia y el mapa de contexto. El TLDR del expediente enlaza incidencia y tareas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · Se mantienen los dos validadores y la propiedad local del manifiesto. Sin reglas globales nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · Revisión de los archivos de la entrega y control de fuentes privadas sin credenciales ni datos del taller.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · Solo cambian scripts en package.json. No hay dependencias o lockfiles nuevos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · 62/62 en harness-capabilities, adoption y readiness del constructor 1.0.0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · project-os:sync:check IN_SYNC en dos pasadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · Pruebas de harness-capabilities y doctor harness.parity sin diferencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · Doctor 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · Segunda ejecución de project-os:check sin deriva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md · project-os:opsx:check pasó en ambas ejecuciones.",
+      "justification": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+      "justification": "Revisión independiente. 0 Blocker, 0 Major. Dos Minor. La suite inyectada no prueba la entrada de npm, por lo que se comprobó también con el comando real. Para consumir JSON, usar `npm run --silent sdd:ready:archive -- --change pass-archive-change-selector --run-local --json` porque npm añade su propio encabezado.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/435",
+      "justification": "#435 en el Project 2. DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+      "justification": "Solo proceso SDD local, pruebas y metadatos. Sin cambios de producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+      "justification": "Se mantienen los dos validadores y la propiedad local del manifiesto. Sin reglas globales nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+      "justification": "La primera comprobación detectó deriva del hash de package.json. project-os:sync actualizó solo esa huella y el identificador de la transacción en el estado generado.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+      "justification": "Separación de perfiles, MCP e índices omitidos respecto a pruebas ejecutadas. Ver doctor en tareas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+      "justification": "El ensayo interrupted adoption del tag v1.0.0 verifica la recuperación sin perder originales.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit de orquestación sin tocar los expedientes.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+    "justification": "Con la entrada previa de 3380e3d1 se reprodujo el fallo de selección automática y se comprobaron por separado ambas etapas de #434 con selector explícito. Revertir también el estado generado. Preservar todos los directorios activos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/archive/2026-12-17-pass-archive-change-selector/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
