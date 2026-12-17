@@ -17,11 +17,16 @@ La landing SHALL mantener visible la navegación, distinguir la pestaña elegida
 #### Scenario: Recorrer Nosotras en móvil
 
 - **WHEN** la visitante recorre los retratos, el taller y el cierre en móvil con la cabecera principal fija
-- **THEN** el título y los accesos del recorrido SHALL quedar visibles debajo de la cabecera principal.
+- **THEN** el título y los accesos del recorrido SHALL quedar visibles debajo de la cabecera principal. La foto de cierre SHALL quedar debajo de la firma. En el recorrido animado táctil cada gesto SHALL avanzar como máximo un tramo y el final SHALL devolver el desplazamiento normal.
 
 ### Requirement: Guía y actividad de la tienda
 
 La landing SHALL conservar la guía animada y ampliar las publicaciones en contexto.
+
+#### Scenario: Abrir Cómo pedir desde el inicio
+
+- **WHEN** la visitante abre Cómo pedir en escritorio o móvil
+- **THEN** la portada de la guía SHALL quedar centrada en su espacio visible desde el inicio y el enlace de seguimiento SHALL usar el mismo color que los otros accesos de la portada en cada ambiente.
 
 #### Scenario: Consultar métodos de pago
 

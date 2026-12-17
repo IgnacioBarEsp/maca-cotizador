@@ -34,3 +34,5 @@ OpenSpec 1.6.0 validó 44/44. Los siete enlaces relativos resolvieron.
 DoR 13/13. Seis guías revisadas y 16 carpetas privadas bajo control. Sin valores privados. Constructor 1.0.0 de 71b86233, 62/62 pruebas de capacidades, adopción y preparación, incluida recuperación tras interrupción. Dos ejecuciones de project-os:check sin deriva, OPSX y deuda correctos. Doctor 14 PASS, 0 FAIL, 2 WARN por cambios locales y sincronización GitHub fuera del doctor. Los 13 SKIP corresponden a perfiles inactivos, MCP e índices.
 
 El comando conjunto de archivo con selector explícito y --run-local pasó 20/20, sin excepciones. OpenSpec local sincronizó el delta y archivó el expediente. La evidencia remota corresponde a la PR enlazada desde la incidencia.
+
+Integración de #440 tras el archivo. La nueva base 40a79ca7 añade el escenario Cómo pedir. Se conservan sus filas y su árbol landing b1a0fbdf95dd1f392d5c7ada3d1e0757c3f31119 sin diferencias. Total recalculado de 172/780.
