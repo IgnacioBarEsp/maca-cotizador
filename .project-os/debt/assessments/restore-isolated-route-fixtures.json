@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "restore-isolated-route-fixtures",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Se recupera la construcción de los recorridos de Edge. La prueba comprueba la lista de módulos sin modificar el producto."
+}
