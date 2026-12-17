@@ -10,84 +10,84 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · OpenSpec 1.6.0 validó 44 cambios y especificaciones.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · OpenSpec 1.6.0 validó 44 cambios y especificaciones.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · DoR 13/13 y 4 artefactos de OpenSpec, TLDR, línea base y guías comprobados.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · DoR 13/13 y 4 artefactos de OpenSpec, TLDR, línea base y guías comprobados.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · 18 enlaces relativos de los documentos de este cambio resuelven a archivos existentes.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · 18 enlaces relativos de los documentos de este cambio resuelven a archivos existentes.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · AGENTS.md enlaza docs/residencia/README.md y el mapa de contexto. El contrato se localiza desde la incidencia y desde el TLDR de su carpeta.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · AGENTS.md enlaza docs/residencia/README.md y el mapa de contexto. El contrato se localiza desde la incidencia y desde el TLDR de su carpeta.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · Revisión manual. No se modifica ninguna instrucción universal ni se presenta la caracterización como una selección de interfaz.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · Revisión manual. No se modifica ninguna instrucción universal ni se presenta la caracterización como una selección de interfaz.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "secret-scan",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · Lectura completa del diff y control readiness.secrets sobre datos sintéticos, sin valores privados ni credenciales.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · Lectura completa del diff y control readiness.secrets sobre datos sintéticos, sin valores privados ni credenciales.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "dependency-signal-review",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · Sin cambios a manifests ni lockfiles. Solo Vitest existente y módulos internos.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · Sin cambios a manifests ni lockfiles. Solo Vitest existente y módulos internos.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "constructor-tests",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · 62/62 en harness-capabilities, adoption y readiness del constructor 1.0.0.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · 62/62 en harness-capabilities, adoption y readiness del constructor 1.0.0.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "sync-check",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · project-os:sync:check IN_SYNC en dos pasadas.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · project-os:sync:check IN_SYNC en dos pasadas.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "capability-matrix-check",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · Pruebas de harness-capabilities y doctor harness.parity sin diferencias.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · Pruebas de harness-capabilities y doctor harness.parity sin diferencias.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "doctor-json-check",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · Doctor 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · Doctor 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "second-run-idempotence",
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · Segunda ejecución de project-os:check sin deriva.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · Segunda ejecución de project-os:check sin deriva.",
       "justification": null,
       "profileCondition": null
     },
@@ -95,7 +95,7 @@
       "id": "opsx-check",
       "profileCondition": null,
       "status": "passed",
-      "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md · project-os:opsx:check pasó en ambas ejecuciones.",
+      "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md · project-os:opsx:check pasó en ambas ejecuciones.",
       "justification": null
     }
   ],
@@ -104,7 +104,7 @@
       "id": "adversarial-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
       "justification": "Revisión independiente de la segunda entrega, 0 Blocker y 0 Major, un Minor cubierto por pricing.test.ts.",
       "profileCondition": null
     },
@@ -120,7 +120,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
       "justification": "Solo prueba de funciones compartidas y documentación, sin cambios en la interfaz ni en la ejecución de producción.",
       "profileCondition": null
     },
@@ -128,7 +128,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
       "justification": "Se distinguen explícitamente cálculo, proyección y selección futura.",
       "profileCondition": null
     },
@@ -136,7 +136,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
       "justification": "Se registra la divergencia sobre motivos bajo piso en la línea base.",
       "profileCondition": null
     },
@@ -144,7 +144,7 @@
       "id": "review-of-declared-degradations",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
       "justification": "Separación de perfiles, MCP e índices omitidos respecto a pruebas ejecutadas. Ver doctor en tareas.",
       "profileCondition": null
     },
@@ -152,7 +152,7 @@
       "id": "recovery-rehearsal-for-one-transaction",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
       "justification": "El ensayo interrupted adoption del tag v1.0.0 verifica la recuperación sin perder originales.",
       "profileCondition": null
     }
@@ -160,12 +160,12 @@
   "rollback": {
     "strategy": "Revertir la prueba y su delta, comprobar la suite previa.",
     "status": "verified",
-    "evidence": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+    "evidence": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
     "justification": "Extracción de la base 3380e3d1 sin la suite nueva y 337 pruebas aprobadas."
   },
   "adversarialReview": {
     "status": "passed",
-    "ref": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+    "ref": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
     "blockers": 0,
     "majors": 0
   },

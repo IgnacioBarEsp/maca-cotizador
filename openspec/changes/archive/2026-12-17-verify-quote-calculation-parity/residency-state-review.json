@@ -3,7 +3,7 @@
   "change": "verify-quote-calculation-parity",
   "issue": 434,
   "reviewedOn": "2026-12-17",
-  "evidenceRef": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+  "evidenceRef": "openspec/changes/archive/2026-12-17-verify-quote-calculation-parity/tasks.md",
   "reviews": [
     {
       "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
