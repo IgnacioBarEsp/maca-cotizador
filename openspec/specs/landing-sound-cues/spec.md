@@ -83,22 +83,22 @@ La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dent
 
 ### Requirement: Música ambiental de MACA
 
-La landing SHALL integrar «The Quiet Bloom» dentro del encabezado vigente con tres controles de icono: efectos, música y ajustes de volumen. Cada canal SHALL admitir volumen independiente.
+La landing SHALL ofrecer música ambiental mediante el engrane de ajustes. El panel SHALL permitir controlar por separado la música y los efectos.
 
 #### Scenario: Activación voluntaria
 - **WHEN** se carga la página
-- **THEN** la música comienza apagada y se invita a activarla después de la entrada de la landing, también al recargar. Una diagonal ascendente cruza la nota exclusivamente en estado apagado.
+- **THEN** la música comienza apagada. Al terminar la entrada, el engrane SHALL mostrar el halo dorado durante unos segundos. En la primera visita, la frase SHALL señalarlo durante cerca de dos segundos, incluida su salida. Con movimiento reducido el halo se muestra fijo.
 
 #### Scenario: Primera reproducción y navegación
-- **WHEN** se activa Música por primera vez
-- **THEN** la pista se funde en aproximadamente dos segundos, entra en bucle y sigue entre sublandings. Los pétalos caen una vez si está habilitado el movimiento.
+- **WHEN** la persona toca el aviso o activa el engrane por primera vez durante la visita
+- **THEN** la música empieza si sigue apagada. El engrane abre sus ajustes aunque el aviso ya haya desaparecido. La reproducción entra con fundido y sigue entre sublandings. Las siguientes aperturas del panel conservan el estado de reproducción.
 
 #### Scenario: Publicación de Redes
 - **WHEN** la música suena y la persona entra a un Reel o a una publicación incrustada de Redes
 - **THEN** la música baja a cero y lo anuncia, y vuelve con su volumen cuando la tarjeta sale de la pantalla o la persona cambia de página. Volver a tocar la página con la tarjeta visible no la regresa.
 
 #### Scenario: Ajuste independiente
-- **WHEN** se abre el engrane y se ajusta un canal
+- **WHEN** con el panel de ajustes abierto se cambia el volumen de un canal
 - **THEN** el panel aparece a la derecha o debajo del engrane sin cambiar el tamaño ni la posición del encabezado. Cambia el nivel solicitado sin iniciar un canal apagado ni afectar el otro.
 
 ### Requirement: Primer vistazo en celular

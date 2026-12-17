@@ -33,3 +33,17 @@ Ignacio marcó el papel café y el saliente pequeño en seis ángulos. Se ajust�
 El velo se ciñe a un máximo de 4.5 segundos antes de iniciar su salida. El engrane abre el panel con toque, clic o teclado. La música arranca con el gesto en el aviso o en el engrane mientras el aviso sigue visible. El volumen inicial es 35 % y el control respeta la preferencia guardada. Se comprobó el cierre automático incluso con foco en la frase.
 
 El paquete [63465a3e](https://63465a3e.maca-floreria.pages.dev/) incluye el ajuste táctil y el reverso de Lyla en sus dos tamaños. El retorno inmediato es [288eae9e](https://288eae9e.maca-floreria.pages.dev/).
+
+## Aviso breve y halo del engrane
+
+| Revisión visual | Evidencia |
+| --- | --- |
+| Elegido por Ignacio | L-06, aviso original de cerca de dos segundos, regreso del halo dorado y primer toque musical. |
+| Huecos y proximidad | En la captura de 360 × 800, la flecha termina debajo del engrane y el halo usa su mismo centro. La frase conserva su posición. |
+| Alcance de los patrones | El halo acompaña la entrada. Los ajustes y la música siguen disponibles después de que el velo desaparece. |
+| Símbolo | El engrane abre ajustes. Su descripción accesible anticipa el arranque musical en el primer toque. |
+| Familia visual | Se recuperó el borde dorado del icono anterior. Con movimiento reducido se muestra fijo. |
+
+Edge comprobó el cierre del velo, el primer toque después de que éste desaparece y la primera activación en visitas recurrentes. El panel abre en ese mismo toque y el siguiente conserva la reproducción. Se probaron 360 px, 1440 px y movimiento reducido en la [vista previa 2b187bac](https://2b187bac.maca-floreria.pages.dev/).
+
+[Publicación 55520781](https://55520781.maca-floreria.pages.dev/) · [Retorno 63465a3e](https://63465a3e.maca-floreria.pages.dev/)
