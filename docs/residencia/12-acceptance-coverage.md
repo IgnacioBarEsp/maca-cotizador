@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**211 de 819 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**213 de 821 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -948,6 +948,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Resolve a published production Android download | Block incomplete publication | Vitest `product/app/src/platform/productionApk.test.ts` “errors without fallback when newest has %s” |
 | Resolve a published production Android download | Avoid downgrades | Vitest `product/app/src/platform/productionApk.test.ts` “returns none when eligible releases are older than installed” |
 | Resolve a published production Android download | Recover from a failed lookup | Vitest `product/app/src/platform/productionApk.test.ts` “allows immediate retry after cancel and ignores stale fulfillment/cross-abort” |
+| Restrict browser access for the Android release lookup | Allow pagination on the release listing | Edge `docs/residencia/evidence/E-452-consulta-web.md` “La segunda página llegó al interceptor.” |
+| Restrict browser access for the Android release lookup | Deny unrelated connections | Edge `docs/residencia/evidence/E-452-consulta-web.md` “Se rechazaron una subruta, otro repositorio, otro dominio y HTTP.” |
 
 ### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
 

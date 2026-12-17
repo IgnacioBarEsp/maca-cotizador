@@ -56,3 +56,15 @@ The client SHALL look up public production Android releases only on demand. It S
 #### Scenario: Recover from a failed lookup
 - **WHEN** a request times out or is cancelled during lookup
 - **THEN** the request yields no download, a later retry can succeed and simultaneous taps share the in-flight lookup.
+
+### Requirement: Restrict browser access for the Android release lookup
+
+The web client policy SHALL allow the exact HTTPS path for public MACA release metadata without adding permission to connect to other GitHub paths or to load executable content.
+
+#### Scenario: Allow pagination on the release listing
+- **WHEN** the web client requests a page of the public release listing under the new policy
+- **THEN** the browser permits the request while retaining existing application and identity sources.
+
+#### Scenario: Deny unrelated connections
+- **WHEN** a request targets a sibling path, another repository or an unrelated host
+- **THEN** the browser refuses that connection before the request reaches the network.
