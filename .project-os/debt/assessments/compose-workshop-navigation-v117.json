@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "compose-workshop-navigation-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La navegación compone Más en el laboratorio. El navegador distribuido conserva los destinos en uso. Sin deuda de migración ni retiro automático."
+}

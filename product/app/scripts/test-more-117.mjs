@@ -119,7 +119,23 @@ await page.screenshot(captureDir?{path:join(captureDir,tag+'-bottom.png')}:{});
    const classicRect=await page.evaluate(()=>{const b=document.querySelector(`[data-testid='more-body']`);const p=b.parentElement.getBoundingClientRect(),r=b.getBoundingClientRect();return {bw:r.width,left:r.left-p.left,right:p.right-r.right};});
    assert.ok(Math.abs(classicRect.bw-304)<=.5&&Math.abs(classicRect.left-20)<=.5&&Math.abs(classicRect.right-20)<=.5,JSON.stringify(classicRect));
    await classic.evaluate(el=>el.remove());
-   for(const w of [850,851]){await page.setViewportSize({width:w,height:900});await go('');const rs=await page.evaluate(()=>{const a=document.querySelector(`[data-testid='more-supply']`).getBoundingClientRect(),b=document.querySelector(`[data-testid='more-quotes']`).getBoundingClientRect();return {sx:a.x,sy:a.y,sr:a.right,sb:a.bottom,qx:b.x,qy:b.y,ql:b.left,qt:b.top};});if(w===850){assert.ok(Math.abs(rs.sx-rs.qx)<=.5,'850 same x: '+JSON.stringify(rs));assert.ok(rs.qt>=rs.sb-.5,'850 stacked: '+JSON.stringify(rs));}else{assert.ok(Math.abs(rs.sy-rs.qy)<=.5,'851 same y: '+JSON.stringify(rs));assert.ok(Math.abs(rs.ql-rs.sr-48)<=.5,'851 gap 48: '+JSON.stringify(rs));}}
+    for(const [w,ew] of [[850,760],[851,803],[911,863],[912,408],[1024,461]]){
+      await page.setViewportSize({width:w,height:900});
+      await go('');
+      const rs=await page.evaluate(()=>{
+        const a=document.querySelector(`[data-testid='more-supply']`).getBoundingClientRect(),
+          b=document.querySelector(`[data-testid='more-quotes']`).getBoundingClientRect();
+        return {sx:a.x,sy:a.y,sw:a.width,sr:a.right,sb:a.bottom,qx:b.x,qy:b.y,ql:b.left,qt:b.top};
+      });
+      assert.ok(Math.abs(rs.sw-ew)<=.5,`${w} width ${ew}: `+JSON.stringify(rs));
+      if(w<912){
+        assert.ok(Math.abs(rs.sx-rs.qx)<=.5,`${w} same x: `+JSON.stringify(rs));
+        assert.ok(rs.qt>=rs.sb-.5,`${w} stacked: `+JSON.stringify(rs));
+      }else{
+        assert.ok(Math.abs(rs.sy-rs.qy)<=.5,`${w} same y: `+JSON.stringify(rs));
+        assert.ok(Math.abs(rs.ql-rs.sr-48)<=.5,`${w} gap 48: `+JSON.stringify(rs));
+      }
+    }
    if(captureDir)await writeFile(join(captureDir,'more117-boxes.json'),JSON.stringify(caps,null,2));
   assert.equal(api,2);assert.equal(unexpected,0);assert.deepEqual(errors,[]);
  }finally{
