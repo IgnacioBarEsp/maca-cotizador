@@ -99,6 +99,17 @@ body[data-atmosphere="atardecer"] .sound-controls .sound-toggle:is([aria-pressed
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgba(201, 162, 39, .42), 0 0 13px rgba(243, 210, 122, .8);
   pointer-events: none;
+  animation: music-invite-pulse 1.2s ease-in-out .4s 2 both;
+}
+
+@keyframes music-invite-pulse {
+  0% { opacity: 0; transform: scale(.96); }
+  42% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-invite-ring { animation: none; }
 }
 
 .audio-settings {
