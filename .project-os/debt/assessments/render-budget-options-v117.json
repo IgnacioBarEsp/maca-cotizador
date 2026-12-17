@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "render-budget-options-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Componente aislado de P-92 y contratos probados sobre el dominio de #478. No se crea un escritor paralelo."
+}

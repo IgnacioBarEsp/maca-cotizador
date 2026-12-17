@@ -217,7 +217,7 @@ function createFactors117(): HomeData117['factors'] {
   ];
 }
 
-function createHomeData117(args: {
+export function createHomeData117(args: {
   sessionKey: string;
   dateLabel: string;
   save: Save117;
