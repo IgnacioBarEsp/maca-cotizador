@@ -1132,7 +1132,7 @@
                   <a class="cp-text-link toc-link" href="#pasos-reserva">Ver los cuatro pasos ${flecha("abajo")}</a>
                   <a class="cp-text-link toc-link" href="#politicas-oficiales">Ir a políticas ${flecha("abajo")}</a>
                 </div>
-                <p class="r3-seguimiento"><a href="/seguimiento.html">Consultar estado de tu pedido</a></p>
+                <p class="r3-seguimiento"><a class="cp-text-link" href="/seguimiento.html">Consultar estado de tu pedido</a></p>
               </div>
 
               <div class="cp-s1-stage" aria-hidden="true">
@@ -1650,7 +1650,7 @@
         </svg>
         <figure class="founder-portrait">
           <div class="founder-photo-crop" style="--portrait-ratio:${native[0]} / ${native[1]}">
-            <img src="${photo}-1x.webp" srcset="${photo}-1x.webp 1x, ${photo}-2x.webp 2x" width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
+            <img data-founder-src="${photo}-1x.webp" data-founder-srcset="${photo}-1x.webp 1x, ${photo}-2x.webp 2x" width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
           </div>
           ${quote ? `<figcaption class="founder-portrait-quote">«${quote}»</figcaption>` : ""}
         </figure>
@@ -1735,16 +1735,16 @@
                 </header>
                 <div class="workshop-photos">
                   <figure class="workshop-photo workshop-photo-maker" data-drift="-16">
-                    <img src="assets/fotos/maca-ig/web/taller-a-1.webp" alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
+                    <img data-founder-src="assets/fotos/maca-ig/web/taller-a-1.webp" alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-orders" data-drift="19">
-                    <img src="assets/fotos/maca-ig/web/taller-b-2.webp" alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
+                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-2.webp" alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-bouquet" data-drift="-11">
-                    <img src="assets/fotos/maca-ig/web/taller-b-3.webp" alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
+                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-3.webp" alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-counter" data-drift="12">
-                    <img src="assets/fotos/maca-ig/web/taller-b-5.webp" alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
+                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-5.webp" alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
                   </figure>
                 </div>
               </section>
@@ -1759,7 +1759,7 @@
                   </blockquote>
                 </div>
                 <figure class="founder-finale-photo">
-                  <img class="maca-team-photo" src="assets/fotos/maca-ig/web/taller-b-1-680.webp" srcset="assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w" sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
+                  <img class="maca-team-photo" data-founder-src="assets/fotos/maca-ig/web/taller-b-1-680.webp" data-founder-srcset="assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w" sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
                 </figure>
               </section>
             </div>
@@ -2582,6 +2582,30 @@
     1
   ];
   let cpPhoneTouch = null;
+  let founderPhoneTouch = null;
+
+  function startPhoneDrag(touch) {
+    return { id: touch.identifier, x: touch.clientX, y: touch.clientY, start: scrollY, delta: 0 };
+  }
+
+  function movePhoneDrag(event, drag, destinationFor) {
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || touch.identifier !== drag.id) return false;
+    const dx = touch.clientX - drag.x;
+    const dy = drag.y - touch.clientY;
+    if (!drag.axis) {
+      if (Math.hypot(dx, dy) < 7) return true;
+      if (Math.abs(dx) >= Math.abs(dy) * 1.1) return false;
+      drag.axis = "vertical";
+    }
+    if (event.cancelable) event.preventDefault();
+    drag.delta = dy;
+    drag.dest = destinationFor(dy);
+    const reach = Math.abs(drag.dest - drag.start);
+    const drawn = Math.min(reach, Math.abs(dy) * 1.8);
+    window.scrollTo({ top: drag.start + Math.sign(dy) * drawn, behavior: "instant" });
+    return true;
+  }
 
   // Una pasada táctil recorre un tramo. La posición sigue el dedo y el resto de la página conserva su scroll nativo.
   function beginCpPhoneTouch(event) {
@@ -2590,33 +2614,19 @@
     if (node.closest("dialog[open], #audio-settings")) return;
     const {top,span} = getCpGeometry();
     if (scrollY > top+span+3) return;
-    const touch = event.touches[0];
-    cpPhoneTouch = {id:touch.identifier, x:touch.clientX, y:touch.clientY, start:scrollY, top, span, delta:0};
+    cpPhoneTouch = { ...startPhoneDrag(event.touches[0]), top, span };
   }
 
   function moveCpPhoneTouch(event) {
     const drag = cpPhoneTouch;
-    if (!drag || event.touches.length !== 1) { cpPhoneTouch = null; return; }
-    const touch = Array.from(event.touches).find(t => t.identifier === drag.id);
-    if (!touch) return;
-    const dx = touch.clientX - drag.x;
-    const dy = drag.y - touch.clientY;
-    if (!drag.axis) {
-      if (Math.hypot(dx,dy) < 7) return;
-      if (Math.abs(dx) >= Math.abs(dy)*1.1) { cpPhoneTouch = null; return; }
-      drag.axis = "vertical";
-    }
-    if (event.cancelable) event.preventDefault();
-    drag.delta = dy;
-    const here = clamp01((drag.start-drag.top)/drag.span);
-    const stops = cpCompact() ? CP_PHONE_STOPS : CP_SNAP_STOPS.map(stop=>stop.g);
-    const next = stops.find(p=>p>here+.006) ?? 1;
-    const previous = stops.findLast(p=>p<here-.006) ?? 0;
-    const limit = dy < 0 ? previous : next;
-    drag.dest = dy < 0 && drag.start <= drag.top+7 ? 0 : drag.top+limit*drag.span;
-    const reach = Math.abs(drag.dest-drag.start);
-    const drawn = Math.min(reach,Math.abs(dy)*1.8);
-    window.scrollTo({top:drag.start+Math.sign(dy)*drawn,behavior:"instant"});
+    if (!drag) return;
+    const handled = movePhoneDrag(event, drag, (dy) => {
+      const here = clamp01((drag.start - drag.top) / drag.span);
+      const stops = cpCompact() ? CP_PHONE_STOPS : CP_SNAP_STOPS.map(stop => stop.g);
+      const limit = dy < 0 ? (stops.findLast(p => p < here - .006) ?? 0) : (stops.find(p => p > here + .006) ?? 1);
+      return dy < 0 && drag.start <= drag.top + 7 ? 0 : drag.top + limit * drag.span;
+    });
+    if (!handled) cpPhoneTouch = null;
   }
 
   function endCpPhoneTouch(cancelled) {
@@ -2911,6 +2921,7 @@
   function syncViewGlobalListeners(targetView) {
     viewListenersAbort?.abort();
     viewListenersAbort = null;
+    founderPhoneTouch = null;
     if (targetView !== "como-pedir" && targetView !== "nosotras") return;
     viewListenersAbort = new AbortController();
     const opts = { passive: true, signal: viewListenersAbort.signal };
@@ -2926,9 +2937,11 @@
       window.addEventListener("pointerdown", onCpPointerDown, opts);
       window.addEventListener("keydown", onCpKeyDown, opts);
     } else {
-      for (const type of ["wheel", "touchmove", "touchend", "touchcancel", "keydown"]) {
-        window.addEventListener(type, armFounderSnap, opts);
-      }
+      window.addEventListener("touchstart", beginFounderPhoneTouch, opts);
+      window.addEventListener("touchmove", moveFounderPhoneTouch, { ...opts, passive: false });
+      window.addEventListener("touchend", endFounderPhoneTouch, opts);
+      window.addEventListener("touchcancel", endFounderPhoneTouch, opts);
+      for (const type of ["wheel", "keydown"]) window.addEventListener(type, armFounderSnap, opts);
     }
   }
 
@@ -3599,9 +3612,15 @@
       const vh = window.innerHeight;
       const vw = window.innerWidth;
       const rect = founderStory.track.getBoundingClientRect();
+      const top = rect.top + window.scrollY;
+      const span = Math.max(1, founderStory.track.offsetHeight - vh);
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
       founderStory.geometry = {
-        top: rect.top + window.scrollY,
-        span: Math.max(1, founderStory.track.offsetHeight - vh),
+        top,
+        span,
+        exit: Math.min(maxScroll, top + span + .35 * vh),
+        // Con letra grande la historia pasa a flujo normal para que quepan la cita y su foto.
+        minHeight: vw < 680 ? Math.max(670, 670 * parseFloat(getComputedStyle(document.documentElement).fontSize) / 16) : 670,
         vh,
         vw
       };
@@ -3619,7 +3638,8 @@
     const panels = Array.from(container.querySelectorAll("[data-founder-panel]"), (el) => ({
       el,
       heading: document.getElementById(el.getAttribute("aria-labelledby")),
-      notes: Array.from(el.querySelectorAll(".founder-note"))
+      notes: Array.from(el.querySelectorAll(".founder-note")),
+      photos: Array.from(el.querySelectorAll("img[data-founder-src]"))
     }));
     const links = Array.from(container.querySelectorAll(".founder-index a"));
     const workshopPhotos = Array.from(container.querySelectorAll(".founder-workshop [data-drift]"), (el) => ({
@@ -3632,7 +3652,7 @@
       petals: container.querySelector(".founder-petals"),
       portraits: Array.from(container.querySelectorAll(".founder-photo-crop img")),
       drawn: null, armed: false, active: -1, snapTimer: 0, touches: 0,
-      geometry: null, introSettled: false, observer: null
+      geometry: null, introSettled: false, allPhotosRequested: false, observer: null
     };
     if (track) {
       const ro = new ResizeObserver(() => {
@@ -3641,6 +3661,7 @@
         if (activeView === "nosotras") requestScrubTick();
       });
       ro.observe(track);
+      ro.observe(container.querySelector(".founder-finale-copy"));
       founderStory.observer = ro;
     }
     founderStory.portraits.forEach((img) => {
@@ -3653,6 +3674,7 @@
         clearTimeout(founderStory.snapTimer);
         founderStory.armed = false;
         const heading = panels[idx].heading;
+        loadFounderPhotos(panels[idx]);
         if (container.classList.contains("has-founder-motion")) {
           window.scrollTo({ top: founderScrollY(FOUNDER_HOLDS[idx]), behavior: "instant" });
           founderStory.drawn = null;
@@ -3665,6 +3687,18 @@
     });
   }
 
+  function loadFounderPhotos(panel) {
+    for (const img of panel.photos) {
+      if (img.dataset.founderSrcset) {
+        img.srcset = img.dataset.founderSrcset;
+        delete img.dataset.founderSrcset;
+      }
+      img.src = img.dataset.founderSrc;
+      delete img.dataset.founderSrc;
+    }
+    panel.photos.length = 0;
+  }
+
   function fitFounderPortrait(img) {
     const native = Number(img.dataset.nativeWidth);
     const pixels = img.currentSrc.endsWith("-1x.webp") ? Number(img.getAttribute("width")) : native;
@@ -3673,8 +3707,9 @@
 
   function paintFounderStory(now = performance.now()) {
     const story = founderStory;
-    const { top, span, vh, vw } = getFounderGeometry();
-    const motion = !appApi().prefersReducedMotion() && vh > 670;
+    const { top, span, vh, vw, minHeight, exit } = getFounderGeometry();
+    const motion = !appApi().prefersReducedMotion() && vh > minHeight;
+    story.container.toggleAttribute("data-founder-gestures", motion && vw < 680 && window.scrollY < exit - 4);
     if (story.container.classList.contains("has-founder-motion") !== motion) {
       story.container.classList.toggle("has-founder-motion", motion);
       story.drawn = null;
@@ -3698,11 +3733,21 @@
         story.workshopPhotos.forEach(({ el }) => { el.style.transform = ""; });
       }
     }
+    if ((!motion || vw >= 680) && !story.allPhotosRequested) {
+      story.panels.forEach(loadFounderPhotos);
+      story.allPhotosRequested = true;
+    }
     if (!motion) return false;
 
     const dt = clamp((now - (story.lastTs ?? now)) / 1000, 0.008, 0.05);
     story.lastTs = now;
     const target = clamp01((window.scrollY - top) / span);
+    if (!story.allPhotosRequested && window.scrollY + vh * .45 >= top) {
+      const upcoming = FOUNDER_WINDOWS.findLastIndex((value, index) => index < story.panels.length && target + .09 >= value);
+      loadFounderPhotos(story.panels[Math.max(0, upcoming)]);
+      const current = FOUNDER_WINDOWS.findLastIndex((value, index) => index < story.panels.length && target >= value);
+      if (current !== upcoming) loadFounderPhotos(story.panels[current]);
+    }
     const previous = story.drawn ?? target;
     const settling = Math.abs(target - previous) > 0.0006;
     const progress = settling ? previous + (target - previous) * (1 - Math.exp(-dt * 14)) : target;
@@ -3771,8 +3816,49 @@
     return settling || intro < 1;
   }
 
+  function beginFounderPhoneTouch(event) {
+    const node = event.target instanceof Element ? event.target : null;
+    if (!founderStory?.container.hasAttribute("data-founder-gestures") || event.touches.length !== 1 ||
+        !node?.closest(".r3-nosotras-entrada, .founder-sticky") ||
+        node.closest("dialog[open], #audio-settings")) return;
+
+    clearTimeout(founderStory.snapTimer);
+    founderStory.armed = false;
+    // Un segundo gesto toma la posición actual aunque la parada anterior siga entrando.
+    window.scrollTo({ top: scrollY, behavior: "instant" });
+    const { top, span, exit } = getFounderGeometry();
+    founderPhoneTouch = {
+      ...startPhoneDrag(event.touches[0]),
+      stops: [0, ...FOUNDER_HOLDS.map(p => top + p * span), exit]
+    };
+  }
+
+  function moveFounderPhoneTouch(event) {
+    const drag = founderPhoneTouch;
+    if (!drag) {
+      armFounderSnap(event);
+      return;
+    }
+    const handled = movePhoneDrag(event, drag, (dy) => dy < 0
+      ? (drag.stops.findLast(stop => stop < drag.start - 7) ?? 0)
+      : (drag.stops.find(stop => stop > drag.start + 7) ?? drag.start));
+    if (!handled) founderPhoneTouch = null;
+  }
+
+  function endFounderPhoneTouch(event) {
+    const drag = founderPhoneTouch;
+    founderPhoneTouch = null;
+    if (!drag?.axis) {
+      armFounderSnap(event);
+      return;
+    }
+    const advanced = event.type !== "touchcancel" && Math.abs(drag.delta) >= 24;
+    const destination = advanced ? drag.dest : drag.start;
+    if (Math.abs(destination - scrollY) > 1) window.scrollTo({ top: destination, behavior: "smooth" });
+  }
+
   function armFounderSnap(event) {
-    if (activeView !== "nosotras" || !founderStory.container.classList.contains("has-founder-motion")) return;
+    if (activeView !== "nosotras" || !founderStory?.container.classList.contains("has-founder-motion")) return;
     if (event.type === "keydown" && !FOUNDER_SNAP_KEYS.has(event.key)) return;
     if (event.type.startsWith("touch")) {
       founderStory.touches = event.touches.length;

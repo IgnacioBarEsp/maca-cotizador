@@ -1217,7 +1217,8 @@
   function bouquetSrcset(fotoUrl) {
     const small = bouquetThumbUrl(fotoUrl);
     if (!small || small === fotoUrl) return "";
-    return `${small} 360w, ${fotoUrl} 720w`;
+    const medium = small.replace("/360/", "/600/");
+    return `${small} 360w, ${medium} 600w, ${fotoUrl} 720w`;
   }
 
   function hydrateCardImage(img) {
@@ -1262,13 +1263,14 @@
     });
     const srcset = bouquetSrcset(ramo.foto);
     const sizes = "(max-width: 640px) 46vw, 280px";
-    if (index < 2 || !("IntersectionObserver" in window)) {
+    const eager = index < 2 && document.body.dataset.activeView === "home";
+    if (eager || !("IntersectionObserver" in window)) {
       if (srcset) {
         img.srcset = srcset;
         img.sizes = sizes;
       }
       img.src = ramo.foto;
-      img.loading = index < 2 ? "eager" : "lazy";
+      img.loading = eager ? "eager" : "lazy";
     } else {
       img.src = TRANSPARENT_PIXEL;
       img.dataset.src = ramo.foto;

@@ -63,3 +63,24 @@ Los enlaces de Cómo pedir y del pie abren la página temporal de seguimiento. S
 DeepSeek Flash verificó de forma independiente la cascada del encabezado y los enlaces de la página temporal.
 
 [Vista previa 76ad9022](https://76ad9022.maca-floreria.pages.dev/) · [Publicación acc3186c](https://acc3186c.maca-floreria.pages.dev/) · [Retorno 55520781](https://55520781.maca-floreria.pages.dev/)
+
+## Gestos, portada de Cómo pedir y carga móvil
+
+| Revisión visual | Evidencia |
+| --- | --- |
+| Ajuste solicitado por Ignacio | L-06, un tramo por gesto y espacio para la firma en Nosotras. Cómo pedir centrado desde la entrada y enlace del mismo color. |
+| Huecos y proximidad | A 360 × 710 la foto se sobreponía 20 px a la firma. Ahora empieza 13 px debajo. En Cómo pedir, el centro dejó de bajar 50 px en escritorio y 77 px en móvil al entrar. |
+| Alcance de los patrones | El límite de avance actúa en el recorrido móvil. Al salir del cierre y con texto al 200 % en una pantalla baja, el desplazamiento vuelve a ser nativo. |
+| Símbolo | Los accesos de capítulo conservan sus nombres. El enlace «Consultar estado de tu pedido» identifica el destino. |
+| Familia visual | Los tres enlaces de Cómo pedir toman el mismo color durante el día, el atardecer y la noche. Las áreas de toque miden al menos 44 px. |
+
+En Edge móvil emulado, un gesto rápido recorre un capítulo de Nosotras. Se probaron el regreso, el gesto corto o cancelado, la salida al pie, el acceso directo por capítulo y la carga de sus imágenes. La separación de la firma y la foto se comprobó también en WebKit. Cómo pedir abre centrado antes de desplazar en escritorio y móvil. En escritorio permanece en el mismo centro después de dos movimientos cortos de rueda.
+
+| Carga inicial móvil a 390 × 844 | Antes | Después |
+| --- | ---: | ---: |
+| Portada | 844 436 bytes, 37 solicitudes | 759 486 bytes, 37 solicitudes |
+| Nosotras | 1 388 582 bytes, 43 solicitudes | 609 257 bytes, 34 solicitudes |
+
+Captura de tráfico con caché vacía y emulación de red y CPU en Edge. El catálogo sirve una variante WebP de 600 px según la pantalla. En Nosotras las fotos de capítulos se piden al acercarse a ellos o elegirlos.
+
+[Vista previa 02b13d79](https://02b13d79.maca-floreria.pages.dev/) · [Retorno acc3186c](https://acc3186c.maca-floreria.pages.dev/)

@@ -3256,6 +3256,17 @@ html[data-fase="madrugada"] body[data-atmosphere="noche"] #view-nosotras { --fou
 @media (max-width: 679px) and (prefers-reduced-motion: no-preference) {
   .has-founder-motion .founder-frame { padding-top: max(101px, min(13dvh, 114px)); }
   .has-founder-motion [data-founder-panel] { padding-top: 8px; }
+  #view-nosotras[data-founder-gestures] :is(.r3-nosotras-entrada, .founder-sticky) {
+    touch-action: pan-x pinch-zoom;
+  }
+
+  /* La foto ocupa el espacio que deja todo el texto, incluida la firma. */
+  .has-founder-motion .founder-finale-photo {
+    align-self: start;
+    height: 100%;
+    min-height: 0;
+    max-height: min(39dvh, 335px);
+  }
 }
 
 /* =====================================================================
