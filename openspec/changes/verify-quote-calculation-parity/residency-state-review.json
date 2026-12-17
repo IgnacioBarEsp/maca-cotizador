@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "verify-quote-calculation-parity",
+  "issue": 434,
+  "reviewedOn": "2026-12-17",
+  "evidenceRef": "openspec/changes/verify-quote-calculation-parity/tasks.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La entrada de residencia y los casos históricos de validación siguen vigentes.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Se caracteriza el motor existente dentro del alcance aprobado de cotización.",
+      "canonicalSources": [
+        "docs/residencia/10-data-model.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "El ejemplo sintético no fija valores ni exige respuestas de la florería.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Los pasos de operación y capacitación no cambian con la suite compartida.",
+      "canonicalSources": [
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "La prueba no constituye una liberación ni un nuevo resultado con personas.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "No se modifican objetivos académicos, horas ni entregables de titulación.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

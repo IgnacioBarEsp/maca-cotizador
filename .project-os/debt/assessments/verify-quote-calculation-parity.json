@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "verify-quote-calculation-parity",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La suite no introduce deuda en el motor. El Minor sobre P ya está cubierto por pricing.test.ts. Los 22 cambios activos previos ya bloqueaban la selección automática de residencia en 3380e3d1 y se registra aparte en #434. Ver la revisión técnica y el ensayo de reversión en las tareas del cambio."
+}
