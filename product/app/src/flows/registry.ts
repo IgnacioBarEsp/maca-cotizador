@@ -48,7 +48,7 @@ export const FLOWS: FlowRegistry = {
   flows: [
     {
       id: 'F-01', name: 'Cotizar desde un ramo', tab: 'hoy',
-      trigger: 'Hoy › «Nueva cotización»; también «Cotizar a partir de este ramo» en la ficha del ramo y «Cotizar» en la ficha de la clienta',
+      trigger: 'Hoy › «Nueva cotización»; también «Cotizar a partir de este ramo» en la ficha del ramo y «Cotizar» en la ficha de la clienta; P-91 laboratorio v1.17 en Cotizar: 1 toque para pedir un ramo o 3 al filtrar por flor',
       steps: [
         { screen: 'TodayScreen', action: 'Nueva cotización', result: 'Los ramos con su foto y su precio', place: 'pantalla' },
         { screen: 'PickBouquetScreen', action: 'Elegir el ramo', result: 'La receta con su precio en el pie', place: 'pantalla' },

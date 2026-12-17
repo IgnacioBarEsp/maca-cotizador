@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 476,
+  "change": "render-quote-home-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Cambio estricto y repositorio válidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Índice de residencia y evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · 115 enlaces locales comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · A un salto del índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Alcance y titular revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Sin señales en adiciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Sin nuevas dependencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Matriz conservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Doctor 14 PASS, 2 WARN y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Segunda ejecución sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · OpenSpec local fijado.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Tipos, 2007 pruebas de aplicación y 63 de scripts. Recorrido en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · Teclado, nombres, estados, foco y permiso de opciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · 60 capturas de referencia y 113 del recorrido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-quote-home-v117/tasks.md · 56 casos de catálogo y pantalla, incluidos cuatro anchos con texto al doble.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Código y diseño revisados por separado de la implementación.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/476",
+      "justification": "Preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Laboratorio aislado. Exportaciones web y Android sin las marcas de ensayo.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Titular, alcance, rutas y enlaces revisados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Diferencias registradas. Alcance del inicio anterior limitado por especificación.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Avisos del doctor, Metro, consola de compilación y finales de línea clasificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Escape y limpieza de búsqueda. Cambio de sesión sin recuperar el taller previo.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Catálogos sintéticos, temas y hoja de flor frente al HTML de referencia.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Tab, Enter, Mayús + F10, Escape, nombres y estados. Teléfono pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+      "justification": "Red externa bloqueada, espera de fuentes, sin costos, revisión, vacío, falta de conexión y recuperación.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar la composición y sus pruebas en PR sin cambio de escritor. Probar el marco y el menú por separado y comprobar la ausencia de datos de ensayo en la distribución.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+    "justification": "Cancelación y reinicio de la sesión verificados. El ensayo permanece fuera de los paquetes del canal."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-476-inicio-cotizar.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

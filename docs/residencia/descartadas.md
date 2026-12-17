@@ -49,6 +49,12 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - Se conserva el nombre visible de la familia. Al agrupar y buscar se ignoran los espacios repetidos como en el catálogo existente. El HTML eliminaba solo espacios exteriores y podía clasificar como Mixtos dos escrituras de una misma flor.
 - Un costo cero sigue admitido en los datos de compra. La tarjeta para cotizar pide revisar cualquier costo no positivo según v1.17. Una presentación desactivada conserva su importe en recetas existentes si el costo es válido. No se ofrece para nuevas líneas.
 
+## Cotizar · #476
+
+- El inicio anterior en Hoy queda disponible en el canal vigente. El ensayo recupera la fecha, accesos, seguimiento y catálogo de Cotizar v1.17. Los destinos son solicitudes al anfitrión hasta completar el editor. La nube abre el estado de guardado. No se lleva el simulador a producción.
+- En el HTML la nube lleva una marca de éxito incluso cuando el texto dice «Sin guardar», «Sin conexión» o «Revisar copia». En la aplicación queda el texto de esos tres estados sin marca de éxito. En pantallas estrechas con texto al doble se abrevia la pista del buscador y se mantiene el nombre accesible completo. El foco de Desde cero usa un borde claro sobre azul.
+- Las fotos y los datos del taller no se instalan en el ensayo. El control de opciones depende del permiso del anfitrión. Las diferencias de rasterización y el remate de los arcos en Android quedan para la comparación final y la prueba física aplazada.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
