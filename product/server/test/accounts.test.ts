@@ -205,6 +205,24 @@ describe('cuentas con roles (P-21)', () => {
       expect((await callLink({ idToken: await signToken({ sub: helper.link.uid }) })).status).toBe(403);
     });
 
+    it('quitar conserva la baja histórica de una pendiente autorizada manualmente', async () => {
+      const admin = await newClient();
+      const uid = newUid();
+      await askToJoin(uid);
+      await allow(uid);
+
+      const pending = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(uid).first<{ status: string }>();
+      expect(pending?.status).toBe('pendiente');
+
+      const res = await act(admin, uid, { action: 'quitar' });
+      expect(res.status).toBe(200);
+
+      const account = await env.DB.prepare('SELECT uid FROM accounts WHERE uid = ?').bind(uid).first<{ uid: string }>();
+      expect(account).toBeNull();
+      const allowlistRow = await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(uid).first<{ uid: string }>();
+      expect(allowlistRow).toBeNull();
+    });
+
     it('quien fue rechazada o quitada puede volver a pedir acceso, sin los permisos que tenía', async () => {
       const admin = await newClient();
       const rejected = newUid();

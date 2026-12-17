@@ -25,6 +25,8 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
         miniflare: {
+          d1Databases: ['OTHER_DB'],
+          kvNamespaces: ['OTHER_KV'],
           bindings: {
             TEST_MIGRATIONS: migrations,
             TEST_SIGNING_JWK: JSON.stringify(privateJwk),

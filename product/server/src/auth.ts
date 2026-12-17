@@ -66,6 +66,24 @@ async function requireAllowlisted(env: Env, uid: string): Promise<void> {
  * its e-mail check is refreshed from this fresh token, so an administrator sees when the address was confirmed (P-21).
  */
 async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number): Promise<void> {
+  if (env.isolatedWorkshop !== undefined) {
+    const result = await env.DB.prepare(
+      "UPDATE accounts SET email = COALESCE(?, email), email_verified = ? WHERE uid = ? AND status = 'activa' AND role IN ('admin', 'colaboradora') AND EXISTS (SELECT 1 FROM allowlist WHERE uid = ?)",
+    )
+      .bind(identity.email, identity.emailVerified ? 1 : 0, identity.uid, identity.uid)
+      .run();
+    if (!result.meta.changes) {
+      const account = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(identity.uid).first<{ status: string | null }>();
+      if (account?.status === 'pendiente') {
+        await env.DB.prepare("UPDATE accounts SET email = ?, email_verified = ? WHERE uid = ? AND status = 'pendiente'")
+          .bind(identity.email, identity.emailVerified ? 1 : 0, identity.uid)
+          .run();
+        throw new HttpError('not_allowed', { account: 'pending' });
+      }
+      throw new HttpError('not_allowed');
+    }
+    return;
+  }
   const row = await env.DB.prepare(
     "SELECT l.uid AS allowed, a.status AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid",
   ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
@@ -104,6 +122,7 @@ interface DeviceRow {
   revoked_at: string | null;
   folio_high: number;
   allowed: string | null;
+  status: string | null;
   role: string | null;
   permissions: string | null;
 }
@@ -191,7 +210,7 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (!match) throw new HttpError('unauthenticated');
   const [, id, secret] = match as unknown as [string, string, string];
   const row = await env.DB.prepare(
-    'SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed, acc.role AS role, acc.permissions AS permissions FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid LEFT JOIN accounts acc ON acc.uid = d.uid WHERE d.id = ?',
+    'SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed, acc.status AS status, acc.role AS role, acc.permissions AS permissions FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid LEFT JOIN accounts acc ON acc.uid = d.uid WHERE d.id = ?',
   )
     .bind(id)
     .first<DeviceRow>();
@@ -201,6 +220,9 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (row.revoked_at) throw new HttpError('device_revoked');
   // The device is fine but its account left the allowlist: the phone erases only that account's data (D-054).
   if (!row.allowed) throw new HttpError('device_revoked', { revoked: 'account' });
+  if (env.isolatedWorkshop !== undefined && (row.status !== 'activa' || (row.role !== 'admin' && row.role !== 'colaboradora'))) {
+    throw new HttpError('device_revoked', { revoked: 'account' });
+  }
   const lastSeen = Date.parse(row.last_seen);
   if (now - lastSeen > DEVICE_EXPIRY_MS) throw new HttpError('device_expired');
   if (now - lastSeen > LAST_SEEN_WRITE_INTERVAL_MS) {
@@ -215,6 +237,23 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
 export async function revoke(env: Env, targetDeviceId: string, idToken: unknown, now = Date.now()): Promise<void> {
   const uid = await verifyFirebaseToken(env, idToken, now);
   await requireAllowlisted(env, uid);
+  if (env.isolatedWorkshop !== undefined) {
+    const result = await env.DB.prepare(
+      "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM accounts acc JOIN allowlist l ON l.uid = acc.uid WHERE acc.uid = ? AND acc.status = 'activa' AND acc.role IN ('admin', 'colaboradora') AND (acc.role = 'admin' OR devices.uid = acc.uid))",
+    )
+      .bind(new Date(now).toISOString(), targetDeviceId, uid)
+      .run();
+    if (result.meta.changes) return;
+    const caller = await env.DB.prepare(
+      'SELECT l.uid AS allowed, acc.status AS status, acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts acc ON acc.uid = q.uid',
+    )
+      .bind(targetDeviceId, uid)
+      .first<{ allowed: string | null; status: string | null; role: string | null; owner: string | null }>();
+    if (!caller || !caller.allowed || caller.status !== 'activa' || (caller.role !== 'admin' && caller.role !== 'colaboradora')) throw new HttpError('not_allowed');
+    if (caller.role === 'colaboradora' && caller.owner !== null && caller.owner !== uid) throw new HttpError('not_allowed');
+    if (caller.owner === null) throw new HttpError('bad_request', { message: 'Dispositivo desconocido.' });
+    return;
+  }
   // P-21: a collaborator disconnects only her own phones; an administrator, any phone of the shop.
   const caller = await env.DB.prepare(
     'SELECT acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN accounts acc ON acc.uid = q.uid',
