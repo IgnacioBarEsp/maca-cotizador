@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-entry-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Entrada conectada por instalación. La revisión cerró los hallazgos de recuperación, campos, sesión y almacenamiento. Activación de producción y medios privados fuera del cambio."
+}

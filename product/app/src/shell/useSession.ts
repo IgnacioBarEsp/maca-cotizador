@@ -21,6 +21,7 @@ import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
 import { saveSpecialDateBack, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
+import { entryPolicy117 } from './entryPolicy117';
 import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, usesPassphrase, verifyPassphrase, writeMaxSecurity } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
@@ -29,7 +30,7 @@ import { passwordField, type PasswordChange } from '../ui/passwordForm';
 import { networkStatus } from '../ui/useSavingSummary';
 import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
-  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
+  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
 } from '../sync/identity';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
@@ -58,6 +59,11 @@ function nativeApiBase(value: string | undefined): string | null {
   }
 }
 
+const connected117 = entryPolicy117(
+  process.env.EXPO_PUBLIC_WORKSHOP_ID,
+  process.env.EXPO_PUBLIC_ENTRY_WORKSHOP,
+  process.env.EXPO_PUBLIC_GUEST_WORKSHOP,
+) !== null;
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : nativeApiBase(process.env.EXPO_PUBLIC_API_URL);
 const ACCOUNT_UNAVAILABLE = 'No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.';
@@ -135,7 +141,20 @@ const switchVault = (store: RecordStore) => ({
 async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
   // An account switch cut by a crash or a closed app carries on from its mark before anything reads the store (#262).
   // If it still cannot finish, the mark stays and the next opening tries again; nothing unsent is erased meanwhile.
-  await finishSwitch(store, switchVault(store)).catch(() => undefined);
+  let switchFinished = false;
+  try {
+    await finishSwitch(store, switchVault(store));
+    switchFinished = true;
+  } catch (error) {
+    if (connected117) throw error;
+  }
+  if (
+    switchFinished &&
+    (await store.getMeta('deviceId')) === null &&
+    (await store.getMeta('deviceCode')) === null
+  ) {
+    await store.restoreGuest?.();
+  }
   const local = await readLocalLink(store, readCredential);
   const newId = () => Crypto.randomUUID();
   if (local.kind !== 'local') {
@@ -317,9 +336,24 @@ export function useSession() {
   }, [planRemindersOnce]);
 
   const refresh = useCallback(async (current: Session) => {
+    if (sessionRef.current !== current) return;
+    try {
+      current.engine.assertWritable();
+    } catch {
+      return;
+    }
     const ticket = ++refreshTicket.current;
     refreshPending.current = true;
-    const outdated = () => sessionRef.current !== current || refreshTicket.current !== ticket;
+    const outdated = () => {
+      if (sessionRef.current !== current || refreshTicket.current !== ticket) return true;
+      try {
+        current.engine.assertWritable();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    if (outdated()) return;
     let loaded: Awaited<ReturnType<typeof readSessionSnapshot>>;
     try {
       loaded = await readSessionSnapshot(current);
@@ -358,6 +392,29 @@ export function useSession() {
       return true;
     },
     [refreshReminders, refreshSpecialDateReminders, lastPull],
+  );
+
+  const invalidateSession = useCallback((current: Session) => {
+    if (sessionRef.current === current) {
+      sessionRef.current = null;
+      ++refreshTicket.current;
+      refreshPending.current = false;
+      setSnapshot(null);
+      setPhase('cargando');
+      setMessage('No pude abrir la cuenta. Vuelve a abrir MACA.');
+    }
+  }, []);
+
+  const replaceSession = useCallback(
+    async (current: Session, dataScope?: ReturnType<typeof Crypto.randomUUID>): Promise<boolean> => {
+      try {
+        return await adopt(await startSession(current.store, dataScope), current);
+      } catch {
+        invalidateSession(current);
+        throw new Error('No pude abrir la cuenta. Vuelve a abrir MACA.');
+      }
+    },
+    [adopt, invalidateSession],
   );
 
   const open = useCallback(
@@ -549,7 +606,7 @@ export function useSession() {
   const run = useCallback(
     async (
       work: (current: Session) => Promise<void>,
-      { background = false, dataScope, failure, redraw }: { background?: boolean; dataScope?: string; failure?: string; redraw?: () => boolean } = {},
+      { background = false, dataScope, failure, redraw, onEntryFailure }: { background?: boolean; dataScope?: string; failure?: string; redraw?: () => boolean; onEntryFailure?: (message: string) => void } = {},
     ): Promise<boolean> => {
       const current = sessionRef.current;
       if (dataScope !== undefined && dataScope !== current?.dataScope) throw new LocalWriteScopeError();
@@ -572,7 +629,8 @@ export function useSession() {
           refreshFailedShown.current = true;
           setViewStale(true);
         }
-        setMessage((message) => messageAfter(result, message, failure));
+        if (result.ok || !onEntryFailure) setMessage((message) => messageAfter(result, message, failure));
+        if (!result.ok) onEntryFailure?.(result.error instanceof Error && result.error.message === REQUEST_WAITS ? REQUEST_WAITS : messageAfter(result, '', failure));
       } else if (refreshFailedShown.current && !refreshPending.current) {
         // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
         // still doesn't redraw.
@@ -598,9 +656,37 @@ export function useSession() {
     let quiet = false;
     try {
       await run(async (current) => {
+        const handleRevoked = async (report: SyncReport) => {
+          shownReport.current = report;
+          setReport(report);
+          setSnapshot(null);
+          try {
+            // The engine already wiped the local data; the credential goes too.
+            await cleanShareCache(true).catch(() => {});
+            if (sessionRef.current !== current) return;
+            await clearCredential(current.store);
+            // D-054: when only the account left, other accounts' work stays aside; nothing of this account may stay there.
+            const accountOnly = report.revoked === 'account';
+            if (accountOnly && current.author !== LOCAL_AUTHOR) await discardParkedWork(current.store, current.author);
+            const othersAside = accountOnly && (await readParked(current.store)).length > 0;
+            if (!(await replaceSession(current))) return;
+            await updateReminders(false, []);
+            setMessage(accountOnly
+              ? `${ACCOUNT_REMOVED}${othersAside ? ACCOUNT_REMOVED_ASIDE : ''}`
+              : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+          } catch {
+            invalidateSession(current);
+            throw new Error('No pude abrir la cuenta. Vuelve a abrir MACA.');
+          }
+        };
+
         const ordersBefore = await current.engine.ordersEnabled();
         let result = await current.engine.sync();
         if (sessionRef.current !== current) return;
+        if (result.state === 'revoked') {
+          await handleRevoked(result);
+          return;
+        }
         // P-11 (#95): a delivery write the other phone overtook is applied again on the list that won and sent once
         // more, without asking. Only the same datum changed to another value, or a removed row, becomes a question.
         // A pass that stopped early (the list moved under the lock, the engine retired) is tried again on the next sync,
@@ -612,6 +698,10 @@ export function useSession() {
           if (sessionRef.current !== current) return;
           if (rebase.rebased > 0) result = await current.engine.sync();
           if (sessionRef.current !== current) return;
+          if (result.state === 'revoked') {
+            await handleRevoked(result);
+            return;
+          }
         }
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
         const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images) : null;
@@ -637,29 +727,13 @@ export function useSession() {
         }
         shownReport.current = result;
         setReport(result);
-        if (result.state === 'revoked') {
-          // The engine already wiped the local data; the credential goes too.
-          await cleanShareCache(true).catch(() => {});
-          if (sessionRef.current !== current) return;
-          await clearCredential(current.store);
-          // D-054: when only the account left, other accounts' work stays aside; nothing of this account may stay there.
-          const accountOnly = result.revoked === 'account';
-          if (accountOnly && current.author !== LOCAL_AUTHOR) await discardParkedWork(current.store, current.author);
-          const othersAside = accountOnly && (await readParked(current.store)).length > 0;
-          if (!(await adopt(await startSession(current.store), current))) return;
-          await updateReminders(false, []);
-          setMessage(accountOnly
-            ? `${ACCOUNT_REMOVED}${othersAside ? ACCOUNT_REMOVED_ASIDE : ''}`
-            : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
-          return;
-        }
       }, { background: true, redraw: () => !quiet });
     } finally {
       syncing.current = false;
       syncRun.current = null;
       finished();
     }
-  }, [run, adopt, refreshReminders, lastPull]);
+  }, [run, invalidateSession, replaceSession, refreshReminders, lastPull]);
 
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncSoon = useCallback(() => {
@@ -740,7 +814,7 @@ export function useSession() {
   const link = useCallback(
     async (
       email: string, password: string,
-      { keepUnsent = false, expectUid, emailSaved = false, discardLocal = false, carryLocal = false }: { keepUnsent?: boolean; expectUid?: string; emailSaved?: boolean; discardLocal?: boolean; carryLocal?: boolean } = {},
+      { keepUnsent = false, expectUid, emailSaved = false, discardLocal = false, carryLocal = false, onEntryFailure }: { keepUnsent?: boolean; expectUid?: string; emailSaved?: boolean; discardLocal?: boolean; carryLocal?: boolean; onEntryFailure?: (message: string) => void } = {},
     ): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
@@ -766,6 +840,8 @@ export function useSession() {
             throw new Error(`${emailSaved ? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta.'} No se cambió nada.`);
           }
           const accountEmail = tokenEmail(idToken) ?? email.trim();
+          const parkGuest = connected117 && !deviceId;
+          if (parkGuest && typeof current.store.restoreGuest !== 'function') throw new Error(ACCOUNT_UNAVAILABLE);
           const planNow = async () => planLink({
             deviceId,
             syncState: await current.store.getMeta(META.syncState),
@@ -775,8 +851,9 @@ export function useSession() {
             unsent: await countUnsent(current.store),
             keepUnsent,
             parkedUids: (await readParked(current.store)).map((entry) => entry.uid),
-            discardLocal,
-            carryLocal,
+            parkGuest,
+            discardLocal: parkGuest ? false : discardLocal,
+            carryLocal: parkGuest ? false : carryLocal,
           });
           // Renew on the same engine so neither a sync with the old credential nor a new queue can race it. The same
           // account keeps its data, so nothing has to stop first.
@@ -814,6 +891,10 @@ export function useSession() {
             if (!deviceId && !carryLocal) await dropCarried(current.store);
             const plan = await planNow();
             if (plan.kind === 'confirm-switch') {
+              if (onEntryFailure) {
+                setSwitchPrompt(null);
+                throw new Error('Para seguir con otra cuenta, vuelve al taller y abre Cuenta. Lo que falta enviar sigue aquí.');
+              }
               // Nothing is linked or erased: the florist goes back to the previous account or keeps its work aside.
               const previous = await current.store.getMeta(EMAIL_META);
               setSwitchPrompt({ account: maskEmail(previous), needsEmail: previous === null, unsent: describeUnsent(await summarizeUnsent(current.store)) });
@@ -876,6 +957,7 @@ export function useSession() {
             dataScope = Crypto.randomUUID();
             await switchAccount(current.store, {
               park: plan.park,
+              parkGuest,
               enteringUid: carried ? linked.uid : signedInUid,
               restore: Boolean(waiting) || carried !== null,
               dropParkedUid: revokedAside,
@@ -891,22 +973,21 @@ export function useSession() {
               },
             }, { ...switchVault(current.store), newId: () => Crypto.randomUUID(), now: () => new Date().toISOString() });
           } catch (error) {
-            if (sessionRef.current === current) await adopt(await startSession(current.store, dataScope), current);
+            if (sessionRef.current === current) await replaceSession(current, dataScope);
             throw error;
           }
-          const next = await startSession(current.store, dataScope);
-          if (!(await adopt(next, current))) throw new LocalWriteScopeError();
+          if (!(await replaceSession(current, dataScope))) throw new LocalWriteScopeError();
           syncSoon();
           if (revokedAside !== undefined) setMessage(ASIDE_REVOKED);
           // Gemini M-4: a folio she may have shared changed; she reads the new one once.
           else if (carriedNote) setMessage(carriedNote);
-        });
+        }, { onEntryFailure });
       } finally {
         linking.current = false;
         setBusy(false);
       }
     },
-    [run, adopt, syncSoon],
+    [run, replaceSession, syncSoon],
   );
 
   /** Goes back to the account whose work waits on this phone, with its password (P-13): its e-mail stays hidden. */
@@ -1039,7 +1120,7 @@ export function useSession() {
    * «Crear cuenta» (P-21): the account is created and asks to join; it enters only after an administrator approves it.
    * An e-mail that already belongs to the shop just signs in.
    */
-  const register = useCallback(async (name: string, email: string, password: string): Promise<boolean> => {
+  const register = useCallback(async (name: string, email: string, password: string, { onEntryFailure, onPending }: { onEntryFailure?: (message: string) => void; onPending?: () => void } = {}): Promise<boolean> => {
     if (linking.current) return false;
     setBusy(true);
     setMessage('');
@@ -1058,13 +1139,15 @@ export function useSession() {
       }
       status = await requestAccess(apiBase, idToken, name);
     } catch (error) {
-      setMessage(floristError(error, 'No pude crear tu cuenta.'));
+      if (!onEntryFailure) setMessage(floristError(error, 'No pude crear tu cuenta.'));
+      onEntryFailure?.(floristError(error, 'No pude crear tu cuenta.'));
       return false;
     } finally {
       setBusy(false);
     }
-    if (status === 'activa') return link(email, password);
-    setAccountNote(REQUEST_SENT);
+    if (status === 'activa') return link(email, password, { onEntryFailure });
+    if (!onPending) setAccountNote(REQUEST_SENT);
+    onPending?.();
     return true;
   }, [link]);
 
@@ -1095,11 +1178,10 @@ export function useSession() {
             deviceMeta: installId ? { installId } : {},
           }, { ...switchVault(current.store), newId: () => Crypto.randomUUID(), now: () => new Date().toISOString() });
         } catch (error) {
-          if (sessionRef.current === current) await adopt(await startSession(current.store, current.dataScope), current);
+          if (sessionRef.current === current) await replaceSession(current, current.dataScope);
           throw error;
         }
-        const next = await startSession(current.store, Crypto.randomUUID());
-        if (!(await adopt(next, current))) throw new LocalWriteScopeError();
+        if (!(await replaceSession(current, Crypto.randomUUID()))) throw new LocalWriteScopeError();
       });
       if (ok) setAccountNote(mode === 'deleted' ? ACCOUNT_DELETED : parked ? SIGNED_OUT_PARKED : SIGNED_OUT);
       return ok;
@@ -1107,7 +1189,7 @@ export function useSession() {
       linking.current = false;
       setBusy(false);
     }
-  }, [run, adopt]);
+  }, [run, replaceSession]);
 
   const signOut = useCallback(() => leaveAccount('sign-out'), [leaveAccount]);
 

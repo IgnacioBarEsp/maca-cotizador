@@ -93,9 +93,17 @@ export interface RecordStore {
    */
   getAside(): Promise<string | null>;
   setAside(value: string | null): Promise<void>;
+  /**
+   * Restores the internal encrypted guest snapshot created atomically on the first account link
+   * with `keepAside`, and reports whether one was restored. Optional adapter extension: check for
+   * runtime capability before calling.
+   */
+  restoreGuest?(): Promise<boolean>;
 }
 
 export interface WipeOptions {
+  /** Keeps the internal guest snapshot during this wipe. A full wipe without it removes the snapshot. */
+  parkGuest?: boolean;
   keepAside?: boolean;
   meta?: Record<string, string>;
 }

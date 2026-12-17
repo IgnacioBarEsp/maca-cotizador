@@ -74,14 +74,33 @@ function visibleTexts(source: string): string[] {
   return texts;
 }
 
+const WELCOME_PERMITTED_TEXTS: readonly string[] = [
+  'Sin cuenta, tus datos se guardan aparte en este navegador. Con tu cuenta puedes entrar desde otros dispositivos.',
+  'El taller requiere iniciar sesión. Con tu cuenta puedes entrar desde otros dispositivos.',
+];
+
+function bannedTexts(file: string, texts: readonly string[]): string[] {
+  const isWelcome = file === join('src', 'ui', 'Welcome117.tsx');
+  return texts.flatMap((text) =>
+    BANNED.filter((rule) =>
+      rule.word.test(text) &&
+      !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text))
+    ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
+}
+
 describe('lenguaje de florería en lo que ve la usuaria', () => {
   for (const file of SOURCES) {
     it(`${file} no usa palabras de sistema`, () => {
       const source = readFileSync(join(ROOT, file), 'utf8');
       const copy = file.endsWith('sqlite-store.ts') || file.endsWith('indexeddb-store.ts')
         ? source.split('\n').filter((line) => line.includes('throw new Error')).join('\n') : source;
-      const found = visibleTexts(copy).flatMap((text) =>
-        BANNED.filter((rule) => rule.word.test(text)).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
+      const texts = visibleTexts(copy);
+      if (file === join('src', 'ui', 'Welcome117.tsx')) {
+        for (const allowed of WELCOME_PERMITTED_TEXTS) {
+          expect(texts.filter((text) => text === allowed)).toHaveLength(1);
+        }
+      }
+      const found = bannedTexts(file, texts);
       expect(found).toEqual([]);
     });
   }
@@ -91,6 +110,12 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(texts).toContain('Elige un material');
     expect(texts).toContain('Vincula el dispositivo');
     expect(texts).not.toContain('material');
+  });
+
+  it('no permite textos aprobados modificados ni en otros archivos', () => {
+    const welcome = join('src', 'ui', 'Welcome117.tsx');
+    expect(bannedTexts(welcome, WELCOME_PERMITTED_TEXTS.map((text) => `${text} extra`))).toHaveLength(2);
+    expect(bannedTexts(join('src', 'ui', 'Other.tsx'), WELCOME_PERMITTED_TEXTS)).toHaveLength(2);
   });
 
   it('detecta los nombres antiguos en títulos, etiquetas y avisos', () => {

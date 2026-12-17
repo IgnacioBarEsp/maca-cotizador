@@ -1,0 +1,7 @@
+# Base de trabajo
+
+[Root](../../../../product/app/src/shell/Root.tsx) verifica carga, pestaña y bloqueo antes del primer uso. [FirstRunWelcome](../../../../product/app/src/shell/FirstRunWelcome.tsx) usa una hoja para entrar y recuperar. [useSession](../../../../product/app/src/shell/useSession.ts) implementa vinculación, registro y recuperación. Un resultado verdadero de registro puede indicar una solicitud pendiente. La confirmación de trabajo local y las cuentas distintas se deciden en la sesión. No se deben inferir privilegios del correo o del resultado booleano.
+
+[Bienvenida](../../../../docs/residencia/evidence/E-459-bienvenida.md) y [formularios](../../../../docs/residencia/evidence/E-461-formularios.md) se comprobaron en laboratorio. El [contrato de instalación](../../../../product/app/src/platform/workshop-install.ts) y la [entrada al servidor](../../../../docs/residencia/evidence/E-443-acceso-taller.md) establecen límites independientes de la interfaz.
+
+El [cambio de cuenta](../../../../product/app/src/shell/accountLink.ts) conserva el trabajo con dueño entre sesiones. Si no hay cuenta pero hay cambios, solicita confirmar su traslado o borrado. La entrada v1.17 guarda el trabajo de invitada aparte. El bloqueo de una instalación restringida con cambios anteriores demostró que no bastaba con devolver el aviso. [IndexedDB](../../../../product/app/src/storage/indexeddb-store.ts) y [SQLite](../../../../product/app/src/storage/sqlite-store.ts) distinguen la limpieza por sesión de la revocación de todo el equipo.

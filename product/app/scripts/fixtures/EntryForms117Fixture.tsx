@@ -47,6 +47,10 @@ function root(): FixtureConfig {
 const config = root();
 
 const copy = {
+  emailPlaceholder: 'nombre@example.test',
+  accountNote: config.allowGuest
+    ? 'Sin cuenta, tus datos se guardan aparte en este navegador. Las cuentas solo funcionan en este navegador.'
+    : 'El taller requiere iniciar sesión. Las cuentas solo funcionan en este navegador.',
   note: 'Simulación local. Usa datos ficticios.',
   requestIntro: 'Nadia o Alejandra revisarán tu solicitud.',
   emailLabel: 'Correo de prueba',

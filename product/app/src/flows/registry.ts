@@ -264,7 +264,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30). «Descargar APK para Android» tras la nota de invitada; P-84 laboratorio; 1 toque o 2 al reintentar. P-85 en laboratorio. Un toque para iniciar sesión, crear cuenta, seguir sin cuenta si se permite o volver al taller desde Ayuda. P-86 laboratorio: Iniciar sesión → Entrar o Crear cuenta → Crear cuenta y pedir acceso (2 activaciones, solicitud no da acceso); Iniciar sesión → Olvidé mi clave → Ver cómo recuperar (3). Volver limpia el formulario.',
+      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30). «Descargar APK para Android» tras la nota de invitada; P-84 laboratorio; 1 toque o 2 al reintentar. P-85 en laboratorio. Un toque para iniciar sesión, crear cuenta, seguir sin cuenta si se permite o volver al taller desde Ayuda. P-86 laboratorio: Iniciar sesión → Entrar o Crear cuenta → Crear cuenta y pedir acceso (2 activaciones, solicitud no da acceso); Iniciar sesión → Olvidé mi clave → Ver cómo recuperar (3). Volver limpia el formulario. P-87 por taller. Una activación de invitada permitida, dos para entrar o pedir acceso y tres para Enviar enlace. Una solicitud pendiente no abre el taller.',
       steps: [
         { screen: 'FirstRunWelcome', action: '«Entrar con mi cuenta»', result: '«Entra con tu cuenta», con correo y contraseña', place: 'pantalla' },
         { screen: 'EnterForm', action: 'Correo, contraseña (con «Ver») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace», en su hoja', result: 'La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí»', place: 'dato' },
@@ -277,7 +277,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13b', name: 'Volver a entrar, olvidar la clave y Cuenta', tab: 'arranque',
-      trigger: 'Volver a abrir el navegador; Ajustes › «Cuenta»; P-86 en laboratorio: recuperación de cuenta separada del bloqueo local.',
+      trigger: 'Volver a abrir el navegador; Ajustes › «Cuenta»; P-86 en laboratorio: recuperación de cuenta separada del bloqueo local. P-87 respeta bloqueo y trabajo pendiente. Volver conserva el origen.',
       steps: [
         { screen: 'GateBody', action: '«Desbloquear», con la huella o el PIN, si MACA se bloqueó', result: 'La pantalla donde estaba, con lo escrito', place: 'pantalla' },
         { screen: 'SecretKeyGate', action: '«Abrir» con la clave o «Olvidé mi clave»', result: 'Dentro, o la hoja «¿Borrar lo de este navegador?»', place: 'dato' },

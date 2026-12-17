@@ -12,6 +12,7 @@ type Welcome117Props = {
   installed: string;
   allowGuest: boolean;
   photo?: ImageSourcePropType;
+  accountNote?: string;
   form?: {title:string; render:(style:{night:boolean;scale:number;centered:boolean;fontsReady:boolean})=>ReactNode};
   flower?: ImageSourcePropType;
   textScale?: number;
@@ -28,8 +29,8 @@ const FONT_SOURCES = {
   Caslon400: require('../../assets/fonts/Caslon400.ttf'),
 };
 
-const NOTE_GUEST = 'Sin cuenta, tus datos se guardan aparte en este navegador. Las cuentas solo funcionan en este navegador.';
-const NOTE_REQUIRED = 'El taller requiere iniciar sesión. Las cuentas solo funcionan en este navegador.';
+const NOTE_GUEST = 'Sin cuenta, tus datos se guardan aparte en este navegador. Con tu cuenta puedes entrar desde otros dispositivos.';
+const NOTE_REQUIRED = 'El taller requiere iniciar sesión. Con tu cuenta puedes entrar desde otros dispositivos.';
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -42,7 +43,7 @@ const styles = StyleSheet.create({
 });
 
 export function Welcome117({
-  night, installed, allowGuest, photo, flower, textScale = 1,
+  night, installed, allowGuest, photo, flower, textScale = 1, accountNote,
   form,
   onLogin, onCreate, onGuest, onBack, returnFocus,
 }: Welcome117Props) {
@@ -97,7 +98,7 @@ export function Welcome117({
                 <WelcomeAction117 label="Iniciar sesión" onPress={onLogin} primary focusOnMount={returnFocus === 'login'} {...action} />
                 <WelcomeAction117 label="Crear cuenta" onPress={onCreate} focusOnMount={returnFocus === 'create'} {...action} />
                 {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
-                <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{allowGuest ? NOTE_GUEST : NOTE_REQUIRED}</Text>
+                <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{accountNote ?? (allowGuest ? NOTE_GUEST : NOTE_REQUIRED)}</Text>
                 <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
                 {onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
               </>

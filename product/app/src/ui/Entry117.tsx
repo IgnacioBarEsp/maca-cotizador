@@ -27,6 +27,11 @@ export type EntryCopy = {
   recoveryLabel: string;
   pendingText: string;
   failure: string;
+  accountNote?: string;
+  repeatLabel?: string;
+  emailPlaceholder?: string;
+  createMinLength?: number;
+  connected?: boolean;
 };
 
 export type Entry117Props = {
@@ -103,6 +108,7 @@ export function Entry117({
       returnFocus={mode === 'welcome' ? origin : undefined}
       night={night}
       installed={installed}
+      accountNote={copy.accountNote}
       allowGuest={allowGuest}
       photo={photo}
       flower={flower}

@@ -21,6 +21,13 @@ A cambia la ficha de compra. B cambia la elección en la receta. Se pueden evalu
 
 Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas del HTML v1.17 de administración, ficha del insumo y receta. Estas diferencias de la app anterior siguen pendientes de corrección y comprobación visual. La lista no certifica paridad del resto de la aplicación.
 
+## Entrada conectada · #463
+
+- Se aplaza la decisión anterior de trasladar o borrar lo hecho sin cuenta al entrar. Permitía incorporar trabajo previo a una cuenta. La referencia v1.17 mantiene la invitada aparte. El traslado voluntario se evaluará después del prototipo.
+- La cuenta conectada describe la aprobación por su función. Evita atribuirla a personas concretas si cambian las administradoras del taller. Las cuentas de muestra quedan fuera de la distribución.
+- La entrada real admite el gestor de contraseñas, usa la regla vigente para altas y conserva las claves antiguas al entrar. Las limitaciones de 90 y 64 caracteres corresponden al ensayo del HTML. Recortar una clave durante el acceso puede impedir que entre su propietaria.
+- El paquete de laboratorio sin medios privados omite la foto y el adorno de bienvenida. Es una diferencia pendiente que impide autorizar el aspecto final. La publicación requiere comprobar los medios autorizados.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
