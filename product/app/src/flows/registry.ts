@@ -102,7 +102,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-04', name: 'Cotizar por presupuesto', tab: 'hoy',
-      trigger: 'Nueva cotización › «Por presupuesto»',
+      trigger: 'Nueva cotización › «Por presupuesto» · P-92 laboratorio v1.17, desde Cotizar › Por presupuesto › monto › tamaño o inicio libre (3 toques con atajo)',
       steps: [
         { screen: 'PickBouquetScreen', action: 'Por presupuesto y escribir cuánto tiene', result: 'La misma cuadrícula con los ramos que entran, del más cercano al más lejano; si ninguno entra, los 3 más cercanos', place: 'dato' },
         { screen: 'PickBouquetScreen', action: 'Elegir el ramo', result: 'El editor con el monto o el 100 %, lo que sea menor, y «Presupuesto»; si no entraba, al 100 % con «te pasas»', place: 'pantalla' },

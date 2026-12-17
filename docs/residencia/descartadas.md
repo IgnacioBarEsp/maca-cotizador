@@ -60,6 +60,13 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - El orden anterior daba prioridad a la cercanía del precio base al presupuesto. v1.17 ordena los importes sugeridos de mayor a menor y, si ninguno cabe, muestra tres alternativas según su mínimo.
 - El último precio se busca en las ventas aceptadas del mismo taller, ramo y tamaño. Se excluyen regalos, anulaciones y opciones sin aceptar. Queda aplazado mostrar en la lista la ganancia calculada por la versión anterior.
 
+## Por presupuesto · #479
+
+- P-92 conserva los encabezados del HTML incluso al mostrar un único resultado o menos de tres cercanos. Queda para revisión posterior la concordancia «1 opción» y adaptar el título a la cantidad real. Cambiarlos ahora se apartaría del texto elegido.
+- Con texto al doble en 320 px el importe se coloca debajo de los datos para evitar superposición. El saldo y la referencia siguen visibles. En los campos de importe React Native usa teclado decimal sin las flechas de incremento del navegador.
+- Un importe inválido borra las sugerencias y bloquea el inicio con ese valor. Se conserva el texto del estado vacío. Se aplaza un mensaje específico de formato y la devolución explícita del foco al atajo al regresar.
+- La pantalla emite la petición de apertura de receta. La escritura, la conexión a los datos y la distribución quedan para el recorrido completo.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
