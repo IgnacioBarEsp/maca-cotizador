@@ -27,6 +27,8 @@ export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['entry'],
   order: ['quoteId', 'folio', 'origin'],
+  material: ['seedDigest'],
+  model: ['seedDigest'],
 };
 
 /** Fields only the server or the retention process writes; a device operation that sets them is refused. */
@@ -94,6 +96,9 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const SEED_DIGEST = /^[0-9a-f]{64}$/;
+const seedDigestCheck: Check = (value) =>
+  typeof value === 'string' && SEED_DIGEST.test(value) ? null : 'resumen';
 
 function decimalPattern(places: number): RegExp {
   return new RegExp(`^\\d{1,9}(?:\\.\\d{1,${places}})?$`);
@@ -375,6 +380,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     active: req(bool),
     notes: opt(text(NOTE_MAX)),
     photoKey: opt(text(200)),
+    seedDigest: opt(seedDigestCheck),
   },
   model: {
     ...common,
@@ -384,6 +390,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     wrapping: opt(text(SHORT_TEXT_MAX)),
     prepMinutes: opt(integer(0, 24 * 60)),
     photoKey: opt(text(200)),
+    seedDigest: opt(seedDigestCheck),
     recipe: req(jsonList(isRecipeLine, 1, LIST_MAX_ITEMS)),
     variants: opt(jsonList(isVariant, 0, 10, uniqueIds)),
     // Name of the recipe's own size (Chico, Mediano or Grande; #359). Optional: older records have none.

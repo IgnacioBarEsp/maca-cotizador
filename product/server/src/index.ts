@@ -15,7 +15,7 @@ const ACCOUNT_PATH = /^\/api\/v1\/accounts\/([A-Za-z0-9_-]{1,128})$/;
 const ISOLATED_WORKSHOP_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ISOLATED_WORKSHOP_TIMEOUT_MS = 5000;
 
-async function guardIsolatedWorkshop(env: Env): Promise<void> {
+export async function guardIsolatedWorkshop(env: Env): Promise<void> {
   const marker = env.isolatedWorkshop;
   if (marker === undefined) return;
   let timer: ReturnType<typeof setTimeout> | undefined;

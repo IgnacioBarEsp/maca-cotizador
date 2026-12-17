@@ -17,6 +17,7 @@ A cambia la ficha de compra. B cambia la elección en la receta. Se pueden evalu
 | --- | --- | --- |
 | Campos de paquete siempre visibles en la ficha del insumo | Agilizaban capturar paquetes cuando todas las compras se hacían así. También ocupaban espacio al registrar una sola unidad. | Precio habitual por unidad y cálculo por paquete desplegable. Conservar el precio de temporada y su último día según el HTML. |
 | Separación entre Ramos y Flores e insumos | Daba acceso directo a dos listas del catálogo. | Respetar «Administrar ramos», «Mi página», «Nuevo ramo», «Tus recetas», búsqueda y filtros según el recorrido del HTML. |
+| «Cargar desde Excel» y «Elegir archivo del catálogo completo» | La [pantalla anterior](../../product/app/src/ui/ImportScreen.tsx) permite elegir archivos. La opción de catálogo completo solo aparece en web. Podría ayudar si se reciben listas largas. El paquete anterior identifica insumos por nombre y puede duplicarlos si se renombran. | v1.17 ofrece «Pegar desde Excel» y «Revisar Excel». Se aplaza decidir sobre el selector de archivos. La [carga inicial](evidence/E-177-carga-recuperable.md) es interna y queda fuera del menú. |
 
 Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas del HTML v1.17 de administración, ficha del insumo y receta. Estas diferencias de la app anterior siguen pendientes de corrección y comprobación visual. La lista no certifica paridad del resto de la aplicación.
 

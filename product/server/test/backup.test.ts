@@ -18,6 +18,8 @@ import {
   type ErasureEntry,
 } from '../src/backup-format';
 import { runBackup, startDailyBackup } from '../src/backup';
+import { applySeed } from '../src/catalog-seed';
+import { planSeed } from '../src/seed-plan';
 import { clientFields, materialFields, newClient, serverRecord } from './helpers';
 
 // Runs each step directly, as the Workflow would, without its persistence.
@@ -66,6 +68,81 @@ async function receivedOf(entity: string, id: string): Promise<string | null | u
 }
 
 describe('respaldo cifrado y ensayo de restauración (#64)', () => {
+  it('semilla material y modelo sobrevive respaldo y restauración (#177)', async () => {
+    const client = await newClient();
+    await env.DB.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES('workshop_id','lab-a'),('firebase_project_id',?)").bind(env.FIREBASE_PROJECT_ID).run();
+    await env.KV.put('workshop_id','lab-a');
+    await env.DB.prepare("INSERT OR REPLACE INTO accounts(uid,role,status) VALUES(?, 'admin', 'activa')").bind(client.link.uid).run();
+    const scoped = { ...env, isolatedWorkshop: { id: 'lab-a' } };
+    const request = new Request('https://seed.invalid', { headers: { authorization: 'Device ' + client.link.credential } });
+    const presentations = JSON.stringify([{ id: 'p1', label: 'Caja', unitsPerPackage: 10, packagePriceCents: 20000, active: true }]);
+    const raw = JSON.stringify({
+      workshop: 'lab-a',
+      version: 'v1',
+      rows: [
+        {
+          source: 'm1',
+          entity: 'material',
+          fields: {
+            name: 'Rosa ficticia',
+            kind: 'flor',
+            recipeUnit: 'tallo',
+            unitsPerPackage: 10,
+            packagePriceCents: 10000,
+            applyFactor: true,
+            active: true,
+            synonyms: '[]',
+            presentations,
+          },
+          proofs: { base: 'proof1', p1: 'proof2' },
+        },
+        {
+          source: 'b1',
+          entity: 'model',
+          fields: { name: 'Ramo ficticio', active: true },
+          recipe: [{ source: 'm1', qty: '2', measure: 'unidad', presentationId: 'p1' }],
+        },
+      ],
+    });
+    const plan = await planSeed(raw);
+    const seeded = await applySeed(scoped, request, raw, plan.approval, client.link.epoch);
+    expect(seeded.map((row) => row.status)).toEqual(['created', 'created']);
+    const materialId = seeded[0]!.id;
+    const modelId = seeded[1]!.id;
+
+    expect(await runBackup(env, step, '2026-12-07')).toBe('ok');
+    const { manifest, payloads } = await readBackup('2026-12-07');
+    const newEpoch = 'abcdef0123456789abcdef0123456789';
+    const statements = restoreStatements(manifest, payloads, await readErasures(), newEpoch, '2026-12-09T09:00:00.000Z');
+
+    const liveRecords = await count('records');
+    await expect(runSql(statements)).rejects.toThrow();
+    expect(await count('records')).toBe(liveRecords);
+    for (const table of BACKUP_TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
+    await runSql(statements);
+
+    await env.DB.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES('workshop_id','lab-a'),('firebase_project_id',?)").bind(env.FIREBASE_PROJECT_ID).run();
+    await env.KV.put('workshop_id','lab-a');
+    const restoredClient = await newClient();
+    await env.DB.prepare("INSERT OR REPLACE INTO accounts(uid,role,status) VALUES(?, 'admin', 'activa')").bind(restoredClient.link.uid).run();
+    const restoredRequest = new Request('https://seed.invalid', { headers: { authorization: 'Device ' + restoredClient.link.credential } });
+
+    const recoveredMaterial = JSON.parse((await serverRecord('material', materialId))!.fields) as Record<string, unknown>;
+    expect(recoveredMaterial.seedDigest).toBe(plan.rows[0]!.digest);
+    expect(recoveredMaterial.presentations).toBe(presentations);
+    expect((JSON.parse(String(recoveredMaterial.presentations)) as { id: string }[])[0]!.id).toBe('p1');
+    const recoveredModel = JSON.parse((await serverRecord('model', modelId))!.fields) as Record<string, unknown>;
+    const recipe = JSON.parse(String(recoveredModel.recipe)) as { materialId: string; presentationId?: string }[];
+    expect(recipe[0]!.materialId).toBe(materialId);
+    expect(recipe[0]!.presentationId).toBe('p1');
+
+    const restoredRecords = await count('records');
+    await expect(applySeed(scoped, restoredRequest, raw, plan.approval, client.link.epoch)).rejects.toThrow();
+    const reapplied = await applySeed(scoped, restoredRequest, raw, plan.approval, newEpoch);
+    expect(reapplied.map((row) => row.status)).toEqual(['repeat', 'repeat']);
+    expect(await count('records')).toBe(restoredRecords);
+  });
+
   it('restaura una base perdida con dos dispositivos sin revivir borrados ni perder ediciones en silencio', async () => {
     const a = await newClient();
     const b = await newClient();
