@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 474,
+  "change": "select-bouquet-size-by-flower-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Validación estricta de #474 y repositorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Índice de residencia y evidencia enlazados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · 110 enlaces locales verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · A un salto desde el índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Alcance y titular revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Cero señales en las adiciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Matriz preservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Doctor 14 PASS, 2 WARN y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · Segunda ejecución sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-select-bouquet-size-by-flower-v117/tasks.md · OpenSpec local fijado.",
+      "justification": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-474-flor-tamano.md",
+      "justification": "Tres mayores corregidos, cuarto resuelto por contraste con v1.17. Pruebas de búsqueda y nombre revisadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/474",
+      "justification": "Preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-474-flor-tamano.md",
+      "justification": "443 pruebas compartidas, 1986 de aplicación y 63 de scripts. Tipos correctos.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-474-flor-tamano.md",
+      "justification": "Revisados titular y alcance.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-474-flor-tamano.md",
+      "justification": "Familias, costos y variantes documentados en evidencia y diferencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-474-flor-tamano.md",
+      "justification": "Avisos del doctor y finales de línea clasificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-474-flor-tamano.md",
+      "justification": "Al reponer un insumo desaparece el filtro de revisión y vuelve el importe.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar por PR el lector y sus pruebas aisladas. Verificar la ruta anterior de cálculo y que el catálogo de entrada permanezca idéntico antes y después.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-474-flor-tamano.md",
+    "justification": "El lector es puro. Las entradas permanecen intactas. Se probó retirar y reponer un insumo y se repitió el contrato anterior."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-474-flor-tamano.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

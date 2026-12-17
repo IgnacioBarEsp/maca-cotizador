@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "select-bouquet-size-by-flower-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "El lector no introduce rutas de escritura. El modelo anterior sigue disponible, sin migrar recetas o modificar cantidades."
+}

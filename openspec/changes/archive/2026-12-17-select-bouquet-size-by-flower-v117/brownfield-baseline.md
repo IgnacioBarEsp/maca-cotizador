@@ -1,0 +1,5 @@
+# Base de trabajo
+
+El catálogo actual escala una receta base por multiplicadores. #168 editó esos tamaños, #434 verificó el cálculo fraccionario en dos variantes y #176 conservó presentaciones y colores. El HTML v1.17 admite una receta distinta por tamaño. El filtro de Cotizar deduplica familias dentro del ramo, considera mixto solo cuando coinciden varias familias en un mismo tamaño y abre el primero que coincide. La tarjeta muestra el menor precio entre tamaños coincidentes.
+
+[Catálogo](../../../../product/shared/src/domain/catalog.ts) aplica un multiplicador a todas las líneas. [Cotización](../../../../product/shared/src/domain/quote.ts) obtiene identidad, notas y presentación por posición de la receta. [Presupuesto](../../../../product/shared/src/domain/budget.ts) conserva la referencia por variante. [Diccionario](../../../../product/shared/src/domain/dictionary.ts) valida los campos del protocolo actual. La [escritura de catálogo](../../../../product/app/src/catalog/repository.ts) conserva la terna de ID, nombre y multiplicador. No añadir información a esos registros sin una transición de los escritores.
