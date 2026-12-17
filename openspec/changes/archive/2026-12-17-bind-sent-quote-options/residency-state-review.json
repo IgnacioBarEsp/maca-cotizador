@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "bind-sent-quote-options",
+  "issue": 437,
+  "reviewedOn": "2026-12-17",
+  "evidenceRef": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Opción aceptada y folio de la versión enviada. No cambia la entrada ni las fuentes de residencia.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Opción aceptada y folio de la versión enviada. Las promesas aprobadas y la planeación siguen vigentes.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Opción aceptada y folio de la versión enviada. No modifica las decisiones de negocio pendientes con las floristas.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Opción aceptada y folio de la versión enviada. El orden de la capacitación y la validación de la app se conserva.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "Opción aceptada y folio de la versión enviada. No se anuncia un despliegue ni una validación física nueva.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Opción aceptada y folio de la versión enviada. El alcance académico y las horas oficiales se conservan.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}
