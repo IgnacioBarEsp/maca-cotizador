@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 461,
+  "change": "render-entry-forms-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · OpenSpec 43/43.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Índice, registro y evidencia presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · 106 enlaces relativos comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · E-461 desde Empieza aquí.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Revisión de responsable y alcance de la prueba.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Sin señales en diff ni rutas privadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Sin dependencias añadidas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Capacidades y degradaciones contrastadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Doctor 14 PASS, 2 WARN, 13 SKIP y sin FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Segunda ejecución estable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · CLI local y validación estricta.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Edge 7/7 en formularios y 5/5 en Bienvenida.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · Tab, Enter, nombre accesible, primer error y foco de regreso.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · 24 capturas de referencia de P-86 y comparación de 384 medidas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-entry-forms-v117/tasks.md · 320, 360, 1024 y 1160 px, dos temas y texto al 200 % en móvil.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Revisión independiente de diseño y código, sin Blocker ni Major abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/461",
+      "justification": "DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "E-461 registra la separación del arranque y los límites de cuenta.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Titular, alcance de simulación y restricciones de activación revisados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Textos de simulación y autorización conectada registrados.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Se distinguen prueba física y lector de pantalla de los ensayos de Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Constructor, interrupción y recuperación de transacción.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Medidas y revisión visual contra P-86.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Árbol accesible, foco y teclado en Edge, locución sin evaluar.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-461-formularios.md",
+      "justification": "Claves distintas, espera, error, excepción, reintento y salida antes de respuesta.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el cambio de formularios y volver a la Bienvenida con destinos externos de #459.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-461-formularios.md",
+    "justification": "Arranque anterior sin montaje, medios ni datos del ensayo. Verificadas descarga, Bienvenida y exportación. Reversión a P-85 sin migraciones."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-461-formularios.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "render-entry-forms-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Formularios de laboratorio sin conexión. El retorno de foco y la lectura de ayudas se verificaron en los tres recorridos. Integración pendiente."
+}

@@ -190,6 +190,21 @@ Un toque habitual, dos con un reintento desde cualquiera de las acciones visible
 
 Un toque por salida de la pantalla inicial. Dos toques si se repite la descarga tras un fallo. Las cuentas, el tutorial y los pasos posteriores a elegir el destino se verifican por separado. Sin borrados ni pagos.
 
+**F-13 y F-13b · Formularios de entrada (v1.17, P-86).** El ensayo empieza en Bienvenida. Las acciones sobre el formulario permanecen en la misma pantalla. La identidad y el permiso corresponden al anfitrión.
+
+| Pantalla | Acción | Lugar | Resultado |
+|---|---|---|---|
+| Bienvenida | Iniciar sesión | Acción principal | Formulario de acceso. |
+| Iniciar sesión | Mostrar u ocultar | Bajo la clave | Cambia la visibilidad en el formulario actual. |
+| Iniciar sesión | Entrar | Tras los campos | Un intento y su respuesta en el contexto de origen. |
+| Bienvenida | Crear cuenta | Bajo el acceso | Nombre, correo y clave repetida. |
+| Crear cuenta | Crear cuenta y pedir acceso | Tras los campos | Se señala una diferencia entre claves o se tramita una solicitud. La solicitud por sí sola no concede acceso. |
+| Iniciar sesión | Olvidé mi clave | Bajo la clave | Recuperar acceso solo pide el correo. |
+| Recuperar acceso | Ver cómo recuperar | Bajo el campo | El laboratorio explica la simulación. |
+| Cualquier formulario | Volver | Al final | Bienvenida sin conservar claves. |
+
+Dos activaciones desde Bienvenida hasta enviar el acceso o el alta. Tres hasta solicitar recuperación. Mostrar y ocultar añade dos activaciones. Se excluye la escritura. El ensayo no borra registros ni mueve dinero.
+
 **F-13 y F-13b Clave y cuenta.** Desde P-30 la app abre directo; la clave existe solo si se activa «Máxima seguridad» en Avisos, y un navegador que ya tenía clave la conserva. Con ella, se entra escribiéndola. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». «Cuenta» (antes «Tu cuenta y este teléfono», P-21) vincula la cuenta; lo que falta resolver está en «Guardado». Sin cuenta, arriba elige entre «Iniciar sesión» y «Crear cuenta» (la fila de Ajustes ya dice «Sin cuenta»); crear pide nombre, correo y la contraseña dos veces, y deja la solicitud esperando a una administradora: nadie entra solo con el enlace. Mientras entra o crea cuenta, la pantalla es solo esa tarea: una línea de ayuda, y el aviso que produce el botón va debajo de él. Con cuenta, arriba van su nombre, su rol, lo que puede cambiar y, si es colaboradora, lo que cambia una administradora, y debajo sus renglones: «Guardado», «Cambiar contraseña», «Cambiar de cuenta» y «Cerrar sesión» (lo confirma; lo no enviado queda apartado como en P-13). Una administradora ve «Personas del taller» (P-22): un renglón por persona, primero quien espera, y en su hoja los permisos con «Aprobar» y «Rechazar» o «Guardar permisos» y «Quitar acceso», menos ella misma; la fila «Cuenta» de Ajustes dice cuántas esperan. «Borrar mi cuenta» va al final, en una hoja que dice qué se pierde y pide la contraseña; la última administradora no puede borrarse ni quitarse. Si entra otra cuenta y el teléfono tiene algo sin enviar, el formulario se pliega y aparece la decisión (P-13): «Volver a la cuenta anterior», que pide su contraseña ahí mismo, o «Dejar pendiente y entrar», que lo deja aparte en el teléfono; «Entrar con otro correo» la cierra sin cambiar nada. En un teléfono sin cuenta con algo hecho sin cuenta, la ayuda lo nombra («En este teléfono, sin cuenta: 1 clienta.») y entrar abre una hoja con «Llevarlo a mi cuenta» (P-43: clientas, cotizaciones, pedidos, pagos y fotos pasan como el teléfono nuevo; los precios no, y la hoja lo dice), «Seguir sin cuenta» y «Borrar de este teléfono y entrar» (P-40). Lo apartado queda en «Sigue solo en este teléfono», con cuánto espera y el correo oculto. «Entrar con esa cuenta» pide su contraseña, y también su correo si el teléfono se vinculó antes de esta versión y no lo guardó. Con eso se envía o, tras confirmarlo, se borra. Si otra cuenta está dentro con trabajo propio sin enviar, la decisión ofrece «Seguir en la cuenta que usas ahora» en lugar de volver. Lo que una restauración le quitó a una cuenta se aparta con ella y solo se ve cuando entra su dueña (D-056), sin «Borrar …» hasta que el teléfono lea su cuenta (m3); si su fila solo trae eso, dice «Entrar y verlo» y «Borrar sin verlo», porque no hay nada que enviar; lo que el servidor ya había rechazado vuelve a «por revisar» (D-055). Si el dispositivo apartado fue revocado, la cuenta entra como un dispositivo nuevo, lo apartado se borra al terminar el cambio y se le dice (D-054); si el cambio no termina, no se borra nada.
 
 **F-13 Primer uso (P-32, #137).** La primera vez en un teléfono sin cuenta, la app abre en la bienvenida; se vuelve a ver desde Ajustes › Ayuda. La clave sigue existiendo solo con «Máxima seguridad» (P-30).
@@ -221,13 +236,13 @@ Un toque por salida de la pantalla inicial. Dos toques si se repite la descarga 
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 49. Cada una tiene una vuelta atrás:
+El registro declara 50. La recuperación de cuenta de P-86 abre un formulario y permite volver. La acción del mismo nombre en el bloqueo local mantiene la confirmación de borrado.
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
 | Confirmar en su lugar | 24 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
 | «Deshacer» | 13 | «Quitar» una foto de referencia (P-26), «Quitar precio», «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Guardado, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
-| Sin guardar hasta otra acción | 6 | Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
+| Sin guardar hasta otra acción | 7 | «Olvidé mi clave» en el formulario de acceso de P-86. Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
 | Inversa a la vista | 6 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; y «Registrar venta», que se anula en el detalle |
 | **Sin vuelta atrás** | 0 | — |
 

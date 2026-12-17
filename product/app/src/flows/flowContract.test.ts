@@ -106,7 +106,10 @@ describe('flow contract (#219)', () => {
     first.screen = 'PantallaQueNoExiste';
     expect(checkFlowContract(registry, tinyScreens(), tinyLabels())).toContain('Paso roto: F-X paso 1 apunta a PantallaQueNoExiste, que no está registrada.');
   });
-
+  it('keeps «Olvidé mi clave» as the only guarded navega action while Root still guards deletion', () => {
+    expect(FLOWS.guarded.filter((entry) => entry.kind === 'navega').map(({ label, file, guard }) => ({ label, file, guard }))).toEqual([{ label: 'Olvidé mi clave', file: 'src/ui/EntryForm117.tsx', guard: 'sin-guardar' }]);
+    expect(FLOWS.guarded).toContainEqual(expect.objectContaining({ file: 'src/shell/Root.tsx', label: 'Olvidé mi clave', kind: 'borra', guard: 'confirmar' }));
+  });
   it('fails when an action that deletes or moves money declares no way back', () => {
     const added = [...tinyLabels(), { name: 'Borrar todo', file: 'src/ui/Detail.tsx' }];
     expect(checkFlowContract(tiny(), tinyScreens(), added))

@@ -43,7 +43,7 @@ export interface Flow {
 export interface GuardedAction {
   label: string;
   file: string;
-  kind: 'borra' | 'dinero';
+  kind: 'borra' | 'dinero' | 'navega';
   guard: Guard;
   how: string;
   issue?: number;

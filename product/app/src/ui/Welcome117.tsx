@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useFonts } from 'expo-font';
 import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ImageSourcePropType, type ViewProps, type ViewStyle } from 'react-native';
 import { AndroidDownload } from './AndroidDownload';
@@ -11,11 +12,13 @@ type Welcome117Props = {
   installed: string;
   allowGuest: boolean;
   photo?: ImageSourcePropType;
+  form?: {title:string; render:(style:{night:boolean;scale:number;centered:boolean;fontsReady:boolean})=>ReactNode};
   flower?: ImageSourcePropType;
   textScale?: number;
   onLogin: () => void;
   onCreate: () => void;
   onGuest: () => void;
+  returnFocus?: 'login' | 'create';
   onBack?: () => void;
 };
 
@@ -40,7 +43,8 @@ const styles = StyleSheet.create({
 
 export function Welcome117({
   night, installed, allowGuest, photo, flower, textScale = 1,
-  onLogin, onCreate, onGuest, onBack,
+  form,
+  onLogin, onCreate, onGuest, onBack, returnFocus,
 }: Welcome117Props) {
   const { width } = useWindowDimensions();
   const [keyboardFocus, setKeyboardFocus] = useState(false);
@@ -48,6 +52,7 @@ export function Welcome117({
   const outlineX = Math.max(20, (width - 1240) / 2) - 6;
   const mobile = width <= 800;
   const scale = Number.isFinite(textScale) ? Math.min(Math.max(textScale, 1), 2) : 1;
+  const big = mobile && width / (16 * scale) < 18.6;
   const [loaded, error] = useFonts(FONT_SOURCES);
   const fontsReady = loaded && !error;
   const main = night ? '#f2e6d2' : '#183551';
@@ -56,12 +61,12 @@ export function Welcome117({
   const columnStyle = mobile ? styles.columnMobile : styles.columnDesktop;
   const action = { night, scale, centered: mobile, fontsReady };
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web' || returnFocus) return;
     const doc = (globalThis as unknown as { document?: { activeElement?: unknown; body?: unknown } }).document;
     if (!doc || doc.activeElement !== doc.body) return;
     const node = rootRef.current as unknown as { focus?: () => void } | null;
     node?.focus?.();
-  }, []);
+  }, [returnFocus]);
   const webRootReset = { outlineStyle: 'none', outlineWidth: 0 } as unknown as ViewStyle;
   const webRootProps = Platform.OS === 'web' ? ({
     tabIndex: -1,
@@ -82,17 +87,21 @@ export function Welcome117({
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, width >= 851 && { paddingTop: 38, paddingBottom: 26 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View testID="welcome-group" style={[styles.group, { maxWidth: mobile ? 430 : 950, flexDirection: mobile ? 'column' : 'row', gap: mobile ? 24 : 64 }]}>
           <View style={columnStyle}>
-            <WelcomeArt117 mobile={mobile} night={night} scale={scale} photo={photo} flower={flower} fontsReady={fontsReady} />
+            <WelcomeArt117 mobile={mobile} night={night} scale={scale} photo={form && mobile ? undefined : photo} flower={flower} fontsReady={fontsReady} />
           </View>
           <View style={[columnStyle, styles.body, { gap: mobile ? 8 : 12 }]}>
-            <Text testID="welcome-heading" accessibilityRole="header" allowFontScaling style={{ fontFamily: fontsReady ? 'Caslon400' : undefined, fontSize: (mobile ? 30.4 : 41.6) * scale, lineHeight: (mobile ? 37.088 : 50.752) * scale, color: main, textAlign }}>Tu taller</Text>
-            <Text testID="welcome-body" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 15.36 * scale, lineHeight: 23.04 * scale, marginBottom: 14, color: main, textAlign }}>Prepara una cotización, aparta un ramo y sigue cada entrega.</Text>
-            <WelcomeAction117 label="Iniciar sesión" onPress={onLogin} primary {...action} />
-            <WelcomeAction117 label="Crear cuenta" onPress={onCreate} {...action} />
-            {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
-            <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{allowGuest ? NOTE_GUEST : NOTE_REQUIRED}</Text>
-            <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
-            {onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
+            <Text testID="welcome-heading" accessibilityRole="header" allowFontScaling style={{ fontFamily: fontsReady ? 'Caslon400' : undefined, fontSize: (big ? 26.88 : mobile ? 30.4 : 41.6) * scale, lineHeight: (big ? 32.7936 : mobile ? 37.088 : 50.752) * scale, color: main, textAlign }}>{form ? form.title : 'Tu taller'}</Text>
+            {form ? form.render(action) : (
+              <>
+                <Text testID="welcome-body" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 15.36 * scale, lineHeight: 23.04 * scale, marginBottom: 14, color: main, textAlign }}>Prepara una cotización, aparta un ramo y sigue cada entrega.</Text>
+                <WelcomeAction117 label="Iniciar sesión" onPress={onLogin} primary focusOnMount={returnFocus === 'login'} {...action} />
+                <WelcomeAction117 label="Crear cuenta" onPress={onCreate} focusOnMount={returnFocus === 'create'} {...action} />
+                {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
+                <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{allowGuest ? NOTE_GUEST : NOTE_REQUIRED}</Text>
+                <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
+                {onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
+              </>
+            )}
           </View>
         </View>
       </ScrollView>

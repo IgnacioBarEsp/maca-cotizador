@@ -264,7 +264,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30). «Descargar APK para Android» tras la nota de invitada; P-84 laboratorio; 1 toque o 2 al reintentar. P-85 en laboratorio. Un toque para iniciar sesión, crear cuenta, seguir sin cuenta si se permite o volver al taller desde Ayuda.',
+      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30). «Descargar APK para Android» tras la nota de invitada; P-84 laboratorio; 1 toque o 2 al reintentar. P-85 en laboratorio. Un toque para iniciar sesión, crear cuenta, seguir sin cuenta si se permite o volver al taller desde Ayuda. P-86 laboratorio: Iniciar sesión → Entrar o Crear cuenta → Crear cuenta y pedir acceso (2 activaciones, solicitud no da acceso); Iniciar sesión → Olvidé mi clave → Ver cómo recuperar (3). Volver limpia el formulario.',
       steps: [
         { screen: 'FirstRunWelcome', action: '«Entrar con mi cuenta»', result: '«Entra con tu cuenta», con correo y contraseña', place: 'pantalla' },
         { screen: 'EnterForm', action: 'Correo, contraseña (con «Ver») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace», en su hoja', result: 'La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí»', place: 'dato' },
@@ -277,7 +277,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13b', name: 'Volver a entrar, olvidar la clave y Cuenta', tab: 'arranque',
-      trigger: 'Volver a abrir el navegador; Ajustes › «Cuenta»',
+      trigger: 'Volver a abrir el navegador; Ajustes › «Cuenta»; P-86 en laboratorio: recuperación de cuenta separada del bloqueo local.',
       steps: [
         { screen: 'GateBody', action: '«Desbloquear», con la huella o el PIN, si MACA se bloqueó', result: 'La pantalla donde estaba, con lo escrito', place: 'pantalla' },
         { screen: 'SecretKeyGate', action: '«Abrir» con la clave o «Olvidé mi clave»', result: 'Dentro, o la hoja «¿Borrar lo de este navegador?»', place: 'dato' },
@@ -383,6 +383,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Confirmar pedido', file: 'src/order/state.ts', kind: 'dinero', guard: 'confirmar', how: 'Es la acción siguiente de un pedido sin anticipo: abre «Continuar sin anticipo», que pide el motivo' },
     { label: 'Cancelar cotización', file: 'src/quote/actions.ts', kind: 'borra', guard: 'confirmar', how: 'Pregunta «¿Cancelar esta cotización?» en su lugar' },
     { label: 'Olvidé mi clave', file: 'src/shell/Root.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre «Borrar lo de este navegador» o «Cancelar»' },
+    { label: 'Olvidé mi clave', file: 'src/ui/EntryForm117.tsx', kind: 'navega', guard: 'sin-guardar', how: 'P-86 solo abre «Recuperar acceso»; «Volver» regresa sin guardar ni borrar datos del taller' },
     { label: 'Borrar lo de este navegador', file: 'src/shell/Root.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de «Olvidé mi clave»; «Cancelar» lo deja todo' },
     { label: 'Quitar', file: 'src/ui/DeliveryScreen.tsx', kind: 'borra', guard: 'deshacer', how: 'Una fecha sin envío: el aviso ofrece «Deshacer» (P-11)' },
     { label: 'Quitar …', file: 'src/ui/DeliveryScreen.tsx', kind: 'borra', guard: 'deshacer', how: 'Lo que lee el lector de pantalla en «Quitar» de una fecha sin envío; mismo «Deshacer»' },
