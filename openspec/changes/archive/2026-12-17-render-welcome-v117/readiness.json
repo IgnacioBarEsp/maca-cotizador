@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 459,
+  "change": "render-welcome-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · OpenSpec 43/43.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Índice, registro y evidencia presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Enlaces relativos comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · E-459 desde Empieza aquí.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Revisión de responsable y alcance de la prueba.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Sin señales en diff ni rutas privadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · FontTools local, licencia OFL, sin dependencias añadidas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Capacidades y degradaciones contrastadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Doctor 14 PASS, 2 WARN, 13 SKIP y sin FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Segunda ejecución estable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · CLI local y validación estricta.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Edge 5/5 en Bienvenida y 9/9 en descarga.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Tab, Enter, foco visible nocturno y nombres accesibles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · Ocho capturas contra la referencia de Bienvenida, marco y sombras corregidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-render-welcome-v117/tasks.md · 320, 360, 1024 y 1160 px, dos temas y texto al 200 % en móvil.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Revisión independiente de diseño y código, sin Blocker ni Major.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/459",
+      "justification": "DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "E-459 registra la separación del arranque y la decisión de invitada.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Titular, licencia, medios locales y restricciones de activación revisados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Nota de simulación, diferencias de renderizado y reintento documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Se distinguen instalación física y escucha del ensayo automatizado.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Constructor, interrupción y recuperación de transacción.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Foto y adorno idénticos por huella y ocho comparaciones de cajas y color contra P-85.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Árbol accesible, foco y teclado en Edge, locución sin evaluar.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+      "justification": "Fallo de marca, ausencia de medios, invitada restringida, sin versión y reintento de descarga.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar pantalla aislada, adaptadores de ensayo y registros asociados sin modificar el control de descarga.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-459-bienvenida.md",
+    "justification": "Exportación sin montaje de prueba ni medios privados, descarga aislada operativa. Retirar pantalla, pruebas y referencias y recuperar contorno de #457. Repetir primer uso, descarga y exportación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-459-bienvenida.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

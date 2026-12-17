@@ -264,7 +264,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-13', name: 'Primer uso y clave', tab: 'arranque',
-      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30). «Descargar APK para Android» tras la nota de invitada; P-84 laboratorio; 1 toque o 2 al reintentar',
+      trigger: 'Abrir la app por primera vez en este teléfono, sin cuenta (P-32); Ajustes › Ayuda › «Volver a ver» › «Bienvenida». Sin clave salvo «Máxima seguridad» (P-30). «Descargar APK para Android» tras la nota de invitada; P-84 laboratorio; 1 toque o 2 al reintentar. P-85 en laboratorio. Un toque para iniciar sesión, crear cuenta, seguir sin cuenta si se permite o volver al taller desde Ayuda.',
       steps: [
         { screen: 'FirstRunWelcome', action: '«Entrar con mi cuenta»', result: '«Entra con tu cuenta», con correo y contraseña', place: 'pantalla' },
         { screen: 'EnterForm', action: 'Correo, contraseña (con «Ver») y «Entrar»; si no la recuerda, «Olvidé mi contraseña» y «Enviarme el enlace», en su hoja', result: 'La cuenta vinculada y Cotizar con un solo aviso, «Empieza aquí»', place: 'dato' },
