@@ -519,10 +519,10 @@ html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcas
 html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb.is-active { transform: translateY(-4px); }
 html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb::after { left: 10px; right: 10px; bottom: -4px; }
 
-/* ===== K-36 A · Nosotras en el teléfono: el título sube con la cabecera y abajo ya no se amontona ===== */
+/* K-36: el título solo ocupa el espacio superior cuando la cabecera sale de pantalla. */
 @supports (animation-timeline: scroll()) {
   @media (max-width: 679px) and (prefers-reduced-motion: no-preference) {
-    html:root body #view-nosotras.has-founder-motion .founder-frame { animation: k36-sube linear both; animation-timeline: scroll(root); animation-range: 0 101px; }
+    html:root:not([data-maca-cabecera-scroll="fija"]) body #view-nosotras.has-founder-motion .founder-frame { animation: k36-sube linear both; animation-timeline: scroll(root); animation-range: 0 101px; }
   }
 }
 @keyframes k36-sube { from { padding-top: max(101px, min(13dvh, 114px)); } to { padding-top: calc(env(safe-area-inset-top, 0px) + 18px); } }

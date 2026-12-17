@@ -14,6 +14,11 @@ La landing SHALL mantener visible la navegación, distinguir la pestaña elegida
 - **WHEN** la visitante abre el ramo y cambia a 3D
 - **THEN** la foto y el GLB SHALL cargar con sus recursos ligeros y el botón SHALL permitir volver a la foto.
 
+#### Scenario: Recorrer Nosotras en móvil
+
+- **WHEN** la visitante recorre los retratos, el taller y el cierre en móvil con la cabecera principal fija
+- **THEN** el título y los accesos del recorrido SHALL quedar visibles debajo de la cabecera principal.
+
 ### Requirement: Guía y actividad de la tienda
 
 La landing SHALL conservar la guía animada y ampliar las publicaciones en contexto.
@@ -22,6 +27,11 @@ La landing SHALL conservar la guía animada y ampliar las publicaciones en conte
 
 - **WHEN** la visitante llega a «Paga como prefieras»
 - **THEN** los métodos SHALL aparecer uno por vez en escritorio. En móvil SHALL aparecer progresivamente, en filas separadas, como los dos turnos de entrega.
+
+#### Scenario: Abrir el estado de un pedido
+
+- **WHEN** la visitante elige «Consultar estado de tu pedido» desde Cómo pedir o el pie de página
+- **THEN** la landing SHALL abrir una página de seguimiento. Mientras la consulta por folio no esté disponible, la página SHALL señalar su disponibilidad pendiente y ofrecer el canal vigente con el taller.
 
 #### Scenario: Ver publicaciones anteriores
 
