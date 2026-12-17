@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "present-android-download-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Control aislado y reversible. Revisión del anuncio, foco, gesto de reintento y geometría. La validación sobre las dos pantallas completas forma parte de su integración antes de activar por taller."
+}
