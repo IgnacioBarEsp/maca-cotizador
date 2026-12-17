@@ -44,6 +44,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - En escritorio, con las fuentes instaladas, la anchura del conjunto de pestañas difiere hasta 1,86 px de la referencia. El ornamento difiere hasta 1,01 px en horizontal. Pendiente de la comparación tipográfica final.
 - Con texto ampliado se reserva más espacio para «9+» cuando hay pedidos vencidos. Sin ese espacio tapaba la campana. El icono de cuenta queda por encima del fondo y no se cargan fotos remotas arbitrarias.
 
+## Filtros y tamaños · #474
+
+- Se conserva el nombre visible de la familia. Al agrupar y buscar se ignoran los espacios repetidos como en el catálogo existente. El HTML eliminaba solo espacios exteriores y podía clasificar como Mixtos dos escrituras de una misma flor.
+- Un costo cero sigue admitido en los datos de compra. La tarjeta para cotizar pide revisar cualquier costo no positivo según v1.17. Una presentación desactivada conserva su importe en recetas existentes si el costo es válido. No se ofrece para nuevas líneas.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
