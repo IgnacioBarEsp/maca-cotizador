@@ -1,7 +1,9 @@
 # public-florist-showcase Specification
 
 ## Purpose
-TBD - created by archiving change finalize-landing-showcase. Update Purpose after archive.
+
+La landing pública permite conocer a MACA, explorar el catálogo y sus modelos 3D, consultar la forma de pedir y abrir un canal directo con el taller.
+
 ## Requirements
 ### Requirement: Navegación y medios del escaparate
 
