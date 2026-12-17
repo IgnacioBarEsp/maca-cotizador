@@ -1,0 +1,3 @@
+# Punto de partida
+
+En b2cf0701 la exportación web tiene el permiso exacto de consulta de entregas para #451. La revisión independiente de #452 detectó que una instalación existente puede conservar la política anterior porque Workbox usa solo el contenido de index.html para su revisión. El [generador](../../../../product/app/scripts/build-service-worker.mjs) usa Workbox y un conjunto cerrado de extensiones. Los [permisos](../../../../product/app/public/_headers) no forman parte de ese conjunto. La [aplicación](../../../../product/app/src/web/web-platform.ts) registra sw.js al arrancar. [Ensayo inicial](../../../../docs/residencia/evidence/E-452-consulta-web.md).
