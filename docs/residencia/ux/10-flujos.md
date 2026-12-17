@@ -47,6 +47,19 @@ Falta un flujo de las historias de usuario: el pedido de la plataforma. F-04 (po
 
 La medición histórica de una venta completa por WhatsApp fue de **25 toques** y 1 dato escrito, sin contar la clienta nueva. Con P-01 se estiman **23 toques** hasta repetir el recorrido completo. El cálculo suma cotizar (10), apartar (6), cobrar el resto (3, antes 5) y armar y entregar (4). Con el rediseño de Cotizar y Enviar ([E-057](../evidence/E-057-quote-flow-p06-archive.md)), cotizar baja a 9 y la suma estimada a **22 toques**. El caso largo de cobro incluye anular un pago y se estima en 6 toques (antes 7). Con P-03 (#241), ajustar la cotización (F-02) se mide en 6 toques en el caso usual y 15 en el largo, antes 10. Con P-04 (#245), cargar un Excel y ver lo que entró (F-11) se mide en 3 toques y el caso largo, que suma agregar a mano la fila que quedó fuera y cotizar un ramo desde su ficha, en 9; antes 8 · 21 sin casos descritos.
 
+## Contrato previsto para F-05 y F-06
+
+[#437](https://github.com/IgnacioBarEsp/maca-cotizador/issues/437) especifica la opción aceptada y el folio antes de conectar pantallas. El [registro ejecutable](../../../product/app/src/flows/registry.ts) conserva los recorridos medidos de hoy. F-05 requiere 3 o 10 toques y F-06 requiere 6 o 13. Estas cifras no estiman el recorrido nuevo.
+
+| Paso previsto | Acción y lugar | Resultado esperado |
+|---|---|---|
+| F-02 · Receta | Ajustar dos opciones sobre la cotización | Cada opción conserva su tamaño y precio. |
+| F-05 · Compartir | Marcar Incluir folio en la revisión de la tarjeta | La versión enviada queda fija. Reintentar la misma operación conserva el folio. |
+| F-05 · Por responder | Consultar A y elegir B en la hoja de respuesta | Se acepta B de la versión enviada. La aceptación no aparta ni cobra. |
+| F-06 · Apartar | Guardar sobre el pedido aceptado | El folio queda ligado una sola vez al pedido. Anular conserva su historia y no libera el número. |
+
+Antes de activar el recorrido hay que registrar los pasos reales y medir ambos casos. La reversión de un cobro es independiente de la anulación de un folio.
+
 ## Pasos por flujo
 
 Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de cada flujo van, en este orden:

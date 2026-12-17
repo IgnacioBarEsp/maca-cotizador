@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 437,
+  "change": "bind-sent-quote-options",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · OpenSpec 1.6.0 validó 44/44.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · DoR 13/13 y 4 artefactos de OpenSpec, TLDR, línea base y guías comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · Los siete enlaces relativos del expediente resolvieron.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · AGENTS.md enlaza la entrada de residencia y el mapa de contexto. El TLDR del expediente enlaza incidencia y tareas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · La tira prevista y las mediciones reales se registran por separado en 10-flujos. El contrato en memoria exige que un adaptador lea el estado vigente y garantice la transacción por taller antes de adoptar el módulo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · Revisión de los archivos de la entrega y control de fuentes privadas sin credenciales ni datos del taller.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · Sin cambios a dependencias ni lockfiles. WARN de instalación offline en la app por versiones transitivas obsoletas de glob 11.1.0 y 13.0.7, preexistentes y fuera del cambio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · 62/62 en harness-capabilities, adoption y readiness del constructor 1.0.0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · project-os:sync:check IN_SYNC en dos pasadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · Pruebas de harness-capabilities y doctor harness.parity sin diferencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · Doctor 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · Segunda ejecución de project-os:check sin deriva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md · project-os:opsx:check pasó en ambas ejecuciones.",
+      "justification": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+      "justification": "Revisión independiente en contexto limpio sobre el contrato y su tira. Se registraron dos Major por opción y precio, dos Minor por lectura repetida del importe y por fecha de la línea base. La segunda revisión confirmó las cuatro correcciones en Vitest y Node con y sin serialización. 0 Blocker y 0 Major. Un Minor adicional en el límite con persistencia. Cuando el llamador introduce objetos mutables recién deserializados en vez de estados del módulo, pueden conservarse referencias mutables. Antes de conectar un escritor se debe reconstruir y validar el estado inmutable completo. La igualdad por valor al vincular no valida un almacén.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/437",
+      "justification": "#437 en el Project 2. DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+      "justification": "Contrato interno aislado sin alta en el índice público ni consumidores productivos. Pruebas y registro documental. Sin UI, red, persistencia ni cambios de permisos.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+      "justification": "La tira prevista y las mediciones reales se registran por separado en 10-flujos. El contrato en memoria exige que un adaptador lea el estado vigente y garantice la transacción por taller antes de adoptar el módulo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+      "justification": "Las pruebas de #434 y el nuevo módulo cubren etapas distintas. La primera proyecta una opción recibida y el segundo fija su identidad. Ninguna demuestra selección en pantallas, sincronización o bloqueo transaccional en dos dispositivos.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+      "justification": "Separación de perfiles, MCP e índices omitidos respecto a pruebas ejecutadas. Ver doctor en tareas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+      "justification": "El ensayo interrupted adoption del tag v1.0.0 verifica la recuperación sin perder originales.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el módulo aislado, sus pruebas y su documentación.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+    "justification": "El árbol 0a9d9915 sin la nueva pareja de archivos pasó 341/341. No hay migración y el módulo solo se importa desde su prueba. La extracción de integración 601b835f con #439 y sin #437 pasó tipos y 344/344."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/archive/2026-12-17-bind-sent-quote-options/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

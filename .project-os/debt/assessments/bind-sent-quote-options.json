@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "bind-sent-quote-options",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Sin deuda nueva en la frontera declarada de estados inmutables. No integrar datos mutables del almacenamiento. El adaptador futuro debe revalidar e inmovilizar su entrada y garantizar la transacción, como se documenta en diseño y en la revisión del Minor."
+}
