@@ -40,3 +40,9 @@ Pruebas con Edge a 360 × 800 y 1440 px de ancho sobre la vista previa final.
 DeepSeek Flash revisó el fallo táctil de forma independiente. Señaló la competencia entre `touch-action: pan-y`, el arrastre por JavaScript y las métricas cacheadas. El mazo táctil usa desplazamiento nativo y las flechas leen los destinos actuales. Se comprobó en Chromium con gesto táctil y en WebKit con flechas, ambos con perfil de iPhone 13.
 
 [Comprobaciones](../../../../docs/residencia/evidence/E-086-landing-l06.md) · [8b1fa2cc](https://8b1fa2cc.maca-floreria.pages.dev/) · [2b44729b](https://2b44729b.maca-floreria.pages.dev/)
+
+El velo final cierra por tiempo aun con foco en la frase. El engrane abre mediante activación explícita. El valor inicial del volumen es 35 %. Se conservaron los valores elegidos por cada visitante.
+
+Lyla se revisó desde las seis vistas marcadas. La corrección modifica la malla de ambos tamaños y conserva las texturas originales. DeepSeek Flash verificó de forma independiente las tres rutas versionadas y la selección móvil. Los modelos se incluyeron en el paquete de Pages, que contiene los recursos locales excluidos de Git.
+
+[Publicación final](https://63465a3e.maca-floreria.pages.dev/)

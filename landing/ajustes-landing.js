@@ -41,44 +41,6 @@
   scenery.setAttribute("aria-hidden", "true");
   document.querySelector("#vitrina-3d .showcase-stage-col").prepend(scenery);
 
-  let hoverOpened = false;
-  let timer;
-  const isOpen = () => gear.getAttribute("aria-expanded") === "true";
-  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    gear.addEventListener("pointerenter", (event) => {
-      if (event.pointerType !== "mouse") return;
-      clearTimeout(timer);
-      if (isOpen()) return;
-      timer = setTimeout(() => {
-        if (isOpen()) return;
-        gear.dataset.previewHover = "true";
-        gear.click();
-        delete gear.dataset.previewHover;
-        hoverOpened = true;
-      }, 160);
-    });
-    const leave = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (!hoverOpened || gear.matches(":hover") || panel.matches(":hover") || panel.contains(document.activeElement)) return;
-        gear.click();
-      }, 340);
-    };
-    gear.addEventListener("pointerleave", leave);
-    panel.addEventListener("pointerenter", () => clearTimeout(timer));
-    panel.addEventListener("pointerleave", leave);
-    gear.addEventListener("click", (event) => {
-      if (event.isTrusted && hoverOpened && isOpen()) {
-        hoverOpened = false;
-        event.stopImmediatePropagation();
-        close.focus({ preventScroll: true });
-      }
-    }, true);
-    new MutationObserver(() => { if (!isOpen()) hoverOpened = false; }).observe(gear, {
-      attributes: true, attributeFilter: ["aria-expanded"]
-    });
-  }
-
   root.dataset.macaEngrane = "libre";
   if (new URL(location.href).searchParams.get("guia") === "compacta") root.dataset.macaGuia = "compacta";
   document.dispatchEvent(new Event("maca:r3-guia"));

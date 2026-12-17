@@ -603,7 +603,8 @@
     let madrugadaVoiceLoopDuration = 174.2;
     let madrugadaVoiceSyncMs = null;
     let madrugadaVoiceSyncTimer = 0;
-    let musicVolume = 0.12;
+    const defaultMusicVolume = 35;
+    let musicVolume = defaultMusicVolume / 100;
     let musicMuted = false;
     let requested = false;
     let hasActivatedMusicThisVisit = false;
@@ -2011,7 +2012,7 @@
     playerPrevious?.addEventListener("click", () => stepTrack(-1));
     playerNext?.addEventListener("click", () => stepTrack(1));
 
-    const musicRange = bindVolume("music-volume", 12, (value) => {
+    const musicRange = bindVolume("music-volume", defaultMusicVolume, (value) => {
       musicVolume = value;
       if (requested && !track.paused && !embedDucked) setMusicGain(value, 0.08);
     });
@@ -2075,7 +2076,7 @@
         positionSettings();
         const anim = animatePanel(true);
         anim?.finished.then(() => { if (panelAnim === anim) { anim.cancel(); panelAnim = null; } }, () => {});
-        if (!settings.dataset.previewHover) panel.querySelector(".maca-preview-close")?.focus({ preventScroll: true });
+        panel.querySelector(".maca-preview-close")?.focus({ preventScroll: true });
         window.MacaMadrugadaLyrics?.refresh();
         return;
       }
@@ -2161,7 +2162,7 @@
       const header = document.querySelector(".site-header");
       if (header) layoutObserver.observe(header);
       layoutObserver.observe(phrase);
-      let timer = window.setTimeout(dismiss, 5000);
+      let timer = 0;
 
       function dismiss(restoreFocus = false) {
         if (!musicWelcome) return;
@@ -2185,10 +2186,9 @@
         veil.classList.add("is-visible");
         guide.classList.add("is-visible");
         if (!prefersReducedMotion()) stem.style.strokeDashoffset = "0";
+        timer = window.setTimeout(() => dismiss(document.activeElement === phrase), 4500);
       });
 
-      phrase.addEventListener("focus", () => window.clearTimeout(timer), { signal });
-      phrase.addEventListener("blur", () => { timer = window.setTimeout(dismiss, 5000); }, { signal });
       phrase.addEventListener("click", (event) => {
         if (!event.isTrusted) return;
         dismiss(true);

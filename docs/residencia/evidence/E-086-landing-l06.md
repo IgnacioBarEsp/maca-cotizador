@@ -23,3 +23,13 @@ La captura de Ignacio mostraba el hueco a la derecha de la cinta. Las mediciones
 La revisión [2b44729b](https://2b44729b.maca-floreria.pages.dev/) publicó los ajustes de Reseñas, ambientes y luna. La revisión del velo se probó en [08946750](https://08946750.maca-floreria.pages.dev/) a 360 y 1440 px.
 
 El velo corregido y la flecha alineada se publicaron en [288eae9e](https://288eae9e.maca-floreria.pages.dev/).
+
+## Reverso de Lyla
+
+Ignacio marcó el papel café y el saliente pequeño en seis ángulos. Se ajustó la malla local alrededor de esos dos puntos y se conservó el pliegue exterior del envoltorio. Se compararon frente, reverso y giros laterales a escala de catálogo. Las tres texturas de cada GLB coinciden byte por byte con su original. El GLB de escritorio pesa 2.50 MB y el móvil 1.29 MB. La vista previa del paquete es [53c25147](https://53c25147.maca-floreria.pages.dev/).
+
+## Cierre del aviso y entrega de Lyla
+
+El velo se ciñe a un máximo de 4.5 segundos antes de iniciar su salida. El engrane abre el panel con toque, clic o teclado. La música arranca con el gesto en el aviso o en el engrane mientras el aviso sigue visible. El volumen inicial es 35 % y el control respeta la preferencia guardada. Se comprobó el cierre automático incluso con foco en la frase.
+
+El paquete [63465a3e](https://63465a3e.maca-floreria.pages.dev/) incluye el ajuste táctil y el reverso de Lyla en sus dos tamaños. El retorno inmediato es [288eae9e](https://288eae9e.maca-floreria.pages.dev/).

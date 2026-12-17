@@ -1018,7 +1018,7 @@
 
   async function loadModelos3dMap() {
     try {
-      const data = await fetchConTope("modelos3d.json?v=20261216berenice-r4", CATALOGO_ESPERA_MS);
+      const data = await fetchConTope("modelos3d.json?v=20261216lyla-reverso", CATALOGO_ESPERA_MS);
       return data && typeof data === "object" && !Array.isArray(data) ? data : {};
     } catch (_err) {
       return {};
