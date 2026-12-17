@@ -34,10 +34,10 @@
     "project-os:sync:check": "project-os sync --target . --check",
     "project-os:upgrade:check": "project-os upgrade --target . --check",
     "residency:state:check": "node ./scripts/check-residency-state.mjs",
-    "residency:state:test": "node --test ./scripts/check-residency-state.test.mjs",
+    "residency:state:test": "node --test ./scripts/check-residency-state.test.mjs ./scripts/ready-archive.test.mjs",
     "acceptance:map:check": "node ./scripts/check-acceptance-map.mjs",
     "acceptance:map:test": "node --test ./scripts/check-acceptance-map.test.mjs",
-    "sdd:ready:archive": "npm run residency:state:check && project-os readiness-check --target . --phase archive",
+    "sdd:ready:archive": "node ./scripts/ready-archive.mjs",
     "sdd:ready:propose": "project-os readiness-check --target . --phase propose",
     "design:cold-open": "node ./scripts/design/cold-open.mjs",
     "design:test": "node --test ./scripts/design/cold-open.test.mjs ./scripts/design/hooks.test.mjs"
