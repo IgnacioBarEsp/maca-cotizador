@@ -243,7 +243,7 @@ function suppliesAvailable(recipe: RecipeLine[], supplies: Map<string, Supply117
 
 function validLines(lines: QuoteMaterialLine[]): boolean {
   for (const line of lines) {
-    if (!line || line.presentationMissing || typeof line.qty !== 'string') return false;
+    if (!line || line.presentationMissing || typeof line.qty !== 'string' || !/^\d{1,9}(?:\.\d{1,7})?$/.test(line.qty)) return false;
     const qty = Number(line.qty), ppc = line.packagePriceCents, upp = line.unitsPerPackage;
     if (!Number.isFinite(qty) || qty <= 0) return false;
     if (typeof ppc !== 'number' || !Number.isSafeInteger(ppc) || ppc <= 0) return false;
