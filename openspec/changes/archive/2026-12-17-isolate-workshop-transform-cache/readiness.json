@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 465,
+  "change": "isolate-workshop-transform-cache",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · OpenSpec 43/43.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Índice, registro y evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · 104 enlaces.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Desde Empieza aquí.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Alcance y exclusiones verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Tres señales de ejemplo sintéticas en metro-cache-version.test.mjs.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Matriz preservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Doctor 14 PASS, 2 WARN, 13 SKIP y cero FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Segunda ejecución conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Versión fijada y validación local.",
+      "justification": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Nueve casos en Node y rechazo real en Windows.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Exportaciones de web y Android en entorno local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Edge en cuatro configuraciones, repetición de acceso e invitada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-transform-cache/tasks.md · Retorno a la primera configuración con huellas idénticas.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Segunda revisión sin hallazgos pendientes.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/465",
+      "justification": "Preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Compilación y separación de destinos. Sin pantallas modificadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Límites de laboratorio y revisión de alcance.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Caso de Windows corregido y alcance aclarado.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Doctor clasificado. Prueba física pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Repetición de invitada tras restricción.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Sin compras o licencias nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Cuatro casos Edge y segunda instalación sintética en ambos destinos.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+      "justification": "Repetición estable y aislamiento alternativo ya verificado en #463.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar la configuración nueva y exigir compilaciones con cachés temporales aisladas y limpieza. Verificar los artefactos con destinos sintéticos antes de admitir una nueva compilación.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-465-cache-taller.md",
+    "justification": "Recuperación estable de ambas salidas tras volver a la configuración inicial. Se mantiene la limpieza y el aislamiento de #463 para una retirada."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-465-cache-taller.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
