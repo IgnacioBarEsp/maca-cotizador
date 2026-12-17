@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 443,
+  "change": "isolate-workshop-access",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "auth-security",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · OpenSpec 1.6.0 validó 44/44.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · DoR 13/13 y 4 artefactos de OpenSpec, TLDR, línea base y guías comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Los siete enlaces relativos del expediente resolvieron.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · AGENTS.md enlaza la entrada de residencia y el mapa de contexto. El TLDR del expediente enlaza incidencia y tareas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · El modo histórico conserva el contrato de fundadoras en su entorno. El modo nuevo es una entrada HTTP independiente y no se conectó a ninguna ruta del sitio. Sin activación implícita.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Revisión de los archivos de la entrega y control de fuentes privadas sin credenciales ni datos del taller.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Sin cambios de versión, lockfiles o dependencias. WARN de instalación por glob 11.1.0 y 13.0.7 transitivos preexistentes en la app. Se usaron las versiones fijadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · 62/62 en harness-capabilities, adoption y readiness del constructor 1.0.0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · project-os:sync:check IN_SYNC en dos pasadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Pruebas de harness-capabilities y doctor harness.parity sin diferencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Doctor 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Segunda ejecución de project-os:check sin deriva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · project-os:opsx:check pasó en ambas ejecuciones.",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Pruebas de D1 y KV con dos pares independientes. Mismo identificador de registro y misma clave de imagen, contenidos diferentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Errores de aprovisionamiento y dependencia verificados sin entregar credenciales. Se conservan los conteos de las tablas tras el rechazo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · El servidor histórico mantiene la vinculación de fundadoras y el presupuesto de consultas. La app conserva la sesión y el trabajo local sin conexión.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Salud del proceso, códigos de error sin detalles de identidad y recuperación con recursos correctos, comprobados en Miniflare.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Vitest Worker con firmas sintéticas, roles explícitos, privilegios denegados, dispositivos de otro taller y administradora única.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md · Se probaron token ajeno y caducado, pendiente, cuenta retirada, reintento y aislamiento entre dos almacenes locales.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Revisión adversarial independiente de código y diseño en contexto limpio. Se corrigieron tres Major. El límite de IP se aplica antes de preparar D1 y un binding ausente ya devuelve un error acotado. El proyecto Firebase se compara con la marca de D1. Repetir una baja no elimina una solicitud posterior. Se corrigieron también los Minor de correo pendiente y compatibilidad de bajas históricas. La reautorización rota las credenciales previas de la cuenta sin señalar robo de dispositivo ni eliminar el trabajo guardado de otras personas. El revisor verificó las correcciones de forma estática. La ejecución correspondió al orquestador. Revisión final sin Blocker, Major ni Minor abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/443",
+      "justification": "#443 en el Project 2. DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "API y autenticación de servidor, documentación y herramientas. Sin cambios de esquema, despliegue de producción, interfaz ni datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "El modo histórico conserva el contrato de fundadoras en su entorno. El modo nuevo es una entrada HTTP independiente y no se conectó a ninguna ruta del sitio. Sin activación implícita.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Se acotó la cláusula histórica de administración implícita en product-foundation. El permiso de la cuenta se comprueba con fuentes del taller. Dos entornos no deben compartir base, KV, claves de respaldo, origen, instalación ni proyecto de identidad durante la activación.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Separación de perfiles, MCP e índices omitidos respecto a pruebas ejecutadas. Ver doctor en tareas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "El ensayo interrupted adoption del tag v1.0.0 verifica la recuperación sin perder originales.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Diseño y tareas documentan origen de identidad, confusión de recursos, permisos implícitos y credenciales antiguas.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Lista, estado y rol verificados en el taller. La última administradora se protege sin contar filas huérfanas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Se recuperó el acceso de laboratorio al volver a los enlaces correctos. La readmisión requiere credencial nueva.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Se mantienen rutas y protocolo v1. Se añade una entrada de servidor que restringe el conjunto de identidades y recursos.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Prueba local de /health y rutas de vinculación, lectura, administración y medios con datos sintéticos.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+      "justification": "Activación separada por entorno. El modo actual continúa sin cambio de destino. No se habilitan clientes reales en esta entrega.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar la entrada aislada y revertir el cambio antes de autorizar el tráfico. Conservar cada almacén separado y sin reasignar credenciales.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+    "justification": "Reversión ensayada con git archive de 0ba430f9 en un directorio separado, npm ci offline y TypeScript correcto. Pasaron 51/51 casos de acceso y presupuesto y 291/291 de servidor en la base anterior. No se aplicaron migraciones. No conectar la entrada anterior a una base aislada. Recuperación del laboratorio con los enlaces D1 y KV originales y una administradora explícita."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/archive/2026-12-17-isolate-workshop-access/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

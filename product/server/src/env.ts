@@ -17,6 +17,8 @@ export interface Env {
   RATE_LIMITER?: RateLimit;
   /** "1" adds the x-d1-statements and x-batch-retries headers (QA checks only, X-02 m7). */
   DIAGNOSTICS?: string;
+  /** Set only by the isolated server entry; legacy requests leave it undefined. */
+  isolatedWorkshop?: { id: unknown };
 }
 
 export interface DeviceContext {

@@ -12,6 +12,42 @@ import { pullBody, push } from './sync';
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
 const ACCOUNT_PATH = /^\/api\/v1\/accounts\/([A-Za-z0-9_-]{1,128})$/;
+const ISOLATED_WORKSHOP_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ISOLATED_WORKSHOP_TIMEOUT_MS = 5000;
+
+async function guardIsolatedWorkshop(env: Env): Promise<void> {
+  const marker = env.isolatedWorkshop;
+  if (marker === undefined) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const id = marker.id;
+    if (typeof id !== 'string' || !ISOLATED_WORKSHOP_ID_PATTERN.test(id)) throw new HttpError('server_error');
+    const reads = Promise.all([
+      env.DB.prepare('SELECT key, value FROM meta WHERE key IN (\'workshop_id\', \'firebase_project_id\')').all<{ key: unknown; value: unknown }>(),
+      env.KV.get('workshop_id'),
+    ]);
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), ISOLATED_WORKSHOP_TIMEOUT_MS);
+    });
+    const [rowsResult, kvValue] = await Promise.race([reads, timeout]);
+    const rows = rowsResult.results;
+    const workshopRow = rows.find((row) => row.key === 'workshop_id');
+    const firebaseRow = rows.find((row) => row.key === 'firebase_project_id');
+    const firebaseProjectId = env.FIREBASE_PROJECT_ID;
+    if (
+      workshopRow?.value !== id ||
+      kvValue !== id ||
+      typeof firebaseProjectId !== 'string' ||
+      firebaseProjectId.length === 0 ||
+      firebaseProjectId.trim() !== firebaseProjectId ||
+      firebaseRow?.value !== firebaseProjectId
+    ) throw new HttpError('server_error');
+  } catch {
+    throw new HttpError('server_error');
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
 
 export { BackupWorkflow } from './backup';
 
@@ -20,7 +56,7 @@ export default {
     await startDailyBackup(env, controller.scheduledTime);
   },
 
-  async fetch(request, rawEnv): Promise<Response> {
+  async fetch(request: Request, rawEnv: Env): Promise<Response> {
     const url = new URL(request.url);
     // /health stays outside the rate limit: it reads nothing, so a 429 would save no work, and the deploy check needs it.
     if (request.method === 'GET' && url.pathname === '/health') {
@@ -28,7 +64,6 @@ export default {
     }
     // Every D1 statement of this request is counted, authentication included.
     const budget = new QueryBudget();
-    const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
     // Diagnostics: lets the checks see the D1 statements and retried batches per request (no content). Only with
     // DIAGNOSTICS=1, so production answers do not reveal what each request costs (X-02 m7).
     const diagnostics = (retries = 0): Record<string, string> =>
@@ -39,6 +74,10 @@ export default {
       // Before any D1 read: bounds the D1 reads, CPU and token checks one address can cause (X-02 m3, partial). It does
       // not protect the daily request quota: a request answered with 429 already invoked this Worker and counts.
       await limit(rawEnv, ipKey(request.headers.get('cf-connecting-ip')));
+      if (rawEnv.DB === undefined) throw new HttpError('server_error');
+      if (rawEnv.isolatedWorkshop !== undefined && rawEnv.KV === undefined) throw new HttpError('server_error');
+      const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
+      await guardIsolatedWorkshop(env);
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));
