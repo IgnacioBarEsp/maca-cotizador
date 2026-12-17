@@ -221,7 +221,48 @@ afterEach(() => {
   vi.resetModules();
   for (const key of ['document', 'window', 'IS_REACT_ACT_ENVIRONMENT']) delete (globalThis as Record<string, unknown>)[key];
 });
+it('clears the mounted session when the post-logout snapshot read fails', async () => {
+  vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+  vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+  vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://app.example.test');
+  const { probe, reads, act, until, settle, unmount } = await mount();
+  try {
+    await until(() => probe.api?.phase === 'lista');
+    await settle();
+    const store = probe.api?.session?.store;
+    expect(store).toBeDefined();
+    if (!store) throw new Error('expected linked session store');
 
+    const originalRestoreGuest = store.restoreGuest?.bind(store);
+    let injectedFailures = 0;
+    if (originalRestoreGuest) {
+      store.restoreGuest = async (...args) => {
+        const result = await originalRestoreGuest(...args);
+        reads.onRead = async () => {
+          injectedFailures += 1;
+          throw new Error('test read');
+        };
+        return result;
+      };
+    }
+
+    await act(async () => {
+      await probe.api!.signOut();
+    });
+
+    expect(injectedFailures).toBe(1);
+    expect(probe.api?.session).toBeNull();
+    expect(probe.api?.phase).toBe('cargando');
+
+    await settle();
+
+    expect(await store.listRecords()).toEqual([]);
+    expect(probe.api?.session).toBeNull();
+    expect(probe.api?.catalog).toBeNull();
+  } finally {
+    await unmount();
+  }
+});
 describe('native API configuration', () => {
   it.each([
     [undefined, true],
@@ -654,7 +695,31 @@ describe('#262 lo apartado de un teléfono vinculado antes de esta versión, sin
     await unmount();
   });
 });
-
+it('limpia la sesión enlazada si la revocación coincide con un fallo de lectura del aside', async () => {
+  let count = 0;
+  state.answer = { status: 401, body: { error: 'device_revoked', revoked: 'account' } };
+  const { probe, until, settle, unmount } = await mount(async store => {
+    await parkedWithEmail(store);
+    const originalWipe = store.wipe.bind(store);
+    store.wipe = async (...args) => {
+      const result = await originalWipe(...args);
+      store.getAside = async () => {
+        count += 1;
+        throw new Error('simulated read');
+      };
+      return result;
+    };
+  });
+  try {
+    await until(() => count > 0);
+    await settle();
+    expect(probe.api?.session).toBeNull();
+    expect(probe.api?.catalog).toBeNull();
+    expect(probe.api?.phase).toBe('cargando');
+  } finally {
+    await unmount();
+  }
+});
 describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la sesión montada', () => {
   beforeEach(() => {
     process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';

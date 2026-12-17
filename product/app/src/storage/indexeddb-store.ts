@@ -323,10 +323,91 @@ export class IndexedDbRecordStore implements RecordStore {
   }
 
   async wipe(options: WipeOptions = {}): Promise<void> {
+    const parkGuest = options.parkGuest === true;
+    const meta = options.meta;
+    if (parkGuest && (!options.keepAside || !meta?.deviceId || !meta?.deviceCode)) throw new Error('Guest parking unavailable');
+    const guestKey = 'guest117';
+    const keyOf = (row: unknown): string | null => {
+      if (typeof row !== 'object' || row === null) return null;
+      const key = (row as { key?: unknown }).key;
+      return typeof key === 'string' ? key : null;
+    };
     const sealed = await this.sealMeta(options.meta ?? {});
     await this.run(ALL, 'readwrite', async (tx) => {
+      if (parkGuest) {
+        const asideRows = await request<unknown[]>(tx.objectStore('aside').getAll());
+        if (asideRows.some((row) => keyOf(row) === guestKey)) throw new Error('Guest parking conflict');
+        const metaRows = await request<unknown[]>(tx.objectStore('meta').getAll());
+        const identity = ['deviceId', 'deviceCode', 'uid', 'accountEmail', 'credential'];
+        if (metaRows.some((row) => { const key = keyOf(row); return key !== null && identity.includes(key); })) throw new Error('Guest parking conflict');
+        const skip = ['installId', 'switchDone', 'syncState'];
+        const guestMeta = metaRows.filter((row) => { const key = keyOf(row); return key === null || !skip.includes(key); });
+        const guestRows = {
+          records: await request<unknown[]>(tx.objectStore('records').getAll()),
+          outbox: await request<unknown[]>(tx.objectStore('outbox').getAll()),
+          failed: await request<unknown[]>(tx.objectStore('failed').getAll()),
+          conflicts: await request<unknown[]>(tx.objectStore('conflicts').getAll()),
+          meta: guestMeta,
+        };
+        await request(tx.objectStore('aside').put({ key: guestKey, value: guestRows }));
+      }
       for (const name of options.keepAside ? DATA : ALL) tx.objectStore(name).clear();
       writeMeta(tx, sealed);
+    });
+  }
+
+  async restoreGuest(): Promise<boolean> {
+    const guestKey = 'guest117';
+    const isRow = (row: unknown): row is { key: string } => typeof row === 'object' && row !== null && !Array.isArray(row) && typeof (row as { key?: unknown }).key === 'string';
+    return this.run(ALL, 'readwrite', async (tx) => {
+      const asideStore = tx.objectStore('aside');
+      const asideRows = await request<unknown[]>(asideStore.getAll());
+      const guestRow = asideRows.find((row) => isRow(row) && row.key === guestKey);
+      if (guestRow === undefined) return false;
+      if (!isRow(guestRow) || !('value' in guestRow)) throw new Error('Invalid guest snapshot');
+      const snap = guestRow.value;
+      if (typeof snap !== 'object' || snap === null || Array.isArray(snap)) throw new Error('Invalid guest snapshot');
+      const raw = snap as Record<string, unknown>;
+      const isOutbox = (row: unknown): row is { localSeq: number; opId: string } =>
+        typeof row === 'object' && row !== null && !Array.isArray(row) &&
+        typeof (row as { localSeq?: unknown }).localSeq === 'number' &&
+        Number.isInteger((row as { localSeq?: unknown }).localSeq) &&
+        ((row as { localSeq?: unknown }).localSeq as number) > 0 &&
+        typeof (row as { opId?: unknown }).opId === 'string';
+      const isOp = (row: unknown): row is { opId: string } =>
+        typeof row === 'object' && row !== null && !Array.isArray(row) &&
+        typeof (row as { opId?: unknown }).opId === 'string';
+      if (!Array.isArray(raw.records) || !raw.records.every(isRow)) throw new Error('Invalid guest snapshot');
+      if (!Array.isArray(raw.meta) || !raw.meta.every(isRow)) throw new Error('Invalid guest snapshot');
+      if (!Array.isArray(raw.outbox) || !raw.outbox.every(isOutbox)) throw new Error('Invalid guest snapshot');
+      if (!Array.isArray(raw.failed) || !raw.failed.every(isOp)) throw new Error('Invalid guest snapshot');
+      if (!Array.isArray(raw.conflicts) || !raw.conflicts.every(isOp)) throw new Error('Invalid guest snapshot');
+      const rows = {
+        records: raw.records as { key: string }[],
+        outbox: raw.outbox as { localSeq: number; opId: string }[],
+        failed: raw.failed as { opId: string }[],
+        conflicts: raw.conflicts as { opId: string }[],
+        meta: raw.meta as { key: string }[],
+      };
+      const identity = ['deviceId', 'deviceCode', 'uid', 'accountEmail', 'credential'];
+      const control = ['installId', 'switchDone', 'syncState'];
+      if (rows.meta.some((row) => identity.includes(row.key))) throw new Error('Guest restore conflict');
+      if (rows.meta.some((row) => control.includes(row.key))) throw new Error('Invalid guest snapshot');
+      for (const name of ['records', 'outbox', 'failed', 'conflicts'] as const) {
+        const live = await request<unknown[]>(tx.objectStore(name).getAll());
+        if (live.length > 0) throw new Error('Guest restore conflict');
+      }
+      const liveMeta = await request<unknown[]>(tx.objectStore('meta').getAll());
+      if (!liveMeta.every(isRow)) throw new Error('Guest restore conflict');
+      const liveMetaRows = liveMeta as { key: string }[];
+      if (liveMetaRows.some((row) => !control.includes(row.key))) throw new Error('Guest restore conflict');
+      for (const row of rows.meta) await request(tx.objectStore('meta').add(row));
+      for (const row of rows.records) await request(tx.objectStore('records').add(row));
+      for (const row of rows.outbox) await request(tx.objectStore('outbox').add(row));
+      for (const row of rows.failed) await request(tx.objectStore('failed').add(row));
+      for (const row of rows.conflicts) await request(tx.objectStore('conflicts').add(row));
+      await request(asideStore.delete(guestKey));
+      return true;
     });
   }
 

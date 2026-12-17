@@ -4,6 +4,7 @@ import { contractCases } from '../../../shared/src/protocol/contract';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { initializePrices } from '../../../shared/src/domain/workshop-pricing';
 import { PROTOCOL_VERSION } from '../../../shared/src/protocol/types';
+import { guestContract117 } from './guest117.contract';
 
 // The adapter imports native Expo modules; this Node run only needs their shapes.
 vi.mock('expo-crypto', () => ({ getRandomBytes: (size: number) => crypto.getRandomValues(new Uint8Array(size)) }));
@@ -39,6 +40,7 @@ function openStore() {
 }
 
 describe('contrato de RecordStore: adaptador SQLite (lógica SQL en Node, sin SQLCipher)', () => {
+  guestContract117(async () => openStore());
   for (const contractCase of contractCases) {
     it(contractCase.name, async () => {
       await contractCase.run(openStore());

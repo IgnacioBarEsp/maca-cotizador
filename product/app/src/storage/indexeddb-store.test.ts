@@ -5,9 +5,11 @@ import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { initializePrices } from '../../../shared/src/domain/workshop-pricing';
 import { PROTOCOL_VERSION } from '../../../shared/src/protocol/types';
 import { IndexedDbRecordStore } from './indexeddb-store';
+import { guestContract117 } from './guest117.contract';
 
 // Same contract as the memory adapter; fake-indexeddb implements the IndexedDB spec in Node.
 describe('contrato de RecordStore: adaptador IndexedDB', () => {
+  guestContract117(async () => IndexedDbRecordStore.open(crypto.randomUUID(), new IDBFactory()));
   for (const contractCase of contractCases) {
     it(contractCase.name, async () => {
       const store = await IndexedDbRecordStore.open(`contrato-${crypto.randomUUID()}`, new IDBFactory());

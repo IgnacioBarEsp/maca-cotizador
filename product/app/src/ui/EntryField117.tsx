@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputProps,
   type TextStyle,
@@ -14,7 +15,7 @@ type EntryField117Props = {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
-  maxLength: number;
+  maxLength?: number;
   placeholder?: string;
   email?: boolean;
   secret?: boolean;
@@ -25,6 +26,7 @@ type EntryField117Props = {
   onSubmit?: () => void;
   invalid?: boolean;
   editable?: boolean;
+  purpose?: 'name' | 'email' | 'current-password' | 'new-password';
 };
 
 type WebAriaProps = {
@@ -48,6 +50,7 @@ export function EntryField117({
   value,
   onChangeText,
   maxLength,
+  purpose,
   placeholder,
   email = false,
   secret = false,
@@ -59,6 +62,7 @@ export function EntryField117({
   invalid = false,
   editable = true,
 }: EntryField117Props) {
+  const { fontScale } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
@@ -106,7 +110,7 @@ export function EntryField117({
     fontWeight: fontsReady ? undefined : '400',
     fontSize: 16 * scale,
     lineHeight: 24 * scale,
-    height: Math.max(50, 26 + 24 * scale),
+    height: Math.max(50, 26 + 24 * scale * (Platform.OS === 'web' ? 1 : fontScale)),
   };
 
   const webOutline: (TextStyle & WebOutlineStyle) | undefined =
@@ -119,7 +123,7 @@ export function EntryField117({
         }
       : undefined;
 
-  const showHint = scale >= 1.5 && Boolean(placeholder);
+  const showHint = (Platform.OS === 'web' ? scale : scale * fontScale) >= 1.5 && Boolean(placeholder);
   const describedBy = [
     ...(showHint ? [`${id}-hint`] : []),
     ...(invalid ? ['entry-error'] : []),
@@ -174,9 +178,19 @@ export function EntryField117({
         keyboardType={email ? 'email-address' : 'default'}
         autoCapitalize={email || secret ? 'none' : 'words'}
         autoCorrect={false}
-        autoComplete="off"
-        textContentType="none"
-        importantForAutofill="no"
+        autoComplete={purpose ?? 'off'}
+        textContentType={
+          purpose === 'name'
+            ? 'name'
+            : purpose === 'email'
+              ? 'emailAddress'
+              : purpose === 'new-password'
+                ? 'newPassword'
+                : purpose === 'current-password'
+                  ? 'password'
+                  : 'none'
+        }
+        importantForAutofill={purpose === undefined ? 'no' : 'yes'}
         spellCheck={false}
         allowFontScaling
         enterKeyHint={onSubmit ? 'done' : undefined}

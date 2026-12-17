@@ -19,6 +19,7 @@ export function Welcome117Fixture({Gate:_Gate}:{Gate:unknown}) {
     night={night}
     installed="0.6.2"
     allowGuest={allowGuest}
+    accountNote={allowGuest ? 'Sin cuenta, tus datos se guardan aparte en este navegador. Las cuentas solo funcionan en este navegador.' : 'El taller requiere iniciar sesión. Las cuentas solo funcionan en este navegador.'}
     photo={photo}
     flower={flower}
     textScale={textScale}

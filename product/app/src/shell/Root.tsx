@@ -20,8 +20,12 @@ import { color } from '../ui/theme';
 import { Door } from './Door';
 import { FirstRunWelcome } from './FirstRunWelcome';
 import { useSession, type SessionApi } from './useSession';
+import { entryPolicy117, needsEntry117 } from './entryPolicy117';
+import type { ComponentType } from 'react';
 
 const READING_WIDTH = 720;
+
+const policy117: { allowGuest: boolean } | null = entryPolicy117(process.env.EXPO_PUBLIC_WORKSHOP_ID, process.env.EXPO_PUBLIC_ENTRY_WORKSHOP, process.env.EXPO_PUBLIC_GUEST_WORKSHOP);
 
 export default function Root() {
   // Web: Latin WOFF2; Android and iPhone: the full TTF files (fontSources.native.ts, #233).
@@ -43,6 +47,17 @@ export default function Root() {
 function Gate({ api }: { api: SessionApi }) {
   // P-42 ronda 2: from 1024 px the column leaves 208 px on its left for the rail and its gutter (three tracks).
   const wide = wideColumn(useWindowDimensions().width, READING_WIDTH);
+  if (
+    policy117 &&
+    api.session &&
+    api.catalog &&
+    api.welcomeReady &&
+    api.phase !== 'cargando' &&
+    api.phase !== 'otra-pestaña' &&
+    api.phase !== 'frase' &&
+    api.phase !== 'bloqueada' &&
+    needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))
+  ) return <GateBody api={api} />;
   return <View style={[styles.reading, wide && { alignSelf: 'flex-start', marginLeft: wide.left, width: wide.width }]}><GateBody api={api} /></View>;
 }
 
@@ -66,6 +81,13 @@ function GateBody({ api }: { api: SessionApi }) {
   if (api.session && api.catalog) {
     // #137 (P-32): the first time without an account, or from Ajustes › Ayuda, the welcome comes before the tabs.
     if (!locked && !api.welcomeReady) return <Loading label="Abriendo MACA…" />;
+    if (policy117 && needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))) {
+      if (locked) return lockView;
+      if (process.env.EXPO_PUBLIC_ENTRY_WORKSHOP) {
+        const ConnectedEntry117 = require('./ConnectedEntry117').ConnectedEntry117 as ComponentType<{ api: SessionApi; allowGuest: boolean }>;
+        return <ConnectedEntry117 api={api} allowGuest={policy117.allowGuest} />;
+      }
+    }
     if (!locked && api.welcomeOpen) return <FirstRunWelcome api={api} />;
     return (
       <>

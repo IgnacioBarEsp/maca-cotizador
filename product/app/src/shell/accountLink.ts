@@ -71,6 +71,7 @@ export interface LinkInput {
   discardLocal?: boolean;
   /** She chose «Llevarlo a mi cuenta»: what she did without an account goes to the account as this new device (P-43). */
   carryLocal?: boolean;
+  parkGuest?: boolean;
 }
 
 export type LinkPlan =
@@ -84,6 +85,7 @@ export type LinkPlan =
 /** What a sign-in does with the data already on the phone. Nothing unsent is ever erased here (#262, P-13). */
 export function planLink(input: LinkInput): LinkPlan {
   const restore = input.signedInUid !== null && input.parkedUids.includes(input.signedInUid);
+  if (!input.deviceId && input.parkGuest) return { kind: 'first-link', park: false, restore };
   // Since «Usar sin cuenta» (P-31, P-32) a phone without an account holds the florist's own work, which a first link
   // erases: she sees what goes and confirms it first (P-40, #374).
   if (!input.deviceId && input.unsent > 0 && !input.discardLocal && !input.carryLocal) return { kind: 'confirm-local', unsent: input.unsent };
@@ -342,6 +344,7 @@ export interface SwitchMark {
    * but only in the last write of the switch. A switch that stops before then keeps it (rerevisión 2 de 262b, m2).
    */
   dropUid?: string | null;
+  parkGuest?: boolean;
 }
 
 interface Aside {
@@ -352,19 +355,46 @@ interface Aside {
 const isParked = (entry: unknown): entry is ParkedWork => Boolean(entry) && typeof (entry as ParkedWork).uid === 'string' && Array.isArray((entry as ParkedWork).ops);
 
 async function readAside(store: RecordStore): Promise<Aside> {
+  const fail = (): never => {
+    throw new Error('No pude leer lo guardado aparte. Vuelve a intentarlo.');
+  };
+  let raw: string | null;
   try {
-    const parsed = JSON.parse((await store.getAside()) ?? '{}') as Partial<Aside>;
-    const parked = Array.isArray(parsed.parked)
-      ? parsed.parked.filter(isParked).map((entry) => ({
-          ...entry, conflicts: entry.conflicts ?? [], failed: entry.failed ?? [], recovered: entry.recovered ?? null, recoveredHidden: entry.recoveredHidden ?? null,
-          summary: { ...entry.summary, recovered: entry.summary?.recovered ?? 0 },
-        }))
-      : [];
-    const switching = parsed.switching && typeof parsed.switching.id === 'string' ? parsed.switching : null;
-    return { parked, switching };
+    raw = await store.getAside();
   } catch {
-    return { parked: [], switching: null };
+    return fail();
   }
+  if (raw === null) return { parked: [], switching: null };
+  if (typeof raw !== 'string') return fail();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return fail();
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fail();
+  const record = parsed as Record<string, unknown>;
+  if (!Array.isArray(record.parked) || !record.parked.every(isParked)) return fail();
+  const parked = record.parked.map((entry: ParkedWork) => ({
+    ...entry, conflicts: entry.conflicts ?? [], failed: entry.failed ?? [], recovered: entry.recovered ?? null, recoveredHidden: entry.recoveredHidden ?? null,
+    summary: { ...entry.summary, recovered: entry.summary?.recovered ?? 0 },
+  }));
+  const rawSwitching = record.switching;
+  let switching: SwitchMark | null = null;
+  if (rawSwitching !== undefined && rawSwitching !== null) {
+    if (typeof rawSwitching !== 'object' || Array.isArray(rawSwitching)) return fail();
+    const candidate = rawSwitching as Record<string, unknown>;
+    if (typeof candidate.id !== 'string' || candidate.id.length === 0) return fail();
+    if (!candidate.meta || typeof candidate.meta !== 'object' || Array.isArray(candidate.meta)) return fail();
+    if (!Array.isArray(candidate.parkedOpIds)) return fail();
+    if (candidate.parkGuest !== undefined && typeof candidate.parkGuest !== 'boolean') return fail();
+    if (candidate.parkGuest === true) {
+      const meta = candidate.meta as Record<string, unknown>;
+      if (typeof meta.deviceId !== 'string' || meta.deviceId.length === 0 || typeof meta.deviceCode !== 'string' || meta.deviceCode.length === 0) return fail();
+    }
+    switching = rawSwitching as SwitchMark;
+  }
+  return { parked, switching };
 }
 
 async function writeAside(store: RecordStore, aside: Aside): Promise<void> {
@@ -494,6 +524,7 @@ export interface SwitchInput {
   dropParkedUid?: string;
   /** She deleted her account (P-21): nothing of hers stays, not what a restore took nor work parked earlier. */
   forget?: boolean;
+  parkGuest?: boolean;
 }
 
 export const COPY_FAILED = 'No pude apartar lo que no se envió. No se borró nada: vuelve a intentarlo.';
@@ -514,6 +545,7 @@ export async function switchAccount(store: RecordStore, input: SwitchInput, deps
   // in place (D-056).
   const owner = await store.getMeta(UID_META);
   const otherOwner = owner !== null && owner !== input.enteringUid;
+  if (input.parkGuest && (typeof store.restoreGuest !== 'function' || owner !== null || (await store.getMeta('deviceId')) !== null || !input.deviceMeta.deviceId || !input.deviceMeta.deviceCode || input.park)) throw new Error('PARK_GUEST_REFUSED');
   const leaving = input.park || otherOwner ? await parkUnsent(store, deps.now(), { work: input.park }) : null;
   const waiting = input.restore ? aside.parked.find((entry) => entry.uid === input.enteringUid) : undefined;
   const parked = [...aside.parked.filter((entry) => entry.uid !== leaving?.uid), ...(leaving ? [leaving] : [])];
@@ -522,8 +554,9 @@ export async function switchAccount(store: RecordStore, input: SwitchInput, deps
   const mark: SwitchMark = {
     id, meta: { ...input.deviceMeta, [SWITCH_DONE_META]: id }, restoreUid: waiting ? waiting.uid : null,
     parkedUid: leaving?.uid ?? null, parkedOpIds: leaving ? opIdsOf(leaving) : [],
+    ...(input.parkGuest ? { parkGuest: true } : {}),
     // Kept in place only when they did not go aside: same owner, no known owner, or a copy that could not be made.
-    parkedRecovered, keepRecovered: !input.forget && !parkedRecovered && (!otherOwner || leaving === null),
+    parkedRecovered, keepRecovered: !input.parkGuest && !input.forget && !parkedRecovered && (!otherOwner || leaving === null),
     dropUid: input.dropParkedUid ?? (input.forget ? owner : null),
   };
   await writeAside(store, { parked, switching: mark });
@@ -549,10 +582,19 @@ export async function finishSwitch(store: RecordStore, deps: Pick<SwitchDeps, 'c
     // no other account can own it. The install keeps its id.
     const installId = await store.getMeta('installId');
     const keep = { ...(mark.keepRecovered !== false ? await recoveredMeta(store) : {}), ...(installId ? { installId } : {}) };
+    if (mark.parkGuest && typeof store.restoreGuest !== 'function') throw new Error('PARK_GUEST_REFUSED');
     // The old credential goes first: a cut after it leaves a phone that asks for a password, never one that sends
     // as the old device with the new device's data or the other way round.
     await deps.clearCredential();
-    await store.wipe({ keepAside: true, meta: { ...keep, ...mark.meta } });
+    try {
+      await store.wipe({ keepAside: true, meta: { ...keep, ...mark.meta }, ...(mark.parkGuest ? { parkGuest: true } : {}) });
+    } catch (error) {
+      if (mark.parkGuest === true && (await store.getMeta(SWITCH_DONE_META)) !== mark.id) {
+        await writeAside(store, { parked: aside.parked, switching: null });
+        throw new Error('No pude guardar aparte lo hecho sin cuenta. Revisa el espacio libre y vuelve a intentarlo.');
+      }
+      throw error;
+    }
   }
   if (credential !== undefined) await deps.saveCredential(credential);
   const waiting = mark.restoreUid ? aside.parked.find((entry) => entry.uid === mark.restoreUid) : undefined;

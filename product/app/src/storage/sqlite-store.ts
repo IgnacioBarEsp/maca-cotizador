@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS failed (op_id TEXT PRIMARY KEY, local_seq INTEGER NOT
 CREATE TABLE IF NOT EXISTS conflicts (op_id TEXT PRIMARY KEY, op TEXT NOT NULL, current TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS aside (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS guest117_records AS SELECT * FROM records WHERE 0;
+CREATE TABLE IF NOT EXISTS guest117_outbox AS SELECT * FROM outbox WHERE 0;
+CREATE TABLE IF NOT EXISTS guest117_failed AS SELECT * FROM failed WHERE 0;
+CREATE TABLE IF NOT EXISTS guest117_conflicts AS SELECT * FROM conflicts WHERE 0;
+CREATE TABLE IF NOT EXISTS guest117_meta AS SELECT * FROM meta WHERE 0;
+CREATE TABLE IF NOT EXISTS guest117_marker (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL);
 PRAGMA user_version = 1;
 `;
 
@@ -355,10 +361,69 @@ export class SqliteRecordStore implements RecordStore {
 
   async wipe(options: WipeOptions = {}): Promise<void> {
     await this.transaction(async () => {
+      const parkGuest = options.parkGuest === true;
+      if (parkGuest) {
+        const meta = options.meta as { deviceId?: string; deviceCode?: string } | undefined;
+        if (!options.keepAside || !meta?.deviceId || !meta?.deviceCode) throw new Error('Guest parking unavailable');
+        const parked = await this.db.getFirstAsync<{ busy: number }>(
+          'SELECT (EXISTS(SELECT 1 FROM guest117_marker) OR EXISTS(SELECT 1 FROM guest117_records) OR EXISTS(SELECT 1 FROM guest117_outbox) OR EXISTS(SELECT 1 FROM guest117_failed) OR EXISTS(SELECT 1 FROM guest117_conflicts) OR EXISTS(SELECT 1 FROM guest117_meta)) AS busy'
+        );
+        if (parked?.busy) throw new Error('Guest parking unavailable');
+        const identity = await this.db.getFirstAsync<{ key: string }>(
+          "SELECT key FROM meta WHERE key IN ('deviceId','deviceCode','uid','accountEmail','credential') LIMIT 1"
+        );
+        if (identity) throw new Error('Guest parking unavailable');
+        await this.db.runAsync('INSERT INTO guest117_records SELECT * FROM records');
+        await this.db.runAsync('INSERT INTO guest117_outbox SELECT * FROM outbox');
+        await this.db.runAsync('INSERT INTO guest117_failed SELECT * FROM failed');
+        await this.db.runAsync('INSERT INTO guest117_conflicts SELECT * FROM conflicts');
+        await this.db.runAsync("INSERT INTO guest117_meta SELECT * FROM meta WHERE key NOT IN ('installId','switchDone','syncState')");
+        await this.db.runAsync("INSERT INTO guest117_marker (id, value) VALUES (1, 'parked')");
+      }
       // An older app's wipe lists only the first five tables, so the aside table survives it (#262, P-13).
       const tables = ['records', 'outbox', 'failed', 'conflicts', 'meta', ...(options.keepAside ? [] : ['aside'])];
       for (const table of tables) await this.db.runAsync(`DELETE FROM ${table}`);
       await writeMeta(this.db, options.meta ?? {});
+      if (!options.keepAside) {
+        await this.db.runAsync('DELETE FROM guest117_records');
+        await this.db.runAsync('DELETE FROM guest117_outbox');
+        await this.db.runAsync('DELETE FROM guest117_failed');
+        await this.db.runAsync('DELETE FROM guest117_conflicts');
+        await this.db.runAsync('DELETE FROM guest117_meta');
+        await this.db.runAsync('DELETE FROM guest117_marker');
+      }
+    });
+  }
+
+  async restoreGuest(): Promise<boolean> {
+    return this.transaction(async () => {
+      const snapshot = await this.db.getFirstAsync<{ value: string }>('SELECT value FROM guest117_marker WHERE id = 1');
+      if (!snapshot) return false;
+      if (snapshot.value !== 'parked') throw new Error('Guest restore corruption');
+      const live = await this.db.getFirstAsync<{ busy: number }>(
+        'SELECT (EXISTS(SELECT 1 FROM records) OR EXISTS(SELECT 1 FROM outbox) OR EXISTS(SELECT 1 FROM failed) OR EXISTS(SELECT 1 FROM conflicts)) AS busy'
+      );
+      if (live?.busy) throw new Error('Guest restore conflict');
+      const identity = await this.db.getFirstAsync<{ key: string }>(
+        "SELECT key FROM meta WHERE key NOT IN ('installId','switchDone','syncState') UNION SELECT key FROM guest117_meta WHERE key IN ('deviceId','deviceCode','uid','accountEmail','credential','installId','switchDone','syncState') LIMIT 1"
+      );
+      if (identity) throw new Error('Guest restore conflict');
+      const collision = await this.db.getFirstAsync<{ key: string }>(
+        'SELECT m.key AS key FROM meta m JOIN guest117_meta g ON g.key = m.key LIMIT 1'
+      );
+      if (collision) throw new Error('Guest restore conflict');
+      await this.db.runAsync('INSERT INTO records SELECT * FROM guest117_records');
+      await this.db.runAsync('INSERT INTO outbox SELECT * FROM guest117_outbox');
+      await this.db.runAsync('INSERT INTO failed SELECT * FROM guest117_failed');
+      await this.db.runAsync('INSERT INTO conflicts SELECT * FROM guest117_conflicts');
+      await this.db.runAsync('INSERT INTO meta SELECT * FROM guest117_meta');
+      await this.db.runAsync('DELETE FROM guest117_records');
+      await this.db.runAsync('DELETE FROM guest117_outbox');
+      await this.db.runAsync('DELETE FROM guest117_failed');
+      await this.db.runAsync('DELETE FROM guest117_conflicts');
+      await this.db.runAsync('DELETE FROM guest117_meta');
+      await this.db.runAsync('DELETE FROM guest117_marker');
+      return true;
     });
   }
 
