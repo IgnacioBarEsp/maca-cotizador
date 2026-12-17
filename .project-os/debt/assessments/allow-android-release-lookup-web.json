@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "allow-android-release-lookup-web",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Permiso limitado al listado. Se ensayó retirar la ruta en sesiones nuevas sin cambiar identidad ni sesiones del taller. La activación en instalaciones con HTML persistido requiere validar la actualización de la política."
+}

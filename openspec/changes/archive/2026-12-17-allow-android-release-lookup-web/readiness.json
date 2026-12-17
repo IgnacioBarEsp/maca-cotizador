@@ -1,0 +1,212 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 452,
+  "change": "allow-android-release-lookup-web",
+  "surfaces": [
+    "auth-security",
+    "harness-tooling",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · OpenSpec 43/43.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Cabecera, prueba y reversión enlazadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · 95 rutas relativas revisadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Enlace directo desde residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Alcance del permiso y del ensayo delimitado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Diff sin señales de secretos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Sin paquetes nuevos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · 62/62 en el constructor local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Project OS dos ejecuciones correctas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Matriz cubierta por las pruebas de capacidades.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Doctor 14 PASS y 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Segunda comprobación sin deriva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · OPSX integrado en Project OS.",
+      "justification": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Edge permite la ruta exacta y conserva origen e identidad.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-allow-android-release-lookup-web/tasks.md · Edge rechaza otro dominio, otro repositorio, ruta hija y HTTP, sin enviar sesión.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Revisión independiente de código y diseño sin Blocker ni Major.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/452",
+      "justification": "DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Solo cambia la directiva de conexiones. No se habilita ninguna pantalla.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Origen y límites explícitos, instrucciones para Edge y reversión.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Alcance de la caché de HTML documentado antes de integrar la acción.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Resultados locales y advertencias documentados sin atribuir pruebas físicas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Ensayo de adopción y recuperación ante interrupción del constructor local.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Restringir la conexión para no ampliar el acceso al resto de destinos de la API.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Solo la ruta del listado, sin credenciales ni permisos de código remoto.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+      "justification": "Política anterior reproducida en navegador y negativa al retirar el permiso.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir únicamente la ruta de conexión y sus pruebas. La consulta dejará de estar disponible desde la web.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-452-consulta-web.md",
+    "justification": "El ensayo en Edge comprueba rechazo al revertir y acceso a los dos orígenes anteriores. Falta probar las instalaciones existentes antes de activar la interfaz."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-452-consulta-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
