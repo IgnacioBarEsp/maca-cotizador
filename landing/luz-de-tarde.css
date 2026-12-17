@@ -1,53 +1,107 @@
-/* Aviso de música anclado al engrane flotante. */
-.music-gear-notice {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  border: 1px solid var(--preview-line);
-  border-radius: 12px;
-  background: var(--preview-paper);
-  color: var(--preview-ink);
-  box-shadow: 0 5px 18px #18253822;
-}
+/* Luz de tarde (#142) · Atmósferas Día / Atardecer / Noche (luna blanca esquinera + estrellas + reflector en modal + sublandings + píldora celestial) */
 
-html[data-intro] .music-gear-notice { visibility: hidden; }
-
-.music-gear-notice::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  right: 17px;
-  width: 10px;
-  height: 10px;
-  border-top: 1px solid var(--preview-line);
-  border-left: 1px solid var(--preview-line);
-  background: inherit;
-  transform: rotate(45deg);
+/* ---------- 1. Velo de primera visita y flecha fina hacia el engrane ---------- */
+.music-welcome-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
   pointer-events: none;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background-color: var(--welcome-veil-bg, rgba(255, 253, 249, 0.78));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  mask-image: radial-gradient(circle 28px at var(--gear-x, 90%) var(--gear-y, 44px), transparent 58%, #000 100%);
+  -webkit-mask-image: radial-gradient(circle 28px at var(--gear-x, 90%) var(--gear-y, 44px), transparent 58%, #000 100%);
+  opacity: 0;
+  transition: opacity 240ms var(--ease-enter);
 }
 
-.music-gear-notice button {
-  min-width: 44px;
+.music-welcome-veil.is-visible { opacity: 1; }
+.music-welcome-veil.is-leaving { opacity: 0; transition: opacity var(--welcome-out-ms, 360ms) ease-out; }
+
+.music-welcome-phrase {
+  margin: 0;
   min-height: 44px;
-  padding: 6px 12px;
-  color: inherit;
-  background: transparent;
+  padding: 4px;
   border: 0;
-  border-radius: 11px;
-  font: inherit;
+  border-radius: 4px;
+  background: transparent;
+  pointer-events: auto;
   cursor: pointer;
+  transform: translateY(-6%);
+  text-align: center;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(1.55rem, 3.5vw, 2.3rem);
+  line-height: 1.2;
+  color: var(--welcome-ink, #2E4A63);
+  max-width: 24ch;
 }
 
-.music-gear-notice button:focus-visible {
+.music-welcome-phrase:focus-visible {
   outline: 2px solid currentColor;
-  outline-offset: -3px;
+  outline-offset: 4px;
 }
 
-.music-gear-notice .music-gear-notice-close { font-size: 1.25rem; }
+.music-welcome-veil.is-leaving .music-welcome-phrase { pointer-events: none; }
+
+.music-welcome-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 240ms var(--ease-enter);
+}
+
+.music-welcome-guide.is-visible { opacity: 1; }
+.music-welcome-guide.is-leaving { opacity: 0; transition: opacity var(--welcome-out-ms, 360ms) ease-out; }
+.music-welcome-guide path { fill: none; stroke: var(--welcome-guide, #4A6D8C); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.music-welcome-guide .guide-stem { transition: stroke-dashoffset 420ms var(--ease-enter) 80ms; }
+.music-welcome-guide .guide-head { opacity: 0; transition: opacity 160ms ease-out 420ms; }
+.music-welcome-guide.is-visible .guide-head { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .music-welcome-veil {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--welcome-veil-bg-rm, rgba(255, 253, 249, 0.86));
+    transition: opacity 150ms ease-out;
+  }
+  .music-welcome-veil.is-leaving,
+  .music-welcome-guide.is-leaving { transition: opacity 150ms ease-out; }
+  .music-welcome-guide,
+  .music-welcome-guide .guide-stem,
+  .music-welcome-guide .guide-head { transition: none; opacity: 1; }
+  .music-welcome-guide { opacity: 0; transition: opacity 150ms ease-out; }
+  .music-welcome-guide.is-visible { opacity: 1; }
+}
+
+/* Auditoría de craft (CR-02): el velo y su frase siguen a la luz; una primera visita nocturna no pasa por blanco. */
+body[data-atmosphere="atardecer"] {
+  --welcome-veil-bg: rgba(241, 221, 212, 0.78);
+  --welcome-veil-bg-rm: rgba(241, 221, 212, 0.88);
+  --welcome-ink: #253E54;
+}
+
+body[data-atmosphere="noche"] {
+  --welcome-veil-bg: rgba(18, 33, 51, 0.78);
+  --welcome-veil-bg-rm: rgba(18, 33, 51, 0.88);
+  --welcome-ink: #FFFDF9;
+  --welcome-guide: #C9D8E6;
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --welcome-veil-bg: rgba(34, 30, 56, 0.78);
+  --welcome-veil-bg-rm: rgba(34, 30, 56, 0.88);
+  --welcome-guide: #D9CFEA;
+}
 
 /* ---------- 2. Escenario atmosférico multicapa y pétalos base ---------- */
 body[data-atmosphere="dia"] .petals-layer {

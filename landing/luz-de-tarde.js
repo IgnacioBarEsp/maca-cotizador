@@ -607,8 +607,8 @@
     let musicMuted = false;
     let requested = false;
     let hasActivatedMusicThisVisit = false;
-    let musicWelcomeNotice = null;
-    const musicWelcomeKey = "maca_landing_music_welcome_gear_v1";
+    let musicWelcome = null;
+    const musicWelcomeKey = "maca_landing_music_welcome_gear_v2";
     let currentAtmosphere = "dia";
     // #195: la luz que se ve. Con el cielo (luz-cielo.js) cambia en cada límite del viaje, no al tocar.
     let shownAtmosphere = "dia";
@@ -2090,56 +2090,138 @@
       anim.finished.then(() => { if (panelAnim !== anim) return; hide(); anim.cancel(); panelAnim = null; }, () => {});
     }
 
-    function dismissMusicWelcome(restoreFocus = false) {
-      if (!musicWelcomeNotice) return;
-      musicWelcomeNotice.remove();
-      musicWelcomeNotice = null;
-      try { localStorage.setItem(musicWelcomeKey, "1"); } catch (_error) {}
-      if (restoreFocus) settings.focus({ preventScroll: true });
-    }
-
     function showMusicWelcome() {
-      const dock = settings.closest(".maca-preview-gear");
-      if (!dock || requested) return;
+      if (requested || musicWelcome) return;
       try {
         if (localStorage.getItem(musicWelcomeKey)) return;
+        localStorage.setItem(musicWelcomeKey, "1");
       } catch (_error) {}
 
-      const notice = document.createElement("div");
-      notice.className = "music-gear-notice";
+      const veil = document.createElement("div");
+      veil.id = "music-welcome-veil";
+      veil.className = "music-welcome-veil";
 
-      const play = document.createElement("button");
-      play.type = "button";
-      play.textContent = "Una visita con música";
-      play.setAttribute("aria-label", "Una visita con música. Activar música");
+      const phrase = document.createElement("button");
+      phrase.type = "button";
+      phrase.className = "music-welcome-phrase";
+      phrase.textContent = "Una visita con música";
+      phrase.setAttribute("aria-label", "Una visita con música. Activar música");
+      veil.appendChild(phrase);
 
-      const close = document.createElement("button");
-      close.type = "button";
-      close.className = "music-gear-notice-close";
-      close.textContent = "×";
-      close.setAttribute("aria-label", "Cerrar aviso de música");
+      const guide = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      guide.id = "music-welcome-guide";
+      guide.classList.add("music-welcome-guide");
+      guide.setAttribute("aria-hidden", "true");
 
-      play.addEventListener("click", (event) => {
+      const stem = document.createElementNS(guide.namespaceURI, "path");
+      stem.classList.add("guide-stem");
+      const head = document.createElementNS(guide.namespaceURI, "path");
+      head.classList.add("guide-head");
+      guide.append(stem, head);
+      document.body.append(veil, guide);
+
+      function layoutGuide(draw = false) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        guide.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+        const gearRect = settings.getBoundingClientRect();
+        const phraseRect = phrase.getBoundingClientRect();
+        const gearCx = gearRect.left + gearRect.width / 2;
+        const gearCy = gearRect.top + gearRect.height / 2;
+        veil.style.setProperty("--gear-x", gearCx.toFixed(1) + "px");
+        veil.style.setProperty("--gear-y", gearCy.toFixed(1) + "px");
+
+        const startX = Math.min(vw - 24, phraseRect.right - Math.min(28, phraseRect.width * 0.14));
+        const startY = phraseRect.top - 12;
+        const endX = gearCx;
+        const endY = gearRect.bottom + 4;
+        const cp1X = startX + (endX - startX) * 0.28;
+        const cp1Y = Math.max(gearRect.bottom + 40, startY - (startY - endY) * 0.62);
+        const cp2X = endX - Math.min(54, Math.max(18, (endX - startX) * 0.18));
+        const cp2Y = endY + 46;
+
+        stem.setAttribute("d", `M ${startX.toFixed(1)} ${startY.toFixed(1)} C ${cp1X.toFixed(1)} ${cp1Y.toFixed(1)}, ${cp2X.toFixed(1)} ${cp2Y.toFixed(1)}, ${endX.toFixed(1)} ${endY.toFixed(1)}`);
+        const angle = Math.atan2(endY - cp2Y, endX - cp2X);
+        const arm = 7.5;
+        const spread = 0.48;
+        head.setAttribute("d", `M ${(endX - arm * Math.cos(angle - spread)).toFixed(1)} ${(endY - arm * Math.sin(angle - spread)).toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)} L ${(endX - arm * Math.cos(angle + spread)).toFixed(1)} ${(endY - arm * Math.sin(angle + spread)).toFixed(1)}`);
+
+        if (!prefersReducedMotion() && typeof stem.getTotalLength === "function") {
+          const len = stem.getTotalLength();
+          stem.style.strokeDasharray = `${len.toFixed(1)}`;
+          if (draw) stem.style.strokeDashoffset = `${len.toFixed(1)}`;
+        }
+      }
+
+      const listeners = new AbortController();
+      const { signal } = listeners;
+      const startY = window.scrollY;
+      // El engrane se centra de nuevo si la cabecera cambia de alto al cargar la fuente.
+      const layoutObserver = new ResizeObserver(() => layoutGuide());
+      const header = document.querySelector(".site-header");
+      if (header) layoutObserver.observe(header);
+      layoutObserver.observe(phrase);
+      let timer = window.setTimeout(dismiss, 5000);
+
+      function dismiss(restoreFocus = false) {
+        if (!musicWelcome) return;
+        musicWelcome = null;
+        listeners.abort();
+        layoutObserver.disconnect();
+        window.clearTimeout(timer);
+        phrase.tabIndex = -1;
+        for (const node of [veil, guide]) {
+          node.classList.remove("is-visible");
+          node.classList.add("is-leaving");
+        }
+        if (restoreFocus === true) settings.focus({ preventScroll: true });
+        window.setTimeout(() => { veil.remove(); guide.remove(); }, 390);
+      }
+
+      musicWelcome = { dismiss };
+      layoutGuide(true);
+      window.requestAnimationFrame(() => {
+        if (!musicWelcome) return;
+        veil.classList.add("is-visible");
+        guide.classList.add("is-visible");
+        if (!prefersReducedMotion()) stem.style.strokeDashoffset = "0";
+      });
+
+      phrase.addEventListener("focus", () => window.clearTimeout(timer), { signal });
+      phrase.addEventListener("blur", () => { timer = window.setTimeout(dismiss, 5000); }, { signal });
+      phrase.addEventListener("click", (event) => {
         if (!event.isTrusted) return;
-        dismissMusicWelcome(true);
+        dismiss(true);
         if (!requested) toggleMusic(event);
-      });
-      close.addEventListener("click", () => dismissMusicWelcome(true));
-      notice.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        dismissMusicWelcome(true);
-      });
-
-      notice.append(play, close);
-      dock.appendChild(notice);
-      musicWelcomeNotice = notice;
+      }, { signal });
+      window.addEventListener("pointerdown", (event) => {
+        if (!settings.contains(event.target) && !phrase.contains(event.target)) dismiss();
+      }, { capture: true, passive: true, signal });
+      window.addEventListener("scroll", () => {
+        if (Math.abs(window.scrollY - startY) > 4) dismiss();
+      }, { passive: true, signal });
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") dismiss(document.activeElement === phrase);
+      }, { signal });
+      window.addEventListener("resize", () => layoutGuide(), { passive: true, signal });
     }
 
-    document.addEventListener("DOMContentLoaded", showMusicWelcome, { once: true });
+    document.addEventListener("DOMContentLoaded", () => {
+      const root = document.documentElement;
+      if (!root.hasAttribute("data-intro")) {
+        showMusicWelcome();
+        return;
+      }
+      const observer = new MutationObserver(() => {
+        if (root.hasAttribute("data-intro")) return;
+        observer.disconnect();
+        showMusicWelcome();
+      });
+      observer.observe(root, { attributeFilter: ["data-intro"] });
+    }, { once: true });
     settings.addEventListener("click", (event) => {
-      if (!event.isTrusted || !musicWelcomeNotice || document.documentElement.hasAttribute("data-intro")) return;
-      dismissMusicWelcome();
+      if (!event.isTrusted || !musicWelcome) return;
+      musicWelcome.dismiss();
       if (!requested) toggleMusic(event);
     }, true);
     settings.addEventListener("click", () => openSettings(!settingsOpen));
@@ -2191,7 +2273,7 @@
       releaseEmbedDuck(false);
       trackSwap++;
       requested = !requested;
-      if (requested) dismissMusicWelcome();
+      if (requested) musicWelcome?.dismiss();
       syncMusicToggle();
 
       if (!requested) {
@@ -2319,7 +2401,7 @@
           trackId,
           hasActivatedMusicThisVisit,
           afternoonMotion: document.body.dataset.afternoonMotion || "off",
-          welcomeVisible: Boolean(musicWelcomeNotice && !document.documentElement.hasAttribute("data-intro")),
+          welcomeVisible: Boolean(musicWelcome),
           activeTransition,
           transitionFxCount: document.querySelectorAll(".atmo-transition-fx").length,
           lastTransitionSound,

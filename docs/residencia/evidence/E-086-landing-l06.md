@@ -13,11 +13,13 @@ Los 22 pares de imágenes y 22 pares de modelos respondieron en Pages. Cada vari
 
 ## Ajustes después de la prueba de Ignacio
 
-- El aviso de música apunta al engrane. La música empieza con un gesto explícito en el aviso o en el engrane. Cerrar el aviso mantiene la visita en silencio.
+- El aviso recupera el velo original de pantalla completa, la frase centrada y su flecha dibujada. El recorte del velo y la flecha siguen al engrane. La música empieza con un gesto explícito en la frase o en el engrane. El cierre por desplazamiento o Escape mantiene la visita en silencio.
 - En Reseñas, la cinta ocupa todo el ancho y la pausa queda debajo, con objetivo de 48 × 48 px. El mazo usa scroll y snap nativos en pantallas táctiles. Sus flechas miden los destinos en cada paso.
 - La pulsación lunar pide 560 ms. El salto dura 235 ms y la señal háptica arranca con él.
 - En Día y Noche, al bajar más allá del arco se reproducen los costados una vez por entrada. Volver a subir y bajar en la misma pestaña conserva esa cuenta.
 
 La captura de Ignacio mostraba el hueco a la derecha de la cinta. Las mediciones posteriores cubrieron los anchos 390 y 1440. WebKit con perfil de iPhone 13 comprobó las flechas del mazo. Edge con la misma pantalla comprobó el gesto táctil y las flechas. El iPhone físico queda pendiente.
 
-La vista previa [8b1fa2cc](https://8b1fa2cc.maca-floreria.pages.dev/) y el paquete final [2b44729b](https://2b44729b.maca-floreria.pages.dev/) usan los mismos archivos. El retorno inmediato es [09b14128](https://09b14128.maca-floreria.pages.dev/).
+La revisión [2b44729b](https://2b44729b.maca-floreria.pages.dev/) publicó los ajustes de Reseñas, ambientes y luna. La revisión del velo se probó en [08946750](https://08946750.maca-floreria.pages.dev/) a 360 y 1440 px.
+
+El velo corregido y la flecha alineada se publicaron en [288eae9e](https://288eae9e.maca-floreria.pages.dev/).
