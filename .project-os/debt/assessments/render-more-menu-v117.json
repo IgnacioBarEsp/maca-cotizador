@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "render-more-menu-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "El cuerpo de Más comparte los componentes de descarga y fondo. Los destinos se recibieron en un anfitrión de laboratorio. Se conserva la navegación anterior hasta conectar las pantallas."
+}

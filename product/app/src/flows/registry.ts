@@ -311,7 +311,7 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-15', name: 'Reglas, Avisos y Ayuda', tab: 'ajustes',
-      trigger: 'Ajustes › sus renglones. «Descargar APK para Android» tras Ayuda en Más; P-84 laboratorio; 1 toque o 2 al reintentar',
+      trigger: 'Ajustes › sus renglones. «Descargar APK para Android» tras Ayuda en Más; P-84 laboratorio; 1 toque o 2 al reintentar. P-89 v1.17 menú Más, en laboratorio: desde Más toca una fila para abrir en un toque la ruta autorizada seleccionada. Personas del taller solo para admin. Papelera si está disponible',
       steps: [
         { screen: 'QuoteRulesScreen', action: 'Cambiar la vigencia o el anticipo y «Guardar»', result: 'Las reglas guardadas', place: 'dato' },
         { screen: 'PreferencesScreen', action: 'Avisos de pedidos, vibración, sonidos y reducir movimiento', result: 'Guardado en este teléfono al tocar', place: 'dato' },
