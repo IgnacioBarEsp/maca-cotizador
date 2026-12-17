@@ -1,0 +1,3 @@
+# Punto de partida
+
+[Bienvenida](../../../../product/app/src/ui/Welcome117.tsx) aporta el punto de partida de [P-85](../../../../docs/residencia/evidence/E-459-bienvenida.md). En el [primer uso anterior](../../../../product/app/src/shell/FirstRunWelcome.tsx) se entra desde una hoja y la recuperación depende de la sesión. La capa de [identidad](../../../../product/app/src/sync/identity.ts) ya contiene funciones de acceso, solicitud y recuperación. El formulario del HTML describe una simulación local. Sus identidades de prueba y reglas de validación quedan confinadas al ensayo. Se conserva la ruta distribuida.
