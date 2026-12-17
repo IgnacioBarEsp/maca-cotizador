@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "resumable-catalog-seed",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Operador interno en laboratorio. Sin ruta de red, esquema ni dependencia nueva. El caso combinado de fallo de KV y compra desactivada exige conciliación manual documentada en E-177. El lector histórico por nombre no participa en la reanudación."
+}

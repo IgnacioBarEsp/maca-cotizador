@@ -22,6 +22,25 @@ const model = (patch: Fields = {}): Fields => ({ ...author, name: 'Ramo ficticio
 const purchase = { id: 'p-10', label: 'Paquete de 10', unitsPerPackage: 10, packagePriceCents: 10000, active: true };
 
 describe('diccionario de datos (D-044)', () => {
+  it('protege seedDigest inmutable en filas existentes', () => {
+    const first = 'a'.repeat(64);
+    const second = 'b'.repeat(64);
+    expect(changedImmutableField('material', material({ seedDigest: first }), { seedDigest: second })).toBe('seedDigest');
+    expect(changedImmutableField('model', model({ seedDigest: first }), { seedDigest: second })).toBe('seedDigest');
+    expect(changedImmutableField('material', material({ seedDigest: first }), { seedDigest: first })).toBeNull();
+    expect(changedImmutableField('model', model({ seedDigest: first }), { seedDigest: first })).toBeNull();
+    expect(changedImmutableField('material', material(), { seedDigest: first })).toBe('seedDigest');
+    expect(changedImmutableField('model', model(), { seedDigest: first })).toBe('seedDigest');
+  });
+
+  it('rechaza seedDigest malformado sin invalidar los campos previos', () => {
+    expect(validateRecord('material', material())).toBeNull();
+    expect(validateRecord('material', material({ seedDigest: 'A'.repeat(64) }))).not.toBeNull();
+    expect(validateRecord('material', material({ seedDigest: 'a'.repeat(63) }))).not.toBeNull();
+    expect(validateRecord('material', material({ seedDigest: 'g'.repeat(64) }))).not.toBeNull();
+    expect(validateRecord('material', material({ seedDigest: 'a'.repeat(64) }))).toBeNull();
+  });
+
   it('acepta registros válidos y los ajustes sembrados', () => {
     expect(validateRecord('material', material())).toBeNull();
     expect(validateRecord('material', material({ synonyms: JSON.stringify(['roja']), seasonPriceCents: 30000, notes: 'nota', photoKey: '0123456789abcdef0123456789abcdef' }))).toBeNull();

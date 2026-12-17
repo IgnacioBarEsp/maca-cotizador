@@ -77,11 +77,12 @@ const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
 
-export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now()): Promise<PushOutcome> {
+export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
+export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
   for (const op of ops) {
-    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome);
+    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed);
     if (!result) break;
     outcome.results.push(result);
   }
@@ -144,10 +145,26 @@ async function applyOperation(
   op: Operation,
   nowIso: string,
   budget: QueryBudget,
-  outcome: PushOutcome,
+  outcome: PushOutcome, seed?: SeedGuard,
 ): Promise<OpResult | null> {
   if (!budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
   const problem = validate(op, device);
+  if (!problem) {
+    const digest = op.fields.seedDigest;
+    const hasSeedDigest = Object.prototype.hasOwnProperty.call(op.fields, 'seedDigest');
+    if (!seed && hasSeedDigest) return { opId: op.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
+    if (
+      seed &&
+      (device.role !== 'admin' ||
+        op.deviceId !== device.id ||
+        op.kind !== 'create' ||
+        (op.entity !== 'material' && op.entity !== 'model') ||
+        seed.epoch.length === 0 ||
+        typeof digest !== 'string' ||
+        digest.length === 0 ||
+        env.isolatedWorkshop?.id !== seed.workshop)
+    ) return { opId: op.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
+  }
   if (problem) {
     // The rejection carries the current server state, so the device can restore its view (review A11).
     const readable = ENTITIES.includes(op.entity) && typeof op.entityId === 'string' && ID_PATTERN.test(op.entityId);
@@ -180,7 +197,43 @@ async function applyOperation(
     if (!('statements' in plan)) return plan;
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
-      const results = await env.DB.batch<RecordRow>(plan.statements);
+      const guard = seed
+        ? [
+            env.DB.prepare(`
+              INSERT INTO abort_guard (must_not_be_null)
+              SELECT NULL
+              WHERE NOT EXISTS (
+                SELECT 1
+                FROM devices d
+                JOIN accounts a ON a.uid=d.uid
+                JOIN allowlist l ON l.uid=d.uid
+                WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.role='admin'
+              )
+              OR NOT EXISTS (SELECT 1 FROM meta WHERE key='epoch' AND value=?)
+              OR NOT EXISTS (SELECT 1 FROM meta WHERE key='workshop_id' AND value=?)
+              OR EXISTS (
+                SELECT 1
+                FROM json_each(?) dep
+                WHERE NOT EXISTS (
+                  SELECT 1
+                  FROM records r
+                  WHERE r.entity='material'
+                    AND r.id=json_extract(dep.value,'$.id')
+                    AND r.revision=json_extract(dep.value,'$.revision')
+                    AND r.deleted_at IS NULL
+                )
+              )
+            `).bind(
+              device.id,
+              device.uid,
+              seed.epoch,
+              seed.workshop,
+              JSON.stringify(seed.dependencies),
+            ),
+          ]
+        : [];
+      if (seed && plan.returnedRecord !== undefined) plan.returnedRecord += 1;
+      const results = await env.DB.batch<RecordRow>([...guard, ...plan.statements]);
       if (plan.returnedRecord !== undefined) {
         const rows = results[plan.returnedRecord]?.results ?? [];
         const row = rows.find(({ entity }) => entity === op.entity);

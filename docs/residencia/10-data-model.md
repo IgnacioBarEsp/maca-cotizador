@@ -93,6 +93,7 @@ La forma antigua de cuatro campos se normaliza al leer y se materializa al guard
 
 | Campo | Tipo | Ob. | Regla |
 |---|---|---|---|
+| `seedDigest` | 64 caracteres hexadecimales en minúscula | No | Huella original inmutable de la [carga por origen](evidence/E-177-carga-recuperable.md). La fuente y los comprobantes se conservan fuera de la app. |
 | `name` | Texto corto | Sí | Un nombre repetido entre los activos (sin distinguir mayúsculas ni acentos) se advierte; no se bloquea, porque sin conexión no se puede garantizar la unicidad |
 | `kind` | `flor`, `surtido`, `follaje`, `insumo`, `adicional` | Sí | `follaje` incluye eucalipto (H4) |
 | `synonyms` | Lista de textos | No | Variantes de escritura para la búsqueda (H4) |
@@ -111,6 +112,7 @@ La forma antigua de cuatro campos se normaliza al leer y se materializa al guard
 
 | Campo | Tipo | Ob. | Regla |
 |---|---|---|---|
+| `seedDigest` | 64 caracteres hexadecimales en minúscula | No | Huella original inmutable de la [carga por origen](evidence/E-177-carga-recuperable.md). La fuente y los comprobantes se conservan fuera de la app. |
 | `name` | Texto corto | Sí | Un nombre repetido entre los activos se advierte, como en `material` |
 | `description` | Nota | No | Texto que puede salir en lo compartido |
 | `technique` | Texto corto | No | Técnica (H4) |

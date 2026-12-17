@@ -1,0 +1,3 @@
+# Base del 17 de diciembre
+
+Rama desde ea91bd21. [El paquete v1](../../../../product/app/src/catalog/package.ts) elige el destino por nombre normalizado y asigna llaves de imagen aleatorias. Si hay interrupción y luego se renombra el insumo puede crear una segunda fila. [La preparación anterior](../../../../product/shared/src/domain/workshop-preflight.ts) comprueba metadatos y recibos aportados, sin generar altas. [El Worker](../../../../product/server/src/sync.ts) aplica un alta por clave con transacción e informa sobre IDs ocupados. El [diccionario](../../../../product/shared/src/domain/dictionary.ts) de #176 conserva presentación y color. Se mantienen el lector v1, el servidor aislado, respaldos y retención. No se modifican otros expedientes.
