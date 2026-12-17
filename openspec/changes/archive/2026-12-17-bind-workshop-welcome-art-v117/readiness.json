@@ -1,0 +1,279 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 467,
+  "change": "bind-workshop-welcome-art-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · OpenSpec 43/43.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Galería, evidencia e índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · 112 enlaces.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Desde Empieza aquí.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Responsables y límites de distribución revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Una señal sintética en la prueba de recursos. Sin archivos privados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Project OS estable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Matriz sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Doctor 14 PASS, 2 WARN, 13 SKIP y cero FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Segunda ejecución conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Versión fijada y validación local.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · 1960 de aplicación, 61 de scripts y tres recorridos de acciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Teclado, reflujo y exclusión del adorno.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Comparación de la referencia, encuadre y 72 capturas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · 320, 360 y 1024, dos temas, 200 % móvil.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Nueve pruebas de recursos y rechazo real de destino cruzado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Seis exportaciones de laboratorio sin publicación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Edge con y sin los recursos y validación del precache.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-bind-workshop-welcome-art-v117/tasks.md · Recompilación sin las dos variables y control de ausencia.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Sin mayores ni bloqueos tras segunda revisión.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/467",
+      "justification": "DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Interfaz y preparación de paquetes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Documentado alcance privado y fuentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "P-88 y diferencias en descartadas.md.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Prueba física y prueba de escucha pendientes.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Repetición sin medios en la misma instalación.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Medición frente al HTML y al ensayo anterior.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Accesibilidad estructural, orden de foco y teclado comprobados.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Entrada con medios locales y sin ellos. Estado de error y carga de imágenes verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Sin pagos ni licencias, distribución excluida.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Web y Android exportados y controles de contenido.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+      "justification": "Paquete sin medios y entrada activa después de la retirada.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar el selector y la carpeta de medios y reconstruir el paquete de la misma instalación con limpieza. Comprobar ausencia de ambos recursos en la salida y repetir la entrada de invitada y restringida.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+    "justification": "Repetición en la misma caché sin los dos selectores, exclusión de los dos recursos en cada plataforma y prueba Edge sin medios."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-467-medios-bienvenida.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

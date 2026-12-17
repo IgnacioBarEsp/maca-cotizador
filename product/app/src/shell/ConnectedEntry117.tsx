@@ -6,6 +6,7 @@ import { submitEntry117 } from './submitEntry117';
 import { Entry117 } from '../ui/Entry117';
 import { useTextScale } from '../ui/textScale';
 import type { EntryAttempt, EntryCopy, EntryResult } from '../ui/Entry117';
+import { welcomePhoto117, welcomeFlower117 } from './welcomeMedia117';
 
 const installed = (require('../../app.json') as { readonly expo: { readonly version: string } }).expo.version;
 
@@ -27,8 +28,8 @@ const copy: EntryCopy = {
 export function ConnectedEntry117({
   api,
   allowGuest,
-  photo,
-  flower,
+  photo = welcomePhoto117,
+  flower = welcomeFlower117,
 }: {
   api: SessionApi;
   allowGuest: boolean;

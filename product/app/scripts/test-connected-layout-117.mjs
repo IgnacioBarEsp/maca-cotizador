@@ -42,6 +42,36 @@ test('connected layout', async () => {
 
         const checkState = async (state, form) => {
           await page.evaluate(() => document.fonts.ready);
+          const welcomePhoto = page.locator('[data-testid="welcome-photo"]');
+          if (process.env.MACA_ASSERT_ART === '1' && scale === 100 && (!form || width > 800)) {
+            await welcomePhoto.waitFor({ state: 'visible' });
+            const box = await welcomePhoto.boundingBox();
+            assert.ok(box);
+            const expectedWidth = width === 360 ? 100 : 222;
+            const expectedHeight = width === 360 ? 125 : 277.5;
+            assert.ok(Math.abs(box.width - expectedWidth) <= 1);
+            assert.ok(Math.abs(box.height - expectedHeight) <= 1);
+            const art = await page.evaluate(async () => {
+              const photo = document.querySelector('[data-testid="welcome-photo"]');
+              const photoImg = photo ? photo.querySelector('img') : null;
+              const flowerImg = photo && photo.parentElement ? photo.parentElement.querySelector('img[src^="data:image/svg+xml"]') : null;
+              const decode = (img) => img && img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+              await Promise.all([decode(photoImg), decode(flowerImg)]);
+              return {
+                photoWebp: !!photoImg && photoImg.src.startsWith('data:image/webp;base64,'),
+                photoLoaded: !!photoImg && photoImg.naturalWidth > 0,
+                flowerSvg: !!flowerImg && flowerImg.src.startsWith('data:image/svg+xml'),
+                flowerLoaded: !!flowerImg && flowerImg.naturalWidth > 0,
+              };
+            });
+            assert.equal(art.photoWebp, true);
+            assert.equal(art.photoLoaded, true);
+            assert.equal(art.flowerSvg, true);
+            assert.equal(art.flowerLoaded, true);
+          } else {
+            assert.equal(await welcomePhoto.count(), 0);
+            assert.equal(await page.locator('[data-testid="welcome-group"] img[src^="data:image/svg+xml;charset=utf-8,"]').count(), 0);
+          }
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
           assert.deepEqual(await brokenWords(page), []);
           const dims = await page.locator('button, input:not([type="hidden"]), [role="button"]').evaluateAll(els => {
