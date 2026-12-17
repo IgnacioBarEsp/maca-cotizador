@@ -2,6 +2,9 @@ const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
+const { workshopCacheVersion } = require('./scripts/metro-cache-version.cjs');
+
+config.cacheVersion = workshopCacheVersion(config.cacheVersion, process.env);
 
 // The shared protocol and domain live outside this project and are shared with the Worker.
 config.watchFolders = [...(config.watchFolders ?? []), path.resolve(__dirname, '../shared')];

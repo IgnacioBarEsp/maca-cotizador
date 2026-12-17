@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "isolate-workshop-transform-cache",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Se verificó la separación de cachés, el caso de Windows y la reversión. Sin nueva deuda de producto."
+}
