@@ -1,0 +1,318 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 445,
+  "change": "rehearse-workshop-continuity",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · OpenSpec local 1.6.0 validó 44/44 antes del archivo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · DoR 13/13 y 4 artefactos de OpenSpec, TLDR, línea base y guías comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Siete enlaces relativos del expediente resueltos antes del archivo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · AGENTS.md enlaza la entrada de residencia y el mapa de contexto. El TLDR del expediente enlaza incidencia y tareas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Cambios limitados a la variante optativa, validación de arranque, módulos de laboratorio y pruebas. Los recorridos de Edge previos a la navegación vigente permanecen fuera de las pruebas satisfactorias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Revisión de los archivos de la entrega y control de fuentes privadas sin credenciales ni datos del taller.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Sin paquetes, cambios de versión ni lockfiles nuevos. ExpoApplication es transitivo en el entorno de ensayo. Exigir binario limpio y presencia del módulo antes de cualquier instalación. El ensayo independiente de Edge usó las herramientas locales con página y respuestas en memoria.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · 62/62 en harness-capabilities, adoption y readiness del constructor 1.0.0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · project-os:sync:check IN_SYNC en dos pasadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Pruebas de harness-capabilities y doctor harness.parity sin diferencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Doctor 14 PASS, 0 FAIL, 2 WARN clasificados y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Segunda ejecución de project-os:check sin deriva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · project-os:opsx:check pasó en ambas ejecuciones.",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Planificador sin escrituras por taller y versión. Copia y restauración de ensayo con formato cifrado existente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Proyecto incorrecto, datos incompletos, destino ocupado y contenido posterior divergente se rechazan.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Configuración anterior de producción y QA intacta. Exportación web comprobada. Sin cambios en protocolo ni en importador de catálogo anterior.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Errores de configuración sin valores de entrada, comprobación de recibos y conteos locales. Sin nuevas rutas ni telemetría.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Cruce de identidad nativa y configuración, proyecto, KV, destino y huella rechazados. Acceso del servidor de #443 verificado en el conjunto de servidor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Identidad de instalación ausente o cruzada y fallo de digest rechazados. Se comprobó almacenamiento separado en Edge y se repitieron las pruebas de sesión y cambio de cuenta en Vitest.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Migraciones actuales de D1 aplicadas en dos bases nuevas. Copia diaria y recuperación de datos sintéticos en destino marcado. Sin modificación del esquema.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Se conservó la fuente de recuperación, se rechazó una copia incompleta sin afectar el destino y se repitió correctamente al reponer los datos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Huella externa, integridad de los trozos cifrados y marcas del taller verificadas. El borrado de la clienta permanece y el insumo se conserva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md · Reintento tras corte y pérdida de confirmación del plan. Rechazo de inventario divergente y de una segunda restauración. Ensayo sin escritores simultáneos.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Revisión adversarial independiente de código y diseño en contexto separado. Se corrigieron tres Major. La instalación exige una combinación aprobada, la app contrasta el paquete nativo con el JavaScript antes de montar la sesión, y el inventario huérfano bloquea la preparación tras pérdida del recibo. El revisor confirmó las correcciones. Sin Blocker o Major abiertos. Los Minor de ausencia simultánea de módulo y marcador, identificación visual de paquetes y pérdida del recibo se acotan en E-445. Se corrigieron espacios en la clave, aislamiento de variables del ensayo y cobertura de destino marcado con contenido. No se modificaron pantallas. No distribuir una variante que se quede sin montar ante una identidad incorrecta sin diseñar antes su recuperación.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/445",
+      "justification": "#445 en el Project 2. DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Ensayo de instalación, autenticación, persistencia y recuperación con recursos sintéticos. Sin pantalla nueva, acceso real, publicación de la variante aislada ni carga de versiones privadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Cambios limitados a la variante optativa, validación de arranque, módulos de laboratorio y pruebas. Los recorridos de Edge previos a la navegación vigente permanecen fuera de las pruebas satisfactorias.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Se documentó en E-445 el desfase de Ajustes. Los guiones antiguos buscan una pestaña, mientras que Hoy tiene un botón. No se alteraron los guiones ni se contaron como aprobados. El operador debe reconciliar también cuentas y dispositivos después de una recuperación.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Separación de perfiles, MCP e índices omitidos respecto a pruebas ejecutadas. Ver doctor en tareas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "El ensayo interrupted adoption del tag v1.0.0 verifica la recuperación sin perder originales.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Cruce de instalaciones, repetición y destino equivocado, pérdida de confirmación y edición posterior documentados en diseño y E-445.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "El operador controla la combinación aprobada, el destino de recuperación, el recibo y la clave privada. No se agregó escritor ni ruta pública.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Recuperación en base independiente sin cambiar el origen. Verificación de bajas de clientas y de la nueva época. Volver a la instalación original si falla la comprobación.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Operaciones optativas de laboratorio. No se comparten recursos entre talleres. Separación por cuenta dentro de la instalación existente.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Expo resolvió A, B y A en orden y luego rechazó el origen cruzado. Edge con un único contexto y dos orígenes comprobó lectura y borrado aislados.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Se conservan los destinos anteriores. Solo ensayo de la nueva variante. No se habilitan uso real, cron ni carga.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Ignacio solicitó la preparación de la carga y las pruebas de aislamiento de #445. Autorización limitada al ensayo sintético. Se exige aprobación independiente del dueño para datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Restauración cifrada en Miniflare con dos bases, recibo, marcas de propiedad y rotación de época. Se comprueban los datos persistidos y el rechazo de repeticiones.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+      "justification": "Se conserva la política de retención del respaldo. Mapeo y contenido privados excluidos. Registro de borrados de clientas reaplicado. Se necesita conciliación de revocaciones antes de habilitar tráfico.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Mantener el empaquetado y las entradas anteriores, desactivar la preparación y descartar solo el destino sintético fallido. Revertir el cambio de código si falla alguna frontera.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+    "justification": "Reversión verificada en laboratorio. Los destinos antiguos de QA y producción conservaron sus identificadores. El ciclo A → B → A volvió al paquete de origen. Los rechazos no cambiaron la base de destino, el reintento con el trozo completo funcionó y la fuente permaneció intacta durante la restauración. Mantener detenida la activación y volver al binario original sin desinstalarlo. El plan no escribe. No revertir esquemas ni reinstalar datos de otro taller."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/archive/2026-12-17-rehearse-workshop-continuity/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

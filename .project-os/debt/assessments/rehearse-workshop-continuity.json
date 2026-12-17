@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "rehearse-workshop-continuity",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Sin nuevo escritor, servicio ni migración de esquema. Los guiones auxiliares de navegación ya discrepaban del botón de Ajustes en 110c1339. Se registran las limitaciones del ensayo y de activación en E-445."
+}
