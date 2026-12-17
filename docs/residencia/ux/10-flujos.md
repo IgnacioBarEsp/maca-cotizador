@@ -235,6 +235,8 @@ Desde Bienvenida, sin contar la escritura, un toque de invitada, dos para entrar
 
 **F-14 Fechas fuertes.** Un solo interruptor en Ajustes › «Avisos»: «Avisarme antes de fechas fuertes», una semana antes de cada una (#416). Encendido, debajo aparece «Tus fechas», con cuántas avisan; apagado no se ve nada más. La lista va de la más cercana a la más lejana; tocar una abre su hoja con nombre, día y «Avisarme de esta fecha», y «Agregar fecha» abre la misma hoja vacía. Solo las que ella agregó tienen «Quitar fecha», con «Deshacer» en el aviso mientras haya lugar para devolverla. Las de México no se quitan: se les apaga el aviso, y si les cambió el nombre o el día, «Volver a …» los devuelve. El recordatorio abre Precios con la promoción ya escrita, sin guardarla.
 
+**F-01 · Inicio Cotizar (v1.17, P-91).** En laboratorio, el marco abre Cotizar. Desde cero y Por presupuesto solicitan su pantalla en un toque. Un toque en un ramo pide el editor para el primer tamaño aplicable. Para elegir por flor, dos toques abren la lista y eligen una familia en una hoja. El tercero solicita la receta. La búsqueda limita las tarjetas en la misma pantalla. Favorito solicita un cambio reversible en el propio ramo. Hoy, Mis cotizaciones y Por responder abren sus vistas. En escritorio, el resumen lateral también permite abrir una ficha. La nube solicita el detalle del guardado. La vista no borra ni cobra. La ruta actual de Hoy se conserva hasta completar el recorrido.
+
 **F-15 y acceso a F-01 · Navegación del taller (v1.17, P-90).** La selección sigue el destino confirmado por el anfitrión.
 
 | Pantalla | Acción | Lugar | Resultado |
