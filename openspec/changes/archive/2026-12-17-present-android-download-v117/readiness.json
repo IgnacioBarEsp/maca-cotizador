@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 457,
+  "change": "present-android-download-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · OpenSpec 43/43.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Índice, registro y evidencia presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Enlaces relativos comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · E-457 desde Empieza aquí.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Revisión de responsable y alcance de la prueba.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Sin señales en diff ni rutas privadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · FontTools local, licencia OFL, sin dependencias añadidas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Capacidades y degradaciones contrastadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Doctor 14 PASS, 2 WARN, 13 SKIP y sin FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Segunda ejecución estable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · CLI local y validación estricta.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Edge 9/9 con respuesta demorada, salida y reintento.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Tab, Enter, contorno y árbol accesible de estado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · Referencia a 360 y comprobación visual de error, espera y éxito.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-present-android-download-v117/tasks.md · 20 combinaciones de ancho, texto y tema.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Revisión independiente de diseño y código, sin Blocker ni Major.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/457",
+      "justification": "DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "E-457 registra límites de navegación, resultado y estado.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Revisión de contacto, fuentes y alcance de publicación.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Se documenta la diferencia de salto al reintentar.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Se distinguen instalación física y escucha del ensayo automatizado.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Constructor, interrupción y recuperación de transacción.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Geometría y estado contrastados con la referencia A+C′.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Árbol accesible, foco y teclado en Edge, locución sin evaluar.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-457-accion-android.md",
+      "justification": "Respuesta tardía, error 503, ausencia de versión, reintento y salida.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar el componente aislado, pruebas y registro asociado, conservando el resolvedor y las rutas anteriores.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-457-accion-android.md",
+    "justification": "El montaje de prueba importa el control. La exportación sin él mantiene las rutas previas, las cabeceras y 13 recursos. No se activa ninguna instalación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-457-accion-android.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
