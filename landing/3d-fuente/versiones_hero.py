@@ -1,9 +1,19 @@
-"""Genera las variantes de 480 px del héroe a partir de las fotos normalizadas."""
+"""Genera las variantes del catálogo y la portada a partir de las fotos normalizadas."""
 
 import argparse
+import json
 from pathlib import Path
 
 from PIL import Image
+
+
+def guardar_variantes(fotos, nombres, ancho):
+    destino = fotos / str(ancho)
+    destino.mkdir(exist_ok=True)
+    for nombre in sorted(nombres):
+        with Image.open(fotos / nombre) as foto:
+            variante = foto.resize((ancho, ancho), Image.Resampling.LANCZOS)
+            variante.save(destino / nombre, "WEBP", quality=85, method=6)
 
 
 def main():
@@ -13,14 +23,17 @@ def main():
     )
     args = parser.parse_args()
     fotos = args.landing / "assets" / "ramos-norm"
-    destino = fotos / "480"
-    destino.mkdir(exist_ok=True)
-
-    for ramo in ("evy", "frida", "scarlett"):
-        nombre = f"{ramo}.webp"
-        with Image.open(fotos / nombre) as foto:
-            variante = foto.resize((480, 480), Image.Resampling.LANCZOS)
-            variante.save(destino / nombre, "WEBP", quality=85, method=6)
+    catalogo = json.loads((args.landing / "ramos.json").read_text(encoding="utf-8"))
+    portada = {"evy.webp", "frida.webp", "scarlett.webp"}
+    ramos = {
+        Path(foto).name
+        for ramo in catalogo["ramos"]
+        if ramo.get("habilitado", True)
+        for foto in [ramo.get("fotoNormalizada") or ramo.get("foto", "")]
+        if Path(foto).parent.as_posix() == "assets/ramos-norm"
+    }
+    guardar_variantes(fotos, portada, 480)
+    guardar_variantes(fotos, ramos | portada, 600)
 
 
 if __name__ == "__main__":

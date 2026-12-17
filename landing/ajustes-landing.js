@@ -43,11 +43,13 @@
 
   root.dataset.macaEngrane = "libre";
   if (new URL(location.href).searchParams.get("guia") === "compacta") root.dataset.macaGuia = "compacta";
-  document.dispatchEvent(new Event("maca:r3-guia"));
   const header = document.querySelector(".site-header");
-  new ResizeObserver(() => {
-    root.style.setProperty("--r2-cabecera-alto", header.offsetHeight + "px");
-  }).observe(header);
+  const syncHeaderHeight = () => {
+    root.style.setProperty("--r2-cabecera-alto", header.getBoundingClientRect().height + "px");
+  };
+  syncHeaderHeight();
+  new ResizeObserver(syncHeaderHeight).observe(header);
+  document.dispatchEvent(new Event("maca:r3-guia"));
   const setStickyState = () => root.toggleAttribute("data-r2-desplazado", scrollY > 14);
   addEventListener("scroll", setStickyState, {passive:true});
   setStickyState();
