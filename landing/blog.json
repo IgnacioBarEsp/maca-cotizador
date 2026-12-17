@@ -1,0 +1,52 @@
+{
+  "entradas": [
+    {
+      "id": "ig-dia-hombre",
+      "tipo": "destacada",
+      "titulo": "Ramo Día del Hombre y caja de regalo",
+      "texto": "Rosas rojas, crisantemos y eucalipto en papel azul rey acompañados de caja de regalo.",
+      "fecha": "2026-11-19",
+      "url": "https://www.instagram.com/p/Df8n7FHmehS/"
+    },
+    {
+      "id": "fb-hortensias-azules",
+      "tipo": "destacada",
+      "titulo": "Ramo de hortensias azules y rosas blancas",
+      "texto": "Combinación de hortensias azules, rosas blancas y claveles durazno en papel kraft y blanco.",
+      "fecha": "2026-11-16",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=pfbid02oY2H7etpKVyJdQzksYQjjLjoWcNcKZGdu1Hms8Uh4mm9Nem16T8gQJPmLsGdfPS4l&id=61556287291037"
+    },
+    {
+      "id": "ig-ramo-carla",
+      "tipo": "destacada",
+      "titulo": "Versión especial del ramo Carla",
+      "texto": "Gerberas, rosas y claveles en papel salvia y crema con listón personalizado de cumpleaños.",
+      "fecha": "2026-11-07",
+      "url": "https://www.instagram.com/p/DfdOkveGVAp/"
+    },
+    {
+      "id": "fb-lilis-delirio",
+      "tipo": "destacada",
+      "titulo": "Lirios para mi delirio",
+      "texto": "Lirios blancos y rosados con claveles en papel rosa pastel y beige con listón dorado de Feliz cumpleaños.",
+      "fecha": "2026-11-06",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=pfbid036EAqgJctK9ngJHuvnirrabEixim1V7yzes9hCgzK7eRzz84qrh2GU6T5RVA63wK4l&id=61556287291037"
+    },
+    {
+      "id": "ig-reel-equipo",
+      "tipo": "destacada",
+      "titulo": "Detrás de cámaras con el equipo de MACA",
+      "texto": "Un momento de humor del equipo entre pedidos y jornadas en la florería.",
+      "fecha": "2026-11-02",
+      "url": "https://www.instagram.com/reel/DfQ6_WQudjs/"
+    },
+    {
+      "id": "ig-semana-lilis",
+      "tipo": "destacada",
+      "titulo": "Semana de lilis blancas y eucalipto",
+      "texto": "Lilis frescas con eucalipto en papel rosa rubor hechas bajo pedido.",
+      "fecha": "2026-10-31",
+      "url": "https://www.instagram.com/p/DfK-cY9GaJW/"
+    }
+  ]
+}

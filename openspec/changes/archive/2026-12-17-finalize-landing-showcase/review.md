@@ -1,0 +1,21 @@
+# Revisión de la landing
+
+- Ignacio eligió cabecera A con la pestaña ampliada y engrane libre. Reproductor centrado y glifos sin aclaración visible. El texto alterno identifica los controles. Se conserva el foco al cerrar Ajustes.
+- Guía A mantiene el recorrido completo. La variante B junta el enlace a Maps con la escena de entrega. Escritorio anima un método por vez. Móvil anima filas separadas para métodos y turnos. Se conservaron los textos aprobados de la florería.
+- Redes inicia con seis de nueve publicaciones y amplía en el mismo flujo. El foco pasa a la publicación nueva al usar teclado. El Blog sigue abajo.
+- Berenice conserva la reconstrucción aprobada. Se probó el respaldo al simular un 404 de la miniatura. El paquete tiene 22 pares de fotos y 22 pares de GLB. Todas las variantes móviles son menores. Por peso total, fotos 35 % y GLB 64 % de escritorio.
+- Se excluyeron el selector de prototipos, los borradores de seguimiento y ejemplos del Blog, estilos sin consumidor y GLB fuera del catálogo. El verificador de paquete validó recursos, CSP, SEO y copia sin JavaScript. El seguimiento del pedido público abre WhatsApp con una solicitud de folio.
+- DeepSeek V4.1 Flash revisó en contexto independiente los fragmentos de volumen, salto lunar, pagos, ampliación y carga. En el cierre no encontró Blockers ni Majors verificables. Su observación inicial sobre el silencio quedó resuelta al confirmar la separación entre pausar (reproductor) y silenciar (glifo de la barra).
+- La publicación usa la cuenta Pages existente, sin compra ni permiso nuevo. Se comprobó el despliegue anterior por su enlace inmutable y se mantuvo listo como retorno. En la vista previa se comprobó audio con una respuesta 206 y `Content-Range`.
+
+[Issue y selección](https://github.com/IgnacioBarEsp/maca-cotizador/issues/430) · [Vista previa](https://4ddb1c3d.maca-floreria.pages.dev/) · [Retorno comprobado](https://56da06ca.maca-floreria.pages.dev/)
+
+Cloudflare Pages publicó el paquete como [09b14128](https://09b14128.maca-floreria.pages.dev/). Las verificaciones de navegación se ejecutaron sobre el paquete idéntico de vista previa. La carga directa reaprovechó los 268 archivos de ese paquete.
+
+| Revisión visual | Evidencia |
+| --- | --- |
+| Elegido por Ignacio | L-06, cabecera fija A, engrane libre y métodos en filas para móvil. |
+| Huecos y proximidad | Volumen, porcentaje e icono comparten su fila. El reproductor usa un eje central y los turnos no se superponen. |
+| Alcance de los patrones | El botón de Redes amplía en contexto. Los controles de volumen pertenecen al panel. |
+| Símbolo | Nota de música y altavoz nombran canales distintos. Pausar y cambiar pista ocurren en el reproductor. |
+| Familia visual | Se conservan tipos, divisores, medidas de controles y colores de los ambientes de la landing. |

@@ -1,14 +1,14 @@
 {
  "lyla": {
-  "glb": "assets/3d-web-v2/lyla.glb?v=20261210",
+  "glb": "assets/3d-web-v2/lyla.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.034m",
-   "target": "0.002m 0.528m 0m",
+   "orbit": "0deg 85deg 8.484m",
+   "target": "-0.005m 0.542m -0.004m",
    "fov": "8deg"
   }
  },
  "alexia": {
-  "glb": "assets/3d-web-v2/alexia.glb",
+  "glb": "assets/3d-web-v2/alexia.glb?v=20261216acabado",
   "encuadre": {
    "orbit": "0deg 90deg 8.254m",
    "target": "0.001m 0.531m 0m",
@@ -16,31 +16,31 @@
   }
  },
  "yudith": {
-  "glb": "assets/3d-web-v2/yudith.glb",
+  "glb": "assets/3d-web-v2/yudith.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.156m",
-   "target": "-0.001m 0.528m 0m",
+   "orbit": "0deg 95deg 8.190m",
+   "target": "-0.009m 0.515m 0.001m",
    "fov": "8deg"
   }
  },
  "favorito": {
-  "glb": "assets/3d-web-v2/favorito.glb",
+  "glb": "assets/3d-web-v2/favorito.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.355m",
-   "target": "0.000m 0.525m 0m",
+   "orbit": "12deg 65deg 10.062m",
+   "target": "0.004m 0.545m -0.022m",
    "fov": "8deg"
   }
  },
  "dany": {
-  "glb": "assets/3d-web-v2/dany.glb",
+  "glb": "assets/3d-web-v2/dany.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.182m",
-   "target": "-0.003m 0.523m 0m",
+   "orbit": "40deg 45deg 10.238m",
+   "target": "-0.035m 0.548m -0.033m",
    "fov": "8deg"
   }
  },
  "joyce": {
-  "glb": "assets/3d-web-v2/joyce.glb",
+  "glb": "assets/3d-web-v2/joyce.glb?v=20261216acabado",
   "encuadre": {
    "orbit": "0deg 90deg 8.230m",
    "target": "-0.004m 0.532m 0m",
@@ -48,7 +48,7 @@
   }
  },
  "carla": {
-  "glb": "assets/3d-web-v2/carla.glb",
+  "glb": "assets/3d-web-v2/carla.glb?v=20261216acabado",
   "encuadre": {
    "orbit": "0deg 90deg 8.181m",
    "target": "0.000m 0.526m 0m",
@@ -56,7 +56,7 @@
   }
  },
  "roses-y-lilys": {
-  "glb": "assets/3d-web-v2/roses-y-lilys.glb",
+  "glb": "assets/3d-web-v2/roses-y-lilys.glb?v=20261216acabado",
   "encuadre": {
    "orbit": "0deg 90deg 8.205m",
    "target": "-0.001m 0.528m 0m",
@@ -64,114 +64,114 @@
   }
  },
  "docena-de-rosas": {
-  "glb": "assets/3d-web-v2/docena-de-rosas.glb",
+  "glb": "assets/3d-web-v2/docena-de-rosas.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.188m",
-   "target": "0.000m 0.529m 0m",
+   "orbit": "0deg 85deg 8.903m",
+   "target": "-0.001m 0.518m -0.002m",
    "fov": "8deg"
   }
  },
  "scarlett": {
-  "glb": "assets/3d-web-v2/scarlett.glb",
+  "glb": "assets/3d-web-v2/scarlett.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.279m",
-   "target": "0.000m 0.526m 0m",
+   "orbit": "0deg 75deg 9.104m",
+   "target": "-0.001m 0.520m -0.005m",
    "fov": "8deg"
   }
  },
  "zugey": {
-  "glb": "assets/3d-web-v2/zugey.glb",
+  "glb": "assets/3d-web-v2/zugey.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.205m",
-   "target": "-0.001m 0.528m 0m",
+   "orbit": "0deg 65deg 8.342m",
+   "target": "-0.005m 0.550m -0.023m",
    "fov": "8deg"
   }
  },
  "alessandro": {
-  "glb": "assets/3d-web-v2/alessandro.glb",
+  "glb": "assets/3d-web-v2/alessandro.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.131m",
-   "target": "0.000m 0.529m 0m",
+   "orbit": "0deg 55deg 8.241m",
+   "target": "-0.001m 0.570m -0.049m",
    "fov": "8deg"
   }
  },
  "evy": {
-  "glb": "assets/3d-web-v2/evy.glb",
+  "glb": "assets/3d-web-v2/evy.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.230m",
-   "target": "-0.004m 0.523m 0m",
-   "fov": "8deg"
-  }
- },
- "berenice": {
-  "glb": "assets/3d-web-v2/berenice.glb",
-  "encuadre": {
-   "orbit": "0deg 90deg 8.166m",
-   "target": "-0.001m 0.529m 0m",
+   "orbit": "-12deg 85deg 8.862m",
+   "target": "-0.006m 0.519m -0.003m",
    "fov": "8deg"
   }
  },
  "aurora": {
-  "glb": "assets/3d-web-v2/aurora.glb",
+  "glb": "assets/3d-web-v2/aurora.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.304m",
-   "target": "0.001m 0.525m 0m",
+   "orbit": "25deg 55deg 10.995m",
+   "target": "-0.007m 0.575m -0.055m",
    "fov": "8deg"
   }
  },
  "maite": {
-  "glb": "assets/3d-web-v2/maite.glb",
+  "glb": "assets/3d-web-v2/maite.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.206m",
-   "target": "0.000m 0.525m 0m",
+   "orbit": "-12deg 55deg 8.707m",
+   "target": "0.029m 0.579m -0.050m",
    "fov": "8deg"
   }
  },
  "frida": {
-  "glb": "assets/3d-web-v2/frida.glb",
+  "glb": "assets/3d-web-v2/frida.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.330m",
-   "target": "0.003m 0.526m 0m",
+   "orbit": "12deg 45deg 9.692m",
+   "target": "-0.030m 0.492m 0.014m",
    "fov": "8deg"
   }
  },
  "gerberas-pastel": {
-  "glb": "assets/3d-web-v2/gerberas-pastel.glb",
+  "glb": "assets/3d-web-v2/gerberas-pastel.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.279m",
-   "target": "-0.001m 0.526m 0m",
+   "orbit": "12deg 65deg 8.440m",
+   "target": "-.044m .606m -.041m",
    "fov": "8deg"
   }
  },
  "gerberas-redondo": {
-  "glb": "assets/3d-web-v2/gerberas-redondo.glb?v=20261207",
+  "glb": "assets/3d-web-v2/gerberas-redondo.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.328m",
-   "target": "0.005m 0.526m 0m",
+   "orbit": "0deg 75deg 9.012m",
+   "target": "-0.010m 0.548m -0.013m",
    "fov": "8deg"
   }
  },
  "gerbera-corazn": {
-  "glb": "assets/3d-web-v2/gerbera-corazn.glb?v=20261207",
+  "glb": "assets/3d-web-v2/gerbera-corazn.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.328m",
-   "target": "0.002m 0.526m 0m",
+   "orbit": "12deg 55deg 8.918m",
+   "target": "0.001m 0.529m -0.021m",
    "fov": "8deg"
   }
  },
  "noche-estrellada": {
-  "glb": "assets/3d-web-v2/noche-estrellada.glb",
+  "glb": "assets/3d-web-v2/noche-estrellada.glb?v=20261216acabado",
   "encuadre": {
-   "orbit": "0deg 90deg 8.181m",
-   "target": "0.000m 0.529m 0m",
+   "orbit": "0deg 55deg 9.280m",
+   "target": ".007m .557m -.040m",
    "fov": "8deg"
   }
  },
  "mary": {
-  "glb": "assets/3d-web-v2/mary.glb",
+  "glb": "assets/3d-web-v2/mary.glb?v=20261216acabado",
   "encuadre": {
    "orbit": "0deg 90deg 8.107m",
    "target": "0.002m 0.534m 0m",
+   "fov": "8deg"
+  }
+ },
+ "berenice": {
+  "glb": "assets/3d-web-v2/berenice-reconstruido.glb?v=r4",
+  "encuadre": {
+   "orbit": "0deg 74deg 9.1m",
+   "target": "0m 0.50m 0m",
    "fov": "8deg"
   }
  }

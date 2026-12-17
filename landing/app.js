@@ -290,6 +290,7 @@
   const showcaseJumbo = document.getElementById("showcase-jumbo");
   const showcaseWhatsapp = document.getElementById("showcase-whatsapp");
   const showcaseThumbs = document.getElementById("showcase-thumbs");
+  const showcaseSello = document.getElementById("showcase-sello");
 
   // Diálogo de detalle
   const dialogEl = document.getElementById("ramo-dialog");
@@ -340,13 +341,18 @@
   const SCAN_DOWN_MS = 490;
   const SCAN_UP_MS = 620;
   const SCAN_FADE_MS = 140;
-  const POSE_TRANSITION_MS = 650;
+  const SCAN_POSE_OVERLAP_MS = 475;
+  const SCAN_POSE_DURATION_MS = 1480;
+  const SCAN_MAX_FRAME_MS = 105;
   const ROTATE_RAMP_MS = 1200;
   const ROTATE_DEG_PER_SEC = 18;
 
   let catalog = [];
   let modelos3dMap = {};
   let showcaseList = [];
+  // L-05 (nube, 13 dic): modos de «Gíralo en 3D» que MACA elige en ramos.json → "vitrina3d" (ver vitrina-modos.js).
+  let vitrina3dConfig = null;
+  let showcaseModo = { destacado: "fijo", navegacion: "solo", destacadoId: "", sello: "", origen: "exhibicion" };
   let activeShowcaseId = "";
   let showcaseInView = false;
   let showcaseStageVisible = false;
@@ -565,12 +571,34 @@
 
     window.qaCurrentCue = opts.qaCue || momentKey;
     recordSoundEvent(momentKey, file, rateJitter, targetGain, opts.tag || "");
+    // L-04: los granos del lápiz se guardan para cortarlos cuando la flecha deja de dibujarse (stopPencilGrains).
+    const pencilVoice = opts.tag === "lapiz-granular" ? { voice, gainNode } : null;
+    if (pencilVoice) pencilVoices.add(pencilVoice);
     voice.onended = () => {
+      if (pencilVoice) pencilVoices.delete(pencilVoice);
       voice.disconnect();
       gainNode.disconnect();
     };
     voice.start(start);
     return true;
+  }
+
+  const pencilVoices = new Set();
+
+  // L-04 (13 dic): la flecha se detuvo o llegó a la punta; el grano que seguía (dura 232 ms) se apaga en 40 ms
+  // para que el sonido termine con el trazo y no después.
+  function stopPencilGrains() {
+    if (!audioCtx || !pencilVoices.size) return;
+    const now = audioCtx.currentTime;
+    pencilVoices.forEach(({ voice, gainNode }) => {
+      try {
+        gainNode.gain.cancelScheduledValues(now);
+        gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
+        gainNode.gain.linearRampToValueAtTime(0.0001, now + 0.04);
+        voice.stop(now + 0.05);
+      } catch (_err) {}
+    });
+    pencilVoices.clear();
   }
 
   function playSound(rawKey, opts = {}) {
@@ -990,7 +1018,7 @@
 
   async function loadModelos3dMap() {
     try {
-      const data = await fetchConTope("modelos3d.json?v=20261210rt", CATALOGO_ESPERA_MS);
+      const data = await fetchConTope("modelos3d.json?v=20261216berenice-r4", CATALOGO_ESPERA_MS);
       return data && typeof data === "object" && !Array.isArray(data) ? data : {};
     } catch (_err) {
       return {};
@@ -999,7 +1027,8 @@
 
   async function loadRawRamos() {
     try {
-      const data = await fetchConTope("ramos.json?v=20261211l02", CATALOGO_ESPERA_MS);
+      const data = await fetchConTope("ramos.json?v=20261216berenice", CATALOGO_ESPERA_MS);
+      vitrina3dConfig = data && data.vitrina3d && typeof data.vitrina3d === "object" ? data.vitrina3d : null;
       // Un ramo con "habilitado": false no sale en el catálogo ni en «Gíralo en 3D» (Ignacio, 10 dic).
       const visibles = data && Array.isArray(data.ramos) ? data.ramos.filter((r) => r && r.habilitado !== false) : [];
       return visibles.length > 0 ? visibles : FALLBACK_RAMOS;
@@ -1228,6 +1257,9 @@
     img.width = 720;
     img.height = 720;
     img.decoding = "async";
+    img.addEventListener("error", () => {
+      if (img.hasAttribute("srcset")) img.removeAttribute("srcset");
+    });
     const srcset = bouquetSrcset(ramo.foto);
     const sizes = "(max-width: 640px) 46vw, 280px";
     if (index < 2 || !("IntersectionObserver" in window)) {
@@ -1515,6 +1547,10 @@
     return a + (b - a) * t;
   }
 
+  function smoothStep(t) {
+    return t * t * t * (10 + t * (-15 + 6 * t));
+  }
+
   function parseEncuadre(encuadre) {
     if (!encuadre || typeof encuadre !== "object") return { ...UNIFORM_POSE, target: [...UNIFORM_POSE.target] };
     const orbitMatch = String(encuadre.orbit || "").match(/(-?[\d.]+)\s*deg\s+(-?[\d.]+)\s*deg\s+([\d.]+)\s*m/i);
@@ -1531,7 +1567,14 @@
     };
   }
 
-  function createConfiguredModelViewer(ramo, startAtOrigin) {
+  function frontPoseFor(origin) {
+    // Al abrir el giro, conserva el ángulo y deja espacio para el ramo completo.
+    const radiusAtViewerFov = origin.radius * Math.tan(origin.fovDeg * Math.PI / 360)
+      / Math.tan(UNIFORM_POSE.fovDeg * Math.PI / 360);
+    return { ...origin, radius: Math.max(UNIFORM_POSE.radius, radiusAtViewerFov), fovDeg: UNIFORM_POSE.fovDeg };
+  }
+
+  function createConfiguredModelViewer(ramo, pose, scanning) {
     const viewer = document.createElement("model-viewer");
     viewer.setAttribute("src", ramo.modelo3d);
     viewer.setAttribute("alt", `Vista 3D ilustrativa del ramo ${ramo.nombre}`);
@@ -1543,12 +1586,11 @@
     viewer.setAttribute("tone-mapping", "neutral");
     viewer.setAttribute("exposure", "0.96");
     viewer.setAttribute("shadow-softness", "0.95");
+    viewer.setAttribute("camera-target", pose.target.map((value) => `${value.toFixed(3)}m`).join(" "));
+    viewer.setAttribute("camera-orbit", `${pose.thetaDeg}deg ${pose.phiDeg}deg ${pose.radius}m`);
+    viewer.setAttribute("field-of-view", `${pose.fovDeg}deg`);
 
-    if (startAtOrigin && ramo.encuadre && !prefersReducedMotion()) {
-      const origin = parseEncuadre(ramo.encuadre);
-      viewer.setAttribute("camera-target", `${origin.target[0].toFixed(3)}m ${origin.target[1].toFixed(3)}m ${origin.target[2].toFixed(3)}m`);
-      viewer.setAttribute("camera-orbit", `${origin.thetaDeg.toFixed(2)}deg ${origin.phiDeg.toFixed(2)}deg ${origin.radius.toFixed(3)}m`);
-      viewer.setAttribute("field-of-view", `${origin.fovDeg.toFixed(2)}deg`);
+    if (scanning) {
       viewer.setAttribute("min-camera-orbit", "auto 5deg 1.4m");
       viewer.setAttribute("max-camera-orbit", "auto 175deg 35m");
       viewer.setAttribute("min-field-of-view", "5deg");
@@ -1556,9 +1598,6 @@
       viewer.setAttribute("interpolation-decay", "0");
       viewer.setAttribute("shadow-intensity", "0");
     } else {
-      viewer.setAttribute("camera-target", `${UNIFORM_POSE.target[0]}m ${UNIFORM_POSE.target[1]}m ${UNIFORM_POSE.target[2]}m`);
-      viewer.setAttribute("camera-orbit", `${UNIFORM_POSE.thetaDeg}deg ${UNIFORM_POSE.phiDeg}deg ${UNIFORM_POSE.radius}m`);
-      viewer.setAttribute("field-of-view", `${UNIFORM_POSE.fovDeg}deg`);
       viewer.setAttribute("min-camera-orbit", "auto 5deg 1.4m");
       viewer.setAttribute("max-camera-orbit", "auto 175deg 4.2m");
       viewer.setAttribute("min-field-of-view", "20deg");
@@ -1569,7 +1608,7 @@
     return viewer;
   }
 
-  function createViewerMotionController(viewer, stateObj, isVisibleFn) {
+  function createViewerMotionController(viewer, stateObj, isVisibleFn, frontPose) {
     let poseRaf = 0;
     let spinRaf = 0;
     let wheelTimer = 0;
@@ -1731,8 +1770,8 @@
       if (hasMomentum) {
         let omegaTheta = releaseVel.omegaTheta;
         let omegaPhi = releaseVel.omegaPhi;
-        const minPhi = (52 * Math.PI) / 180;
-        const maxPhi = (96 * Math.PI) / 180;
+        const minPhi = (Math.min(52, frontPose.phiDeg) * Math.PI) / 180;
+        const maxPhi = (Math.max(96, frontPose.phiDeg) * Math.PI) / 180;
         viewer.__macaLastRelease = {
           omegaTheta,
           omegaPhi,
@@ -1823,14 +1862,18 @@
       const hVisStart = 2 * fromPose.radius * Math.tan((fromPose.fovDeg * Math.PI) / 360);
       const hVisEnd = 2 * toPose.radius * Math.tan((toPose.fovDeg * Math.PI) / 360);
       viewer.setAttribute("interpolation-decay", "0");
-      let startTs = 0;
+      let previous;
+      let elapsed = 0;
 
       function tickPose(now) {
         poseRaf = 0;
         if (destroyed || isDragging) return;
-        if (!startTs) startTs = now;
-        const t = Math.min(1, (now - startTs) / durationMs);
-        const e = 1 - Math.pow(1 - t, 3);
+        previous ??= now;
+        const maxStep = options.smoothScan ? SCAN_MAX_FRAME_MS : Infinity;
+        elapsed += Math.min(now - previous, maxStep);
+        previous = now;
+        const t = Math.min(1, elapsed / durationMs);
+        const e = options.smoothScan ? smoothStep(t) : 1 - Math.pow(1 - t, 3);
 
         const fovDeg = lerpNum(fromPose.fovDeg, toPose.fovDeg, e);
         const hVis = lerpNum(hVisStart, hVisEnd, e);
@@ -1847,6 +1890,10 @@
           ]
         };
         applyPose(pose);
+        if (options.smoothScan && t > 0.74) {
+          const shadow = smoothStep(Math.min(1, (t - 0.74) / 0.26)) * sombraVisor();
+          viewer.setAttribute("shadow-intensity", shadow.toFixed(3));
+        }
 
         if (t < 1) {
           poseRaf = window.requestAnimationFrame(tickPose);
@@ -1961,9 +2008,11 @@
 
     return {
       applyPose,
+      frontPose,
       tightenUserBounds,
-      transitionToUniformPose(fromPose, onComplete) {
-        animatePoseTransition(fromPose, UNIFORM_POSE, POSE_TRANSITION_MS, {
+      transitionToFrontPose(fromPose, onComplete) {
+        animatePoseTransition(fromPose, frontPose, SCAN_POSE_DURATION_MS, {
+          smoothScan: true,
           tightenOnComplete: true,
           onComplete
         });
@@ -2017,10 +2066,11 @@
     }
   }
 
-  function runGoldenScanReveal({ stageEl, photoWrap, modelWrap, beamEl, onPhaseChange, onScanRevealComplete, onAllDone }) {
+  function runGoldenScanReveal({ stageEl, photoWrap, modelWrap, beamEl, onPhaseChange, onPerspectiveStart, onScanRevealComplete, onAllDone }) {
     let rafId = 0;
     let cancelled = false;
     let revealCommitted = false;
+    let perspectiveStarted = false;
 
     const stageH = stageEl ? stageEl.clientHeight : 360;
     const travelPx = Math.max(1, stageH - 2);
@@ -2044,7 +2094,9 @@
     const totalDownEnd = SCAN_ANTICIPATION_MS + SCAN_DOWN_MS;
     const totalUpEnd = totalDownEnd + SCAN_UP_MS;
     const totalEnd = totalUpEnd + SCAN_FADE_MS;
-    let startTs = 0;
+    const perspectiveStart = totalUpEnd - SCAN_POSE_OVERLAP_MS;
+    let previous;
+    let elapsed = 0;
     let lastPhase = "anticipation";
     if (stageEl) {
       stageEl.__scanPhase = "anticipation";
@@ -2055,8 +2107,9 @@
     function step(now) {
       rafId = 0;
       if (cancelled) return;
-      if (!startTs) startTs = now;
-      const elapsed = now - startTs;
+      previous ??= now;
+      elapsed += Math.min(now - previous, SCAN_MAX_FRAME_MS);
+      previous = now;
 
       if (elapsed < SCAN_ANTICIPATION_MS) {
         const t = Math.max(0, Math.min(1, elapsed / SCAN_ANTICIPATION_MS));
@@ -2070,6 +2123,11 @@
       }
 
       photoWrap.style.transform = "";
+
+      if (!perspectiveStarted && elapsed >= perspectiveStart) {
+        perspectiveStarted = true;
+        onPerspectiveStart?.();
+      }
 
       if (elapsed < totalDownEnd) {
         if (lastPhase !== "scan-down") {
@@ -2213,7 +2271,7 @@
       playSound("roce");
 
       if (action === "front") {
-        controller.animateToPreset({ ...UNIFORM_POSE, target: [...UNIFORM_POSE.target] });
+        controller.animateToPreset(controller.frontPose);
       } else if (action === "top") {
         controller.animateToPreset({ ...TOP_POSE, target: [...TOP_POSE.target] });
       } else if (action === "toggle-rotate") {
@@ -2262,6 +2320,8 @@
   function preloadNextShowcaseModel(currentId) {
     if (showcaseList.length < 2) return;
     if (navigator.connection && navigator.connection.saveData) return;
+    // L-05: con un solo ramo a la vista («solo») nadie llega al siguiente desde la vitrina; no se gastan datos del celular.
+    if (showcaseModo.navegacion === "solo") return;
     const target = showcaseById.get(currentId);
     const idx = target ? showcaseList.indexOf(target) : -1;
     if (idx === -1) return;
@@ -2328,9 +2388,54 @@
       btn.setAttribute("aria-pressed", String(active));
     });
 
-    if (announce && showcaseAnnounceEl) {
-      showcaseAnnounceEl.textContent = `Mostrando ramo ${ramo.nombre} en la vitrina 3D.`;
+    // L-05: el sello solo acompaña al ramo destacado; al pasar a otro con las flechas o la repisa, se quita.
+    const sello = ramo.id === showcaseModo.destacadoId ? showcaseModo.sello : "";
+    if (showcaseSello) {
+      showcaseSello.textContent = sello;
+      showcaseSello.hidden = !sello;
     }
+    actualizarFlechasVitrina();
+
+    if (announce && showcaseAnnounceEl) {
+      showcaseAnnounceEl.textContent = sello
+        ? `Mostrando ramo ${ramo.nombre}, ${sello.toLocaleLowerCase("es-MX")}, en la vitrina 3D.`
+        : `Mostrando ramo ${ramo.nombre} en la vitrina 3D.`;
+    }
+  }
+
+  function vecinoDeVitrina(d) {
+    if (showcaseList.length === 0) return null;
+    const i = showcaseList.findIndex((r) => r.id === activeShowcaseId);
+    return showcaseList[(Math.max(0, i) + d + showcaseList.length) % showcaseList.length];
+  }
+
+  // Las flechas dicen a qué ramo llevan («Ramo siguiente: Alexia»), para el lector de pantalla y el teclado.
+  function actualizarFlechasVitrina() {
+    if (!showcaseStage) return;
+    showcaseStage.querySelectorAll(".vitrina-flecha").forEach((btn) => {
+      const d = btn.classList.contains("vitrina-flecha-prev") ? -1 : 1;
+      const destino = vecinoDeVitrina(d);
+      const base = d < 0 ? "Ramo anterior" : "Ramo siguiente";
+      btn.setAttribute("aria-label", destino && destino.id !== activeShowcaseId ? `${base}: ${destino.nombre}` : base);
+    });
+  }
+
+  // L-05 (prueba en navegador, 13 dic): en «lista» el ramo destacado puede no ser el primero (rotación o "ramo"); en el
+  // celular la repisa corre de lado y su nombre va solo en ella, así que se recorre la repisa hasta dejarlo a la vista.
+  function mostrarRamoActivoEnRepisa() {
+    if (!showcaseThumbs || showcaseModo.navegacion !== "lista") return;
+    const activo = showcaseThumbs.querySelector(".showcase-thumb.is-active");
+    if (!activo || showcaseThumbs.scrollWidth <= showcaseThumbs.clientWidth) return;
+    const caja = showcaseThumbs.getBoundingClientRect();
+    const r = activo.getBoundingClientRect();
+    if (r.left >= caja.left && r.right <= caja.right) return;
+    showcaseThumbs.scrollLeft += r.left - caja.left - (caja.width - r.width) / 2;
+  }
+
+  function resolverModoVitrina() {
+    const modos = window.MacaVitrinaModos;
+    if (!modos) return { destacado: "fijo", navegacion: "solo", destacadoId: (showcaseList.find((r) => r.vitrina === true) || showcaseList[0] || {}).id || "", sello: "", origen: "exhibicion" };
+    return modos.resolver(vitrina3dConfig, showcaseList, new Date(), modos.leerVistaPrevia(window.location.search));
   }
 
   async function mountShowcase3D(ramo) {
@@ -2372,11 +2477,14 @@
       if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
 
       const shouldScan = !scannedRamoIds.has(ramo.id) && Boolean(ramo.encuadre) && !prefersReducedMotion();
-      const viewer = createConfiguredModelViewer(ramo, shouldScan);
+      const originPose = parseEncuadre(ramo.encuadre);
+      const frontPose = frontPoseFor(originPose);
+      const viewer = createConfiguredModelViewer(ramo, shouldScan ? originPose : frontPose, shouldScan);
       const controller = createViewerMotionController(
         viewer,
         showcaseRotateState,
-        () => showcaseInView && !dialogEl.open && !document.hidden
+        () => showcaseInView && !dialogEl.open && !document.hidden,
+        frontPose
       );
       showcaseController = controller;
       attachFirstDragListener(viewer);
@@ -2384,7 +2492,6 @@
       viewer.addEventListener("load", async () => {
         if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
 
-        const originPose = parseEncuadre(ramo.encuadre);
         if (shouldScan) {
           controller.applyPose(originPose);
         }
@@ -2422,19 +2529,22 @@
               onPhaseChange(phaseName) {
                 if (seq === showcaseLoadSeq) showcasePhase = phaseName;
               },
-              onScanRevealComplete() {
+              onPerspectiveStart() {
                 if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
-                showcasePhase = "uniform-transition";
-                finishRevealUI();
-                controller.transitionToUniformPose(originPose, () => {
+                controller.transitionToFrontPose(originPose, () => {
                   if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
                   if (showcaseRotateState.autoRotate && showcaseInView && !prefersReducedMotion()) {
                     showcasePhase = "rotating";
-                    controller.startRotationRamp(UNIFORM_POSE);
+                    controller.startRotationRamp(frontPose);
                   } else {
                     showcasePhase = "ready";
                   }
                 });
+              },
+              onScanRevealComplete() {
+                if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
+                showcasePhase = "uniform-transition";
+                finishRevealUI();
               },
               onAllDone() {
                 showcaseScanCancel = null;
@@ -2531,16 +2641,20 @@
     });
     showcaseThumbs.appendChild(fragment);
 
+    // L-05: modo elegido por MACA. data-vitrina="flechas|lista" en <html> (alternativas internas de K-38) sigue valiendo.
+    showcaseModo = resolverModoVitrina();
+    const navHtml = document.documentElement.dataset.vitrina;
+    if (showcaseModo.navegacion === "solo" && (navHtml === "flechas" || navHtml === "lista")) showcaseModo.navegacion = navHtml;
+    document.documentElement.dataset.vitrinaNav = showcaseModo.navegacion;
+    showcaseSection.dataset.destacado = showcaseModo.destacado;
+
     // K-38 D (10 dic): el ramo de exhibición; el giro se detiene al arrastrar; flechas para data-vitrina="flechas".
-    updateShowcaseMeta(showcaseList.find((r) => r.vitrina === true) || showcaseList[0]);
+    updateShowcaseMeta(showcaseById.get(showcaseModo.destacadoId) || showcaseList.find((r) => r.vitrina === true) || showcaseList[0]);
     if (showcaseStage && !showcaseStage.dataset.k38) {
       showcaseStage.dataset.k38 = "1";
       // K-38 D · sigue girando (Ignacio, 10 dic): al soltarlo, el ramo vuelve a girar como siempre.
       const flechaSvg = (d) => `<svg class="flecha flecha-${d < 0 ? "izquierda" : "derecha"}" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d < 0 ? '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/>' : '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/>'}</svg>`;
-      const vecino = (d) => {
-        const i = showcaseList.findIndex((r) => r.id === activeShowcaseId);
-        return showcaseList[(Math.max(0, i) + d + showcaseList.length) % showcaseList.length];
-      };
+      const vecino = vecinoDeVitrina;
       [-1, 1].forEach((d) => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -2557,6 +2671,7 @@
         });
         showcaseStage.append(btn);
       });
+      actualizarFlechasVitrina();
     }
 
     // Carga perezosa y pausa de render cuando sale de pantalla
@@ -2570,6 +2685,7 @@
             if (entry.isIntersecting && !showcaseLoadedOnce) {
               showcaseLoadedOnce = true;
               showcaseThumbs.querySelectorAll("img[data-src]").forEach(hydrateCardImage);
+              mostrarRamoActivoEnRepisa();
               if (!dialogEl.open) {
                 const current = showcaseById.get(activeShowcaseId) || showcaseList[0];
                 mountShowcase3D(current);
@@ -2682,18 +2798,20 @@
       }
 
       const shouldScan = !scannedRamoIds.has(ramo.id) && Boolean(ramo.encuadre) && !prefersReducedMotion();
-      const viewer = createConfiguredModelViewer(ramo, shouldScan);
+      const originPose = parseEncuadre(ramo.encuadre);
+      const frontPose = frontPoseFor(originPose);
+      const viewer = createConfiguredModelViewer(ramo, shouldScan ? originPose : frontPose, shouldScan);
       const controller = createViewerMotionController(
         viewer,
         dialogRotateState,
-        () => dialogEl.open && !dialog3dWrap.hidden && !document.hidden
+        () => dialogEl.open && !dialog3dWrap.hidden && !document.hidden,
+        frontPose
       );
       dialogController = controller;
       attachFirstDragListener(viewer);
 
       viewer.addEventListener("load", async () => {
         if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-        const originPose = parseEncuadre(ramo.encuadre);
         if (shouldScan) {
           controller.applyPose(originPose);
         }
@@ -2722,15 +2840,18 @@
             photoWrap: dialogPhotoWrap,
             modelWrap: dialog3dWrap,
             beamEl: dialogScanBeam,
+            onPerspectiveStart() {
+              if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
+              controller.transitionToFrontPose(originPose, () => {
+                if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
+                if (dialogRotateState.autoRotate && !prefersReducedMotion()) {
+                  controller.startRotationRamp(frontPose);
+                }
+              });
+            },
             onScanRevealComplete() {
               if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
               finishDialogUI();
-              controller.transitionToUniformPose(originPose, () => {
-                if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-                if (dialogRotateState.autoRotate && !prefersReducedMotion()) {
-                  controller.startRotationRamp(UNIFORM_POSE);
-                }
-              });
             },
             onAllDone() {
               dialogScanCancel = null;
@@ -3235,6 +3356,7 @@
     scrollSoundsEnabled: () => soundEnabled,
     playScrollCue,
     playPencilGrain,
+    stopPencilGrains,
     updateScrollBreeze,
     stopScrollBreeze,
     getSoundEventLog: () => soundEventLog.slice(),
@@ -3262,7 +3384,8 @@
         phase: showcasePhase,
         scannedIds: Array.from(scannedRamoIds),
         inView: showcaseInView,
-        stageVisible: showcaseStageVisible
+        stageVisible: showcaseStageVisible,
+        modo: { ...showcaseModo }
       };
     },
     getIntroState() {

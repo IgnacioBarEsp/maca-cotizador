@@ -1,0 +1,36 @@
+# public-florist-showcase Specification
+
+## Purpose
+TBD - created by archiving change finalize-landing-showcase. Update Purpose after archive.
+## Requirements
+### Requirement: Navegación y medios del escaparate
+
+La landing SHALL mantener visible la navegación, distinguir la pestaña elegida y ofrecer fotos y vistas 3D adaptadas a cada dispositivo.
+
+#### Scenario: Abrir Berenice desde móvil
+
+- **WHEN** la visitante abre el ramo y cambia a 3D
+- **THEN** la foto y el GLB SHALL cargar con sus recursos ligeros y el botón SHALL permitir volver a la foto.
+
+### Requirement: Guía y actividad de la tienda
+
+La landing SHALL conservar la guía animada y ampliar las publicaciones en contexto.
+
+#### Scenario: Consultar métodos de pago
+
+- **WHEN** la visitante llega a «Paga como prefieras»
+- **THEN** los métodos SHALL aparecer uno por vez en escritorio. En móvil SHALL aparecer progresivamente, en filas separadas, como los dos turnos de entrega.
+
+#### Scenario: Ver publicaciones anteriores
+
+- **WHEN** hay más publicaciones que las mostradas y la visitante solicita ver más
+- **THEN** la landing SHALL añadirlas antes del Blog conservando el desplazamiento de la página.
+
+### Requirement: Ajustes independientes de audio y luz
+
+El panel SHALL permitir reproducir y cambiar pista, ajustar volúmenes y silenciar cada canal por separado.
+
+#### Scenario: Sostener la luna
+
+- **WHEN** termina la pulsación sostenida sobre la luna
+- **THEN** el salto SHALL comenzar de inmediato y la vibración SHALL coincidir en los dispositivos que la admiten.

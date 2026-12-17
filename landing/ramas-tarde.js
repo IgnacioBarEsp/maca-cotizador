@@ -29,11 +29,18 @@
     let c = { ...CFG.base, col: { ...CFG.base.col }, gen: { ...CFG.base.gen } };
     const mezcla = (x) => { if (x) c = { ...c, ...x, col: { ...c.col, ...(x.col || {}) }, gen: { ...c.gen, ...(x.gen || {}) } }; };
     mezcla(V.flor[d.ramasFlor]); mezcla(V.color[d.ramasColor]); mezcla(V.lugar[d.ramasLugar]); mezcla(V.salida[d.ramasSalida]); mezcla(V.sombra[d.ramasSombra]);
+    // Ronda 2. El escritorio conserva las gerberas, máscaras y sombra del arco original.
+    c.arco = { ...CFG.movil.arco, soloMovil:false, izquierda:0.56, derecha:0.34,
+      op:0.87, hoja:1.13, flor:1.03, tallito:18, sombra:{ dx:3, dy:5, blur:2, op:0.24 } };
+    if (!c.sombra) c.arco.sombra = null;
     if (MOVIL.matches) { c.opMovil = CFG.movil.opMovil; c.gen = { ...c.gen, ...CFG.movil.gen }; c.arco = { ...CFG.movil.arco }; if (!c.sombra) c.arco.sombra = null;
       // Producción (Ignacio, 10 dic): en el celular las ramas de las orillas son chicas y van a los lados; sin sombra y
       // sin viento con el scroll nadie nota la diferencia y el teléfono deja de animar cada hoja. El arco del héroe
       // conserva su sombra.
-      c.sombra = null; c.scroll = "quieto"; }
+    }
+    // Ronda 3: las ramas laterales solo crecen y se deshacen. El arco conserva su propia sombra.
+    c.sombra = null;
+    c.scroll = "quieto";
     return c;
   };
 
@@ -236,11 +243,19 @@
   // las orillas.
   const aplicar = () => {
     if (!E) return;
-    const on = document.body.dataset.atmosphere === "atardecer", enArco = !!(E.arco && E.arco.visible && E.A.relevo !== false);
-    if (!on) { if (dentro) { E.ramas.forEach(sale); if (E.arco) sale(E.arco); } dentro = false; return; }
+    const on = document.body.dataset.atmosphere === "atardecer";
+    const expected = window.MacaAtmosphere?.getState().atmosphere || "atardecer";
+    const enArco = Boolean(E.arco && visibleArco && (document.body.dataset.activeView || "home") === "home");
+    if (!on || expected !== "atardecer") { if (dentro) { E.ramas.forEach(sale); if (E.arco) sale(E.arco); } dentro = false; return; }
     dentro = true;
-    if (E.arco && (E.arco.visible || E.arco.tl.progress() > 0)) enciende(E.arco, E.A.op ?? 0.92);
-    E.ramas.forEach((r) => { if (enArco) { if (r.tl.progress() > 0) atenua(r); else { r.svg.style.setProperty("--rama-op", "0"); dormir(r, true); } } else enciende(r, opMax()); });
+    if (E.arco && enArco) {
+      if (!E.arco.op) enciende(E.arco, E.A.op ?? 0.92);
+    } else if (E.arco?.op) atenua(E.arco);
+    E.ramas.forEach((r) => {
+      if (enArco) {
+        if (r.op) atenua(r);
+      } else if (r.op !== opMax()) enciende(r, opMax());
+    });
   };
   const ver = () => { if (!listo) return; const on = document.body.dataset.atmosphere === "atardecer"; if (on && !E) construir(); if (on || dentro) aplicar(); else dentro = false; };
   const ponerArco = () => { if (E && E.A && !E.arco && visibleArco) { E.arco = hacerArco(E); if (E.arco) E.arco.visible = true; } };
@@ -259,6 +274,7 @@
     if (!listo) { listo = true; ver(); } else if (dentro) aplicar();
   }, { threshold: [0, 0.2, 0.35, 0.5, 0.7] }).observe(stage);
   new MutationObserver(ver).observe(document.body, { attributes: true, attributeFilter: ["data-atmosphere", "data-active-view"] });
+  document.addEventListener("maca:r2-luz-visible", ver);
   // Al pasar entre celular y web cambian el tamaño de las ramas y el arco: se vuelven a hacer. Si cambia el ancho del
   // héroe en el celular (al girar la pantalla), se rehace solo el arco.
   MOVIL.addEventListener("change", rehacer);

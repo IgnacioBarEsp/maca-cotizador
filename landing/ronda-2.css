@@ -1,0 +1,72 @@
+
+@property --r2-foco { syntax:"<color>"; inherits:true; initial-value:transparent; }
+@property --r2-resplandor { syntax:"<color>"; inherits:true; initial-value:transparent; }
+@property --r2-cristal { syntax:"<color>"; inherits:true; initial-value:transparent; }
+
+body[data-atmosphere="dia"] {
+  --r2-foco:#fff0bc7a; --r2-resplandor:#e7ba7144; --r2-cristal:#f8f3e5bd; --r2-cristal-solido:#f6f0e5;
+}
+body[data-atmosphere="atardecer"] {
+  --r2-foco:#ffd3a982; --r2-resplandor:#d88b845e; --r2-cristal:#f7e4dfc2; --r2-cristal-solido:#f1ddd8;
+}
+body[data-atmosphere="noche"] {
+  --r2-foco:#c4ddf763; --r2-resplandor:#6e97d258; --r2-cristal:#1a293ed9; --r2-cristal-solido:#202d43;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --r2-foco:#e3d7fb59; --r2-resplandor:#aa91d74a; --r2-cristal:#251f38da; --r2-cristal-solido:#29233a;
+}
+
+html[data-maca-cabecera-scroll="fija"] body .site-header {
+  position:sticky !important; inset-block-start:0; z-index:31;
+}
+html[data-maca-cabecera-scroll="pagina"] body .site-header {
+  position:relative !important;
+}
+html[data-maca-cabecera-scroll="fija"] { scroll-padding-top:var(--r2-cabecera-alto, 78px); }
+html[data-maca-cabecera-scroll="fija"] .site-header::before {
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+  background:var(--r2-cristal);
+  box-shadow:0 1px color-mix(in srgb,var(--preview-ink) 15%,transparent),0 6px 20px #15182912;
+  backdrop-filter:blur(15px) saturate(1.18);
+  opacity:0; transition:opacity 210ms ease, --r2-cristal var(--sync-ms,520ms) ease;
+}
+html[data-maca-cabecera-scroll="fija"][data-r2-desplazado] .site-header::before { opacity:1; }
+@supports not (backdrop-filter:blur(5px)) {
+  html[data-maca-cabecera-scroll="fija"] .site-header::before { background:var(--r2-cristal-solido); }
+}
+@media (prefers-reduced-transparency:reduce) {
+  html[data-maca-cabecera-scroll="fija"] .site-header::before {
+    background:var(--r2-cristal-solido); backdrop-filter:none;
+  }
+}
+
+/* La escena conserva el mismo suelo y los mismos materiales del ramo. */
+.maca-preview-scenery {
+  inset:-5% -3% 5%;
+  background:
+    radial-gradient(ellipse var(--r2-ovalo,45% 42%) at 50% 57%,var(--r2-foco),transparent 95%),
+    radial-gradient(ellipse var(--r2-borde,53% 48%) at 50% 58%,var(--r2-resplandor),transparent 89%);
+  transition:--r2-foco var(--sync-ms,520ms) ease,--r2-resplandor var(--sync-ms,520ms) ease,opacity 260ms ease;
+}
+html[data-maca-halo="original"] .maca-preview-scenery { opacity:0; }
+html[data-maca-halo="difuso"] .maca-preview-scenery { --r2-ovalo:40% 42%; --r2-borde:50% 46%; opacity:.85; }
+html[data-maca-halo="ancho"] .maca-preview-scenery { --r2-ovalo:55% 37%; --r2-borde:61% 45%; opacity:.96; }
+@media(max-width:679px) { .maca-preview-scenery { inset:-4% 0 8%; } }
+
+.r2-motivo { display:block; pointer-events:none; user-select:none; overflow:visible; }
+.r2-motivo-arco { position:absolute; inset:0; z-index:0; }
+.r2-motivo-lateral { position:fixed; z-index:1; top:13vh; height:72vh; }
+.r2-motivo-izquierda { left:0; }
+.r2-motivo-derecha { right:0; }
+@media (max-width:679px) { .r2-motivo-lateral { top:15vh; height:65vh; opacity:.81; } }
+
+html[data-luz-vt][data-r2-luz-hacia="noche"]::view-transition-group(root),
+html[data-luz-vt][data-r2-luz-hacia="noche"]::view-transition-image-pair(root),
+html[data-luz-vt][data-r2-luz-hacia="noche"]::view-transition-old(root),
+html[data-luz-vt][data-r2-luz-hacia="noche"]::view-transition-new(root) {
+  animation-duration:620ms; animation-timing-function:cubic-bezier(.33,.03,.21,.98);
+}
+@media (prefers-reduced-motion:reduce) {
+  .r2-motivo { display:none !important; }
+  .maca-preview-scenery,html[data-maca-cabecera-scroll="fija"] .site-header::before { transition:none; }
+}
