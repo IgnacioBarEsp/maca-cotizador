@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es-MX" data-catalogo="repisa">
+<html lang="es-MX" data-catalogo="repisa" data-maca-cabecera="d" data-maca-panel="c" data-maca-cabecera-scroll="fija" data-maca-indicador="escala" data-maca-guia="original" data-maca-halo="difuso">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -65,9 +65,9 @@
   <link rel="stylesheet" href="fuentes.css" media="print" id="fuentes-diferidas">
   <noscript><link rel="stylesheet" href="fuentes.css"><style>.landing-view[hidden] { display: block !important; } .bouquet-skeleton { display: none !important; } .bouquet-grid { min-height: 0 !important; }</style></noscript>
   <link rel="stylesheet" href="styles.css?v=20261211l03">
-  <link rel="stylesheet" href="landings.css?v=20261211l03">
+  <link rel="stylesheet" href="landings.css?v=20261216r5g">
   <link rel="stylesheet" href="audio-controls.css?v=20261208b">
-  <link rel="stylesheet" href="luz-de-tarde.css?v=20261210vt2">
+  <link rel="stylesheet" href="luz-de-tarde.css?v=20261216r5i">
   <link rel="stylesheet" href="luz-cielo.css?v=20261209a">
   <link rel="stylesheet" href="tanda-2.css?v=20261210p10">
   <script>
@@ -106,6 +106,10 @@
       }
     })();
   </script>
+<link rel="stylesheet" href="blog.css?r3">
+  <link rel="stylesheet" href="prototipos.css">
+  <link rel="stylesheet" href="ronda-2.css">
+  <link rel="stylesheet" href="ronda-3.css?v=r5e">
 </head>
 <body data-section="hero" data-mood="" data-active-view="home">
   <script>
@@ -285,9 +289,9 @@
           <h2 id="audio-settings-title">Sonido y ambiente</h2>
           <div class="audio-channel">
             <label for="music-volume">Música</label>
-            <input type="range" id="music-volume" min="0" max="100" value="22" class="audio-range">
+            <input type="range" id="music-volume" min="0" max="100" value="35" class="audio-range">
             <div class="audio-readout">
-              <input type="number" id="music-volume-value" min="0" max="100" value="22" aria-label="Porcentaje de volumen de música">
+              <input type="number" id="music-volume-value" min="0" max="100" value="35" aria-label="Porcentaje de volumen de música">
               <span aria-hidden="true">%</span>
             </div>
           </div>
@@ -305,10 +309,10 @@
                 <p class="player-track-name" id="track-name-c">Afternoon Bloom</p>
               </div>
               <div class="player-actions player-actions-3" role="group" aria-label="Controles de la pista">
-                <button type="button" class="player-btn" data-action="restart" aria-label="Volver al inicio de la pista">
+                <button type="button" class="player-btn" data-action="previous" aria-label="Pista anterior">
                   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-                    <path d="M3 3v5h5"/>
+                    <path d="M6 5v14"/>
+                    <path d="M18 6l-9 6 9 6V6z"/>
                   </svg>
                 </button>
                 <button type="button" class="player-btn player-btn-play" data-action="toggle" aria-pressed="false" aria-label="Reproducir Afternoon Bloom">
@@ -446,17 +450,17 @@
 
           <div class="filter-bar" role="group" aria-label="Filtrar ramos por estilo">
             <button type="button" class="filter-pill is-active" data-filter="todos" aria-pressed="true">
-              Todos <span class="filter-count" data-count="todos">(20)</span>
+              Todos <span class="filter-count" data-count="todos">(22)</span>
             </button>
             <button type="button" class="filter-pill" data-filter="redondo" aria-pressed="false">
-              <span class="filter-label-larga">Ramo redondo</span><span class="filter-label-corta">Redondo</span> <span class="filter-count" data-count="redondo">(13)</span>
+              <span class="filter-label-larga">Ramo redondo</span><span class="filter-label-corta">Redondo</span> <span class="filter-count" data-count="redondo">(14)</span>
             </button>
             <button type="button" class="filter-pill" data-filter="bouquet" aria-pressed="false">
               <span class="filter-label-larga">Bouquet abierto</span><span class="filter-label-corta">Abierto</span> <span class="filter-count" data-count="bouquet">(7)</span>
             </button>
           </div>
 
-          <p id="catalog-status" class="sr-only" aria-live="polite">Mostrando 20 ramos.</p>
+          <p id="catalog-status" class="sr-only" aria-live="polite">Mostrando 22 ramos.</p>
 
           <!-- L-03 B: esqueleto del catálogo mientras llega ramos.json; app.js lo reemplaza por las tarjetas. Aparece solo si
                la espera pasa de 300 ms. -->
@@ -477,7 +481,7 @@
       <section id="vitrina-3d" class="section showcase-3d story-section" data-story="vitrina" aria-labelledby="vitrina-titulo" hidden>
         <div class="container">
           <div class="showcase-head">
-            <h2 id="vitrina-titulo">Gíralo en 3D</h2>
+            <h2 id="vitrina-titulo">Recomendación de MACA</h2>
           </div>
 
           <div class="showcase-card">
@@ -503,6 +507,7 @@
 
             <div class="showcase-info-col">
               <p id="showcase-announce" class="sr-only" aria-live="polite"></p>
+              <p id="showcase-sello" class="vitrina-sello" hidden></p>
               <p id="showcase-style" class="dialog-style"></p>
               <h3 id="showcase-name" class="showcase-name"></h3>
               <p id="showcase-desc" class="showcase-desc"></p>
@@ -704,6 +709,7 @@
         <button type="button" class="footer-view-link" data-switch-view="resenas">Reseñas</button>
         <button type="button" class="footer-view-link" data-switch-view="redes">Redes</button>
         <button type="button" class="footer-view-link" data-switch-view="nosotras">Nosotras</button>
+        <a class="footer-view-link r3-footer-seguimiento" href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp</a>
       </nav>
     </div>
   </footer>
@@ -809,11 +815,17 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=20261211l03" defer></script>
-  <script src="landings.js?v=20261211l03" defer></script>
-  <script src="luz-de-tarde.js?v=20261210l01p" defer></script>
+  <script src="vitrina-modos.js" defer></script>
+  <script src="blog.js?r3" defer></script>
+  <script src="app.js?v=20261216r5k" defer></script>
+  <script src="landings.js?v=20261216r5h" defer></script>
+  <script src="luz-de-tarde.js?v=20261216r5l" defer></script>
   <script src="luz-cielo.js?v=20261210l01p" defer></script>
-  <script src="luz-interacciones.js?v=20261210l01p" defer></script>
-  <script src="luz-arco.js?v=20261210rt" defer></script>
+  <script src="luz-interacciones.js?v=20261210l01p-r5" defer></script>
+  <script src="luz-arco.js?v=20261216r5f" defer></script>
+<script src="vendor/gsap/gsap.min.js?v=3.15.1" defer></script>
+  <script src="ambientes-r2.js?v=20261216r5h" defer></script>
+  <script src="ajustes-landing.js?v=20261216r5l" defer></script>
+  <script src="ronda-3.js" defer></script>
 </body>
 </html>

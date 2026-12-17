@@ -36,9 +36,9 @@
   const CARGA_MS = 900; // jalar la luna más allá del final del arco llena el aro en este tiempo
   const SPAN = P2[0] - P0[0];
   const RADIO = 12;
-  const HOLD_MS = 1500;
+  const HOLD_MS = 560;
   const TOQUE_MS = 220; // más que esto sobre la luna en Noche ya es «sostener», no un toque
-  const AVISO_MS = 150; // el aro y el agacharse empiezan después de esto, para que un toque rápido no se vea
+  const AVISO_MS = 110; // el aro y el agacharse empiezan después de esto, para que un toque rápido no se vea
   const MOVER_PX = 6;
   const STOP = { dia: 0.25, atardecer: 0.52, noche: 0.8, madrugada: 0.87 };
   const PALETA = {
@@ -231,12 +231,12 @@
     };
 
     // El brinco del huevo: parábola hacia adelante (o de regreso), estirado al salir y aplastado al caer.
-    c.brincar = (haciaNido, conPop, alTerminar) => {
+    c.brincar = (haciaNido, conPop, alTerminar, rapido = false) => {
       c.parar();
-      if (conPop) { pop(c); if (haciaNido && !ARCO && !reducido()) popCuello(c); }
+      if (conPop) { pop(c, rapido); if (haciaNido && !rapido && !ARCO && !reducido()) popCuello(c); }
       const fin = () => { c.alCortar = null; c.nido = haciaNido; c.t = 1; c.sx = c.sy = 1; c.dy = 0; c.giro = 0; c.dibujar(); c.raf = 0; alTerminar?.(); };
       if (reducido()) { fin(); return; }
-      const DUR = 440;
+      const DUR = rapido ? 235 : 440;
       const t0 = performance.now();
       const desde = c.desde || [0, 0]; // si se jaló la luna (más allá del arco o desde el nido), sale de donde quedó
       c.desde = null;
@@ -254,6 +254,7 @@
         if (haciaNido && !ARCO) apreton(c, u);
         c.dibujar([bx + desde[0] * w, by + desde[1] * w]);
         if (k < 1) { c.raf = window.requestAnimationFrame(vuelo); return; }
+        if (rapido) { fin(); return; }
         c.nido = haciaNido; c.giro = 0;
         let s = -0.16; let sv = 0; let prev = performance.now();
         const asentar = () => c.raf = window.requestAnimationFrame(cae);
@@ -305,9 +306,9 @@
   }
 
   // «Pop»: una onda que se abre y ocho chispas que salen de donde estaba la luna.
-  function pop(c) {
+  function pop(c, rapido = false) {
     if (reducido() || typeof c.onda.animate !== "function") return;
-    c.onda.animate([{ transform: "scale(1)", opacity: 0.85 }, { transform: "scale(2.3)", opacity: 0 }], { duration: 460, easing: "cubic-bezier(.2,.8,.3,1)" });
+    c.onda.animate([{ transform: "scale(1)", opacity: 0.85 }, { transform: "scale(2.3)", opacity: 0 }], { duration: rapido ? 260 : 460, easing: "cubic-bezier(.2,.8,.3,1)" });
     const [x, y] = c.nido ? NIDO : punto(1);
     c.chispas.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     for (let i = 0; i < 8; i += 1) {
@@ -319,7 +320,7 @@
       const anim = s.animate([
         { transform: "translate(0, 0) scale(1)", opacity: 1 },
         { transform: `translate(${(Math.cos(ang) * dist).toFixed(1)}px, ${(Math.sin(ang) * dist).toFixed(1)}px) scale(.35)`, opacity: 0 },
-      ], { duration: 420 + Math.random() * 140, easing: "cubic-bezier(.15,.7,.3,1)" });
+      ], { duration: rapido ? 260 : 420 + Math.random() * 140, easing: "cubic-bezier(.15,.7,.3,1)" });
       anim.onfinish = () => s.remove();
     }
   }
@@ -327,7 +328,7 @@
   // ---------- Gestos ----------
   function escuchar(c) {
     let abajo = false; let id = null; let x0 = 0; let y0 = 0; let modo = null; let agarre = 0;
-    let sost = 0; let t0Press = 0; let puedeSostener = false; let popHecho = false; let muestras = []; let mezclaNido = 0;
+    let sost = 0; let t0Press = 0; let puedeSostener = false; let popHecho = false; let muestras = []; let mezclaNido = 0; let tipoPuntero = "";
     let carga = 0; let cargaRaf = 0; let crudoAhora = 0; let tCarga = 0; let puedeCargar = false; let puedeVolver = false; let tiron = 0;
     let sX = 0; let xAgarre = 0; // salida del nido: la luna sigue al dedo por la línea del brinco y luego por el arco
     const local = (e) => { const r = c.arco.getBoundingClientRect(); return [(e.clientX - r.left) * (ANCHO / r.width), (e.clientY - r.top) * (40 / r.height)]; };
@@ -369,7 +370,8 @@
           c.aro.style.setProperty("--aro", "0%"); c.aro.style.setProperty("--aro-op", "0");
           const aNido = !c.nido;
           destino = aNido ? "madrugada" : "noche";
-          c.brincar(aNido, true, () => { c.gesto = false; pintarTodos(); });
+          if (tipoPuntero === "touch") navigator.vibrate?.(12);
+          c.brincar(aNido, true, () => { c.gesto = false; pintarTodos(); }, true);
           ir(destino);
           pintarTodos();
           return;
@@ -423,6 +425,7 @@
       if (e.button > 0) return;
       c.parar();
       c.guiado = false;
+      tipoPuntero = e.pointerType;
       abajo = true; id = e.pointerId; modo = null; popHecho = false; muestras = [];
       t0Press = performance.now();
       [x0, y0] = local(e);

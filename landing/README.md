@@ -348,3 +348,11 @@ Ejecuta `node landing/qa-paquete.mjs <paquete>` desde la raíz del repositorio: 
 ### Search Console: verificación por archivo
 
 El archivo de verificación de la propiedad `https://maca-floreria.pages.dev/` es [`googlef6e9a120f747c528.html`](googlef6e9a120f747c528.html): 53 bytes, sin salto de línea final. Se publicó el 10 de diciembre de 2026 (despliegue `fe175453`) y debe viajar sin cambios en cada publicación; `qa-paquete.mjs` falla si falta o cambia. Cloudflare Pages responde 308 en la ruta con `.html` y lleva a la misma ruta sin extensión, del mismo sitio, que devuelve 200 con el texto exacto. La ayuda de Google se contradice sobre si sigue redirecciones del mismo dominio: si **Verificar** falla por eso, sirve la ruta con `.html` sin redirigir desde `functions/` o usa la etiqueta meta. Pendiente para Ignacio: pulsar **Verificar** en [Search Console](https://search.google.com/search-console/) y enviar `https://maca-floreria.pages.dev/sitemap.xml` en Sitemaps. Un dominio propio necesitará su propia propiedad; la propiedad de tipo dominio requiere DNS, no archivo. [Instrucciones de Google](https://support.google.com/webmasters/answer/9008080?hl=es).
+
+## Ronda final del escaparate
+
+La ronda del [issue #430](https://github.com/IgnacioBarEsp/maca-cotizador/issues/430) se publicó como [09b14128](https://09b14128.maca-floreria.pages.dev/). Reúne cabecera fija A, sonido y luz, guía, Redes y Berenice. El catálogo carga 22 pares de fotos y modelos. Las rutas con folio abren una consulta por WhatsApp mientras la página pública de seguimiento siga en prototipo. El punto de retorno es [56da06ca](https://56da06ca.maca-floreria.pages.dev/).
+
+La revisión [2b44729b](https://2b44729b.maca-floreria.pages.dev/) bajó la pausa de la cinta de Reseñas, dejó el mazo táctil en desplazamiento nativo y recuperó el aviso de música junto al engrane. Día y Noche muestran sus costados una sola vez al bajar del arco. Para revertir solo esta revisión, usa [09b14128](https://09b14128.maca-floreria.pages.dev/).
+
+La revisión [63465a3e](https://63465a3e.maca-floreria.pages.dev/) publica el reverso de Lyla, con GLB de escritorio y móvil, junto al cierre automático del aviso de música y al volumen inicial de 35 %. Los GLB siguen en la carpeta local de recursos de publicación. El respaldo inmediato es [288eae9e](https://288eae9e.maca-floreria.pages.dev/).

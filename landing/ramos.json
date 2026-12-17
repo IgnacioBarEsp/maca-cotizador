@@ -1,5 +1,11 @@
 {
  "nota": "Datos públicos: sin precios, costos ni recetas. MACA autorizó publicar sus fotos y reseñas (confirmado el 9 de diciembre de 2026).",
+ "vitrina3d": {
+  "destacado": "fijo",
+  "navegacion": "solo",
+  "sello": "",
+  "rotacion": []
+ },
  "ramos": [
   {
    "id": "lyla",
@@ -123,10 +129,10 @@
    "id": "berenice",
    "nombre": "Berenice",
    "descripcion": "Bouquet abierto con rosas moradas, rosas blancas y dolar. Estilo bouquet doble.",
-   "foto": "assets/ramos/berenice.webp",
+   "foto": "assets/ramos/berenice-v2.webp",
    "tecnica": "Bouquet abierto",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/berenice.webp"
+   "fotoNormalizada": "assets/ramos-norm/berenice-v2.webp"
   },
   {
    "id": "aurora",
@@ -166,7 +172,6 @@
   },
   {
    "id": "gerberas-redondo",
-   "habilitado": false,
    "nombre": "Gerberas redondo",
    "descripcion": "Ramo redondo con gerberas tonos rosas surtidos, surtidos (anat, chabela, vikingos, etc.) y anojos de clavo. Estilo redondo de picos.",
    "foto": "assets/ramos/gerberas-redondo.webp",
@@ -176,7 +181,6 @@
   },
   {
    "id": "gerbera-corazn",
-   "habilitado": false,
    "nombre": "Gerbera corazón",
    "descripcion": "Ramo con base de cartón o unicel con gerberas rosas y blancas. Estilo con picos.",
    "foto": "assets/ramos/gerbera-corazn.webp",

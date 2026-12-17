@@ -1,0 +1,35 @@
+# E-086 · Landing L-06
+
+Playwright con Edge emulado a 360 × 800 y a 1440 px de ancho. Vista previa final de Pages y verificación posterior en producción.
+
+- El modal abre la foto y el GLB de Berenice en móvil.
+- En escritorio los métodos se ven uno por vez; en móvil aparecen por renglón, igual que los dos turnos.
+- Redes amplía de seis a nueve publicaciones y conserva el foco al usar teclado.
+- En la pulsación sostenida sobre la luna, el salto y la señal táctil empiezan juntos en la emulación móvil.
+
+Los 22 pares de imágenes y 22 pares de modelos respondieron en Pages. Cada variante móvil pesa menos. Se comprobó la respuesta 206 del audio y la versión anterior conservada.
+
+[Revisión de la landing](../../../openspec/changes/archive/2026-12-17-finalize-landing-showcase/review.md) · [Despliegue](https://09b14128.maca-floreria.pages.dev/)
+
+## Ajustes después de la prueba de Ignacio
+
+- El aviso recupera el velo original de pantalla completa, la frase centrada y su flecha dibujada. El recorte del velo y la flecha siguen al engrane. La música empieza con un gesto explícito en la frase o en el engrane. El cierre por desplazamiento o Escape mantiene la visita en silencio.
+- En Reseñas, la cinta ocupa todo el ancho y la pausa queda debajo, con objetivo de 48 × 48 px. El mazo usa scroll y snap nativos en pantallas táctiles. Sus flechas miden los destinos en cada paso.
+- La pulsación lunar pide 560 ms. El salto dura 235 ms y la señal háptica arranca con él.
+- En Día y Noche, al bajar más allá del arco se reproducen los costados una vez por entrada. Volver a subir y bajar en la misma pestaña conserva esa cuenta.
+
+La captura de Ignacio mostraba el hueco a la derecha de la cinta. Las mediciones posteriores cubrieron los anchos 390 y 1440. WebKit con perfil de iPhone 13 comprobó las flechas del mazo. Edge con la misma pantalla comprobó el gesto táctil y las flechas. El iPhone físico queda pendiente.
+
+La revisión [2b44729b](https://2b44729b.maca-floreria.pages.dev/) publicó los ajustes de Reseñas, ambientes y luna. La revisión del velo se probó en [08946750](https://08946750.maca-floreria.pages.dev/) a 360 y 1440 px.
+
+El velo corregido y la flecha alineada se publicaron en [288eae9e](https://288eae9e.maca-floreria.pages.dev/).
+
+## Reverso de Lyla
+
+Ignacio marcó el papel café y el saliente pequeño en seis ángulos. Se ajustó la malla local alrededor de esos dos puntos y se conservó el pliegue exterior del envoltorio. Se compararon frente, reverso y giros laterales a escala de catálogo. Las tres texturas de cada GLB coinciden byte por byte con su original. El GLB de escritorio pesa 2.50 MB y el móvil 1.29 MB. La vista previa del paquete es [53c25147](https://53c25147.maca-floreria.pages.dev/).
+
+## Cierre del aviso y entrega de Lyla
+
+El velo se ciñe a un máximo de 4.5 segundos antes de iniciar su salida. El engrane abre el panel con toque, clic o teclado. La música arranca con el gesto en el aviso o en el engrane mientras el aviso sigue visible. El volumen inicial es 35 % y el control respeta la preferencia guardada. Se comprobó el cierre automático incluso con foco en la frase.
+
+El paquete [63465a3e](https://63465a3e.maca-floreria.pages.dev/) incluye el ajuste táctil y el reverso de Lyla en sus dos tamaños. El retorno inmediato es [288eae9e](https://288eae9e.maca-floreria.pages.dev/).

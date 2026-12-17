@@ -489,6 +489,9 @@
 
   const FALLBACK_REDUCED_MQL = window.matchMedia("(prefers-reduced-motion: reduce)");
   const FALLBACK_FINE_MQL = window.matchMedia("(hover: hover) and (pointer: fine)");
+  // Cómo pedir ligera en celular (Ignacio, 13 dic: «un swipe muy agresivo llega hasta las políticas»): en pantallas
+  // de teléfono la guía deja la pista pegajosa de 10 pantallas y va en flujo normal, con paradas suaves por sección.
+  const CP_LITE_MQL = window.matchMedia("(max-width: 639px), (max-width: 959px) and (pointer: coarse)");
   const NOOP = () => {};
   const FALLBACK_APP_API = Object.freeze({
     playSound: NOOP,
@@ -499,6 +502,12 @@
     restoreShowcaseAfterDialog: NOOP
   });
   const appApi = () => window.MacaApp || FALLBACK_APP_API;
+  const cpPhone = () => CP_LITE_MQL.matches;
+  const cpCompact = () => document.documentElement.dataset.macaGuia === "compacta";
+  const cpLite = () => cpPhone() && appApi().prefersReducedMotion();
+  const cpStatic = () => appApi().prefersReducedMotion();
+  // En teléfono no hay «Seis tiempos clave»: «Ir a políticas» llega a las preguntas, que traen las seis cifras.
+  const cpTarget = (selector) => selector === "#politicas-oficiales" ? "#politicas-preguntas" : selector;
   // Cuántos ramos se ven (#259). Si el catálogo no ha cargado, app.js escribe el número al terminar.
   const totalRamosHtml = () => `<span data-total-ramos>${appApi().totalRamos?.() || ""}</span>`;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -864,8 +873,7 @@
     const l1 = container.querySelector('.cp-layer[data-cp-layer="s1"]');
     const l2 = container.querySelector('.cp-layer[data-cp-layer="s2"]');
     const l3 = container.querySelector('.cp-layer[data-cp-layer="s3"]');
-    const l4 = container.querySelector('.cp-layer[data-cp-layer="s4"]');
-    if (!masterTrack || !l1 || !l2 || !l3 || !l4) {
+    if (!masterTrack || !l1 || !l2 || !l3) {
       cpCache = null;
       return;
     }
@@ -888,14 +896,15 @@
       targetG: 0,
       drawnG: 0,
       lastBgRgb: "",
-      targetProgress: { p1: 0, p2: 0, p3: 0, p4: 0 },
-      progress: { p1: 0, p2: 0, p3: 0, p4: 0 },
-      layers: { s1: l1, s2: l2, s3: l3, s4: l4 },
+      targetProgress: { p1: 0, p2: 0, p3: 0 },
+      progress: { p1: 0, p2: 0, p3: 0 },
+      layers: { s1: l1, s2: l2, s3: l3 },
       s1Parts: {
         cue: l1.querySelector(".cp-s1-cue"),
         title: l1.querySelector("#cp-hero-title"),
         lead: l1.querySelector(".cp-s1-lead"),
         actions: l1.querySelector(".cp-s1-actions"),
+        tracking: l1.querySelector(".r3-seguimiento"),
         gusts: l1.querySelector(".cp-wind-gusts"),
         windPetals: Array.from(l1.querySelectorAll(".cp-wind-p"), (el) => ({
           el, lane: Number(el.dataset.windLane), depth: Number(el.dataset.windDepth), phase: Number(el.dataset.windPhase)
@@ -944,15 +953,12 @@
         zamora: l3.querySelector(".cp-sig-place-zamora"),
         jacona: l3.querySelector(".cp-sig-place-jacona"),
         odoTrack: l3.querySelector(".cp-odometer-track"),
+        odoItems: [...l3.querySelectorAll(".cp-odometer-item")],
         payWords: Array.from(l3.querySelectorAll(".cp-pay-word")),
         goldLine: l3.querySelector(".cp-s3-gold-line"),
         storeSteps: Array.from(l3.querySelectorAll(".cp-s3-m4 :is(.cp-s3-address, .cp-s3-mini, .cp-s3-actions)"))
       },
-      s4Parts: {
-        inner: l4.querySelector(".cp-s4-inner"),
-        cards: Array.from(l4.querySelectorAll(".cp-kpi-card")),
-        faqGroups: Array.from(faqWrap.querySelectorAll(".policy-group"))
-      }
+      faqGroups: Array.from(faqWrap.querySelectorAll(".policy-group"))
     };
     const trackObserver = new ResizeObserver(() => {
       if (!cpCache || activeView !== "como-pedir") return;
@@ -1008,7 +1014,56 @@
         el.removeAttribute("data-cp-interactive");
       }
     });
-    cpCache.s4Parts.faqGroups.forEach((group) => group.classList.remove("is-in-view"));
+    cpCache.faqGroups.forEach((group) => group.classList.remove("is-in-view"));
+  }
+
+  // Modo de la guía: «stage» (pista con escenas) o «lite» (teléfono, flujo normal). Lo lee el CSS por data-cp-mode.
+  function syncCpMode() {
+    const lite = cpLite();
+    const container = cpCache?.container || document.getElementById("view-como-pedir");
+    if (container) {
+      container.dataset.cpMode = lite ? "lite" : "stage";
+      container.toggleAttribute("data-cp-pasos-movil", cpPhone() && !cpStatic());
+      container.toggleAttribute("data-cp-compacta", cpCompact());
+    }
+    const on = lite && activeView === "como-pedir";
+    if (on) document.body.dataset.cpMode = "lite";
+    else delete document.body.dataset.cpMode;
+    document.documentElement.classList.toggle("cp-lite-snap", on);
+    syncCpLiteReveal(container, on);
+  }
+
+  // En teléfono toda la guía va en la banda clara de la luz (oscura en Noche y Madrugada), sin cambios de fondo.
+  function syncCpLiteTone(container) {
+    // Madrugada vive dentro de Noche (html[data-fase]), así que basta con la luz del body.
+    const dark = document.body.dataset.atmosphere === "noche";
+    const tone = dark ? "dark" : "light";
+    if (container.dataset.cpTone !== tone) container.dataset.cpTone = tone;
+    if (activeView !== "como-pedir") return;
+    const chroma = dark ? "navy" : "cream";
+    if (document.body.dataset.chroma !== chroma) document.body.dataset.chroma = chroma;
+  }
+
+  // Aparición suave de cada paso, momento y grupo de preguntas al entrar en pantalla. Sin JS o con movimiento
+  // reducido todo queda visible desde el inicio (la clase cp-lite-anim es la que oculta).
+  let cpLiteObserver = null;
+  function syncCpLiteReveal(container, on) {
+    cpLiteObserver?.disconnect();
+    cpLiteObserver = null;
+    if (!container) return;
+    const animate = on && !appApi().prefersReducedMotion() && "IntersectionObserver" in window;
+    container.classList.toggle("cp-lite-anim", animate);
+    if (!animate) return;
+    cpLiteObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-lite-in");
+        cpLiteObserver?.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.08 });
+    container.querySelectorAll(".cp-step-slide, .cp-s3-moment, .policy-group").forEach((el) => {
+      if (!el.classList.contains("is-lite-in")) cpLiteObserver.observe(el);
+    });
   }
 
   function buildFullPolicyChaptersHtml() {
@@ -1077,6 +1132,7 @@
                   <a class="cp-text-link toc-link" href="#pasos-reserva">Ver los cuatro pasos ${flecha("abajo")}</a>
                   <a class="cp-text-link toc-link" href="#politicas-oficiales">Ir a políticas ${flecha("abajo")}</a>
                 </div>
+                <p class="r3-seguimiento">¿Ya tienes folio? <a href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20" target="_blank" rel="noopener noreferrer">Consulta por WhatsApp</a></p>
               </div>
 
               <div class="cp-s1-stage" aria-hidden="true">
@@ -1190,6 +1246,7 @@
                   <div class="cp-s3-m1-grid">
                     <div class="cp-s3-m1-copy">
                       <h3 class="cp-s3-display" tabindex="-1">Llegamos a tu puerta</h3>
+                      <a class="btn-primary r3-entrega-mapa" href="${LINKS.maps}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
                     </div>
                     <div class="cp-s3-m1-art">${buildSignatureRouteSvg()}</div>
                   </div>
@@ -1244,52 +1301,13 @@
             </div>
           </section>
 
-          <!-- CAPA S4A: Políticas «Seis tiempos clave» integradas en el mismo escenario -->
-          <section id="politicas-oficiales" class="cp-layer cp-layer-s4" data-cp-layer="s4" aria-labelledby="politicas-titulo">
-            <div class="container cp-s4-inner">
-              <h2 id="politicas-titulo" class="act-heading" tabindex="-1">Seis tiempos clave para cuidar tus flores</h2>
-
-              <div class="cp-kpi-grid" aria-label="Tiempos clave">
-                <article class="cp-kpi-card">
-                  <strong>48 h</strong>
-                  <span class="cp-kpi-label">Agendar o cancelar</span>
-                  <span class="cp-kpi-note">Anticipación mínima para pedidos y cancelaciones</span>
-                </article>
-                <article class="cp-kpi-card">
-                  <strong>50%</strong>
-                  <span class="cp-kpi-label">Anticipo de apartado</span>
-                  <span class="cp-kpi-note">Confirma tu fecha y preparación floral</span>
-                </article>
-                <article class="cp-kpi-card">
-                  <strong>10 min</strong>
-                  <span class="cp-kpi-label">Espera en domicilio</span>
-                  <span class="cp-kpi-note">Tiempo máximo del repartidor al llegar</span>
-                </article>
-                <article class="cp-kpi-card">
-                  <strong>1 hora</strong>
-                  <span class="cp-kpi-label">Resguardo en tienda</span>
-                  <span class="cp-kpi-note">Después de tu horario acordado de recolección</span>
-                </article>
-                <article class="cp-kpi-card">
-                  <strong>3 h</strong>
-                  <span class="cp-kpi-label">Aviso para reagendar</span>
-                  <span class="cp-kpi-note">Sujeto a disponibilidad del día</span>
-                </article>
-                <article class="cp-kpi-card">
-                  <strong>15 min</strong>
-                  <span class="cp-kpi-label">Aviso al recibir</span>
-                  <span class="cp-kpi-note">Plazo para reportar incidencias en envíos</span>
-                </article>
-              </div>
-            </div>
-          </section>
         </div>
       </div>
 
       <!-- Salida continua en marfil: Preguntas frecuentes + Política completa sin corte -->
       <section id="politicas-preguntas" class="cp-policies-faq-wrap" aria-labelledby="cp-faq-title">
         <div class="container">
-          <h2 id="cp-faq-title" class="act-heading" tabindex="-1">Preguntas frecuentes</h2>
+          <h2 id="cp-faq-title" class="act-heading" tabindex="-1"><span class="cp-stage-only">Preguntas frecuentes</span><span class="cp-lite-only">Políticas y preguntas</span></h2>
           <div class="policy-groups-grid">${faqGroupsHtml}</div>
 
           <details id="politica-completa" class="full-policy-drawer">
@@ -1303,6 +1321,11 @@
           </details>
 
           <p class="policy-updated-note">Última actualización de políticas: noviembre de 2026.</p>
+          <aside class="r3-seguimiento-final" aria-labelledby="r3-seguimiento-titulo">
+            <h3 id="r3-seguimiento-titulo">¿Ya apartaste tu d'tallito?</h3>
+            <p>Comparte el folio de tu comprobante con el taller.</p>
+            <a class="cp-text-link" href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ${flecha("derecha")}</a>
+          </aside>
         </div>
       </section>
 
@@ -1326,6 +1349,7 @@
       </section>
     `;
     cacheComoPedirRefs(container);
+    syncCpMode();
     const fullPolicyDetails = container.querySelector("#politica-completa");
     if (fullPolicyDetails) {
       const hydratePolicy = () => {
@@ -1528,18 +1552,87 @@
     }
   ];
 
+  /* L-04 (Ignacio, 13 dic): flechas a mano, como crayón sobre papel, del color de la luz activa.
+     Sin librería: cada flecha son dos pasadas del mismo trazo (la segunda movida un poco, como al repasar), un grano de
+     papel con feTurbulence (filtro #founder-crayon) y una máscara que la dibuja de la cola a la punta. La máscara la
+     mueve paintFounderInk con el mismo valor de tinta que suena en updateFounderPencilSound. */
+  const FOUNDER_ARROW_SHAPES = {
+    side: { box: "0 0 100 32", tail: "M2 25C35 28 56 4 95 12", head: "M84 4L95 12L83 18" },
+    wide: { box: "0 0 100 94", tail: "M3 10C41 12 61 48 95 87", head: "M81 84L95 87L92 72" },
+    compact: { box: "0 0 100 94", tail: "M8 84C24 78 42 54 49 18", head: "M34 30L49 18L55 35" }
+  };
+  // La cola se dibuja en el 72 % de la tinta y la punta en el resto, como una mano que levanta el crayón.
+  const FOUNDER_TAIL_SHARE = 0.72;
+
+  function founderArrowSeed(text) {
+    let hash = 2166136261;
+    for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    let state = hash >>> 0;
+    return () => {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), state | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Segunda pasada: los mismos puntos movidos hasta ±amount unidades, siempre igual para la misma flecha.
+  function founderArrowRepass(d, rand, amount) {
+    return d.replace(/-?\d+(?:\.\d+)?/g, (n) => (Number(n) + (rand() * 2 - 1) * amount).toFixed(1));
+  }
+
+  function founderArrowSvg(shapes, key, extraClass = "") {
+    const box = FOUNDER_ARROW_SHAPES[shapes[0]].box;
+    const groups = shapes.map((shape) => {
+      const { tail, head } = FOUNDER_ARROW_SHAPES[shape];
+      const rand = founderArrowSeed(`${key}-${shape}`);
+      const mask = `founder-ink-${key}-${shape}`;
+      const variant = shapes.length > 1 ? ` founder-arrow-${shape}` : "";
+      return `
+          <mask id="${mask}" maskUnits="userSpaceOnUse" x="-12" y="-12" width="124" height="118">
+            <g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+              <path data-ink="tail" d="${tail}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="0"/>
+              <path data-ink="head" d="${head}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="0"/>
+            </g>
+          </mask>
+          <g class="founder-ink${variant}" mask="url(#${mask})" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path class="founder-ink-pass" d="${tail}${head}" vector-effect="non-scaling-stroke"/>
+            <path class="founder-ink-repass" d="${founderArrowRepass(tail, rand, 1.4)}${founderArrowRepass(head, rand, 1)}" vector-effect="non-scaling-stroke"/>
+          </g>`;
+    }).join("");
+    return `<svg class="founder-arrow${extraClass ? ` ${extraClass}` : ""}" viewBox="${box}" fill="none" aria-hidden="true" focusable="false">${groups}
+        </svg>`;
+  }
+
+  // Tinta 0–1 de una nota: cola primero, punta después. Con 0 la raya queda fuera del patrón (sin punto de la tapa).
+  function paintFounderInk(note, ink) {
+    const tail = Math.min(1, ink / FOUNDER_TAIL_SHARE);
+    const head = clamp01((ink - FOUNDER_TAIL_SHARE) / (1 - FOUNDER_TAIL_SHARE));
+    let paths = founderInkPaths.get(note);
+    if (!paths) {
+      paths = Array.from(note.querySelectorAll("[data-ink]"));
+      founderInkPaths.set(note, paths);
+    }
+    for (const path of paths) {
+      const share = path.dataset.ink === "tail" ? tail : head;
+      const offset = share <= 0 ? "1.01" : (1 - share).toFixed(4);
+      if (path.getAttribute("stroke-dashoffset") !== offset) path.setAttribute("stroke-dashoffset", offset);
+    }
+  }
+
+  const founderInkPaths = new WeakMap();
+
   function buildFounderProfile({ id, name, native, oneX, crop, alt, quote, notes }) {
     const photo = `assets/fotos/maca-ig/web/${id}-retrato`;
+    // L-04 (13 dic): la nota 3 lleva la flecha larga (escritorio), la corta (640–679 px) y, aparte, la de lado del
+    // teléfono, que antes se encogía a 19 px dentro del cuadro de 94 de alto.
     const noteHtml = notes.map(([label, copy], idx) => `
       <div class="founder-note">
         <dt>${label}</dt>
         <dd>${copy}</dd>
-        <svg class="founder-arrow" viewBox="0 0 100 ${idx === 2 ? 94 : 32}" fill="none" aria-hidden="true" focusable="false">
-          <g stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-            <path ${idx === 2 ? 'class="founder-arrow-wide"' : ""} d="${idx === 2 ? "M3 10C41 12 61 48 95 87M81 84L95 87L92 72" : "M2 25C35 28 56 4 95 12M84 4L95 12L83 18"}" vector-effect="non-scaling-stroke"/>
-            ${idx === 2 ? '<path class="founder-arrow-compact" d="M8 84C24 78 42 54 49 18M34 30L49 18L55 35" vector-effect="non-scaling-stroke"/>' : ""}
-          </g>
-        </svg>
+        ${idx === 2
+          ? `${founderArrowSvg(["wide", "compact"], `${id}-${idx}`, "founder-arrow--varias")}${founderArrowSvg(["side"], `${id}-${idx}-tel`, "founder-arrow--tel")}`
+          : founderArrowSvg(["side"], `${id}-${idx}`)}
       </div>
     `).join("");
 
@@ -1569,6 +1662,49 @@
 
   function renderNosotrasView(container) {
     container.innerHTML = `
+      <svg class="founder-crop-definition" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <!-- L-04: grano de crayón sobre papel. El ruido abre poros en el trazo y lo mueve un poco en el borde.
+               Las cifras van en unidades de la flecha; la versión fina es para las flechas chicas (≤ 679 px). -->
+          <filter id="founder-crayon" x="-15%" y="-30%" width="130%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="7" result="grano"/>
+            <feDisplacementMap in="SourceGraphic" in2="grano" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="borde"/>
+            <feColorMatrix in="grano" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.45" result="poros"/>
+            <feComposite in="borde" in2="poros" operator="in"/>
+          </filter>
+          <filter id="founder-crayon-fino" x="-15%" y="-30%" width="130%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.3" numOctaves="2" seed="7" result="grano"/>
+            <feDisplacementMap in="SourceGraphic" in2="grano" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="borde"/>
+            <feColorMatrix in="grano" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.45" result="poros"/>
+            <feComposite in="borde" in2="poros" operator="in"/>
+          </filter>
+        </defs>
+      </svg>
+      <section class="r3-nosotras-entrada" aria-labelledby="nosotras-titulo">
+        <div class="r3-nosotras-escena">
+          <svg class="r3-nosotras-ramas" viewBox="0 0 760 450" aria-hidden="true" focusable="false">
+            <g class="r3-trazos-ramas">
+              <path pathLength="100" d="M338 399C259 382 175 365 119 296S73 155 111 107"/>
+              <path pathLength="100" d="M432 400C531 380 647 335 655 250C662 178 627 141 648 102"/>
+              <path pathLength="100" d="M161 337Q112 321 87 292M111 283Q155 245 149 211M91 237Q67 204 48 199M96 163Q124 158 135 143M557 359Q607 336 615 293M632 313Q655 307 692 277M654 239Q620 213 607 178M647 162Q663 148 683 139"/>
+              <path pathLength="100" d="M182 350Q136 363 111 343Q156 329 182 350ZM132 307Q132 271 158 263Q153 300 132 307ZM106 270Q69 267 60 237Q100 245 106 270ZM93 214Q119 210 129 184Q105 185 93 214ZM89 183Q63 166 62 144Q87 154 89 183ZM510 377Q551 389 571 366Q530 360 510 377ZM585 345Q588 315 564 300Q566 333 585 345ZM634 304Q665 318 686 299Q656 288 634 304ZM654 253Q674 220 695 214Q689 246 654 253ZM642 200Q617 195 609 170Q638 176 642 200Z"/>
+            </g>
+            <g class="r3-trazos-flores">
+              <path pathLength="100" d="M112 108C97 118 82 107 86 96C69 83 79 68 93 70C95 51 115 49 123 67C139 59 153 76 142 87C151 102 132 114 112 108Z M104 96C96 88 107 75 116 81C126 89 118 100 104 96Z"/>
+              <path pathLength="100" d="M648 106C630 111 617 98 622 88C606 78 614 59 629 62C632 44 654 39 663 59C679 54 693 68 682 82C691 99 672 114 648 106Z M642 94C633 87 640 72 651 73C667 79 660 99 642 94Z"/>
+              <path pathLength="100" d="M147 218C137 220 125 208 129 201C121 194 125 182 134 182C138 173 153 172 159 181C173 179 177 191 169 200C175 210 159 221 147 218Z M144 203Q141 192 151 192Q161 199 151 206Z"/>
+              <path pathLength="100" d="M609 179C593 174 587 166 592 157C585 149 597 141 606 142C611 131 625 135 628 145C642 149 636 163 625 164C622 176 614 183 609 179Z M604 160Q605 150 614 153Q623 161 611 165Z"/>
+              <path pathLength="100" d="M50 200C41 205 28 198 31 190C21 185 27 174 37 177C42 168 54 172 55 181C66 182 63 197 50 200Z M40 188Q47 182 51 191"/>
+              <path pathLength="100" d="M684 140C674 144 665 135 670 127C661 122 670 111 678 114C685 106 698 112 698 121C709 128 697 143 684 140Z M677 128Q685 119 693 128"/>
+              <path pathLength="100" d="M300 344Q345 333 380 338T463 337"/>
+            </g>
+          </svg>
+          <div class="r3-nosotras-texto">
+            <h1 id="nosotras-titulo"><span><b>Conoce a</b></span> <span><b>MACA</b></span></h1>
+            <p>Daniela y Stephanie, las manos detrás de cada d'tallito.</p>
+          </div>
+        </div>
+      </section>
       <div class="founder-track">
         <div class="founder-sticky">
           <div class="founder-atmosphere" aria-hidden="true">
@@ -1583,7 +1719,7 @@
           </div>
           <div class="container founder-frame">
             <header class="founder-masthead">
-              <h1 id="nosotras-titulo">Detrás de cada d'tallito</h1>
+              <h2>Detrás de cada d'tallito</h2>
               <nav class="founder-index" aria-label="Recorrido de Nosotras">
                 <a href="#founder-daniela">Daniela</a>
                 <a href="#founder-stephanie">Stephanie</a>
@@ -1947,41 +2083,43 @@
     return raw;
   }
 
-  function countFeedPosts(posts) {
-    let ig = 0, fb = 0, reels = 0;
-    for (const p of posts) {
-      if (p.red === "facebook") fb += 1;
-      else ig += 1;
-      const cat = p.categoria || (p.tipo === "Reel" ? "reels" : "ramos");
-      if (cat === "reels") reels += 1;
-    }
-    return { todas: posts.length, instagram: ig, facebook: fb, reels };
+  const REDES_PAGE_SIZE = 6;
+  const feedBrowsers = new WeakMap();
+
+  function sortRedesPosts(posts) {
+    return [...posts].sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
   }
 
-  function applyRedesFilter(rootEl, cat = "todas", { anunciar = true } = {}) {
-    let shown = 0;
-    rootEl.querySelectorAll(".ig-embed-card").forEach((card) => {
-      const cardNet = card.getAttribute("data-feed-network") || "instagram";
-      const cardCat = card.getAttribute("data-feed-cat") || "ramos";
-      // K-12 B (tanda 2): Fotos y Videos; los nombres por red se conservan por si vuelven.
-      const match =
-        cat === "todas" ||
-        (cat === "fotos" && cardCat !== "reels") ||
-        ((cat === "videos" || cat === "reels") && cardCat === "reels") ||
-        ((cat === "instagram" || cat === "facebook") && cardNet === cat);
-      card.hidden = !match;
-      if (match) {
-        card.style.opacity = "";
-        card.style.translate = "";
-        card.style.scale = "";
-        card.style.pointerEvents = "";
-        shown += 1;
-      }
+  function postsForFilter(posts, filter) {
+    if (filter === "todas") return posts;
+    return posts.filter(post => {
+      const isVideo = post.categoria ? post.categoria === "reels" : String(post.tipo).toLowerCase() === "reel";
+      return filter === "videos" ? isVideo : !isVideo;
     });
-    const feedStatusEl = rootEl.querySelector("#feed-status");
-    if (feedStatusEl && anunciar) feedStatusEl.textContent = `Mostrando ${shown} publicaciones.`;
-    updateFeedBusy(rootEl.querySelector("#feed-grid"));
-    return shown;
+  }
+
+  function paintRedesPosts(container, {append = false, announce = true} = {}) {
+    const state = feedBrowsers.get(container);
+    const grid = container.querySelector("#feed-grid");
+    const button = container.querySelector("#feed-more");
+    const matching = postsForFilter(state.posts, state.filter);
+    const visible = matching.slice(0, state.limit);
+    const from = append ? grid.children.length : 0;
+    if (append) {
+      grid.insertAdjacentHTML("beforeend", buildInstagramEmbedCardsHtml(visible.slice(from), from));
+    } else {
+      releaseFeedStages(grid);
+      grid.innerHTML = buildInstagramEmbedCardsHtml(visible);
+    }
+    button.hidden = visible.length === matching.length;
+    initFeedLoading(grid);
+    ensureInstagramEmbeds();
+    refreshFeedCardCache(container);
+    requestScrubTick();
+    if (announce) {
+      container.querySelector("#feed-status").textContent = `Mostrando ${visible.length} de ${matching.length} publicaciones.`;
+    }
+    return grid.children[from];
   }
 
   // L-03 B: el esqueleto copia la forma de una publicación (encabezado, foto 4:5 y dos renglones) para que nada
@@ -2003,7 +2141,7 @@
     return `<p class="ig-stage-error" hidden>La vista previa no cargó. Puedes verla con «Abrir en ${escapeHtml(networkLabel)}», aquí abajo.</p>`;
   }
 
-  function buildInstagramEmbedCardsHtml(posts) {
+  function buildInstagramEmbedCardsHtml(posts, offset = 0) {
     return posts.map((post, idx) => {
       const isFb = post.red === "facebook";
       const red = isFb ? "facebook" : "instagram";
@@ -2047,7 +2185,7 @@
         `;
 
       return `
-        <article class="ig-embed-card" data-scrub="feed-card" data-scrub-col="${idx % 3}" data-feed-cat="${escapeHtml(cat)}" data-feed-network="${escapeHtml(red)}">
+        <article class="ig-embed-card" data-scrub="feed-card" data-scrub-col="${(offset + idx) % 3}" data-feed-cat="${escapeHtml(cat)}" data-feed-network="${escapeHtml(red)}">
           <div class="ig-embed-bar">
             <div class="ig-embed-meta">
               <!-- Fecha del carrusel (Ignacio, 9 dic: «C»): el ícono dice la red; el tipo y la fecha van en un renglón. -->
@@ -2067,8 +2205,9 @@
   }
 
   function renderRedesView(container, initialPosts = FEED_FALLBACK) {
-    const posts = initialPosts.slice(0, 9);
-    const { instagram: igCount, facebook: fbCount, reels: reelsCount } = countFeedPosts(posts);
+    const state = {posts: sortRedesPosts(initialPosts), filter: "todas", limit: REDES_PAGE_SIZE};
+    feedBrowsers.set(container, state);
+    const posts = state.posts.slice(0, state.limit);
 
     container.innerHTML = `
       <section class="midnight-hero" aria-labelledby="redes-titulo">
@@ -2116,7 +2255,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="feed-titulo">
+      <section class="section" id="r3-redes-publicaciones" aria-labelledby="feed-titulo">
         <div class="container">
           <h2 id="feed-titulo" class="sr-only">Publicaciones recientes de MACA</h2>
           <div class="underline-tabs" role="group" aria-label="Filtrar publicaciones del día a día">
@@ -2129,11 +2268,19 @@
 
           <div id="feed-grid" class="ig-embeds-grid" aria-busy="true">${buildInstagramEmbedCardsHtml(posts)}</div>
 
+          <div class="redes-feed-more">
+            <button class="btn-secondary" type="button" id="feed-more" aria-controls="feed-grid" hidden>Ver más publicaciones</button>
+          </div>
+
           <div class="redes-more-bar">
-            <p class="redes-sigue">Síguenos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
+            <p class="redes-sigue">Para ver más publicaciones, encuéntranos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
             <p class="redes-sigue redes-privacidad">Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
           </div>
         </div>
+      </section>
+
+      <section id="blog-integrado" class="r3-blog-integrado" aria-labelledby="blog-titulo" hidden>
+        <div class="container"><h2 id="blog-titulo">Blog de MACA</h2></div>
       </section>
 
       <section class="chapter-next" aria-label="Siguiente apartado">
@@ -2157,43 +2304,25 @@
     `;
   }
 
-  // Tope de la lista de publicaciones (#269): si no responde, se quedan las de respaldo, que ya están pidiendo su vista.
   const FEED_LIST_TIMEOUT_MS = 8000;
 
   async function hydrateFeedFromJson(container) {
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = controller ? window.setTimeout(() => controller.abort(), FEED_LIST_TIMEOUT_MS) : 0;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), FEED_LIST_TIMEOUT_MS);
     try {
-      const res = await fetch("publicaciones.json", controller ? { cache: "default", signal: controller.signal } : { cache: "default" });
+      const res = await fetch("publicaciones.json", {cache: "default", signal: controller.signal});
       if (!res.ok) return;
       const data = await res.json();
-      if (!data || !Array.isArray(data.publicaciones) || data.publicaciones.length === 0) return;
+      if (!Array.isArray(data?.publicaciones) || data.publicaciones.length === 0) return;
 
-      const posts = data.publicaciones.slice(0, 9);
-      const fallbackUrls = FEED_FALLBACK.slice(0, 9).map((p) => cleanSocialPermalink(p.url, p.red)).join("|");
-      const fetchedUrls = posts.map((p) => cleanSocialPermalink(p.url, p.red)).join("|");
-
-      if (fetchedUrls !== fallbackUrls) {
-        const grid = container.querySelector("#feed-grid");
-        if (grid) {
-          releaseFeedStages(grid);
-          grid.innerHTML = buildInstagramEmbedCardsHtml(posts);
-          initFeedLoading(grid);
-          ensureInstagramEmbeds();
-          const counts = countFeedPosts(posts);
-          for (const key of ["todas", "instagram", "facebook", "reels"]) {
-            const el = container.querySelector(`[data-feed-count="${key}"]`);
-            if (el) el.textContent = String(counts[key]);
-          }
-          const activeFilter = container.querySelector("[data-feed-filter].is-active")?.getAttribute("data-feed-filter") || "todas";
-          applyRedesFilter(container, activeFilter, { anunciar: false });
-          refreshFeedCardCache(container);
-          bindLookbookTiles(container);
-          requestScrubTick();
-        }
+      const state = feedBrowsers.get(container);
+      const posts = sortRedesPosts(data.publicaciones);
+      if (JSON.stringify(posts) !== JSON.stringify(state.posts)) {
+        state.posts = posts;
+        paintRedesPosts(container);
       }
     } catch (_err) {
-      // Mantiene FEED_FALLBACK intacto
+      // Mantiene las publicaciones de respaldo si falla la lista.
     } finally {
       window.clearTimeout(timer);
     }
@@ -2398,6 +2527,9 @@
   let reducedScrollBeats = null;
   let pencilNextGrainAt = 0;
   const founderNoteReveals = new Float32Array(10).fill(-1);
+  // Tinta que se pinta en cada nota de Daniela (0–4) y Stephanie (5–9); la escribe paintFounderStory.
+  const founderInk = new Float32Array(10).fill(1);
+  let pencilDrawing = false;
   let activeView = "home";
   let isTransitioning = false;
   let scrubRafId = 0;
@@ -2422,11 +2554,11 @@
   let lastSnapInfo = null;
 
   /* ---------------- Ventanas globales del escenario único, interpolación RGB y snap asistido ---------------- */
+  const CP_GUIDE_END = 0.881;
   const CP_SEGMENTS = {
-    s1: { gA: 0.000, gB: 0.210, holdG: 0.000 },
-    s2: { gA: 0.193, gB: 0.532, holdG: 0.235 },
-    s3: { gA: 0.519, gB: 0.881, holdG: 0.590 },
-    s4: { gA: 0.862, gB: 1.000, holdG: 0.946 }
+    s1: { gA: 0, gB: 0.210 / CP_GUIDE_END, holdG: 0 },
+    s2: { gA: 0.193 / CP_GUIDE_END, gB: 0.532 / CP_GUIDE_END, holdG: 0.235 / CP_GUIDE_END },
+    s3: { gA: 0.519 / CP_GUIDE_END, gB: 1, holdG: 0.590 / CP_GUIDE_END }
   };
 
   function sceneG(scene, progress) {
@@ -2437,11 +2569,76 @@
   const CP_STEP_HOLDS = [0.125, 0.375, 0.625, 0.875];
   const CP_MOMENT_HOLDS = [0.195, 0.35, 0.455, 0.556, 0.638, 0.725, 0.887];
   const CP_SNAP_STOPS = [
-    { g: 0, scene: "s1" }, { g: 0.112, scene: "s1" },
+    { g: 0, scene: "s1" }, { g: 0.112 / CP_GUIDE_END, scene: "s1" },
     ...CP_STEP_HOLDS.map((p) => ({ g: sceneG("s2", p), scene: "s2" })),
     ...CP_MOMENT_HOLDS.map((p) => ({ g: sceneG("s3", p), scene: "s3" })),
-    { g: CP_SEGMENTS.s4.holdG, scene: "s4" }, { g: 1, scene: "s4" }
+    { g: 1, scene: "s3" }
   ];
+
+  const CP_COMPACT_PAYMENT_HOLDS = [.735, .81, .91];
+  const CP_PHONE_STOPS = [
+    0, .136 / CP_GUIDE_END,
+    ...CP_STEP_HOLDS.map(p => sceneG("s2",p)),
+    ...[.31,.49,.62,...CP_COMPACT_PAYMENT_HOLDS].map(p => sceneG("s3",p)),
+    1
+  ];
+  let cpPhoneTouch = null;
+
+  // Una pasada táctil recorre un tramo. La posición sigue el dedo y el resto de la página conserva su scroll nativo.
+  function beginCpPhoneTouch(event) {
+    const node = event.target instanceof Element ? event.target : null;
+    if (!cpPhone() || cpStatic() || !cpCache || event.touches.length !== 1 || !node?.closest(".cp-master-sticky")) return;
+    if (node.closest("dialog[open], #audio-settings")) return;
+    const {top,span} = getCpGeometry();
+    if (scrollY > top+span+3) return;
+    const touch = event.touches[0];
+    cpPhoneTouch = {id:touch.identifier, x:touch.clientX, y:touch.clientY, start:scrollY, top, span, delta:0};
+  }
+
+  function moveCpPhoneTouch(event) {
+    const drag = cpPhoneTouch;
+    if (!drag || event.touches.length !== 1) { cpPhoneTouch = null; return; }
+    const touch = Array.from(event.touches).find(t => t.identifier === drag.id);
+    if (!touch) return;
+    const dx = touch.clientX - drag.x;
+    const dy = drag.y - touch.clientY;
+    if (!drag.axis) {
+      if (Math.hypot(dx,dy) < 7) return;
+      if (Math.abs(dx) >= Math.abs(dy)*1.1) { cpPhoneTouch = null; return; }
+      drag.axis = "vertical";
+    }
+    if (event.cancelable) event.preventDefault();
+    drag.delta = dy;
+    const here = clamp01((drag.start-drag.top)/drag.span);
+    const stops = cpCompact() ? CP_PHONE_STOPS : CP_SNAP_STOPS.map(stop=>stop.g);
+    const next = stops.find(p=>p>here+.006) ?? 1;
+    const previous = stops.findLast(p=>p<here-.006) ?? 0;
+    const limit = dy < 0 ? previous : next;
+    drag.dest = dy < 0 && drag.start <= drag.top+7 ? 0 : drag.top+limit*drag.span;
+    const reach = Math.abs(drag.dest-drag.start);
+    const drawn = Math.min(reach,Math.abs(dy)*1.8);
+    window.scrollTo({top:drag.start+Math.sign(dy)*drawn,behavior:"instant"});
+  }
+
+  function endCpPhoneTouch(cancelled) {
+    const drag = cpPhoneTouch;
+    cpPhoneTouch = null;
+    if (!drag?.axis) return false;
+    userScrollArmed = false;
+    cancelComoPedirSnap();
+    const crossed = !cancelled && Math.abs(drag.delta)>=24;
+    let destination = crossed ? drag.dest : drag.start;
+    if (crossed && drag.delta>0 && drag.start>=drag.top+drag.span-7) {
+      const {maxScroll,faqTop} = getCpGeometry();
+      const head = document.documentElement.dataset.macaCabeceraScroll === "fija" ? document.querySelector(".site-header").offsetHeight : 0;
+      destination = Math.min(maxScroll,Math.max(drag.start+innerHeight*.45,faqTop-head-18));
+    }
+    if (Math.abs(destination-scrollY)>1) {
+      cpSnap={startY:scrollY,distance:destination-scrollY};
+      requestScrubTick();
+    }
+    return true;
+  }
 
   const CP_SCROLL_BEATS = [
     [sceneG("s1", 0.58), "caja"],
@@ -2451,8 +2648,7 @@
     [sceneG("s2", 0.972), "viaje-cierre"],
     [sceneG("s3", 0.059), "entrega-mapa"],
     [sceneG("s3", 0.402), "entrega-turnos"],
-    [sceneG("s3", 0.56), "entrega-pago"],
-    [sceneG("s4", 0.76), "politicas-folio"]
+    [sceneG("s3", 0.56), "entrega-pago"]
   ].sort((a, b) => a[0] - b[0]);
 
   const FOUNDER_SCROLL_BEATS = [
@@ -2565,6 +2761,7 @@
   // Un solo temporizador: si la luz cambia otra vez antes de terminar, el anterior no corta el fundido nuevo.
   let cpAtmoFadeTimer = 0;
   new MutationObserver(() => {
+    if (cpCache && activeView === "como-pedir" && cpLite()) syncCpLiteTone(cpCache.container);
     if (!cpCache || cpCache.reduced || activeView !== "como-pedir") return;
     const layers = cpCache.background;
     if (!layers.length) return;
@@ -2583,18 +2780,6 @@
   }).observe(document.body, { attributes: true, attributeFilter: ["data-atmosphere"] });
 
   // Tanda 2 (10 dic): dónde acaba la rejilla de «Seis tiempos» con el escenario ya encogido, contado desde arriba de la
-  // pantalla con el escenario fijo, para que el bloque se vaya antes de que «Preguntas frecuentes» llegue a él.
-  function medirFondoSeisTiempos(cache) {
-    const { inner, cards } = cache.s4Parts;
-    if (!inner || !cards.length || !cache.sticky) return 0;
-    const antes = inner.style.transform;
-    inner.style.transform = "translate3d(0,-14dvh,0) scale(0.870)";
-    const arriba = cache.sticky.getBoundingClientRect().top;
-    const fondo = Math.max(...cards.map((card) => card.getBoundingClientRect().bottom));
-    inner.style.transform = antes;
-    return fondo - arriba + (parseFloat(getComputedStyle(cache.sticky).top) || 0);
-  }
-
   function getCpGeometry() {
     const cache = cpCache;
     if (!cache.geometry) {
@@ -2613,9 +2798,8 @@
         maxScroll: Math.max(1, document.documentElement.scrollHeight - vh),
         vh,
         vw,
-        faqStarts: cache.s4Parts.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99),
-        faqTop,
-        fondoSeisTiempos: medirFondoSeisTiempos(cache)
+        faqStarts: cache.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99),
+        faqTop
       };
       cache.faqDirty = false;
     } else if (cache.faqDirty) {
@@ -2623,7 +2807,7 @@
       const { vh } = cache.geometry;
       const faqTop = cache.faqWrap.getBoundingClientRect().top + y;
       cache.geometry.maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
-      cache.geometry.faqStarts = cache.s4Parts.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99);
+      cache.geometry.faqStarts = cache.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99);
       cache.geometry.faqTop = faqTop;
       cache.faqDirty = false;
     }
@@ -2655,7 +2839,7 @@
 
   function tryExecuteComoPedirSnap() {
     snapTimerId = 0;
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion() || !userScrollArmed || activeTouchCount > 0 || !cpCache) return;
+    if (activeView !== "como-pedir" || cpStatic() || !userScrollArmed || activeTouchCount > 0 || !cpCache) return;
     userScrollArmed = false;
     const { top, span, maxScroll } = getCpGeometry();
     const y = window.scrollY;
@@ -2682,7 +2866,7 @@
   }
 
   function onCpWheel(event) {
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion()) return;
+    if (activeView !== "como-pedir" || cpStatic()) return;
     if (Math.abs(event.deltaY) < Math.abs(event.deltaX) || event.ctrlKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
     cancelComoPedirSnap();
@@ -2695,16 +2879,19 @@
     activeTouchCount = event.touches.length;
     cancelComoPedirSnap();
     userScrollArmed = false;
+    beginCpPhoneTouch(event);
   }
 
-  function onCpTouchMove() {
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion()) return;
+  function onCpTouchMove(event) {
+    if (activeView !== "como-pedir" || cpStatic()) return;
+    if (cpPhoneTouch) { moveCpPhoneTouch(event); return; }
     userScrollArmed = true;
   }
 
   function onCpTouchEnd(event) {
     if (activeView !== "como-pedir") return;
     activeTouchCount = event.touches.length;
+    if (!activeTouchCount && endCpPhoneTouch(event.type === "touchcancel")) return;
     if (!activeTouchCount && userScrollArmed) scheduleComoPedirSnap();
   }
 
@@ -2715,7 +2902,7 @@
   }
 
   function onCpKeyDown(event) {
-    if (activeView !== "como-pedir" || appApi().prefersReducedMotion() || !CP_SCROLL_KEYS.has(event.key)) return;
+    if (activeView !== "como-pedir" || cpStatic() || !CP_SCROLL_KEYS.has(event.key)) return;
     if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
     cancelComoPedirSnap();
     userScrollArmed = true;
@@ -2734,7 +2921,7 @@
     if (targetView === "como-pedir") {
       window.addEventListener("wheel", onCpWheel, opts);
       window.addEventListener("touchstart", onCpTouchStart, opts);
-      window.addEventListener("touchmove", onCpTouchMove, opts);
+      window.addEventListener("touchmove", onCpTouchMove, { ...opts, passive:false });
       window.addEventListener("touchend", onCpTouchEnd, opts);
       window.addEventListener("touchcancel", onCpTouchEnd, opts);
       window.addEventListener("pointerdown", onCpPointerDown, opts);
@@ -2750,6 +2937,7 @@
     cancelComoPedirSnap();
     userScrollArmed = false;
     activeTouchCount = 0;
+    cpPhoneTouch = null;
   }
 
   function stopCurtainSkySync() {
@@ -2877,6 +3065,32 @@
     if (event.persisted) finishCurtainImmediately();
   });
 
+  let redesBlogUI;
+  function conectarBlogEnRedes(container) {
+    const blog = container.querySelector("#blog-integrado");
+    let mounted = false;
+    blog.hidden = false;
+    container.dataset.redesModo = "debajo";
+
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) mount();
+    }, {rootMargin: "420px"});
+
+    function mount() {
+      if (mounted || !window.MacaBlog) return;
+      mounted = true;
+      observer.disconnect();
+      MacaBlog.montar(blog, {
+        integrado: true, redes: REDES_MACA, flecha, waUrl,
+        sonido: nombre => appApi().playSound(nombre)
+      });
+    }
+
+    observer.observe(blog);
+    redesBlogUI = {mostrar: section => { if (section === "blog") mount(); }};
+    if (location.hash === "#blog") mount();
+  }
+
   function ensureViewBuilt(viewId) {
     if (builtViews.has(viewId)) return;
     const container = document.getElementById(`view-${viewId}`);
@@ -2887,6 +3101,7 @@
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
       renderRedesView(container, FEED_FALLBACK);
+      conectarBlogEnRedes(container);
       initFeedLoading(container);
       refreshFeedCardCache(container);
       // embed.js se pide ya, sin esperar publicaciones.json: el plazo de cada tarjeta no corre en vacío (#269).
@@ -3040,8 +3255,7 @@
     return {
       p1: clamp01((g - CP_SEGMENTS.s1.gA) / (CP_SEGMENTS.s1.gB - CP_SEGMENTS.s1.gA)),
       p2: clamp01((g - CP_SEGMENTS.s2.gA) / (CP_SEGMENTS.s2.gB - CP_SEGMENTS.s2.gA)),
-      p3: clamp01((g - CP_SEGMENTS.s3.gA) / (CP_SEGMENTS.s3.gB - CP_SEGMENTS.s3.gA)),
-      p4: clamp01((g - CP_SEGMENTS.s4.gA) / (CP_SEGMENTS.s4.gB - CP_SEGMENTS.s4.gA))
+      p3: clamp01((g - CP_SEGMENTS.s3.gA) / (CP_SEGMENTS.s3.gB - CP_SEGMENTS.s3.gA))
     };
   }
 
@@ -3078,10 +3292,11 @@
     const wind = rangeEase(progress, 0.16, 0.43) * (1 - rangeEase(progress, 0.77, 1));
 
     if (parts.cue) parts.cue.style.opacity = (1 - fadeCue).toFixed(3);
-    [parts.title, parts.lead, parts.actions].forEach((el) => {
+    [parts.title, parts.lead, parts.actions, parts.tracking].forEach((el) => {
       if (el) el.style.opacity = (1 - fadeCopy).toFixed(3);
     });
     setCpInteractive(parts.actions, opacity > 0.5 && fadeCopy < 0.55);
+    setCpInteractive(parts.tracking, opacity > 0.5 && fadeCopy < 0.55);
     cpCache.studioLight.style.opacity = (0.45 + 0.55 * center).toFixed(3);
     parts.gusts.style.opacity = (wind * 0.31).toFixed(3);
     parts.gusts.style.transform = `translate3d(${(-8 + progress * 16).toFixed(2)}%,0,0)`;
@@ -3194,20 +3409,30 @@
     parts.ribbonEndBow.style.transform = `translate(1152px,58px) scale(${(0.85 + knot * 0.15).toFixed(3)})`;
   }
 
+  function revealCpRows(items, progress, active) {
+    items.forEach((el, index) => {
+      const start = 0.06 + index * 0.21;
+      const entry = rangeEase(progress, start, start + 0.19);
+      paintCpLayer(el, entry, active && entry > 0.65);
+      el.style.translate = `0 ${((1 - entry) * 12).toFixed(1)}px`;
+    });
+  }
+
   function paintCpDelivery(parts, progress, active) {
-    const boundaries = [0, 0.252, 0.512, 0.77, 1];
-    const moment = boundaries.findLastIndex((value, idx) => idx < 4 && progress >= value);
+    const compact = cpCompact();
+    const boundaries = compact ? [0,.365,.685,1] : [0,.252,.512,.77,1];
+    const lastMoment = boundaries.length-2;
+    const moment = boundaries.findLastIndex((value, idx) => idx <= lastMoment && progress >= value);
     parts.moments.forEach((el, idx) => {
       const start = boundaries[idx];
       const end = boundaries[idx + 1];
       const fadeIn = idx === 0 ? 1 : rangeEase(progress, start - 0.013, start + 0.043);
-      const fadeOut = idx === 3 ? 0 : rangeEase(progress, end - 0.043, end + 0.013);
+      const fadeOut = idx >= lastMoment ? 0 : rangeEase(progress, end - 0.043, end + 0.013);
       const selected = idx === moment;
       const alpha = selected ? 0.83 + 0.17 * fadeIn * (1 - fadeOut) : 0;
       paintCpLayer(el, alpha, active && idx === moment);
       el.style.clipPath = `inset(0 ${(fadeOut * 3).toFixed(1)}% 0 ${((1 - fadeIn) * 3).toFixed(1)}%)`;
       if (idx === 0) parts.mapCopy.style.visibility = active && selected ? "visible" : "hidden";
-      if (idx === 3 && !active) el.style.visibility = "hidden";
     });
 
     if (moment === 0) {
@@ -3220,8 +3445,17 @@
       parts.jacona.style.opacity = rangeEase(signature, 0.94, 0.998).toFixed(3);
     }
     if (moment === 1) {
-      const roll = rangeEase(progress, 0.365, 0.441);
-      parts.odoTrack.style.transform = `translate3d(0,${(-50 * roll).toFixed(2)}%,0)`;
+      if (cpPhone()) {
+        parts.odoTrack.style.transform = "";
+        revealCpRows(parts.odoItems, (progress - boundaries[1]) / (boundaries[2] - boundaries[1]), active);
+      } else {
+        const roll = compact ? rangeEase(progress, .50, .60) : rangeEase(progress, .365, .441);
+        parts.odoTrack.style.transform = `translate3d(0,${(-50 * roll).toFixed(2)}%,0)`;
+        for (const item of parts.odoItems) {
+          paintCpLayer(item, 1, active);
+          item.style.translate = "";
+        }
+      }
     }
     if (moment === 3) {
       // Errores de la tanda 2 (Ignacio, 8 dic): sin la foto (K-05 C) «Dónde y cuándo» entraba de golpe. Ahora tiene su
@@ -3236,37 +3470,34 @@
       });
     }
     if (moment !== 2) return;
+    const local = clamp01((progress - boundaries[2]) / (boundaries[3] - boundaries[2]));
+    if (cpPhone()) {
+      for (const item of parts.payWords) item.firstElementChild.style.transform = "";
+      revealCpRows(parts.payWords, local, active);
+      parts.goldLine.style.opacity = rangeEase(local, .66, .83).toFixed(3);
+      return;
+    }
+    const payment = compact ? 0.512 + local * .258 : progress;
     const changes = [0.593, 0.674];
-    const word = progress < changes[0] ? 0 : progress < changes[1] ? 1 : 2;
+    const word = payment < changes[0] ? 0 : payment < changes[1] ? 1 : 2;
     parts.payWords.forEach((el, idx) => {
-      const enter = idx === 0 ? rangeEase(progress, 0.511, 0.548) : rangeEase(progress, changes[idx - 1] - 0.008, changes[idx - 1] + 0.033);
-      const exit = idx === 2 ? 0 : rangeEase(progress, changes[idx] - 0.029, changes[idx] + 0.004);
-      const alpha = idx === word ? 0.72 + 0.28 * enter * (1 - exit) : 0;
-      paintCpLayer(el, alpha, idx === word);
+      el.style.translate = "";
+      const enter = idx === 0 ? rangeEase(payment, 0.511, 0.548) : rangeEase(payment, changes[idx - 1] - 0.008, changes[idx - 1] + 0.033);
+      const exit = idx === 2 ? 0 : rangeEase(payment, changes[idx] - 0.029, changes[idx] + 0.004);
+      const selected = idx === word;
+      paintCpLayer(el, selected ? 0.72 + 0.28 * enter * (1 - exit) : 0, active && selected);
       el.firstElementChild.style.transform = `translate3d(0,${(31 * (1 - enter - exit)).toFixed(1)}%,0)`;
     });
-    parts.goldLine.style.opacity = rangeEase(progress, 0.698, 0.735).toFixed(3);
-  }
-
-  function paintCpPolicies(parts, progress, released, faqGap = Infinity, vh = 800) {
-    const shrink = Math.max(rangeEase(progress, 0.63, 0.98), released ? 1 : 0);
-    parts.inner.style.transform = `translate3d(0,${(-14 * shrink).toFixed(2)}dvh,0) scale(${(1 - 0.13 * shrink).toFixed(3)})`;
-    // Tanda 2 (10 dic): el bloque se va junto cuando «Preguntas frecuentes» se acerca, sin apagar tarjetas en cascada.
-    parts.inner.style.opacity = clamp01((faqGap - 12) / Math.max(1, vh * 0.16)).toFixed(3);
-    parts.cards.forEach((card, idx) => {
-      const entry = rangeEase(progress, idx * 0.047, 0.17 + idx * 0.047);
-      card.style.opacity = entry.toFixed(3);
-      card.style.transform = `translate3d(0,${(12 * (1 - entry)).toFixed(1)}px,0)`;
-    });
+    parts.goldLine.style.opacity = rangeEase(payment, 0.698, 0.735).toFixed(3);
   }
 
   function updateComoPedirScenes(container) {
     if (!cpCache || cpCache.container !== container) cacheComoPedirRefs(container);
     if (!cpCache) return false;
     const cache = cpCache;
-    const { layers, s1Parts, s2Parts, s3Parts, s4Parts } = cache;
+    const { layers, s1Parts, s2Parts, s3Parts, faqGroups } = cache;
 
-    if (appApi().prefersReducedMotion()) {
+    if (cpStatic()) {
       if (!cache.reduced) {
         resetComoPedirScroll();
         clearComoPedirInlineStyles();
@@ -3277,6 +3508,7 @@
         cache.lastBgRgb = "";
         container.dataset.cpTone = "dark";
       }
+      if (cpLite()) syncCpLiteTone(container);
       return false;
     }
     if (cache.reduced) {
@@ -3303,31 +3535,29 @@
       cache.released = released;
       cache.drawnG = G;
       cache.progress = computeLocalSceneProgress(G);
-      const { p1, p2, p3, p4 } = cache.progress;
-      const tone = paintCpBackground(G, cache);
+      const { p1, p2, p3 } = cache.progress;
+      const timeline = G * CP_GUIDE_END;
+      const faqEntering = rangeEase(timeline, 0.855, CP_GUIDE_END);
+      const tone = paintCpBackground(timeline + faqEntering * (1 - CP_GUIDE_END), cache);
       if (container.dataset.cpTone !== tone) container.dataset.cpTone = tone;
-      const chroma = G >= 0.855 ? "ivory" : tone === "light" ? "cream" : "navy";
+      const chroma = timeline >= 0.855 ? "ivory" : tone === "light" ? "cream" : "navy";
       if (document.body.dataset.chroma !== chroma) document.body.dataset.chroma = chroma;
 
-      const active = G < 0.202 ? "s1" : G < 0.526 ? "s2" : G < 0.866 ? "s3" : "s4";
-      const blue = 1 - rangeEase(G, 0.190, 0.209);
-      const steps = rangeEase(G, 0.185, 0.218) * (1 - rangeEase(G, 0.521, 0.544));
-      const delivery = rangeEase(G, 0.507, 0.548) * (1 - rangeEase(G, 0.851, 0.883));
-      const policies = rangeEase(G, 0.849, 0.883) * (1 - rangeEase(p4, 0.964, 1));
+      const active = timeline < 0.202 ? "s1" : timeline < 0.526 ? "s2" : "s3";
+      const blue = 1 - rangeEase(timeline, 0.190, 0.209);
+      const steps = rangeEase(timeline, 0.185, 0.218) * (1 - rangeEase(timeline, 0.521, 0.544));
+      const deliveryIn = rangeEase(timeline, 0.507, 0.548);
       paintCpLayer(layers.s1, blue, active === "s1");
       paintCpLayer(layers.s2, active === "s2" ? Math.max(0.73, steps) : steps, active === "s2");
-      paintCpLayer(layers.s3, active === "s3" ? Math.max(0.76, delivery) : delivery, active === "s3");
-      const policyIn = active === "s4" && !released && p4 < 0.95;
-      paintCpLayer(layers.s4, released ? 0 : policyIn ? Math.max(0.69, policies) : policies, policyIn);
+      const delivery = active === "s3" ? Math.max(0.76, deliveryIn) : deliveryIn;
+      paintCpLayer(layers.s3, delivery, active === "s3" && !released);
       if (blue > 0.001) paintCpGift(s1Parts, p1, blue, vw, vh);
       if (steps > 0.001 || active === "s2") paintCpSteps(s2Parts, p2, active === "s2", steps > 0.001);
-      if (delivery > 0.001 || active === "s3") paintCpDelivery(s3Parts, p3, active === "s3");
-      s4Parts.inner.style.visibility = active === "s3" && policies > 0 ? "hidden" : "";
+      if (delivery > 0.001) paintCpDelivery(s3Parts, p3, active === "s3" && !released);
       s2Parts.top.style.visibility = active === "s2" ? "visible" : "hidden";
       s3Parts.title.style.visibility = active === "s2" && delivery > 0 ? "hidden" : "";
-      if (policies > 0.001 && !released) paintCpPolicies(s4Parts, p4, released, geometry.faqTop - y - geometry.fondoSeisTiempos, vh);
     }
-    s4Parts.faqGroups.forEach((group, idx) => {
+    faqGroups.forEach((group, idx) => {
       group.classList.toggle("is-in-view", y > faqStarts[idx] || group.contains(document.activeElement));
     });
     return chasing;
@@ -3336,8 +3566,7 @@
   const CP_FOCUS_POINTS = {
     "#pasos-reserva": CP_SEGMENTS.s2.holdG,
     "#horarios-envios": CP_SEGMENTS.s3.holdG,
-    "#pagos-liquidacion": sceneG("s3", 0.725),
-    "#politicas-oficiales": CP_SEGMENTS.s4.holdG
+    "#pagos-liquidacion": sceneG("s3", 0.725)
   };
 
   function scrollToGlobalG(gTarget, immediate = false) {
@@ -3456,6 +3685,9 @@
       story.introSettled = false;
       clearTimeout(story.snapTimer);
       if (!motion) {
+        // L-04: sin movimiento las flechas quedan dibujadas completas.
+        story.panels.forEach(({ notes }) => notes.forEach((note) => paintFounderInk(note, 1)));
+        founderInk.fill(1);
         story.panels.forEach(({ el }) => {
           el.inert = false;
           el.removeAttribute("aria-hidden");
@@ -3517,8 +3749,12 @@
         const offset = noteIdx * 0.083;
         const reveal = noteIdx === 0 ? 1 : rangeEase(local, offset - 0.145, offset + 0.15);
         const enterNote = introStep(intro, 0.36 + noteIdx * 0.09, 0.62 + noteIdx * 0.09);
+        const ink = Math.min(reveal, enterNote);
         if (!story.introSettled) note.style.setProperty("--note-in", enterNote.toFixed(3));
-        note.style.setProperty("--ink-in", Math.min(reveal, enterNote).toFixed(3));
+        note.style.setProperty("--ink-in", ink.toFixed(3));
+        paintFounderInk(note, ink);
+        // L-04: el lápiz suena con esta misma tinta (updateFounderPencilSound), no con una cuenta aparte.
+        if (idx < 2) founderInk[idx * 5 + noteIdx] = ink;
       });
       el.style.setProperty("--quote-in", rangeEase(local, 0.32, 0.60).toFixed(3));
     });
@@ -3606,43 +3842,39 @@
     scrollSoundFrame = null;
     reducedScrollBeats = null;
     pencilNextGrainAt = 0;
+    settleFounderPencil();
     founderNoteReveals.fill(-1);
     appApi().stopScrollBreeze?.();
   }
 
-  function updateFounderPencilSound(now, progress, prevProgress, distance) {
+  /* L-04 (13 dic): el lápiz suena solo mientras una flecha visible cambia de tinta, y con la misma tinta que pinta
+     paintFounderStory. Antes se recalculaba aparte y sonaba en «Formación» aunque esa flecha ya estaba completa, y
+     no esperaba la entrada de las notas. Al dejar de moverse la tinta, el grano se apaga en 40 ms. */
+  function updateFounderPencilSound(now) {
     const audio = appApi();
-    if (audio.prefersReducedMotion() || distance <= 0 || Math.abs(progress - prevProgress) < 0.0003) {
+    // Sin mirar cuánto se movió la página: la tinta sigue unos 300 ms después del scroll (suavizado) y el lápiz con ella.
+    if (audio.prefersReducedMotion()) {
+      settleFounderPencil(audio);
       return;
     }
-    // Paneles 0 (Daniela) y 1 (Stephanie): cada una de las 5 anotaciones se dibuja en su ventana local
-    const panelIdx = progress < FOUNDER_WINDOWS[1] ? 0 : progress < FOUNDER_WINDOWS[2] ? 1 : -1;
-    if (panelIdx < 0) return;
-
-    const start = FOUNDER_WINDOWS[panelIdx];
-    const end = FOUNDER_WINDOWS[panelIdx + 1];
-    const local = clamp01((progress - start) / (end - start));
-    const baseSlot = panelIdx * 5;
-
     let activeDrawingDelta = 0;
-    for (let noteIdx = 0; noteIdx < 5; noteIdx += 1) {
-      let reveal = 0;
-      if (noteIdx === 0) {
-        reveal = rangeEase(local, 0.01, 0.16);
-      } else {
-        const offset = noteIdx * 0.083;
-        reveal = rangeEase(local, offset - 0.145, offset + 0.15);
-      }
-      const slot = baseSlot + noteIdx;
-      const prevReveal = founderNoteReveals[slot] < 0 ? reveal : founderNoteReveals[slot];
-      founderNoteReveals[slot] = reveal;
-      const delta = Math.abs(reveal - prevReveal);
-      if (reveal > 0.02 && reveal < 0.98 && delta > 0.002) {
+    for (let slot = 0; slot < founderInk.length; slot += 1) {
+      const ink = founderInk[slot];
+      const prevInk = founderNoteReveals[slot] < 0 ? ink : founderNoteReveals[slot];
+      founderNoteReveals[slot] = ink;
+      const delta = Math.abs(ink - prevInk);
+      // Un salto grande es un cambio de retrato o un regreso por el índice: la flecha no se dibujó, no suena.
+      if (ink > 0.02 && ink < 0.98 && delta > 0.002 && delta < 0.35) {
         activeDrawingDelta = Math.max(activeDrawingDelta, delta);
       }
     }
 
-    if (activeDrawingDelta > 0 && now >= pencilNextGrainAt) {
+    if (activeDrawingDelta <= 0) {
+      settleFounderPencil(audio);
+      return;
+    }
+    pencilDrawing = true;
+    if (now >= pencilNextGrainAt) {
       const intervalMs = 120 + Math.random() * 60; // 120 a 180 ms
       pencilNextGrainAt = now + intervalMs;
       const intensity = Math.min(1, activeDrawingDelta * 28);
@@ -3654,15 +3886,24 @@
     }
   }
 
+  // La flecha se detuvo o terminó: corta el grano que siga sonando y deja listo el siguiente trazo para sonar en cuanto empiece.
+  function settleFounderPencil(audio = appApi()) {
+    if (!pencilDrawing) return;
+    pencilDrawing = false;
+    pencilNextGrainAt = 0;
+    audio.stopPencilGrains?.();
+  }
+
   function paintScrollSound(now, snapping = false) {
     const audio = appApi();
     if (!audio.scrollSoundsEnabled?.() || now > scrollSoundIntent) {
       scrollSoundFrame = null;
+      settleFounderPencil(audio);
       return;
     }
 
     const guide = activeView === "como-pedir";
-    const isStatic = audio.prefersReducedMotion() || (!guide && !founderStory.container.classList.contains("has-founder-motion"));
+    const isStatic = audio.prefersReducedMotion() || (guide && cpLite()) || (!guide && !founderStory.container.classList.contains("has-founder-motion"));
     const y = window.scrollY;
     const position = isStatic ? y : guide ? cpCache.drawnG : founderStory.drawn;
     const previous = scrollSoundFrame;
@@ -3677,10 +3918,13 @@
     } else {
       audio.stopScrollBreeze();
     }
-    if (position === previous.position) return;
+    if (position === previous.position) {
+      settleFounderPencil(audio);
+      return;
+    }
 
     if (!guide && !isStatic) {
-      updateFounderPencilSound(now, position, previous.position, distance);
+      updateFounderPencilSound(now);
     }
 
     const beats = isStatic ? getStaticScrollBeats(y) : guide ? CP_SCROLL_BEATS : FOUNDER_SCROLL_BEATS;
@@ -3857,6 +4101,39 @@
   }, { passive: true });
   FALLBACK_REDUCED_MQL.addEventListener("change", () => {
     resetScrollSound();
+    syncCpMode();
+    requestScrubTick();
+  });
+  // Al girar una tableta o cruzar 640 px la guía cambia de largo: se vuelve a la misma sección y no al mismo píxel.
+  const CP_MODE_SECTIONS = ["#pasos-reserva", "#horarios-envios", "#politicas-oficiales"];
+  function currentCpSection() {
+    if (activeView !== "como-pedir" || !cpCache) return null;
+    if (!cpCache.reduced) {
+      if (cpCache.faqWrap.getBoundingClientRect().top <= innerHeight * 0.4) return "#politicas-oficiales";
+      const timeline = cpCache.drawnG * CP_GUIDE_END;
+      return timeline < 0.202 ? "" : timeline < 0.526 ? "#pasos-reserva" : "#horarios-envios";
+    }
+    const line = innerHeight * 0.4;
+    let found = "";
+    for (const selector of CP_MODE_SECTIONS) {
+      const el = cpCache.container.querySelector(cpTarget(selector));
+      if (el && el.getBoundingClientRect().top <= line) found = selector;
+    }
+    return found;
+  }
+  CP_LITE_MQL.addEventListener("change", () => {
+    const section = currentCpSection();
+    if (cpCache) cpCache.geometry = null;
+    resetScrollSound();
+    syncCpMode();
+    if (section !== null) {
+      requestAnimationFrame(() => {
+        if (!section) window.scrollTo({ top: 0, behavior: "instant" });
+        else if (!cpStatic() && Object.hasOwn(CP_FOCUS_POINTS, section)) scrollToGlobalG(CP_FOCUS_POINTS[section], true);
+        else document.querySelector(cpTarget(section))?.scrollIntoView({ behavior: "instant", block: "start" });
+        requestScrubTick();
+      });
+    }
     requestScrubTick();
   });
 
@@ -3893,6 +4170,7 @@
 
     if (activeView !== targetView) resetScrollSound();
     activeView = targetView;
+    syncCpMode();
     syncViewGlobalListeners(targetView);
     const meta = VIEW_META[targetView] || VIEW_META.home;
     document.body.setAttribute("data-active-view", targetView);
@@ -3922,11 +4200,12 @@
       cpCache.geometry = null;
     }
 
+    if (targetView === "redes") redesBlogUI?.mostrar(focusSelector==="#blog-integrado"?"blog":"redes");
     if (focusSelector) {
-      if (targetView === "como-pedir" && Object.hasOwn(CP_FOCUS_POINTS, focusSelector) && !appApi().prefersReducedMotion()) {
+      if (targetView === "como-pedir" && Object.hasOwn(CP_FOCUS_POINTS, focusSelector) && !cpStatic()) {
         scrollToGlobalG(CP_FOCUS_POINTS[focusSelector], true);
       } else {
-        const targetEl = document.querySelector(focusSelector);
+        const targetEl = document.querySelector(cpTarget(focusSelector));
         if (targetEl) {
           targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
         }
@@ -3973,7 +4252,7 @@
 
     if (targetView === activeView && resolvedFocus) {
       appApi().playSound(resolvedFocus === "#politicas-oficiales" ? "politicas-folio" : "roce");
-      const targetEl = document.querySelector(resolvedFocus);
+      const targetEl = document.querySelector(cpTarget(resolvedFocus));
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
       }
@@ -4550,16 +4829,16 @@
     const stepButtons = [...root.querySelectorAll("[data-jump-step]")];
     const moments = [...root.querySelectorAll(".cp-s3-moment h3")];
     const addressActions = [...root.querySelectorAll(".cp-s3-actions a")];
-    const policies = root.querySelector("#politicas-titulo");
+    const mapAction = root.querySelector(".r3-entrega-mapa");
     const faqTitle = root.querySelector("#cp-faq-title");
     const firstQuestion = root.querySelector(".policy-faq-summary");
-    const momentPositions = [0.204, 0.35, 0.725, 0.887];
+    const momentPositions = [0.204, 0.43, 0.725, 0.887];
     const destinations = new Map([
       ...heroActions.map((el) => [el, 0]),
       [stepTitle, CP_SEGMENTS.s2.holdG],
       ...moments.map((el, idx) => [el, sceneG("s3", momentPositions[idx])]),
       ...addressActions.map((el) => [el, sceneG("s3", 0.887)]),
-      [policies, CP_SEGMENTS.s4.holdG]
+      [mapAction, sceneG("s3", 0.31)]
     ]);
 
     function focusScene(el) {
@@ -4580,7 +4859,7 @@
     });
 
     root.addEventListener("focusin", (event) => {
-      if (appApi().prefersReducedMotion() || !cpCache) return;
+      if (cpStatic() || !cpCache) return;
       const el = event.target;
       if (el.closest(".cp-layer-s1") && cpCache.progress.p1 > 0.05) {
         scrollToGlobalG(0, true);
@@ -4597,8 +4876,8 @@
       [moments[0], moments[1]],
       [moments[1], moments[2]],
       [moments[2], moments[3]],
-      [addressActions.at(-1), policies],
-      [policies, faqTitle]
+      [addressActions.at(-1), faqTitle],
+      [mapAction, moments[1]]
     ]);
     const backward = new Map([
       [stepTitle, heroActions.at(-1)],
@@ -4606,15 +4885,15 @@
       [moments[1], moments[0]],
       [moments[2], moments[1]],
       [moments[3], moments[2]],
-      [policies, addressActions.at(-1)],
-      [faqTitle, policies],
+      [faqTitle, addressActions.at(-1)],
+      [mapAction, moments[0]],
       [firstQuestion, faqTitle]
     ]);
 
     root.addEventListener("keydown", (event) => {
-      if (appApi().prefersReducedMotion()) return;
+      if (cpStatic()) return;
       const stops = event.target === moments[1] ? CP_MOMENT_HOLDS.slice(1, 3)
-        : event.target === moments[2] ? CP_MOMENT_HOLDS.slice(3, 6) : null;
+        : event.target === moments[2] ? (cpCompact() ? CP_COMPACT_PAYMENT_HOLDS : CP_MOMENT_HOLDS.slice(3, 6)) : null;
       if (stops && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
         const current = stops.reduce((nearest, p, idx) =>
           Math.abs(p - cpCache.progress.p3) < Math.abs(stops[nearest] - cpCache.progress.p3) ? idx : nearest, 0);
@@ -4626,12 +4905,18 @@
       }
       if (event.key !== "Tab") return;
       let destination = (event.shiftKey ? backward : forward).get(event.target);
+      if (cpCompact()) {
+        if (!event.shiftKey && event.target === moments[0]) destination = mapAction;
+        if (!event.shiftKey && event.target === moments[2]) destination = faqTitle;
+        if (event.shiftKey && event.target === moments[1]) destination = mapAction;
+        if (event.shiftKey && event.target === faqTitle) destination = moments[2];
+      }
+      if (!event.shiftKey && event.target === faqTitle) destination = firstQuestion;
       if (event.target === sticky) {
-        const g = cpCache.drawnG;
-        destination = g < 0.202 ? (cpCache.progress.p1 < 0.15 ? heroActions[0] : stepTitle)
-          : g < 0.526 ? stepTitle
-          : g < 0.866 ? moments[cpCache.s3Parts.moments.findIndex((el) => !el.inert)]
-          : g < 0.98 ? policies : faqTitle;
+        const timeline = cpCache.drawnG * CP_GUIDE_END;
+        destination = timeline < 0.202 ? (cpCache.progress.p1 < 0.15 ? heroActions[0] : stepTitle)
+          : timeline < 0.526 ? stepTitle
+          : moments[cpCache.s3Parts.moments.findIndex((el) => !el.inert)] ?? faqTitle;
       }
       if (!destination) return;
       event.preventDefault();
@@ -4657,30 +4942,24 @@
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
         const href = link.getAttribute("href");
         const toPolicies = isOrderGuide && href === "#politicas-oficiales";
-        if (toPolicies && !appApi().prefersReducedMotion()) {
-          event.preventDefault();
-          appApi().playSound("politicas-folio");
-          scrollToGlobalG(CP_SEGMENTS.s4.holdG, event.detail === 0);
-          if (event.detail === 0) rootEl.querySelector("#politicas-titulo").focus({ preventScroll: true });
-          return;
-        }
         // «Ver los cuatro pasos»: recorre la escena completa hasta el primer paso, así el ramo se envuelve en el camino.
         const toSteps = isOrderGuide && href === "#pasos-reserva";
-        if (toSteps && !appApi().prefersReducedMotion()) {
+        if (toSteps && !cpStatic()) {
           event.preventDefault();
           appApi().playSound("roce");
           scrollToGlobalG(CP_FOCUS_POINTS["#pasos-reserva"], event.detail === 0);
           if (event.detail === 0) rootEl.querySelector("#guia-pasos-titulo")?.focus({ preventScroll: true });
           return;
         }
-        const dest = rootEl.querySelector(href) || document.querySelector(href);
+        const dest = rootEl.querySelector(cpTarget(href)) || document.querySelector(href);
         if (dest) {
           event.preventDefault();
           appApi().playSound(toPolicies ? "politicas-folio" : "roce");
-          dest.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+          if (toPolicies) cancelComoPedirSnap();
+          dest.scrollIntoView({ behavior: event.detail === 0 || appApi().prefersReducedMotion() ? "instant" : "smooth", block: "start" });
           // Revisión adversarial C-02: con teclado el foco también llega al destino en movimiento reducido.
           if (event.detail === 0) {
-            const titulo = toSteps ? "#guia-pasos-titulo" : toPolicies ? "#politicas-titulo" : "";
+            const titulo = toSteps ? "#guia-pasos-titulo" : toPolicies ? "#cp-faq-title" : "";
             if (titulo) rootEl.querySelector(titulo)?.focus({ preventScroll: true });
           }
         }
@@ -4746,32 +5025,50 @@
     const deckPrevBtn = rootEl.querySelector("#deck-prev");
     const deckNextBtn = rootEl.querySelector("#deck-next");
     if (deckEl) {
-      const deckCtrl = attachElasticCarousel(deckEl, {
+      const nativeTouch = matchMedia("(pointer: coarse)").matches;
+      const deckCtrl = nativeTouch ? null : attachElasticCarousel(deckEl, {
         snapToCard: true,
         tiltCards: true,
         maxPull: 48
       });
+      deckEl.classList.toggle("is-native-touch", nativeTouch);
+
+      function stepReview(direction) {
+        if (deckCtrl) return deckCtrl.stepBy(direction);
+
+        // El navegador maneja el gesto y el snap. Las flechas miden el mazo visible en cada toque.
+        const cards = Array.from(deckEl.children);
+        if (!cards.length) return;
+        const first = cards[0].offsetLeft;
+        const end = deckEl.scrollWidth - deckEl.clientWidth;
+        const left = deckEl.scrollLeft;
+        const stops = cards.map(card => Math.min(end, card.offsetLeft - first));
+        const next = direction > 0
+          ? stops.find(stop => stop > left + 2)
+          : stops.reverse().find(stop => stop < left - 2);
+        if (next !== undefined) deckEl.scrollLeft = next;
+      }
       if (deckPrevBtn) {
         deckPrevBtn.addEventListener("click", () => {
           appApi().playSound("roce");
-          deckCtrl.stepBy(-1);
+          stepReview(-1);
         });
       }
       if (deckNextBtn) {
         deckNextBtn.addEventListener("click", () => {
           appApi().playSound("roce");
-          deckCtrl.stepBy(1);
+          stepReview(1);
         });
       }
       deckEl.addEventListener("keydown", (event) => {
         if (event.key === "ArrowLeft") {
           event.preventDefault();
           appApi().playSound("roce");
-          deckCtrl.stepBy(-1);
+          stepReview(-1);
         } else if (event.key === "ArrowRight") {
           event.preventDefault();
           appApi().playSound("roce");
-          deckCtrl.stepBy(1);
+          stepReview(1);
         }
       });
     }
@@ -4816,21 +5113,36 @@
     // Feed social (#redes)
     bindLookbookTiles(rootEl);
 
-    const feedFilterBtns = Array.from(rootEl.querySelectorAll("[data-feed-filter]"));
-    feedFilterBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const cat = btn.getAttribute("data-feed-filter") || "todas";
-        appApi().playSound("roce");
-        feedFilterBtns.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-pressed", String(active));
+    const feedState = feedBrowsers.get(rootEl);
+    const feedMore = rootEl.querySelector("#feed-more");
+    if (feedState && feedMore) {
+      const filters = [...rootEl.querySelectorAll("[data-feed-filter]")];
+      feedMore.hidden = feedState.posts.length <= REDES_PAGE_SIZE;
+      filters.forEach(button => {
+        button.addEventListener("click", () => {
+          const next = button.dataset.feedFilter;
+          if (next === feedState.filter) return;
+          appApi().playSound("roce");
+          feedState.filter = next;
+          feedState.limit = REDES_PAGE_SIZE;
+          for (const item of filters) {
+            item.classList.toggle("is-active", item === button);
+            item.setAttribute("aria-pressed", String(item === button));
+          }
+          paintRedesPosts(rootEl);
         });
-        applyRedesFilter(rootEl, cat);
-        resetFeedCardCacheState();
-        requestScrubTick();
       });
-    });
+      feedMore.addEventListener("click", event => {
+        if (feedMore.hidden) return;
+        feedState.limit += REDES_PAGE_SIZE;
+        const first = paintRedesPosts(rootEl, {append: true});
+        if (first && (event.detail === 0 || feedMore.hidden)) {
+          first.tabIndex = -1;
+          first.setAttribute("aria-label", first.querySelector("h3").textContent);
+          first.focus({preventScroll: true});
+        }
+      });
+    }
 
     rootEl.querySelectorAll(".highlight-story").forEach((item) => {
       item.addEventListener("click", () => appApi().playSound("roce"));
@@ -4861,11 +5173,12 @@
   function resolveInitialRoute() {
     const h = window.location.hash.toLowerCase();
     if (h === "#como-pedir") return { view: "como-pedir", focus: "" };
-    if (h === "#politicas" || h === "#politicas-oficiales") return { view: "como-pedir", focus: "#politicas-oficiales" };
+    if (h === "#politicas" || h === "#politicas-oficiales" || h === "#politicas-preguntas") return { view: "como-pedir", focus: "#politicas-oficiales" };
     if (Object.hasOwn(CP_FOCUS_POINTS, h)) return { view: "como-pedir", focus: h };
     if (h === "#resenas") return { view: "resenas", focus: "" };
     if (h === "#nosotras") return { view: "nosotras", focus: "" };
-    if (h === "#redes") return { view: "redes", focus: "" };
+    if (h === "#blog") return { view:"redes", focus:"#blog-integrado" };
+    if (h === "#redes") return { view:"redes", focus:"" };
     return { view: "home", focus: "" };
   }
 
@@ -5092,6 +5405,13 @@
     }
   })();
 
+  document.addEventListener("maca:r3-guia",()=>{
+    if (activeView !== "como-pedir" || !cpCache) return;
+    resetComoPedirScroll();
+    cpCache.geometry = null;
+    syncCpMode();
+    requestScrubTick();
+  });
   window.MacaLandingsDebug = {
     getComoPedirProgress() {
       if (!cpCache) return null;
@@ -5122,7 +5442,11 @@
     },
     getFluidState() {
       return {
-        engine: activeView === "como-pedir" && !appApi().prefersReducedMotion() ? "native" : "none",
+        engine: activeView === "como-pedir" && !cpStatic() ? "native" : "none",
+        mode: cpLite() ? "lite" : cpPhone() ? "stage-pasos" : "stage",
+        compact:cpCompact(),
+        touchStops:(cpCompact()?CP_PHONE_STOPS:CP_SNAP_STOPS.map(stop=>stop.g)).slice(),
+        geometry:cpCache && !cpStatic() ? getCpGeometry() : null,
         progressLerp: CP_PROGRESS_LERP,
         snapActive: Boolean(cpSnap),
         lastSnap: lastSnapInfo ? { ...lastSnapInfo } : null

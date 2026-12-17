@@ -7,7 +7,7 @@
      4) Viento Escena 1 (#como-pedir): dirección opuesta, pétalos/hojas/estrellas4p/lunas+capullos.
      5) Toques pasivos en huecos Alt A (<= 6 motivos, 280 ms cooldown, auto-limpieza DOM).
      6) Cápsula deslizante Actual animado (.glass-lens) en .view-nav, .mobile-view-dock y .filter-bar.
-     7) Píldora de luz con hold 600 ms, bolita lunar separada, drag-back antes y después de soltar, Zzz y salto directo.
+     7) Píldora de luz con hold 340 ms, bolita lunar separada, drag-back antes y después de soltar, Zzz y salto directo.
      8) Icono orbital sutil en avisos 3D (#showcase-drag-hint / #dialog-drag-hint).
 */
 (() => {
@@ -1191,14 +1191,16 @@
 
       const vx = computePointerVelocity(samples);
       samples = [];
-      const projected = curCenter + clamp(vx / 18, -32, 32);
+      const esCabeceraD = document.documentElement.dataset.macaCabecera === "d" &&
+        nav.matches(".view-nav,.mobile-view-dock");
+      const projected = esCabeceraD ? curCenter : curCenter + clamp(vx / 18, -32, 32);
       let targetIdx = curIdx;
       let bestDist = Infinity;
       for (let i = 0; i < boxes.length; i += 1) {
         const d = Math.abs(boxes[i].center - projected);
         if (d < bestDist) { bestDist = d; targetIdx = i; }
       }
-      if (targetIdx === curIdx && Math.abs(vx) > 165) {
+      if (!esCabeceraD && targetIdx === curIdx && Math.abs(vx) > 165) {
         targetIdx = clamp(curIdx + (vx > 0 ? 1 : -1), 0, boxes.length - 1);
       }
 
@@ -1361,7 +1363,7 @@
   }
 
   /* ========================================================================
-     6. PÍLDORA DE LUZ + HOLD 600 ms + BOLITA LUNAR + ARRASTRE PRE/POST SOLTAR
+     6. PÍLDORA DE LUZ + HOLD 340 ms + BOLITA LUNAR + ARRASTRE PRE/POST SOLTAR
      ======================================================================== */
   const pillRegistry = [];
   let lastPopAnim = "none";
@@ -1447,12 +1449,14 @@
     const { stops, popX, isPanel } = config;
     const ANCHOR_BASE_X = isPanel ? 54 : 64;
     const GOO_ORB_OFFSET = 4;
-    const HOLD_DURATION_MS = 600;
+    const HOLD_DURATION_MS = 340;
     const PULL_RIM_PX = 10;
 
     let isDown = false;
     let pointerId = null;
     let axisLock = null;
+    let stationaryHold = false;
+    let pressType = "";
     let startX = 0;
     let startY = 0;
     let lastClientX = 0;
@@ -1703,7 +1707,7 @@
 
       const tickHold = (now) => {
         holdRaf = 0;
-        if (!isDown || axisLock !== "x" || popTriggeredDuringHold) {
+        if (!isDown || (!stationaryHold && axisLock !== "x") || popTriggeredDuringHold) {
           stopHoldTimer();
           return;
         }
@@ -1722,6 +1726,9 @@
         orb.style.transform = `translate3d(${ox.toFixed(1)}px, 0, 0) scale(${(1 + 0.08 * holdProgress).toFixed(3)}, ${(1 - 0.05 * holdProgress).toFixed(3)})`;
 
         if (holdProgress >= 1) {
+          const still = stationaryHold;
+          stationaryHold = false;
+          axisLock = "x";
           popTriggeredDuringHold = true;
           hadPopThisDrag = true;
           stopHoldTimer();
@@ -1729,7 +1736,8 @@
           toggle.dataset.madrugadaPop = "out";
           lastPopAnim = "out";
           holdNocheX = startX + (stops[2] - startPos);
-          holdAnchorX = Math.max(holdNocheX + 12, lastClientX);
+          holdAnchorX = still ? lastClientX : Math.max(holdNocheX + 12, lastClientX);
+          if (still) holdNocheX = lastClientX - 12;
           curPos = popX;
           rubberX = 0;
           setRubber(0);
@@ -1745,12 +1753,13 @@
                 { transform: `translate3d(${(popX + 4).toFixed(1)}px, 0, 0) scale(1.06)`, offset: 0.58 },
                 { transform: `translate3d(${popX.toFixed(1)}px, 0, 0) scale(1)` }
               ],
-              { duration: 320, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+              { duration: 170, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
             );
             const animRef = popQuickAnim;
             animRef.onfinish = () => { if (popQuickAnim === animRef) popQuickAnim = null; };
             animRef.oncancel = () => { if (popQuickAnim === animRef) popQuickAnim = null; };
           }
+          if (pressType === "touch") navigator.vibrate?.(12);
           return;
         }
         holdRaf = window.requestAnimationFrame(tickHold);
@@ -1885,6 +1894,11 @@
       if (!isDown) return;
       isDown = false;
       const wasX = axisLock === "x";
+      if (stationaryHold) {
+        stationaryHold = false;
+        clearScrubOverrides();
+        orb.style.transform = "";
+      }
       axisLock = null;
       toggle.classList.remove("is-dragging");
       stopHoldTimer();
@@ -2071,6 +2085,11 @@
       startY = e.clientY;
       const inMad = (targetFaseHint === "madrugada" || root.dataset.fase === "madrugada")
         && (targetSkyHint === "noche" || document.body.dataset.atmosphere === "noche");
+      const moonRect = orb.getBoundingClientRect();
+      stationaryHold = !inMad && getActiveIdx() === 2 &&
+        e.clientX >= moonRect.left && e.clientX <= moonRect.right &&
+        e.clientY >= moonRect.top && e.clientY <= moonRect.bottom;
+      pressType = e.pointerType;
       startPos = inMad ? popX : stops[getActiveIdx()];
       curPos = startPos;
       rubberX = 0;
@@ -2081,6 +2100,7 @@
       hadPopThisDrag = false;
       suppressClick = false;
       samples = [{ t: performance.now(), x: e.clientX }];
+      if (stationaryHold) startHoldTimer();
 
       if (dragAC) dragAC.abort();
       dragAC = new AbortController();
@@ -2098,6 +2118,10 @@
       document.addEventListener("visibilitychange", () => { if (document.hidden && isDown) release(true); }, { passive: true, signal: sig });
     }, { passive: true });
 
+    toggle.addEventListener("contextmenu", event => {
+      if (isDown && (stationaryHold || popTriggeredDuringHold)) event.preventDefault();
+    });
+
     toggle.addEventListener("pointermove", (e) => {
       if (!isDown || e.pointerId !== pointerId) return;
       const dx = e.clientX - startX;
@@ -2105,6 +2129,12 @@
 
       if (!axisLock) {
         if (Math.hypot(dx, dy) < AXIS_LOCK_PX) return;
+        if (stationaryHold) {
+          stationaryHold = false;
+          stopHoldTimer();
+          clearScrubOverrides();
+          orb.style.transform = "";
+        }
         if (Math.abs(dx) > Math.abs(dy) * 1.15) {
           axisLock = "x";
           toggle.classList.add("is-dragging");

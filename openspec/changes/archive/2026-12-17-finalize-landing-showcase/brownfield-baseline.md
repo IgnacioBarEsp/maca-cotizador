@@ -1,0 +1,3 @@
+# Estado previo
+
+La landing pública venía de `56da06ca`. El catálogo público usaba sus modelos y texturas previas. La ronda local ofrecía variantes, pero Redes no daba una forma visible de ampliar con su inventario de nueve publicaciones. Faltaba la foto móvil corregida de Berenice. Las pruebas de escritorio y teléfono de esta tanda deben comprobar los tamaños, el modal y los estados de audio. El servicio real de pedidos no forma parte del paquete.
