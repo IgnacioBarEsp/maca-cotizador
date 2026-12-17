@@ -4,7 +4,9 @@ Solo está elegido el HTML v1.17. Cambiar nombres no recupera la composición, l
 
 ## Goals / Non-Goals
 
-Mostrar cuatro destinos con icono y texto en el orden elegido, una sola selección y la composición móvil o de escritorio que corresponda. La marca abre Cotizar. Mantener accesos a cuenta y avisos, con información limitada a la sesión actual. Entregar una única petición por activación. El arrastre cancelado no navega. Respetar movimiento reducido, foco visible y texto ampliado. Componer Más con el fondo y las barras, sin cubrir sus acciones ni sustituir la navegación de producto con destinos de laboratorio. Activar la nueva navegación en producción antes de completar los destinos, rediseñar los módulos, exponer recursos del HTML privado o crear datos.
+Mostrar cuatro destinos con icono y texto en el orden elegido, una sola selección y la composición móvil o de escritorio que corresponda. La marca abre Cotizar. Mantener accesos a cuenta y avisos, con información limitada a la sesión actual. Entregar una única petición por activación. El arrastre cancelado no navega. Respetar movimiento reducido, foco visible y texto ampliado. Componer Más con el fondo y las barras, sin cubrir sus acciones ni sustituir la navegación de producto con destinos de laboratorio.
+
+Quedan fuera de alcance activar la nueva navegación en producción antes de completar los destinos, rediseñar los módulos, exponer recursos del HTML privado o crear datos.
 
 ## Decisions
 
