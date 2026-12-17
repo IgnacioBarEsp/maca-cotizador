@@ -28,6 +28,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - La entrada real admite el gestor de contraseñas, usa la regla vigente para altas y conserva las claves antiguas al entrar. Las limitaciones de 90 y 64 caracteres corresponden al ensayo del HTML. Recortar una clave durante el acceso puede impedir que entre su propietaria.
 - El paquete de laboratorio sin medios privados omite la foto y el adorno de bienvenida. Es una diferencia pendiente que impide autorizar el aspecto final. La publicación requiere comprobar los medios autorizados.
 
+## Encuadre y navegación · #467
+
+- En la entrada conectada se recuperan la foto y la flor exactas de la referencia cuando se selecciona la instalación privada. La variante sin imágenes sigue disponible para comprobar el respaldo. No está elegida como diseño final. Queda una diferencia menor de suavizado, muestreo y sombra entre el renderizado del HTML y el de la aplicación.
+- Las pestañas anteriores Hoy, Pedidos, Catálogo y Clientas ofrecían acceso directo a la actividad diaria y al catálogo. La referencia abre Cotizar, Agenda, Clientes y Más. Conservar la posibilidad de revisar la utilidad de los atajos de Hoy después del prototipo. Catálogo pasa a los destinos del menú Más. Este punto sigue pendiente de programación y prueba.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

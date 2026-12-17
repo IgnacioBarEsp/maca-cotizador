@@ -1,18 +1,39 @@
 import { useState } from 'react';
 import { Image, Platform, Text, View, useWindowDimensions } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 import type { ImageSourcePropType } from 'react-native';
 
 type Props = { mobile: boolean; night: boolean; scale: number; photo?: ImageSourcePropType; flower?: ImageSourcePropType; fontsReady: boolean };
+const FLOWER_SVG_PREFIX = 'data:image/svg+xml;charset=utf-8,';
+
+function decodeFlowerXml(flower: ImageSourcePropType | undefined): string | null {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
+  try {
+    const uri = typeof flower === 'object' && flower !== null && !Array.isArray(flower) ? flower.uri : undefined;
+    if (typeof uri !== 'string' || !uri.startsWith(FLOWER_SVG_PREFIX)) return null;
+    return decodeURIComponent(uri.slice(FLOWER_SVG_PREFIX.length));
+  } catch {
+    return null;
+  }
+}
 
 export function WelcomeArt117({ mobile, night, scale, photo, flower, fontsReady }: Props) {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const [photoFailed, setPhotoFailed] = useState(false);
   const [flowerFailed, setFlowerFailed] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const logoWidth = Math.min(windowWidth * 0.48, 320);
   const photoWidth = mobile ? 100 : 222;
   const photoHeight = mobile ? 125 : 277.5;
-  const shownPhoto = scale < 1.5 && !photoFailed ? photo : undefined;
+  const flowerXml = decodeFlowerXml(flower);
+  const flowerStyle = {
+    position: 'absolute' as const,
+    width: photoWidth * 0.76,
+    height: (photoWidth * 0.76 * 166) / 310,
+    right: -photoWidth * 0.15,
+    bottom: -photoHeight * 0.1,
+  };
+  const shownPhoto = (Platform.OS !== 'web' ? Math.max(scale, Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1) : scale) < 1.5 && !photoFailed ? photo : undefined;
   const ink = night ? '#ffead0' : '#153651';
 
   return (
@@ -114,22 +135,30 @@ export function WelcomeArt117({ mobile, night, scale, photo, flower, fontsReady 
             ) : null}
           </View>
           {flower && !flowerFailed ? (
-            <Image
-              source={flower}
-              onError={() => setFlowerFailed(true)}
-              resizeMode="contain"
-              accessible={false}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-              style={{
-                position: 'absolute',
-                width: photoWidth * 0.76,
-                height: (photoWidth * 0.76 * 166) / 310,
-                right: -photoWidth * 0.15,
-                bottom: -photoHeight * 0.1,
-                ...(Platform.OS === 'web' ? { filter: 'drop-shadow(1px 3px 2px #5b472323)' } : {}),
-              }}
-            />
+            flowerXml ? (
+              <View
+                pointerEvents="none"
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={flowerStyle}
+              >
+                <SvgXml xml={flowerXml} width="100%" height="100%" onError={() => setFlowerFailed(true)} />
+              </View>
+            ) : (
+              <Image
+                source={flower}
+                onError={() => setFlowerFailed(true)}
+                resizeMode="contain"
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                style={{
+                  ...flowerStyle,
+                  ...(Platform.OS === 'web' ? { filter: 'drop-shadow(1px 3px 2px #5b472323)' } : {}),
+                }}
+              />
+            )
           ) : null}
         </View>
       ) : null}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "bind-workshop-welcome-art-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Encuadre de la referencia con controles negativos de selección. Diferencias de renderizado registradas. Sin distribución ni activación."
+}

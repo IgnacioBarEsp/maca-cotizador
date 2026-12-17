@@ -12,6 +12,7 @@ module.exports = function babelConfig(api) {
   const web = api.caller((caller) => caller?.platform === 'web');
   return {
     presets: [[expoPreset, { web: { worklets: false, reanimated: false } }]],
-    plugins: web ? [['react-native-worklets/plugin', { omitNativeOnlyData: true }]] : [],
+    plugins: web ? [require('./scripts/entry-art-117.cjs').entryArtPlugin, ['react-native-worklets/plugin', { omitNativeOnlyData: true }]] : [require('./scripts/entry-art-117.cjs').entryArtPlugin],
+
   };
 };
