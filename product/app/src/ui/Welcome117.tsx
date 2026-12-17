@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react';
+import { useFonts } from 'expo-font';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ImageSourcePropType, type ViewProps, type ViewStyle } from 'react-native';
+import { AndroidDownload } from './AndroidDownload';
+import { WelcomeAction117 } from './WelcomeAction117';
+import { WelcomeArt117 } from './WelcomeArt117';
+import { WelcomeBackground117 } from './WelcomeBackground117';
+
+type Welcome117Props = {
+  night: boolean;
+  installed: string;
+  allowGuest: boolean;
+  photo?: ImageSourcePropType;
+  flower?: ImageSourcePropType;
+  textScale?: number;
+  onLogin: () => void;
+  onCreate: () => void;
+  onGuest: () => void;
+  onBack?: () => void;
+};
+
+const FONT_SOURCES = {
+  Jakarta400: require('../../assets/fonts/Jakarta400.ttf'),
+  Jakarta600: require('../../assets/fonts/Jakarta600.ttf'),
+  Caslon400: require('../../assets/fonts/Caslon400.ttf'),
+};
+
+const NOTE_GUEST = 'Sin cuenta, tus datos se guardan aparte en este navegador. Las cuentas solo funcionan en este navegador.';
+const NOTE_REQUIRED = 'El taller requiere iniciar sesión. Las cuentas solo funcionan en este navegador.';
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scroll: { flex: 1 },
+  content: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 26 },
+  group: { width: '100%', alignItems: 'center' },
+  columnMobile: { width: '100%' },
+  columnDesktop: { flex: 1, minWidth: 0 },
+  body: { width: '100%' },
+});
+
+export function Welcome117({
+  night, installed, allowGuest, photo, flower, textScale = 1,
+  onLogin, onCreate, onGuest, onBack,
+}: Welcome117Props) {
+  const { width } = useWindowDimensions();
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
+  const rootRef = useRef<View>(null);
+  const outlineX = Math.max(20, (width - 1240) / 2) - 6;
+  const mobile = width <= 800;
+  const scale = Number.isFinite(textScale) ? Math.min(Math.max(textScale, 1), 2) : 1;
+  const [loaded, error] = useFonts(FONT_SOURCES);
+  const fontsReady = loaded && !error;
+  const main = night ? '#f2e6d2' : '#183551';
+  const muted = night ? '#c1cfce' : '#516173';
+  const textAlign = mobile ? 'center' : 'left';
+  const columnStyle = mobile ? styles.columnMobile : styles.columnDesktop;
+  const action = { night, scale, centered: mobile, fontsReady };
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const doc = (globalThis as unknown as { document?: { activeElement?: unknown; body?: unknown } }).document;
+    if (!doc || doc.activeElement !== doc.body) return;
+    const node = rootRef.current as unknown as { focus?: () => void } | null;
+    node?.focus?.();
+  }, []);
+  const webRootReset = { outlineStyle: 'none', outlineWidth: 0 } as unknown as ViewStyle;
+  const webRootProps = Platform.OS === 'web' ? ({
+    tabIndex: -1,
+    role: 'main',
+    ref: rootRef,
+    onFocus: (event: { currentTarget?: { matches?: (selector: string) => boolean } | null; target?: unknown }) => {
+      const current = event.currentTarget;
+      setKeyboardFocus(Boolean(current && current === event.target && typeof current.matches === 'function' && current.matches(':focus-visible')));
+    },
+    onBlur: () => setKeyboardFocus(false),
+  } as unknown as ViewProps) : {};
+  return (
+    <View style={[styles.root, { width }, Platform.OS === 'web' ? webRootReset : null]} {...webRootProps}>
+      <WelcomeBackground117 night={night} />
+      {Platform.OS === 'web' && night && keyboardFocus ? (
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: outlineX, right: outlineX, borderLeftWidth: 3, borderRightWidth: 3, borderColor: '#efc17b', pointerEvents: 'none' }} />
+      ) : null}
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, width >= 851 && { paddingTop: 38, paddingBottom: 26 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View testID="welcome-group" style={[styles.group, { maxWidth: mobile ? 430 : 950, flexDirection: mobile ? 'column' : 'row', gap: mobile ? 24 : 64 }]}>
+          <View style={columnStyle}>
+            <WelcomeArt117 mobile={mobile} night={night} scale={scale} photo={photo} flower={flower} fontsReady={fontsReady} />
+          </View>
+          <View style={[columnStyle, styles.body, { gap: mobile ? 8 : 12 }]}>
+            <Text testID="welcome-heading" accessibilityRole="header" allowFontScaling style={{ fontFamily: fontsReady ? 'Caslon400' : undefined, fontSize: (mobile ? 30.4 : 41.6) * scale, lineHeight: (mobile ? 37.088 : 50.752) * scale, color: main, textAlign }}>Tu taller</Text>
+            <Text testID="welcome-body" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 15.36 * scale, lineHeight: 23.04 * scale, marginBottom: 14, color: main, textAlign }}>Prepara una cotización, aparta un ramo y sigue cada entrega.</Text>
+            <WelcomeAction117 label="Iniciar sesión" onPress={onLogin} primary {...action} />
+            <WelcomeAction117 label="Crear cuenta" onPress={onCreate} {...action} />
+            {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
+            <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{allowGuest ? NOTE_GUEST : NOTE_REQUIRED}</Text>
+            <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
+            {onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

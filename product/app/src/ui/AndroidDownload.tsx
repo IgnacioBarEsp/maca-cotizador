@@ -256,7 +256,7 @@ export function AndroidDownload({
       >
         {actionFocused ? (
           <View
-            style={[styles.focusRing, { borderColor: '#b47713' }]}
+            style={[styles.focusRing, night && Platform.OS === 'web' ? { borderColor: '#efc17b', top: -5, bottom: -5, left: -5, right: -5, borderWidth: 3 } : { borderColor: '#b47713' }]}
           />
         ) : null}
         <View style={styles.leadingBlank} />
@@ -334,7 +334,7 @@ export function AndroidDownload({
           >
             {retryFocused ? (
               <View
-                style={[styles.focusRing, { borderColor: '#b47713' }]}
+                style={[styles.focusRing, night && Platform.OS === 'web' ? { borderColor: '#efc17b', top: -5, bottom: -5, left: -5, right: -5, borderWidth: 3 } : { borderColor: '#b47713' }]}
               />
             ) : null}
             <Text

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "render-welcome-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Bienvenida aislada sin datos de taller. Contraste de geometría y foco. La activación, la nota local y los medios distribuidos pertenecen al cambio de integración."
+}
