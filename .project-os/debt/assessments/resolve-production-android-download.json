@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "resolve-production-android-download",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Consulta del listado oficial sin estado persistido ni dependencias nuevas. La interacción y la política de conexión web quedan separadas. Sin acceso a datos de taller."
+}

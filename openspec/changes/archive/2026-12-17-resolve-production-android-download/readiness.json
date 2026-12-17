@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 451,
+  "change": "resolve-production-android-download",
+  "surfaces": [
+    "backend-api",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · OpenSpec local estricto 44/44 con #452 en preparación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Contrato, base, decisiones y recuperación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Enlaces de residencia y expediente comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Enlace directo desde el README de residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Separación explícita entre resultados y trabajo pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Revisión de adiciones sin señales de credenciales.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Sin dependencias ni cambios de paquetes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Versiones, activos, procedencia y verificación de notas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Respuestas parciales y hostiles, errores, cancelación y reintento.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · 1902 casos de App y tipos correctos, simulación de caché en web y nativo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-resolve-production-android-download/tasks.md · Pruebas del reporte acotado sin registros ni mensajes de terceros.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/451",
+      "justification": "DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+      "justification": "Se mantiene D-060 para borradores y se documenta la diferencia respecto a la consulta del HTML.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+      "justification": "Revisión de código y diseño independiente. Cuatro Major y un Minor internos corregidos.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+      "justification": "Adaptador aislado. No se modifica la navegación ni el flujo de firma.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+      "justification": "Se separan verificación de publicación, resolución de enlace y futura acción de descarga.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+      "justification": "Se comparó la consulta con las notas y los dos activos del canal de producción.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+      "justification": "Ensayo con respuestas sintéticas, cancelación, tiempo límite y reintento.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+      "justification": "Sin caché en la consulta. La autorización de conexión del navegador se controla por separado en #452.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar el adaptador y sus pruebas mediante reversión de la PR. El flujo de firma y el acceso al taller quedan intactos.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-451-descarga-android.md",
+    "justification": "El adaptador no tiene consumidores activos ni efectos al importarse. Las pruebas comprueban inicio bajo demanda y cancelación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-451-descarga-android.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
