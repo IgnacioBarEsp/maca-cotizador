@@ -38,6 +38,12 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - El menú de laboratorio conserva los textos elegidos, incluso «Más» y «Recuperar registros y pedidos cancelados». La antigua restricción de vocabulario evitaba términos del sistema. Queda disponible para revisar la claridad de Papelera después del prototipo.
 - Al duplicar el texto se oculta la flor ornamental para dar espacio al contenido. La altura medida en la primera fila difiere hasta 0,016 px por redondeo. El fondo del cuerpo aislado parte de arriba sin la cabecera. Falta contrastar el conjunto en #472.
 
+## Navegación · #472
+
+- La versión distribuida conserva las pantallas actuales mientras se completan los destinos. La composición de v1.17 corrige la medición anterior de Más. A 851 y 911 px hay una columna. Desde 912 px efectivos hay dos.
+- En escritorio, con las fuentes instaladas, la anchura del conjunto de pestañas difiere hasta 1,86 px de la referencia. El ornamento difiere hasta 1,01 px en horizontal. Pendiente de la comparación tipográfica final.
+- Con texto ampliado se reserva más espacio para «9+» cuando hay pedidos vencidos. Sin ese espacio tapaba la campana. El icono de cuenta queda por encima del fondo y no se cargan fotos remotas arbitrarias.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

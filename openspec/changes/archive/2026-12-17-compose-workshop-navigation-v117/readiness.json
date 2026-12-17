@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 472,
+  "change": "compose-workshop-navigation-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Validación estricta de #472 y repositorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Índice de residencia y evidencia enlazados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · 109 enlaces locales verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · A un salto desde el índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Alcance y titular revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Cero señales en las adiciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Matriz preservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Doctor 14 PASS, 2 WARN y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Segunda ejecución sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · OpenSpec local fijado.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · 1986 pruebas de aplicación y 63 de scripts. Tipos y dos recorridos en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · Nombres, foco conservado al cambiar el ancho, Tab, Enter y Espacio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · 16 capturas previas de la referencia comparadas. 44 imágenes finales.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-17-compose-workshop-navigation-v117/tasks.md · 320, 360, 850, 851, 911, 912, 1024 y 1160. Dos vistas adicionales a escala doble en ambos temas.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Revisión final de código y diseño sin hallazgos pendientes.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/472",
+      "justification": "Preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Marco y menú en laboratorio. Dos exportaciones Android sin identificadores del ensayo.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Revisados titular y alcance.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Excepciones de vocabulario y diferencias registradas.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Avisos del doctor y finales de línea clasificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Cambio retenido por el anfitrión y cancelación de arrastre sin perder selección.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "16 casos de referencia. Corregidas las columnas de 851 y 911 px.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Tab, Enter, Espacio, cambio de ancho y etiquetas completas. Teléfono aplazado.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-472-navegacion.md",
+      "justification": "Sin sesión ni red externa, foto no permitida, cero avisos y 9+, espera de fuentes y descarga probada aparte.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar en PR la navegación aislada y sus pruebas sin cambiar la selección distribuida. Comprobar la compilación sin ensayo y el funcionamiento independiente de Más.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-472-navegacion.md",
+    "justification": "El menú funciona separado y el paquete ordinario excluye el marco de ensayo. El anfitrión conservó la selección al rechazar un cambio."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-472-navegacion.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

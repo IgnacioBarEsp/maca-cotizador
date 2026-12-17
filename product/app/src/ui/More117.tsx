@@ -43,12 +43,12 @@ export function More117({ access, night, installed, textScale, flower, transpare
   const webScale = clampTextScale(textScale ?? 1);
   const layoutScale = Platform.OS === 'web' ? webScale : fontScale;
   const fontFactor = Platform.OS === 'web' ? webScale : 1;
-  const twoColumns = !compact && layoutScale < 1.5;
+  const twoColumns = !compact && windowWidth / layoutScale >= 912;
   const columnWidth = (contentWidth - 48) / 2;
   const topPad = compact ? 20 : 38;
   const rowPad = compact ? 16 : 19;
   const rowGap = windowWidth <= 670 ? 8 : 15;
-  const titleSize = (windowWidth >= 1060 ? 50.4 : 35.52) * fontFactor;
+  const titleSize = (windowWidth >= 1060 && windowWidth / layoutScale >= 912 ? 50.4 : 35.52) * fontFactor;
   const mainSize = (windowWidth <= 670 ? 17.6 : windowWidth <= 1059 ? 18.4 : 19.84) * fontFactor;
   const subSize = (windowWidth <= 670 ? 13.68 : windowWidth <= 1059 ? 14.08 : 14.72) * fontFactor;
   const bg = night ? '#16232d' : '#fffcf6';

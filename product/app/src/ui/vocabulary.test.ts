@@ -83,12 +83,13 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isWelcome = file === join('src', 'ui', 'Welcome117.tsx');
   const isMoreMenu117 = file === join('src', 'ui', 'moreMenu117.ts');
   const isMore117 = file === join('src', 'ui', 'More117.tsx');
+  const isWorkshopNav117 = file === join('src', 'ui', 'workshopNav117.ts');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
       !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text)) &&
       !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
-      !(isMore117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más')
+      !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más')
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
 
@@ -125,6 +126,7 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
   it('permite solo los textos exactos de HTML v1.17 en sus archivos', () => {
     const moreMenu = join('src', 'ui', 'moreMenu117.ts');
     const more = join('src', 'ui', 'More117.tsx');
+    const workshopNav = join('src', 'ui', 'workshopNav117.ts');
     const other = join('src', 'ui', 'Other.tsx');
     const registro = 'Recuperar registros y pedidos cancelados';
     expect(bannedTexts(moreMenu, [registro])).toHaveLength(0);
@@ -132,6 +134,9 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(bannedTexts(other, [registro])).toHaveLength(1);
     expect(bannedTexts(more, ['Más'])).toHaveLength(0);
     expect(bannedTexts(more, ['Más extra'])).toHaveLength(1);
+    expect(bannedTexts(workshopNav, ['Más'])).toHaveLength(0);
+    expect(bannedTexts(workshopNav, ['Más extra'])).toHaveLength(1);
+    expect(bannedTexts(workshopNav, ['Extra Más'])).toHaveLength(1);
     expect(bannedTexts(other, ['Más'])).toHaveLength(1);
   });
 

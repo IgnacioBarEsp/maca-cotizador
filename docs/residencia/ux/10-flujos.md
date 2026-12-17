@@ -235,6 +235,17 @@ Desde Bienvenida, sin contar la escritura, un toque de invitada, dos para entrar
 
 **F-14 Fechas fuertes.** Un solo interruptor en Ajustes › «Avisos»: «Avisarme antes de fechas fuertes», una semana antes de cada una (#416). Encendido, debajo aparece «Tus fechas», con cuántas avisan; apagado no se ve nada más. La lista va de la más cercana a la más lejana; tocar una abre su hoja con nombre, día y «Avisarme de esta fecha», y «Agregar fecha» abre la misma hoja vacía. Solo las que ella agregó tienen «Quitar fecha», con «Deshacer» en el aviso mientras haya lugar para devolverla. Las de México no se quitan: se les apaga el aviso, y si les cambió el nombre o el día, «Volver a …» los devuelve. El recordatorio abre Precios con la promoción ya escrita, sin guardarla.
 
+**F-15 y acceso a F-01 · Navegación del taller (v1.17, P-90).** La selección sigue el destino confirmado por el anfitrión.
+
+| Pantalla | Acción | Lugar | Resultado |
+|---|---|---|---|
+| Taller | Tocar una pestaña o arrastrar la selección a otra | Pie móvil o cabecera ancha | Una petición de Cotizar, Agenda, Clientes o Más. Cancelar conserva la selección. |
+| Taller | Tocar la marca | Cabecera | Se solicita Cotizar. |
+| Taller | Tocar la campana o la cuenta | Cabecera | Se solicita Avisos o Mi cuenta según corresponda. |
+| Más | Tocar una fila o descargar | Sobre el dato | Se ejecuta la acción de P-89. |
+
+Caso habitual, un toque o arrastre. Caso largo desde otra pestaña, Más y una fila en dos toques. No modifica pedidos, cobros ni datos. La confirmación de cambios pendientes corresponde al anfitrión.
+
 **F-15 · Más (v1.17, P-89).** El menú se comprueba por separado antes de activar las pestañas de la instalación.
 
 | Pantalla | Acción | Lugar | Resultado |
