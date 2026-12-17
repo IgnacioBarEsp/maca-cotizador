@@ -143,14 +143,21 @@
     const bounds = stage.getBoundingClientRect();
     const visibleHeight = Math.min(innerHeight, bounds.bottom) - Math.max(0, bounds.top);
     const arcVisible = view === "home" && bounds.height > 0 && visibleHeight >= bounds.height * .35;
+    const passedArc = view === "home" && bounds.height > 0 && bounds.bottom <= bounds.height * .35;
     const region = arcVisible ? "arco" : "laterales";
     const eligible = !reduced.matches && shown === target && shown !== "atardecer";
     const key = eligible ? `${phase}:${view}` : "";
-    if (active?.key === key) return;
-    if (root.hasAttribute("data-luz-vt") && eligible && active?.key !== key) return;
+    if (root.hasAttribute("data-luz-vt") && eligible) return;
+    const sameEntry = active?.key === key;
+    // En una misma entrada el arco da paso a los costados una sola vez, al bajar.
+    if (sameEntry && !(active.region === "arco" && passedArc)) return;
     release();
     if (!eligible) {
       active = { key:"", region, phase:"omitida", theme:phase };
+      return;
+    }
+    if (view === "home" && !arcVisible && !passedArc) {
+      active = null;
       return;
     }
     const fx = draw(phase,region);
@@ -168,6 +175,7 @@
   const defer = () => { if (!frame) frame = requestAnimationFrame(sync); };
   new MutationObserver(defer).observe(body,{attributes:true,attributeFilter:["data-atmosphere","data-active-view"]});
   new MutationObserver(defer).observe(root,{attributes:true,attributeFilter:["data-fase","data-intro"]});
+  new IntersectionObserver(defer, { threshold: .35 }).observe(stage);
   reduced.addEventListener("change",defer);
   document.addEventListener("maca:r2-luz-visible",defer);
   defer();

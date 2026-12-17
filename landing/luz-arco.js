@@ -36,7 +36,7 @@
   const CARGA_MS = 900; // jalar la luna más allá del final del arco llena el aro en este tiempo
   const SPAN = P2[0] - P0[0];
   const RADIO = 12;
-  const HOLD_MS = 440;
+  const HOLD_MS = 560;
   const TOQUE_MS = 220; // más que esto sobre la luna en Noche ya es «sostener», no un toque
   const AVISO_MS = 110; // el aro y el agacharse empiezan después de esto, para que un toque rápido no se vea
   const MOVER_PX = 6;
@@ -236,7 +236,7 @@
       if (conPop) { pop(c, rapido); if (haciaNido && !rapido && !ARCO && !reducido()) popCuello(c); }
       const fin = () => { c.alCortar = null; c.nido = haciaNido; c.t = 1; c.sx = c.sy = 1; c.dy = 0; c.giro = 0; c.dibujar(); c.raf = 0; alTerminar?.(); };
       if (reducido()) { fin(); return; }
-      const DUR = rapido ? 185 : 440;
+      const DUR = rapido ? 235 : 440;
       const t0 = performance.now();
       const desde = c.desde || [0, 0]; // si se jaló la luna (más allá del arco o desde el nido), sale de donde quedó
       c.desde = null;
@@ -308,7 +308,7 @@
   // «Pop»: una onda que se abre y ocho chispas que salen de donde estaba la luna.
   function pop(c, rapido = false) {
     if (reducido() || typeof c.onda.animate !== "function") return;
-    c.onda.animate([{ transform: "scale(1)", opacity: 0.85 }, { transform: "scale(2.3)", opacity: 0 }], { duration: rapido ? 210 : 460, easing: "cubic-bezier(.2,.8,.3,1)" });
+    c.onda.animate([{ transform: "scale(1)", opacity: 0.85 }, { transform: "scale(2.3)", opacity: 0 }], { duration: rapido ? 260 : 460, easing: "cubic-bezier(.2,.8,.3,1)" });
     const [x, y] = c.nido ? NIDO : punto(1);
     c.chispas.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     for (let i = 0; i < 8; i += 1) {
@@ -320,7 +320,7 @@
       const anim = s.animate([
         { transform: "translate(0, 0) scale(1)", opacity: 1 },
         { transform: `translate(${(Math.cos(ang) * dist).toFixed(1)}px, ${(Math.sin(ang) * dist).toFixed(1)}px) scale(.35)`, opacity: 0 },
-      ], { duration: rapido ? 210 : 420 + Math.random() * 140, easing: "cubic-bezier(.15,.7,.3,1)" });
+      ], { duration: rapido ? 260 : 420 + Math.random() * 140, easing: "cubic-bezier(.15,.7,.3,1)" });
       anim.onfinish = () => s.remove();
     }
   }

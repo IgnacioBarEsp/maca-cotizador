@@ -607,6 +607,8 @@
     let musicMuted = false;
     let requested = false;
     let hasActivatedMusicThisVisit = false;
+    let musicWelcomeNotice = null;
+    const musicWelcomeKey = "maca_landing_music_welcome_gear_v1";
     let currentAtmosphere = "dia";
     // #195: la luz que se ve. Con el cielo (luz-cielo.js) cambia en cada límite del viaje, no al tocar.
     let shownAtmosphere = "dia";
@@ -2088,6 +2090,58 @@
       anim.finished.then(() => { if (panelAnim !== anim) return; hide(); anim.cancel(); panelAnim = null; }, () => {});
     }
 
+    function dismissMusicWelcome(restoreFocus = false) {
+      if (!musicWelcomeNotice) return;
+      musicWelcomeNotice.remove();
+      musicWelcomeNotice = null;
+      try { localStorage.setItem(musicWelcomeKey, "1"); } catch (_error) {}
+      if (restoreFocus) settings.focus({ preventScroll: true });
+    }
+
+    function showMusicWelcome() {
+      const dock = settings.closest(".maca-preview-gear");
+      if (!dock || requested) return;
+      try {
+        if (localStorage.getItem(musicWelcomeKey)) return;
+      } catch (_error) {}
+
+      const notice = document.createElement("div");
+      notice.className = "music-gear-notice";
+
+      const play = document.createElement("button");
+      play.type = "button";
+      play.textContent = "Una visita con música";
+      play.setAttribute("aria-label", "Una visita con música. Activar música");
+
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "music-gear-notice-close";
+      close.textContent = "×";
+      close.setAttribute("aria-label", "Cerrar aviso de música");
+
+      play.addEventListener("click", (event) => {
+        if (!event.isTrusted) return;
+        dismissMusicWelcome(true);
+        if (!requested) toggleMusic(event);
+      });
+      close.addEventListener("click", () => dismissMusicWelcome(true));
+      notice.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        dismissMusicWelcome(true);
+      });
+
+      notice.append(play, close);
+      dock.appendChild(notice);
+      musicWelcomeNotice = notice;
+    }
+
+    document.addEventListener("DOMContentLoaded", showMusicWelcome, { once: true });
+    settings.addEventListener("click", (event) => {
+      if (!event.isTrusted || !musicWelcomeNotice || document.documentElement.hasAttribute("data-intro")) return;
+      dismissMusicWelcome();
+      if (!requested) toggleMusic(event);
+    }, true);
     settings.addEventListener("click", () => openSettings(!settingsOpen));
     window.addEventListener("resize", positionSettings);
     window.addEventListener("scroll", positionSettings, { passive: true });
@@ -2137,6 +2191,7 @@
       releaseEmbedDuck(false);
       trackSwap++;
       requested = !requested;
+      if (requested) dismissMusicWelcome();
       syncMusicToggle();
 
       if (!requested) {
@@ -2264,7 +2319,7 @@
           trackId,
           hasActivatedMusicThisVisit,
           afternoonMotion: document.body.dataset.afternoonMotion || "off",
-          welcomeVisible: Boolean(document.getElementById("music-welcome-veil")),
+          welcomeVisible: Boolean(musicWelcomeNotice && !document.documentElement.hasAttribute("data-intro")),
           activeTransition,
           transitionFxCount: document.querySelectorAll(".atmo-transition-fx").length,
           lastTransitionSound,

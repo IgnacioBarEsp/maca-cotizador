@@ -352,3 +352,5 @@ El archivo de verificación de la propiedad `https://maca-floreria.pages.dev/` e
 ## Ronda final del escaparate
 
 La ronda del [issue #430](https://github.com/IgnacioBarEsp/maca-cotizador/issues/430) se publicó como [09b14128](https://09b14128.maca-floreria.pages.dev/). Reúne cabecera fija A, sonido y luz, guía, Redes y Berenice. El catálogo carga 22 pares de fotos y modelos. Las rutas con folio abren una consulta por WhatsApp mientras la página pública de seguimiento siga en prototipo. El punto de retorno es [56da06ca](https://56da06ca.maca-floreria.pages.dev/).
+
+La revisión [2b44729b](https://2b44729b.maca-floreria.pages.dev/) bajó la pausa de la cinta de Reseñas, dejó el mazo táctil en desplazamiento nativo y recuperó el aviso de música junto al engrane. Día y Noche muestran sus costados una sola vez al bajar del arco. Para revertir solo esta revisión, usa [09b14128](https://09b14128.maca-floreria.pages.dev/).

@@ -26,3 +26,17 @@ Pruebas con Edge a 360 × 800 y 1440 px de ancho sobre la vista previa final.
 - En escritorio los métodos se ven uno por vez; en móvil aparecen por renglón, igual que los dos turnos.
 - Redes amplía de seis a nueve publicaciones y conserva el foco al usar teclado.
 - En la pulsación sostenida sobre la luna, el salto y la señal táctil empiezan juntos en la emulación móvil.
+
+## Ajuste elegido por Ignacio tras la primera publicación
+
+| Revisión visual | Evidencia |
+| --- | --- |
+| Elegido por Ignacio | Cinta de lado a lado, pausa centrada debajo, aviso con flecha al engrane y costados de Día y Noche en una pasada. |
+| Huecos y proximidad | La pausa mide 48 px y no quita ancho a las frases. La flecha apunta al centro del engrane. |
+| Alcance de los patrones | El mazo cede el gesto horizontal al navegador en pantalla táctil. Las flechas y el teclado conservan su acción. |
+| Símbolo | Pausa y reanudación cambian de glifo y nombre accesible. El aviso tiene una acción de música y otra para cerrar. |
+| Familia visual | El aviso usa el papel, la tinta y el borde de cada ambiente. La cinta conserva sus dos renglones. |
+
+DeepSeek Flash revisó el fallo táctil de forma independiente. Señaló la competencia entre `touch-action: pan-y`, el arrastre por JavaScript y las métricas cacheadas. El mazo táctil usa desplazamiento nativo y las flechas leen los destinos actuales. Se comprobó en Chromium con gesto táctil y en WebKit con flechas, ambos con perfil de iPhone 13.
+
+[Comprobaciones](../../../../docs/residencia/evidence/E-086-landing-l06.md) · [8b1fa2cc](https://8b1fa2cc.maca-floreria.pages.dev/) · [2b44729b](https://2b44729b.maca-floreria.pages.dev/)

@@ -5025,32 +5025,50 @@
     const deckPrevBtn = rootEl.querySelector("#deck-prev");
     const deckNextBtn = rootEl.querySelector("#deck-next");
     if (deckEl) {
-      const deckCtrl = attachElasticCarousel(deckEl, {
+      const nativeTouch = matchMedia("(pointer: coarse)").matches;
+      const deckCtrl = nativeTouch ? null : attachElasticCarousel(deckEl, {
         snapToCard: true,
         tiltCards: true,
         maxPull: 48
       });
+      deckEl.classList.toggle("is-native-touch", nativeTouch);
+
+      function stepReview(direction) {
+        if (deckCtrl) return deckCtrl.stepBy(direction);
+
+        // El navegador maneja el gesto y el snap. Las flechas miden el mazo visible en cada toque.
+        const cards = Array.from(deckEl.children);
+        if (!cards.length) return;
+        const first = cards[0].offsetLeft;
+        const end = deckEl.scrollWidth - deckEl.clientWidth;
+        const left = deckEl.scrollLeft;
+        const stops = cards.map(card => Math.min(end, card.offsetLeft - first));
+        const next = direction > 0
+          ? stops.find(stop => stop > left + 2)
+          : stops.reverse().find(stop => stop < left - 2);
+        if (next !== undefined) deckEl.scrollLeft = next;
+      }
       if (deckPrevBtn) {
         deckPrevBtn.addEventListener("click", () => {
           appApi().playSound("roce");
-          deckCtrl.stepBy(-1);
+          stepReview(-1);
         });
       }
       if (deckNextBtn) {
         deckNextBtn.addEventListener("click", () => {
           appApi().playSound("roce");
-          deckCtrl.stepBy(1);
+          stepReview(1);
         });
       }
       deckEl.addEventListener("keydown", (event) => {
         if (event.key === "ArrowLeft") {
           event.preventDefault();
           appApi().playSound("roce");
-          deckCtrl.stepBy(-1);
+          stepReview(-1);
         } else if (event.key === "ArrowRight") {
           event.preventDefault();
           appApi().playSound("roce");
-          deckCtrl.stepBy(1);
+          stepReview(1);
         }
       });
     }

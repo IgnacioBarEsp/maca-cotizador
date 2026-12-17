@@ -2118,26 +2118,22 @@ details[open] > summary .ledger-chevron {
 
 .dual-marquee {
   margin-block: 16px 26px;
-  overflow: hidden;
-  border-block: 1px solid var(--chroma-rule);
-  padding-block: 10px;
-  padding-inline-end: max(16px, calc((100% - 1088px) / 2));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
-  align-items: center;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
 }
 
-/* La franja y su pausa (#259, WCAG 2.2.2): el botón va fuera de las frases para que «Mover» no quede detenido por el ratón. */
+/* La pausa queda debajo. El borde y las frases ocupan todo el ancho. */
 .marquee-lanes {
   display: grid;
   gap: 8px;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to left, transparent, #000 32px);
-  mask-image: linear-gradient(to left, transparent, #000 32px);
+  border-block: 1px solid var(--chroma-rule);
+  padding-block: 10px;
 }
 
 .marquee-toggle {
+  justify-self: center;
   display: grid;
   place-items: center;
   width: 48px;
@@ -2330,6 +2326,8 @@ details[open] > summary .ledger-chevron {
   padding: 12px 4px 18px;
   scrollbar-width: thin;
 }
+
+.polaroid-deck.is-native-touch { touch-action: auto; }
 
 .deck-polaroid {
   flex: 0 0 min(78vw, 300px);
@@ -4056,16 +4054,6 @@ body[data-atmosphere] .ig-stage-error { color: var(--cielo-card-ink, #DCE6EE); }
 
   .marquee-toggle {
     display: none;
-  }
-
-  .dual-marquee {
-    grid-template-columns: minmax(0, 1fr);
-    padding-inline-end: 0;
-  }
-
-  .marquee-lanes {
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 
   .policy-faq::details-content,
