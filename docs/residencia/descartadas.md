@@ -33,6 +33,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - En la entrada conectada se recuperan la foto y la flor exactas de la referencia cuando se selecciona la instalación privada. La variante sin imágenes sigue disponible para comprobar el respaldo. No está elegida como diseño final. Queda una diferencia menor de suavizado, muestreo y sombra entre el renderizado del HTML y el de la aplicación.
 - Las pestañas anteriores Hoy, Pedidos, Catálogo y Clientas ofrecían acceso directo a la actividad diaria y al catálogo. La referencia abre Cotizar, Agenda, Clientes y Más. Conservar la posibilidad de revisar la utilidad de los atajos de Hoy después del prototipo. Catálogo pasa a los destinos del menú Más. Este punto sigue pendiente de programación y prueba.
 
+## Menú Más · #471
+
+- El menú de laboratorio conserva los textos elegidos, incluso «Más» y «Recuperar registros y pedidos cancelados». La antigua restricción de vocabulario evitaba términos del sistema. Queda disponible para revisar la claridad de Papelera después del prototipo.
+- Al duplicar el texto se oculta la flor ornamental para dar espacio al contenido. La altura medida en la primera fila difiere hasta 0,016 px por redondeo. El fondo del cuerpo aislado parte de arriba sin la cabecera. Falta contrastar el conjunto en #472.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

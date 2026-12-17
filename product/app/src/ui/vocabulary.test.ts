@@ -81,10 +81,14 @@ const WELCOME_PERMITTED_TEXTS: readonly string[] = [
 
 function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isWelcome = file === join('src', 'ui', 'Welcome117.tsx');
+  const isMoreMenu117 = file === join('src', 'ui', 'moreMenu117.ts');
+  const isMore117 = file === join('src', 'ui', 'More117.tsx');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
-      !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text))
+      !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text)) &&
+      !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
+      !(isMore117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más')
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
 
@@ -116,6 +120,19 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     const welcome = join('src', 'ui', 'Welcome117.tsx');
     expect(bannedTexts(welcome, WELCOME_PERMITTED_TEXTS.map((text) => `${text} extra`))).toHaveLength(2);
     expect(bannedTexts(join('src', 'ui', 'Other.tsx'), WELCOME_PERMITTED_TEXTS)).toHaveLength(2);
+  });
+
+  it('permite solo los textos exactos de HTML v1.17 en sus archivos', () => {
+    const moreMenu = join('src', 'ui', 'moreMenu117.ts');
+    const more = join('src', 'ui', 'More117.tsx');
+    const other = join('src', 'ui', 'Other.tsx');
+    const registro = 'Recuperar registros y pedidos cancelados';
+    expect(bannedTexts(moreMenu, [registro])).toHaveLength(0);
+    expect(bannedTexts(moreMenu, [`${registro} extra`])).toHaveLength(1);
+    expect(bannedTexts(other, [registro])).toHaveLength(1);
+    expect(bannedTexts(more, ['Más'])).toHaveLength(0);
+    expect(bannedTexts(more, ['Más extra'])).toHaveLength(1);
+    expect(bannedTexts(other, ['Más'])).toHaveLength(1);
   });
 
   it('detecta los nombres antiguos en títulos, etiquetas y avisos', () => {
