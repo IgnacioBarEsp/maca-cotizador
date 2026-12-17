@@ -92,3 +92,15 @@ The build SHALL keep the Expo cache prefix and distinguish the selected variant,
 #### Scenario: Change installation or restore an earlier build
 - **WHEN** an installation, public input or variant changes and the original configuration is restored
 - **THEN** the new configuration uses a separate cache identity and the original recovers the same identity regardless of key order or unrelated private variables.
+
+### Requirement: Preserve configuration dependencies in isolated browser walkthroughs
+
+The temporary browser harness SHALL include the local files needed by its Metro and Babel configurations and exclude private build selection from the temporary export.
+
+#### Scenario: Build a route lab
+- **WHEN** a browser walkthrough prepares its isolated project
+- **THEN** its bundler resolves both local configuration helpers and the entry walkthroughs run with their own test inputs.
+
+#### Scenario: Detect an incomplete copy
+- **WHEN** a configuration references a required helper absent from the temporary file set
+- **THEN** the automatic regression check identifies the missing dependency without requiring a browser.

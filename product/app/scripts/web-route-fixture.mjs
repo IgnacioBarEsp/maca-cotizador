@@ -7,10 +7,50 @@ import { promisify } from 'node:util';
 const app = resolve(import.meta.dirname, '..');
 const run = promisify(execFile);
 
+export const ROUTE_FILES = Object.freeze([
+  'src',
+  'assets',
+  'scripts/fixtures',
+  'public',
+  'index.ts',
+  'package.json',
+  'app.json',
+  'metro.config.js',
+  'tsconfig.json',
+  'scripts/metro-cache-version.cjs',
+  'scripts/entry-art-117.cjs',
+]);
+
+export function routeEnvironment(env) {
+  const next = { ...env };
+  for (const key of Object.keys(next)) {
+    const upper = key.toUpperCase();
+    if (
+      [
+        'MACA_ENTRY_ART_DIR',
+        'EXPO_PUBLIC_WELCOME_WORKSHOP',
+        'EXPO_NO_TELEMETRY',
+        'EXPO_NO_DOTENV',
+        'EXPO_PUBLIC_ENTRY_WORKSHOP',
+        'EXPO_PUBLIC_GUEST_WORKSHOP',
+        'EXPO_PUBLIC_WORKSHOP_ID',
+        'WORKSHOP_ID',
+        'WORKSHOP_PACKAGE',
+        'APP_VARIANT',
+      ].includes(upper)
+    ) {
+      delete next[key];
+    }
+  }
+  next.EXPO_NO_TELEMETRY = '1';
+  next.EXPO_NO_DOTENV = '1';
+  return next;
+}
+
 export async function buildRouteFixture(folder, { fixture, wrapper, photo, customize }) {
   const project = join(folder, 'product', 'app');
   await mkdir(project, { recursive: true });
-  for (const file of ['src', 'assets', 'scripts/fixtures', 'public', 'index.ts', 'package.json', 'app.json', 'metro.config.js', 'tsconfig.json']) {
+  for (const file of ROUTE_FILES) {
     await cp(join(app, file), join(project, file), { recursive: true });
   }
   if (photo) await cp(resolve(photo), join(project, 'public/fixture-bouquet.webp'));
@@ -25,7 +65,7 @@ export async function buildRouteFixture(folder, { fixture, wrapper, photo, custo
   ].join('\n'));
   const web = join(folder, 'web');
   await run(process.execPath, [join(project, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', web],
-    { cwd: project, windowsHide: true, env: { ...process.env, EXPO_NO_TELEMETRY: '1' } });
+    { cwd: project, windowsHide: true, env: routeEnvironment(process.env) });
   return web;
 }
 
