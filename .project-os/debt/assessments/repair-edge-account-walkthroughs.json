@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "repair-edge-account-walkthroughs",
+  "date": "2026-12-17",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Guiones alineados con el recorrido real. Ajuste local de texto y orden de acciones en Guardado. El caso de revocación con trabajo apartado se mantiene en D-053 de useSession.test.ts."
+}

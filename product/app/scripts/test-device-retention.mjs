@@ -33,6 +33,7 @@ function fictitiousServer() {
       return [200, { deviceId: '00000000-0000-4000-8000-000000000222', deviceCode: 'D7', uid: 'socia', credential: 'ficticia', epoch: 'e1', folioHighWater: 0, protocolVersion: 3 }];
     }
     if (state.revoked) return [401, { error: 'device_revoked' }];
+    if (url.pathname === '/api/v1/account') return [200, { uid: 'socia', name: 'Rosa Ficticia', role: 'admin', permissions: ['catalogo', 'pedidos'], pending: 0 }];
     if (url.pathname === '/api/v1/push') {
       state.pushed.push(...body.ops);
       return [200, { results: body.ops.map(({ opId }) => ({ opId, status: 'invalid', reason: 'anonymized', record: current() })) }];
@@ -60,8 +61,8 @@ const stored = (page) => page.evaluate(async () => {
 test('los datos personales salen de este dispositivo', { timeout: 600000 }, async (t) => {
   const folder = await mkdtemp(join(await realpath(tmpdir()), 'maca-retention-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
-  await promisify(execFile)(process.execPath, [join(app, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', join(folder, 'web')],
-    { cwd: app, windowsHide: true, maxBuffer: 1 << 26, env: { ...process.env, EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_FIREBASE_API_KEY: 'ficticia' } });
+  await promisify(execFile)(process.execPath, [join(app, 'node_modules/expo/bin/cli'), 'export', '--clear', '--platform', 'web', '--output-dir', join(folder, 'web')],
+    { cwd: app, windowsHide: true, maxBuffer: 1 << 26, env: { ...process.env, TEMP: folder, TMP: folder, EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_FIREBASE_API_KEY: 'ficticia' } });
   const server = await serveRouteFixture(join(folder, 'web'));
   const browser = await chromium.launch({ executablePath: edge, headless: true });
   t.after(async () => { await browser.close(); server.close(); });
@@ -72,7 +73,9 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
   const origin = 'http://127.0.0.1:' + server.address().port;
   const api = fictitiousServer();
   const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('pageerror', (error) => {
+    errors.push(error.message);
+  });
   await page.route(/^https?:/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -93,48 +96,48 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await page.screenshot({ path: join(captureDir, name + '.png') });
   };
   const openAccount = async () => {
-    await tab('Ajustes');
     await page.getByRole('button', { name: /^Cuenta/ }).filter({ visible: true }).click();
   };
-  // Since #174 (B-R2) the notices and «Guardar todo ahora» live in «Guardado y avisos», its own row of Ajustes (NUBE-174E).
   const openSaving = async () => {
-    await tab('Ajustes');
-    await page.getByRole('button', { name: /^Guardado y avisos/ }).filter({ visible: true }).click();
-    await page.getByRole('heading', { name: 'Guardado y avisos', exact: true }).waitFor();
+    await page.getByRole('button', { name: /^Guardado/ }).filter({ visible: true }).click();
+    await page.getByRole('heading', { name: 'Guardado', exact: true }).waitFor();
+  };
+  const backToTabs = async () => {
+    await button('Regresar a Ajustes').click();
+    await button('Regresar a Hoy').click();
   };
   const link = async () => {
     await openAccount();
     await field('Correo de tu cuenta').fill('socia@ejemplo.test');
     await field('Contraseña').fill('ficticia');
     await button('Entrar con mi cuenta').click();
-    // Entering opens the data of the account, so Ajustes starts again from its menu. Since #174 (B-R2) the saving state
-    // is its own row, «Guardado y avisos» (NUBE-174C).
-    await page.getByRole('button', { name: /^Guardado y avisos.*Guardado/s }).filter({ visible: true }).waitFor();
+    // Entering opens the retained Cuenta; the saving row is «Guardado».
+    await page.getByRole('button', { name: /^Guardado, Al día/ }).filter({ visible: true }).waitFor();
   };
 
   // P-30: a new browser opens straight away; this walkthrough turns «Máxima seguridad» on to cover the key and forgetting it.
   await page.goto(origin);
   await skipWelcome(page);
-  await tab('Ajustes');
-  await page.getByRole('button', { name: /^Preferencias/ }).filter({ visible: true }).click();
+  await button('Ajustes').click();
+  await page.getByRole('button', { name: /^Avisos/ }).filter({ visible: true }).click();
   await page.getByRole('switch', { name: 'Máxima seguridad' }).filter({ visible: true }).click();
   await field('Tu clave nueva').fill(KEY);
   await field('Escríbela otra vez').fill(KEY);
   await button('Activar').click();
-  await page.getByTestId('max-security-sheet').waitFor({ state: 'detached' });
+  await button('Activar').waitFor({ state: 'detached' });
   await button('Regresar a Ajustes').click();
   await link();
-  await tab('Clientes');
+  await backToTabs();
+  await tab('Clientas');
   await page.getByText('Alma Ficticia').first().waitFor();
 
   await t.test('una edición sin enviar sobrevive, y al rechazarla la retención no deja el dato ni pide guardar otra vez', async () => {
     api.state.offline = true;
     await page.getByText('Alma Ficticia').first().click();
-    await button('Editar nombre, Alma Ficticia').click();
-    const name = page.locator(':is(input, textarea):focus');
-    await name.fill('Alma Ficticia Corregida');
-    await name.blur();
-    await button('Editar nombre, Alma Ficticia Corregida').waitFor();
+    await button('Editar los datos de Alma Ficticia').click();
+    await field('Nombre').fill('Alma Ficticia Corregida');
+    await button('Guardar').click();
+    await page.getByRole('heading', { name: 'Alma Ficticia Corregida', exact: true }).waitFor();
     assert.equal((await stored(page)).outbox, 1, 'la edición sin enviar sigue en la cola');
 
     api.state.anonymized = true;
@@ -147,6 +150,8 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await page.reload();
     await field('Tu clave secreta').fill(KEY);
     await button('Abrir').click();
+    await button('Ajustes').click();
+    await openAccount();
     await openSaving();
     await page.getByText('Ficha. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.').waitFor();
     assert.doesNotMatch(await text(), /Alma|Ficticia|vuelve a guardar/);
@@ -166,7 +171,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await button('Quitar aviso').click();
     await page.getByText(/^Quitaste el aviso/).waitFor();
     assert.equal((await stored(page)).failed, 1, 'nada se borra mientras la pantalla sigue abierta');
-    await button('Regresar a Ajustes').click();
+    await button('Regresar a Cuenta').click();
     await openSaving();
     await page.getByText('Cambios que no se pudieron guardar').waitFor({ state: 'detached' });
     assert.equal((await stored(page)).failed, 0);
@@ -175,10 +180,16 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
   await t.test('al desconectar el teléfono no queda nada de la cuenta, tampoco tras recargar', async () => {
     api.state.revoked = true;
     await button('Guardar todo ahora').click();
-    // R2 de Fable, punto 9: la fila dice «1 por resolver» (lista cerrada) y su vista dice qué hacer.
-    await page.getByRole('button', { name: 'Guardado y avisos. 1 por resolver' }).filter({ visible: true }).click();
-    await page.getByText('Entra otra vez con tu cuenta en «Cuenta».', { exact: true }).filter({ visible: true }).first().waitFor();
+    await page.getByText('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.', { exact: true }).filter({ visible: true }).first().waitFor();
     const expected = { records: 0, outbox: 0, failed: 0, conflicts: 0, meta: ['syncState'] };
+    for (let i = 0; i < 50; i += 1) {
+      try {
+        assert.deepEqual(await stored(page), expected);
+        break;
+      } catch {
+        await page.waitForTimeout(100);
+      }
+    }
     await capture('telefono-desconectado');
     assert.deepEqual(await stored(page), expected);
     await page.reload();
@@ -186,7 +197,7 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await button('Abrir').click();
     // The disconnect wiped the account, so after the key this browser is new again: the P-32 welcome comes first.
     await button('Usar sin cuenta, solo en este teléfono').click();
-    await tab('Clientes');
+    await tab('Clientas');
     assert.doesNotMatch(await text(), /Alma|Ficticia/);
     // Opening the wiped browser again is a first run: it only adds the P-32 welcome and the first-tip flags, no account data.
     assert.deepEqual(await stored(page), { ...expected, meta: ['firstTip', 'syncState', 'welcomeSeen'] });
@@ -194,9 +205,12 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
 
   await t.test('«Olvidé mi clave» avisa, «Cancelar» no borra y al confirmar se va la base', async () => {
     api.state.anonymized = false;
+    await tab('Hoy');
+    await button('Ajustes').click();
     await link();
     // The pull after linking runs on its own: wait for the client, as after the first link.
-    await tab('Clientes');
+    await backToTabs();
+    await tab('Clientas');
     await page.getByText('Alma Ficticia').first().waitFor();
     assert.ok((await stored(page)).meta.includes('credential'));
     await page.reload();

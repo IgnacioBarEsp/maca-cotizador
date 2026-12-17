@@ -195,7 +195,7 @@ export function SystemSheet({ open, title, onClose, onClosed, children, footer, 
   }, [shown, open]);
   if (!shown && !open) return null;
   return (
-    <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent {...(web ? { accessibilityLabel: accessibilityLabel ?? title } : {})}>
       <KeyboardRoom style={styles.room}>
         <Animated.View style={[StyleSheet.absoluteFill, veilStyle]}>
           {/* El velo es para el dedo y el ratón: con teclado y lector se cierra con la × o con Escape, que ya están en la hoja.

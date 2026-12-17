@@ -44,18 +44,25 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
       const secret = (name) => page.getByLabel(name, { exact: true }).filter({ visible: true });
       const text = (name) => page.getByText(name, { exact: typeof name === 'string' }).filter({ visible: true }).first();
       const state = () => page.evaluate(() => globalThis.accountFixture());
-      // #174 (B-R2): «Cuenta» and «Guardado y avisos» are two rows of Ajustes; what a restore lost lives in the second.
-      const PAGES = { cuenta: [/^Cuenta/, 'Cuenta'], guardado: [/^Guardado y avisos/, 'Guardado y avisos'] };
+      // #174 (B-R2): Ajustes lists «Cuenta»; «Guardado» is reached from Cuenta, and what a restore lost lives there.
+      const PAGES = { cuenta: [/^Cuenta/, 'Cuenta'], guardado: [/^Guardado/, 'Guardado'] };
       const openPage = async (which) => {
         const [row, title] = PAGES[which];
-        await button(row).click();
-        await page.getByRole('heading', { name: title, exact: true }).filter({ visible: true }).first().waitFor();
+        const targetRow = button(row);
+        await targetRow.waitFor();
+        await whole(targetRow);
+        await targetRow.click();
+        const target = page.getByRole('heading', { name: title, exact: true }).filter({ visible: true }).first();
+        await target.waitFor();
+        await whole(target);
       };
       const account = async (query, which = 'cuenta') => {
-        await page.goto(url + '/' + query);
+        const linked = which === 'guardado' ? '&cuenta=colaboradora' : '';
+        await page.goto(url + '/' + query + linked);
         await setTextSize(page, percent);
-        await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-        await openPage(which);
+        await button('Ajustes').click();
+        await openPage('cuenta');
+        if (which === 'guardado') await openPage('guardado');
       };
       const fits = async (name) => {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: desborde`);
@@ -80,8 +87,16 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         await button('Entrar con mi cuenta').click();
       };
       const reopen = async (which = 'cuenta') => {
-        await button('Regresar a Ajustes').click();
-        await openPage(which);
+        if (which === 'guardado') {
+          await button('Regresar a Cuenta').click();
+          const back = page.getByRole('heading', { name: 'Cuenta', exact: true }).filter({ visible: true }).first();
+          await back.waitFor();
+          await whole(back);
+          await openPage('guardado');
+        } else {
+          await button('Regresar a Ajustes').click();
+          await openPage('cuenta');
+        }
       };
       const noDecision = async (name) => {
         assert.equal(await page.getByText('Esta cuenta es otra', { exact: false }).filter({ visible: true }).count(), 0, `${name}: sin decisión ni su aviso`);
@@ -104,7 +119,7 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         await button(/^Deshacer/).first().click();
         await text('Pedido D1-0007').waitFor();
         await button('Borrar pedido D1-0007').first().click();
-        await button('Regresar a Ajustes').click();
+        await button('Regresar a Cuenta').click();
         await page.waitForFunction(() => globalThis.accountFixture().recovered.length === 1);
       });
 
@@ -123,6 +138,13 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         const eraseOrder = button('Borrar pedido D1-0007').first();
         assert.ok((await hideOrder.boundingBox()).y < (await eraseOrder.boundingBox()).y, '«Ya lo capturé» va antes que «Borrar …»');
         await checkAndShot('p19b-lista');
+        if (captureDir) {
+          await eraseOrder.scrollIntoViewIfNeeded();
+          await shot('p19b-pedido');
+          const borrarPagoP19b = button('Borrar pago de $350.00').first();
+          await borrarPagoP19b.scrollIntoViewIfNeeded();
+          await shot('p19b-pago');
+        }
 
         await hideOrder.click();
         assert.equal(await page.getByText('Pedido D1-0007', { exact: true }).filter({ visible: true }).count(), 0, 'la fila se va');
@@ -136,7 +158,7 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         await text('Pedido D1-0007').waitFor();
         assert.match(await focusedLabel(), /^Ya lo capturé/, 'tras «Deshacer» el foco vuelve a «Ya lo capturé»');
 
-        // Hide the first row again, commit on leaving «Guardado y avisos», then hide the remaining row to test «Volver a mostrarlos».
+        // Hide the first row again, commit on leaving «Guardado», then hide the remaining row to test «Volver a mostrarlos».
         await button(/^Ya lo capturé/).first().click();
         await reopen('guardado');
         await text('Marcaste 1 registro como ya capturado; su copia sigue guardada en este teléfono.').waitFor();
@@ -219,7 +241,7 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         await noDecision('tras la entrada lenta');
       });
 
-      await step('Lo apartado: entrar con esa cuenta y borrar con «Conservar» primero', async () => {
+      await step('Lo apartado: entrar con esa cuenta y borrar con «Borrar de este teléfono» arriba de «Cancelar»', async () => {
         await account('?apartado');
         await text('Sigue solo en este teléfono').waitFor();
         await text(/^De b•••@/).waitFor();
@@ -230,12 +252,36 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         assert.ok(await button('Borrar sin enviarlo').isDisabled(), 'borrar espera la contraseña');
         await secret('Contraseña de esa cuenta').fill('otra-cuenta');
         await button('Borrar sin enviarlo').click();
-        const conservar = await button('Conservar').boundingBox();
-        const borrar = await button('Borrar de este teléfono').boundingBox();
-        assert.ok(conservar.y < borrar.y, '«Conservar» va primero');
-        await whole(button('Conservar'));
+        const dialog = page.getByRole('dialog', { name: '¿Borrar 2 pedidos y 1 pago?', exact: true });
+        await dialog.waitFor();
+        assert.equal(await dialog.getAttribute('aria-modal'), 'true');
+        const question = await dialog.getAttribute('aria-label');
+        assert.match(question ?? '', /^¿[^?]+\?$/, 'la ventana se llama solo con la pregunta');
+        const heading = dialog.getByRole('heading');
+        assert.equal(await heading.count(), 1, 'la ventana tiene un solo encabezado');
+        assert.equal((await heading.innerText()).trim(), question, 'el encabezado es exactamente la pregunta');
+        const consequence = dialog.getByText('Se pierde sin llegar a ninguna cuenta.', { exact: true });
+        assert.equal(await consequence.count(), 1, 'la consecuencia va como texto aparte');
+        assert.ok(await consequence.isVisible(), 'la consecuencia se ve');
+        assert.ok(!(await consequence.innerText()).includes(question), 'la consecuencia no repite la pregunta');
+        const borrar = button('Borrar de este teléfono');
+        const cancelar = button('Cancelar');
+        assert.ok(await borrar.isVisible(), '«Borrar de este teléfono» se ve');
+        assert.ok(await cancelar.isVisible(), '«Cancelar» se ve');
+        assert.equal(await button('Conservar').count(), 0, 'ya no hay «Conservar»');
+        const borrarBox = await borrar.boundingBox();
+        const cancelarBox = await cancelar.boundingBox();
+        assert.ok(borrarBox && cancelarBox, 'los dos botones tienen caja');
+        assert.ok(borrarBox.y < cancelarBox.y, '«Borrar de este teléfono» va primero');
+        await whole(borrar);
+        await whole(cancelar);
         await fits('ventana de borrar');
         await shot('borrar-apartado');
+        await cancelar.click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal((await state()).parked.length, 1, 'cancelar no borra lo apartado');
+        await secret('Contraseña de esa cuenta').fill('otra-cuenta');
+        await button('Borrar sin enviarlo').click();
         await button('Borrar de este teléfono').click();
         await text('Esa contraseña es de otra cuenta. No se borró nada.').waitFor();
         assert.equal((await state()).parked.length, 1);
@@ -273,9 +319,23 @@ test('Cuenta en Edge (#262)', { timeout: 300_000 }, async (suite) => {
         await fits('apartado solo perdido');
         await shot('apartado-solo-perdido');
         await button('Borrar sin verlo').click();
-        // The question is the window's name, as in every ConfirmWindow: TalkBack reads it, the screen shows the row and the choices.
-        await page.getByRole('dialog', { name: '¿Borrar 3 cosas perdidas al restaurar? Es la única copia que queda.' }).waitFor();
-        await button('Conservar').click();
+        const sheet = page.getByRole('dialog', { name: '¿Borrar 3 cosas perdidas al restaurar?', exact: true });
+        await sheet.waitFor();
+        assert.equal(await sheet.getAttribute('aria-modal'), 'true');
+        const heading = sheet.getByRole('heading');
+        assert.equal(await heading.count(), 1, 'la ventana tiene un solo encabezado');
+        assert.equal((await heading.innerText()).trim(), '¿Borrar 3 cosas perdidas al restaurar?', 'el encabezado es exactamente la pregunta');
+        await sheet.getByText('Es la única copia que queda.', { exact: true }).waitFor();
+        const borrar = button('Borrar de este teléfono');
+        const cancelar = button('Cancelar');
+        assert.ok(await borrar.isVisible(), '«Borrar de este teléfono» se ve');
+        assert.ok(await cancelar.isVisible(), '«Cancelar» se ve');
+        assert.equal(await button('Conservar').count(), 0, 'ya no hay «Conservar»');
+        const borrarBox = await borrar.boundingBox();
+        const cancelarBox = await cancelar.boundingBox();
+        assert.ok(borrarBox && cancelarBox, 'los dos botones tienen caja');
+        assert.ok(borrarBox.y < cancelarBox.y, '«Borrar de este teléfono» va primero');
+        await cancelar.click();
         assert.equal((await state()).parked.length, 1);
       });
 
