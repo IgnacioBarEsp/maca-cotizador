@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "rank-quote-options-by-budget-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cálculo puro sobre recetas, importes y reglas existentes. Se validan los límites de la cotización en la lectura común. Sin escritor adicional."
+}
