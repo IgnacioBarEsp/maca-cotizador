@@ -73,7 +73,7 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const kept = `mat-${crypto.randomUUID()}`;
     const edited = `mat-${crypto.randomUUID()}`;
     await a.engine.create('client', client, clientFields(a, { name: CLIENT_NAME, phone: CLIENT_PHONE }));
-    await a.engine.create('material', kept, materialFields({ name: 'Rosa respaldo ficticia' }));
+    const colors = JSON.stringify([{id:'c1',label:'Rojo',hex:'#cc0000',active:true}]); const presentations = JSON.stringify([{id:'p1',label:'Caja',unitsPerPackage:10,active:true,packagePriceCents:10000,colorId:'c1',size:'M'}]); await a.engine.create('material', kept, materialFields({ name: 'Rosa respaldo ficticia', colors, presentations }));
     await b.engine.create('material', edited, materialFields({ name: 'Eucalipto respaldo ficticio', packagePriceCents: 900 }));
     await a.engine.sync();
     await b.engine.sync();
@@ -142,7 +142,7 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     // b's pending edit and its never confirmed record reach the restored server.
     expect(JSON.parse((await serverRecord('material', edited))?.fields ?? '{}')).toMatchObject({ packagePriceCents: 1250 });
     expect(await serverRecord('material', neverConfirmed)).not.toBeNull();
-    expect(await serverRecord('material', kept)).not.toBeNull();
+    expect(await serverRecord('material', kept)).not.toBeNull(); expect(JSON.parse((await serverRecord('material', kept))?.fields ?? '{}')).toMatchObject({colors,presentations});
     // b had the client from before the backup: it comes back deleted, with no personal data.
     const clientOnB = (await b.store.listRecords()).find(({ entity, id }) => entity === 'client' && id === client);
     expect(clientOnB?.deleted).toBe(true);

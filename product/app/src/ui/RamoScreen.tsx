@@ -13,7 +13,7 @@ import { shortToast } from './catalogView';
 import { baseFactor, KIND_GROUPS, priceLine, unitWord } from './labels';
 import { PhotoField } from './PhotoField';
 import {
-  bouquetPriceForSize, convertMeasureQty, draftKey, EMPTY_BOUQUET, inputSnapshot, linesFromInput, MAX_ALTERNATIVES, MAX_SIZES, normalizedModelBase, RECIPE_SIZE_NAMES,
+  bouquetPriceForSize, convertMeasureQty, draftKey, EMPTY_BOUQUET, inputSnapshot, linesFromInput, MAX_ALTERNATIVES, MAX_SIZES, normalizedModelBase, purchaseUnits, RECIPE_SIZE_NAMES,
   SIZE_PRESETS, validateBouquetCosts, type LineDraft, type SizeDraft,
 } from './ramoDraft';
 import { SystemSheet } from './system/BottomSheet';
@@ -144,6 +144,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
   const quantities = lines.map((line) => parseQuantity(line.qty));
   const recipe: RecipeLine[] = lines.map((line, index) => ({
     materialId: line.materialId, measure: line.measure, qty: quantities[index] ?? '0', alternatives: line.alternatives, note: line.note,
+    presentationId: line.presentationId ?? null, colorId: line.colorId ?? null,
   }));
   const variants: Variant[] = sizes.map((size) => ({ id: size.id, label: size.label, multiplier: parseMultiplier(size.multiplier) ?? '0' }));
   const readable = lines.length > 0 && quantities.every((qty) => qty !== null);
@@ -274,6 +275,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
       const line = lines.find((entry) => entry.key === view.key);
       if (!line) return { title: 'Receta', body: null };
       const material = byId.get(line.materialId);
+      const purchaseUnitCount = material ? purchaseUnits(material, line.presentationId) : 1;
       const title = material?.name ?? 'Ya no está en tu catálogo';
       const removeLine = (
         <SystemButton label="Quitar del ramo" level="terciario" destructive onPress={() => { closePanel(); setLines((current) => current.filter((entry) => entry.key !== line.key)); }} />
@@ -285,7 +287,7 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
           <MaterialPicker key={view.pick} materials={materials} exclude={new Set([line.materialId, ...(changing ? [] : line.alternatives)])} empty="No hay otras flores o insumos."
             onPick={(picked) => {
               updateLine(line.key, changing
-                ? { materialId: picked.id, measure: picked.unitsPerPackage > 1 ? line.measure : 'unidad', alternatives: line.alternatives.filter((id) => id !== picked.id) }
+                ? { materialId: picked.id, measure: picked.unitsPerPackage > 1 ? line.measure : 'unidad', presentationId: null, colorId: null, alternatives: line.alternatives.filter((id) => id !== picked.id) }
                 : { alternatives: [...line.alternatives, picked.id] });
               setProblem('');
               setPanel({ kind: 'linea', key: line.key });
@@ -307,10 +309,10 @@ export function RamoScreen({ api, model, initialName = '', backLabel, onBack, on
               input={{ text: line.qty, onChangeText: (text) => updateLine(line.key, { qty: text }), invalid: qty === null }} />
             {qty === null ? <Text style={[t.meta, { color: c.terracota }]}>Escribe la cantidad, por ejemplo 12 o 0.5.</Text> : null}
           </View>
-          {material && material.unitsPerPackage > 1 ? (
+          {material && purchaseUnitCount > 1 ? (
             <Segmented label="Se cuenta" value={line.measure}
-              options={[{ value: 'unidad', label: `Por ${material.recipeUnit}` }, { value: 'paquete', label: `Por paquete de ${material.unitsPerPackage}` }]}
-              onChange={(measure) => updateLine(line.key, { measure, qty: convertMeasureQty(line.qty, line.measure, measure, material.unitsPerPackage) ?? '' })} />
+              options={[{ value: 'unidad', label: `Por ${material.recipeUnit}` }, { value: 'paquete', label: `Por paquete de ${purchaseUnitCount}` }]}
+              onChange={(measure) => updateLine(line.key, { measure, qty: convertMeasureQty(line.qty, line.measure, measure, purchaseUnitCount) ?? '' })} />
           ) : null}
           <View>
             <ListRow title="Cambiar por otra" onPress={() => setPanel({ kind: 'linea', key: line.key, pick: 'cambiar' })} />

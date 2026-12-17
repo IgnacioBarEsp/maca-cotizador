@@ -12,7 +12,12 @@ export interface MaterialPresentation {
   label: string;
   /** Units the package contains, in the material's recipe unit. */
   unitsPerPackage: number;
-  packagePriceCents: number;
+  /** Optional size name; the id stays stable if the label or size changes. */
+  size?: string;
+  /** Only for a color-specific price. Absent means any active color at this price. */
+  colorId?: string;
+  /** `null` means the price is still pending: it never costs zero and cannot be selected. */
+  packagePriceCents: number | null;
   seasonPriceCents?: number | null;
   /** An inactive presentation is not offered for new choices but still prices the recipes that use it. */
   active: boolean;
@@ -48,7 +53,7 @@ function validCents(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-/** A package of 1 to 100 000 whole units, with a price in whole non-negative cents. Zero is a valid price. */
+/** A package of 1 to 100 000 whole units, with a priced whole non-negative cents amount. Zero is a valid price; null is pending and not valid. */
 export function isValidPresentation(presentation: {
   unitsPerPackage: unknown;
   packagePriceCents: unknown;
@@ -61,9 +66,20 @@ export function isValidPresentation(presentation: {
     && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents));
 }
 
+/** True when the presentation exists but its package price is still pending (`null`). */
+export function isPendingPresentation(presentation: { packagePriceCents: unknown }): boolean {
+  return presentation.packagePriceCents === null;
+}
+
 /** Presentations that can be chosen for a new recipe line. */
-export function selectablePresentations(material: Pick<PricedMaterial, 'presentations'>): MaterialPresentation[] {
-  return (material.presentations ?? []).filter((presentation) => presentation.active && isValidPresentation(presentation));
+export function selectablePresentations(
+  material: Pick<PricedMaterial, 'presentations'> & { colors?: readonly { id: string; active: boolean }[] },
+): MaterialPresentation[] {
+  return (material.presentations ?? []).filter((presentation) =>
+    presentation.active &&
+    isValidPresentation(presentation) &&
+    (!presentation.colorId || (material.colors ?? []).some((color) => color.active && color.id === presentation.colorId)),
+  );
 }
 
 /**
@@ -78,8 +94,14 @@ export function purchaseFor(material: PricedMaterial, presentationId?: string | 
     const presentation = material.presentations?.find((entry) => entry.id === presentationId);
     if (!presentation) missing = true;
     else {
+      const packagePriceCents = presentation.packagePriceCents;
+      if (packagePriceCents === null) throw new InvalidPresentationError(material.id, presentationId);
       if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
-      purchase = presentation;
+      purchase = {
+        packagePriceCents,
+        unitsPerPackage: presentation.unitsPerPackage,
+        ...(presentation.seasonPriceCents === undefined ? {} : { seasonPriceCents: presentation.seasonPriceCents }),
+      };
     }
   }
   const { packagePriceCents, seasonPriceCents, unitsPerPackage } = purchase;
@@ -102,7 +124,7 @@ function toSafeWholeCents(value: bigint): number {
 }
 
 /** Exact cost of one unit: package price divided by its units. */
-export function unitCost(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>): Rational {
+export function unitCost(purchase: Pick<MaterialPresentation, 'packagePriceCents' | 'unitsPerPackage'>): Rational {
   if (!validCents(purchase.packagePriceCents)) {
     throw new RangeError('packagePriceCents debe ser un entero seguro no negativo');
   }
@@ -113,12 +135,12 @@ export function unitCost(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPe
 }
 
 /** Cost of one unit in whole cents, rounded half up (for display only; totals use the exact value). */
-export function unitCostCents(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>): number {
+export function unitCostCents(purchase: Pick<MaterialPresentation, 'packagePriceCents' | 'unitsPerPackage'>): number {
   return toSafeWholeCents(unitCost(purchase).roundHalfUp());
 }
 
 /** Cost of consuming `qty` units (decimal string), rounded half up to whole cents once, at the end. */
-export function consumedCostCents(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>, qty: string): number {
+export function consumedCostCents(purchase: Pick<MaterialPresentation, 'packagePriceCents' | 'unitsPerPackage'>, qty: string): number {
   const parsedQty = Rational.fromDecimal(qty);
   if (parsedQty.num < 0n) {
     throw new RangeError('La cantidad no puede ser negativa.');

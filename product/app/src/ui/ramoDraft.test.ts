@@ -3,7 +3,7 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, saveModel, type MaterialRecord } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
-import { bouquetPriceForSize, convertMeasureQty, normalizedModelBase, validateBouquetCosts } from './ramoDraft';
+import { bouquetPriceForSize, convertMeasureQty, normalizedModelBase, purchaseUnits, validateBouquetCosts } from './ramoDraft';
 
 vi.mock('expo-crypto', () => ({}));
 
@@ -70,6 +70,27 @@ describe('borrador de la ficha del ramo', () => {
     expect(saved?.name).toBe('Ramo renombrado');
     expect(saved?.recipe[0]?.qty).toBe('5');
     expect(saved?.variants[0]?.multiplier).toBe('2');
+  });
+
+  it('convierte cantidades usando las unidades por paquete de la presentación seleccionada', () => {
+    const presentation = {
+      id: 'p10',
+      label: 'Paquete de 10',
+      active: true,
+      unitsPerPackage: 10,
+      packagePriceCents: 10000,
+    };
+    const material = {
+      ...roseMaterial('m1', 'Rosa ficticia'),
+      unitsPerPackage: 5,
+      presentations: [presentation],
+    };
+
+    expect(purchaseUnits(material)).toBe(5);
+    expect(purchaseUnits(material, null)).toBe(5);
+    expect(purchaseUnits(material, 'missing')).toBe(5);
+    expect(purchaseUnits(material, 'p10')).toBe(10);
+    expect(convertMeasureQty('2', 'unidad', 'paquete', purchaseUnits(material, 'p10'))).toBe('0.2');
   });
 
   it('convierte cantidades entre paquete y unidad de forma exacta e idempotente o pide captura explícita', () => {

@@ -24,6 +24,11 @@ function model(presentationId?: string | null, qty = '2'): Model {
 const mapOf = (material: Material) => new Map([[material.id, material]]);
 
 describe('presentaciones de insumo (#176)', () => {
+  it('selectablePresentations excluye color inactivo o ausente e incluye el activo', () => {
+    expect(selectablePresentations({ presentations: [{ ...paquete10, colorId: 'c1' }], colors: [{ id: 'c1', active: false }] })).toEqual([]);
+    expect(selectablePresentations({ presentations: [{ ...paquete10, colorId: 'c1' }], colors: [{ id: 'c1', active: true }] })).toEqual([{ ...paquete10, colorId: 'c1' }]);
+    expect(selectablePresentations({ presentations: [{ ...paquete10, colorId: 'c1' }], colors: [] })).toEqual([]);
+  });
   it('consumir 2 de un paquete de 10 a $100 cuesta $20', () => {
     expect(unitCostCents(paquete10)).toBe(1000);
     expect(consumedCostCents(paquete10, '2')).toBe(2000);

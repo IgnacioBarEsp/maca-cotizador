@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import { consumedCostCents } from '../../shared/src/domain/material-presentations';
 import { PROTOCOL_VERSION, type Operation } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
@@ -8,6 +9,54 @@ import { acceptedQuote, orderFields, paymentFields, confirmOrderFields, clientFi
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
 describe('protocolo v1 contra el Worker', () => {
+
+  it('conserva referencias exactas con presentación, color y reintento', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const material = id('mat');
+    const model = id('mod');
+    const colorId = id('col');
+    const presentationId = id('pre');
+    const colors = [{ id: colorId, label: 'Rojo ficticio', hex: '#cc0000', active: true }];
+    const presentations = [{ id: presentationId, label: 'Ramo ficticio', size: 'Grande', colorId, active: true, unitsPerPackage: 10, packagePriceCents: 2500 }];
+    await a.engine.create('material', material, materialFields({ name: 'Material ficticio', packagePriceCents: 9900, colors: JSON.stringify(colors), presentations: JSON.stringify(presentations) }));
+    await a.engine.create('model', model, {
+      name: 'Modelo ficticio',
+      active: true,
+      createdBy: a.link.uid,
+      createdAt: new Date().toISOString(),
+      recipe: JSON.stringify([{ materialId: material, measure: 'unidad', qty: '2', presentationId, colorId, alternatives: [] }]),
+    });
+    a.transport.faults = { beforeSend: 0, afterResponse: 1 };
+    expect((await a.engine.sync()).state).toBe('offline');
+    a.transport.faults = { beforeSend: 0, afterResponse: 0 };
+    expect((await a.engine.sync()).state).toBe('synced');
+    expect((await b.engine.sync()).state).toBe('synced');
+    expect((await serverRecord('material', material))?.revision).toBe(1);
+    expect((await serverRecord('model', model))?.revision).toBe(1);
+    const expectedRecipe = [{ materialId: material, measure: 'unidad', qty: '2', presentationId, colorId, alternatives: [] }];
+    expect(JSON.parse(String((await a.store.getRecord('model', model))?.fields?.recipe))).toEqual(expectedRecipe);
+    expect(JSON.parse(String((await b.store.getRecord('model', model))?.fields?.recipe))).toEqual(expectedRecipe);
+    expect(JSON.parse(String((await b.store.getRecord('material', material))?.fields?.colors))).toEqual(colors);
+    expect(JSON.parse(String((await b.store.getRecord('material', material))?.fields?.presentations))).toEqual(presentations);
+    const updatedColors = [{ id: colorId, label: 'Rojo ficticio actualizado', hex: '#cc0000', active: false }];
+    await b.engine.update('material', material, { name: 'Material ficticio actualizado', active: false, colors: JSON.stringify(updatedColors) });
+    expect((await b.engine.sync()).state).toBe('synced');
+    expect((await a.engine.sync()).state).toBe('synced');
+    for (const client of [a, b]) {
+      const materialFieldsNow = (await client.store.getRecord('material', material))?.fields;
+      expect(JSON.parse(String(materialFieldsNow?.colors))).toEqual(updatedColors);
+      expect(JSON.parse(String(materialFieldsNow?.presentations))).toEqual(presentations);
+      const modelFieldsNow = (await client.store.getRecord('model', model))?.fields;
+      expect(JSON.parse(String(modelFieldsNow?.recipe))).toEqual(expectedRecipe);
+      const recipe = JSON.parse(String(modelFieldsNow?.recipe)) as [{ presentationId?: string | null; qty: Parameters<typeof consumedCostCents>[1] }];
+      const presentationsNow = JSON.parse(String(materialFieldsNow?.presentations)) as typeof presentations;
+      const purchase = presentationsNow.find((presentation) => presentation.id === recipe[0].presentationId);
+      expect(purchase).toBeDefined();
+      if (!purchase) throw new Error('Presentación de compra no encontrada');
+      expect(consumedCostCents(purchase, recipe[0].qty)).toBe(500);
+    }
+  });
   it('fusiona por campo los cambios de dos dispositivos sobre el mismo material', async () => {
     const a = await newClient();
     const b = await newClient();

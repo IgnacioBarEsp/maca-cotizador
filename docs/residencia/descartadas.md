@@ -1,0 +1,25 @@
+# Descartadas de v1.17 · para revisar después del prototipo
+
+Ignacio eligió el HTML v1.17 como única referencia visual el 17 de diciembre de 2026. Esta lista guarda ideas y diferencias para decidir después. Nada de aquí queda aprobado para entrega a MACA. Se conservan los datos y el historial de decisiones.
+
+## Ideas aplazadas de [#176](https://github.com/IgnacioBarEsp/maca-cotizador/issues/176)
+
+| Idea | Qué hacía | Qué usa v1.17 | Cuándo podría servir |
+| --- | --- | --- | --- |
+| A · Editar varias compras | Abría un editor justo debajo de la compra elegida. Permitía distinguir varias presentaciones del mismo insumo sin salir de la ficha. | En «Costo por paquete» se indican unidades y costo del paquete. «Usar este costo por unidad» aplica el resultado. | Si el taller compra el mismo insumo en varios formatos y necesita conservar los precios de todos. Comprobar si evita recalcular y si cabe bien en móvil. |
+| B · Comparar compras en la receta | Mostraba filas con tamaño, presentación y costo por unidad para elegir de qué compra sale un ingrediente. | En la receta se ajusta la cantidad y se muestra el precio unitario. El costo se edita en la ficha del insumo. No se añade una lista de compras. | Si elegir otro paquete cambia el costo del ramo con frecuencia. Medir si evita errores sin añadir pasos a las recetas habituales. |
+
+A cambia la ficha de compra. B cambia la elección en la receta. Se pueden evaluar por separado. La capacidad de guardar una referencia y calcular un costo en [el dominio](../../product/shared/src/domain/material-presentations.ts) es independiente de esas pantallas.
+
+## Diferencias encontradas en la aplicación anterior
+
+| Diferencia | Para qué servía | Qué debe reproducir la versión aprobada |
+| --- | --- | --- |
+| Campos de paquete siempre visibles en la ficha del insumo | Agilizaban capturar paquetes cuando todas las compras se hacían así. También ocupaban espacio al registrar una sola unidad. | Precio habitual por unidad y cálculo por paquete desplegable. Conservar el precio de temporada y su último día según el HTML. |
+| Separación entre Ramos y Flores e insumos | Daba acceso directo a dos listas del catálogo. | Respetar «Administrar ramos», «Mi página», «Nuevo ramo», «Tus recetas», búsqueda y filtros según el recorrido del HTML. |
+
+Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas del HTML v1.17 de administración, ficha del insumo y receta. Estas diferencias de la app anterior siguen pendientes de corrección y comprobación visual. La lista no certifica paridad del resto de la aplicación.
+
+## Decisión posterior
+
+Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

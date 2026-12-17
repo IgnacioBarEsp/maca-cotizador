@@ -91,6 +91,70 @@ describe('diccionario de datos (D-044)', () => {
     }
   });
 
+  it('acepta colores válidos con identificadores estables y estados activo o inactivo', () => {
+    const colors = JSON.stringify([
+      { id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true },
+      { id: 'blanco', label: 'Blanco ficticio', hex: '#ffffff', active: false },
+    ]);
+    expect(validateRecord('material', material({ colors }))).toBeNull();
+    expect(validateRecord('material', material({ colors: '[]' }))).toBeNull();
+  });
+
+  it('rechaza colores con hex inválido', () => {
+    for (const hex of ['rojo', '#GGGGGG', '#12345', '123456']) {
+      const colors = JSON.stringify([{ id: 'rojo', label: 'Rojo ficticio', hex, active: true }]);
+      expect(validateRecord('material', material({ colors })), hex).toBe('bad_fields:colors:elemento');
+    }
+  });
+
+  it('rechaza colores con identificadores repetidos', () => {
+    const colors = JSON.stringify([
+      { id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true },
+      { id: 'rojo', label: 'Otro rojo ficticio', hex: '#AA0000', active: true },
+    ]);
+    expect(validateRecord('material', material({ colors }))).toBe('bad_fields:colors:lista');
+    expect(validateRecord('material', material({ colors: '{}' }))).toBe('bad_fields:colors:lista');
+  });
+
+  it('acepta precio pendiente nulo en presentaciones sin confundirlo con precio cero', () => {
+    const presentations = JSON.stringify([
+      { ...purchase, id: 'p-pendiente', packagePriceCents: null },
+      { ...purchase, id: 'p-cero', packagePriceCents: 0 },
+    ]);
+    expect(validateRecord('material', material({ presentations }))).toBeNull();
+  });
+
+  it('acepta tamaño opcional en presentaciones', () => {
+    const withSize = JSON.stringify([{ ...purchase, size: 'Grande' }]);
+    const withoutSize = JSON.stringify([{ ...purchase }]);
+    expect(validateRecord('material', material({ presentations: withSize }))).toBeNull();
+    expect(validateRecord('material', material({ presentations: withoutSize }))).toBeNull();
+  });
+
+  it('acepta compras con colorId que coincide con un color del material', () => {
+    const colors = JSON.stringify([{ id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true }]);
+    const presentations = JSON.stringify([{ ...purchase, colorId: 'rojo' }]);
+    expect(validateRecord('material', material({ colors, presentations }))).toBeNull();
+  });
+
+  it('rechaza compras cuyo colorId no existe entre los colores del material', () => {
+    const colors = JSON.stringify([{ id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true }]);
+    const presentations = JSON.stringify([{ ...purchase, colorId: 'azul' }]);
+    expect(validateRecord('material', material({ colors, presentations }))).toMatch(/^bad_fields:/);
+    expect(validateRecord('material', material({ presentations }))).toMatch(/^bad_fields:/);
+    const byLabel = JSON.stringify([{ ...purchase, colorId: 'Rojo ficticio' }]);
+    expect(validateRecord('material', material({ colors, presentations: byLabel }))).toMatch(/^bad_fields:/);
+  });
+
+  it('valida la forma de colorId en las líneas de receta sin consultar el catálogo', () => {
+    const withColor = (colorId: unknown) => model({ recipe: JSON.stringify([{ ...line, presentationId: 'p-10', colorId }]) });
+    expect(validateRecord('model', withColor('rojo'))).toBeNull();
+    expect(validateRecord('model', withColor(null))).toBeNull();
+    for (const value of ['', ' ', 10, false, {}]) {
+      expect(validateRecord('model', withColor(value)), String(value)).toBe('bad_fields:recipe:elemento');
+    }
+  });
+
   it('exige exactamente un factor base con identificadores únicos', () => {
     const twoBases = JSON.stringify([
       { id: 'a', label: 'A', multiplier: '2', isBase: true },

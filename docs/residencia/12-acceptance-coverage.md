@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**183 de 791 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**199 de 807 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -354,6 +354,22 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Import supplies from an Excel workbook | Reject a damaged or protected workbook | Vitest `product/app/src/catalog/xlsx.test.ts` “un archivo de Excel antiguo o con contraseña da un solo mensaje claro”<br>Vitest `product/app/src/catalog/xlsx.test.ts` “un archivo cortado a la mitad dice que puede estar dañado” |
 | Import supplies from an Excel workbook | Reject a workbook above the size or row limits | Vitest `product/app/src/catalog/xlsx.test.ts` “rechaza sin leer un archivo pequeño con XML inflado (el que congelaba la biblioteca)”<br>Vitest `product/app/src/catalog/xlsx.test.ts` “aplica el límite a una primera hoja con %i filas”<br>Vitest `product/app/src/catalog/xlsx.test.ts` “limita las entradas del ZIP aunque su tamaño declarado sea mínimo” |
 | Import supplies from an Excel workbook | Review and confirm an Excel import | Edge `docs/residencia/evidence/E-077-excel-xlsx-p23.md` “Vista previa XLSX en Edge” |
+| Optional purchase presentations | Syncing a reference | Vitest `product/shared/test/dictionary.test.ts` “valida la forma de la referencia a una presentación sin consultar el catálogo” |
+| Optional purchase presentations | Duplicate presentations | Vitest `product/shared/test/dictionary.test.ts` “rechaza presentaciones mal formadas o con identificadores repetidos” |
+| Optional purchase presentations | Material without presentations | Vitest `product/shared/test/material-presentations.test.ts` “un insumo sin presentaciones cuesta exactamente lo mismo que hoy” |
+| Optional purchase presentations | Presentation without valid units | Vitest `product/shared/test/material-presentations.test.ts` “una presentación sin unidades válidas no se ofrece ni calcula” |
+| Optional purchase presentations | Missing presentation | Vitest `product/shared/test/material-presentations.test.ts` “una referencia colgante no lanza: usa la compra base y marca la línea” |
+| Optional purchase presentations | Deactivated or renamed presentation | Vitest `product/shared/test/material-presentations.test.ts` “desactivar o renombrar conserva el costo de las recetas que la usan” |
+| Cost per consumed unit | Quoting a recipe line | Vitest `product/shared/test/quote.test.ts` “actualiza la compra elegida y conserva su instantánea si desaparece” |
+| Cost per consumed unit | Two of a package of ten | Vitest `product/shared/test/material-presentations.test.ts` “consumir 2 de un paquete de 10 a $100 cuesta $20” |
+| Cost per consumed unit | Rounding to cents | Vitest `product/shared/test/material-presentations.test.ts` “redondea a centavos la mitad hacia arriba, una sola vez al final” |
+| Recoverable presentation references and exact totals | Presentation arrives after the recipe | Vitest `product/shared/test/quote.test.ts` “marca la presentación ausente y la resuelve al refrescar con la llegada” |
+| Recoverable presentation references and exact totals | Unsafe consumption cost | Vitest `product/shared/test/material-presentations.test.ts` “lanza RangeError cuando 3 unidades por el máximo seguro desbordan” |
+| Recoverable presentation references and exact totals | Old provisional line without an identifier | Vitest `product/shared/test/quote.test.ts` “mantiene pendiente la línea antigua sin presentationId al refrescar” |
+| Recoverable presentation references and exact totals | Negative fraction of a unit | Vitest `product/shared/test/material-presentations.test.ts` “consumedCostCents cobra un centavo por unidad, rechaza negativo e inseguro y permite cero” |
+| Preserve purchase and color references | Preserve saved selections | Vitest `product/app/src/catalog/repository.test.ts` “precio por color, receta estable e inactivo” |
+| Preserve purchase and color references | Apply the selected purchase price | Vitest `product/app/src/quote/repository.test.ts` “CA-COT-09: la presentación usa su propia temporada y no hereda la del material” |
+| Preserve purchase and color references | Resume synchronization of a saved recipe | Vitest `product/server/test/sync.test.ts` “conserva referencias exactas con presentación, color y reintento” |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 

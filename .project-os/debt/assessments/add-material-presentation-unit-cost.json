@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "add-material-presentation-unit-cost",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Presentaciones y colores en el contrato compartido de catálogo. Corregidas las regresiones de presupuesto, cambio de unidad, precios y temporada. A y B fuera de alcance por decisión expresa de Ignacio."
+}

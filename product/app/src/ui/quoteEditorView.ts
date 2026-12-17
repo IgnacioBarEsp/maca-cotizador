@@ -74,8 +74,28 @@ export function gainLine(draft: Pick<QuoteDraft, 'costCents' | 'finalPriceCents'
 }
 
 /** The season switch appears only when it can change something (lote 1, V6): some active supply has a season price. */
-export function seasonAvailable(useSeasonPrices: boolean, materials: readonly Pick<MaterialRecord, 'active' | 'seasonPriceCents'>[]): boolean {
-  return useSeasonPrices || materials.some((material) => material.active && typeof material.seasonPriceCents === 'number');
+export function seasonAvailable(
+  useSeasonPrices: boolean,
+  materials: readonly (Pick<MaterialRecord, 'active' | 'seasonPriceCents'> & Partial<Pick<MaterialRecord, 'id' | 'presentations' | 'colors'>>)[],
+  lines: readonly Line[] = [],
+): boolean {
+  return (
+    useSeasonPrices ||
+    materials.some((material) => material.active && typeof material.seasonPriceCents === 'number') ||
+    lines.some((line) => {
+      if (line.type !== 'material' || line.presentationId == null || line.presentationMissing) return false;
+      const material = materials.find((candidate) => candidate.id !== undefined && candidate.id === line.materialId);
+      if (!material?.active) return false;
+      if (line.colorId != null && !material.colors?.some((color) => color.id === line.colorId)) return false;
+      const presentation = material.presentations?.find((candidate) => candidate.id === line.presentationId);
+      if (presentation == null) return false;
+      if (presentation.colorId != null && presentation.colorId !== line.colorId) return false;
+      return (
+        typeof presentation.packagePriceCents === 'number' &&
+        typeof presentation.seasonPriceCents === 'number'
+      );
+    })
+  );
 }
 
 /** «4 tallos», «1 paquete», «½ paquete» spoken and written as the florist counts. */

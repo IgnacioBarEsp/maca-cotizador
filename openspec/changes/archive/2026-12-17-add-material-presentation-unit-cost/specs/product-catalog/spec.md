@@ -2,7 +2,7 @@
 
 ### Requirement: Optional purchase presentations
 
-A material SHALL keep its base purchase and MAY persist purchase presentations, each with a unique, stable id, a label, an active flag, a package of 1 to 100 000 whole units and a price in whole non-negative cents. The data dictionary SHALL validate the shape of a recipe line's optional presentation reference. Pricing SHALL resolve that reference against the material. Without a reference, a recipe line SHALL use the base purchase. An inactive presentation SHALL NOT be offered for new choices and SHALL still price the recipe lines that reference it.
+A material SHALL keep its base purchase and MAY persist purchase presentations, each with a unique, stable id, a label, an active flag, a package of 1 to 100 000 whole units and a price in whole non-negative cents or an explicit null for a pending price. The data dictionary SHALL validate the shape of a recipe line's optional presentation reference. Pricing SHALL resolve that reference against the material. Without a reference, a recipe line SHALL use the base purchase. An inactive presentation SHALL NOT be offered for new choices and SHALL still price the recipe lines that reference it.
 
 #### Scenario: Syncing a reference
 - **WHEN** a synced recipe line carries a presentation reference that is a valid identifier of 1 to 64 ASCII letters, digits, underscores or hyphens
@@ -64,3 +64,19 @@ The shared domain SHALL keep the requested presentation identity on a provisiona
 #### Scenario: Negative fraction of a unit
 - **WHEN** a negative quantity would round to zero cents
 - **THEN** the consumption helper rejects the quantity before rounding.
+
+### Requirement: Preserve purchase and color references
+
+The app and Worker SHALL preserve optional sizes, colors and presentation references, distinguish missing prices from explicit zero, and leave existing snapshots intact.
+
+#### Scenario: Preserve saved selections
+- **WHEN** a purchase is edited or deactivated
+- **THEN** its identity and existing recipe references survive while inactive or unpriced purchases cannot be newly selected.
+
+#### Scenario: Apply the selected purchase price
+- **WHEN** a recipe references a specific purchase and color
+- **THEN** its quote records the size, purchase and color and applies only the selected purchase’s seasonal price when requested.
+
+#### Scenario: Resume synchronization of a saved recipe
+- **WHEN** an acknowledgement is lost and another client reads the recipe after retry
+- **THEN** both clients agree on purchase identity and amount without creating duplicate rows or rewriting sent quotes.

@@ -24,6 +24,8 @@ export interface LineDraft {
   qty: string;
   alternatives: string[];
   note: string;
+  presentationId?: string | null;
+  colorId?: string | null;
 }
 
 export interface SizeDraft {
@@ -39,6 +41,12 @@ export type BouquetCostValidation =
 
 let counter = 0;
 export const draftKey = () => `l${Date.now().toString(36)}${(counter++).toString(36)}`;
+
+export function purchaseUnits(material: Material, presentationId?: string | null): number {
+  if (!presentationId) return material.unitsPerPackage;
+  const presentation = material.presentations?.find((item) => item.id === presentationId);
+  return presentation?.unitsPerPackage ?? material.unitsPerPackage;
+}
 
 export function normalizedModelBase(model: ModelRecord): ModelInput {
   const input = modelInputOf(model);
@@ -112,6 +120,8 @@ export function linesFromInput(recipe: RecipeLine[]): LineDraft[] {
     qty: line.qty,
     alternatives: [...line.alternatives],
     note: line.note ?? '',
+    ...(line.presentationId !== undefined ? { presentationId: line.presentationId } : {}),
+    ...(line.colorId !== undefined ? { colorId: line.colorId } : {}),
   }));
 }
 
@@ -123,7 +133,12 @@ export function inputSnapshot(input: ModelInput): string {
     active: input.active,
     sizes: input.variants.map((variant) => ({ id: variant.id, label: variant.label, multiplier: variant.multiplier })),
     sizeName: input.sizeName ?? null,
-    lines: input.recipe.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note ?? '']),
+    lines: input.recipe.map((line) => [
+      line.materialId, line.measure, line.qty, line.alternatives, line.note ?? '',
+      ...((line.presentationId ?? null) !== null || (line.colorId ?? null) !== null
+        ? [line.presentationId ?? null, line.colorId ?? null]
+        : []),
+    ]),
   });
 }
 

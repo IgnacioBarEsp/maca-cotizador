@@ -3,6 +3,7 @@
 
 import { MissingMaterialError, modelTotals, type Material, type Model } from './catalog';
 import { PricingRangeError, type Factor } from './pricing';
+import { InvalidPresentationError } from './material-presentations';
 
 export interface BudgetOption {
   modelId: string;
@@ -52,7 +53,7 @@ function priced(model: Model, materials: Map<string, Material>, factors: Factor[
   try {
     return modelTotals(model, materials, factors, variantId);
   } catch (error) {
-    if (error instanceof MissingMaterialError || error instanceof PricingRangeError) return null;
+    if (error instanceof MissingMaterialError || error instanceof PricingRangeError || error instanceof InvalidPresentationError) return null;
     throw error;
   }
 }

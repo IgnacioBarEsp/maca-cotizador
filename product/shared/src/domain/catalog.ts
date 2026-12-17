@@ -2,7 +2,14 @@
 
 import { Rational } from './rational';
 import { totals, type Factor, type MaterialLine, type Totals } from './pricing';
-import { purchaseFor, type MaterialPresentation } from './material-presentations';
+import { InvalidPresentationError, purchaseFor, type MaterialPresentation } from './material-presentations';
+
+export interface MaterialColor {
+  id: string;
+  label: string;
+  hex: string;
+  active: boolean;
+}
 
 export interface Material {
   id: string;
@@ -17,6 +24,8 @@ export interface Material {
   active: boolean;
   /** Optional purchase presentations (#176). Absent or empty: the material behaves exactly as before. */
   presentations?: MaterialPresentation[];
+  /** Optional color choices (#176). */
+  colors?: MaterialColor[];
 }
 
 export interface RecipeLine {
@@ -27,6 +36,8 @@ export interface RecipeLine {
   note?: string | null;
   /** Presentation that prices this line (#176). Absent or null: the material's base purchase. */
   presentationId?: string | null;
+  /** Color selected for this line (#176). Absent or null: any color at the same price. */
+  colorId?: string | null;
 }
 
 export interface Variant {
@@ -98,6 +109,21 @@ export function recipeLines(model: Model, materials: Map<string, Material>, vari
   return model.recipe.map((line) => {
     const material = materials.get(line.materialId);
     if (!material) throw new MissingMaterialError(line.materialId);
+    const presentation = line.presentationId
+      ? material.presentations?.find((entry) => entry.id === line.presentationId)
+      : undefined;
+    if (presentation?.colorId != null && line.colorId !== presentation.colorId) {
+      throw new InvalidPresentationError(material.id, presentation.id);
+    }
+    if (
+      line.colorId != null &&
+      !material.colors?.some((color) => color.id === line.colorId)
+    ) {
+      throw new InvalidPresentationError(
+        material.id,
+        presentation?.id ?? line.presentationId ?? '',
+      );
+    }
     const qty = Rational.fromDecimal(line.qty).mul(multiplier);
     const purchase = purchaseFor(material, line.presentationId, useSeasonPrices);
     return {
