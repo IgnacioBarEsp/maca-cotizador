@@ -6,6 +6,8 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 
 ## Evidencias disponibles
 
+- [E-086 · Validación de la landing L-06](E-086-landing-l06.md).
+
 - [E-001 — fuente de verdad y conciliación del Project](E-001-source-of-truth-and-project-reconciliation.md)
 - [E-002 — revisión adversarial de la fuente de verdad](E-002-adversarial-review-source-of-truth.md)
 - [E-003 — discovery técnico](E-003-technical-discovery.md)

@@ -19,3 +19,10 @@ Cloudflare Pages publicó el paquete como [09b14128](https://09b14128.maca-flore
 | Alcance de los patrones | El botón de Redes amplía en contexto. Los controles de volumen pertenecen al panel. |
 | Símbolo | Nota de música y altavoz nombran canales distintos. Pausar y cambiar pista ocurren en el reproductor. |
 | Familia visual | Se conservan tipos, divisores, medidas de controles y colores de los ambientes de la landing. |
+
+Pruebas con Edge a 360 × 800 y 1440 px de ancho sobre la vista previa final.
+
+- El modal abre la foto y el GLB de Berenice en móvil.
+- En escritorio los métodos se ven uno por vez; en móvil aparecen por renglón, igual que los dos turnos.
+- Redes amplía de seis a nueve publicaciones y conserva el foco al usar teclado.
+- En la pulsación sostenida sobre la luna, el salto y la señal táctil empiezan juntos en la emulación móvil.
