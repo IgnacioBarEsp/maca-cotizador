@@ -1132,7 +1132,7 @@
                   <a class="cp-text-link toc-link" href="#pasos-reserva">Ver los cuatro pasos ${flecha("abajo")}</a>
                   <a class="cp-text-link toc-link" href="#politicas-oficiales">Ir a políticas ${flecha("abajo")}</a>
                 </div>
-                <p class="r3-seguimiento">¿Ya tienes folio? <a href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20" target="_blank" rel="noopener noreferrer">Consulta por WhatsApp</a></p>
+                <p class="r3-seguimiento"><a href="/seguimiento.html">Consultar estado de tu pedido</a></p>
               </div>
 
               <div class="cp-s1-stage" aria-hidden="true">
@@ -1323,8 +1323,7 @@
           <p class="policy-updated-note">Última actualización de políticas: noviembre de 2026.</p>
           <aside class="r3-seguimiento-final" aria-labelledby="r3-seguimiento-titulo">
             <h3 id="r3-seguimiento-titulo">¿Ya apartaste tu d'tallito?</h3>
-            <p>Comparte el folio de tu comprobante con el taller.</p>
-            <a class="cp-text-link" href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ${flecha("derecha")}</a>
+            <a class="cp-text-link" href="/seguimiento.html">Consultar estado de tu pedido ${flecha("derecha")}</a>
           </aside>
         </div>
       </section>

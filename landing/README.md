@@ -356,3 +356,5 @@ La ronda del [issue #430](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 La revisión [2b44729b](https://2b44729b.maca-floreria.pages.dev/) bajó la pausa de la cinta de Reseñas, dejó el mazo táctil en desplazamiento nativo y recuperó el aviso de música junto al engrane. Día y Noche muestran sus costados una sola vez al bajar del arco. Para revertir solo esta revisión, usa [09b14128](https://09b14128.maca-floreria.pages.dev/).
 
 La revisión [63465a3e](https://63465a3e.maca-floreria.pages.dev/) publica el reverso de Lyla, con GLB de escritorio y móvil, junto al cierre automático del aviso de música y al volumen inicial de 35 %. Los GLB siguen en la carpeta local de recursos de publicación. El respaldo inmediato es [288eae9e](https://288eae9e.maca-floreria.pages.dev/).
+
+En [acc3186c](https://acc3186c.maca-floreria.pages.dev/) el encabezado de Nosotras conserva el espacio bajo la cabecera fija en móvil. Cómo pedir y el pie enlazan a `/seguimiento`, una página temporal sin consulta por folio. La consulta directa por WhatsApp se ofrece desde esta página hasta que se publique el servicio de seguimiento.

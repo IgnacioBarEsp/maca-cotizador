@@ -118,6 +118,7 @@ html[data-maca-cabecera-scroll="fija"] #view-nosotras.has-founder-motion .founde
   .r3-nosotras-entrada { min-height:91svh; }
   .r3-nosotras-escena { min-height:70svh; }
   .r3-nosotras-ramas { width:min(115%,550px); }
+  html[data-maca-cabecera-scroll="fija"] #view-nosotras .founder-masthead { opacity:1; translate:none; }
 }
 @media(prefers-reduced-motion:reduce) {
   .r3-nosotras-escena { position:relative; min-height:57svh; }

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Estado de tu pedido | MACA</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="stylesheet" href="/fuentes.css">
+  <link rel="stylesheet" href="/styles.css?v=20261211l03">
+  <style>
+    .order-status {
+      min-height: 100svh;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      padding-block: 40px;
+      text-align: center;
+    }
+    .order-status__brand {
+      width: min(150px, 55%);
+      margin-bottom: clamp(25px, 6svh, 48px);
+    }
+    .order-status__brand img { display: block; width: 100%; height: auto; filter: brightness(.56); }
+    .order-status h1 {
+      margin: 0;
+      font: 400 clamp(1.7rem, 6.5vw, 2.6rem)/1.2 var(--font-serif);
+    }
+    .order-status p {
+      max-width: 38ch;
+      margin: 14px 0 24px;
+    }
+    .order-status .btn-primary { width: min(100%, 20rem); }
+    .order-status__back {
+      display: inline-grid;
+      align-items: center;
+      min-height: 48px;
+      margin-top: 8px;
+      text-underline-offset: .2em;
+    }
+  </style>
+</head>
+<body>
+  <main class="container order-status">
+    <a class="order-status__brand" href="/">
+      <img src="/assets/maca-wordmark-440.webp" width="440" height="191" alt="MACA, inicio">
+    </a>
+    <h1>Estado de tu pedido</h1>
+    <p>Pronto podrás consultar aquí con tu folio. Por ahora, compártenos el folio de tu comprobante por WhatsApp.</p>
+    <a class="btn-primary" href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20">Escribir por WhatsApp</a>
+    <a class="order-status__back" href="/#como-pedir">Volver a Cómo pedir</a>
+  </main>
+</body>
+</html>

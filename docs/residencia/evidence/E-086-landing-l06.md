@@ -47,3 +47,19 @@ El paquete [63465a3e](https://63465a3e.maca-floreria.pages.dev/) incluye el ajus
 Edge comprobó el cierre del velo, el primer toque después de que éste desaparece y la primera activación en visitas recurrentes. El panel abre en ese mismo toque y el siguiente conserva la reproducción. Se probaron 360 px, 1440 px y movimiento reducido en la [vista previa 2b187bac](https://2b187bac.maca-floreria.pages.dev/).
 
 [Publicación 55520781](https://55520781.maca-floreria.pages.dev/) · [Retorno 63465a3e](https://63465a3e.maca-floreria.pages.dev/)
+
+## Cabecera móvil de Nosotras y seguimiento temporal
+
+| Revisión visual | Evidencia |
+| --- | --- |
+| Elegido por Ignacio | L-06, mantener la cabecera de Nosotras visible en móvil y enlazar la consulta a una página temporal. |
+| Huecos y proximidad | En Edge, el título quedó visible durante el recorrido. Quedó a 40 px de la cabecera principal a 360 × 800 y a 28 px en la pantalla de 710 px de alto. |
+| Alcance de los patrones | El recorrido mantiene el mismo gesto de desplazamiento. Sus accesos tienen al menos 48 px. |
+| Símbolo | La acción describe el destino de seguimiento. La página temporal rotula por separado el acceso a WhatsApp. |
+| Familia visual | La cabecera conserva su tipografía y reglas. La página temporal usa el logotipo, la tipografía y el botón de la landing. |
+
+Los enlaces de Cómo pedir y del pie abren la página temporal de seguimiento. Se comprobó el aviso, el destino de WhatsApp y el regreso a Cómo pedir. Ignacio confirmó que la consulta real todavía no está publicada. La referencia del taller sigue siendo local.
+
+DeepSeek Flash verificó de forma independiente la cascada del encabezado y los enlaces de la página temporal.
+
+[Vista previa 76ad9022](https://76ad9022.maca-floreria.pages.dev/) · [Publicación acc3186c](https://acc3186c.maca-floreria.pages.dev/) · [Retorno 55520781](https://55520781.maca-floreria.pages.dev/)
