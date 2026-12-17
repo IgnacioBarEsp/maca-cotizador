@@ -92,7 +92,7 @@ export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquet
     unitsPerPackage: purchase.unitsPerPackage,
     applyFactor: material.applyFactor,
     materialId: material.id,
-    ...(purchase.presentationId === null ? {} : { presentationId: purchase.presentationId }),
+    ...(presentationId == null ? {} : { presentationId }),
     ...(purchase.presentationMissing ? { presentationMissing: true as const } : {}),
     name: material.name,
     kind: material.kind,
@@ -190,6 +190,7 @@ export function reasonSuggested(lines: QuoteSnapshotLine[], references: QuoteRef
 /** The current catalog line, if its material and purchase are still usable. */
 function currentQuoteLine(line: QuoteMaterialLine, material: Material | undefined, useSeasonPrices: boolean): QuoteMaterialLine | undefined {
   if (!material?.active) return undefined;
+  if (line.presentationMissing && !line.presentationId) return undefined;
   try {
     const current = lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null, line.presentationId);
     // A vanished presentation never falls back to the base price on a stored line: the snapshot stays.
@@ -206,7 +207,7 @@ export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Ma
   lines.forEach((line, index) => {
     if (line.type !== 'material') return;
     const current = currentQuoteLine(line, materials.get(line.materialId), useSeasonPrices ?? line.seasonApplied);
-    if (!current || current.packagePriceCents !== line.packagePriceCents || current.seasonApplied !== line.seasonApplied
+    if (line.presentationMissing === true || !current || current.packagePriceCents !== line.packagePriceCents || current.seasonApplied !== line.seasonApplied
       || (line.otherPriceCents !== undefined && line.otherPriceCents !== current.otherPriceCents)
       || current.unitsPerPackage !== line.unitsPerPackage || current.applyFactor !== line.applyFactor) stale.push(index);
   });

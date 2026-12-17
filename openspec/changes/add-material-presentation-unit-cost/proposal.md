@@ -1,6 +1,6 @@
 ## Why
 
-Un insumo se compra a veces por pieza y a veces por paquete, a precios distintos. Hoy cada insumo tiene una sola compra, así que el costo de la receta no refleja la presentación que usa el taller. #176 trae aprobados el editor A y la receta B; antes del 18 de diciembre entra solo el corte mínimo del dominio.
+Un insumo se compra a veces por pieza y a veces por paquete, a precios distintos. Antes del primer corte cada insumo tenía una sola compra. #176 trae aprobados el editor A y la receta B; antes del 18 de diciembre entra solo el corte mínimo del dominio.
 
 Issue: [#176](https://github.com/IgnacioBarEsp/maca-cotizador/issues/176). Depende de #168 (cerrado).
 
@@ -13,8 +13,7 @@ Issue: [#176](https://github.com/IgnacioBarEsp/maca-cotizador/issues/176). Depen
 ## Non-goals
 
 - La pantalla: editor A de compras y elección B en la receta.
-- El precio por presentación en la cotización (`linesFromModel` y `lineFromMaterial` siguen con la compra base).
-- Persistir presentaciones: diccionario, sincronización, Worker y migración.
+- Activar escritores, cambiar precios históricos, migrar o desplegar el Worker. El diccionario y la instantánea compartida ya admiten presentaciones en la línea base verificada.
 - Color y tamaño del insumo, y la precarga de datos reales.
 
 ## Capabilities
@@ -25,4 +24,4 @@ Issue: [#176](https://github.com/IgnacioBarEsp/maca-cotizador/issues/176). Depen
 
 ## Impact
 
-`product/shared/src/domain/material-presentations.ts` (nuevo), `catalog.ts`, `index.ts` y `product/shared/test/material-presentations.test.ts`. Sin esquema, sincronización, Worker ni dependencias nuevas. Revertir el PR basta como rollback.
+La propuesta inicial excluía la instantánea de dominio y el diccionario. En 26415054 ya existen ambas piezas. El corte del 17 de diciembre cubre la referencia pendiente de una línea en memoria y la conversión exacta de centavos en `product/shared`. Sin escribir en cuentas, cambiar la interfaz ni migrar D1. Ver [base](brownfield-baseline.md) y [reversión](design.md).

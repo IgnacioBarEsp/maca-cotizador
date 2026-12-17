@@ -105,7 +105,7 @@ describe('cotización desde un ramo (build-quoter)', () => {
     const [sheetLine] = recipeLines(ramoConPresentacion, materials, 'grande', false);
     const lines = linesFromModel(ramoConPresentacion, materials, 'grande', false);
     expect(lines[0]).toMatchObject({ presentationMissing: true, packagePriceCents: rosa.packagePriceCents });
-    expect(lines[0]?.presentationId).toBeUndefined();
+    expect(lines[0]?.presentationId).toBe(paquete.id);
     expect(lineCost(sheetLine!)).toEqual(lineCost(lines[0]!));
     expect(storedNumbers(lines, factors, null).costCents).toBe(totals([sheetLine!], factors).costCents);
   });
@@ -122,6 +122,63 @@ describe('cotización desde un ramo (build-quoter)', () => {
     expect(staleLines(refreshed, changed)).toEqual([]);
     expect(staleLines(lines, catalog)).toEqual([0]);
     expect(refreshLines(lines, catalog, true)).toEqual(lines);
+  });
+
+  it('marca la presentación elegida como no resuelta aunque otra llegue con el mismo importe', () => {
+    const materials = new Map([[rosa.id, { ...rosa, presentations: [paquete] }]]);
+    const lines = linesFromModel(ramoConPresentacion, materials, 'grande', true);
+    const sameAmount = new Map([[rosa.id, { ...rosa, presentations: [{ ...paquete, id: 'otra' }] }]]);
+    const differentAmount = new Map([[rosa.id, { ...rosa, presentations: [{ ...paquete, seasonPriceCents: 1500, active: false }] }]]);
+    expect(staleLines(lines, sameAmount)).toEqual([0]);
+    expect(staleLines(lines, differentAmount)).toEqual([0]);
+    expect(staleLines(lines, materials)).toEqual([]);
+    expect(validateRecord('quote', quoteRecord(lines))).toBeNull();
+  });
+  it('marca la presentación ausente y la resuelve al refrescar con la llegada', () => {
+    const catalog = new Map([[rosa.id, { ...rosa, presentations: [] }]]);
+    const missing = linesFromModel(ramoConPresentacion, catalog, 'grande', false);
+    const arrival = new Map([[rosa.id, { ...rosa, presentations: [{ ...paquete, packagePriceCents: rosa.packagePriceCents, unitsPerPackage: rosa.unitsPerPackage, seasonPriceCents: rosa.seasonPriceCents ?? null }] }]]);
+    expect(staleLines(missing, arrival)).toEqual([0]);
+    const refreshed = refreshLines(missing, arrival, false);
+    expect(staleLines(refreshed, arrival)).toEqual([]);
+    expect(refreshed.some((line) => 'presentationMissing' in line && line.presentationMissing === true)).toBe(false);
+    expect(refreshed[0]).toMatchObject({ type: 'material', presentationId: paquete.id, unitsPerPackage: rosa.unitsPerPackage, packagePriceCents: rosa.packagePriceCents });
+    expect(refreshed[0]).not.toHaveProperty('presentationMissing');
+  });
+
+  it('mantiene pendiente la línea antigua sin presentationId al refrescar', () => {
+    const catalog = new Map([[rosa.id, { ...rosa, presentations: [] }]]);
+    const missing = linesFromModel(ramoConPresentacion, catalog, 'grande', false);
+    const legacy = missing.map((line) => { const copy = { ...line }; delete copy.presentationId; return copy; });
+    expect(legacy.every((line) => line.presentationMissing)).toBe(true);
+    const refreshed = refreshLines(legacy, catalog, false);
+    expect(refreshed).toEqual(legacy);
+    expect(staleLines(refreshed, catalog)).toEqual([0]);
+  });
+
+  it('conserva la instantánea ausente con marca y la resuelve al refrescar cuando está disponible', () => {
+    const available = new Map([[rosa.id, { ...rosa, presentations: [paquete] }]]);
+    const absent = new Map([[rosa.id, { ...rosa, presentations: [{ ...paquete, id: 'otra' }] }]]);
+    const missing = linesFromModel(ramoConPresentacion, absent, 'grande', true);
+    const original = structuredClone(missing);
+    expect(missing[0]).toMatchObject({ presentationId: paquete.id, presentationMissing: true });
+    const preserved = refreshLines(missing, absent, true);
+    expect(preserved).toEqual(original);
+    expect(missing).toEqual(original);
+    expect(staleLines(preserved, absent)).toEqual([0]);
+    expect(validateRecord('quote', quoteRecord(preserved))).toBeNull();
+    const resolved = refreshLines(missing, available, true);
+    const fresh = linesFromModel(ramoConPresentacion, available, 'grande', true);
+    expect(missing).toEqual(original);
+    expect(resolved[0]).toMatchObject({
+      type: 'material',
+      presentationId: paquete.id,
+      unitsPerPackage: paquete.unitsPerPackage,
+      packagePriceCents: fresh[0]?.packagePriceCents,
+    });
+    expect(resolved[0]).not.toHaveProperty('presentationMissing');
+    expect(staleLines(resolved, available)).toEqual([]);
+    expect(validateRecord('quote', quoteRecord(resolved))).toBeNull();
   });
 
   it('CA-COT-01: referencias 260.00, 180.00 y 175.00, y ×2.1000 con 210.00', () => {

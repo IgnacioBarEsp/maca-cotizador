@@ -94,8 +94,18 @@ export function purchaseFor(material: PricedMaterial, presentationId?: string | 
   };
 }
 
+function toSafeWholeCents(value: bigint): number {
+  if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError('centavos fuera del rango seguro');
+  }
+  return Number(value);
+}
+
 /** Exact cost of one unit: package price divided by its units. */
 export function unitCost(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>): Rational {
+  if (!validCents(purchase.packagePriceCents)) {
+    throw new RangeError('packagePriceCents debe ser un entero seguro no negativo');
+  }
   if (!Number.isSafeInteger(purchase.unitsPerPackage) || purchase.unitsPerPackage < 1 || purchase.unitsPerPackage > MAX_UNITS_PER_PACKAGE) {
     throw new RangeError('unitsPerPackage debe ser un entero de 1 a 100 000');
   }
@@ -104,10 +114,14 @@ export function unitCost(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPe
 
 /** Cost of one unit in whole cents, rounded half up (for display only; totals use the exact value). */
 export function unitCostCents(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>): number {
-  return Number(unitCost(purchase).roundHalfUp());
+  return toSafeWholeCents(unitCost(purchase).roundHalfUp());
 }
 
 /** Cost of consuming `qty` units (decimal string), rounded half up to whole cents once, at the end. */
 export function consumedCostCents(purchase: Pick<Purchase, 'packagePriceCents' | 'unitsPerPackage'>, qty: string): number {
-  return Number(unitCost(purchase).mul(Rational.fromDecimal(qty)).roundHalfUp());
+  const parsedQty = Rational.fromDecimal(qty);
+  if (parsedQty.num < 0n) {
+    throw new RangeError('La cantidad no puede ser negativa.');
+  }
+  return toSafeWholeCents(unitCost(purchase).mul(parsedQty).roundHalfUp());
 }

@@ -5,7 +5,7 @@
 A material SHALL keep its base purchase and MAY persist purchase presentations, each with a unique, stable id, a label, an active flag, a package of 1 to 100 000 whole units and a price in whole non-negative cents. The data dictionary SHALL validate the shape of a recipe line's optional presentation reference. Pricing SHALL resolve that reference against the material. Without a reference, a recipe line SHALL use the base purchase. An inactive presentation SHALL NOT be offered for new choices and SHALL still price the recipe lines that reference it.
 
 #### Scenario: Syncing a reference
-- **WHEN** a synced recipe line carries a presentation reference that is a non-empty string
+- **WHEN** a synced recipe line carries a presentation reference that is a valid identifier of 1 to 64 ASCII letters, digits, underscores or hyphens
 - **THEN** the data dictionary accepts the reference shape and pricing checks whether the presentation exists.
 
 #### Scenario: Duplicate presentations
@@ -44,3 +44,23 @@ The recipe SHALL consume units, and the cost of a line priced with a presentatio
 #### Scenario: Rounding to cents
 - **WHEN** a recipe consumes 2 units of a package of 3 at $10
 - **THEN** the cost is $6.67.
+
+### Requirement: Recoverable presentation references and exact totals
+
+The shared domain SHALL keep the requested presentation identity on a provisional line and SHALL reject negative quantities before rounding and rounded costs outside the safe nonnegative integer range.
+
+#### Scenario: Presentation arrives after the recipe
+- **WHEN** a missing presentation becomes available with the same or a different price
+- **THEN** the provisional line requires review and explicit refresh resolves the requested presentation without changing the original snapshot.
+
+#### Scenario: Unsafe consumption cost
+- **WHEN** the rounded cost exceeds the safe integer range
+- **THEN** conversion fails instead of returning an imprecise number.
+
+#### Scenario: Old provisional line without an identifier
+- **WHEN** an older provisional line has a missing-presentation marker but no requested identity
+- **THEN** an explicit refresh preserves the snapshot and keeps it marked for review.
+
+#### Scenario: Negative fraction of a unit
+- **WHEN** a negative quantity would round to zero cents
+- **THEN** the consumption helper rejects the quantity before rounding.

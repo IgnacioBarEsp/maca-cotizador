@@ -31,3 +31,15 @@ El diccionario compartido cambia (`presentations` en el insumo, `presentationId`
 ## Rollback
 
 Revertir el PR antes de habilitar escrituras con los campos nuevos (la versión anterior rechaza `presentations`). Si ya hay registros que los usan, detener esas escrituras y respaldar los datos antes de volver a un diccionario que los rechaza.
+
+## Integridad del cálculo en memoria · 17 de diciembre
+
+Separar la compra usada para el cálculo provisional de la identidad solicitada en la receta. Conservar la marca y el importe mientras falte la referencia. Si la presentación llega, la línea requiere revisión incluso a igual precio. Solo una actualización expresa crea una línea nueva. No mutar la instantánea de origen ni inferir un ID perdido en registros antiguos. Los centavos se redondean una vez y se comprueba el rango antes de devolver un número.
+
+Revertir las correcciones de dominio conjuntamente con sus pruebas si alteran la compra base o los importes históricos. Mantener bloqueada la carga y conservar las instantáneas y colas. No hay escritura de recuperación en este corte. Antes de cualquier alta, probar persistencia, compatibilidad del Worker y reintentos en ambos dispositivos.
+
+El ayudante de consumo rechaza cantidades negativas incluso cuando el redondeo produciría cero centavos. La validación del diccionario en la línea base acepta el campo opcional de marca sin restringir su tipo. Revisar ese contrato junto con la compatibilidad del Worker antes del archivo.
+
+## Superficies pendientes
+
+El diccionario de la rama principal participa en el contrato del Worker. Se añade la superficie `backend-api` para exigir la evidencia de compatibilidad y operación en el cierre de #176. Este corte no cambia rutas, permisos ni D1. La interfaz de A y B requiere declarar `ui` y registrar la elección antes de implementarla.

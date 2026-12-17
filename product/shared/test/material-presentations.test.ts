@@ -59,6 +59,31 @@ describe('presentaciones de insumo (#176)', () => {
     expect(consumedCostCents(paquete10, '0.25')).toBe(250);
   });
 
+  it('admite el entero seguro máximo exacto y cero', () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    expect(unitCostCents({ packagePriceCents: max, unitsPerPackage: 1 })).toBe(max);
+    expect(consumedCostCents({ packagePriceCents: max, unitsPerPackage: 1 }, '1')).toBe(max);
+    expect(unitCostCents({ packagePriceCents: 0, unitsPerPackage: 1 })).toBe(0);
+    expect(consumedCostCents({ packagePriceCents: 0, unitsPerPackage: 3 }, '2')).toBe(0);
+  });
+
+  it('lanza RangeError cuando 3 unidades por el máximo seguro desbordan', () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    expect(() => consumedCostCents({ packagePriceCents: max, unitsPerPackage: 1 }, '3')).toThrow(RangeError);
+  });
+
+  it('consumedCostCents cobra un centavo por unidad, rechaza negativo e inseguro y permite cero', () => {
+    expect(() => consumedCostCents({ packagePriceCents: 1, unitsPerPackage: 1 }, '-0.001')).toThrow(RangeError);
+    expect(consumedCostCents({ packagePriceCents: 1, unitsPerPackage: 1 }, '0')).toBe(0);
+    expect(consumedCostCents({ packagePriceCents: 1, unitsPerPackage: 1 }, '9007199254740991.4')).toBe(Number.MAX_SAFE_INTEGER);
+    expect(() => consumedCostCents({ packagePriceCents: 1, unitsPerPackage: 1 }, '9007199254740991.5')).toThrow(RangeError);
+  });
+
+  it('unitCost rechaza precio negativo e inseguro', () => {
+    expect(() => unitCost({ packagePriceCents: -1, unitsPerPackage: 1 })).toThrow(RangeError);
+    expect(() => unitCost({ packagePriceCents: Number.MAX_SAFE_INTEGER + 1, unitsPerPackage: 1 })).toThrow(RangeError);
+  });
+
   it('una presentación sin unidades válidas no se ofrece ni calcula', () => {
     for (const unitsPerPackage of [0, -1, 2.5, Number.NaN, 100_001]) {
       const mala = { ...paquete10, id: 'p-mala', unitsPerPackage };
