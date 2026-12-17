@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "pass-archive-change-selector",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Selector compartido con validación de argumentos y corte en fallo. Se ejercitó la entrada real además de la suite inyectada. Sin nuevas dependencias ni deuda funcional."
+}
