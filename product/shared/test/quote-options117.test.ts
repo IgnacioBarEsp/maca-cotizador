@@ -353,20 +353,32 @@ describe('quote-options117', () => {
     expect(reviewPair117(p, { ...p.scope, revision: 1 }, 'ver-1')).toBeNull();
     expect(reviewPair117(p, p.scope, '   ')).toBeNull();
   });
-  it('rejects inactive discount without reason and accepts with reason', () => {
+  it('allows discounted second option with or without reason and rejects zero price', () => {
     const a = part('opt-a');
     const b: Part117 = {
       ...part('opt-b'),
       intent: { kind: 'fixed', cents: 500, source: 'discount', reason: '' },
     };
     const p = pair([a, b]);
-    expect(reviewPair117(p, p.scope, 'v')).toBeNull();
+    const sentEmpty = reviewPair117(p, p.scope, 'v');
+    expect(sentEmpty).not.toBeNull();
+    expect(sentEmpty?.options[1]?.priceCents).toBe(500);
+    expect(JSON.stringify(sentEmpty)).not.toContain('yes');
     const fixedB: Part117 = {
       ...b,
       intent: { kind: 'fixed', cents: 500, source: 'discount', reason: 'yes' },
     };
     const recreated = pair([a, fixedB]);
-    expect(reviewPair117(recreated, recreated.scope, 'v')).not.toBeNull();
+    const sentReason = reviewPair117(recreated, recreated.scope, 'v');
+    expect(sentReason).not.toBeNull();
+    expect(sentReason?.options[1]?.priceCents).toBe(500);
+    expect(JSON.stringify(sentReason)).not.toContain('yes');
+    const zeroB: Part117 = {
+      ...b,
+      intent: { kind: 'fixed', cents: 0, source: 'discount', reason: '' },
+    };
+    const zero = pair([a, zeroB]);
+    expect(reviewPair117(zero, zero.scope, 'v')).toBeNull();
   });
 
   it('reviews auto option at budget and after stepping recipe', () => {

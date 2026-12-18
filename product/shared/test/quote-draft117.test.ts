@@ -456,15 +456,22 @@ describe('quote-draft117', () => {
     expect(restoreDraft117(objectUrl, owner())).toBeNull();
   });
 
-  it('requires a reason when editor pricing demands one and accepts Unicode metadata within caps', () => {
+  it('encodes and restores a no-reason pricing option while suggesting a reason', () => {
     const rows = [row('row-1', '3')];
     const noReason = part('part-a', rows, { intent: { kind: 'fixed', cents: 100, source: 'typed' } });
     const priced = editorPrice117(rows.map((item) => item.line), BASE_FACTORS, null, noReason.intent, 'ready');
-    expect(priced?.needsReason).toBe(true);
+    expect(priced?.reasonSuggested).toBe(true);
+    expect(priced?.canAccept).toBe(true);
 
-    const rejected = pair([noReason], 'part-a');
-    expect(encodeDraft117(rejected, rejected.scope)).toBeNull();
+    const accepted = pair([noReason], 'part-a');
+    const encoded = encodeDraft117(accepted, accepted.scope);
+    expect(encoded).not.toBeNull();
+    expect(parseDraft(encoded!).parts[0]!.intent).toEqual(noReason.intent);
+    expect(restoreDraft117(encoded!, owner())).not.toBeNull();
+  });
 
+  it('restores a private reason and enforces Unicode limits', () => {
+    const rows = [row('row-1', '3')];
     const withReason = part('part-a', rows, {
       intent: { kind: 'fixed', cents: 100, source: 'typed', reason: 'Descuento autorizado' },
     });

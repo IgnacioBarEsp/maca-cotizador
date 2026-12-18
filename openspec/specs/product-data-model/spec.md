@@ -53,7 +53,7 @@ The product SHALL store money as integer cents and quantities and factors as exa
 
 - **WHEN** every line of a quote is sold at its own price without factor
 - **THEN** the effective factor is empty and not shown
-- **AND** a final price below that cost requires a reason.
+- **AND** a positive final price below that exact cost triggers a warning and can be reviewed without a reason.
 
 ### Requirement: Quote snapshot and freeze
 
@@ -339,4 +339,3 @@ Changing the hours of a shift with future orders SHALL create a new shift in the
 #### Scenario: Stored rows reach their limit
 - **WHEN** 30 rows are stored, earlier hidden rows included, and the hours of a shift with future orders change to hours no earlier row has
 - **THEN** the change is refused with a notice that counts the earlier rows kept for their orders, and asks to remove a shift only when one can be removed.
-

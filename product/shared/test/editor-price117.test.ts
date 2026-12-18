@@ -37,7 +37,25 @@ const regularFactors: readonly Factor[] = [
   factor('a', '2'),
   factor('b', '1.5', true),
 ];
+it('prices a 10000 cent line with typed final', () => {
+  const factors: readonly Factor[] = [
+    factor('a', '2.6', true),
+    factor('b', '1.8'),
+    factor('c', '1.75'),
+  ];
 
+  expect(editorPrice117([material({ packagePriceCents: 10000 })], factors, null, { kind: 'fixed', cents: 17000, source: 'typed' }, 'ready')).toMatchObject({
+    normalCents: 26000,
+    minimumCents: 17500,
+    priceCents: 17000,
+    reasonSuggested: true,
+    canAccept: true,
+  });
+
+  expect(editorPrice117([material({ packagePriceCents: 10000 })], factors, null, { kind: 'fixed', cents: 0, source: 'typed' }, 'ready')).toBeNull();
+  expect(editorPrice117([material({ packagePriceCents: 10000 })], factors, null, { kind: 'fixed', cents: -1, source: 'typed' }, 'ready')).toBeNull();
+  expect(editorPrice117([material({ packagePriceCents: 10000 })], factors, null, { kind: 'fixed', cents: 17000, source: 'typed', reason: 'r'.repeat(501) }, 'ready')).toBeNull();
+});
 describe('editor-price117', () => {
   it('zeros a reordered first factor', () => {
     const factors: readonly Factor[] = [factor('y', '0.4'), factor('x', '2')];
@@ -52,29 +70,29 @@ describe('editor-price117', () => {
     expect(editorPrice117([material({ packagePriceCents: 1 })], [factor('x', '2'), factor('y', '0.4')], 1, { kind: 'rule', id: 'y' }, 'ready')).toBeNull();
     expect(editorPrice117([material({ packagePriceCents: 1, unitsPerPackage: 3 })], [factor('x', '3')], null, { kind: 'auto' }, 'ready')).toMatchObject({ normalCents: 1, costCents: 0 });
   });
-  it('requires reasons for typed and auto override decisions', () => {
+  it('suggests reasons for typed and auto override decisions', () => {
     const lines: readonly QuoteLine[] = [{ type: 'material', measure: 'unidad', qty: '1', packagePriceCents: 4, unitsPerPackage: 3, applyFactor: false }];
-    expect(editorPrice117(lines, regularFactors, null, { kind: 'fixed', cents: 1, source: 'typed' }, 'ready')).toMatchObject({ priceCents: 1, needsReason: true, canAccept: false });
-    expect(editorPrice117(lines, regularFactors, null, { kind: 'auto' }, 'ready')).toMatchObject({ needsReason: true, canAccept: false });
+    expect(editorPrice117(lines, regularFactors, null, { kind: 'fixed', cents: 1, source: 'typed' }, 'ready')).toMatchObject({ priceCents: 1, reasonSuggested: true, canAccept: true });
+    expect(editorPrice117(lines, regularFactors, null, { kind: 'auto' }, 'ready')).toMatchObject({ reasonSuggested: true, canAccept: true });
     expect(editorPrice117(lines, regularFactors, null, { kind: 'auto', reason: 'test' }, 'ready')).toMatchObject({ canAccept: true });
   });
   it('rejects a rule intent whose id belongs to a promo factor', () => {
     expect(editorPrice117([material()], [factor('p', '2'), factor('p', '1', false, true)], null, { kind: 'rule', id: 'p' }, 'ready')).toBeNull();
   });
-  it('accepts fixed discounts only when a reason is supplied', () => {
+  it('accepts fixed discounts even when no reason is supplied', () => {
     const optionA: readonly QuoteLine[] = [material({ packagePriceCents: 500 })];
     const optionB: readonly QuoteLine[] = [material({ packagePriceCents: 500 })];
     expect(editorPrice117(optionA, regularFactors, null, { kind: 'fixed', cents: 500, source: 'discount', reason: 'ok' }, 'ready')?.canAccept).toBe(true);
-    expect(editorPrice117(optionB, regularFactors, null, { kind: 'fixed', cents: 500, source: 'discount' }, 'ready')?.canAccept).toBe(false);
+    expect(editorPrice117(optionB, regularFactors, null, { kind: 'fixed', cents: 500, source: 'discount' }, 'ready')?.canAccept).toBe(true);
     expect(editorPrice117(optionA, regularFactors, null, { kind: 'fixed', cents: 500, source: 'discount', reason: 'ok' }, 'ready')?.canAccept).toBe(true);
   });
   it('rounds material plus unfactored adjustment and uses minimum budget for auto', () => {
     expect(editorPrice117([material({ qty: '1.25', packagePriceCents: 1001, unitsPerPackage: 4 }), { type: 'ajuste', amountCents: 101, applyFactor: false }], regularFactors, 570, { kind: 'auto' }, 'ready')).toMatchObject({ priceCents: 570, normalCents: 727, minimumCents: 570, costCents: 414 });
   });
   it('flags typed fixed below minimum and falls back to normal for low auto budget', () => {
-    expect(editorPrice117([material()], regularFactors, null, { kind: 'fixed', cents: 2000, source: 'typed' }, 'ready')).toMatchObject({ priceCents: 2000, normalCents: 2000, minimumCents: 1500, costCents: 1000, needsReason: false, canAccept: true });
-    expect(editorPrice117([material({ qty: '2' })], regularFactors, null, { kind: 'fixed', cents: 2000, source: 'typed' }, 'ready')).toMatchObject({ priceCents: 2000, normalCents: 4000, minimumCents: 3000, costCents: 2000, needsReason: true, canAccept: false });
-    expect(editorPrice117([material({ qty: '2' })], regularFactors, 1800, { kind: 'auto' }, 'ready')).toMatchObject({ priceCents: 4000, normalCents: 4000, minimumCents: 3000, costCents: 2000, needsReason: false, canAccept: true });
+    expect(editorPrice117([material()], regularFactors, null, { kind: 'fixed', cents: 2000, source: 'typed' }, 'ready')).toMatchObject({ priceCents: 2000, normalCents: 2000, minimumCents: 1500, costCents: 1000, reasonSuggested: false, canAccept: true });
+    expect(editorPrice117([material({ qty: '2' })], regularFactors, null, { kind: 'fixed', cents: 2000, source: 'typed' }, 'ready')).toMatchObject({ priceCents: 2000, normalCents: 4000, minimumCents: 3000, costCents: 2000, reasonSuggested: true, canAccept: true });
+    expect(editorPrice117([material({ qty: '2' })], regularFactors, 1800, { kind: 'auto' }, 'ready')).toMatchObject({ priceCents: 4000, normalCents: 4000, minimumCents: 3000, costCents: 2000, reasonSuggested: false, canAccept: true });
   });
   it('returns null when the selected rule is promo and another rule is regular', () => {
     const factors: readonly Factor[] = [factor('a', '2', false, true), factor('b', '1.5', true)];
@@ -92,7 +110,7 @@ describe('editor-price117', () => {
       normalCents: 2000,
       minimumCents: 1500,
       costCents: 1000,
-      needsReason: false,
+      reasonSuggested: false,
       canAccept: true,
     });
   });
@@ -211,12 +229,12 @@ describe('editor-price117', () => {
       normalCents: 2000,
       minimumCents: 1500,
       costCents: 1000,
-      needsReason: false,
+      reasonSuggested: false,
       canAccept: true,
     });
   });
 
-  it('fixed below minimum requires a nonblank trimmed reason even when typed', () => {
+  it('fixed below minimum suggests a nonblank trimmed reason even when typed', () => {
     const lines: readonly QuoteLine[] = [material()];
     expect(
       editorPrice117(
@@ -228,8 +246,8 @@ describe('editor-price117', () => {
       ),
     ).toMatchObject({
       priceCents: 1400,
-      needsReason: true,
-      canAccept: false,
+      reasonSuggested: true,
+      canAccept: true,
     });
     expect(
       editorPrice117(
@@ -241,8 +259,8 @@ describe('editor-price117', () => {
       ),
     ).toMatchObject({
       priceCents: 1400,
-      needsReason: true,
-      canAccept: false,
+      reasonSuggested: true,
+      canAccept: true,
     });
     expect(
       editorPrice117(
@@ -254,12 +272,12 @@ describe('editor-price117', () => {
       ),
     ).toMatchObject({
       priceCents: 1400,
-      needsReason: true,
+      reasonSuggested: true,
       canAccept: true,
     });
   });
 
-  it('discount and promo reasons are required even above minimum', () => {
+  it('discount and promo reasons are suggested even above minimum', () => {
     const lines: readonly QuoteLine[] = [material()];
     expect(
       editorPrice117(
@@ -269,7 +287,7 @@ describe('editor-price117', () => {
         { kind: 'fixed', cents: 2000, source: 'discount', reason: null },
         'ready',
       ),
-    ).toMatchObject({ needsReason: true, canAccept: false });
+    ).toMatchObject({ reasonSuggested: true, canAccept: true });
     expect(
       editorPrice117(
         lines,
@@ -278,7 +296,7 @@ describe('editor-price117', () => {
         { kind: 'fixed', cents: 2000, source: 'discount', reason: '  descuento  ' },
         'ready',
       ),
-    ).toMatchObject({ needsReason: true, canAccept: true });
+    ).toMatchObject({ reasonSuggested: true, canAccept: true });
     expect(
       editorPrice117(
         lines,
@@ -287,7 +305,7 @@ describe('editor-price117', () => {
         { kind: 'fixed', cents: 2000, source: 'promo' },
         'ready',
       ),
-    ).toMatchObject({ needsReason: true, canAccept: false });
+    ).toMatchObject({ reasonSuggested: true, canAccept: true });
   });
 
   it('restores auto after explicit fixed without stored state', () => {

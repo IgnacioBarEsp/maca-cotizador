@@ -99,7 +99,7 @@ export interface FinalPriceCheck {
 export function checkFinalPrice(result: Totals, finalPriceCents: number, factors: Factor[]): FinalPriceCheck {
   const final = Rational.of(finalPriceCents);
   const belowPlainCost = final.compare(result.plainCost) < 0;
-  // A price below the lowest reference is a discount and needs a reason (D-013); otherwise the reason is optional (D-012).
+  // The reason is optional even when suggested (D-013).
   const lowest = result.references.reduce((min, reference) => Math.min(min, reference.priceCents), Number.POSITIVE_INFINITY);
   const belowLowest = finalPriceCents < lowest;
   if (result.factorCost.isZero()) {

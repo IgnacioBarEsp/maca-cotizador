@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**287 de 895 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**290 de 895 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -393,7 +393,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Exact money and quantity representation | A fractional package | sin cobertura |
 | Exact money and quantity representation | A division that is not a finite decimal | sin cobertura |
 | Exact money and quantity representation | Reference prices from the configured factors | sin cobertura |
-| Exact money and quantity representation | A quote with no factor-bearing cost | sin cobertura |
+| Exact money and quantity representation | A quote with no factor-bearing cost | Manual `docs/residencia/evidence/E-494-motivo-opcional.md` “Una línea sin recargo de cuatro tercios de centavo mostró aviso al cobrar un centavo, sin bloquear la revisión ni calcular un multiplicador efectivo.” |
 | Quote snapshot and freeze | The catalog changes while a quote is a draft | sin cobertura |
 | Quote snapshot and freeze | A sent quote | sin cobertura |
 | Quote snapshot and freeze | A snapshot predates the two modes | sin cobertura |
@@ -816,9 +816,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Reference prices and the final price | References and the effective factor | sin cobertura |
 | Reference prices and the final price | Choosing a reference price in one tap | sin cobertura |
 | Reference prices and the final price | A chosen reference follows the recipe | sin cobertura |
-| Reference prices and the final price | A discount below the lowest reference | sin cobertura |
+| Reference prices and the final price | A discount below the lowest reference | Manual `docs/residencia/evidence/E-494-motivo-opcional.md` “Con costo de 100 y referencia mínima de 175 se admitió un precio escrito de 170 sin motivo y se mantuvo la señal de descuento.” |
 | Reference prices and the final price | Only lines charged at their own price | sin cobertura |
-| Reference prices and the final price | Below the cost of the lines charged at their own price | sin cobertura |
+| Reference prices and the final price | Below the cost of the lines charged at their own price | Manual `docs/residencia/evidence/E-494-motivo-opcional.md` “La prueba de precio bajo costo conservó el aviso y permitió preparar la versión con el motivo vacío.” |
 | Reference prices and the final price | Independent references in a new quote | sin cobertura |
 | Season prices in a quote | Turning season prices on | sin cobertura |
 | Draft snapshot, price notice and freeze | The catalog changes while a quote is a draft | sin cobertura |
@@ -948,7 +948,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Rank budget options for v1.17 | Identify the latest sale | Manual `docs/residencia/evidence/E-478-presupuesto.md` “El historial conserva la venta aceptada más reciente de ese taller, ramo y tamaño, sin regalos, anulaciones ni opciones sin aceptar.” |
 | Recalculate the v1.17 editor option price | Recalculate a budget | Manual `docs/residencia/evidence/E-482-precio-automatico.md` “Al cambiar la receta o regresar al modo automático, el presupuesto limita el primer precio regular solo si alcanza el mínimo.” |
 | Recalculate the v1.17 editor option price | Keep a selected rule | Manual `docs/residencia/evidence/E-482-precio-automatico.md` “La regla elegida sigue su identidad al reordenar y se rechaza si falta o comparte identidad con una promoción.” |
-| Recalculate the v1.17 editor option price | Respect a fixed amount | Manual `docs/residencia/evidence/E-482-precio-automatico.md` “El importe fijado se conserva y el descuento o la promoción requieren motivo, igual que un cobro inferior al mínimo o al costo exacto sin factor.” |
+| Recalculate the v1.17 editor option price | Respect a fixed amount | Manual `docs/residencia/evidence/E-494-motivo-opcional.md` “Los descuentos y promociones conservaron los centavos con motivo opcional y las notas escritas permanecieron privadas.” |
 | Recalculate the v1.17 editor option price | Stop on incomplete costs | Manual `docs/residencia/evidence/E-482-precio-automatico.md` “Los costos pendientes, obsoletos o inválidos impiden aceptar la opción.” |
 | Edit the v1.17 draft recipe by line identity | Adjust an existing material | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “Al editar se redondea a centésimas y cada paso suma o resta una unidad o medio paquete, sin cambiar las demás líneas.” |
 | Edit the v1.17 draft recipe by line identity | Choose a supply | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “La misma elección incrementa una unidad, otra presentación se separa y un costo incompatible detiene el cambio.” |
@@ -956,7 +956,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Edit the v1.17 draft recipe by line identity | Reject an outdated operation | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “Un cambio de taller, sesión, propuesta, opción o revisión impide aplicar la operación anterior.” |
 | Compose two v1.17 quote options for review | Edit the active option | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “Al cambiar de tamaño o de receta solo se modificó la opción activa y se mantuvo la intención de precio.” |
 | Compose two v1.17 quote options for review | Compare and restore | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “Al retirar una opción y deshacer se recuperaron el orden, la selección y las cantidades originales aunque el llamador hubiera cambiado su copia.” |
-| Compose two v1.17 quote options for review | Refuse invalid transitions | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “Los eventos de otra sesión o revisión fueron rechazados y un costo pendiente o un descuento sin motivo en la opción inactiva impidieron preparar la revisión.” |
+| Compose two v1.17 quote options for review | Refuse invalid transitions | Manual `docs/residencia/evidence/E-494-motivo-opcional.md` “La segunda opción aceptó una rebaja sin motivo, mientras que un precio cero o un evento obsoleto impidieron continuar.” |
 | Compose two v1.17 quote options for review | Review without private fields | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “El resultado de revisión quedó congelado sin claves de foto ni descripciones privadas y permitió elegir una opción distinta de la última consultada.” |
 | Bind a v1.17 editor to the workshop catalog | Resolve a scoped catalog choice | Manual `docs/residencia/evidence/E-490-editor-catalogo.md` “Se abrió una receta vacía y se resolvieron ramo y tamaño desde catálogo o presupuesto, rechazando ofertas obsoletas, inventario pendiente y ámbitos ajenos.” |
 | Bind a v1.17 editor to the workshop catalog | Apply an edit to one option | Manual `docs/residencia/evidence/E-490-editor-catalogo.md` “Una cantidad modificó solo su opción, el precio escrito sobrevivió al cambio de tamaño y la referencia automática volvió a calcularse al elegirla.” |

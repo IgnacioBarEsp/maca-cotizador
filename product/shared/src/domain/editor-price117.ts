@@ -31,7 +31,7 @@ export function editorPrice117(
   normalCents: number;
   minimumCents: number;
   costCents: number;
-  needsReason: boolean;
+  reasonSuggested: boolean;
   canAccept: boolean;
 } | null {
   try {
@@ -70,13 +70,13 @@ export function editorPrice117(
     }
 
     if (regularFactors.length === 0) return null;
+    if (intent.reason !== undefined && intent.reason !== null && (typeof intent.reason !== 'string' || intent.reason.length > 500)) return null;
 
     if (intent.kind === 'rule') {
       if (typeof intent.id !== 'string' || intent.id.trim() === '') return null;
     } else if (intent.kind === 'fixed') {
       if (!isPositiveSafeInt(intent.cents)) return null;
       if (intent.source !== 'typed' && intent.source !== 'discount' && intent.source !== 'promo') return null;
-      if (intent.reason !== undefined && intent.reason !== null && typeof intent.reason !== 'string') return null;
     } else if (intent.kind !== 'auto') {
       return null;
     }
@@ -119,7 +119,7 @@ export function editorPrice117(
     if (minimumCents === null) return null;
 
     let priceCents: number;
-    let needsReason = false;
+    let reasonSuggested = false;
 
     if (intent.kind === 'auto') {
       priceCents = budget !== null && budget >= minimumCents
@@ -131,7 +131,7 @@ export function editorPrice117(
       priceCents = rulePrice;
     } else {
       priceCents = intent.cents;
-      needsReason =
+      reasonSuggested =
         intent.source === 'discount' ||
         intent.source === 'promo' ||
         priceCents < minimumCents;
@@ -140,19 +140,16 @@ export function editorPrice117(
     if (!isPositiveSafeInt(priceCents)) return null;
 
     const finalCheck = checkFinalPrice(calculated, priceCents, regularFactors);
-    if (finalCheck.belowPlainCost) needsReason = true;
+    if (finalCheck.belowPlainCost) reasonSuggested = true;
 
-    const canAccept =
-      !needsReason ||
-      (typeof intent.reason === 'string' &&
-        intent.reason.trim().length > 0);
+    const canAccept = true;
 
     return {
       priceCents,
       normalCents,
       minimumCents,
       costCents,
-      needsReason,
+      reasonSuggested,
       canAccept,
     };
   } catch {
