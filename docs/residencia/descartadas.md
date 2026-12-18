@@ -214,9 +214,15 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #547 · Fechas y promociones
+
+Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos de alta demanda dentro de la web. Los avisos generales de pedidos y los recordatorios fuera de la web quedan pendientes. El límite por taller es de 30 fechas propias, 60 días sin envío, 60 periodos de alta demanda y 60 promociones, sujetos al tamaño del registro. A 360 px y 200 % «promociones» puede partirse en dos líneas.
+
 ### #566 · Club Florece
 
 La pantalla «Arreglo sorpresa» de la web dice «El regalo queda guardado en el taller» en vez de «El regalo se guarda en este teléfono» de v1.17, porque el canje pasa a guardarse en el servidor y el texto original deja de ser cierto. La web usa «sellos», como v1.17 («Canje · 8 sellos»), y la app nativa conserva «d'tallitos»; falta elegir una sola palabra. El orquestador aprobó las dos diferencias el 18 de diciembre de 2026.
+
+El día para recoger el regalo sigue `giftDate()` de v1.17: empieza dos días después de hoy y salta el domingo, los días sin envío y los días dentro de una temporada alta de #547. Una fecha anual por sí sola no bloquea nada. La web salta además los días de descanso del taller (días de la semana sin turno de entrega), que v1.17 no tiene: generalizan su domingo para un taller que no entrega otro día y evitan ofrecer un día en que nadie atiende. Sin `dates117` legible, las tres semanas de #199 hacen de temporadas altas. El orquestador aprobó esta diferencia el 18 de diciembre de 2026.
 
 ## Decisión posterior
 

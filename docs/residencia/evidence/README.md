@@ -58,6 +58,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-024 — Convertir en pedido en una sola pantalla](E-024-order-conversion-single-screen.md) — #166: alternativa A y P1–P6, plegado en anticipo, saneamiento y venta en tienda en Edge.
 - [E-048 — Detalle del pedido P-01 F′](E-048-order-detail-p01-archive.md) — #235: teclado, foco, avisos, comprobante y fecha de entrega al 200 % en Edge.
 - [E-049 — Publicación de la landing](E-049-landing-publicada.md) — #230: despliegue, Range de audio, Lighthouse y pendientes de verificación.
+- [Verificación final de la web v1.17](E-verificacion-final-web-v117.md) — #65: la lista que se corre en iPhone Safari, Edge y Chrome al publicar, flujo por flujo, con instalación, cuenta, sin red, dos teléfonos, aviso del respaldo y accesibilidad.
 - [E-050 — Apartar y Venta en tienda P-02 A](E-050-reserve-and-store-sale-p02-archive.md) — #238: fecha obligatoria, venta en una acción, recuperación de la venta interrumpida, revisiones adversariales y Minor aceptados.
 - [E-051 — Precio P-03 A](E-051-price-flow-p03-archive.md) — #241: precios de la regla a la vista, «Quitar» en la línea con «Deshacer» en su lugar, precio elegido que sigue a la receta, revisión adversarial y Minor aceptados.
 - [E-052 — Revisión adversarial del cierre de la tesis](E-052-thesis-closing-sections-review.md) — #243: 0 Blockers y 0 Majors tras corregir 2 Majors y 8 Minors; Q2 y las marcas pendientes quedan para Ignacio y la medición.
