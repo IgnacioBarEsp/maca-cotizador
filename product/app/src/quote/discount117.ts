@@ -1,5 +1,5 @@
 import type {Binding117,Catalog117} from './openEditor117';
-import {prepare117} from './readEditor117';
+import {prepare117,read117} from './readEditor117';
 import {changePair117} from '../../../shared/src/domain/quote-options117';
 import type {Scope117} from '../../../shared/src/domain/recipe-edit117';
 import {editorPrice117} from '../../../shared/src/domain/editor-price117';
@@ -61,9 +61,22 @@ export function validPromos117(promos:readonly Promo117[],day:string):Promo117[]
   return pctValid117(p.pct);
  });
 }
+function readyAdjustment117(state:Binding117,ctx:Catalog117,expected:Scope117):boolean{
+ if(prepare117(state,ctx,expected,'check')!==null)return true;
+ if(read117(state,ctx,expected,{job:'',channel:'',clientName:null,channels:[]})===null)return false;
+ if(state.pair.parts.length!==2)return false;
+ const active=state.pair.parts.find(p=>p.id===expected.option);
+ if(!active)return false;
+ const inactive=state.pair.parts.find(p=>p.id!==expected.option);
+ if(!inactive||inactive.recipe.rows.length!==0)return false;
+ const typed=new Map(state.typed);
+ typed.delete(inactive.id);
+ const binding:Binding117={...state,pair:{...state.pair,parts:[active]},typed};
+ return prepare117(binding,ctx,expected,'check')!==null;
+}
 
 export function applyDiscount117(state:Binding117,ctx:Catalog117,expected:Scope117,action:Discount117):Binding117|null{
- if(prepare117(state,ctx,expected,'check')===null)return null;
+ if(!readyAdjustment117(state,ctx,expected))return null;
  if(!action||typeof action!=='object')return null;
  const part=state.pair.parts.find(p=>p.id===expected.option);
  if(!part)return null;
@@ -98,7 +111,7 @@ export function applyDiscount117(state:Binding117,ctx:Catalog117,expected:Scope1
  const typed=new Map(state.typed);
  typed.delete(expected.option);
  const next:Binding117={...state,pair,typed};
- if(prepare117(next,ctx,pair.scope,'check')===null)return null;
+ if(!readyAdjustment117(next,ctx,pair.scope))return null;
  return next;
 }
 

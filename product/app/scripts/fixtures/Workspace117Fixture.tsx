@@ -285,6 +285,32 @@ const writeFail = query.get('writeFail')==='1';
       current: (ctx) => epochRef.current === epoch && !lockedRef.current && ctx.data.workshop === 'w' + epoch && ctx.data.sessionKey === 's' + epoch,
     };
   }, [epoch, nextId, readFail, records, slow, storage, writeFail]);
+  const promoDay = useMemo(() => ({ current: '2026-12-15' }), []);
+  const promoOffers = useMemo(() => ({
+    workshop: catalog.data.workshop,
+    sessionKey: catalog.data.sessionKey,
+    catalogKey: catalog.key,
+    items: [
+      { id: 'of1', name: 'Temporada', pct: '12.5', from: '2026-12-10', to: '2026-12-15' },
+      { id: 'of2', name: 'Vencida', pct: '20', from: '2026-12-01', to: '2026-12-14' },
+    ],
+    today: () => promoDay.current,
+  }), [catalog]);
+  useEffect(() => {
+    const onPromoDay = () => {
+      promoDay.current = promoDay.current === '2026-12-15' ? '2026-12-16' : '2026-12-15';
+    };
+    const onPromoAlter = () => {
+    const promo = promoOffers.items[0];
+    if (promo) promo.pct = '20';
+    };
+    window.addEventListener('promo-day', onPromoDay);
+    window.addEventListener('promo-alter', onPromoAlter);
+    return () => {
+      window.removeEventListener('promo-day', onPromoDay);
+      window.removeEventListener('promo-alter', onPromoAlter);
+    };
+  }, [promoOffers]);
   const stablePort = useMemo(() => ({ ...port }), [port, cloneCount]);
   useEffect(() => {
     const onDeskStorage = () => setStorage((n) => n + 1);
@@ -420,6 +446,7 @@ const writeFail = query.get('writeFail')==='1';
             onHandoff={onHandoff}
             onSuspend={onSuspend}
             port={stablePort}
+            offers={query.get('promo') === '1' ? promoOffers : undefined}
           />
         ) : (
           <QuoteWorkspace117
