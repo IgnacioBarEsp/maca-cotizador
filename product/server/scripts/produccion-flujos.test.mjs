@@ -1,7 +1,9 @@
 // Comprobaciones de texto de los flujos de producción (#65, segunda revisión de Orquestador). No hay un lector
 // de YAML en las dependencias, así que se revisa el texto de cada paso. Cada prueba falla con los flujos de 17af3da.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -94,5 +96,102 @@ describe('Vigilar respaldo de producción', () => {
   it('el issue solo lleva mensajes del script, nunca texto libre', () => {
     const aviso = job(text, 'aviso');
     assert.match(aviso, /\^\(ALERTA\|PASS\) respaldo: /);
+  });
+});
+
+describe('Entrada aislada con WORKSHOP_ID (A1)', () => {
+  it('producción pasa PROD_WORKSHOP_ID a la validación y a la publicación', () => {
+    const deploy = job(flow('deploy-produccion.yml'), 'deploy');
+    const uses = deploy.match(/PROD_WORKSHOP_ID: \$\{\{ secrets\.PROD_WORKSHOP_ID \}\}/g) ?? [];
+    assert.equal(uses.length, 2, 'validar configuración y configurar, migrar y publicar');
+  });
+
+  it('producción compara la huella de WORKSHOP_ID con la de QA (#552)', () => {
+    const text = flow('deploy-produccion.yml');
+    const qa = job(text, 'qa-huellas');
+    assert.match(qa, /workshop_id: \$\{\{ steps\.hash\.outputs\.workshop_id \}\}/);
+    assert.match(qa, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
+    const uses = job(text, 'deploy').match(/QA_SHA256_WORKSHOP_ID: \$\{\{ needs\.qa-huellas\.outputs\.workshop_id \}\}/g) ?? [];
+    assert.equal(uses.length, 2, 'validar configuración y configurar, migrar y publicar');
+  });
+
+  it('el vigilante revisa la configuración con PROD_WORKSHOP_ID', () => {
+    assert.match(flow('vigilar-respaldo-produccion.yml'), /PROD_WORKSHOP_ID: \$\{\{ secrets\.PROD_WORKSHOP_ID \}\}/);
+  });
+
+  it('QA exige QA_WORKSHOP_ID como error, no como SKIP, y lo pone en la copia de despliegue', () => {
+    const text = flow('deploy-qa.yml');
+    const configuration = job(text, 'configuration');
+    assert.match(configuration, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
+    assert.match(configuration, /::error::Falta QA_WORKSHOP_ID/);
+    assert.match(configuration, /exit 1/);
+    const deploy = job(text, 'deploy');
+    assert.match(deploy, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
+    assert.match(deploy, /config\.main !== 'src\/isolated\.ts'/);
+    assert.match(deploy, /config\.vars\.WORKSHOP_ID = env\.QA_WORKSHOP_ID;/);
+    assert.ok(deploy.indexOf('QA_WORKSHOP_ID ??') < deploy.indexOf("writeFileSync('wrangler.deploy.jsonc'"), 'valida antes de escribir la copia');
+  });
+});
+
+// Revisión adversarial de #552: /health y / responden antes de guardIsolatedWorkshop, así que solo la API muestra
+// marcas del taller sin sembrar. Se ejecuta la función probe_api de cada flujo con un curl falso.
+describe('Sonda de la API del taller tras publicar (#552)', () => {
+  /** Runs the workflow's probe_api against a fake curl answering status and body; true when the probe passes. */
+  const runProbe = (text, originVar, status, body) => {
+    const fn = text.match(/^( *)probe_api\(\) \{\n[\s\S]*?^\1\}$/m);
+    assert.ok(fn, 'falta probe_api');
+    const dir = mkdtempSync(join(tmpdir(), 'sonda-'));
+    const script = [
+      'curl() { local out=""; while [[ $# -gt 0 ]]; do [[ $1 == --output ]] && out=$2; shift; done;',
+      '  printf "%s" "$SONDA_BODY" > "$out"; printf "%s" "$SONDA_STATUS"; }',
+      `${originVar}=https://taller-ficticio.example`,
+      fn[0].replace(/^ +/gm, ''),
+      `probe_api "${dir}/api"`,
+    ].join('\n');
+    const run = spawnSync('bash', ['-c', script], { env: { ...process.env, SONDA_STATUS: status, SONDA_BODY: body } });
+    return run.status === 0;
+  };
+  const flows = [
+    ['deploy-qa.yml', 'qa_origin'],
+    ['deploy-produccion.yml', 'origin'],
+  ];
+
+  for (const [name, originVar] of flows) {
+    it(`${name}: exige 401 unauthenticated en /api/v1/account`, () => {
+      const text = flow(name);
+      assert.match(text, /probe_api\(\) \{[\s\S]*?\/api\/v1\/account"\) == 401 \]\]/);
+      assert.equal(runProbe(text, originVar, '401', '{"error":"unauthenticated"}'), true);
+      assert.equal(runProbe(text, originVar, '500', '{"error":"server_error"}'), false, '500 del guard');
+      assert.equal(runProbe(text, originVar, '401', '{"error":"device_revoked"}'), false, 'otro 401');
+      assert.equal(runProbe(text, originVar, '200', '{"error":"unauthenticated"}'), false, 'otro estado');
+    });
+
+    it(`${name}: la sonda de la API está en la verificación, antes del rollback`, () => {
+      const text = flow(name);
+      const check = text.indexOf('&& probe_api "$temporary/api"');
+      assert.ok(check > 0, 'probe_api entra en la condición de la verificación');
+      assert.ok(check < text.indexOf('wrangler rollback "$previous"'), 'un fallo de la sonda llega al rollback');
+    });
+  }
+});
+
+// Revisión del orquestador (#552): las marcas E-443 se siembran en el despliegue, después de migrar y antes de publicar.
+describe('Siembra de las marcas E-443 en el despliegue (#552)', () => {
+  for (const [name, call] of [
+    ['deploy-qa.yml', 'node scripts/produccion.mjs sembrar-marcas --config "$config" >>"$GITHUB_STEP_SUMMARY"'],
+    ['deploy-produccion.yml', 'produccion sembrar-marcas | tee -a "$GITHUB_STEP_SUMMARY"'],
+  ]) {
+    it(`${name}: siembra tras las migraciones y antes de wrangler deploy, y un fallo corta sin publicar`, () => {
+      const deploy = job(flow(name), 'deploy');
+      const at = deploy.indexOf(`if ! ${call}; then`);
+      assert.ok(at > 0, 'falta la siembra con su comprobación');
+      assert.ok(deploy.indexOf('migrations apply DB --remote') < at, 'después de migrar');
+      assert.ok(at < deploy.indexOf('if wrangler deploy >'), 'antes de publicar');
+      assert.match(deploy.slice(at, at + 400), /El Worker no se publicó\."\n\s+exit 1/);
+    });
+  }
+
+  it('producción usa pipefail para que tee no tape el fallo', () => {
+    assert.match(job(flow('deploy-produccion.yml'), 'deploy'), /set -uo pipefail/);
   });
 });

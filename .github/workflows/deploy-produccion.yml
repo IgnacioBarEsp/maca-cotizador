@@ -7,7 +7,9 @@ name: Desplegar producción
 # Secretos del entorno «produccion» (solo nombres; los valores viven en GitHub y en el gestor de MACA):
 #   PROD_CLOUDFLARE_API_TOKEN, PROD_CLOUDFLARE_ACCOUNT_ID, PROD_WORKER_NAME, PROD_D1_DATABASE_NAME,
 #   PROD_D1_DATABASE_ID, PROD_KV_NAMESPACE_ID, PROD_FIREBASE_PROJECT_ID, PROD_BACKUP_PUBLIC_JWK,
-#   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL
+#   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL, PROD_WORKSHOP_ID
+# PROD_WORKSHOP_ID es el taller de la entrada aislada (decisión A1): sin él, «configurar» falla y no se publica nada.
+# Debe coincidir con las marcas workshop_id de meta (D1) y de KV del entorno (E-443).
 # La llave pública de respaldo también es secreto: las variables se imprimen en el registro, y una llave
 # privada pegada por error se vería antes de que el validador la rechace. Antes de subirla:
 #   node scripts/produccion.mjs verificar-llave --archivo <llave-publica.jwk>
@@ -59,6 +61,7 @@ jobs:
       d1_id: ${{ steps.hash.outputs.d1_database_id }}
       kv: ${{ steps.hash.outputs.kv_namespace_id }}
       firebase_project_id: ${{ steps.hash.outputs.firebase_project_id }}
+      workshop_id: ${{ steps.hash.outputs.workshop_id }}
       url: ${{ steps.hash.outputs.expo_public_api_url }}
       firebase_key: ${{ steps.hash.outputs.expo_public_firebase_api_key }}
     steps:
@@ -77,6 +80,7 @@ jobs:
           QA_D1_DATABASE_ID: ${{ secrets.QA_D1_DATABASE_ID }}
           QA_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
           QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
+          QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
           QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           QA_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
         run: |
@@ -144,12 +148,14 @@ jobs:
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
           PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          PROD_WORKSHOP_ID: ${{ secrets.PROD_WORKSHOP_ID }}
           QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
           QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
           QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
           QA_SHA256_D1_DATABASE_ID: ${{ needs.qa-huellas.outputs.d1_id }}
           QA_SHA256_KV_NAMESPACE_ID: ${{ needs.qa-huellas.outputs.kv }}
           QA_SHA256_FIREBASE_PROJECT_ID: ${{ needs.qa-huellas.outputs.firebase_project_id }}
+          QA_SHA256_WORKSHOP_ID: ${{ needs.qa-huellas.outputs.workshop_id }}
           QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.url }}
         run: |
           set -euo pipefail
@@ -194,12 +200,14 @@ jobs:
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
           PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          PROD_WORKSHOP_ID: ${{ secrets.PROD_WORKSHOP_ID }}
           QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
           QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
           QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
           QA_SHA256_D1_DATABASE_ID: ${{ needs.qa-huellas.outputs.d1_id }}
           QA_SHA256_KV_NAMESPACE_ID: ${{ needs.qa-huellas.outputs.kv }}
           QA_SHA256_FIREBASE_PROJECT_ID: ${{ needs.qa-huellas.outputs.firebase_project_id }}
+          QA_SHA256_WORKSHOP_ID: ${{ needs.qa-huellas.outputs.workshop_id }}
           QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.url }}
           FIRST_DEPLOY: ${{ inputs.primer_despliegue }}
           BUNDLE: ${{ steps.exportacion.outputs.paquete }}
@@ -263,11 +271,23 @@ jobs:
             echo "::error::Fallaron las migraciones D1 de producción. El Worker no se publicó."
             exit 1
           fi
+          # Marcas E-443 de la entrada aislada: siembra solo las que faltan y falla, sin escribir, si alguna es distinta.
+          if ! produccion sembrar-marcas | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::Las marcas del taller (E-443) de producción faltan o no coinciden con PROD_WORKSHOP_ID y PROD_FIREBASE_PROJECT_ID. El Worker no se publicó."
+            exit 1
+          fi
 
           origin=${PROD_EXPO_PUBLIC_API_URL%/}
           probe() {
             local path=$1 output=$2
             [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$origin$path") == 200 ]]
+          }
+          # La API pasa por guardIsolatedWorkshop; /health y / no. Sin token debe responder 401 unauthenticated:
+          # un 500 (marcas del taller sin sembrar o de otro proyecto) hace fallar la verificación y revierte.
+          probe_api() {
+            local output=$1
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$origin/api/v1/account") == 401 ]] \
+              && grep -q '"error":"unauthenticated"' "$output"
           }
           verified=false
           if wrangler deploy >"$temporary/deploy" 2>&1 \
@@ -276,7 +296,8 @@ jobs:
               # La página tiene que servir el paquete de esta exportación, no el de la versión anterior.
               if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
                 && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
-                && grep -qF "$bundle" "$temporary/page"; then
+                && grep -qF "$bundle" "$temporary/page" \
+                && probe_api "$temporary/api"; then
                 verified=true
                 break
               fi
@@ -284,7 +305,7 @@ jobs:
             done
           fi
           if [[ "$verified" == true ]]; then
-            echo "PASS producción. Versión nueva activa al 100 %, /health y página con el paquete nuevo." >> "$GITHUB_STEP_SUMMARY"
+            echo "PASS producción. Versión nueva activa al 100 %, /health, página con el paquete nuevo y API del taller." >> "$GITHUB_STEP_SUMMARY"
             # El estado refleja la última corrida del cron (09:00 UTC); tras un primer despliegue no existe todavía.
             if ! produccion estado-respaldo >>"$GITHUB_STEP_SUMMARY"; then
               echo "::warning::El respaldo de producción necesita atención; revisa el resumen. «Vigilar respaldo de producción» lo revisa cada día."

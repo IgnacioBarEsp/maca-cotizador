@@ -59,6 +59,7 @@ const fakeEnv = () => ({
   PROD_FIREBASE_PROJECT_ID: 'firebase-ficticio-produccion',
   PROD_BACKUP_PUBLIC_JWK: publicJwk,
   PROD_EXPO_PUBLIC_API_URL: 'https://worker-ficticio-produccion.subdominio-ficticio.workers.dev',
+  PROD_WORKSHOP_ID: 'taller-ficticio-produccion',
   // Huellas de valores de QA ficticios y distintos; productionConfig las exige.
   ...Object.fromEntries(Object.values(QA_HASHES).map((hash) => [hash, createHash('sha256').update(`qa-ficticio-${hash}`).digest('hex')])),
 });
@@ -148,6 +149,8 @@ describe('configuración de producción', () => {
     assert.equal(config.d1_databases[0].migrations_dir, 'migrations');
     assert.equal(config.kv_namespaces[0].id, 'b'.repeat(32));
     assert.equal(config.vars.FIREBASE_PROJECT_ID, 'firebase-ficticio-produccion');
+    assert.equal(config.main, 'src/isolated.ts');
+    assert.equal(config.vars.WORKSHOP_ID, 'taller-ficticio-produccion');
     assert.equal(config.vars.BACKUP_PUBLIC_JWK, canonicalJwk);
     assert.deepEqual(config.triggers.crons, ['0 9 * * *']);
     assert.equal(config.workflows[0].name, 'maca-respaldo');
@@ -160,6 +163,27 @@ describe('configuración de producción', () => {
       assert.match(await problems({ ...fakeEnv(), [name]: '   ' }), new RegExp(`falta ${name}`));
     });
   }
+
+  it('exige un ID de taller válido y distinto del de ejemplo, sin repetir el valor (A1)', async () => {
+    for (const bad of ['Taller Mal', '-taller', 'a'.repeat(65)]) {
+      const message = await problems({ ...fakeEnv(), PROD_WORKSHOP_ID: bad });
+      assert.match(message, /PROD_WORKSHOP_ID no es un ID de taller válido/, bad);
+      assert.ok(!message.includes(bad), bad);
+    }
+    assert.match(await problems({ ...fakeEnv(), PROD_WORKSHOP_ID: 'taller-ficticio' }), /PROD_WORKSHOP_ID tiene el valor de ejemplo/);
+  });
+
+  it('se niega a armar la copia si wrangler.app.jsonc no usa la entrada aislada (A1)', async () => {
+    const historic = BASE.replace('"main": "src/isolated.ts"', '"main": "src/index.ts"');
+    assert.notEqual(historic, BASE);
+    await assert.rejects(productionConfig(historic, fakeEnv()), /no usa la entrada aislada src\/isolated\.ts/);
+  });
+
+  it('configurar sin PROD_WORKSHOP_ID falla y no escribe la copia (A1)', async () => {
+    const output = join(work, 'sin-taller.jsonc');
+    await assert.rejects(main(['configurar', '--salida', output], { env: { ...fakeEnv(), PROD_WORKSHOP_ID: '' }, print: silent }), /falta PROD_WORKSHOP_ID/);
+    assert.throws(() => statSync(output), /ENOENT/);
+  });
 
   it('termina en error con la llave privada o con solo d, y no repite ningún valor', async () => {
     const message = await problems({ ...fakeEnv(), PROD_BACKUP_PUBLIC_JWK: privateJwk });
@@ -542,5 +566,109 @@ describe('cuentas autorizadas', () => {
     const removed = capture();
     assert.equal(await main(['baja-cuenta', ...common, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si', '--ultima-admin', 'si'], opts(removed)), 0);
     assert.match(removed.text(), /PASS baja/);
+  });
+});
+
+// #552 (revisión del orquestador): el despliegue siembra las marcas E-443 que faltan y nunca sobrescribe una distinta.
+describe('sembrar-marcas (E-443)', () => {
+  const WORKSHOP = 'taller-ficticio-qa';
+  const FIREBASE = 'firebase-ficticio-qa';
+  const configFile = (vars = { WORKSHOP_ID: WORKSHOP, FIREBASE_PROJECT_ID: FIREBASE }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'marcas-'));
+    const file = join(dir, 'wrangler.deploy.jsonc');
+    writeFileSync(file, `// copia de despliegue ficticia\n${JSON.stringify({ name: 'worker-ficticio', vars })}`);
+    return file;
+  };
+  /** Fake wrangler over an in-memory meta table and KV; records every write. */
+  const fakeStore = (meta = {}, kv) => {
+    const state = { meta: { ...meta }, kv, writes: [] };
+    const run = (args) => {
+      if (args[0] === 'd1') {
+        const sql = args[args.indexOf('--command') + 1];
+        if (sql.startsWith('SELECT')) {
+          const results = Object.entries(state.meta).map(([key, value]) => ({ key, value }));
+          return { status: 0, stdout: JSON.stringify([{ success: true, results }]) };
+        }
+        state.writes.push(sql);
+        for (const [, key, value] of sql.matchAll(/\('(\w+)', '([^']*)'\)/g)) state.meta[key] ??= value;
+        return { status: 0, stdout: JSON.stringify([{ success: true, results: [] }]) };
+      }
+      if (args[0] === 'kv' && args[2] === 'get') {
+        return state.kv === undefined ? { status: 1, stdout: '', stderr: 'X [ERROR] - 404: Not Found' } : { status: 0, stdout: state.kv };
+      }
+      if (args[0] === 'kv' && args[2] === 'put') {
+        state.writes.push(`kv:${args[4]}`);
+        state.kv = args[4];
+        return { status: 0, stdout: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'comando inesperado' };
+    };
+    return { state, run };
+  };
+  const seed = async (store, file = configFile(), extra = []) => {
+    const out = capture();
+    const code = await main(['sembrar-marcas', '--config', file, ...extra], { print: out.print, run: store.run });
+    return { code, text: out.text() };
+  };
+
+  it('marcas ausentes: las siembra en D1 y KV y pasa', async () => {
+    const store = fakeStore();
+    const { code, text } = await seed(store);
+    assert.equal(code, 0, text);
+    assert.deepEqual(store.state.meta, { workshop_id: WORKSHOP, firebase_project_id: FIREBASE });
+    assert.equal(store.state.kv, WORKSHOP);
+    assert.match(text, /PASS marcas del taller sembradas y verificadas/);
+    assert.ok(store.state.writes.every((sql) => sql.startsWith('kv:') || sql.startsWith('INSERT OR IGNORE INTO meta')));
+  });
+
+  it('marcas iguales: pasa sin escribir', async () => {
+    const store = fakeStore({ workshop_id: WORKSHOP, firebase_project_id: FIREBASE, epoch: 'e' }, WORKSHOP);
+    const { code, text } = await seed(store);
+    assert.equal(code, 0, text);
+    assert.deepEqual(store.state.writes, []);
+    assert.match(text, /ya presentes y coinciden; no se escribió nada/);
+  });
+
+  it('solo falta una: siembra esa y conserva las demás', async () => {
+    const store = fakeStore({ workshop_id: WORKSHOP }, WORKSHOP);
+    assert.equal((await seed(store)).code, 0);
+    assert.deepEqual(store.state.writes, [`INSERT OR IGNORE INTO meta (key, value) VALUES ('firebase_project_id', '${FIREBASE}')`]);
+  });
+
+  for (const [label, meta, kv, where] of [
+    ['D1 workshop_id', { workshop_id: 'otro-taller' }, undefined, /D1 meta\.workshop_id/],
+    ['D1 firebase_project_id', { firebase_project_id: 'otro-proyecto' }, undefined, /D1 meta\.firebase_project_id/],
+    ['KV workshop_id', {}, 'otro-taller', /KV workshop_id/],
+  ]) {
+    it(`marca distinta (${label}): FAIL sin escribir nada`, async () => {
+      const store = fakeStore(meta, kv);
+      const { code, text } = await seed(store);
+      assert.equal(code, 1);
+      assert.match(text, where);
+      assert.match(text, /no se escribió nada/);
+      assert.deepEqual(store.state.writes, []);
+      assert.ok(!text.includes('otro-'), 'no imprime los valores');
+    });
+  }
+
+  it('sin WORKSHOP_ID o FIREBASE_PROJECT_ID válidos en la copia: FAIL sin tocar D1 ni KV', async () => {
+    for (const vars of [{ FIREBASE_PROJECT_ID: FIREBASE }, { WORKSHOP_ID: 'Taller Mal', FIREBASE_PROJECT_ID: FIREBASE }, { WORKSHOP_ID: WORKSHOP, FIREBASE_PROJECT_ID: "x'); DROP TABLE meta;--" }]) {
+      const store = fakeStore();
+      const calls = [];
+      const { code } = await seed({ run: (args) => (calls.push(args), store.run(args)) }, configFile(vars));
+      assert.equal(code, 1);
+      assert.deepEqual(calls, []);
+    }
+  });
+
+  it('si wrangler falla al leer, FAIL y no publica; --local usa la base local', async () => {
+    const failing = { run: () => ({ status: 1, stdout: '', stderr: 'Authentication error [code: 10000]' }) };
+    const { code, text } = await seed(failing);
+    assert.equal(code, 1);
+    assert.match(text, /no se pudieron leer o escribir D1 o KV/);
+    const store = fakeStore();
+    const seen = [];
+    await seed({ run: (args) => (seen.push(args), store.run(args)) }, configFile(), ['--local', 'si']);
+    assert.ok(seen.length > 0 && seen.every((args) => args.includes('--local') && !args.includes('--remote')));
   });
 });

@@ -79,6 +79,7 @@ jobs:
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
           PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          PROD_WORKSHOP_ID: ${{ secrets.PROD_WORKSHOP_ID }}
         run: |
           set -uo pipefail
           umask 077
