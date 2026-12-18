@@ -401,7 +401,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               newId={Crypto.randomUUID}
               alertsOnly={tools.page === 'alerts'}
               openDates={() => openTools('dates')}
-              questions={api.deliveryQuestions.filter(question => question.conflict.kind === 'dates')}
+              questions={api.deliveryQuestions.filter(question =>
+                question.conflict.kind === 'dates'
+                || (question.conflict.kind === 'full' && question.conflict.list === 'noDeliveryDates'))}
               answer={async (id, choice) => {
                 const result = await datesWrite(async (deps, live) => {
                   if (!live()) return null;

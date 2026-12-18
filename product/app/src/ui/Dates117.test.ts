@@ -120,7 +120,7 @@ const question: DeliveryQuestion = {
   fields: { dates117: '{}' },
 };
 
-async function mountDates(answer = vi.fn(async () => undefined)) {
+async function mountDates(answer = vi.fn(async () => undefined), questions: DeliveryQuestion[] = [question]) {
   const load = vi.fn(async () => calendar);
   container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
   root = createRoot(container);
@@ -134,7 +134,7 @@ async function mountDates(answer = vi.fn(async () => undefined)) {
       newId: () => 'nuevo-ficticio',
       alertsOnly: false,
       openDates() {},
-      questions: [question],
+      questions,
       answer,
     }));
   });
@@ -151,7 +151,7 @@ function buttons(): NodeT[] {
 }
 
 describe('Dates117: preguntas de los dos teléfonos', () => {
-  it('muestra solo la pregunta de fechas arriba de su sección, con role=alert y botones de 48 px', async () => {
+  it('muestra solo la pregunta de fechas arriba de su sección, con anuncio cortés y botones de 48 px', async () => {
     await mountDates();
     const text = container.textContent as string;
     const questionAt = text.indexOf('En el otro teléfono cambió Promo P.');
@@ -160,13 +160,18 @@ describe('Dates117: preguntas de los dos teléfonos', () => {
     expect(sectionAt).toBeGreaterThan(questionAt);
 
     const alerts: NodeT[] = [];
+    const loud: NodeT[] = [];
     walk(container, (node) => {
-      if (node.nodeType === 1 && (node.getAttribute('role') === 'alert' || node.role === 'alert')) alerts.push(node);
+      if (node.nodeType !== 1) return;
+      if (node.getAttribute('role') === 'status' || node.role === 'status') alerts.push(node);
+      if (node.getAttribute('role') === 'alert' || node.role === 'alert') loud.push(node);
     });
     const classOf = (node: NodeT): string => String(node.className ?? node.getAttribute('class') ?? node.attributes?.class ?? '');
     const alert = alerts.find((node) => String(node.textContent).includes('En el otro teléfono cambió Promo P.'));
     expect(alert).toBeTruthy();
     expect(classOf(alert!)).toContain('warn');
+    expect(alert!.getAttribute('aria-live')).toBe('polite');
+    expect(loud.some((node) => String(node.textContent).includes('En el otro teléfono cambió Promo P.'))).toBe(false);
 
     const theirs = buttons().find((node) => node.textContent.trim() === 'Conservar la otra');
     const mine = buttons().find((node) => node.textContent.trim() === 'Usar la mía');
@@ -175,6 +180,25 @@ describe('Dates117: preguntas de los dos teléfonos', () => {
     expect(classOf(theirs!)).toContain('link');
     expect(classOf(mine!)).toContain('link');
     expect(dateStyle117).toContain('.dates547 .datesQuestion547 .link{min-height:48px');
+    expect(dateStyle117).toContain('.dates547 section.panel~section.panel{');
+    expect(dateStyle117).not.toContain('section.panel+section.panel');
+  });
+
+  it('muestra la pregunta de lista llena de días sin envío con su texto y «Entendido»', async () => {
+    const fullQuestion: DeliveryQuestion = {
+      id: 778,
+      conflict: { kind: 'full', op: { kind: 'date-add', date: '2027-01-01' }, list: 'noDeliveryDates' },
+      restore: null,
+    };
+    const { answer } = await mountDates(vi.fn(async () => undefined), [fullQuestion]);
+    const text = container.textContent as string;
+    expect(text).toContain('En el otro teléfono llenaron la lista de fechas sin envío y tu cambio no cupo.');
+    const ok = buttons().find((node) => node.textContent.trim() === 'Entendido');
+    expect(ok).toBeTruthy();
+    expect(buttons().some((node) => node.textContent.trim() === 'Usar la mía')).toBe(false);
+    await act(async () => { await reactProps(ok!)!.onClick({ preventDefault() {}, stopPropagation() {} }); });
+    await settle();
+    expect(answer).toHaveBeenCalledWith(778, 'theirs');
   });
 
   it('conecta answerDeliveryQuestion: «Usar la mía» y «Conservar la otra» llaman con el id y la respuesta', async () => {

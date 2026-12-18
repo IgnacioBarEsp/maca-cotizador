@@ -11,7 +11,7 @@ export const dateStyle117: string = `
 .dates547 .datesQuestion547{display:flex;flex-direction:column;gap:8px}
 .dates547 .datesQuestionActions547{display:flex;flex-wrap:wrap;gap:4px 16px}
 .dates547 .datesQuestion547 .link{min-height:48px;justify-content:flex-start;font-weight:600}
-.dates547 section.panel+section.panel{border-top:1px solid #dcd6c9;padding-top:22px}
+.dates547 section.panel~section.panel{border-top:1px solid #dcd6c9;padding-top:22px}
 .dates547 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
 .dates547 .btn.tint{width:100%;min-height:56px;padding:12px 0 0;background:none;border:0;border-radius:0;color:#204766;font-size:.94rem;font-weight:600;text-decoration:underline;text-underline-offset:5px}
 .dates547 .btn.tint svg{width:18px;height:18px;flex:none}

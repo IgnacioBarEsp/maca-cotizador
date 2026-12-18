@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "fix-web-dates-questions-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Sin campos nuevos ni migración. Se conservan las preguntas de calendario, la fusión de la cola vieja sin base y el límite de 30 fechas propias se rechaza con aviso claro."
+}

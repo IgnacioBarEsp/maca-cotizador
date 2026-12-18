@@ -48,7 +48,7 @@ function DatesQuestionAlerts547({ questions, busy, answer }: {
       {questions.map((question) => {
         const words = questionText(question.conflict);
         return (
-          <div className="warn datesQuestion547" role="alert" key={question.id} data-testid="dates-question">
+          <div className="warn datesQuestion547" role="status" aria-live="polite" key={question.id} data-testid="dates-question">
             <span>{words.text}</span>
             <div className="datesQuestionActions547">
               <button
@@ -363,9 +363,12 @@ export function Dates117(props: DatesProps547) {
       if (!aliveRef.current || seq !== writeSeq.current) return;
       busyRef.current = false;
       await loadCalendar();
-    } catch {
+    } catch (caught) {
       if (aliveRef.current && seq === writeSeq.current) {
-        setError('No se pudo guardar. Intenta de nuevo.');
+        const message = caught instanceof Error && caught.message !== '' && caught.message !== 'No autorizado'
+          ? caught.message
+          : 'No se pudo guardar. Intenta de nuevo.';
+        setError(message);
       }
     } finally {
       busyRef.current = false;
@@ -382,21 +385,29 @@ export function Dates117(props: DatesProps547) {
     alertRef.current?.scrollIntoView({ block: 'center' });
   }, [shownError]);
   const alertList = calendar && alertsOnly ? alerts547(calendar.dates, today) : [];
-  const dateConflicts = (props.questions ?? []).flatMap((question) =>
-    question.conflict.kind === 'dates' ? [{ question, conflict: question.conflict }] : []);
+  type DateQuestionConflict =
+    | Extract<DeliveryQuestion['conflict'], { kind: 'dates' }>
+    | Extract<DeliveryQuestion['conflict'], { kind: 'full' }>;
+  const dateConflicts: { question: DeliveryQuestion; conflict: DateQuestionConflict }[] = [];
+  for (const question of props.questions ?? []) {
+    const conflict = question.conflict;
+    if (conflict.kind === 'dates') dateConflicts.push({ question, conflict });
+    else if (conflict.kind === 'full' && conflict.list === 'noDeliveryDates') dateConflicts.push({ question, conflict });
+  }
   const allDateQuestions = dateConflicts.map(({ question }) => question);
   const annualQuestions = dateConflicts
-    .filter(({ conflict }) => conflict.field === 'dates117'
+    .filter(({ conflict }) => conflict.kind === 'dates' && conflict.field === 'dates117'
       && (conflict.list === undefined || conflict.list === 'annual' || conflict.list === 'enabled'))
     .map(({ question }) => question);
   const daysQuestions = dateConflicts
-    .filter(({ conflict }) => conflict.field === 'noDeliveryDates')
+    .filter(({ conflict }) => (conflict.kind === 'dates' && conflict.field === 'noDeliveryDates')
+      || (conflict.kind === 'full' && conflict.list === 'noDeliveryDates'))
     .map(({ question }) => question);
   const peaksQuestions = dateConflicts
-    .filter(({ conflict }) => conflict.field === 'dates117' && conflict.list === 'peaks')
+    .filter(({ conflict }) => conflict.kind === 'dates' && conflict.field === 'dates117' && conflict.list === 'peaks')
     .map(({ question }) => question);
   const promosQuestions = dateConflicts
-    .filter(({ conflict }) => conflict.field === 'dates117' && conflict.list === 'promos')
+    .filter(({ conflict }) => conflict.kind === 'dates' && conflict.field === 'dates117' && conflict.list === 'promos')
     .map(({ question }) => question);
   const answerOnDates = (id: number, choice: 'theirs' | 'mine') => {
     void answerQuestion(id, choice);

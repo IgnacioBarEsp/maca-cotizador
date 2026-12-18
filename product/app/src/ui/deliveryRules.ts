@@ -242,6 +242,20 @@ export function questionText(conflict: DeliveryConflict): { text: string; theirs
     return { text: `En el otro teléfono llenaron la lista de ${list} y tu cambio no cupo.`, theirs: 'Entendido', mine: '' };
   }
   if (conflict.kind === 'dates') {
+    if (conflict.theirs === null) {
+      return {
+        text: `En el otro teléfono se quitó ${conflict.label}.`,
+        theirs: 'Quitarla también',
+        mine: 'Conservarla',
+      };
+    }
+    if (conflict.mine === null) {
+      return {
+        text: `En el otro teléfono cambió ${conflict.label}. Tú la quitaste.`,
+        theirs: 'Conservarla',
+        mine: 'Quitarla también',
+      };
+    }
     return { text: `En el otro teléfono cambió ${conflict.label}.`, theirs: 'Conservar la otra', mine: 'Usar la mía' };
   }
   const zone = isZoneOp(conflict);

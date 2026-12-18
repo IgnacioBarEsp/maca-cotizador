@@ -48,7 +48,8 @@ export async function datesChange117<T>(
       return work(deps, live);
     }, guard.start.dataScope);
     return result ?? null;
-  } catch {
+  } catch (error) {
+    if (datesLive117(guard)) throw error;
     return null;
   }
 }

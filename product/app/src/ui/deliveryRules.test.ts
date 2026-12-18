@@ -132,6 +132,11 @@ describe('textos de días y horas de envío (P-11)', () => {
       .toMatchObject({ text: 'En el otro teléfono dejaron Centro como Centro histórico, $90.00. Tú pusiste Centro, $90.00.' });
     expect(questionText({ kind: 'full', op: { kind: 'date-add', date: '2027-01-01' }, list: 'noDeliveryDates' }))
       .toEqual({ text: 'En el otro teléfono llenaron la lista de fechas sin envío y tu cambio no cupo.', theirs: 'Entendido', mine: '' });
+    const promo = { id: 'promo-p', name: 'Promo P', from: '2026-12-01', to: '2026-12-31', pct: '10' };
+    expect(questionText({ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-p', label: 'Promo P', theirs: null, mine: promo }))
+      .toEqual({ text: 'En el otro teléfono se quitó Promo P.', theirs: 'Quitarla también', mine: 'Conservarla' });
+    expect(questionText({ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-p', label: 'Promo P', theirs: promo, mine: null }))
+      .toEqual({ text: 'En el otro teléfono cambió Promo P. Tú la quitaste.', theirs: 'Conservarla', mine: 'Quitarla también' });
   });
 });
 
