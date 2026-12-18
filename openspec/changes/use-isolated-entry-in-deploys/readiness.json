@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 551,
+  "change": "use-isolated-entry-in-deploys",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "infra-deploy",
+    "backend-api",
+    "auth-security"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de correr en CI o en la PC.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/use-isolated-entry-in-deploys/tasks.md · Sin credenciales; solo IDs ficticios de ejemplo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/use-isolated-entry-in-deploys/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "pending",
+      "evidence": null,
+      "justification": "produccion.test.mjs y produccion-flujos.test.mjs, pendientes de correr.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "isolated-entry.test.ts y wrangler-app.test.ts, pendientes de correr.",
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Rechazo sin WORKSHOP_ID, pendiente de correr.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/551",
+      "justification": "Issue del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/use-isolated-entry-in-deploys/design.md",
+      "justification": "Sin revisión desde contexto limpio todavía.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/use-isolated-entry-in-deploys/tasks.md",
+      "justification": "Tareas 1.1 a 2.1 cubren las superficies.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/use-isolated-entry-in-deploys/design.md",
+      "justification": "Hasta sembrar las marcas y desplegar QA.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit; tras un despliegue, wrangler rollback.",
+    "status": "pending",
+    "evidence": "openspec/changes/use-isolated-entry-in-deploys/design.md",
+    "justification": "Sin desplegar todavía."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

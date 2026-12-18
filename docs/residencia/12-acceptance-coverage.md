@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**397 de 1002 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**402 de 1007 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -724,6 +724,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Group additional bouquets and details in a single workshop order | Reject invalid additions | Manual `docs/residencia/evidence/E-545-ramos-detalles-web.md` “Se rechazaron cantidades inválidas y desgloses inconsistentes con el ramo acordado.” |
 | Group additional bouquets and details in a single workshop order | Derive quantities and ranking | Manual `docs/residencia/evidence/E-545-ramos-detalles-web.md` “Compras contó seis rosas en móvil y ocho en escritorio, más tres zinnias, y Ventas contó una sola venta con los ramos por separado.” |
 | Group additional bouquets and details in a single workshop order | Preserve prior orders | Manual `docs/residencia/evidence/E-545-ramos-detalles-web.md` “Los pedidos sin adicionales conservaron sus importes y cantidades.” |
+| Manage workshop dates and optional promotions | Configure annual reminders | Manual `docs/residencia/evidence/E-547-fechas-promociones-web.md` “Fechas especiales se activa, programa y recupera; los avisos anuales usan el calendario local.” |
+| Manage workshop dates and optional promotions | Recover a removal | Manual `docs/residencia/evidence/E-547-fechas-promociones-web.md` “Quitar un día, una fecha fuerte o una promoción se deshace en la misma sesión.” |
+| Manage workshop dates and optional promotions | Warn on delivery | Manual `docs/residencia/evidence/E-547-fechas-promociones-web.md` “Un día sin envío avisa al apartar a domicilio y deja disponible la recolección.” |
+| Manage workshop dates and optional promotions | Choose an active offer | Manual `docs/residencia/evidence/E-547-fechas-promociones-web.md` “Solo las promociones vigentes se ofrecen al cotizar, y aplicarlas requiere un toque de la florista.” |
+| Manage workshop dates and optional promotions | Reject unsafe changes | Manual `docs/residencia/evidence/E-547-fechas-promociones-web.md` “Se rechazan periodos inválidos y porcentajes fuera de intervalo.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

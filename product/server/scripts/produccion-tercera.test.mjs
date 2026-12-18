@@ -46,7 +46,7 @@ describe('llave de Firebase frente a QA y al proyecto del Worker', () => {
     const env = {
       QA_CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), QA_WORKER_NAME: 'maca-qa', QA_D1_DATABASE_NAME: 'maca-qa',
       QA_D1_DATABASE_ID: '00000000-0000-4000-8000-000000000000', QA_KV_NAMESPACE_ID: 'b'.repeat(32),
-      QA_FIREBASE_PROJECT_ID: 'maca-qa-ficticia', QA_EXPO_PUBLIC_API_URL: 'https://maca-qa.ficticia.workers.dev',
+      QA_FIREBASE_PROJECT_ID: 'maca-qa-ficticia', QA_WORKSHOP_ID: 'taller-ficticio-qa', QA_EXPO_PUBLIC_API_URL: 'https://maca-qa.ficticia.workers.dev',
     };
     await assert.rejects(produccion.main(['huellas-qa', '--tipo', 'despliegue'], { env, print: () => {} }), /QA_EXPO_PUBLIC_FIREBASE_API_KEY/);
     const out = capture();
@@ -180,12 +180,12 @@ describe('aviso del respaldo', () => {
     assert.match(aviso, /body=\$\(printf '%s\\n\\n%s\\n\\n%s\\n\\n%s\\n' \\\n\s+"\$marker"/);
   });
 
-  it('se puede probar antes de encender PRODUCCION_ACTIVA, sin leer producción', () => {
+  it('se puede probar antes de encender RESPALDO_TALLER_ACTIVO (D-063), sin leer el taller', () => {
     assert.match(text, /probar_aviso:/);
-    assert.match(job(text, 'check'), /if: vars\.PRODUCCION_ACTIVA == 'true' && !inputs\.probar_aviso/);
+    assert.match(job(text, 'check'), /if: vars\.RESPALDO_TALLER_ACTIVO == 'true' && !inputs\.probar_aviso/);
     const test = job(text, 'prueba-aviso');
     assert.match(test, /if: inputs\.probar_aviso/);
-    assert.ok(!/PRODUCCION_ACTIVA/.test(test.split('\n').find((line) => line.includes('if:'))));
+    assert.ok(!/PRODUCCION_ACTIVA|RESPALDO_TALLER_ACTIVO/.test(test.split('\n').find((line) => line.includes('if:'))));
     assert.ok(!/environment:/.test(test) && !/secrets\./.test(test));
     assert.match(test, /issues: write/);
     assert.match(test, /maca-aviso-respaldo-prueba/);

@@ -8,6 +8,7 @@ import {
   PULL_PAGE_LIMIT,
   changesPricing,
   changesShelf541,
+  changesDates547,
   changesDeliveryRules,
   folioNumber,
   isProtected,
@@ -376,8 +377,9 @@ async function planOperation(
       // and the device applies its row operations again on the newer list.
       const delivery = changesDeliveryRules(op.entity, op.fields);
       const shelf = changesShelf541(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf) {
-        if ((pricing || delivery || shelf) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      const dates = changesDates547(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery || shelf || dates) {
+        if ((pricing || delivery || shelf || dates) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.

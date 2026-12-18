@@ -42,6 +42,7 @@ const prodEnv = () => ({
   PROD_FIREBASE_PROJECT_ID: 'firebase-ficticio-produccion',
   PROD_BACKUP_PUBLIC_JWK: publicJwk,
   PROD_EXPO_PUBLIC_API_URL: 'https://worker-ficticio-produccion.subdominio-ficticio.workers.dev',
+  PROD_WORKSHOP_ID: 'taller-ficticio-produccion',
 });
 const qaRaw = () => ({
   QA_CLOUDFLARE_ACCOUNT_ID: 'c'.repeat(32),
@@ -50,6 +51,7 @@ const qaRaw = () => ({
   QA_D1_DATABASE_ID: '00000000-0000-4000-8000-000000000002',
   QA_KV_NAMESPACE_ID: 'd'.repeat(32),
   QA_FIREBASE_PROJECT_ID: 'firebase-ficticio-qa',
+  QA_WORKSHOP_ID: 'taller-ficticio-qa',
   QA_EXPO_PUBLIC_API_URL: 'https://worker-ficticio-qa.subdominio-ficticio.workers.dev',
   QA_EXPO_PUBLIC_FIREBASE_API_KEY: 'LlaveFicticiaWebQa',
 });
@@ -159,7 +161,7 @@ describe('alta y baja de cuentas con rol (CX-65F)', () => {
 describe('separación de QA (Major 2)', () => {
   it('exige todas las huellas de QA, también la de Firebase', async () => {
     const message = await problems(prodEnv());
-    for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'WORKER_NAME', 'D1_DATABASE_NAME', 'D1_DATABASE_ID', 'KV_NAMESPACE_ID', 'FIREBASE_PROJECT_ID', 'EXPO_PUBLIC_API_URL']) {
+    for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'WORKER_NAME', 'D1_DATABASE_NAME', 'D1_DATABASE_ID', 'KV_NAMESPACE_ID', 'FIREBASE_PROJECT_ID', 'WORKSHOP_ID', 'EXPO_PUBLIC_API_URL']) {
       assert.match(message, new RegExp(`falta la huella de QA QA_SHA256_${name}`), name);
     }
     const malformed = await problems({ ...prodEnv(), ...qaHashes(), QA_SHA256_KV_NAMESPACE_ID: 'no-es-una-huella' });
@@ -176,11 +178,12 @@ describe('separación de QA (Major 2)', () => {
       QA_D1_DATABASE_ID: prod.PROD_D1_DATABASE_ID.toUpperCase(),
       QA_KV_NAMESPACE_ID: prod.PROD_KV_NAMESPACE_ID.toUpperCase(),
       QA_FIREBASE_PROJECT_ID: prod.PROD_FIREBASE_PROJECT_ID.toUpperCase(),
+      QA_WORKSHOP_ID: prod.PROD_WORKSHOP_ID.toUpperCase(),
       QA_EXPO_PUBLIC_API_URL: `${prod.PROD_EXPO_PUBLIC_API_URL.replace('https://worker', 'HTTPS://WORKER')}/`,
       QA_EXPO_PUBLIC_FIREBASE_API_KEY: 'LlaveFicticiaWebQa',
     };
     const message = await problems({ ...prod, ...qaHashes(same) });
-    for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'WORKER_NAME', 'D1_DATABASE_NAME', 'D1_DATABASE_ID', 'KV_NAMESPACE_ID', 'FIREBASE_PROJECT_ID', 'EXPO_PUBLIC_API_URL']) {
+    for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'WORKER_NAME', 'D1_DATABASE_NAME', 'D1_DATABASE_ID', 'KV_NAMESPACE_ID', 'FIREBASE_PROJECT_ID', 'WORKSHOP_ID', 'EXPO_PUBLIC_API_URL']) {
       assert.match(message, new RegExp(`PROD_${name} es el mismo valor que QA`), name);
     }
     for (const value of Object.values(same)) assert.ok(!message.includes(value.trim()));
