@@ -122,6 +122,11 @@ El borrador privado de laboratorio guarda una o dos opciones completas sin fotos
 - La ventana permite pedir el alta de una flor o insumo. El ensayo no la guarda ni finge haberla creado. Falta conectar la ficha de alta y aportar la fecha real de fin de temporada al mostrar cada insumo cuando corresponda.
 - Al intentar sumar por encima de 9,999 se conserva la búsqueda y la receta. Se mantiene «Escribe una cantidad menor que 10,000.» del HTML. Para revisión posterior queda «Máximo 9,999. Ajusta la cantidad en la receta», que indicaría dónde corregirla.
 
+## Elige otra opción · #504
+
+- En el tema oscuro de v1.17 la flor decorativa sobre una miniatura sin foto apenas se distingue. Se conserva el diseño elegido. Para revisar después queda reforzar ese dibujo sin cambiar las fotos. El nombre y el precio del ramo identifican la acción.
+- Se ocultan los modelos en los que no es posible calcular todas las tarifas de cada tamaño. No se presenta una opción que el propio editor rechazaría al abrirla. La miniatura de catálogo no adjunta una foto a la propuesta.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

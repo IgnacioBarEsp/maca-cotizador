@@ -55,6 +55,7 @@ La medición histórica de una venta completa por WhatsApp fue de **25 toques** 
 |---|---|---|
 | F-02 · Receta | Ajustar dos opciones sobre la cotización | Cada opción conserva su tamaño y precio. |
 | F-02 · Flores e insumos (P-94) | En el editor, tocar Añadir flores e insumos. En la ventana, buscar por nombre y elegir la fila. | La ventana se cierra y la misma opción refleja una unidad más. Cerrar sin elegir conserva la receta. |
+| F-02 · Segundo ramo (P-95) | En el editor, abrir Elige otra opción. En la ventana, elegir un modelo u Otra desde cero. En la receta, retirar una opción y usar Deshacer. | Se activa la segunda opción. Cerrar antes de elegir no agrega nada. Deshacer recupera ambas recetas y la selección anterior. |
 | F-05 · Compartir | Marcar Incluir folio en la revisión de la tarjeta | La versión enviada queda fija. Reintentar la misma operación conserva el folio. |
 | F-05 · Por responder | Consultar A y elegir B en la hoja de respuesta | Se acepta B de la versión enviada. La aceptación no aparta ni cobra. |
 | F-06 · Apartar | Guardar sobre el pedido aceptado | El folio queda ligado una sola vez al pedido. Anular conserva su historia y no libera el número. |

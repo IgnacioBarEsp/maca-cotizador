@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "choose-second-bouquet-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "El segundo ramo comparte el diálogo protegido y los cálculos del editor. No añade escrituras, dependencias ni transporte de fotos. Se verificó también el selector anterior."
+}

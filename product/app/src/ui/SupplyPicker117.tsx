@@ -20,6 +20,8 @@ import type { HomeLook117 } from './quoteHome117';
 import type { Binding117, Catalog117 } from '../quote/openEditor117';
 import { findSupplies117 } from '../quote/pickSupply117';
 import type { Choice117 } from '../quote/pickSupply117';
+import { secondChoices117, type BouquetChoice117 } from '../quote/secondBouquet117';
+import { SecondBouquet117 } from './SecondBouquet117';
 
 const FONTS = {
   Jakarta400: require('../../assets/fonts/Jakarta400.ttf'),
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
   },
 });
 
-export function SupplyPicker117(props: {
+type SupplyProps = {
   state: Binding117;
   ctx: Catalog117;
   night: boolean;
@@ -196,17 +198,36 @@ export function SupplyPicker117(props: {
   onClose: () => void;
   onCreate: () => void;
   seasonLabel?: (id: string) => string | null;
-}) {
-  const {
-    state,
-    ctx,
-    night,
-    textScale,
-    onPick,
-    onClose,
-    onCreate,
-    seasonLabel,
-  } = props;
+};
+
+type SecondProps = {
+  state: Binding117;
+  ctx: Catalog117;
+  night: boolean;
+  textScale?: number;
+  onPick: (choice: BouquetChoice117) => boolean;
+  onClose: () => void;
+};
+
+type RecipePicker117Props =
+  | (SupplyProps & { mode?: 'supply' })
+  | (SecondProps & { mode: 'second' });
+
+export function SupplyPicker117(props: SupplyProps) {
+  return <RecipePicker117 {...props} />;
+}
+
+export function SecondPicker117(props: SecondProps) {
+  return <RecipePicker117 {...props} mode="second" />;
+}
+
+function RecipePicker117(props: RecipePicker117Props) {
+  const mode = props.mode ?? 'supply';
+  const { state, ctx, night, textScale, onClose } = props;
+  const onPick = props.mode === 'second' ? null : props.onPick;
+  const onCreate = props.mode === 'second' ? null : props.onCreate;
+  const seasonLabel = props.mode === 'second' ? undefined : props.seasonLabel;
+  const secondOnPick = props.mode === 'second' ? props.onPick : null;
 
   const [fontsLoaded] = useFonts(FONTS);
   const dimensions = useWindowDimensions();
@@ -262,10 +283,19 @@ export function SupplyPicker117(props: {
     identity.ctx === ctx &&
     Object.is(identity.session, session);
 
-  const listed = bindingSame
-    ? findSupplies117(state, ctx, scope, query)
-    : null;
-  const invalid = !bindingSame || listed === null;
+  const listed =
+    mode === 'second'
+      ? []
+      : bindingSame
+        ? findSupplies117(state, ctx, scope, query)
+        : null;
+  const secondListed =
+    mode === 'second' && bindingSame
+      ? secondChoices117(state, ctx, scope)
+      : null;
+  const invalid =
+    !bindingSame ||
+    (mode === 'second' ? secondListed === null : listed === null);
 
   const closeOnce = useCallback(() => {
     if (guardRef.current) return;
@@ -277,7 +307,7 @@ export function SupplyPicker117(props: {
     (choice: Choice117) => {
       if (guardRef.current) return;
       guardRef.current = true;
-      if (onPick(choice)) {
+      if (onPick !== null && onPick(choice)) {
         onClose();
         return;
       }
@@ -303,10 +333,24 @@ export function SupplyPicker117(props: {
     [onPick, onClose, state],
   );
 
+  const commitSecond = useCallback(
+    (choice: BouquetChoice117) => {
+      if (guardRef.current) return;
+      guardRef.current = true;
+      if (secondOnPick !== null && secondOnPick(choice)) {
+        onClose();
+        return;
+      }
+      guardRef.current = false;
+      setRejected('Revisa los insumos');
+    },
+    [secondOnPick, onClose],
+  );
+
   const commitCreate = useCallback(() => {
     if (guardRef.current) return;
     guardRef.current = true;
-    onCreate();
+    onCreate?.();
     onClose();
   }, [onCreate, onClose]);
 
@@ -380,7 +424,7 @@ export function SupplyPicker117(props: {
   }, []);
 
 
-  if (!bindingSame || listed === null) return null;
+  if (invalid || listed === null) return null;
 
   const narrow = dimensions.width <= 670;
 
@@ -442,9 +486,9 @@ export function SupplyPicker117(props: {
       animationType="none"
       onRequestClose={closeOnce}
       statusBarTranslucent
-      accessibilityLabel="Flores e insumos"
+      accessibilityLabel={mode === 'second' ? 'Elige otra opción' : 'Flores e insumos'}
     >
-      {IS_WEB
+      {IS_WEB && mode === 'supply'
         ? React.createElement(
             'style',
             null,
@@ -464,7 +508,7 @@ export function SupplyPicker117(props: {
         >
           <View
             ref={dialogRef}
-            testID="supply-dialog"
+            testID={mode === 'second' ? 'second-dialog' : 'supply-dialog'}
             accessibilityViewIsModal
             style={[
               styles.dialog,
@@ -517,11 +561,11 @@ export function SupplyPicker117(props: {
                 title
                 style={styles.title}
               >
-                Flores e insumos
+                {mode === 'second' ? 'Elige otra opción' : 'Flores e insumos'}
               </EText>
               <Pressable
                 ref={setCloseRef}
-                testID="supply-close"
+                testID={mode === 'second' ? 'second-close' : 'supply-close'}
                 accessibilityRole="button"
                 accessibilityLabel="Cerrar"
                 onPress={closeOnce}
@@ -534,12 +578,48 @@ export function SupplyPicker117(props: {
               </Pressable>
             </View>
 
+            {mode === 'second' && rejected !== null ? (
+              <View
+                testID="second-rejected"
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+                style={{
+                  marginHorizontal: 20,
+                  marginTop: 12,
+                  padding: 12,
+                  borderWidth: 1,
+                  borderColor: ui.accent,
+                  borderRadius: 8,
+                }}
+              >
+                <Text
+                  allowFontScaling={ui.allow}
+                  style={{
+                    color: ui.ink,
+                    fontFamily: ui.body,
+                    fontSize: ui.sz(14),
+                  }}
+                >
+                  {rejected}
+                </Text>
+              </View>
+            ) : null}
             <ScrollView
               style={styles.scroll}
               contentContainerStyle={[styles.content, !narrow ? { gap: 18 } : null]}
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
             >
+              {mode === 'second' ? (
+                <>
+                  <SecondBouquet117
+                    look={look}
+                    choices={secondListed ?? []}
+                    onPick={commitSecond}
+                  />
+                </>
+              ) : (
+                <>
               <View
                 style={[
                   styles.searchRow,
@@ -647,6 +727,8 @@ export function SupplyPicker117(props: {
                 onCreate={commitCreate}
                 seasonLabel={seasonLabel}
               />
+                </>
+              )}
             </ScrollView>
           </View>
         </KeyboardRoom>
