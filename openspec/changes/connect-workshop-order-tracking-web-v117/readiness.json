@@ -231,7 +231,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
-      "justification": "Small y placeholder anotados en descartadas.md; etapas de cotización y de entregado en las preguntas abiertas.",
+      "justification": "Small y placeholder anotados en descartadas.md; etapas por modalidad y cotizaciones sueltas fuera, por respuesta del orquestador.",
       "profileCondition": "documentation"
     },
     {

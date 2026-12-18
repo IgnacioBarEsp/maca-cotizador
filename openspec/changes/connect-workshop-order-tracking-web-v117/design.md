@@ -31,31 +31,29 @@ Código y enlace (decisión aprobada por el orquestador): el enlace que se compa
 
 Página pública, textos literales de v1.17: título «¿Cómo va tu ramo?»; campo «Folio de cotización o pedido» con la ayuda «Escribe el folio que aparece en tu tarjeta.»; mientras carga «Buscando tu pedido…»; botones «Ver mi pedido» y «Consultar otro folio»; etiquetas «En vivo», «Ahora» y «Tu ramo · MACA».
 
-Etapas de v1.17 y su origen:
+Etapas literales de v1.17 según la modalidad (respuesta del orquestador):
 
-| Etapa v1.17 | Origen |
-| --- | --- |
-| «Aceptada · Falta apartar» | pedido `pendiente_anticipo` |
-| «En preparación» | pedido `confirmado` o `en_produccion` |
-| «Listo para recoger» | pedido `listo` |
-| «En camino» | pedido `en_camino` |
-| «Pedido cancelado» | pedido `cancelado` |
-| «Cotización», «Cotización aún no aceptada», «Cotización vencida · Pide al taller que la actualice» | cotización; ver la pregunta abierta |
+| Estado del pedido | A domicilio (`envio`) | Recolección |
+| --- | --- | --- |
+| `pendiente_anticipo` | «Aceptada · Falta apartar» | «Aceptada · Falta apartar» |
+| `confirmado` | «Apartado» | «Apartado» |
+| `en_produccion` | «En preparación» | «En preparación» |
+| `listo` | «Listo» | «Listo para recoger» |
+| `en_camino` | «En camino» | no aplica |
+| `entregado` | «Entregado» | «Recogido» |
+| `cancelado` | «Pedido cancelado» | «Pedido cancelado» |
+
+La etapa de cotización solo se muestra cuando el pedido ya existe: «Aceptada · Falta apartar» para un pedido sin anticipo. «Cotización», «Cotización aún no aceptada» y «Cotización vencida · Pide al taller que la actualice» quedan para un SDD propio de cotizaciones sueltas, que hoy no tienen folio.
 
 Ruta pública: `POST /api/v1/public/track` con `{ folio, code }`, la única ruta sin dispositivo. El código se compara en tiempo constante. Límite de 10 consultas por minuto por IP y de 20 intentos fallidos por folio por hora; al pasarlo responde 429 sin decir si el folio existe. Folio inexistente, código equivocado, seguimiento apagado, caducado, pedido en otro taller o datos retirados responden lo mismo: 404, que la página muestra con el único texto de v1.17 «No pudimos consultar este folio. Revisa el número o pide al taller que active este pedido.». Si la red falla, la página dice «No pudimos conectar con el taller. Intenta de nuevo.». La respuesta lleva `Cache-Control: no-store` y `Referrer-Policy: no-referrer`, y la página pide `noindex`.
 
-Lo que se muestra, en una lista blanca que sale de `projectReceipt` sin dinero: marca, folio, descripción, etapa de v1.17, modalidad («Envío» o «Recogen en tienda»), fecha, turno y la foto elegida. Sin hora de entrega, como en v1.17. Nunca total, pagado, saldo, acuerdo de cancelación, nombre o teléfono de cliente o destinatario, domicilio, dedicatoria, notas, quién lo capturó ni fotos de referencia. El servidor arma la respuesta campo por campo; no se reenvía el registro.
+Lo que se muestra, en una lista blanca que sale de `projectReceipt` sin dinero: marca, folio, descripción, etapa de v1.17 según la modalidad, modalidad («Envío» o «Recogen en tienda»), fecha, turno y la foto elegida. Sin hora de entrega, como en v1.17. Nunca total, pagado, saldo, acuerdo de cancelación, nombre o teléfono de cliente o destinatario, domicilio, dedicatoria, notas, quién lo capturó ni fotos de referencia. El servidor arma la respuesta campo por campo; no se reenvía el registro.
 
 Foto elegida: «Ver pedido y elegir foto» abre el pedido en su elección de foto. `track117.photoKey` acepta solo la foto que el comprobante ya puede usar (`sharePhotoKey` de su cotización) o la foto del ramo publicada en Mi página; el servidor rechaza una llave que esté en `imageKeys` del pedido o de la cotización. La imagen se sirve por la misma ruta pública, ligada al par folio y código, mientras la consulta esté vigente. Sin foto elegida la consulta no muestra foto.
 
 Caducidad, como en v1.17: la consulta responde mientras `track117.on` y hasta el primero de estos momentos: cuando la entrega o la cancelación es más vieja que `retentionRecipientDays` de Reglas y precios (#549), o `anonymizedAt`. Un pedido reactivado desde la Papelera (#555) vuelve a responder si sigue dentro del plazo.
 
 Permisos: encender `trackNew117` pide «Editar catálogo, precios y reglas»; encender o apagar un pedido, elegir su foto y copiar el enlace piden «Gestionar pedidos y pagos». El servidor vuelve a comprobar cada escritura; ocultar el switch no basta.
-
-## Open Questions
-
-1. Las etapas de cotización y el campo «Folio de cotización o pedido» de v1.17 suponen que una cotización también se consulta, pero hoy las cotizaciones no tienen folio. Propuesta: mostrar la etapa de cotización solo cuando el pedido ya existe y conserva su `quoteId`, y dejar la consulta de cotizaciones sueltas para otro SDD. Decide el orquestador con el HTML.
-2. La lista de etapas de v1.17 no trae un texto para el pedido entregado. Propuesta: usar el de la proyección del comprobante, «Entregado», hasta que caduque.
 
 ## Risks / Trade-offs
 

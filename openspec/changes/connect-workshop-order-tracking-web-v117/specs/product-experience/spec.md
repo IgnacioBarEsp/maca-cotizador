@@ -81,6 +81,16 @@ The public tracking response SHALL hold only the brand, folio, description, the 
 - **WHEN** a valid request opens an order in preparation with a chosen photo
 - **THEN** the page shows «¿Cómo va tu ramo?», the folio, the description, the stage «En preparación», the modality, the date, the shift and the photo, without the delivery time
 
+#### Scenario: Stage by modality
+
+- **WHEN** an order is ready or delivered
+- **THEN** the stage reads «Listo» or «Entregado» for a home delivery and «Listo para recoger» or «Recogido» for a pickup
+
+#### Scenario: Order without deposit
+
+- **WHEN** the order still waits for its deposit
+- **THEN** the stage reads «Aceptada · Falta apartar», and no stage of a quote without an order is shown
+
 #### Scenario: Keep private data out
 
 - **WHEN** the order has a total, payments, a cancellation agreement, client or recipient names and phones, an address, a card message, notes or reference photos
