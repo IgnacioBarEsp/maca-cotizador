@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 502,
+  "change": "render-supply-picker-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Cambio estricto y repositorio válidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Índice de residencia y evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · 130 enlaces locales comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · A un salto del índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Alcance y titular revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Sin señales en adiciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Sin nuevas dependencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Matriz conservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Doctor 14 PASS, 2 WARN y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Segunda ejecución sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · OpenSpec local fijado.",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Tipos, 2089 pruebas de aplicación, 63 de scripts, 537 de dominio y recorrido Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · Diálogo único, búsqueda por teclado, rechazo, bloqueo y foco.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · 40 capturas de referencia y 52 de aplicación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-render-supply-picker-v117/tasks.md · 26 combinaciones de pantalla y tema, incluidas seis con ampliación al doble.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Código y diseño revisados por separado de la implementación.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/502",
+      "justification": "Preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Laboratorio aislado. Exportaciones web y Android sin las marcas de ensayo.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Titular, alcance, rutas y enlaces revisados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Alta, fecha de temporada y texto alternativo documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Avisos del doctor, Metro, consola de compilación y finales de línea clasificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Cerrar, reiniciar sesión, rechazar otra unidad, bloquear y volver al selector.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Comparación de cabecera, filas, búsqueda, cierre y alta contra v1.17.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Tab, Mayús con Tab, Escape, Enter, nombre, foco y recuperación. Teléfono aplazado.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+      "justification": "Catálogo local, red externa bloqueada, espera de fuentes, sin resultados, rechazo y recuperación.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Retirar la ventana y su ensayo por PR. Repetir los recorridos del editor de laboratorio. El almacén no se modifica.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-502-selector-flores.md",
+    "justification": "Los paquetes de web y Android conservan la ruta previa sin selector ni datos del ensayo. Cerrar o rechazar la selección deja intacta la receta."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-502-selector-flores.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

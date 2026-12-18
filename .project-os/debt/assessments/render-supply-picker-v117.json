@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "render-supply-picker-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "El selector usa el bloqueo común y el motor de la receta. La fixture queda fuera de las exportaciones. Sin dependencias nuevas ni segunda vía de escritura."
+}
