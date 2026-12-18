@@ -17,6 +17,13 @@ export interface Env {
   RATE_LIMITER?: RateLimit;
   /** "1" adds the x-d1-statements and x-batch-retries headers (QA checks only, X-02 m7). */
   DIAGNOSTICS?: string;
+  /**
+   * Workshop whose Mi página the public read-only routes publish (#565). Unset: both public routes answer 404. With the
+   * isolated entry it must equal WORKSHOP_ID.
+   */
+  PUBLIC_PAGE_WORKSHOP?: string;
+  /** Workers Rate Limiting binding of the public routes, 60 requests a minute per address (hot-patch.md of #565). */
+  PUBLIC_RATE_LIMITER?: RateLimit;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
 }
