@@ -118,9 +118,11 @@ export function editRecipe117(state: Recipe117, expected: Scope117, action: Chan
         const existing = matches[0];
         if (!existing) return null;
         if (existing.line.packagePriceCents !== incoming.line.packagePriceCents || existing.line.unitsPerPackage !== incoming.line.unitsPerPackage || existing.line.seasonApplied !== incoming.line.seasonApplied || existing.line.applyFactor !== incoming.line.applyFactor || existing.line.recipeUnit !== incoming.line.recipeUnit || (existing.line.otherPriceCents ?? null) !== (incoming.line.otherPriceCents ?? null)) return null;
-        const rounded = roundEdit(Rational.fromDecimal(existing.line.qty).add(ONE));
-        if (!rounded || isZeroOrLess(rounded)) return null;
-        return replaceQty(state, existing.id, rounded, scope);
+        const total = Rational.fromDecimal(existing.line.qty).add(ONE);
+        if (total.compare(MAX_QTY) > 0) return null;
+        const qty = normalizeFixed(total.toFixed(7));
+        if (isZeroOrLess(qty)) return null;
+        return replaceQty(state, existing.id, qty, scope);
       }
       return { scope, rows: [...state.rows, { id: incoming.id, line: { ...incoming.line, qty: '1' } }] };
     }

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "pick-workshop-supplies-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Selector puro con el catálogo autorizado, sin cambio visible o de almacenamiento. Revisión independiente cerrada."
+}
