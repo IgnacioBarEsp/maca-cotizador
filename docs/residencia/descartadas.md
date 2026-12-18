@@ -127,6 +127,12 @@ El borrador privado de laboratorio guarda una o dos opciones completas sin fotos
 - En el tema oscuro de v1.17 la flor decorativa sobre una miniatura sin foto apenas se distingue. Se conserva el diseño elegido. Para revisar después queda reforzar ese dibujo sin cambiar las fotos. El nombre y el precio del ramo identifican la acción.
 - Se ocultan los modelos en los que no es posible calcular todas las tarifas de cada tamaño. No se presenta una opción que el propio editor rechazaría al abrirla. La miniatura de catálogo no adjunta una foto a la propuesta.
 
+## De Cotizar a la receta · #506
+
+- A 360 × 800 el taller sintético deja sin flor decorativa la cabecera de Cotizar y no aporta favoritos ni las acciones extra de cada ramo. Quedan por conectar el recurso aprobado, los permisos y las preferencias reales. El campo de precio no tiene las flechas nativas de un campo numérico del navegador. El foco de teclado se mantiene visible.
+- El catálogo anterior calcula las cantidades de otro tamaño con un multiplicador. La prueba de Aurora Grande produce el mismo costo con seis rosas que la referencia con tres rosas y dos lirios. Falta admitir recetas propias por tamaño y verificar también la vigencia de temporada por insumo y fecha. El interruptor global previo no basta.
+- El HTML sustituye la receta al cambiar el tamaño y ofrece Deshacer. La especificación anterior conserva las líneas ajustadas al escalar. Para v1.17 se sigue el comportamiento del HTML. Volver, Guardar y salir y Revisar mensaje entregan la propuesta al anfitrión. Aún faltan el guardado conectado, las fotos y las acciones externas.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

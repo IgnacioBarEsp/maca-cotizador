@@ -1,0 +1,337 @@
+import type { Catalog117, Binding117 } from './openEditor117';
+import type { Choice117 } from './pickSupply117';
+import type { BouquetChoice117 } from './secondBouquet117';
+import type { HomeAction117 } from '../ui/quoteHome117';
+import type { BudgetAction117 } from '../ui/budgetPanel117';
+import type { Event117 } from '../ui/editor117';
+import type { WorkshopTarget117 } from '../ui/workshopNav117';
+import { chooseHome117, chooseBudget117 } from './chooseEditor117';
+import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
+import { update117, undo117 } from './updateEditor117';
+import { insertSupply117 } from './pickSupply117';
+import { addSecond117 } from './secondBouquet117';
+import { changePair117 } from '../../../shared/src/domain/quote-options117';
+
+const previousSize117 = new WeakMap<Binding117, Binding117['pair']['parts'][number]>();
+
+function isSizeKind117(kind: string): boolean {
+  return kind === 'size';
+}
+
+function activePart117(pair: Binding117['pair']): Binding117['pair']['parts'][number] | null {
+  return pair.parts.find((item) => item.id === pair.scope.option) ?? null;
+}
+
+function revisionBumped117(before: Binding117['pair'], after: Binding117['pair']): boolean {
+  return after.scope.revision === before.scope.revision + 1 && Number.isSafeInteger(after.scope.revision + 1);
+}
+export type Workspace117 = {
+  ctx: Catalog117;
+  page: 'home' | 'budget' | 'editor';
+  binding: Binding117 | null;
+  entry: 'cero' | 'modelo' | 'presupuesto' | null;
+  dialog: 'supply' | 'second' | null;
+  undo: 'line' | 'option' | 'size' | null;
+  job?: string;
+  channel?: string;
+  names?: ReadonlyMap<string, string>;
+};
+
+export type Input117 =
+  | { kind: 'home'; action: HomeAction117 }
+  | { kind: 'budget'; action: BudgetAction117 }
+  | { kind: 'editor'; event: Event117 }
+  | { kind: 'pick'; choice: Choice117 }
+  | { kind: 'second'; choice: BouquetChoice117 }
+  | { kind: 'close' | 'create' | 'undo' | 'expire' }
+  | { kind: 'navigation'; target: WorkshopTarget117 };
+
+export type Handoff117 = { input: Input117; state: Workspace117 };
+type ScopeOf117 = Binding117['pair']['scope'];
+type Result117 = { state: Workspace117; handoff: Handoff117 | null };
+
+const EVENTS: ReadonlySet<Event117['kind']> = new Set([
+  'back', 'save', 'menu', 'option', 'job', 'size', 'name', 'rule', 'price', 'auto',
+  'reason', 'discount', 'promo', 'minus', 'plus', 'qty', 'addLine', 'newModel', 'photo',
+  'noPhoto', 'client', 'history', 'channel', 'description', 'compare', 'removeOpt', 'book', 'preview',
+]);
+const TARGETS: ReadonlySet<WorkshopTarget117> = new Set([
+  'home', 'agenda', 'clients', 'more', 'alerts', 'account',
+]);
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null;
+}
+function nonEmpty(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0;
+}
+function cents117(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v) && v >= 0;
+}
+function pass117(s: Workspace117, p: Partial<Workspace117> = {}): Result117 {
+  return { state: { ...s, ...p }, handoff: null };
+}
+function send117(input: Input117, s: Workspace117): Result117 {
+  const state: Workspace117 = { ...s };
+  if (s.names === undefined) return { state, handoff: { input, state } };
+  const ids = new Set((s.binding?.pair.parts ?? []).map((part) => part.id));
+  const names = new Map<string, string>();
+  for (const [option, name] of s.names) if (ids.has(option)) names.set(option, name);
+  const handoffState: Workspace117 = { ...state, names };
+  return { state, handoff: { input, state: handoffState } };
+}
+function live117(b: Binding117, ctx: Catalog117): boolean {
+  const s = b.pair.scope;
+  return b.catalogKey === ctx.key
+    && s.workshop === ctx.data.workshop
+    && s.session === ctx.data.sessionKey
+    && nonEmpty(s.proposal)
+    && nonEmpty(s.option)
+    && Number.isInteger(s.revision) && s.revision >= 0;
+}
+function owned117(b: Binding117, ctx: Catalog117, proposal: string, option?: string, revision?: number): boolean {
+  const s = b.pair.scope;
+  if (!live117(b, ctx) || s.proposal !== proposal) return false;
+  if (option !== undefined && s.option !== option) return false;
+  if (revision !== undefined && s.revision !== revision) return false;
+  return true;
+}
+function newScope117(ctx: Catalog117, nextId: () => string): ScopeOf117 | null {
+  const proposal = nextId();
+  const option = nextId();
+  if (!nonEmpty(proposal) || !nonEmpty(option)) return null;
+  return { workshop: ctx.data.workshop, session: ctx.data.sessionKey, proposal, option, revision: 0 };
+}
+function activeLines117(b: Binding117): number {
+  let n = 0;
+  for (const part of b.pair.parts) {
+    if (part.id === b.pair.scope.option) n += part.recipe.rows.length;
+  }
+  return n;
+}
+function isEdit117(k: Event117['kind']): boolean {
+  switch (k) {
+    case 'qty': case 'plus': case 'minus': case 'option': case 'removeOpt':
+    case 'description': case 'reason': case 'price': case 'auto': case 'rule': case 'size':
+      return true;
+    default:
+      return false;
+  }
+}
+function homeOk117(a: HomeAction117): boolean {
+  switch (a.kind) {
+    case 'sync': case 'agenda': case 'quotes': case 'waiting': case 'supply': case 'pending':
+    case 'start': case 'budget':
+      return true;
+    case 'order': case 'quote': case 'favorite': case 'options':
+      return nonEmpty(a.id);
+    case 'bouquet':
+      return nonEmpty(a.id) && (a.sizeId === null || nonEmpty(a.sizeId));
+    default:
+      return false;
+  }
+}
+
+export function begin117(ctx: Catalog117): Workspace117 {
+  return { ctx, page: 'home', binding: null, entry: null, dialog: null, undo: null };
+}
+
+export function step117(
+  current: Workspace117,
+  shown: Workspace117,
+  ctx: Catalog117,
+  input: Input117,
+  nextId: () => string,
+): Result117 | null {
+  try {
+    if (!current || !shown || !ctx || current !== shown || ctx !== current.ctx) return null;
+    if (!nonEmpty(ctx.key) || !ctx.data || !nonEmpty(ctx.data.workshop) || !nonEmpty(ctx.data.sessionKey)) return null;
+    if (!isObj(input)) return null;
+    if (current.page === 'editor') {
+      if (!current.binding || !live117(current.binding, ctx)) return null;
+    } else if (current.binding !== null) return null;
+    if (current.dialog !== null && current.page !== 'editor') return null;
+
+    switch (input.kind) {
+      case 'home': {
+        if (current.page !== 'home') return null;
+        const a = input.action;
+        if (!isObj(a) || !homeOk117(a)) return null;
+        switch (a.kind) {
+          case 'budget':
+            return pass117(current, { page: 'budget', binding: null, entry: 'presupuesto', dialog: null, undo: null });
+          case 'start':
+          case 'bouquet': {
+            if (a.kind === 'bouquet' && !(nonEmpty(a.id) && (a.sizeId === null || nonEmpty(a.sizeId)))) return null;
+            if (
+                a.kind === 'bouquet' &&
+                catalog117(
+                    ctx.data.bouquets,
+                    ctx.data.supplies,
+                    ctx.data.factors,
+                    ctx.data.season,
+                    { kind: 'all' },
+                    ''
+                ).cards.some(
+                    (c) =>
+                        c.id === a.id &&
+                        c.sizeId === a.sizeId &&
+                        (c.review || c.minimumCents === null)
+                ) &&
+                !('priceCents' in a) &&
+                !('amountCents' in a) &&
+                !('workshop' in a)
+            ) {
+                return send117({ kind: 'home', action: { kind: 'supply' } }, current);
+            }
+            const scope = newScope117(ctx, nextId);
+            if (!scope) return null;
+            const b = chooseHome117(ctx, shown.ctx, scope, a);
+            if (!b || !owned117(b, ctx, scope.proposal, scope.option, scope.revision)) return null;
+            return pass117(current, {
+              page: 'editor', binding: b, entry: a.kind === 'start' ? 'cero' : 'modelo', dialog: null, undo: null,
+            });
+          }
+          default:
+            return send117(input, current);
+        }
+      }
+      case 'budget': {
+        if (current.page !== 'budget') return null;
+        const a = input.action;
+        if (!isObj(a)) return null;
+        switch (a.kind) {
+          case 'back':
+            return pass117(current, { page: 'home', binding: null, entry: null, dialog: null, undo: null });
+          case 'supply':
+            return send117(input, current);
+          case 'start':
+          case 'bouquet': {
+            if (a.kind === 'start') {
+              if (a.workshop !== ctx.data.workshop || !(a.amountCents === null || cents117(a.amountCents))) return null;
+            } else {
+              if (a.workshop !== ctx.data.workshop || !cents117(a.amountCents) || !cents117(a.priceCents)) return null;
+              if (!nonEmpty(a.id) || !(a.sizeId === null || nonEmpty(a.sizeId))) return null;
+            }
+            const scope = newScope117(ctx, nextId);
+            if (!scope) return null;
+            const b = chooseBudget117(ctx, shown.ctx, scope, a);
+            if (!b || !owned117(b, ctx, scope.proposal, scope.option, scope.revision)) return null;
+            return pass117(current, {
+              page: 'editor', binding: b, entry: 'presupuesto', dialog: null, undo: null,
+            });
+          }
+          default:
+            return null;
+        }
+      }
+      case 'editor': {
+        if (current.page !== 'editor' || !current.binding || current.dialog !== null) return null;
+        const b = current.binding;
+        const scope = b.pair.scope;
+        const ev = input.event;
+        if (!isObj(ev)) return null;
+        if (ev.sessionKey !== scope.session || ev.workshop !== scope.workshop
+          || ev.proposal !== scope.proposal || ev.option !== scope.option) return null;
+        const ek = ev.kind;
+        if (typeof ek !== 'string' || !EVENTS.has(ek as Event117['kind'])) return null;
+        if (ev.id !== undefined && ev.id !== null && typeof ev.id !== 'string') return null;
+        if (ev.value !== undefined && typeof ev.value !== 'string') return null;
+        const kind = ek as Event117['kind'];
+        if (kind === 'addLine') return pass117(current, { dialog: 'supply' });
+        if (kind === 'compare') {
+          if (b.pair.parts.length !== 1) return null;
+          return pass117(current, { dialog: 'second' });
+        }
+        if (kind === 'job') {
+          if (typeof ev.value !== 'string' || ev.value.length > 60) return null;
+          return pass117(current, { job: ev.value });
+        }
+        if (kind === 'channel') {
+          if (ev.id !== 'WhatsApp' && ev.id !== 'Instagram' && ev.id !== 'Mostrador' && ev.id !== 'Teléfono') return null;
+          return pass117(current, { channel: ev.id });
+        }
+        if (kind === 'name') {
+          if (typeof ev.value !== 'string') return null;
+          const part = b.pair.parts.find((p) => p.id === scope.option);
+          if (!part || part.model !== null) return null;
+          const names = new Map<string, string>(current.names);
+          if (ev.value === '') names.delete(scope.option);
+          else names.set(scope.option, ev.value);
+          return pass117(current, { names });
+        }
+        if (!isEdit117(kind)) return send117(input, current);
+        const prevPart = isSizeKind117(kind) ? activePart117(b.pair) : null;
+        const nb = update117(b, ctx, b.pair.scope, ev);
+        if (!nb || !owned117(nb, ctx, scope.proposal)) return null;
+        let undo: Workspace117['undo'] = null;
+        if (isSizeKind117(kind)) {
+          if (!prevPart || !revisionBumped117(b.pair, nb.pair)) return null;
+          previousSize117.set(nb, prevPart);
+          undo = 'size';
+        } else if (kind === 'removeOpt') undo = 'option';
+        else if ((kind === 'minus' || kind === 'qty') && activeLines117(nb) < activeLines117(b)) undo = 'line';
+        return pass117(current, { binding: nb, dialog: null, undo });
+      }
+      case 'close':
+        if (current.dialog === null) return null;
+        return pass117(current, { dialog: null });
+      case 'create':
+        if (current.dialog !== 'supply') return null;
+        return send117(input, { ...current, dialog: null });
+      case 'pick': {
+        if (current.dialog !== 'supply' || current.page !== 'editor' || !current.binding) return null;
+        const b = current.binding;
+        const scope = b.pair.scope;
+        if (!owned117(b, ctx, scope.proposal)) return null;
+        const id = nextId();
+        if (!nonEmpty(id)) return null;
+        const nb = insertSupply117(b, ctx, input.choice, id);
+        if (!nb || !owned117(nb, ctx, scope.proposal)) return null;
+        return pass117(current, { binding: nb, dialog: null, undo: null });
+      }
+      case 'second': {
+        if (current.dialog !== 'second' || current.page !== 'editor' || !current.binding) return null;
+        const b = current.binding;
+        const scope = b.pair.scope;
+        if (b.pair.parts.length !== 1 || !owned117(b, ctx, scope.proposal)) return null;
+        const id = nextId();
+        if (!nonEmpty(id)) return null;
+        const nb = addSecond117(b, ctx, input.choice, id);
+        if (!nb || !owned117(nb, ctx, scope.proposal)) return null;
+        return pass117(current, { binding: nb, dialog: null, undo: null });
+      }
+      case 'undo': {
+        if (current.page !== 'editor' || current.dialog !== null || !current.binding || current.undo === null) return null;
+        const b = current.binding;
+        if (current.undo === 'size') {
+          const prev = previousSize117.get(b);
+          if (!prev) return null;
+          const active = activePart117(b.pair);
+          if (!active || active.id !== prev.id || active.model !== prev.model) return null;
+          const pair = changePair117(b.pair, b.pair.scope, { kind: 'resize', size: prev.size, recipe: prev.recipe, status: prev.status });
+          if (!pair) return null;
+          const nb: Binding117 = { ...b, pair };
+          if (!owned117(nb, ctx, b.pair.scope.proposal)) return null;
+          return pass117(current, { binding: nb, dialog: null, undo: null });
+        }
+        const nb = undo117(b, ctx, b.pair.scope);
+        if (!nb || !owned117(nb, ctx, b.pair.scope.proposal)) return null;
+        return pass117(current, { binding: nb, dialog: null, undo: null });
+      }
+      case 'expire':
+        if (current.page !== 'editor' || current.dialog !== null || current.undo === null) return null;
+        return pass117(current, { undo: null });
+      case 'navigation': {
+        if (current.dialog !== null) return null;
+        const target = input.target;
+        if (typeof target !== 'string' || !TARGETS.has(target as WorkshopTarget117)) return null;
+        return send117(input, current);
+      }
+      default:
+        return null;
+    }
+  } catch {
+    return null;
+  }
+}

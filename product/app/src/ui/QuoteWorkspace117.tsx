@@ -1,0 +1,299 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { View, type ImageSourcePropType } from 'react-native';
+import { WorkshopFrame117 } from './WorkshopFrame117';
+import { QuoteHome117 } from './QuoteHomeScreen117';
+import { BudgetScreen117 } from './BudgetScreen117';
+import { EditorScreen117 } from './EditorScreen117';
+import { SupplyPicker117, SecondPicker117 } from './SupplyPicker117';
+import { EditorUndo117 } from './EditorUndo117';
+import { useSecondFocus117 } from './useSecondFocus117';
+import { read117, type Head117 } from '../quote/readEditor117';
+import { begin117, step117 } from '../quote/workspace117';
+import type { Handoff117, Input117, Workspace117 } from '../quote/workspace117';
+import type { Catalog117 } from '../quote/openEditor117';
+
+type Draft117 = ReturnType<typeof read117>;
+
+function removedLine(prev: NonNullable<Draft117>, next: NonNullable<Draft117>): string | null {
+  const oldOption = prev.options.find((option) => option.id === prev.active);
+  if (oldOption === undefined) return null;
+  const newOption = next.options.find((option) => option.id === next.active);
+  const nextIds = new Set((newOption?.lines ?? []).map((line) => line.id));
+  const removed = oldOption.lines.filter((line) => !nextIds.has(line.id));
+  if (removed.length !== 1) return null;
+  const line = removed[0];
+  return line === undefined ? null : line.name;
+}
+
+function isRemoval(prev: NonNullable<Draft117>, next: NonNullable<Draft117>): boolean {
+  if (prev.active === next.active && removedLine(prev, next) !== null) return true;
+  return !next.options.some((option) => option.id === prev.active);
+}
+
+type QuoteWorkspace117Props = {
+  ctx: Catalog117;
+  night: boolean;
+  textScale?: number;
+  accountName: string | null;
+  alerts: number;
+  late: number;
+  reducedMotion: boolean;
+  locked: boolean;
+  head: Head117;
+  nextId: () => string;
+  onHandoff: (handoff: Handoff117) => void;
+  onSuspend: (previous: Workspace117) => void;
+  flower?: ImageSourcePropType;
+  seasonLabel?: (id: string) => string | null;
+};
+
+export function QuoteWorkspace117({
+  ctx,
+  night,
+  textScale,
+  accountName,
+  alerts,
+  late,
+  reducedMotion,
+  locked,
+  head,
+  nextId,
+  onHandoff,
+  onSuspend,
+  flower,
+  seasonLabel,
+}: QuoteWorkspace117Props) {
+  const [shown, setShown] = useState<Workspace117>(() => begin117(ctx));
+  const currentRef = useRef<Workspace117>(shown);
+  const sessionRef = useRef(0);
+  const ctxEpochRef = useRef(0);
+  const mountedRef = useRef(true);
+  const lockedRef = useRef(locked);
+  const prevLockedRef = useRef(locked);
+  const onHandoffRef = useRef(onHandoff);
+  const nextIdRef = useRef(nextId);
+  const lastDraftRef = useRef<Draft117>(null);
+  const pendingSuspendRef = useRef<Workspace117 | null>(null);
+  const undoLabelRef = useRef('Opción retirada');
+  const lastUndoKindRef = useRef<'line' | 'option' | 'size' | null>(null);
+  const undoKeyRef = useRef(0);
+
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const pending = pendingSuspendRef.current;
+    if (pending === null) return;
+    pendingSuspendRef.current = null;
+    if (
+      pending.ctx.data.workshop === ctx.data.workshop &&
+      pending.ctx.data.sessionKey === ctx.data.sessionKey
+    ) {
+      onSuspend(pending);
+    }
+  });
+
+  onHandoffRef.current = onHandoff;
+  nextIdRef.current = nextId;
+
+  let state = shown;
+  if (shown.ctx !== ctx) {
+    const previous = currentRef.current;
+    const sameScope =
+      previous.ctx.data.workshop === ctx.data.workshop &&
+      previous.ctx.data.sessionKey === ctx.data.sessionKey;
+    if (sameScope && previous.ctx.key === ctx.key) {
+      state = { ...currentRef.current, ctx, dialog: null };
+      currentRef.current = state;
+      setShown(state);
+      ctxEpochRef.current += 1;
+      sessionRef.current += 1;
+    } else {
+      if (sameScope && previous.ctx.key !== ctx.key && previous.page === 'editor' && previous.binding !== null) {
+        pendingSuspendRef.current = previous;
+      }
+      state = begin117(ctx);
+      currentRef.current = state;
+      setShown(state);
+      ctxEpochRef.current += 1;
+      sessionRef.current += 1;
+      lastDraftRef.current = null;
+      undoLabelRef.current = 'Opción retirada';
+      lastUndoKindRef.current = null;
+      undoKeyRef.current = 0;
+    }
+  }
+
+  if (prevLockedRef.current !== locked) {
+    prevLockedRef.current = locked;
+    sessionRef.current += 1;
+  }
+  lockedRef.current = locked;
+  const token = sessionRef.current;
+
+  const draft = (() => {
+    if (state.page !== 'editor' || state.binding === null) return null;
+    const next = read117(state.binding, ctx, state.binding.pair.scope, {
+      ...head,
+      channels: ['WhatsApp','Instagram','Mostrador','Teléfono'],
+      ...(state.job !== undefined ? { job: state.job } : {}),
+      ...(state.channel !== undefined ? { channel: state.channel } : {}),
+    });
+    if (!next) return null;
+    return {
+      ...next,
+      options: next.options.map((option) =>
+        option.custom
+          ? { ...option, name: state.names?.get(option.id) ?? option.name }
+          : option,
+      ),
+    };
+  })();
+  const scale = textScale ?? 1;
+  const undoVisible = state.undo !== null && state.dialog === null && !locked;
+
+  let undoLabel = 'Opción retirada';
+  if (state.undo === null) {
+    undoLabelRef.current = undoLabel;
+    lastUndoKindRef.current = null;
+  } else {
+    if (lastUndoKindRef.current !== state.undo) {
+      undoLabelRef.current = undoLabel;
+      lastUndoKindRef.current = state.undo;
+    }
+    const prevDraft = lastDraftRef.current;
+    if (prevDraft !== null && draft !== null) {
+      if (state.undo === 'line') {
+        const name = removedLine(prevDraft, draft);
+        if (name !== null) undoLabelRef.current = `Quitaste ${name}`;
+      }
+      if (state.undo === 'size') {
+        const option = draft.options.find((option) => option.id === draft.active);
+        if (option !== undefined) undoLabelRef.current = `Receta de tamaño ${option.size}`;
+        const prevOption = prevDraft.options.find((option) => option.id === prevDraft.active);
+        if (prevOption?.sizeId !== option?.sizeId) undoKeyRef.current += 1;
+      } else if (isRemoval(prevDraft, draft)) {
+        undoKeyRef.current += 1;
+      }
+    }
+    undoLabel = undoLabelRef.current;
+  }
+  lastDraftRef.current = draft;
+
+  useSecondFocus117(draft, undoVisible, locked);
+
+  const run = (input: Input117): boolean => {
+    if (!mountedRef.current || lockedRef.current || token !== sessionRef.current) return false;
+    const result = step117(currentRef.current, state, ctx, input, nextIdRef.current);
+    if (result === null) return false;
+    currentRef.current = result.state;
+    setShown(result.state);
+    if (result.handoff !== null) onHandoffRef.current(result.handoff);
+    return true;
+  };
+
+  const close = (dialog: 'supply' | 'second'): void => {
+    if (currentRef.current.dialog !== dialog) return;
+    run({ kind: 'close' });
+  };
+
+  const renderKey = JSON.stringify([ctx.key, ctx.data.workshop, ctx.data.sessionKey]) ?? '';
+
+  return (
+    <View
+      style={{ flex: 1, minHeight: 0, display: locked ? 'none' : 'flex' }}
+      accessibilityElementsHidden={locked}
+      importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+      pointerEvents={locked ? 'none' : 'auto'}
+    >
+    <WorkshopFrame117
+      key={`${renderKey}:${ctxEpochRef.current}`}
+      current="home"
+      onOpen={(target) => {
+        run({ kind: 'navigation', target });
+      }}
+      night={night}
+      reducedMotion={reducedMotion}
+      textScale={scale}
+      accountName={accountName}
+      alerts={alerts}
+      late={late}
+    >
+      {state.page === 'home' ? (
+        <QuoteHome117
+          data={ctx.data}
+          night={night}
+          textScale={scale}
+          onOpen={(action) => {
+            run({ kind: 'home', action });
+          }}
+          flower={flower}
+        />
+      ) : state.page === 'budget' ? (
+        <BudgetScreen117
+          data={ctx.data}
+          night={night}
+          textScale={scale}
+          onOpen={(action) => {
+            run({ kind: 'budget', action });
+          }}
+        />
+      ) : draft !== null ? (
+        <EditorScreen117
+          draft={draft}
+          night={night}
+          textScale={scale}
+          onEvent={(event) => {
+            run({ kind: 'editor', event });
+          }}
+        />
+      ) : null}
+
+      {state.page === 'editor' && state.binding !== null && state.dialog === 'supply' ? (
+        <SupplyPicker117
+          state={state.binding}
+          ctx={ctx}
+          night={night}
+          textScale={scale}
+          onClose={() => close('supply')}
+          onPick={(choice) => run({ kind: 'pick', choice })}
+          onCreate={() => {
+            run({ kind: 'create' });
+          }}
+          seasonLabel={seasonLabel}
+        />
+      ) : null}
+
+      {state.page === 'editor' && state.binding !== null && state.dialog === 'second' ? (
+        <SecondPicker117
+          state={state.binding}
+          ctx={ctx}
+          night={night}
+          textScale={scale}
+          onClose={() => close('second')}
+          onPick={(choice) => run({ kind: 'second', choice })}
+        />
+      ) : null}
+
+      {state.page === 'editor' && undoVisible && state.undo !== null ? (
+        <EditorUndo117
+          key={`${state.undo}:${undoKeyRef.current}`}
+          label={undoLabel}
+          onUndo={() => {
+            run({ kind: 'undo' });
+          }}
+          onExpire={() => {
+            run({ kind: 'expire' });
+          }}
+          night={night}
+          textScale={scale}
+        />
+      ) : null}
+    </WorkshopFrame117>
+    </View>
+  );
+}
