@@ -4,9 +4,9 @@ Más enumera Mi cuenta y Ayuda y recorrido sin destino conectado en la web v1.17
 
 ## What Changes
 
-- Abrir Mi cuenta desde Más y desde el ícono de cuenta de la cabecera. Sin cuenta: «Iniciar sesión» y «Crear cuenta», con la recuperación de contraseña de #520 y la ventana de P-40 y P-43 para lo hecho sin cuenta. Con cuenta: nombre, rol y límites, Guardado, Cambiar contraseña, Cambiar de cuenta, Cerrar sesión y, al final, Borrar mi cuenta con contraseña.
-- Reutilizar las operaciones de `useSession` y los textos de `accountCopy.ts`, `switchCopy.ts` y `DeviceScreen` (P-21 B, P-25 B-R2, P-13, P-40 y P-43). Una solicitud pendiente o una cuenta sin acceso (#557) recibe su aviso y no ve datos del taller.
-- Abrir Ayuda y recorrido con `HelpScreen`: volver a ver la bienvenida, lo que guardas, revisar que todo guarde bien y la versión instalada leída de `app.json` (0.6.3 con #551).
+- Abrir Mi cuenta desde Más y desde el ícono de cuenta de la cabecera con el bloque de v1.17. Sin cuenta: «Sin cuenta», «Iniciar sesión» y «Crear cuenta», con la recuperación de #520 y la ventana de P-40 y P-43. Con cuenta: retrato, nombre, rol, correo y «Sobre mí», «Editar perfil», «Mis permisos» para colaboradoras, «Cambiar de cuenta» y «Cerrar sesión», y después «Cambiar contraseña» y «Borrar mi cuenta» con los textos autorizados.
+- Guardar el perfil propio en el servidor: nombre de hasta 36, «Sobre mí» de hasta 140 y foto 240 × 240 JPEG de hasta 30 KB, solo de la propia cuenta. Una cuenta sin acceso (#557) puede borrarse antes de los 90 días.
+- Abrir Ayuda y recorrido con «Volver a ver», los temas de ayuda de v1.17 sin los simuladores de la demo, «Supuestos de operación» con las reglas reales, lo de `HelpScreen` y la versión leída de `app.json` (0.6.3 con #551). Las diferencias con v1.17 se anotan en `descartadas.md`.
 
 ## Capabilities
 
@@ -16,4 +16,4 @@ Más enumera Mi cuenta y Ayuda y recorrido sin destino conectado en la web v1.17
 
 ## Impact
 
-[#562](https://github.com/IgnacioBarEsp/maca-cotizador/issues/562). Toca los destinos web de Más y de la cabecera; la sesión, el servidor de cuentas y la entrada de #520 se reutilizan sin campos nuevos. Depende de #520 (cerrado), de #551 para la versión 0.6.3 y de #557 para Personas y el estado `sin_acceso`. Fuera de alcance: Personas del taller (#557), las preferencias del dispositivo (#548), las preguntas frecuentes con contacto de P-24 y cambios en el servidor de cuentas.
+[#562](https://github.com/IgnacioBarEsp/maca-cotizador/issues/562). Toca los destinos web de Más y de la cabecera y agrega `bio` y `photo` a la tabla `accounts` con una escritura del perfil propio; la sesión, el resto del servidor de cuentas y la entrada de #520 se reutilizan. Depende de #520 (cerrado), de #551 para la versión 0.6.3 y de #557 para Personas y el estado `sin_acceso`. Fuera de alcance: Personas del taller (#557), las preferencias del dispositivo (#548), las preguntas frecuentes con contacto de P-24 y los simuladores de la demo.

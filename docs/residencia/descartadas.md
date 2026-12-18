@@ -214,6 +214,12 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #562 · Mi cuenta y Ayuda y recorrido
+
+Mi cuenta de v1.17 no trae «Cambiar contraseña» ni «Borrar mi cuenta». La aplicación conectada los conserva después de «Cerrar sesión», con los textos ya autorizados (P-21 y P-25): cambiar la contraseña es parte de la seguridad de la cuenta y borrarla es el derecho de cada persona a quitar sus datos. «Guardado» no va en Mi cuenta; el conteo de cambios apartados se dice en la confirmación de «Cerrar sesión».
+
+En Ayuda y recorrido se descartan la fila «Probar avisos y errores · Sin cambiar datos del taller», porque es un simulador de la demo como «Probar movimientos y sonidos», los temas «Para probar un error» y «Alcance de la demo», la mención a «Simular envío» en «Primera visita y regreso» y las simulaciones de «Pruebas sin cuenta», que conserva solo «Vaciar el espacio sin cuenta». «Supuestos de operación» muestra las reglas reales del taller en lugar de valores fijos.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

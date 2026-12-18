@@ -36,7 +36,7 @@
       "id": "authorization-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Solo la cuenta dueña borra la suya y la última administradora no se borra.",
+      "justification": "Solo la cuenta dueña cambia su perfil y borra la suya; la última administradora no se borra.",
       "profileCondition": "auth-security"
     },
     {
@@ -57,7 +57,7 @@
       "id": "contract-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Entrar, pedir cuenta, recuperar contraseña y borrar la cuenta con las rutas existentes.",
+      "justification": "Entrar, pedir cuenta, recuperar contraseña, guardar el perfil propio y borrar la cuenta.",
       "profileCondition": "backend-api"
     },
     {
@@ -85,14 +85,14 @@
       "id": "migration-forward-test",
       "status": "pending",
       "evidence": null,
-      "justification": "Sin migración: mismas cuentas, sesión y almacenamiento local; se confirma al aplicar.",
+      "justification": "Migración que solo agrega bio y photo a accounts; filas existentes intactas.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "migration-rollback-test",
       "status": "pending",
       "evidence": null,
-      "justification": "Sin migración; la reversión se prueba volviendo a mostrar el aviso de pendiente.",
+      "justification": "Dejar de leer y escribir bio y photo; quedan vacías o se borran con la cuenta.",
       "profileCondition": "data-migration-sync"
     },
     {
@@ -231,7 +231,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-account-help-web-v117/design.md",
-      "justification": "Dos preguntas abiertas en design.md: textos de v1.17 y baja propia en sin_acceso.",
+      "justification": "Diferencias con v1.17 anotadas en docs/residencia/descartadas.md y en design.md.",
       "profileCondition": "documentation"
     },
     {
@@ -303,7 +303,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-account-help-web-v117/design.md",
-      "justification": "Rutas de cuentas existentes sin campos nuevos.",
+      "justification": "Escritura nueva del perfil propio con topes de nombre, bio y foto.",
       "profileCondition": "backend-api"
     },
     {
@@ -343,7 +343,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-account-help-web-v117/design.md",
-      "justification": "Borrar la cuenta, olvido de solicitudes rechazadas y sin_acceso a 90 días.",
+      "justification": "Foto y bio solo de la propia cuenta, visibles para ella y administradoras, borradas con la cuenta y en los olvidos de 30 y 90 días.",
       "profileCondition": "data-migration-sync"
     }
   ],

@@ -2,22 +2,51 @@
 
 ### Requirement: Open my account on the web
 
-The workshop SHALL open Mi cuenta from its row in Más and from the account icon of the header, and SHALL show the sign-in and sign-up forms without an account or the person's name, role, limits and account actions with an account, using the authorized account texts.
+The workshop SHALL open Mi cuenta from its row in Más and from the account icon of the header, and SHALL show the v1.17 account screen: Sin cuenta with Iniciar sesión and Crear cuenta without an account, or the portrait, name, role, e-mail, bio and account actions with an account.
 
 #### Scenario: Open without an account
 
 - **WHEN** a person without an account opens Mi cuenta
-- **THEN** the screen offers Iniciar sesión and Crear cuenta, and while one form is open it shows only that form
+- **THEN** the screen shows Sin cuenta, says that what she does stays on this phone, and offers Iniciar sesión and Crear cuenta
 
 #### Scenario: Open with an account
 
 - **WHEN** a signed-in florist opens Mi cuenta from Más or from the header
-- **THEN** the screen shows her name, her role and limits, Guardado, Cambiar contraseña, Cambiar de cuenta, Cerrar sesión and, last and apart, Borrar mi cuenta
+- **THEN** the screen shows her photo or initial, her name, Administradora or Colaboradora, her e-mail and bio, Editar perfil, Cambiar de cuenta and Cerrar sesión, and after them Cambiar contraseña and Borrar mi cuenta
+
+#### Scenario: A collaborator reads her permissions
+
+- **WHEN** a collaborator opens Mis permisos
+- **THEN** it says that she can quote, register clients and consult the workshop, and names what an administrator changes; an administrator does not see Mis permisos
 
 #### Scenario: A collaborator reaches Personas
 
 - **WHEN** a florist who is not an administrator opens the Personas destination
 - **THEN** the screen shows Mi cuenta and no account of another person
+
+### Requirement: Edit my profile
+
+Editar perfil SHALL let a signed-in florist change only her own photo, name and bio, with a name of at most 36 characters not used by another active account of the workshop, a bio of at most 140 characters, and a photo cropped to 240 × 240 JPEG of at most 30 KB.
+
+#### Scenario: Save the profile
+
+- **WHEN** the florist picks a photo, writes a valid name and bio and chooses Guardar perfil
+- **THEN** her own account stores them and the screen says Perfil guardado
+
+#### Scenario: Photo that cannot be read
+
+- **WHEN** the chosen file cannot be opened as an image or stays above 30 KB after cropping
+- **THEN** the sheet says No se pudo abrir esa foto. Prueba otra. and nothing is saved
+
+#### Scenario: Name already used
+
+- **WHEN** the name is empty or equals the name of another active account of the workshop
+- **THEN** the sheet says Escribe un nombre distinto. Puedes añadir un apellido. and nothing is saved
+
+#### Scenario: Another account tries to change the profile
+
+- **WHEN** a request tries to change the profile of a different account
+- **THEN** the server refuses it and no profile changes
 
 ### Requirement: Sign in or create an account without losing local work
 
@@ -26,7 +55,7 @@ Signing in or creating an account from Mi cuenta SHALL follow the rules of the v
 #### Scenario: Request an account
 
 - **WHEN** a person sends Crear cuenta with a valid new password
-- **THEN** the screen says that an administrator approves the account and shows no workshop data until the account is approved
+- **THEN** the screen says that an administrator reviews the request and shows no workshop data until the account is approved
 
 #### Scenario: Sign in with local work
 
@@ -36,7 +65,7 @@ Signing in or creating an account from Mi cuenta SHALL follow the rules of the v
 #### Scenario: An account without access signs in
 
 - **WHEN** an account that is pending or without access signs in
-- **THEN** the screen says it has no access to this workshop yet or anymore and shows no workshop data
+- **THEN** the screen says it has no access to this workshop yet or anymore, shows no workshop data, and an account without access can still delete itself with its password
 
 ### Requirement: Sign out and delete my account safely
 
@@ -45,7 +74,7 @@ Cerrar sesión and Borrar mi cuenta SHALL say what happens to unsent work on thi
 #### Scenario: Sign out with unsent changes
 
 - **WHEN** a florist with two unsent changes chooses Cerrar sesión
-- **THEN** the confirmation says that 2 unsent changes stay set aside on this browser until she signs in again, and nothing is erased
+- **THEN** the confirmation says that 2 unsent changes stay set aside on this phone until she signs in again, and nothing is erased
 
 #### Scenario: Delete the account
 
@@ -60,16 +89,26 @@ Cerrar sesión and Borrar mi cuenta SHALL say what happens to unsent work on thi
 #### Scenario: Leave or switch the account
 
 - **WHEN** the session signs out, switches account, deletes the account or is revoked
-- **THEN** no data of the previous account remains on screen
+- **THEN** no data of the previous account, photo included, remains on screen
 
 ### Requirement: Open help and the walkthrough
 
-Ayuda y recorrido SHALL let a florist replay the welcome, read where her work is kept, check that everything saves, and read the installed version taken from app.json.
+Ayuda y recorrido SHALL offer the v1.17 replays, the help topics without the demo simulators, real workshop values in the operating assumptions, the storage check and the installed version taken from app.json.
 
-#### Scenario: Replay the welcome
+#### Scenario: Replay a walkthrough
 
-- **WHEN** the florist chooses Volver a ver la bienvenida
-- **THEN** the v1.17 entry opens with a way back to the workshop and her session stays as it was
+- **WHEN** the florist chooses Recorrer el taller, Bienvenida or Cómo sale el precio under Volver a ver
+- **THEN** that walkthrough opens with a way back and no workshop data changes
+
+#### Scenario: Read the operating assumptions
+
+- **WHEN** the florist opens Supuestos de operación
+- **THEN** the deposit, lead time, shifts and periods shown are the ones saved in the workshop rules
+
+#### Scenario: Empty the space without an account
+
+- **WHEN** a person without an account chooses Vaciar el espacio sin cuenta
+- **THEN** a confirmation states what is erased from this phone, and nothing of any account is touched
 
 #### Scenario: Read the version
 
