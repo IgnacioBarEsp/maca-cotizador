@@ -15,6 +15,7 @@ import {
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -299,6 +300,10 @@ async function planOperation(
         if (op.fields.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
         const snapshotProblem = quoteShareSnapshot(op.fields);
         if (snapshotProblem) return invalid(op, snapshotProblem, null);
+        if (op.fields.draft117 != null) {
+          const workshop = env.isolatedWorkshop?.id;
+          if (typeof workshop !== 'string' || !readPaired117(op.fields, { workshop, proposal: op.entityId, session: 'server' })) return invalid(op, 'bad_fields:draft117:datos', null);
+        }
         const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
         if (dateProblem) return invalid(op, dateProblem, null);
         const clientProblem = await deletedClientProblem(env, op.fields.clientId);
@@ -379,6 +384,31 @@ async function planOperation(
       if (mergedProblem) return invalid(op, mergedProblem, current);
       const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
       if (op.entity === 'quote') {
+        const beforeDraft117 = before.draft117;
+        const mergedDraft117 = merged.draft117;
+        if (beforeDraft117 != null || mergedDraft117 != null) {
+          const workshop = env.isolatedWorkshop?.id;
+          if (
+            typeof workshop !== 'string'
+            || merged.entry !== before.entry
+            || merged.useSeasonPrices !== before.useSeasonPrices
+          ) {
+            return invalid(op, 'bad_fields:draft117:datos', current);
+          }
+          const owner = { workshop, proposal: op.entityId, session: 'server' } as const;
+          const decodedBefore117 = readPaired117(before, owner);
+          const decodedMerged117 = readPaired117(merged, owner);
+          const decodedFields117 = readPaired117(op.fields, owner);
+          if (
+            decodedBefore117 == null
+            || decodedMerged117 == null
+            || decodedFields117 == null
+            || !Object.hasOwn(op.fields, 'draft117')
+            || decodedBefore117.parts.some((part) => !decodedMerged117.parts.some((candidate) => candidate.id === part.id))
+          ) {
+            return invalid(op, 'bad_fields:draft117:datos', current);
+          }
+        }
         const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso))
           ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
@@ -408,6 +438,9 @@ async function planOperation(
 
     case 'delete': {
       if (!current) return invalid(op, 'unknown_record', null);
+      if (op.entity === 'quote' && parseFields(current).draft117 != null) {
+        return invalid(op, 'bad_fields:draft117:datos', current);
+      }
       if (current.deleted_at) return { opId: op.opId, status: 'applied', record: toRemote(current) };
       const clientDelete = op.entity === 'client';
       if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
@@ -525,6 +558,7 @@ async function prepareOrder(
   if (op.counterQuote) {
     if (origin !== 'mostrador') return invalid(op, 'bad_quote_origin', null);
     const counter = op.counterQuote;
+    if (before?.draft117 != null || op.counterQuote?.fields.draft117 != null) return invalid(op, 'bad_fields:draft117:datos', null);
     if (quote && before?.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
     // The retention cleared the draft: a counter sale would write its personal fields back (D-019, #97).
     if (before?.anonymizedAt) return invalid(op, 'anonymized', null);

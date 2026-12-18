@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import type { Fields } from '../src/protocol/types';
+import type { Scope117 } from '../src/domain/recipe-edit117';
+import type { Pair117, Part117 } from '../src/domain/quote-options117';
+import { pairedFields117, readPaired117 } from '../src/domain/paired-quote117';
+import type { Header117, Origin117 } from '../src/domain/paired-quote117';
+import { anonymizeFields, validateRecord, writesPersonalField } from '../src/domain/dictionary';
+
+const ISO = '2026-12-01T10:00:00.000Z';
+
+const scope = (option: string): Scope117 => ({
+  workshop: 'w',
+  proposal: 'q',
+  session: 's',
+  option,
+  revision: 0,
+});
+
+const makePart = (
+  id: string,
+  intent: Part117['intent'],
+  model: string | null = `model-${id}`,
+  size: string | null = `size-${id}`,
+  photoKey: string | null = null,
+  description = `description-${id}-private`,
+  status: Part117['status'] = 'ready',
+): Part117 => ({
+  id,
+  model,
+  size,
+  recipe: {
+    scope: { workshop: 'w', proposal: 'q', session: 's', option: id, revision: 0 },
+    rows: [
+      {
+        id: `row-${id}`,
+        line: {
+          type: 'material',
+          measure: 'unidad',
+          qty: '2',
+          materialId: 'x',
+          name: 'Rosa',
+          kind: 'flor',
+          recipeUnit: 'pieza',
+          packagePriceCents: 200,
+          unitsPerPackage: 1,
+          applyFactor: true,
+          seasonApplied: false,
+          note: 'private-marker',
+        },
+      },
+    ],
+  },
+  intent,
+  status,
+  description,
+  photoKey,
+});
+
+const makePair = (parts: readonly Part117[], option = 'b'): Pair117 => ({
+  scope: scope(option),
+  parts,
+  budget: 70000,
+  factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+});
+
+const PART_A = makePart('a', { kind: 'auto' });
+const PART_B = makePart('b', {
+  kind: 'fixed',
+  cents: 900,
+  source: 'typed',
+  reason: 'reason-private',
+});
+const PAIR = makePair([PART_A, PART_B]);
+
+const OWNER: Origin117 = { workshop: 'w', proposal: 'q', session: 's' };
+const HEADER: Header117 = {
+  createdBy: 'synthetic-author',
+  createdAt: ISO,
+  entry: 'presupuesto',
+  useSeasonPrices: false,
+};
+
+const EXPECTED_KEYS = [
+  'budgetCents',
+  'costCents',
+  'createdAt',
+  'createdBy',
+  'draft117',
+  'effectiveFactor',
+  'entry',
+  'finalPriceCents',
+  'lines',
+  'modelId',
+  'references',
+  'shareImage',
+  'status',
+  'title',
+  'useSeasonPrices',
+  'variantId',
+];
+
+const fieldsOrFail = (value: Fields | null): Fields => {
+  expect(value).not.toBeNull();
+  return value ?? {};
+};
+
+const makeFields = (): Fields =>
+  fieldsOrFail(pairedFields117(PAIR, scope('b'), HEADER));
+
+const omit = (source: Fields, keys: readonly string[]): Fields => {
+  const next: Fields = { ...source };
+  for (const key of keys) delete next[key];
+  return next;
+};
+
+describe('paired-quote117', () => {
+  it('projects exact active b fields and restores the pair', () => {
+    const fields = makeFields();
+
+    expect(validateRecord('quote', fields)).toBeNull();
+    expect(Object.keys(fields).sort()).toEqual(EXPECTED_KEYS);
+    expect(fields.createdBy).toBe(HEADER.createdBy);
+    expect(fields.createdAt).toBe(HEADER.createdAt);
+    expect(fields.entry).toBe(HEADER.entry);
+    expect(fields.useSeasonPrices).toBe(HEADER.useSeasonPrices);
+    expect(fields.status).toBe('borrador');
+    expect(fields.shareImage).toBe(false);
+    expect(fields.title).toBe('Cotización');
+    expect(fields.modelId).toBe('model-b');
+    expect(fields.variantId).toBe('size-b');
+    expect(fields.budgetCents).toBe(70000);
+    expect(fields.costCents).toBe(400);
+    expect(fields.finalPriceCents).toBe(900);
+    expect(typeof fields.draft117).toBe('string');
+    expect(typeof fields.lines).toBe('string');
+    expect(typeof fields.references).toBe('string');
+
+    const lines = fields.lines;
+    if (typeof lines === 'string') {
+      expect(lines).not.toContain('private-marker');
+      expect(lines).not.toContain('"note"');
+      expect(lines).toContain('Rosa');
+    }
+
+    for (const forbidden of ['note', 'description', 'finalReason', 'contact', 'photo']) {
+      expect(forbidden in fields).toBe(false);
+    }
+
+    for (const key of ['createdBy', 'createdAt', 'entry', 'title', 'modelId', 'variantId', 'lines', 'references']) {
+      const value = fields[key];
+      if (typeof value === 'string') {
+        expect(value).not.toContain('private-marker');
+        expect(value).not.toContain('description-b-private');
+        expect(value).not.toContain('reason-private');
+      }
+    }
+
+    const restored = readPaired117(fields, OWNER);
+    expect(restored).toEqual(PAIR);
+    expect(restored?.parts.find((part) => part.id === 'a')?.intent).toEqual({ kind: 'auto' });
+    expect(restored?.parts.find((part) => part.id === 'b')?.intent).toEqual({
+      kind: 'fixed',
+      cents: 900,
+      source: 'typed',
+      reason: 'reason-private',
+    });
+    const restoredS2 = readPaired117(fields, { ...OWNER, session: 's2' });
+    expect(restoredS2).not.toBeNull();
+    const sessions: string[] = [];
+    const collectSessions = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        value.forEach(collectSessions);
+      } else if (value !== null && typeof value === 'object') {
+        for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+          if (key === 'session' && typeof nested === 'string') sessions.push(nested);
+          collectSessions(nested);
+        }
+      }
+    };
+    collectSessions(restoredS2);
+    expect(sessions).toHaveLength(3);
+    expect(sessions.every((session) => session === 's2')).toBe(true);
+    expect(JSON.stringify(fields)).not.toContain('session');
+  });
+
+  it('rejects wrong workshop and proposal', () => {
+    const fields = makeFields();
+    const expected = scope('b');
+
+    expect(pairedFields117(PAIR, { ...expected, workshop: 'w2' }, HEADER)).toBeNull();
+    expect(pairedFields117(PAIR, { ...expected, proposal: 'q2' }, HEADER)).toBeNull();
+    expect(readPaired117(fields, { ...OWNER, workshop: 'w2' })).toBeNull();
+    expect(readPaired117(fields, { ...OWNER, proposal: 'q2' })).toBeNull();
+  });
+
+  it('rejects corrupted projection and extra fields', () => {
+    const fields = makeFields();
+
+    expect(readPaired117({ ...fields, modelId: 'model-x' }, OWNER)).toBeNull();
+    expect(readPaired117({ ...fields, lines: '[]' }, OWNER)).toBeNull();
+
+    const extra: Fields = { ...fields, extra: true };
+    expect(validateRecord('quote', extra)).not.toBeNull();
+    expect(readPaired117(extra, OWNER)).toBeNull();
+  });
+
+  it('rejects bad inactive amount, attachments, missing presentation, oversized payload, and sent status', () => {
+    const fields = makeFields();
+
+    expect(readPaired117({ ...fields, finalPriceCents: 1040 }, OWNER)).toBeNull();
+
+    const photoPair = makePair([
+      makePart('a', { kind: 'auto' }, 'model-a', 'size-a', 'photo-key'),
+      PART_B,
+    ]);
+    expect(pairedFields117(photoPair, scope('b'), HEADER)).toBeNull();
+
+    expect(
+      readPaired117(
+        omit(fields, ['title', 'status', 'shareImage', 'modelId', 'variantId']),
+        OWNER,
+      ),
+    ).toBeNull();
+    expect(readPaired117({ ...fields, draft117: 'x'.repeat(1_000_000) }, OWNER)).toBeNull();
+    expect(readPaired117({ ...fields, status: 'enviada' }, OWNER)).toBeNull();
+  });
+
+  it('rejects corrupt inactive price', () => {
+    const fields = makeFields();
+    const draft = fields.draft117;
+    expect(typeof draft).toBe('string');
+    if (typeof draft !== 'string') return;
+
+    const parsed = JSON.parse(draft) as { parts?: { priceCents?: unknown }[] };
+    const first = parsed.parts?.[0];
+    expect(first).toBeDefined();
+    if (first === undefined) return;
+    expect(Number.isInteger(first.priceCents)).toBe(true);
+    first.priceCents = Number(first.priceCents) + 1;
+
+    expect(readPaired117({ ...fields, draft117: JSON.stringify(parsed) }, OWNER)).toBeNull();
+  });
+
+  it('anonymizes private draft without note leaks and blocks reinsertion', () => {
+    const fields = makeFields();
+    const anon = anonymizeFields('quote', { ...fields }, ISO);
+
+    expect(anon).not.toHaveProperty('draft117');
+    expect(anon.draft117).toBeUndefined();
+
+    const text = JSON.stringify(anon);
+    expect(text).not.toContain('private-marker');
+    expect(text).not.toContain('description-b-private');
+    expect(text).not.toContain('reason-private');
+
+    expect(writesPersonalField('quote', anon)).toBe(false);
+
+    const draft = fields.draft117;
+    expect(typeof draft).toBe('string');
+    if (typeof draft !== 'string') return;
+
+    const reinserted: Fields = { ...anon, draft117: draft };
+    expect(writesPersonalField('quote', reinserted)).toBe(true);
+  });
+});
