@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const flow = (name) => readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8');
@@ -327,5 +327,132 @@ describe('QA es la producción del taller (D-063)', () => {
       assert.match(triggers(text), /workflow_dispatch:/);
       assert.match(text, /inputs\.confirmar == 'produccion'/);
     }
+  });
+});
+
+// Encargo del orquestador (D-063): «Publicar taller (producción)» pone BACKUP_PUBLIC_JWK desde QA_BACKUP_PUBLIC_JWK,
+// como deploy-produccion.yml con PROD_BACKUP_PUBLIC_JWK. Sin la llave el cron escribe sin_llave: falta = error.
+describe('Llave pública del respaldo al publicar el taller (D-063)', () => {
+  const text = flow('deploy-qa.yml');
+  const call = 'if ! node scripts/produccion.mjs llave-taller --config "$config" >>"$GITHUB_STEP_SUMMARY"; then';
+
+  it('la configuración exige QA_BACKUP_PUBLIC_JWK como error, no como SKIP', () => {
+    const configuration = job(text, 'configuration');
+    assert.match(configuration, /QA_BACKUP_PUBLIC_JWK: \$\{\{ secrets\.QA_BACKUP_PUBLIC_JWK \}\}/);
+    const loop = configuration.match(/for name in ([^;]+);/);
+    assert.ok(loop, 'falta la lista de secretos que dan SKIP');
+    assert.ok(!loop[1].includes('QA_BACKUP_PUBLIC_JWK'), 'una llave ausente no puede ser SKIP');
+    const missing = configuration.indexOf('elif [[ -z "${QA_BACKUP_PUBLIC_JWK//[[:space:]]/}" ]]; then');
+    assert.ok(missing > 0, 'falta la comprobación de la llave');
+    assert.match(configuration.slice(missing, missing + 400), /::error::Falta QA_BACKUP_PUBLIC_JWK[\s\S]*?exit 1/);
+    assert.ok(missing < configuration.indexOf('echo "ready=true"'), 'antes de dar la configuración por lista');
+  });
+
+  it('la publicación lee el secreto del entorno qa y nunca el de la producción de reserva', () => {
+    const deploy = job(text, 'deploy');
+    assert.match(deploy, /environment: qa/);
+    assert.match(deploy, /QA_BACKUP_PUBLIC_JWK: \$\{\{ secrets\.QA_BACKUP_PUBLIC_JWK \}\}/);
+    assert.ok(!/PROD_BACKUP_PUBLIC_JWK/.test(text.replace(/^\s*#.*$/gm, '')), 'no usa la llave de la reserva');
+    assert.ok(!/config\.vars\.BACKUP_PUBLIC_JWK\s*=/.test(deploy), 'la llave sale limpia del script, no se copia tal cual');
+  });
+
+  it('comprueba y pone la llave antes de empaquetar y de migrar; si falla, no migra', () => {
+    const deploy = job(text, 'deploy');
+    const at = deploy.indexOf(call);
+    assert.ok(at > 0, 'falta llave-taller con su comprobación');
+    assert.ok(deploy.indexOf("writeFileSync('wrangler.deploy.jsonc'") < at, 'después de armar la copia');
+    for (const later of ['wrangler deploy --dry-run', 'd1 migrations list DB --remote', 'd1 migrations apply DB --remote', 'sembrar-marcas', 'if wrangler deploy >']) {
+      assert.ok(at < deploy.indexOf(later), `antes de ${later}`);
+    }
+    assert.match(deploy.slice(at, at + 400), /No se migró nada\."\n\s+exit 1/);
+  });
+
+  it('no enciende el vigilante: RESPALDO_TALLER_ACTIVO no se toca al publicar', () => {
+    assert.ok(!/vars\.RESPALDO_TALLER_ACTIVO/.test(text));
+    assert.match(flow('vigilar-respaldo-produccion.yml'), /if: vars\.RESPALDO_TALLER_ACTIVO == 'true' && !inputs\.probar_aviso/);
+  });
+
+  describe('produccion.mjs llave-taller', () => {
+    let publicJwk;
+    let canonical;
+    let privateJwk;
+    let shortJwk;
+    let main;
+    const base = { name: 'worker-ficticio', vars: { FIREBASE_PROJECT_ID: 'firebase-ficticio', WORKSHOP_ID: 'taller-ficticio' } };
+    const work = mkdtempSync(join(tmpdir(), 'llave-taller-'));
+    const copy = (name) => {
+      const path = join(work, name);
+      writeFileSync(path, JSON.stringify(base), { mode: 0o600 });
+      return path;
+    };
+    const capture = () => {
+      const lines = [];
+      return { lines, print: (line) => lines.push(line) };
+    };
+
+    before(async () => {
+      ({ main } = await import('./produccion.mjs'));
+      const algorithm = { name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+      const pair = await crypto.subtle.generateKey(algorithm, true, ['wrapKey', 'unwrapKey']);
+      publicJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', pair.publicKey));
+      const { n, e } = JSON.parse(publicJwk);
+      canonical = JSON.stringify({ kty: 'RSA', n, e, alg: 'RSA-OAEP-256' });
+      privateJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey));
+      const small = await crypto.subtle.generateKey({ ...algorithm, modulusLength: 2048 }, true, ['wrapKey', 'unwrapKey']);
+      shortJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', small.publicKey));
+    });
+    after(() => rmSync(work, { recursive: true, force: true }));
+
+    it('pone la llave limpia en vars y conserva lo demás; imprime solo la huella', async () => {
+      const path = copy('ok.json');
+      const out = capture();
+      assert.equal(await main(['llave-taller', '--config', path], { env: { QA_BACKUP_PUBLIC_JWK: `  ${publicJwk}\n` }, print: out.print }), 0);
+      const written = JSON.parse(readFileSync(path, 'utf8'));
+      assert.equal(written.vars.BACKUP_PUBLIC_JWK, canonical);
+      assert.equal(written.vars.WORKSHOP_ID, 'taller-ficticio');
+      assert.equal(written.vars.FIREBASE_PROJECT_ID, 'firebase-ficticio');
+      assert.equal(written.name, 'worker-ficticio');
+      assert.equal(out.lines.length, 1);
+      assert.match(out.lines[0], /^PASS llave pública de respaldo del taller \(QA_BACKUP_PUBLIC_JWK\)\. Huella: [A-Za-z0-9_-]{43}$/);
+      assert.ok(!out.lines[0].includes(JSON.parse(publicJwk).n), 'no imprime la llave');
+    });
+
+    for (const [label, env, reason] of [
+      ['sin el secreto', {}, /falta QA_BACKUP_PUBLIC_JWK$/],
+      ['con el secreto en blanco', { QA_BACKUP_PUBLIC_JWK: '  \n' }, /falta QA_BACKUP_PUBLIC_JWK$/],
+      ['con la llave privada', 'privada', /QA_BACKUP_PUBLIC_JWK trae la parte privada \(d,p,q,dp,dq,qi\); usa solo la llave pública$/],
+      ['con una llave corta', 'corta', /QA_BACKUP_PUBLIC_JWK no es válida: el Worker no la acepta/],
+      ['con texto que no es JSON', { QA_BACKUP_PUBLIC_JWK: 'no-es-json' }, /QA_BACKUP_PUBLIC_JWK no es válida: no es JSON$/],
+    ]) {
+      it(`falla ${label}, sin tocar la copia ni mostrar la llave`, async () => {
+        const values = env === 'privada' ? { QA_BACKUP_PUBLIC_JWK: privateJwk } : env === 'corta' ? { QA_BACKUP_PUBLIC_JWK: shortJwk } : env;
+        const path = copy(`falla-${label.replace(/\W+/g, '-')}.json`);
+        const before = readFileSync(path, 'utf8');
+        const out = capture();
+        assert.equal(await main(['llave-taller', '--config', path], { env: values, print: out.print }), 1);
+        assert.equal(readFileSync(path, 'utf8'), before, 'la copia queda igual');
+        assert.equal(out.lines.length, 1);
+        assert.match(out.lines[0], /^FAIL llave pública de respaldo del taller: /);
+        assert.match(out.lines[0], reason);
+        if (env === 'privada') {
+          for (const part of ['d', 'p', 'q']) assert.ok(!out.lines[0].includes(JSON.parse(privateJwk)[part]), `no imprime ${part}`);
+        }
+      });
+    }
+
+    it('falla si la copia de despliegue no existe o no es JSON', async () => {
+      const out = capture();
+      assert.equal(await main(['llave-taller', '--config', join(work, 'no-existe.json')], { env: { QA_BACKUP_PUBLIC_JWK: publicJwk }, print: out.print }), 1);
+      assert.match(out.lines[0], /no se pudo leer la copia de despliegue$/);
+      const broken = join(work, 'rota.json');
+      writeFileSync(broken, '{ esto no');
+      assert.equal(await main(['llave-taller', '--config', broken], { env: { QA_BACKUP_PUBLIC_JWK: publicJwk }, print: out.print }), 1);
+      assert.match(out.lines[1], /la copia de despliegue no es JSON$/);
+      assert.equal(readFileSync(broken, 'utf8'), '{ esto no');
+    });
+
+    it('exige --config', async () => {
+      await assert.rejects(main(['llave-taller'], { env: { QA_BACKUP_PUBLIC_JWK: publicJwk }, print: () => {} }), /falta_opcion:--config/);
+    });
   });
 });

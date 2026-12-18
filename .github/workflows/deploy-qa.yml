@@ -10,6 +10,13 @@ name: Publicar taller (producción)
 # es SKIP, como siempre; si solo falta QA_WORKSHOP_ID, o no tiene la forma de un ID de taller, es ERROR: publicar
 # sin él dejaría /api/v1 respondiendo server_error. Debe coincidir con las marcas workshop_id de meta (D1) y de KV
 # de QA (E-443).
+#
+# Llave pública del respaldo: la publicación pone BACKUP_PUBLIC_JWK en el Worker desde el secreto
+# QA_BACKUP_PUBLIC_JWK del entorno «qa», igual que deploy-produccion.yml con PROD_BACKUP_PUBLIC_JWK. Sin ella, el cron
+# diario escribe respaldo/estado = sin_llave. Si falta es ERROR, no SKIP; antes de migrar, produccion.mjs
+# llave-taller la comprueba como verificar-llave (pública, RSA de 3072 bits o más, sin parte privada) y la escribe
+# limpia en la copia de despliegue. Si no pasa, no se migra ni se publica nada. RESPALDO_TALLER_ACTIVO no cambia aquí:
+# se crea a mano después del primer respaldo/estado = ok (guía 07).
 
 on:
   workflow_dispatch:
@@ -42,6 +49,7 @@ jobs:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+          QA_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
         run: |
           missing=()
           for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID QA_WORKER_NAME QA_D1_DATABASE_NAME QA_D1_DATABASE_ID QA_KV_NAMESPACE_ID QA_FIREBASE_PROJECT_ID EXPO_PUBLIC_FIREBASE_API_KEY EXPO_PUBLIC_API_URL; do
@@ -54,6 +62,10 @@ jobs:
           elif [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
             echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. La entrada aislada no se publica sin él."
             echo "FAIL QA. Falta QA_WORKSHOP_ID o no es válido. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          elif [[ -z "${QA_BACKUP_PUBLIC_JWK//[[:space:]]/}" ]]; then
+            echo "::error::Falta QA_BACKUP_PUBLIC_JWK. Sin la llave pública de respaldo, el taller se publicaría sin copias cifradas."
+            echo "FAIL QA. Falta QA_BACKUP_PUBLIC_JWK. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -122,6 +134,7 @@ jobs:
           QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+          QA_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
         shell: bash
         run: |
           umask 077
@@ -156,6 +169,12 @@ jobs:
           config.vars.WORKSHOP_ID = env.QA_WORKSHOP_ID;
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
+          # Llave pública del respaldo (BACKUP_PUBLIC_JWK) en la copia, antes de empaquetar y de tocar D1. Si falta o no
+          # es una llave pública que el Worker acepte, no se migra nada. La salida es solo PASS o FAIL con la huella.
+          if ! node scripts/produccion.mjs llave-taller --config "$config" >>"$GITHUB_STEP_SUMMARY"; then
+            echo "::error::Falta QA_BACKUP_PUBLIC_JWK o no es una llave pública que el Worker acepte (el motivo está en el resumen). No se migró nada."
+            exit 1
+          fi
 
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
           # Paquete de JavaScript de esta exportación: la sonda exige que la página sirva este y no el anterior.

@@ -5,6 +5,10 @@
 //   node scripts/produccion.mjs verificar-llave --archivo <llave-publica.jwk>
 //       Antes de subir la llave a GitHub: comprueba que es pública y que el Worker la acepta; imprime la huella
 //       y la forma limpia ({kty, n, e, alg}) para pegar. Si trae una parte privada, falla sin mostrarla.
+//   node scripts/produccion.mjs llave-taller --config <archivo>
+//       «Publicar taller (producción)» (D-063): lee QA_BACKUP_PUBLIC_JWK, la comprueba como verificar-llave y la
+//       escribe limpia en vars.BACKUP_PUBLIC_JWK de la copia de despliegue. Imprime solo la huella. Si falta o no es
+//       una llave pública que el Worker acepte, sale con 1 sin tocar la copia: el flujo se detiene antes de migrar.
 //   node scripts/produccion.mjs configurar [--salida wrangler.deploy.jsonc]
 //       Arma la copia de despliegue desde wrangler.app.jsonc con las variables PROD_* del entorno. Exige las
 //       huellas QA_SHA256_* de QA y se niega si producción repite un valor de QA. Exige la entrada aislada
@@ -140,6 +144,7 @@ const VERSION_LINE = /Current Version ID:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}
 const ACCOUNT_OPTIONS = ['config', 'local', 'persistir-en'];
 const ALLOWED_OPTIONS = {
   'verificar-llave': ['archivo'],
+  'llave-taller': ['config'],
   configurar: ['salida'],
   'version-anterior': ['config'],
   'revisar-migraciones': ['config'],
@@ -387,6 +392,35 @@ export async function checkPublicJwk(text) {
     throw new Error('llave_invalida:el Worker no la acepta (RSA de 3072 bits o más)');
   }
   return { publicJwk, thumbprint: await keyThumbprint(publicJwk) };
+}
+
+/**
+ * Puts the workshop's public backup key (QA_BACKUP_PUBLIC_JWK, D-063) in a deploy config, cleaned like
+ * verificar-llave. Returns { config, thumbprint }. Throws llave_taller_invalida naming the variable, never its value.
+ */
+export async function workshopKeyConfig(configText, env) {
+  if (!filled(env.QA_BACKUP_PUBLIC_JWK)) throw new Error('llave_taller_invalida:falta QA_BACKUP_PUBLIC_JWK');
+  let key;
+  try {
+    key = await checkPublicJwk(env.QA_BACKUP_PUBLIC_JWK.trim());
+  } catch (error) {
+    const [code, detail] = String(error.message).split(/:(.*)/s);
+    throw new Error(code === 'llave_privada'
+      ? `llave_taller_invalida:QA_BACKUP_PUBLIC_JWK trae la parte privada (${detail}); usa solo la llave pública`
+      : `llave_taller_invalida:QA_BACKUP_PUBLIC_JWK no es válida: ${detail}`);
+  }
+  let config;
+  try {
+    config = JSON.parse(configText);
+  } catch {
+    throw new Error('llave_taller_invalida:la copia de despliegue no es JSON');
+  }
+  if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error('llave_taller_invalida:la copia de despliegue no es un objeto');
+  }
+  // Wrangler pisa en cada deploy las variables puestas en el panel: la llave tiene que ir en la copia, ya limpia.
+  config.vars = { ...config.vars, BACKUP_PUBLIC_JWK: key.publicJwk };
+  return { config, thumbprint: key.thumbprint };
 }
 
 /**
@@ -848,6 +882,26 @@ export async function main(argv, { env = process.env, print = console.log, run =
   }
 
   const config = required(parsed, 'config');
+  if (command === 'llave-taller') {
+    const path = resolvePath(config);
+    let text;
+    try {
+      text = readFileSync(path, 'utf8');
+    } catch {
+      print('FAIL llave pública de respaldo del taller: no se pudo leer la copia de despliegue');
+      return 1;
+    }
+    try {
+      const { config: updated, thumbprint } = await workshopKeyConfig(text, env);
+      writeFileSync(path, JSON.stringify(updated), { mode: 0o600 });
+      print(`PASS llave pública de respaldo del taller (QA_BACKUP_PUBLIC_JWK). Huella: ${thumbprint}`);
+      return 0;
+    } catch (error) {
+      if (!String(error.message).startsWith('llave_taller_invalida:')) throw error;
+      print(`FAIL llave pública de respaldo del taller: ${String(error.message).replace(/^llave_taller_invalida:/, '')}`);
+      return 1;
+    }
+  }
   if (command === 'version-anterior') {
     const decision = previousVersion(run(['deployments', 'list', '--json', '--config', config]));
     print(decision.ok ? decision.linea : `FAIL ${decision.mensaje}`);
