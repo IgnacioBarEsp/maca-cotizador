@@ -1,6 +1,6 @@
 // Decision A1 of #65: QA and production deploy src/isolated.ts. The daily backup (cron and Workflow) goes through that
 // entry with the same workshop marker as fetch, and nothing starts without a valid WORKSHOP_ID.
-import { createExecutionContext, env } from 'cloudflare:test';
+import { env } from 'cloudflare:test';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { STATUS_KEY } from '../src/backup-format';
@@ -30,11 +30,13 @@ function eventFor(id: string): WorkflowEvent<BackupParams> {
   return { payload: { id }, timestamp: new Date(), instanceId: `respaldo-${id}` } as WorkflowEvent<BackupParams>;
 }
 
-/** Exposes the env the Workflow ran with, which WorkflowEntrypoint keeps protected. */
-class ObservedBackupWorkflow extends BackupWorkflow {
-  get seenEnv(): IsolatedEnv {
-    return this.env as IsolatedEnv;
-  }
+/**
+ * workerd only lets the runtime construct a WorkflowEntrypoint, so the test calls the isolated run() on a stand-in
+ * `this` that carries the raw env, as the runtime instance would. run() replaces that env with the marked one.
+ */
+function runIsolatedWorkflow(raw: IsolatedEnv, id: string): { target: { env: IsolatedEnv }; result: Promise<string> } {
+  const target = { env: raw };
+  return { target, result: BackupWorkflow.prototype.run.call(target as unknown as BackupWorkflow, eventFor(id), step) };
 }
 
 describe('entrada aislada: respaldo diario', () => {
@@ -64,18 +66,18 @@ describe('entrada aislada: respaldo diario', () => {
   });
 
   it('el Workflow de la entrada aislada copia con el env marcado', async () => {
-    const workflow = new ObservedBackupWorkflow(createExecutionContext(), { ...env, WORKSHOP_ID: WORKSHOP } as IsolatedEnv);
-    expect(await workflow.run(eventFor('2026-12-22'), step)).toBe('ok');
-    expect(workflow.seenEnv.isolatedWorkshop).toEqual({ id: WORKSHOP });
+    const { target, result } = runIsolatedWorkflow({ ...env, WORKSHOP_ID: WORKSHOP }, '2026-12-22');
+    expect(await result).toBe('ok');
+    expect(target.env.isolatedWorkshop).toEqual({ id: WORKSHOP });
     const status = JSON.parse((await env.KV.get(STATUS_KEY)) ?? '{}') as { estado?: string; id?: string };
     expect(status).toMatchObject({ estado: 'ok', id: '2026-12-22' });
   });
 
   it('sin WORKSHOP_ID el Workflow falla antes de leer o escribir nada', async () => {
     const before = await env.KV.get(STATUS_KEY);
-    const workflow = new ObservedBackupWorkflow(createExecutionContext(), { ...env, WORKSHOP_ID: undefined } as IsolatedEnv);
-    await expect(workflow.run(eventFor('2026-12-23'), step)).rejects.toThrow('respaldo_sin_taller');
-    expect(workflow.seenEnv.isolatedWorkshop).toBeUndefined();
+    const { target, result } = runIsolatedWorkflow({ ...env, WORKSHOP_ID: undefined }, '2026-12-23');
+    await expect(result).rejects.toThrow('respaldo_sin_taller');
+    expect(target.env.isolatedWorkshop).toBeUndefined();
     expect(await env.KV.get(STATUS_KEY)).toBe(before);
   });
 });
