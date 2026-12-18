@@ -12,7 +12,7 @@ Fuera de alcance: cambiar `flowerVerdict` o las fechas del Club, separar fichas 
 
 ### 1. Reutilizar el dominio
 
-La pantalla web usa `clubCard`, `planRedemption`, `planUndoRedemption`, `mergeRedemptions` y `resolveRedemptionRace` de `club-florece.ts`, y el modelo de vista de `clubFlorece.ts` (`clubView`, `clubMotive`). No se escribe otra cuenta de flores. La web dice «sellos» como el HTML v1.17; la app nativa conserva «d'tallitos». La diferencia de palabra se anota en `descartadas.md` para que Ignacio elija una sola.
+La pantalla web usa `clubCard`, `planRedemption`, `planUndoRedemption`, `mergeRedemptions` y `resolveRedemptionRace` de `club-florece.ts`, y el modelo de vista de `clubFlorece.ts` (`clubView`, `clubMotive`). No se escribe otra cuenta de flores. La web dice «sellos» como el HTML v1.17 («Canje · 8 sellos»), aprobado por el orquestador el 18 de diciembre; la app nativa conserva «d'tallitos». La diferencia de palabra está anotada en `descartadas.md`.
 
 ### 2. Entidad `redemption`
 
@@ -40,13 +40,13 @@ Deshacer es un `update` del canje (`undoneAt`, `baseRevision`) con la cancelaci�
 
 ### 5. Elegir el día para recoger
 
-El primer día disponible es el primer día, al menos dos días de calendario después de hoy en la hora del taller, que sea de lunes a sábado, no sea descanso del taller (#547) y no caiga en una semana de alta demanda. Una semana de alta demanda son los siete días que terminan en una fecha fuerte marcada así en #547. Mientras #547 no exista se usan las tres de #199: San Valentín, Día de las Flores Amarillas y Día de las Madres. Los días bloqueados se ven en el calendario y cada semana bloqueada cercana tiene su aviso con el nombre de la fecha. Los días sin envío de #547 no bloquean, porque el regalo se recoge. El día puede caer después del cierre del Club: lo que cuenta es la fecha del canje.
+La regla es la de `giftDate()` del HTML v1.17. El primer día disponible es el primer día, al menos dos días de calendario después de hoy en la hora del taller, que sea de lunes a sábado, no sea descanso ni día sin envío del taller (#547) y no sea día de alta demanda de una fecha fuerte de #547. Mientras #547 no exista, los días de alta demanda son la semana de siete días que termina en cada una de las tres fechas de #199: San Valentín, Día de las Flores Amarillas y Día de las Madres. Los días bloqueados se ven en el calendario y no se pueden elegir; los avisos de alta demanda solo informan por qué, con el nombre de la fecha. El día puede caer después del cierre del Club: lo que cuenta es la fecha del canje.
 
-El servidor repite la anticipación, el domingo y los descansos y semanas que guarda el taller; un teléfono con reloj o ajustes viejos no cuela un día prohibido.
+El servidor repite la anticipación, el domingo, los descansos, los días sin envío y los días de alta demanda que guarda el taller; un teléfono con reloj o ajustes viejos no cuela un día prohibido.
 
 ### 6. El texto del canje y la meta del teléfono
 
-El HTML v1.17 dice «El regalo se guarda en este teléfono». Con la entidad deja de ser cierto, y la casa no muestra un texto falso, así que la web dice «Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.» La diferencia se anota en `descartadas.md`. La hoja nativa deja de mostrar «El canje se guarda solo en este teléfono» cuando el teléfono ya subió su meta.
+El HTML v1.17 dice «El regalo se guarda en este teléfono». Con la entidad deja de ser cierto, y la casa no muestra un texto falso, así que la web dice «Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.» Lo aprobó el orquestador el 18 de diciembre y la diferencia está anotada en `descartadas.md`. La hoja nativa deja de mostrar «El canje se guarda solo en este teléfono» cuando el teléfono ya subió su meta.
 
 Al primer arranque con la entidad, la app sube cada canje de la meta como `create` de `redemption` sin regalo (`giftOrderId` sin pedido, que el dominio ya trata como `sin_pedido`). Un `id_in_use` se adopta igual que en la regla 3. La meta se borra solo cuando el servidor confirmó todos.
 
@@ -62,8 +62,6 @@ Regalar dos veces: id fijo por tarjeta, conteo en el servidor y canje y regalo e
 
 Migración de D1 que solo agrega la entidad `redemption`; ningún registro existente cambia. Reversión: ocultar el renglón y la pantalla web y dejar de escribir la entidad. Los canjes y regalos guardados se conservan y la hoja nativa los sigue leyendo.
 
-## Open Questions
+## Decisiones resueltas
 
-- Texto «en este teléfono» de v1.17 contra «en el taller» (regla 6).
-- «sellos» en la web contra «d'tallitos» en la app nativa (regla 1).
-- Semanas de alta demanda bloqueadas (#199) y no solo avisadas, como podría leerse el HTML (regla 5).
+El orquestador resolvió el 18 de diciembre las tres preguntas de la propuesta: el texto dice «en el taller» (regla 6), la web dice «sellos» (regla 1) y los días de alta demanda y los días sin envío bloquean la fecha del regalo como `giftDate()` de v1.17, con el servidor repitiendo la regla (regla 5). No quedan preguntas abiertas.

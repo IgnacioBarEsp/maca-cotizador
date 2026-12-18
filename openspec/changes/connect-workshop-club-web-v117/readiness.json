@@ -230,8 +230,8 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "pending",
-      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
-      "justification": "«en el taller» contra «en este teléfono», «sellos» contra «d'tallitos» y semanas bloqueadas en design.md.",
+      "ref": "docs/residencia/descartadas.md",
+      "justification": "«en el taller» y «sellos» anotados en descartadas.md; días de alta demanda y sin envío bloqueados como giftDate() de v1.17 (design.md, regla 5).",
       "profileCondition": "documentation"
     },
     {

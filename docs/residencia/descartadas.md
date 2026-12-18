@@ -214,6 +214,10 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #566 · Club Florece
+
+La pantalla «Arreglo sorpresa» de la web dice «El regalo queda guardado en el taller» en vez de «El regalo se guarda en este teléfono» de v1.17, porque el canje pasa a guardarse en el servidor y el texto original deja de ser cierto. La web usa «sellos», como v1.17 («Canje · 8 sellos»), y la app nativa conserva «d'tallitos»; falta elegir una sola palabra. El orquestador aprobó las dos diferencias el 18 de diciembre de 2026.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

@@ -5,7 +5,7 @@ La web v1.17 no tiene Club Florece: la ficha de la clienta no muestra su jardín
 ## What Changes
 
 - Mostrar en la ficha web de la clienta el renglón «Club Florece» con el avance del jardín, que con 8 de 8 abre «Arreglo sorpresa» con la etiqueta «Canje · 8 sellos».
-- La pantalla muestra el jardín de 8 sellos, el texto del canje, «Elige la entrega» con el primer día disponible para recoger (de lunes a sábado, con dos días de anticipación) y los avisos de alta demanda con las fechas fuertes de #547, que no se pueden elegir. Sin jardín completo muestra «Ya no hay un jardín completo disponible.» con «Abrir la ficha».
+- La pantalla muestra el jardín de 8 sellos, el texto del canje, «Elige la entrega» con el primer día disponible para recoger (de lunes a sábado, con dos días de anticipación) y los avisos de alta demanda con las fechas fuertes de #547. Los días de alta demanda y los días sin envío no se pueden elegir, como en `giftDate()` de v1.17. Sin jardín completo muestra «Ya no hay un jardín completo disponible.» con «Abrir la ficha».
 - Agregar la entidad sincronizada `redemption` (tareas 3.3 y 3.3.1 de `redeem-club-florece-once`): el canje viaja junto con su pedido de regalo en una sola escritura, el servidor vuelve a contar el jardín, un segundo canje de la misma tarjeta recibe `id_in_use` y se adopta, y deshacer cancela el regalo en la misma escritura solo si no se entregó.
 - Subir una vez los canjes guardados en la meta de cada teléfono y dejar de decir que el canje vive solo en el teléfono.
 

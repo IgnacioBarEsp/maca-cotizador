@@ -30,21 +30,26 @@ The screen «Arreglo sorpresa» SHALL show the client's garden of 8 stamps, the 
 
 ### Requirement: Choose an allowed pickup day
 
-«Elige la entrega» SHALL say «De lunes a sábado, con dos días de anticipación. Primer día disponible para recoger, <fecha>.» and SHALL offer only days at least two calendar days after today in the workshop's time, from Monday to Saturday, outside the workshop's rest days and outside the high-demand weeks of the strong dates, each nearby blocked week with its notice.
+«Elige la entrega» SHALL say «De lunes a sábado, con dos días de anticipación. Primer día disponible para recoger, <fecha>.» and SHALL offer only days at least two calendar days after today in the workshop's time, from Monday to Saturday, outside the workshop's rest days and no-delivery days and outside the high-demand days of the strong dates; blocked days SHALL NOT be selectable and the high-demand notices SHALL only explain why.
 
 #### Scenario: The first available day
 
 - **WHEN** today is a Thursday with no rest day or strong date near
 - **THEN** the first available day to pick up is the following Saturday
 
-#### Scenario: A high-demand week
+#### Scenario: High-demand days
 
-- **WHEN** the next days fall in the seven days that end on a strong date marked as high demand
+- **WHEN** the next days are high-demand days of a strong date
 - **THEN** those days cannot be chosen, the notice names the strong date and the first available day is the next allowed one
+
+#### Scenario: A no-delivery day
+
+- **WHEN** the workshop marked a day as a no-delivery day
+- **THEN** that day cannot be chosen to pick up the gift
 
 #### Scenario: A stale phone sends a forbidden day
 
-- **WHEN** a phone sends a pickup day that is too soon, a Sunday, a rest day or in a high-demand week
+- **WHEN** a phone sends a pickup day that is too soon, a Sunday, a rest day, a no-delivery day or a high-demand day
 - **THEN** the server rejects the write with `bad_pickup_date` and nothing is saved
 
 ### Requirement: Redeem each card once across phones
