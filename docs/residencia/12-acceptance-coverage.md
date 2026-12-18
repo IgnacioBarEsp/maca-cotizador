@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**376 de 981 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**380 de 985 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -703,6 +703,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Maintain workshop material prices in the web catalogue | Convert a package price | Manual `docs/residencia/evidence/E-535-insumos-web.md` “Un paquete de tres por $10 muestra $3.33 y conserva los 1000 centavos originales.” |
 | Maintain workshop material prices in the web catalogue | Apply the effective price | Manual `docs/residencia/evidence/E-535-insumos-web.md` “Al cambiar el día del taller, una línea nueva toma 300 centavos y la anterior mantiene 700.” |
 | Maintain workshop material prices in the web catalogue | Preserve existing prices | Manual `docs/residencia/evidence/E-535-insumos-web.md` “Cancelar el precio de $8 deja $4 y una edición desactualizada se rechaza.” |
+| Review pasted workshop costs before applying them | Resume the review | Manual `docs/residencia/evidence/E-537-excel-web.md` “Al volver tras recargar, la hoja conserva el tipo y la fila omitida sin aplicar precios.” |
+| Review pasted workshop costs before applying them | Reject an invalid review | Manual `docs/residencia/evidence/E-537-excel-web.md` “La repetición en la fila 3 impide confirmar y la unidad incompatible se rechaza.” |
+| Review pasted workshop costs before applying them | Confirm reviewed costs | Manual `docs/residencia/evidence/E-537-excel-web.md` “La carga local guarda las fichas y la cola juntas y respeta el precio de temporada.” |
+| Review pasted workshop costs before applying them | Reverse a confirmed review | Manual `docs/residencia/evidence/E-537-excel-web.md` “Deshacer devuelve el paquete a $10 y recupera las tres filas.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

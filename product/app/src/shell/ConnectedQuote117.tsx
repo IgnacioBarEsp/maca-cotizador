@@ -21,6 +21,7 @@ import { can } from '../../../shared/src/domain/accounts';
 import { localDate } from '../../../shared/src/domain/quote';
 import { saveMaterial117 } from '../catalog/materials117';
 import { More117 } from '../ui/More117';
+import { loadSheet117, saveSheet117, applySheet117, undoSheet117 } from '../catalog/sheetService117';
 import { Materials117 } from '../ui/Materials117';
 
 type AgendaState117 = {
@@ -264,6 +265,22 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             <Materials117
               today={localDate(new Date())}
               items={api.catalog?.materials ?? []}
+              sheet={canEdit ? {
+                load: () => loadSheet117(port.deps, () => isCurrent() && allowedRef.current, workshop),
+                save: (rows, onlyEmpty?: boolean) => saveSheet117(port.deps, () => isCurrent() && allowedRef.current, workshop, rows, onlyEmpty),
+                apply: async (rows, items) => {
+                  const receipt = await mutateOrders(deps => applySheet117(deps, () => isCurrent() && allowedRef.current, workshop, rows, items));
+                  if (receipt === null) throw new Error('No autorizado');
+                  return receipt;
+                },
+                undo: async receipt => {
+                  const ok = await mutateOrders(async deps => {
+                    await undoSheet117(deps, () => isCurrent() && allowedRef.current, workshop, receipt);
+                    return true;
+                  });
+                  if (ok !== true) throw new Error('No autorizado');
+                },
+              } : null}
               back={() => openTools('more')}
               purchase={() => setNotice(true)}
               save={async (id, input, base) => {

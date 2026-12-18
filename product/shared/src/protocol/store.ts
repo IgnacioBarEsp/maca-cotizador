@@ -58,6 +58,7 @@ export interface PushResultsCommit {
 export interface RecordStore {
   /** Upserts all companion records, appends the op and applies meta in one transaction. */
   saveLocalMutation(record: LocalRecord, op: Operation, meta?: Record<string, string | null>, companions?: LocalRecord[]): Promise<number>;
+  saveMaterialBatch117?(entries: ReadonlyArray<{ record: LocalRecord; op: Operation }>, meta: Record<string, string | null>, check: () => void): Promise<void>;
   getRecord(entity: EntityName, id: string): Promise<LocalRecord | null>;
   listRecords(): Promise<LocalRecord[]>;
   listPending(limit?: number): Promise<PendingOp[]>;
