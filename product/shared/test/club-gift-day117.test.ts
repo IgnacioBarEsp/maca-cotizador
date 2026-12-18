@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { defaultDates547, encodeDates547, type Dates547 } from '../src/domain/dates117';
 import {
   CLUB_STRONG_DATES_199,
   addDays,
@@ -8,6 +9,7 @@ import {
   giftDays,
   highDemandNotices,
   highDemandWindows,
+  highDemandOf547,
   isCalendarDay,
   strongDatesOf199,
   weekdayOf,
@@ -138,5 +140,62 @@ describe('giftDays and notices', () => {
     expect(highDemandNotices(calendar, '2027-02-15', '2027-03-10')).toEqual([]);
     const days = giftDays('2027-02-01', calendar, '2027-02-08', 1);
     expect(days[0]).toEqual({ date: '2027-02-08', blocked: 'alta_demanda', demand: 'San Valentín' });
+  });
+});
+
+/** A synthetic `dates117` (#547): San Valentín off, a high season, an own date on 20 August and one on 29 February. */
+function synthetic547(): Dates547 {
+  const dates = defaultDates547();
+  return {
+    ...dates,
+    annual: [
+      ...dates.annual.map((entry) => (entry.id === 'valentin' ? { ...entry, on: false } : entry)),
+      { id: 'aniversario-ficticio', name: 'Aniversario ficticio', m: 8, d: 20, lead: 7, on: true, custom: true },
+      { id: 'bisiesto-ficticio', name: 'Fecha ficticia bisiesta', m: 2, d: 29, lead: 7, on: true, custom: true },
+    ],
+    peaks: [{ id: 'temporada-ficticia', name: 'Temporada ficticia', from: '2027-01-11', to: '2027-01-15' }],
+  };
+}
+
+describe('giftDate with the calendar of #547 (dates117)', () => {
+  const TODAY_547 = '2027-01-01';
+  const setting = { noDeliveryWeekdays: '[0]', noDeliveryDates: '["2027-01-16"]', dates117: encodeDates547(synthetic547()) };
+  const calendar = giftCalendar117(setting, TODAY_547);
+
+  it('reads dates117 from the setting', () => {
+    expect(calendar.source).toBe('547');
+    expect(calendar.noDeliveryDates).toEqual(['2027-01-16']);
+  });
+
+  it('blocks a high season from its first to its last day', () => {
+    expect(giftDayVerdict('2027-01-11', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Temporada ficticia' });
+    expect(giftDayVerdict('2027-01-15', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Temporada ficticia' });
+    expect(giftDayVerdict('2027-01-16', TODAY_547, calendar)).toEqual({ ok: false, reason: 'sin_envio' });
+    expect(firstGiftDay('2027-01-08', calendar)).toBe('2027-01-18');
+  });
+
+  it('blocks the week before each strong date that is on, own dates included', () => {
+    expect(giftDayVerdict('2027-08-16', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Aniversario ficticio' });
+    expect(giftDayVerdict('2027-08-21', TODAY_547, calendar)).toEqual({ ok: true });
+    expect(giftDayVerdict('2027-12-20', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Navidad' });
+    expect(giftDayVerdict('2027-05-04', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Día de las Madres' });
+  });
+
+  it('a strong date that is off blocks nothing', () => {
+    expect(giftDayVerdict('2027-02-10', TODAY_547, calendar)).toEqual({ ok: true });
+  });
+
+  it('29 February falls on the 28th in a year without it', () => {
+    expect(highDemandOf547(synthetic547(), TODAY_547)).toContainEqual({ name: 'Fecha ficticia bisiesta', from: '2027-02-22', to: '2027-02-28' });
+    expect(highDemandOf547(synthetic547(), TODAY_547)).toContainEqual({ name: 'Fecha ficticia bisiesta', from: '2028-02-23', to: '2028-02-29' });
+    expect(giftDayVerdict('2027-02-23', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Fecha ficticia bisiesta' });
+  });
+
+  it('falls back to the three weeks of #199 only without a readable dates117', () => {
+    for (const fields of [{}, { dates117: null }, { dates117: '{"enabled":true}' }, { dates117: 'no es json' }]) {
+      const fallback = giftCalendar117(fields, TODAY_547);
+      expect(fallback.source).toBe('199');
+      expect(giftDayVerdict('2027-02-10', TODAY_547, fallback)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'San Valentín' });
+    }
   });
 });

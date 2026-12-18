@@ -3,12 +3,15 @@
 // - at least two calendar days after today, in the shop's calendar;
 // - Monday to Saturday (never Sunday);
 // - not a rest day of the shop (a weekday with no delivery shift) and not a no-delivery date of the shop;
-// - not a high-demand day: the seven days that end on a strong date of #547.
+// - not a high-demand day: a high season of #547 (`dates117.peaks`, from and to included) or the seven days that end
+//   on a strong date of #547 that is on (`dates117.annual`).
 //
-// The strong dates of #547 (`dates117`) do not exist in the code yet (#547 is open). Until they do, the high-demand days
-// are the week of seven days that ends on each of the three dates of #199: San Valentín, Día de las Flores Amarillas
-// and Día de las Madres. `giftCalendar117` takes the strong dates as an argument, so #547 only has to pass its own list.
+// The calendar comes from the `setting` record: `noDeliveryWeekdays`, `noDeliveryDates` and `dates117` (#547, read
+// with `readDates547`). Only when the record has no readable `dates117` do the three weeks of #199 stand in: the week
+// of seven days that ends on San Valentín, Día de las Flores Amarillas and Día de las Madres.
 // No date here is personal data: they are public holidays and the shop's own settings.
+
+import { readDates547, type Dates547 } from './dates117';
 
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,6 +52,8 @@ export interface GiftCalendar117 {
   /** «Días sin envío» of the shop. */
   noDeliveryDates: readonly string[];
   highDemand: readonly HighDemandWindow[];
+  /** Where the high-demand days came from: the shop's `dates117` (#547) or the three weeks of #199. */
+  source?: '547' | '199';
 }
 
 export type GiftDayProblem = 'fecha_invalida' | 'anticipacion' | 'domingo' | 'descanso' | 'sin_envio' | 'alta_demanda';
@@ -121,25 +126,66 @@ function readList(value: unknown): unknown[] {
   }
 }
 
+function yearsFrom(today: string): number[] {
+  const year = Number(today.slice(0, 4));
+  return [year, year + 1, year + 2];
+}
+
+/** A month and day in one year; 29 February falls on the 28th in a year that has no 29th. */
+function dayIn(year: number, month: number, day: number): string {
+  const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return isCalendarDay(date) ? date : `${year}-${String(month).padStart(2, '0')}-${String(day - 1).padStart(2, '0')}`;
+}
+
+/** The strong dates of #547 that are on, in every year a pickup day can fall in. */
+export function strongDatesOf547(dates: Dates547, today: string): StrongDate117[] {
+  if (!isCalendarDay(today)) throw new RangeError('today');
+  const out: StrongDate117[] = [];
+  for (const year of yearsFrom(today)) {
+    for (const entry of dates.annual) {
+      if (entry.on) out.push({ name: entry.name, date: dayIn(year, entry.m, entry.d) });
+    }
+  }
+  return out;
+}
+
+/** The high seasons of #547 as they are stored: each one blocks from its first to its last day. */
+export function highSeasonWindows547(dates: Dates547): HighDemandWindow[] {
+  return dates.peaks
+    .filter((peak) => isCalendarDay(peak.from) && isCalendarDay(peak.to) && peak.from <= peak.to)
+    .map((peak) => ({ name: peak.name, from: peak.from, to: peak.to }));
+}
+
+/** The high-demand days of #547: its high seasons and the week before each strong date that is on. */
+export function highDemandOf547(dates: Dates547, today: string): HighDemandWindow[] {
+  return [...highSeasonWindows547(dates), ...highDemandWindows(strongDatesOf547(dates, today))]
+    .sort((a, b) => a.from.localeCompare(b.from) || a.name.localeCompare(b.name, 'es'));
+}
+
 /**
- * The calendar of the shop as the `setting` record stores it today: `noDeliveryWeekdays` (rest days, equal to the
- * weekdays with no shift) and `noDeliveryDates`. A field that cannot be read blocks nothing, so the server and the app,
- * which read the same record, agree. `strongDates` is the list of #547 once it exists; until then the dates of #199.
+ * The calendar of the shop as the `setting` record stores it: `noDeliveryWeekdays` (rest days, equal to the weekdays
+ * with no shift), `noDeliveryDates` and `dates117` (#547). A list that cannot be read blocks nothing, so the server and
+ * the app, which read the same record, agree. With no readable `dates117` (absent, or a value `readDates547` refuses),
+ * the high-demand days are the three weeks of #199. `strongDates`, when given, replaces both (tests and tools).
  */
 export function giftCalendar117(
   setting: Record<string, unknown>,
   today: string,
-  strongDates: readonly StrongDate117[] = strongDatesOf199(today),
+  strongDates?: readonly StrongDate117[],
 ): GiftCalendar117 {
   const restWeekdays = readList(setting.noDeliveryWeekdays)
     .filter((day): day is number => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6);
   const noDeliveryDates = readList(setting.noDeliveryDates)
     .filter((date): date is string => typeof date === 'string' && isCalendarDay(date));
-  return {
+  const base = {
     restWeekdays: [...new Set(restWeekdays)].sort((a, b) => a - b),
     noDeliveryDates: [...new Set(noDeliveryDates)].sort(),
-    highDemand: highDemandWindows(strongDates),
   };
+  if (strongDates) return { ...base, highDemand: highDemandWindows(strongDates) };
+  const raw = setting.dates117;
+  const dates = raw === undefined || raw === null ? null : readDates547(raw);
+  if (dates) return { ...base, highDemand: highDemandOf547(dates, today), source: '547' };
+  return { ...base, highDemand: highDemandWindows(strongDatesOf199(today)), source: '199' };
 }
 
 /** The high-demand window that covers `date`, if any (the first by start date). */

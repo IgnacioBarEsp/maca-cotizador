@@ -6,7 +6,7 @@ Este change no edita archivos calientes: `sync.ts`, `registry.ts`, `ConnectedQuo
 - `product/shared/src/domain/club-redemption117.ts`: lo que el Worker comprueba al canjear y al deshacer (reglas 3 y 4).
 - `product/server/src/club.ts`: lo que el Worker lee de D1 para comprobarlo (grupo de fichas unidas, pedidos, pagos, canjes y calendario del taller).
 
-Los números de línea son de `nube/sdd-club-web-v117` (2992541) y aproximados.
+Los números de línea son de `nube/sdd-club-web-v117` (2992541) y aproximados; la rama ya trae main con #547 (c1291c28).
 
 ## P1 · `product/shared/src/protocol/types.ts` (líneas 9 a 16 y 24 a 41)
 
@@ -52,7 +52,9 @@ Y en la lista `ENTITIES` del mismo archivo, `'redemption'` al final. Prueba: `pr
 
 `product/shared/src/domain/accounts.ts` (línea 36, no es caliente pero cambia por P1): `redemption: 'pedidos'` en `ENTITY_PERMISSION`, el mismo permiso que un pedido.
 
-## P3 · Migración `product/server/migrations/0006_redemption.sql` (nueva)
+## P3 · Migración `product/server/migrations/0008_club_redemption.sql` (nueva)
+
+Es la 0008 porque #557 usa la 0006 y #562 la 0007, y las dos se fusionan antes. Si cambia ese orden, toma el siguiente número libre.
 
 La tabla `records` ya guarda cualquier entidad, así que la migración solo agrega un índice para leer el grupo sin recorrer todos los registros. No cambia ningún registro.
 
@@ -151,6 +153,8 @@ La cancelación pasa además por `validateOrderChange` como cualquier cancelaci�
 
 `product/app/src/flows/registry.ts` (F-10 Clientas, tarea 1.2) y la pantalla «Arreglo sorpresa» (tarea 2.7) los hace quien haga las pantallas. «Elige la entrega» usa `firstGiftDay`, `giftDays` y `highDemandNotices` de `club-gift-day117.ts`.
 
-## Dependencia con #547
+## Calendario de #547
 
-`dates117` no existe todavía en el código (#547 sigue abierto). `giftCalendar117(setting, today, strongDates)` recibe las fechas fuertes como argumento; sin él usa las tres semanas de #199. Cuando #547 guarde sus fechas fuertes, basta con pasarlas aquí y en `readGiftCalendar(db, now, strongDates)`.
+#547 ya está en main. `giftCalendar117(setting, today)` lee `dates117` del registro `setting` con `readDates547`: bloquea cada temporada alta (`peaks`) de su primer a su último día y la semana de siete días que termina en cada fecha fuerte encendida (`annual` con `on`, también las propias de la florista). Los días sin envío siguen en `noDeliveryDates` y los descansos en `noDeliveryWeekdays`. Las tres semanas de #199 quedan solo como respaldo cuando el registro no tiene un `dates117` legible. `readGiftCalendar` del Worker lee el mismo registro, así que el servidor repite la regla sin otro parche.
+
+`dates117.enabled` es el interruptor de avisos de la campana y no cambia qué días se bloquean.

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import { afterEach, describe, expect, it } from 'vitest';
 import { giftOrderIdFor, redemptionId, resolveRedemptionRace, type ClubRedemption } from '../../shared/src/domain/club-florece';
 import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo } from '../../shared/src/domain/club-redemption117';
+import { defaultDates547, encodeDates547 } from '../../shared/src/domain/dates117';
 import type { Fields } from '../../shared/src/protocol/types';
 import { readClientGroup, readClubGroup, readGiftCalendar } from '../src/club';
 
@@ -148,5 +149,26 @@ describe('readGiftCalendar', () => {
     expect(calendar.highDemand.some(({ name }) => name === 'San Valentín')).toBe(true);
     const late = await readGiftCalendar(env.DB, Date.parse('2026-12-15T05:30:00.000Z'));
     expect(late.today).toBe(TODAY);
+  });
+
+  it('reads the high seasons and strong dates of #547 from the stored setting', async () => {
+    const row = await env.DB.prepare("SELECT fields FROM records WHERE entity = 'setting' AND id = 'global'").first<{ fields: string }>();
+    const original = row!.fields;
+    const raw = encodeDates547({ ...defaultDates547(), peaks: [{ id: 'temporada-ficticia', name: 'Temporada ficticia', from: '2026-12-16', to: '2026-12-18' }] });
+    try {
+      await env.DB.prepare("UPDATE records SET fields = json_set(fields, '$.dates117', ?) WHERE entity = 'setting' AND id = 'global'").bind(raw).run();
+      const { today, calendar } = await readGiftCalendar(env.DB, NOW);
+      expect(calendar.source).toBe('547');
+      await put('client', 'club-a', { name: 'Clienta ficticia A' });
+      await paidOrders(8, ['club-a']);
+      const group = await readClubGroup(env.DB, 'club-a');
+      const r = redemption('club-a');
+      const base = { group, redemption: r, by: UID, today, window: CLUB_FLORECE_WINDOW, calendar };
+      expect(checkRedemptionCreate({ ...base, gift: gift(r) })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
+      expect(checkRedemptionCreate({ ...base, gift: { ...gift(r), deliveryDate: '2026-12-21' } })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
+      expect(checkRedemptionCreate({ ...base, gift: { ...gift(r), deliveryDate: '2026-12-26' } })).toMatchObject({ ok: true, kind: 'crear' });
+    } finally {
+      await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'setting' AND id = 'global'").bind(original).run();
+    }
   });
 });
