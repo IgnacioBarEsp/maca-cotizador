@@ -2,6 +2,7 @@
 // de YAML en las dependencias, así que se revisa el texto de cada paso. Cada prueba falla con los flujos de 17af3da.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -193,5 +194,53 @@ describe('Siembra de las marcas E-443 en el despliegue (#552)', () => {
 
   it('producción usa pipefail para que tee no tape el fallo', () => {
     assert.match(job(flow('deploy-produccion.yml'), 'deploy'), /set -uo pipefail/);
+  });
+});
+
+// Encargo del orquestador (#552): la web de QA enciende los flujos v1.17 del taller; el APK de QA no cambia.
+describe('Web de QA con los flujos v1.17 del taller (#552)', () => {
+  const step = () => {
+    const text = flow('deploy-qa.yml');
+    const start = text.indexOf('- name: Exportar web para QA');
+    assert.ok(start > 0, 'falta el paso de exportación');
+    const rest = text.slice(start + 1);
+    return text.slice(start, start + 1 + rest.indexOf('\n      - name:'));
+  };
+
+  it('pone el taller en los cinco selectores públicos con APP_VARIANT=aislado, sin bienvenida ni arte privado', () => {
+    const text = step();
+    assert.match(text, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
+    assert.match(text, /set -euo pipefail/);
+    assert.match(text, /export APP_VARIANT=aislado WORKSHOP_ID="\$QA_WORKSHOP_ID"/);
+    for (const name of ['WORKSHOP_ID', 'ENTRY_WORKSHOP', 'QUOTE_WORKSHOP', 'STORAGE_WORKSHOP', 'GUEST_WORKSHOP']) {
+      assert.match(text, new RegExp(`EXPO_PUBLIC_${name}="\\$QA_WORKSHOP_ID"`), name);
+    }
+    assert.ok(!/EXPO_PUBLIC_WELCOME_WORKSHOP=|MACA_ENTRY_ART_DIR/.test(text.replace(/^\s*#.*$/gm, '')), 'el arte de bienvenida es privado (E-467)');
+    assert.ok(text.indexOf('::error::Falta QA_WORKSHOP_ID') < text.indexOf('npm run export:web'), 'valida antes de exportar');
+  });
+
+  it('el paquete que calcula el paso es el que app.config.js acepta para la web aislada', () => {
+    const snippet = step().match(/WORKSHOP_PACKAGE=\$\(node -e '([^']+)'\)/)?.[1];
+    assert.ok(snippet, 'falta el cálculo del paquete');
+    const env = {
+      ...process.env,
+      WORKSHOP_ID: 'taller-ficticio-qa',
+      EXPO_PUBLIC_WORKSHOP_ID: 'taller-ficticio-qa',
+      EXPO_PUBLIC_API_URL: 'https://worker-ficticio-qa.subdominio-ficticio.workers.dev',
+      EXPO_PUBLIC_FIREBASE_API_KEY: 'LlaveFicticiaWebQa',
+    };
+    const run = spawnSync(process.execPath, ['-e', snippet], { env, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    const { applyVariant, PRODUCTION_ID } = createRequire(import.meta.url)(join(ROOT, 'product', 'app', 'app.config.js'));
+    const base = { android: { package: PRODUCTION_ID }, ios: { bundleIdentifier: PRODUCTION_ID } };
+    const config = applyVariant(base, 'aislado', { ...env, WORKSHOP_PACKAGE: run.stdout });
+    assert.equal(config.android.package, run.stdout);
+    assert.throws(() => applyVariant(base, 'aislado', { ...env, WORKSHOP_PACKAGE: `${run.stdout}0` }), /WORKSHOP_PACKAGE/);
+  });
+
+  it('el APK de QA no cambia: sigue en APP_VARIANT=qa y sin selectores del taller', () => {
+    const text = flow('release-apk.yml');
+    assert.match(text, /APP_VARIANT: qa/);
+    assert.ok(!/WORKSHOP/.test(text), 'release-apk.yml no lleva variables del taller');
   });
 });
