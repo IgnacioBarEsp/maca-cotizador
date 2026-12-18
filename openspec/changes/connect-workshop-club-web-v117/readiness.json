@@ -1,0 +1,363 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 566,
+  "change": "connect-workshop-club-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se corre con el OpenSpec local fijado; CI corre openspec:validate en el PR.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Canjear y deshacer con el permiso de pedidos; colaboradora sin permiso rechazada.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sesión revocada o sin membresía al canjear o deshacer: no se guarda nada.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/connect-workshop-club-web-v117/design.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Create de order con canje adjunto y update de redemption con cancelación adjunta.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "bad_redemption, jardin_incompleto, tarjeta_equivocada, id_in_use, bad_gift, bad_pickup_date y regalo_entregado.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Una versión anterior de la app ante la entidad redemption y la meta subida tarde.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin señales nuevas; se revisa al aplicar.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Migración de D1 que solo agrega redemption.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Ocultar la pantalla y dejar de escribir la entidad; los registros siguen legibles.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Un canje y un regalo por tarjeta; regalo a $0 que no suma flor; meta subida una vez.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Dos sesiones canjean la misma tarjeta; entregar y deshacer a la vez; reintento tras id_in_use.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Renglón, jardín, elegir día, avisos, confirmar, deshacer y vacío sin jardín.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Etiquetas del jardín y del calendario, foco, controles de 48 px y texto al 200 %.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Contraste con «Arreglo sorpresa» del HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "WebKit móvil, ampliación y escritorio Edge.",
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/566",
+      "justification": "#566 con historia original, sección enriquecida y bloque pre-propose.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Entidad redemption, canje en una escritura y regla del día; se revisa al aplicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Textos de v1.17 y responsable por delegación.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "«en el taller» contra «en este teléfono», «sellos» contra «d'tallitos» y semanas bloqueadas en design.md.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Sin #547 las fechas fuertes son las tres de #199.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Cancelar un regalo sobrante y dejar un canje por tarjeta.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Contraste con «Arreglo sorpresa» del HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Foco, etiquetas y lector de pantalla en el jardín y el calendario.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Vacío sin jardín, rechazos del servidor y canje sin conexión.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Regalo doble, deshacer entregado, teléfono desactualizado y día prohibido en design.md.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Permiso de pedidos; regla en el servidor.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Sesión revocada al canjear y canje adoptado tras id_in_use.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Entidad redemption y adjuntos de order.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Canjear, deshacer y entregar en laboratorio.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Orden de 134-B: app que tolera, Worker, app que escribe.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Ignacio por delegación.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "Restaurar la revisión anterior de un canje y su regalo.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-club-web-v117/design.md",
+      "justification": "El canje guarda solo ids y fechas; el regalo sigue la retención de pedidos.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "rollback": {
+    "strategy": "Ocultar el renglón y la pantalla web y dejar de escribir la entidad. Los canjes y regalos guardados se conservan y la hoja nativa los sigue leyendo.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se verifica al aplicar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

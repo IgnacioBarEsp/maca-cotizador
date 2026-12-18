@@ -1,0 +1,69 @@
+## Context
+
+#199 ya resolvió el dominio: qué pedido suma una flor, la tarjeta en mano de un grupo de fichas unidas, el canje idempotente por tarjeta, el deshacer de la última tarjeta y la unión de registros de dos teléfonos. Lo que falta es guardar el canje donde los dos teléfonos lo vean, crear el pedido de regalo y llevar la pantalla «Arreglo sorpresa» de v1.17 a la web. La variante visual es la del HTML v1.17 aprobado por Ignacio, como en los demás bloques web; se registra en la galería antes de programar.
+
+## Goals / Non-Goals
+
+Una florista ve en la ficha web cuántos sellos lleva la clienta y, con 8 de 8, canjea el jardín por un arreglo sorpresa para recoger en un día válido. Puede deshacer el canje mientras el regalo no se entregue. Dos teléfonos que canjean o deshacen a la vez dejan un solo canje y un solo regalo.
+
+Fuera de alcance: cambiar `flowerVerdict` o las fechas del Club, separar fichas unidas después de un canje (tarea 3.4 de `redeem-club-florece-once`), enviar el regalo a domicilio, avisar a la clienta y la tarjeta física.
+
+## Decisions
+
+### 1. Reutilizar el dominio
+
+La pantalla web usa `clubCard`, `planRedemption`, `planUndoRedemption`, `mergeRedemptions` y `resolveRedemptionRace` de `club-florece.ts`, y el modelo de vista de `clubFlorece.ts` (`clubView`, `clubMotive`). No se escribe otra cuenta de flores. La web dice «sellos» como el HTML v1.17; la app nativa conserva «d'tallitos». La diferencia de palabra se anota en `descartadas.md` para que Ignacio elija una sola.
+
+### 2. Entidad `redemption`
+
+Nueva entidad sincronizada con id fijo `cf-<ficha titular>-<tarjeta>` y los campos de `ClubRedemption`: `clientId` (titular del grupo), `cardNumber`, `attempt`, `giftOrderId`, `redeemedAt`, `redeemedBy` y `undoneAt`, más `createdBy` y `createdAt`. Es protegida como `order`: todo `update` lleva `baseRevision`. Se escribe con el mismo permiso que un pedido; una sesión revocada o sin membresía no escribe nada. Llega con el orden seguro de 134-B: la app que tolera la entidad, el Worker con una migración que solo agrega y la app que la escribe.
+
+### 3. Canjear en una sola escritura
+
+El canje es un `create` de `order` (el regalo) que lleva el canje adjunto, como hoy un pedido lleva `counterQuote` o `initialPayment`. En la misma transacción el servidor:
+
+| Comprueba | Si falla |
+| --- | --- |
+| Los ids: canje `cf-<titular>-<tarjeta>`, regalo `…-r<intento>`, titular = id menor del grupo de fichas unidas (`mergedInto`) que guarda el servidor | `bad_redemption` |
+| El jardín, con `clubCard` sobre sus propios pedidos, pagos y canjes del grupo: la tarjeta en mano es la que vio la florista y está completa, dentro de las fechas del Club | `jardin_incompleto`, `tarjeta_equivocada`, `fuera_de_fechas` |
+| Que no exista un canje activo de esa tarjeta | `id_in_use` con el canje guardado |
+| Que el regalo valga cero: `itemsCents`, `shippingCents` y `totalCents` en 0, `modality` `recoleccion` | `bad_gift` |
+| Que el día para recoger cumpla la regla 5 | `bad_pickup_date` |
+
+Si un teléfono recibe `id_in_use`, adopta el canje guardado con `resolveRedemptionRace` y descarta su regalo local, que nunca llegó al servidor porque viajaba en la misma escritura. La pantalla muestra entonces «Ya no hay un jardín completo disponible.». Rehacer una tarjeta deshecha es un `update` del canje con `baseRevision`, intento siguiente y regalo nuevo, en la misma escritura.
+
+El pedido de regalo: `origin` `propio`, la ficha titular, una línea «Arreglo sorpresa · Club Florece» a $0, `state` `confirmado` (no hay anticipo que pedir), `modality` `recoleccion`, la fecha elegida y el folio del dispositivo como cualquier pedido. `flowerVerdict` ya lo reconoce por su id y no suma flor. Agenda lo muestra como un pedido más.
+
+### 4. Deshacer antes de entregar
+
+Deshacer es un `update` del canje (`undoneAt`, `baseRevision`) con la cancelación del regalo adjunta (`baseRevision` del pedido), en la misma transacción. El servidor rechaza si el regalo está `entregado` (`regalo_entregado`), si hay una tarjeta posterior activa (`no_es_la_ultima`) o si alguna revisión cambió (conflicto). Como entregar un pedido `cancelado` ya es imposible, entregar y deshacer a la vez desde dos teléfonos deja siempre uno de los dos: el que llega primero. Esto cierra la carrera deshacer/entregar de 199D m-a. Con escrituras pendientes de enviar la app no ofrece deshacer (`regalo_desconocido`), y el servidor decide de todos modos.
+
+### 5. Elegir el día para recoger
+
+El primer día disponible es el primer día, al menos dos días de calendario después de hoy en la hora del taller, que sea de lunes a sábado, no sea descanso del taller (#547) y no caiga en una semana de alta demanda. Una semana de alta demanda son los siete días que terminan en una fecha fuerte marcada así en #547. Mientras #547 no exista se usan las tres de #199: San Valentín, Día de las Flores Amarillas y Día de las Madres. Los días bloqueados se ven en el calendario y cada semana bloqueada cercana tiene su aviso con el nombre de la fecha. Los días sin envío de #547 no bloquean, porque el regalo se recoge. El día puede caer después del cierre del Club: lo que cuenta es la fecha del canje.
+
+El servidor repite la anticipación, el domingo y los descansos y semanas que guarda el taller; un teléfono con reloj o ajustes viejos no cuela un día prohibido.
+
+### 6. El texto del canje y la meta del teléfono
+
+El HTML v1.17 dice «El regalo se guarda en este teléfono». Con la entidad deja de ser cierto, y la casa no muestra un texto falso, así que la web dice «Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.» La diferencia se anota en `descartadas.md`. La hoja nativa deja de mostrar «El canje se guarda solo en este teléfono» cuando el teléfono ya subió su meta.
+
+Al primer arranque con la entidad, la app sube cada canje de la meta como `create` de `redemption` sin regalo (`giftOrderId` sin pedido, que el dominio ya trata como `sin_pedido`). Un `id_in_use` se adopta igual que en la regla 3. La meta se borra solo cuando el servidor confirmó todos.
+
+### 7. Lugar en el flujo
+
+La pantalla se abre desde el renglón «Club Florece» de la ficha web, que muestra el avance como la ficha nativa («3 de 8»). «Abrir la ficha» vuelve a esa ficha. El flujo F-10 Clientas se actualiza en `10-flujos.md` y `registry.ts`, y el canje sigue declarado como acción de dinero con «Deshacer».
+
+## Risks / Trade-offs
+
+Regalar dos veces: id fijo por tarjeta, conteo en el servidor y canje y regalo en una sola transacción; pruebas de dos sesiones sin red. Deshacer un regalo entregado: comprobación en la misma transacción que cancela; prueba de entregar y deshacer a la vez. Un teléfono desactualizado: el servidor cuenta el jardín con sus datos. Perder canjes de la meta: la meta se borra solo tras la confirmación. Una versión anterior de la app ignora la entidad y sigue escribiendo la meta: se publica primero la app que la tolera, y el servidor acepta la subida tardía de esa meta. Elegir una semana prohibida: regla en la app y en el servidor. Sin #547 las fechas fuertes son fijas; queda como dependencia.
+
+## Migration Plan
+
+Migración de D1 que solo agrega la entidad `redemption`; ningún registro existente cambia. Reversión: ocultar el renglón y la pantalla web y dejar de escribir la entidad. Los canjes y regalos guardados se conservan y la hoja nativa los sigue leyendo.
+
+## Open Questions
+
+- Texto «en este teléfono» de v1.17 contra «en el taller» (regla 6).
+- «sellos» en la web contra «d'tallitos» en la app nativa (regla 1).
+- Semanas de alta demanda bloqueadas (#199) y no solo avisadas, como podría leerse el HTML (regla 5).
