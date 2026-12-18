@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**341 de 946 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**344 de 949 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -673,6 +673,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Adjust the current v1.17 option using the approved discount sheet | Apply and resume | Edge `docs/residencia/evidence/E-516-ventana-descuento.md` “La primera opción cambia de 520 a 479 centavos. Tras aplicar la promoción y reabrir, conserva 455 y el motivo, mientras la segunda sigue en 780.” |
 | Adjust the current v1.17 option using the approved discount sheet | Current promotion | Edge `docs/residencia/evidence/E-516-ventana-descuento.md` “La promoción vigente del 12,5 % parte del precio normal y descuenta 65 centavos. La promoción vencida no aparece.” |
 | Adjust the current v1.17 option using the approved discount sheet | Stale or locked view | Edge `docs/residencia/evidence/E-516-ventana-descuento.md` “El bloqueo oculta la hoja y conserva los dos campos al volver. Una oferta alterada antes del toque no se aplica y el cambio de día actualiza la lista.” |
+| Workshop quote flow in the native application | Local round trip | Edge `docs/residencia/evidence/E-520-cotizar-web.md` “WebKit móvil y Edge recuperaron ambas opciones tras cerrar y volver a abrir la página.” |
+| Workshop quote flow in the native application | Guarded access | Edge `docs/residencia/evidence/E-520-cotizar-web.md` “El bloqueo ocultó la propuesta hasta desbloquear el almacén.” |
+| Workshop quote flow in the native application | Save failure | Edge `docs/residencia/evidence/E-520-cotizar-web.md` “Abortar la escritura de la cola conservó la edición para el reintento.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
