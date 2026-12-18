@@ -214,6 +214,10 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #557 · Ajustes del taller y Personas
+
+El HTML v1.17 ofrece en Ajustes del taller «Restablecer registros iniciales», que vuelve a cargar los datos de ejemplo de la demo. Se descarta en la aplicación conectada porque mezclaría datos ficticios con los del taller. Vaciar y recuperar listas se hace por lote sobre la Papelera ([#555](https://github.com/IgnacioBarEsp/maca-cotizador/issues/555)). «Seguimiento de pedidos» sale a su propio SDD.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

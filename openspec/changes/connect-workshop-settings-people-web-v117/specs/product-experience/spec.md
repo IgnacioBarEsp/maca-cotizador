@@ -1,13 +1,27 @@
 ## ADDED Requirements
 
+### Requirement: Show workshop settings on the web
+
+The workshop SHALL open Ajustes del taller from Más with the v1.17 sections in order: Apariencia, Acceso, Datos del taller, Compras and the rows for Reglas y precios and Preferencias, showing Acceso and Datos del taller only to an administrator.
+
+#### Scenario: Open as an administrator
+
+- **WHEN** an administrator chooses Ajustes del taller in Más
+- **THEN** the screen shows Apariencia, Acceso, Datos del taller with the count of each list, Compras and the two rows, with the saved values
+
+#### Scenario: Open as a collaborator
+
+- **WHEN** a collaborator chooses Ajustes del taller
+- **THEN** the screen shows Apariencia, Compras and the two rows, and neither Acceso nor Datos del taller
+
+#### Scenario: Allow entry without an account
+
+- **WHEN** an administrator turns on Permitir entrar sin cuenta
+- **THEN** only this browser offers entry without an account, in a separate local space, and only when the deployment already allows it
+
 ### Requirement: Choose when workshop stock is discounted on the web
 
-The workshop SHALL let a florist with catalog rights open Ajustes del taller from Más and choose when supplies are discounted, Al entregar, Al marcar listo or Manual, with the explanation of each mode, in the order and wording of v1.17.
-
-#### Scenario: Open the screen
-
-- **WHEN** a florist chooses Ajustes del taller in Más
-- **THEN** the screen shows the current discount mode with its explanation and the order-follow-up fields confirmed by v1.17, with the saved values
+Ajustes del taller SHALL let a florist with catalog rights choose Descontar flores y insumos as Al entregar, Al marcar listo or Manual with the help text of each mode, and a new mode SHALL apply only from the time it is saved.
 
 #### Scenario: Change the mode
 
@@ -19,29 +33,63 @@ The workshop SHALL let a florist with catalog rights open Ajustes del taller fro
 - **WHEN** another device saved the stock record after it was read
 - **THEN** the screen reads the newer version and applies only the chosen mode without losing the other change
 
+#### Scenario: No catalog rights
+
+- **WHEN** a collaborator without catalog rights opens the section
+- **THEN** she sees the current mode and cannot save it
+
+### Requirement: Clear and restore workshop lists in batches
+
+Datos del taller SHALL let an administrator move every active bouquet, supply or client to the Papelera as one batch after typing BORRAR, and restore the last batch of that list after typing RECUPERAR, keeping orders, payments and quotes.
+
+#### Scenario: Clear a list
+
+- **WHEN** the administrator confirms Borrar todos los ramos after typing BORRAR
+- **THEN** every active bouquet gets the same bin time and batch id, the confirmation showed the count now and after and the effect on Mi página, and orders, payments and quotes keep their references
+
+#### Scenario: Restore the previous list
+
+- **WHEN** the administrator confirms Recuperar lista anterior after typing RECUPERAR
+- **THEN** the records of the last batch that are still in the Papelera return to the list and records restored or binned separately are left as they are
+
+#### Scenario: A collaborator tries a batch
+
+- **WHEN** an account without the administrator role sends a batch restore
+- **THEN** the server refuses every write and nothing returns to the list
+
+#### Scenario: Part of the batch fails
+
+- **WHEN** the server refuses some writes of a batch
+- **THEN** the sheet states how many remain and repeating the action does not duplicate any record
+
 ### Requirement: Manage workshop people on the web
 
-The workshop SHALL show Personas del taller and its pending-request count only to an administrator, and SHALL let her approve, reject, change permissions and remove access through the existing account operations, never on her own account.
+The workshop SHALL show Personas del taller only to an administrator, in the groups Por aprobar, Con acceso and Sin acceso, and SHALL let her approve, reject, change permissions, remove and give back access through account operations the server checks, never on her own account.
 
 #### Scenario: Open as an administrator
 
 - **WHEN** an administrator chooses Personas del taller in Más
-- **THEN** people waiting for approval appear first with their request date and an unconfirmed-email warning when it applies, followed by each member with her permissions line
+- **THEN** the screen lists Por aprobar, Con acceso and Sin acceso, each row with the name, the email and Solicitud, the permissions or Sin acceso
 
-#### Scenario: Count pending requests
+#### Scenario: Open as a collaborator
 
-- **WHEN** requests are waiting
-- **THEN** the Personas del taller row in Más shows how many to an administrator and no other account sees the row or the count
+- **WHEN** a collaborator reaches Personas del taller
+- **THEN** the screen shows Mi cuenta and no other account's data
 
 #### Scenario: Approve a request
 
-- **WHEN** the administrator approves a waiting person
-- **THEN** she joins as a collaborator with the permissions chosen in the sheet, which start with none
+- **WHEN** the administrator chooses Aprobar acceso
+- **THEN** the person joins with the switches chosen in her detail, which start off, and a toast says Permisos guardados with her name
 
-#### Scenario: Reject or remove
+#### Scenario: Remove and give back access
 
-- **WHEN** the administrator chooses Rechazar or Quitar acceso
-- **THEN** a confirmation states what happens and nothing changes unless she confirms
+- **WHEN** the administrator confirms Quitar acceso and later chooses Devolver acceso
+- **THEN** the person moves to Sin acceso without losing quotes, clients or orders, and then returns to Con acceso with her previous permissions
+
+#### Scenario: Reject a request
+
+- **WHEN** the administrator confirms Rechazar solicitud
+- **THEN** the request is forgotten and does not appear in Sin acceso
 
 #### Scenario: Protect the last administrator
 
@@ -50,15 +98,10 @@ The workshop SHALL show Personas del taller and its pending-request count only t
 
 #### Scenario: Another device decided first
 
-- **WHEN** the person was already approved, rejected or removed from another device
-- **THEN** the screen shows that she is no longer there and reloads the list without applying anything
+- **WHEN** the person was already approved, rejected, removed or given back access from another device
+- **THEN** the screen shows that the state changed and reloads the list without applying anything
 
 #### Scenario: A collaborator calls the operations
 
 - **WHEN** an account without the administrator role requests the people list or any account action
 - **THEN** the server refuses it and no personal data of other accounts is returned
-
-#### Scenario: The session is revoked
-
-- **WHEN** the session is revoked during a save
-- **THEN** nothing is written and the choices stay on screen
