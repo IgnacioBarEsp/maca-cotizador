@@ -13,9 +13,9 @@ const id = () => crypto.randomUUID();
 const op = (user: TestClient, entity: Operation['entity'], entityId: string, kind: Operation['kind'], fields: Fields, extras: Partial<Operation> = {}): Operation =>
   ({ opId: id(), deviceId: user.link.deviceId, entity, entityId, kind, fields, protocolVersion: 1, ...extras });
 
-function send(user: TestClient, operation: Operation, DB: D1Database = env.DB) {
+function send(user: TestClient, operation: Operation, DB: D1Database = env.DB, now = asOf) {
   const budget = new QueryBudget();
-  return push({ ...env, DB: countingDb(DB, budget) } as Env, deviceOf(user), [operation], budget, asOf);
+  return push({ ...env, DB: countingDb(DB, budget) } as Env, deviceOf(user), [operation], budget, now);
 }
 
 async function count(sql: string, ...values: string[]) {
@@ -226,10 +226,15 @@ describe('orders on the Worker', () => {
     expect((await send(user, op(user, 'order', oid, 'update', { stateHistory: '[]' }, { baseRevision: 2 }))).results[0]?.reason).toBe('bad_fields:stateHistory:auditoria');
     const future = paymentFields(user, oid, 400, { effectiveDate: '2026-11-30' });
     expect((await send(user, op(user, 'payment', id(), 'append', future))).results[0]?.reason).toBe('bad_fields:effectiveDate:futuro');
+    // 05:59 UTC is still 28 Nov in the shop; a phone a minute ahead already says 29 Nov.
+    const beforeShopMidnight = asOf - 60_000;
+    const aheadDay = paymentFields(user, oid, 400, { effectiveDate: '2026-11-29' });
+    expect((await send(user, op(user, 'payment', id(), 'append', aheadDay), env.DB, beforeShopMidnight)).results[0]?.status).toBe('applied');
+    expect((await send(user, op(user, 'payment', id(), 'append', future), env.DB, beforeShopMidnight)).results[0]?.reason).toBe('bad_fields:effectiveDate:futuro');
     expect((await send(user, op(user, 'payment', id(), 'append', paymentFields(user, oid, 400, { createdBy: 'falso' })))).results[0]?.reason).toBe('bad_fields:createdBy:autor');
   });
 
-  it('allows six hours of skew only in capture instants and validates delivery authorship', async () => {
+  it('allows six hours of skew in capture and effective instants and validates delivery authorship', async () => {
     const user = await newClient();
     const { create, oid } = await ownOrder(user);
     await send(user, create);
@@ -247,8 +252,9 @@ describe('orders on the Worker', () => {
     const deliver = (patch: Fields) => send(user, op(user, 'order', oid, 'update', { ...fields, ...patch }, { baseRevision: 4 }));
     expect((await deliver({ deliveryCapturedBy: 'falso' })).results[0]?.reason).toBe('bad_fields:deliveryCapturedBy:autor');
     expect((await deliver({ deliveryCapturedAt: '2026-11-29T12:00:01Z' })).results[0]?.reason).toBe('bad_fields:deliveryCapturedAt:futuro');
-    expect((await deliver({ deliveredAt: '2026-11-29T06:00:01Z' })).results[0]?.reason).toBe('bad_fields:deliveredAt:futuro');
-    expect((await deliver({})).results[0]?.status).toBe('applied');
+    expect((await deliver({ deliveredAt: '2026-11-29T12:00:01Z' })).results[0]?.reason).toBe('bad_fields:deliveredAt:futuro');
+    // A phone a few minutes ahead still records the delivery.
+    expect((await deliver({ deliveredAt: '2026-11-29T06:05:00Z' })).results[0]?.status).toBe('applied');
   });
 
   it('devuelve el pago canónico en related cuando initialPayment colisiona con payment_id_in_use', async () => {
