@@ -1,0 +1,363 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 560,
+  "change": "connect-workshop-order-tracking-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se corre con el OpenSpec local fijado; CI corre openspec:validate en el PR.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Permiso de catálogo para trackNew117, de pedidos para track117 y código solo del servidor.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sesión revocada al encender y ruta pública que no acepta sesión ni la necesita.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "POST /api/v1/public/track con lista blanca de campos y update de order con track117.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Folio solo, código equivocado, apagado, caducado, anonimizado y límite de peticiones.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Una versión anterior de la app ante pedidos con track117.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Conteo de 404 y 429 de la ruta pública sin folio ni código en los registros.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin migración de esquema: campos opcionales; se confirma al aplicar.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin migración; la reversión se prueba apagando la ruta pública.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "La respuesta no contiene PERSONAL_FIELDS.order ni dinero; la foto nunca es de referencia.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Dos sesiones encienden el mismo pedido; apagar y encender seguidos.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sección de Ajustes, búsqueda por folio, switches, elegir foto y página pública con y sin código.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Etiquetas de switches y campos, etapas legibles por lector de pantalla, controles de 48 px y texto al 200 %.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Contraste con Ajustes del taller y la consulta del HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "WebKit móvil, ampliación y escritorio Edge.",
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/560",
+      "justification": "#560 con historia original, sección enriquecida y bloque pre-propose.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Tabla de campos, ruta pública y lista blanca; se revisa al aplicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Textos de v1.17 y responsable por delegación.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Folio y código frente al small, placeholder y caducidad en las preguntas abiertas.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Se revisan avisos al aplicar.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Apagar un seguimiento compartido por error y volver a encenderlo con código nuevo.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Contraste con el HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Foco, etiquetas y lector de pantalla en la sección y la consulta.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Folio no encontrado, consulta no disponible, demasiados intentos y sin conexión.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Enumeración por folio, filtración de datos, enlace viejo, foto de referencia y abuso de la ruta sin sesión.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Permisos por switch y código solo del servidor.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Cerrar un enlace filtrado apagando y rotar el código.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Ruta pública y campos opcionales nuevos.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Encender, consultar, apagar y caducar en laboratorio.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "La consulta no depende de la versión de la app.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Ignacio por delegación.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Restaurar un respaldo con códigos y comprobar que los apagados siguen cerrados.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
+      "justification": "Lista blanca, caducidad de 7 días y cierre al anonimizar; plazo de Reglas (#549).",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "rollback": {
+    "strategy": "Apagar la ruta pública y ocultar la sección de Ajustes. Los códigos quedan guardados sin efecto y ningún pedido cambia de estado.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se verifica al aplicar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
