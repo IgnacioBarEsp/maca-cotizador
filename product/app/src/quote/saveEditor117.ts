@@ -4,16 +4,39 @@ import type {Scope117} from '../../../shared/src/domain/recipe-edit117';
 import type {Fields} from '../../../shared/src/protocol/types';
 import {pairedFields117, readPaired117, type Header117} from '../../../shared/src/domain/paired-quote117';
 import {prepare117} from './readEditor117';
-import type {Details117} from '../../../shared/src/domain/quote-details117';
+import {transition117, type Details117} from '../../../shared/src/domain/quote-details117';
 
 export type Port117={deps:CatalogDeps;current:(ctx:Catalog117)=>boolean};
+const STAMP117:unique symbol=Symbol('quoteBaseStamp117');
+type Stamp117={readonly pending:string}|{readonly revision:number;readonly lastOpId:string|null};
 export type Stored117={state:Binding117;base:Fields;details?:Details117};
+function stamped117(fields:Fields,pending:string|null,revision=0,last:string|null=null):Fields{
+ const out:Fields={...fields};
+ const stamp:Stamp117=pending!==null?{pending}:{revision,lastOpId:last};
+ Object.defineProperty(out,STAMP117,{value:Object.freeze(stamp),enumerable:true,writable:false,configurable:false});
+ return out;
+}
+function stampOf117(fields:Fields):Stamp117|null{
+ const value=(fields as unknown as Record<PropertyKey,unknown>)[STAMP117];
+ if(typeof value!=='object'||value===null||!Object.isFrozen(value))return null;
+ const o=value as Record<string,unknown>;
+ const keys=Object.keys(o);
+ if(keys.length===1&&keys[0]==='pending'){
+  if(typeof o.pending==='string'&&o.pending.length>0)return value as unknown as Stamp117;
+  return null;
+ }
+ if(keys.length===2&&keys.includes('revision')&&keys.includes('lastOpId')){
+  if(typeof o.revision==='number'&&Number.isInteger(o.revision)&&o.revision>=0&&(o.lastOpId===null||typeof o.lastOpId==='string'))return value as unknown as Stamp117;
+ }
+ return null;
+}
 
 function nonBlankTrimmed(v:string):boolean{return v.length>0&&v===v.trim();}
 function isEntry(v:unknown):v is Header117['entry']{return v==='modelo'||v==='cero'||v==='presupuesto';}
 function authorOk(author:string):boolean{const t=author.trim();return t.length>0&&t!=='local';}
 function copyFields(f:Fields):Fields{const out:Fields={};for(const [k,v] of Object.entries(f))out[k]=v;return out;}
 function sameFields(a:Fields,b:Fields):boolean{const ak=Object.keys(a);if(ak.length!==Object.keys(b).length)return false;for(const k of ak){if(!Object.prototype.hasOwnProperty.call(b,k)||a[k]!==b[k])return false;}return true;}
+function sanitizedState117(saved:NonNullable<ReturnType<typeof readPaired117>>,ctx:Catalog117):Binding117{const {details:_privateDetails,...pair}=saved;return {pair,catalogKey:ctx.key,typed:new Map<string,string>()};}
 
 export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117,expected:Scope117,entry:Header117['entry'],base:Fields|null,details?:Details117):Promise<Stored117|null>{
  try{
@@ -26,23 +49,26 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   if(expected.workshop!==workshop||expected.session!==ctx.data.sessionKey)return null;
   if(!port.current(ctx))return null;
   if(prepare117(state,ctx,expected,'check')===null)return null;
- if(base===null){
+  if(base===null){
+    if(!transition117(null,state.pair,details))return null;
   const createdAt=deps.now();
   const fields=pairedFields117(state.pair,expected,{createdBy:author,createdAt,entry,useSeasonPrices:ctx.data.season},details);
   if(fields===null)return null;
   const owner={workshop:ctx.data.workshop,proposal:expected.proposal,session:ctx.data.sessionKey};
   const saved=readPaired117(fields,owner);
   if(saved===null)return null;
-  await deps.engine.create('quote',proposal,fields,async()=>{if(!port.current(ctx))throw new Error('stale');});
+  const next=sanitizedState117(saved,ctx);
+  if(!transition117(null,next.pair,saved.details))return null;
+  const op=await deps.engine.create('quote',proposal,fields,async()=>{if(!port.current(ctx))throw new Error('stale');},()=>{if(!port.current(ctx))throw new Error('stale');});
   if(!port.current(ctx))return null;
-  return {state,base:copyFields(fields),...(saved.details!==undefined?{details:saved.details}:{})};
+  return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }
   const expectedBase=copyFields(base);
   const owner={workshop:ctx.data.workshop,proposal:expected.proposal,session:ctx.data.sessionKey};
   const prior=readPaired117(expectedBase,owner);
  if(prior===null)return null;
  if(prior.details!==undefined&&details===undefined)return null;
-  if(!prior.parts.every(old=>state.pair.parts.some(cur=>cur.id===old.id)))return null;
+  if(!transition117(prior,state.pair,details))return null;
   const oldEntry=expectedBase['entry'];
   const oldSeason=expectedBase['useSeasonPrices'];
   const createdBy=expectedBase['createdBy'];
@@ -53,12 +79,18 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
  const fields=pairedFields117(state.pair,expected,{createdBy,createdAt,entry:oldEntry,useSeasonPrices:oldSeason},details);
  if(fields===null)return null;
  const saved=readPaired117(fields,owner);
- if(saved===null)return null;
- await deps.engine.update('quote',proposal,fields,(existing)=>{
-  if(!port.current(ctx)||existing.id!==proposal||existing.deleted||!sameFields(existing.fields,expectedBase))throw new Error('stale');
- });
+  if(saved===null)return null;
+  const next=sanitizedState117(saved,ctx);
+  if(prior.details!==undefined&&saved.details===undefined)return null;
+  if(!transition117(prior,next.pair,saved.details))return null;
+const op=await deps.engine.update('quote',proposal,fields,(existing,pending)=>{
+ const expected=stampOf117(base);
+ if(expected===null||!port.current(ctx)||existing.id!==proposal||existing.deleted||!sameFields(existing.fields,expectedBase))throw new Error('stale');
+ if('pending' in expected){if(expected.pending!==(pending??existing.lastOpId))throw new Error('stale');}
+ else if(pending!==null||existing.revision!==expected.revision||existing.lastOpId!==expected.lastOpId)throw new Error('stale');
+});
  if(!port.current(ctx))return null;
- return {state,base:copyFields(fields),...(saved.details!==undefined?{details:saved.details}:{})};
+  return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }catch{return null;}
 }
 
@@ -67,16 +99,16 @@ export async function reopenEditor117(port:Port117,ctx:Catalog117,proposal:strin
   const workshop=ctx.data.workshop;
   if(!nonBlankTrimmed(workshop)||!nonBlankTrimmed(proposal))return null;
   if(!port.current(ctx)||!authorOk(port.deps.author))return null;
-  const record=await port.deps.store.getRecord('quote',proposal);
+  const {record,pending}=await port.deps.engine.readQuoteBase117(proposal);
   if(!port.current(ctx)||!authorOk(port.deps.author))return null;
   if(!record||record.deleted||record.id!==proposal)return null;
   const createdBy=record.fields['createdBy'];
   if(typeof createdBy!=='string'||!authorOk(createdBy))return null;
   const pair=readPaired117(record.fields,{workshop:ctx.data.workshop,proposal,session:ctx.data.sessionKey});
   if(pair===null)return null;
-const {details: _privateDetails,...recipePair}=pair; const state:Binding117={pair:recipePair,catalogKey:ctx.key,typed:new Map<string,string>()};
+const state:Binding117=sanitizedState117(pair,ctx);
   if(!port.current(ctx)||prepare117(state,ctx,pair.scope,'check')===null)return null;
   if(!port.current(ctx))return null;
-  return pair.details!==undefined?{state,base:copyFields(record.fields),details:pair.details}:{state,base:copyFields(record.fields)};
+  return pair.details!==undefined?{state,base:stamped117(record.fields,pending,record.revision,record.lastOpId),details:pair.details}:{state,base:stamped117(record.fields,pending,record.revision,record.lastOpId)};
  }catch{return null;}
 }

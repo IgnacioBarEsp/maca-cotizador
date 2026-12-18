@@ -1,0 +1,318 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 510,
+  "change": "save-workspace-proposals-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Cambio estricto y repositorio válidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Índice de residencia y evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · 141 enlaces locales comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · A un salto del índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Alcance y titular revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Sin señales en adiciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Sin nuevas dependencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Matriz conservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Doctor 14 PASS, 2 WARN y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Segunda ejecución sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · OpenSpec local fijado.",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Retirada explícita simétrica de una opción en el borrador privado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Alta, sustitución, marcador ajeno, antiguo y reutilizado rechazados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Reapertura en sesión nueva y lectura del formato original.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Vida de la revisión y respaldo comprobados en D1 simulado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Taller y sesión vigente, aislamiento y anonimización.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Gesto Guardar, sesión obsoleta, edición invalidada y revisión remota de iguales valores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Ampliación de un borrador antiguo sin migración masiva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Lectura previa y rechazo de pérdida en ambas vías.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Deshacer conserva ambas opciones. La reducción excluye nombre y receta retirados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-save-workspace-proposals-v117/tasks.md · Duplicado y conflicto entre dispositivos, confirmación propia y base caducada.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Revisión independiente, cuatro hallazgos mayores corregidos y verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/510",
+      "justification": "Preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Receptor, privacidad, titularidad y datos revisados.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Contrato, rutas y modelo documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "La protección anterior contra la pérdida de opciones admite solo la retirada explícita del borrador actual.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Avisos de workerd, Git, doctor y falta de keytool en Windows clasificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Revisión base, operación pendiente y emisión única.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Pérdida de nombres, retirada ajena y sobrescritura con revisión antigua.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Cuenta habilitada y almacén vinculado a la sesión del taller.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Reapertura y restauración en almacén vacío.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Valor privado, identidad de la opción retirada y validación de la que permanece.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Servicio local con D1, KV y pruebas de reintento.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Lectura anterior intacta y rechazo de degradación a una sola opción sin retirada.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Decisión delegada para registros sintéticos sin importar información privada.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Restauración de copia privada y exclusión de la mensual.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+      "justification": "Rechazo de la reinserción tras anonimizar.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Dejar desactivada la ruta. Suspender nuevas escrituras de opciones y conservar el lector compatible y el respaldo privado. Retirar por PR la nueva conexión tras verificar que no se pierden borradores. Restaurar en un almacén de laboratorio y comprobar registros previos junto con ambas opciones. No degradar la pareja a una receta ni poner en marcha una migración irreversible.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+    "justification": "Restauración en almacén vacío y rechazo sobre registros vivos. El lector conserva ambas versiones sin sustituir opciones ni divulgar la extensión privada."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-510-guardar-recorrido.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

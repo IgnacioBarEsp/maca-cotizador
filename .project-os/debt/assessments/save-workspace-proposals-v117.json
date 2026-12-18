@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "save-workspace-proposals-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Un único escritor protegido y un control de retirada compartido por aplicación y servidor. Se conserva la vía anterior sin otro esquema ni dependencias."
+}

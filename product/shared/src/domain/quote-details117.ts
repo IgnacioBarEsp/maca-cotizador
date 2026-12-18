@@ -6,6 +6,7 @@ export type Details117 = {
   job: string;
   channel: 'WhatsApp' | 'Instagram' | 'Mostrador' | 'Teléfono';
   names: readonly { option: string; name: string }[];
+  withdrawn?: string;
 };
 export type DetailedPair117 = Pair117 & { details?: Details117 };
 function utf8Bytes117(text: string): number {
@@ -45,7 +46,7 @@ function isChannel117(value: unknown): value is Details117['channel'] {
   return value === 'WhatsApp' || value === 'Instagram' || value === 'Mostrador' || value === 'Teléfono';
 }
 function cloneDetails117(value: unknown, pair: Pair117): Details117 | null {
-  if (!isRecord117(value) || !exactKeys117(value, ['job', 'channel', 'names'])) return null;
+  if (!isRecord117(value) || !(exactKeys117(value, ['job', 'channel', 'names']) || exactKeys117(value, ['job', 'channel', 'names', 'withdrawn']))) return null;
   const job = value['job'];
   const channel = value['channel'];
   const rawNames = value['names'];
@@ -70,7 +71,27 @@ function cloneDetails117(value: unknown, pair: Pair117): Details117 | null {
     previous = index;
     names.push({ option, name });
   }
-  return { job, channel, names };
+  let withdrawn: string | undefined;
+  if (Object.prototype.hasOwnProperty.call(value, 'withdrawn')) {
+    const rawWithdrawn = value['withdrawn'];
+    if (typeof rawWithdrawn !== 'string' || rawWithdrawn.length === 0 || rawWithdrawn !== rawWithdrawn.trim() || /[\uD800-\uDFFF]/u.test(rawWithdrawn) || pair.parts.some((part) => part.id === rawWithdrawn) || pair.parts.length !== 1) return null;
+    withdrawn = rawWithdrawn;
+  }
+  return withdrawn === undefined ? { job, channel, names } : { job, channel, names, withdrawn };
+}
+export function transition117(previous: Pair117 | null, next: Pair117, details?: Details117): boolean {
+  const withdrawn = details?.withdrawn;
+  if (previous === null) return withdrawn === undefined;
+  const previousIds = previous.parts.map((part) => part.id);
+  const nextIds = next.parts.map((part) => part.id);
+  if (previousIds.every((id) => nextIds.includes(id))) return withdrawn === undefined;
+  if (previousIds.length !== 2 || nextIds.length !== 1) return false;
+  const first = previousIds[0];
+  const second = previousIds[1];
+  const only = nextIds[0];
+  if (first === undefined || second === undefined || only === undefined || first === second) return false;
+  if (only !== first && only !== second) return false;
+  return withdrawn === (only === first ? second : first);
 }
 export function encodeDetailed117(pair: Pair117, expected: Scope117, details?: Details117): string | null {
   try {

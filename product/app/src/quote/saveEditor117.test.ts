@@ -9,6 +9,8 @@ import { changePair117 } from '../../../shared/src/domain/quote-options117';
 import type { Binding117, Catalog117 } from './openEditor117';
 import { reopenEditor117, saveEditor117, type Port117 } from './saveEditor117';
 import { readQuotes, transitionQuote } from './repository';
+import { step117, type Workspace117 } from './workspace117';
+import { saveWorkspace117, reopenWorkspace117 } from './saveWorkspace117';
 
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
@@ -111,7 +113,223 @@ const FIELD_KEYS = [
   'finalPriceCents',
   'effectiveFactor',
 ].sort();
+  it('removes b after switching active and reopens only a', async () => {
+    const deps = dependencies();
+    const ctx = catalog();
+    const state = stateFor(ctx);
+    const shown: Workspace117 = {
+      ctx, page: 'editor', binding: state, entry: 'cero', dialog: null, undo: null,
+      names: new Map([['a', 'Rosa azul'], ['b', 'Lirio']]),
+      job: 'Modelo', channel: 'Teléfono',
+    };
+    const initial = (await saveWorkspace117(port(deps), shown, () => shown, null))!; const switched = step117(initial.state, initial.state, ctx, {
+      kind: 'editor',
+      event: { kind: 'option', workshop: 'w', sessionKey: 's', proposal: 'q', option: 'a', id: 'b' },
+    }, deps.newId)!;
+    const removed = step117(switched.state, switched.state, ctx, {
+      kind: 'editor',
+      event: { kind: 'removeOpt', workshop: 'w', sessionKey: 's', proposal: 'q', option: 'b' },
+    }, deps.newId)!;
+    const expired = step117(removed.state, removed.state, ctx, { kind: 'expire' }, deps.newId)!;
+    const result = await saveWorkspace117(port(deps), expired.state, () => expired.state, initial.base);
+    expect(result).not.toBeNull();
+    const saved = result!;
+    const reopened = await reopenWorkspace117(port(deps), catalog('w', 's2'), 'q');
+    expect(reopened).not.toBeNull();
+    const fresh = reopened!.state;
+    expect([...fresh.names!.keys()]).toEqual(['a']);
+    expect(fresh.names!.has('b')).toBe(false);
+    expect(fresh.names!.get('a')).toBe('Rosa azul');
+  });
 
+  it('allows own acknowledged pending update with saved base', async () => {
+    const deps = dependencies();
+    const ctx = catalog();
+    const state = stateFor(ctx);
+    const initial: Workspace117 = {
+      ctx, page: 'editor', binding: state, entry: 'cero', dialog: null, undo: null,
+      names: new Map([['a', 'Rosa azul'], ['b', 'Lirio']]),
+      job: 'Modelo', channel: 'Teléfono',
+    };
+    const initialResult = await saveWorkspace117(port(deps), initial, () => initial, null);
+    expect(initialResult).not.toBeNull();
+    const saved = initialResult!;
+    const head = (await deps.store.listPending()).at(-1)!.op.opId;
+    const getRecord = deps.store.getRecord.bind(deps.store);
+    deps.store.listPending = async () => [];
+    deps.store.getRecord = async (...args) => {
+      const record = (await getRecord(...args))!;
+      return { ...record, revision: 1, lastOpId: head };
+    };
+    const changed = {state:{...saved.state, job:'edited'}};
+    const updated = await saveWorkspace117(port(deps), changed.state, () => changed.state, saved.base);
+    expect(updated).not.toBeNull();
+  });
+
+  it('rejects stale save with saved base when last op is foreign', async () => {
+    const deps = dependencies();
+    const ctx = catalog();
+    const state = stateFor(ctx);
+    const initial: Workspace117 = {
+      ctx, page: 'editor', binding: state, entry: 'cero', dialog: null, undo: null,
+      names: new Map([['a', 'Rosa azul'], ['b', 'Lirio']]),
+      job: 'Modelo', channel: 'Teléfono',
+    };
+    const initialResult = await saveWorkspace117(port(deps), initial, () => initial, null);
+    expect(initialResult).not.toBeNull();
+    const saved = initialResult!;
+    const getRecord = deps.store.getRecord.bind(deps.store);
+    deps.store.listPending = async () => [];
+    deps.store.getRecord = async (...args) => {
+      const record = (await getRecord(...args))!;
+      return { ...record, revision: 7, lastOpId: 'foreign' };
+    };
+    const changed = {state:{...saved.state, job:'edited'}};
+    const updated = await saveWorkspace117(port(deps), changed.state, () => changed.state, saved.base);
+    expect(updated).toBeNull();
+  });
+
+  it('saves workspace with undo, expiry, and exact reduction', async () => {
+    const deps = dependencies();
+    const ctx = catalog();
+    const state = stateFor(ctx);
+    const shown: Workspace117 = {
+      ctx, page: 'editor', binding: state, entry: 'cero', dialog: null, undo: null,
+      names: new Map([['a', 'Rosa azul'], ['b', 'Lirio']]),
+    job: 'Modelo', channel: 'Teléfono',
+    };
+    const [first, second] = await Promise.all([
+      saveWorkspace117(port(deps), shown, () => shown, null),
+      saveWorkspace117(port(deps), shown, () => shown, null),
+    ]);
+    expect([first, second].filter((saved) => saved !== null)).toHaveLength(1);
+    const saved = (first ?? second)!;
+    expect(saved.status).toBe('local');
+    const fresh = catalog('w', 's2');
+    const reopened = (await reopenWorkspace117(port(deps), fresh, 'q'))!;
+    expect(reopened).not.toBeNull();
+    expect(reopened.state.job).toBe('Modelo');
+    expect(reopened.state.channel).toBe('Teléfono');
+    expect(JSON.stringify(reopened.state.binding?.pair.scope)).toContain('"s2"');
+    expect(reopened.state.undo).toBeNull();
+    expect(await reopenWorkspace117(port(deps, () => false), fresh, 'q')).toBeNull();
+    expect(await reopenWorkspace117(port(deps), catalog('other', 's2'), 'q')).toBeNull();
+    expect(reopened.state.names?.get('a')).toBe('Rosa azul');
+    expect(reopened.state.names?.get('b')).toBe('Lirio');
+    expect(reopened.base['finalPriceCents']).toBe(saved.base['finalPriceCents']);
+    expect(reopened.state.binding?.pair.parts[0]?.recipe.rows[0]?.line.qty).toBe('2');
+    expect(reopened.state.binding?.pair.scope.option).toBe('a');
+    expect(reopened.state.binding?.pair.parts.map((p) => p.status)).toEqual(['ready', 'ready']);
+    const remove = { kind: 'editor', event: { kind: 'removeOpt', workshop: 'w', sessionKey: 's', proposal: 'q', option: 'a' } } as const;
+    const s = saved.state;
+    const pending = step117(s, s, ctx, remove, deps.newId)!;
+    expect(pending.state.undo).toBe('option');
+    expect(await saveWorkspace117(port(deps), pending.state, () => pending.state, saved.base)).toBeNull();
+    const undone = step117(pending.state, pending.state, ctx, { kind: 'undo' }, deps.newId)!;
+    expect(undone.state.undo).toBeNull();
+    const both = (await saveWorkspace117(port(deps), undone.state, () => undone.state, saved.base))!;
+    expect(both).not.toBeNull();
+    expect(both.state.names?.get('a')).toBe('Rosa azul');
+    expect(both.state.names?.get('b')).toBe('Lirio');
+    const pendingAgain = step117(both.state, both.state, ctx, remove, deps.newId)!;
+    const expired = step117(pendingAgain.state, pendingAgain.state, ctx, { kind: 'expire' }, deps.newId)!;
+    expect(expired.state.withdrawn).toBe('a');
+    const missing: Workspace117 = { ...expired.state, withdrawn: null };
+    const wrong: Workspace117 = { ...expired.state, withdrawn: 'b' };
+    expect(await saveWorkspace117(port(deps), missing, () => missing, both.base)).toBeNull();
+    expect(await saveWorkspace117(port(deps), wrong, () => wrong, both.base)).toBeNull();
+    const reduced = (await saveWorkspace117(port(deps), expired.state, () => expired.state, both.base))!;
+    expect(reduced).not.toBeNull();
+    expect(await saveWorkspace117(port(deps), expired.state, () => both.state, reduced.base)).toBeNull();
+    expect(await saveWorkspace117(port(deps), expired.state, () => expired.state, both.base)).toBeNull();
+    const after = (await reopenWorkspace117(port(deps), catalog('w', 's3'), 'q'))!;
+    expect(after.state.names?.get('b')).toBe('Lirio');
+    expect(after.state.names?.has('a')).toBe(false);
+    expect(after.state.withdrawn ?? null).toBeNull();
+    expect(after.state.binding?.pair.parts.map((p) => p.id)).toEqual(['b']);
+    expect(String(reduced.base['draft117'])).not.toContain('Rosa azul');
+  });
+const setupSaveEditor117 = () => {
+  const deps = dependencies();
+  const ctx = catalog();
+  const state = stateFor(ctx);
+  const shown: Workspace117 = {
+    ctx, page: 'editor', binding: state, entry: 'cero', dialog: null, undo: null,
+    names: new Map([['a', 'Rosa azul'], ['b', 'Lirio']]),
+    job: 'Modelo', channel: 'Teléfono',
+  };
+  return { deps, ctx, shown };
+};
+
+const removeSaveEditor117 = {
+  kind: 'editor',
+  event: { kind: 'removeOpt', workshop: 'w', sessionKey: 's', proposal: 'q', option: 'a' },
+} as const;
+
+it('saves a named save event through a handoff', async () => {
+  const { deps, ctx, shown } = setupSaveEditor117();
+  const result = step117(shown, shown, ctx, { kind: 'editor', event: { ...removeSaveEditor117.event, kind: 'save' } }, deps.newId)!;
+  const handoff = result.handoff;
+  if (!handoff) throw new Error('expected handoff');
+  expect(handoff.state).toBe(result.state);
+  expect(await saveWorkspace117(port(deps), handoff.state, () => result.state, null)).not.toBeNull();
+});
+
+it('rejects a foreign name without enqueuing an update', async () => {
+  const { deps, shown } = setupSaveEditor117();
+  const saved = await saveWorkspace117(port(deps), shown, () => shown, null);
+  if (!saved) throw new Error('expected saved');
+  const foreign: Workspace117 = { ...saved.state, names: new Map([['foreign', 'x']]) };
+  expect(await saveWorkspace117(port(deps), foreign, () => foreign, saved.base)).toBeNull();
+  expect(step117(foreign, foreign, foreign.ctx, { kind: 'editor', event: { ...removeSaveEditor117.event, kind: 'save' } }, deps.newId)).toBeNull();
+  const withdrawn: Workspace117 = { ...foreign, withdrawn: 'foreign' };
+  expect(await saveWorkspace117(port(deps), withdrawn, () => withdrawn, saved.base)).toBeNull();
+  expect(await deps.store.listPending()).toHaveLength(1);
+});
+
+it('saves a reduced workspace without undo', async () => {
+  const { deps, ctx, shown } = setupSaveEditor117();
+  const saved = await saveWorkspace117(port(deps), shown, () => shown, null);
+  if (!saved) throw new Error('expected saved');
+  const s = saved.state;
+  const pending = step117(s, s, ctx, removeSaveEditor117, deps.newId)!;
+  expect(pending.state.undo).toBe('option');
+  const expired = step117(pending.state, pending.state, ctx, { kind: 'expire' }, deps.newId)!;
+  const reduced = await saveWorkspace117(port(deps), expired.state, () => expired.state, saved.base);
+  if (!reduced) throw new Error('expected reduced');
+  expect(changePair117(reduced.state.binding!.pair, reduced.state.binding!.pair.scope, { kind: 'undo' })).toBeNull();
+});
+
+it('rejects a stale save without losing a newer branch', async () => {
+  const { deps, ctx, shown } = setupSaveEditor117();
+  const saved = await saveWorkspace117(port(deps), shown, () => shown, null);
+  if (!saved) throw new Error('expected saved');
+  const pending = step117(saved.state, saved.state, ctx, removeSaveEditor117, deps.newId)!;
+  expect(pending.state.undo).toBe('option');
+  const expired = step117(pending.state, pending.state, ctx, { kind: 'expire' }, deps.newId)!;
+  const next: Workspace117 = { ...saved.state, job: 'New' };
+  const branch = await saveWorkspace117(port(deps), next, () => next, saved.base);
+  if (!branch) throw new Error('expected branch');
+  expect(branch.state.job).toBe('New');
+  expect(await saveWorkspace117(port(deps), expired.state, () => expired.state, branch.base)).toBeNull();
+  const reopened = await reopenWorkspace117(port(deps), ctx, 'q');
+  expect(reopened?.state.job).toBe('New');
+});
+
+it('rejects when visible state is invalidated during an awaited update', async () => {
+  const { deps, shown } = setupSaveEditor117();
+  const saved = await saveWorkspace117(port(deps), shown, () => shown, null);
+  if (!saved) throw new Error('expected saved');
+  const next = { ...saved.state, job: 'updated' };
+  let live = true;
+  const list = deps.store.listPending.bind(deps.store);
+  deps.store.listPending = async () => {
+    live = false;
+    return list();
+  };
+  expect(await saveWorkspace117(port(deps), next, () => live ? next : null, saved.base)).toBeNull();
+  expect(await list()).toHaveLength(1);
+});
 describe('saveEditor117', () => {
   it('creates and reopens state and base with a fresh session', async () => {
     const deps = dependencies();
