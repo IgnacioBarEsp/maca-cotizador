@@ -45,6 +45,10 @@ type QuoteWorkspace117Props = {
   onSuspend: (previous: Workspace117) => void;
   flower?: ImageSourcePropType;
   seasonLabel?: (id: string) => string | null;
+  initialEditor?: Workspace117;
+  drafts?: Catalog117['data']['feed']['drafts'];
+  busy?: boolean;
+  onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
 };
 
 export function QuoteWorkspace117({
@@ -62,14 +66,37 @@ export function QuoteWorkspace117({
   onSuspend,
   flower,
   seasonLabel,
+  initialEditor,
+  drafts,
+  busy,
+  onDesk,
 }: QuoteWorkspace117Props) {
-  const [shown, setShown] = useState<Workspace117>(() => begin117(ctx));
+  const [shown, setShown] = useState<Workspace117>(() => {
+    const editor = initialEditor;
+    const binding = editor?.binding;
+    if (
+      editor !== undefined &&
+      editor.ctx === ctx &&
+      editor.page === 'editor' &&
+      editor.dialog === null &&
+      binding !== undefined &&
+      binding !== null &&
+      binding.catalogKey === ctx.key &&
+      binding.pair.scope.workshop === ctx.data.workshop &&
+      binding.pair.scope.session === ctx.data.sessionKey
+    ) {
+      return editor;
+    }
+    return begin117(ctx);
+  });
   const currentRef = useRef<Workspace117>(shown);
   const sessionRef = useRef(0);
   const ctxEpochRef = useRef(0);
   const mountedRef = useRef(true);
   const lockedRef = useRef(locked);
   const prevLockedRef = useRef(locked);
+  const busyRef = useRef(busy === true);
+  busyRef.current = busy === true;
   const onHandoffRef = useRef(onHandoff);
   const nextIdRef = useRef(nextId);
   const lastDraftRef = useRef<Draft117>(null);
@@ -187,12 +214,26 @@ export function QuoteWorkspace117({
   useSecondFocus117(draft, undoVisible, locked);
 
   const run = (input: Input117): boolean => {
-    if (!mountedRef.current || lockedRef.current || token !== sessionRef.current) return false;
+    if (!mountedRef.current || lockedRef.current || busyRef.current || token !== sessionRef.current) return false;
     const result = step117(currentRef.current, state, ctx, input, nextIdRef.current);
     if (result === null) return false;
-    currentRef.current = result.state;
-    setShown(result.state);
-    if (result.handoff !== null) onHandoffRef.current(result.handoff);
+    const nextState =
+      result.handoff === null && state.page !== 'editor' && result.state.page === 'editor'
+        ? { ...result.state, job: result.state.job ?? head.job, channel: result.state.channel ?? head.channel }
+        : result.state;
+    currentRef.current = nextState;
+    setShown(nextState);
+    if (result.handoff !== null) {
+      if (onDesk !== undefined) {
+        onDesk(result.handoff, () =>
+          mountedRef.current && !lockedRef.current && token === sessionRef.current
+            ? currentRef.current
+            : null,
+        );
+      } else {
+        onHandoffRef.current(result.handoff);
+      }
+    }
     return true;
   };
 
@@ -225,7 +266,7 @@ export function QuoteWorkspace117({
     >
       {state.page === 'home' ? (
         <QuoteHome117
-          data={ctx.data}
+          data={drafts !== undefined ? { ...ctx.data, feed: { ...ctx.data.feed, drafts } } : ctx.data}
           night={night}
           textScale={scale}
           onOpen={(action) => {

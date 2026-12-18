@@ -11,7 +11,7 @@ import { reopenEditor117, saveEditor117, type Port117 } from './saveEditor117';
 import { readQuotes, transitionQuote } from './repository';
 import { step117, type Workspace117 } from './workspace117';
 import { saveWorkspace117, reopenWorkspace117 } from './saveWorkspace117';
-
+import { listDrafts117, selectDrafts117 } from './listDrafts117';
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
   let nextId = 0;
@@ -260,7 +260,130 @@ const setupSaveEditor117 = () => {
   };
   return { deps, ctx, shown };
 };
+describe('listDrafts117', () => {
+  it('lists a saved synthetic draft without private fields', async () => {
+    const { deps, ctx, shown } = setupSaveEditor117();
+    await saveWorkspace117(port(deps), shown, () => shown, null);
+    const rows = await listDrafts117(port(deps), ctx);
+    expect(rows).not.toBeNull();
+    if (!rows) throw new Error('expected drafts');
+    expect(rows).toHaveLength(1);
+    const row = rows[0];
+    if (!row) throw new Error('expected draft row');
+    expect(row.title).toBe('Modelo · $10.40');
+    expect(row.detail).toBe('Sin cliente · Rosa azul');
+    expect(JSON.stringify(rows)).not.toContain('private-test');
+    const phone = selectDrafts117(rows, 'TELÉFONO lirio', 0, null);
+    expect(phone.resume).toBeNull();
+    expect(phone.rest).toHaveLength(1);
+    const model = selectDrafts117(rows, 'modelo', 0, null);
+    expect(model.rest).toHaveLength(1);
+    expect(selectDrafts117(rows, 'no-such-draft-xyz', 0, null).rest).toHaveLength(0);
+    expect(selectDrafts117(rows, 'modelo', 99, null).rest).toHaveLength(0);
+    const resumed = selectDrafts117(rows, 'modelo', 0, row.id);
+    expect(resumed.resume?.id).toBe(row.id);
+    expect(resumed.rest).toHaveLength(0);
+    const snapshot = JSON.stringify(rows);
+    selectDrafts117(rows, 'TELÉFONO lirio', 0, null);
+    selectDrafts117(rows, 'modelo', 0, row.id);
+    expect(JSON.stringify(rows)).toBe(snapshot);
+    const otherCtx = catalog('other', 's2');
+    const otherRows = await listDrafts117(port(deps), otherCtx);
+    expect(otherRows).toEqual([]);
+  });
 
+  it('returns null for a stale port before and after a delayed read', async () => {
+    const { deps, ctx, shown } = setupSaveEditor117();
+    await saveWorkspace117(port(deps), shown, () => shown, null);
+    let current = true;
+    const original = deps.store.listRecords.bind(deps.store);
+    deps.store.listRecords = async (...args: Parameters<typeof deps.store.listRecords>) => {
+      const records = await original(...args);
+      await Promise.resolve();
+      current = false;
+      return records;
+    };
+    expect(await listDrafts117(port(deps, () => current), ctx)).toBeNull();
+    current = false;
+    expect(await listDrafts117(port(deps, () => current), ctx)).toBeNull();
+    deps.store.listRecords = original;
+  });
+
+  it('returns null on storage failure and ignores deleted or malformed records', async () => {
+    const { deps, ctx, shown } = setupSaveEditor117();
+    await saveWorkspace117(port(deps), shown, () => shown, null);
+    const original = deps.store.listRecords.bind(deps.store);
+    deps.store.listRecords = async () => { throw new Error('synthetic storage failure'); };
+    expect(await listDrafts117(port(deps), ctx)).toBeNull();
+    deps.store.listRecords = async (...args: Parameters<typeof deps.store.listRecords>) => {
+      const records = await original(...args);
+      const template = records[0]!;
+      const deleted = { ...template, id: 'unrelated-deleted', deleted: true };
+      const malformed = { ...template, id: 'malformed-draft', fields: { ...template.fields, draft117: '{}' } };
+      return [...records, deleted, malformed];
+    };
+    const rows = await listDrafts117(port(deps), ctx);
+    expect(rows).not.toBeNull();
+    expect(rows).toHaveLength(1);
+    expect(rows?.some((row) => row.id === 'unrelated-deleted' || row.id === 'malformed-draft')).toBe(false);
+  });
+
+  it('matches date tokens and ISO dates with mixed queries for a synthetic row', () => {
+    const row = {
+      id: 'date-117',
+      title: 'Lirio',
+      detail: '',
+      when: '10:00',
+      search: 'lirio',
+      day: '2026-11-27',
+    };
+    const matches = (query: string) =>
+      selectDrafts117([row], query, 1, null).rest.length;
+    for (const query of [
+      '27/11',
+      '27/11/26',
+      '27/11/026',
+      '27/11/2026',
+      '27.11.26',
+      '27-11-2026',
+      '2026-11-27',
+      'lirio 27/11/26',
+      'lirio 2026-11-27',
+      'lirio 27-11-026',
+    ]) {
+      expect(matches(query)).toBe(1);
+    }
+    for (const query of ['27/11/25', '27/11/2025', '28/11/2026', '2026-11-28']) {
+      expect(matches(query)).toBe(0);
+    }
+  });
+  it('groups and filters 500 distinct synthetic rows for category 1 without duplication', () => {
+    const rows = Array.from({ length: 500 }, (_, index) => ({
+      id: `draft-${index}`,
+      title: `Borrador ${index}`,
+      detail: `Sintético ${index}`,
+      when: `10:${String(index % 60).padStart(2, '0')}`,
+      search: `borrador sintetico ${index} needle-${index}`,
+      day: '2026-11-27',
+    }));
+    const snapshot = JSON.stringify(rows);
+    const selected = selectDrafts117(rows, '', 1, null);
+    const combined = selected.resume ? [selected.resume, ...selected.rest] : selected.rest;
+    expect(combined).toHaveLength(500);
+    expect(new Set(combined.map((row) => row.id)).size).toBe(500);
+    const resumed = selectDrafts117(rows, '', 1, 'draft-42');
+    expect(resumed.resume?.id).toBe('draft-42');
+    expect(resumed.rest).toHaveLength(499);
+    expect(resumed.rest.some((row) => row.id === 'draft-42')).toBe(false);
+    const resumedCombined = resumed.resume ? [resumed.resume, ...resumed.rest] : resumed.rest;
+    expect(resumedCombined).toHaveLength(500);
+    expect(new Set(resumedCombined.map((row) => row.id)).size).toBe(500);
+    const filtered = selectDrafts117(rows, 'needle-442', 1, null);
+    const filteredCombined = filtered.resume ? [filtered.resume, ...filtered.rest] : filtered.rest;
+    expect(filteredCombined.map((row) => row.id)).toEqual(['draft-442']);
+    expect(JSON.stringify(rows)).toBe(snapshot);
+  });
+});
 const removeSaveEditor117 = {
   kind: 'editor',
   event: { kind: 'removeOpt', workshop: 'w', sessionKey: 's', proposal: 'q', option: 'a' },

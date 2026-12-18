@@ -58,7 +58,7 @@ export const FLOWS: FlowRegistry = {
       ],
       taps: { usual: 10, long: null, source: 'recorrido' },
       remember: 'El ramo y la clienta elegidos viajan del editor a la tarjeta',
-exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo y «Descartar» pide confirmar; lab P-96 v1.17: «Volver», «Guardar y salir» y «Revisar» entregan borrador vigente sin guardado; 1 toque desde cero o ramo, 3 desde presupuesto rápido',
+exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo y «Descartar» pide confirmar; lab P-96 v1.17: «Volver», «Guardar y salir» y «Revisar» entregan borrador vigente sin guardado; 1 toque desde cero o ramo, 3 desde presupuesto rápido; lab P-97: «Guardar y salir» confirma la escritura local antes de Mis cotizaciones y, si falla el guardado, retiene el editor',
       endState: 'Cotización aceptada, con «Apartar el pedido» como siguiente paso',
     },
     {
@@ -71,7 +71,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'DraftEditor', action: 'Laboratorio P-93: «Deshacer» local de la acción durante 7 s (el legado P-50/#416 conserva 5 s)', result: 'La acción local se revierte dentro de la ventana de 7 s', place: 'dato' },
         { screen: 'DraftEditor', action: 'Laboratorio P-94: abrir «Añadir flores e insumos» en el editor, buscar por nombre en el modal y elegir una fila', result: 'La opción activa suma +1 y el modal se cierra; cerrar sin elegir conserva la receta', place: 'hoja' },
         { screen: 'DraftEditor', action: 'Laboratorio P-95, abrir «Añadir segunda opción» y elegir un modelo u «Otra desde cero» en la ventana', result: 'Se activa la segunda opción. Quitar y deshacer recupera ambas y la selección. Dos toques para elegir y dos para retirar y deshacer.', place: 'hoja' },
-        { screen: 'DraftEditor', action: 'Laboratorio P-96 en Cotizar, desde catálogo, presupuesto o cero, cambiar la receta y comparar', result: 'La comparación conserva el precio y la sesión', place: 'dato' }
+        { screen: 'DraftEditor', action: 'Laboratorio P-96 en Cotizar, desde catálogo, presupuesto o cero, cambiar la receta y comparar', result: 'La comparación conserva el precio y la sesión', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-97, «Guardar y salir» y retomar en Mis cotizaciones', result: 'Un toque para guardar y otro para retomar; uno más si hay filtro', place: 'dato' }
       ],
       taps: { usual: 8, long: 16, source: 'recorrido' },
       remember: 'Las cantidades, el precio elegido y el motivo',
