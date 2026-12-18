@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "edit-quote-recipe-lines-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Operaciones puras del borrador y pruebas de límites y recuperación. No añade escrituras."
+}

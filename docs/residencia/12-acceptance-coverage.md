@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**267 de 875 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**271 de 879 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -946,6 +946,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Recalculate the v1.17 editor option price | Keep a selected rule | Manual `docs/residencia/evidence/E-482-precio-automatico.md` “La regla elegida sigue su identidad al reordenar y se rechaza si falta o comparte identidad con una promoción.” |
 | Recalculate the v1.17 editor option price | Respect a fixed amount | Manual `docs/residencia/evidence/E-482-precio-automatico.md` “El importe fijado se conserva y el descuento o la promoción requieren motivo, igual que un cobro inferior al mínimo o al costo exacto sin factor.” |
 | Recalculate the v1.17 editor option price | Stop on incomplete costs | Manual `docs/residencia/evidence/E-482-precio-automatico.md` “Los costos pendientes, obsoletos o inválidos impiden aceptar la opción.” |
+| Edit the v1.17 draft recipe by line identity | Adjust an existing material | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “Al editar se redondea a centésimas y cada paso suma o resta una unidad o medio paquete, sin cambiar las demás líneas.” |
+| Edit the v1.17 draft recipe by line identity | Choose a supply | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “La misma elección incrementa una unidad, otra presentación se separa y un costo incompatible detiene el cambio.” |
+| Edit the v1.17 draft recipe by line identity | Restore a removed line | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “Al retirar y deshacer se recuperan cantidad, datos y posición original una vez en el historial vigente.” |
+| Edit the v1.17 draft recipe by line identity | Reject an outdated operation | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “Un cambio de taller, sesión, propuesta, opción o revisión impide aplicar la operación anterior.” |
 
 ### [production-architecture-decision](../../openspec/specs/production-architecture-decision/spec.md)
 
