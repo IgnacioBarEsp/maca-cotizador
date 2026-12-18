@@ -112,6 +112,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 
 El borrador privado de laboratorio guarda una o dos opciones completas sin fotos. La versión anterior no lo puede enviar ni sustituir. Falta vincular adjuntos, eliminación explícita con Deshacer y envío antes de habilitar la ruta. Ninguna pantalla nueva se activa. [Evidencia](evidence/E-498-borrador-protegido.md).
 
+## Flores e insumos · #500
+
+- El HTML identifica una flor por su clave. Cuando una receta antigua contiene dos líneas de la misma flor, otro color o una presentación distinta, el selector no suma a ciegas. Se mantiene el contenido hasta resolver la selección. La comparación de paquetes sigue aplazada.
+- Al elegir otra unidad se conserva la fracción de la receta original. Escribir una cantidad o pulsar los botones de cantidad conserva las reglas de edición ya aprobadas.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
