@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MaterialRecord } from '../catalog/repository';
 import type { OrderRecord } from './repository';
-import { changeStock541, purchases117 } from './purchases117';
+import { FUTURE_TRIM_MS_541, changeStock541, purchases117 } from './purchases117';
 import type { ShelfRow541, Source541, View541 } from './purchaseTypes117';
 import type { Mode541, Stock541 } from '../../../shared/src/domain/shelf117';
 
@@ -933,5 +933,112 @@ describe('changeStock541', () => {
     expect(cleared.bought).toHaveLength(base.stock.bought.length);
     expect(cleared.counts).toEqual(base.stock.counts);
     expect(cleared.modes).toEqual(base.stock.modes);
+  });
+
+  describe('relojes distintos entre teléfonos (M3)', () => {
+    it('una marca de Compras se guarda aunque el reloj vaya atrás del último recuento', () => {
+      const base = sourceOf(
+        [],
+        [],
+        stockOf({
+          modes: [[MS('2026-12-01T08:00:00.000Z'), 'Al entregar']],
+          counts: [[MS('2026-12-01T12:00:00.000Z'), 'rose|tallo', 450]],
+        }),
+      );
+
+      const marked = changeStock541(
+        base,
+        { kind: 'mark', token: '0f1e2d3c4b5a6978', on: true },
+        MS('2026-12-01T11:00:00.000Z'),
+      );
+
+      expect(marked.bought).toContain('0f1e2d3c4b5a6978');
+      expect(marked.counts).toEqual(base.stock.counts);
+      expect(marked.modes).toEqual(base.stock.modes);
+    });
+
+    it('un recuento con el reloj atrasado queda justo después del último y no se rechaza', () => {
+      const last = MS('2026-12-01T12:00:00.000Z');
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({ counts: [[last, 'rose|tallo', 100]] }),
+      );
+
+      const next = changeStock541(
+        base,
+        { kind: 'count', values: [{ key: 'rose|tallo', total: 300 }] },
+        MS('2026-12-01T11:58:00.000Z'),
+      );
+
+      expect(next.counts.at(-1)).toEqual([last + 1, 'rose|tallo', 300]);
+    });
+
+    it('un modo con el reloj atrasado queda después del último movimiento', () => {
+      const last = MS('2026-12-01T12:00:00.000Z');
+      const base = sourceOf(
+        [],
+        [],
+        stockOf({
+          modes: [[MS('2026-12-01T08:00:00.000Z'), 'Al entregar']],
+          counts: [[last, 'rose|tallo', 100]],
+        }),
+      );
+
+      const next = changeStock541(base, { kind: 'mode', mode: 'Manual' }, MS('2026-12-01T11:00:00.000Z'));
+
+      expect(next.modes.at(-1)).toEqual([last + 1, 'Manual']);
+    });
+
+    it('un recuento «futuro» de un teléfono adelantado no bloquea al taller y se recorta a la hora actual', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10), material('tul', 'Tul', 'm', 1)],
+        stockOf({
+          modes: [[future, 'Manual']],
+          counts: [
+            [MS('2026-12-01T09:00:00.000Z'), 'tul|m', 5],
+            [future, 'rose|tallo', 900],
+          ],
+        }),
+      );
+
+      const counted = changeStock541(
+        base,
+        { kind: 'count', values: [{ key: 'rose|tallo', total: 200 }] },
+        now,
+      );
+
+      // Sin entregas entre medio, el recuento recortado se compacta y queda el nuevo.
+      expect(counted.counts).toEqual([
+        [MS('2026-12-01T09:00:00.000Z'), 'tul|m', 5],
+        [now + 1, 'rose|tallo', 200],
+      ]);
+      expect(counted.modes).toEqual([[now, 'Manual']]);
+      expect(Math.max(...counted.counts.map((entry) => entry[0]))).toBeLessThanOrEqual(now + FUTURE_TRIM_MS_541);
+
+      const moded = changeStock541(withStock(base, counted), { kind: 'mode', mode: 'Al entregar' }, now + 60_000);
+      expect(moded.modes.at(-1)).toEqual([now + 60_000, 'Al entregar']);
+    });
+
+    it('un adelanto dentro del margen se respeta y lo nuevo va después', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const ahead = now + 10 * 60_000;
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({ counts: [[ahead, 'rose|tallo', 100]] }),
+      );
+
+      const next = changeStock541(
+        base,
+        { kind: 'count', values: [{ key: 'rose|tallo', total: 50 }] },
+        now,
+      );
+
+      expect(next.counts).toEqual([[ahead + 1, 'rose|tallo', 50]]);
+    });
   });
 });
