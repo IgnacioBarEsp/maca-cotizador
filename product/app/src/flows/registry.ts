@@ -145,6 +145,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'ReserveStep', action: 'Tocar el día en el calendario', result: 'Cuántos pedidos hay ese día; con menos de 48 horas avisa y deja seguir', place: 'dato' },
         { screen: 'ReserveStep', action: 'Recoge en tienda o A domicilio', result: 'Solo a domicilio se piden turno, calle, referencias, costo y quién recibe', place: 'dato' },
         { screen: 'ReserveStep', action: '«Todavía no» o «Ya lo recibí», con forma de pago y día', result: 'El pie dice «Falta» con su cifra', place: 'dato' },
+        { screen: 'ReserveStep', action: 'En web, «Otro ramo» y «Añadir un detalle»', result: 'El ramo o detalle agregado', place: 'dato' },
         { screen: 'ReserveStep', action: '«Apartar»', result: 'El pedido creado', place: 'dato' },
         { screen: 'ReservedScreen', action: '«Mandar comprobante» o «Ver pedido»', result: 'El día y el turno a la vista; «‹» regresa a la pestaña de donde salió', place: 'pantalla' },
       ],
@@ -406,6 +407,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     }
   ],
   guarded: [
+    { label: 'Quitar …', file: 'src/ui/Additions117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 545, how: 'El anfitrión restaura el detalle quitado en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar esta opción', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la opción quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar foto', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la foto quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar …', file: 'src/ui/EditorRecipe117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la línea quitada en la misma sesión de laboratorio con «Deshacer»' },

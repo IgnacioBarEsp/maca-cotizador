@@ -1,5 +1,7 @@
 import { readBooking117 } from '../../shared/src/domain/booking-fields117';
+import { validExtrasCatalog545 } from '../../shared/src/domain/addition-catalog117';
 import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/booking117';
+import { extrasCents545 } from '../../shared/src/domain/additions117';
 import {
   ORDERS_CAPABILITY,
   PROTOCOL_VERSION,
@@ -739,6 +741,7 @@ async function prepareOrder(
     if (typeof workshop !== 'string') return invalid(op, 'bad_fields:booking117:datos', null);
     agreed = agreedOrder117(accepted, { workshop, proposal: quoteId, session: 'server' });
     if (agreed == null || !matchesAgreed117(op.fields, agreed)) return invalid(op, 'bad_fields:booking117:datos', null);
+    if (incomingBooking.extras && !(await validExtrasCatalog545(incomingBooking.extras, (entity, id) => readRecord(env, entity, id), localDate(new Date(String(op.fields.createdAt)))))) return invalid(op, 'bad_fields:booking117:datos', null);
     const orderRaw = op.fields as Record<string, unknown>;
     const total = Number(orderRaw.itemsCents ?? 0) + Number(orderRaw.shippingCents ?? 0);
     let receivedCents = 0;
@@ -776,7 +779,11 @@ async function prepareOrder(
       return invalid(op, 'bad_fields:booking117:datos', null);
     }
   }
-  const snapshot = agreed ? agreed.snapshot : orderQuoteSnapshot(accepted);
+  const snapshot: Fields = agreed ? { ...agreed.snapshot } : orderQuoteSnapshot(accepted);
+  if (agreed && incomingBooking?.extras) {
+    const base = Number(agreed.snapshot.itemsCents);
+    snapshot.itemsCents = base + extrasCents545(incomingBooking.extras, base);
+  }
   const { imageNotes, ...orderFields } = op.fields;
   const mismatch = Object.keys(snapshot).find((key) => key !== 'imageNotes' && (orderFields[key] ?? null) !== snapshot[key]);
   if (mismatch) return invalid(op, `quote_snapshot:${mismatch}`, null);

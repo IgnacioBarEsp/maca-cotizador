@@ -73,7 +73,7 @@ function syntheticRecords() {
         recipeUnit: 'pieza',
         packagePriceCents: 350,
         unitsPerPackage: 1,
-        applyFactor: true,
+        applyFactor: process.env.MACA_ADDITIONS_TEST === '1' ? false : true,
         active: true,
         synonyms: JSON.stringify([]),
         notes: 'synthetic-notes',
@@ -231,7 +231,7 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales'));
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle'));
   if (name.includes('-season-sales')) {
     const offenders = await page.locator('.sales117 :is(button,input)').evaluateAll((elements) => elements
       .filter((element) => {
@@ -256,16 +256,20 @@ async function capture(page, captureDir, name) {
   }
   let previousFontSize;
   if (zoom) {
-    previousFontSize = await page.evaluate(async () => {
+    previousFontSize = await page.evaluate(async (bundle) => {
       const previous = document.documentElement.style.fontSize;
       document.documentElement.style.fontSize = '200%';
       await document.fonts.ready;
       const active = document.activeElement;
-      if (active && active.closest('.people117 dialog, .buy117 dialog')) {
+      if (active && active.closest('.people117 dialog, .buy117 dialog, .extra117 dialog')) {
         active.scrollIntoView({ block: 'center', behavior: 'instant' });
       }
+      if (bundle) {
+        const bouquet = document.querySelector('[data-testid="extra-add-bouquet"]');
+        if (bouquet) bouquet.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
       return previous;
-    });
+    }, name.includes('-order-bundle'));
   }
   await page.screenshot({
     path: join(captureDir, `workshop-quote-117-${name}.png`),
@@ -283,7 +287,7 @@ async function capture(page, captureDir, name) {
           return rect.width === 0 && rect.height === 0;
         };
         const offenders = [];
-        for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea), .buy117 :is(input,button,select,summary), .sales117 :is(input,button)')) {
+        for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea), .buy117 :is(input,button,select,summary), .sales117 :is(input,button), .extra117 :is(input,button)')) {
           let target = el;
           if (el.matches('input[type="checkbox"]')) {
             const label = el.closest('label');
@@ -291,7 +295,7 @@ async function capture(page, captureDir, name) {
           }
           if (hidden(target)) continue;
           const rect = target.getBoundingClientRect();
-          if (rect.left < -1 || rect.right > window.innerWidth + 1 || rect.height < 48) {
+          if (rect.left < -1 || rect.right > window.innerWidth + 1 || rect.height < 48 || (el.matches('.extra117 :is(input,button)') && rect.width < 48)) {
             offenders.push(target.getAttribute('data-testid'));
           }
         }
@@ -1271,8 +1275,39 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await page.locator('[id="b.buyer"]').fill('Prueba local');
       assert.equal(await page.locator('[id="b.pickup"]').inputValue(), '12:00');
       const isDelivery = target.key === 'webkit';
-      const expectedTotal = isDelivery ? '$16.61' : '$15.60';
-      const totalPattern = isDelivery ? /\$16\.61/ : /\$15\.60/;
+      const additionsTest = process.env.MACA_ADDITIONS_TEST === '1';
+      if (additionsTest) {
+        await testId(page, 'extra-add-bouquet').click();
+        await testId(page, 'extra-same').click();
+        await testId(page, 'extra-add-detail').click();
+        await testId(page, 'extra-name').fill('Zinnia');
+        assert.equal(Number(await testId(page, 'extra-price').inputValue()), 3.5);
+        await testId(page, 'extra-name').fill('Rosa');
+        assert.equal(await testId(page, 'extra-price').inputValue(), '');
+        await testId(page, 'extra-name').fill('Zinnia');
+        await testId(page, 'extra-qty').fill('2');
+        await testId(page, 'extra-price').fill('1.25');
+        await capture(page, captureDir, `${target.key}-order-extra`);
+        await testId(page, 'extra-save').click();
+        await testId(page, 'extra-add-detail').click();
+        await testId(page, 'extra-name').fill('Zinnia');
+        await testId(page, 'extra-qty').fill('1');
+        await testId(page, 'extra-free').check();
+        await testId(page, 'extra-save').click();
+        await testId(page, 'extra-remove').first().click();
+        await testId(page, 'extra-undo').click();
+        assert.match(await page.locator('#bookTotal').innerText(), /\$33\.70/);
+        if (target.key === 'edge') {
+          await testId(page, 'extra-add-bouquet').click();
+          await capture(page, captureDir, `${target.key}-order-pick`);
+          await testId(page, 'extra-model').first().click();
+          assert.match(await page.locator('#bookTotal').innerText(), /\$44\.10/);
+        }
+        await testId(page, 'extra-add-bouquet').scrollIntoViewIfNeeded();
+        await capture(page, captureDir, `${target.key}-order-bundle`);
+      }
+      const expectedTotal = additionsTest ? (target.key === 'edge' ? '$44.10' : (isDelivery ? '$34.71' : '$33.70')) : (isDelivery ? '$16.61' : '$15.60');
+      const totalPattern = additionsTest ? (target.key === 'edge' ? /\$44\.10/ : (isDelivery ? /\$34\.71/ : /\$33\.70/)) : (isDelivery ? /\$16\.61/ : /\$15\.60/);
       if (isDelivery) {
         await page.getByRole('button', { name: 'A domicilio', exact: true }).click();
         const shiftInput = page.locator('[id="b.shift"]');
@@ -1300,7 +1335,7 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       const advancePercent = advancePercentMatch ? Number(advancePercentMatch[1]) : 50;
       await advanceButton.click();
       const amountValue = await page.locator('[id="b.amt"]').inputValue();
-      const totalCents = isDelivery ? 1661 : 1560;
+      const totalCents = additionsTest ? (target.key === 'edge' ? 4410 : (isDelivery ? 3471 : 3370)) : (isDelivery ? 1661 : 1560);
       const expectedAmountCents = Math.round((totalCents * advancePercent) / 100);
       assert.equal(Number(amountValue), expectedAmountCents / 100, 'advance amount should be computed and numeric');
       if (isDelivery) {
@@ -1454,7 +1489,10 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
           assert.equal(await testId(page, 'sales-paid').innerText(), expectedTotal);
           assert.equal(await testId(page, 'sales-balance').innerText(), '$0');
           const ranking = await testId(page, 'sales-ranking').innerText();
-          assert.ok(ranking.includes('$15.60'));
+          assert.ok(ranking.includes(additionsTest ? '$31.20' : '$15.60'));
+          if (additionsTest && target.key === 'edge') {
+            assert.ok(ranking.includes('$10.40'), 'ranking should include $10.40');
+          }
           assert.ok(ranking.includes('Ramo a medida'));
           await capture(page, captureDir, `${target.key}-season-sales`);
           await testId(page, 'sales-back').click();
@@ -1467,7 +1505,14 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         await buyCheck.click();
         await page.waitForFunction(() => document.querySelector('[data-testid="buy-check"]')?.checked === true);
         assert.equal(await buyCheck.isChecked(), true, 'buy checkbox should be checked');
-        assert.ok((await testId(page, 'buy-row').first().locator('summary').first().innerText()).includes('3 piezas'), 'summary should contain 3 piezas');
+        const buySummary = await testId(page, 'buy-row').first().locator('summary').first().innerText();
+        assert.ok(buySummary.includes(additionsTest ? (target.key === 'edge' ? '8 piezas' : '6 piezas') : '3 piezas'), 'summary should contain expected piezas');
+        if (additionsTest) {
+          assert.ok(buySummary.includes('Rosa'), 'summary should contain Rosa');
+          const secondBuySummary = await testId(page, 'buy-row').nth(1).locator('summary').first().innerText();
+          assert.ok(secondBuySummary.includes('Zinnia'), 'second summary should contain Zinnia');
+          assert.ok(secondBuySummary.includes('3 piezas'), 'second summary should contain 3 piezas');
+        }
         await testId(page, 'buy-row').first().locator('summary').first().click();
         await capture(page, captureDir, `${target.key}-stock-buy-list`);
         await testId(page, 'buy-full').click();
@@ -1545,6 +1590,14 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       assert.ok(paperText.includes(folioNumber), 'order receipt should show the folio');
       assert.ok(paperText.includes('Pago completo'), 'order receipt should show Pago completo');
       assert.match(paperText, totalPattern, 'order receipt should show the exact total');
+      if (additionsTest) {
+        assert.ok(paperText.includes('Regalo'), 'order receipt should show Regalo');
+        assert.ok(paperText.includes('2 × Zinnia'), 'order receipt should show 2 × Zinnia');
+        assert.ok(paperText.includes('$2.50'), 'order receipt should show $2.50');
+        if (target.key === 'edge') {
+          assert.ok(paperText.includes('$10.40'), 'order receipt should show $10.40');
+        }
+      }
       assert.ok(!paperText.includes('Prueba local'), 'order receipt should not show the buyer');
       assert.ok(!paperText.includes(QUOTE_JOB), 'order receipt should not show the quote job');
       assert.ok(!paperText.includes('Calle Prueba 123'), 'order receipt should not show the private address');

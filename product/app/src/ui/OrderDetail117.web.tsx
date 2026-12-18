@@ -3,6 +3,7 @@ import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import { PAYMENT_NAMES } from '../order/payments';
 import { money117 } from '../quote/publicCard117';
 import { OrderPhoto117 } from './orderParts117.web';
+import { splitItems545 } from '../order/bundle117';
 import { Payment117 } from './Payment117.web';
 import { Receipt117 } from './Receipt117.web';
 import type { useOrders117 } from './useOrders117';
@@ -74,6 +75,10 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   });
   const received = Boolean(meta.paidAt) && initialPayment ? str(meta.receivedBy) : '';
   const allLines = lineViews(order.lines);
+  const extras = item.meta.extras ?? [];
+  const breakdown = extras.length > 0 ? splitItems545(order.itemsCents, order.description, item.size ?? '', extras) : [];
+  const originalName = order.description.trim() || 'Ramo a medida';
+  const originalLabel = [originalName, item.size ?? ''].filter(Boolean).join(' · ');
   const confirmPayment = confirmId ? payments.find((p) => p.id === confirmId) ?? null : null;
   const ctaLabel = step === 0 ? 'Empezar a preparar' : step === 1 ? 'Marcar listo' : step === 2 ? (ship ? 'Salir a ruta' : 'Confirmar recolección') : 'Confirmar entrega';
   const copy = async () => {
@@ -169,7 +174,16 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
             <h2>{order.description || 'Pedido'}</h2>
             {photoKey ? <OrderPhoto117 photos={props.photos} item={item} className="agPhoto" /> : null}
             {allLines.map((l) => <div className="spread" key={l.key}><span>{l.title}{l.qty ? ` · ${l.qty}` : ''}</span><span>{l.amount !== null ? money117(l.amount) : ''}</span></div>)}
-            {order.itemsCents > 0 || order.shippingCents > 0 ? <><div className="spread"><span>Producto</span><span>{money117(order.itemsCents)}</span></div>{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : null}
+            {extras.map((extra, index) => {
+              if (extra.kind === 'same') {
+                return <div key={`extra-same-${index}`}><h3>{originalLabel}</h3>{allLines.map((l, i) => <div className="spread" key={`same-${index}-${i}`}><span>{l.title}{l.qty ? ` · ${l.qty}` : ''}</span><span /></div>)}</div>;
+              }
+              if (extra.kind === 'model') {
+                return <div key={`extra-model-${index}`}><h3>{[extra.name, extra.size].filter(Boolean).join(' · ')}</h3>{extra.lines.map((ing, i) => { const unit = ing.measure === 'paquete' ? 'paquete' : ing.recipeUnit; return <div className="spread" key={`model-${index}-${i}`}><span>{ing.name}</span><span>{ing.qty}{unit ? ` ${unit}` : ''}</span></div>; })}</div>;
+              }
+              return null;
+            })}
+            {extras.length > 0 ? <>{breakdown.map((line, i) => <div className="spread" key={`break-${line.kind}-${i}`}><span>{line.label}</span><span>{line.free ? 'Regalo' : money117(line.price)}</span></div>)}{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : order.itemsCents > 0 || order.shippingCents > 0 ? <><div className="spread"><span>Producto</span><span>{money117(order.itemsCents)}</span></div>{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : null}
             {live && ship ? <><hr /><h3>Antes de salir</h3>{CHECKLIST.map((s, i) => { const k = `${order.id}:${i}`; return <label key={s}><input type="checkbox" checked={checks[k] === true} onChange={(e) => { const checked = e.currentTarget.checked; setChecks((c) => ({ ...c, [k]: checked })); }} /> {s}</label>; })}</> : null}
           </div>
         </div>

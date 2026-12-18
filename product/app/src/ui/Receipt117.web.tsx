@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AgendaItem117 } from '../order/orderTypes117';
+import { splitItems545 } from '../order/bundle117';
 import { money117 } from '../quote/publicCard117';
 import { localDate } from '../../../shared/src/domain/quote';
 import { shopTime } from '../order/state';
@@ -92,7 +93,11 @@ function buildRows117(item: AgendaItem117): Row117[] {
   const when = delivered ? (deliveredAt || order.deliveryDate) : order.deliveryDate;
   add('date', dateTitle117(when, delivered, order.modality === 'recoleccion'));
 
-  add('line', 'Arreglo', money117(order.itemsCents));
+  if (item.meta.extras?.length) {
+    splitItems545(order.itemsCents, order.description, item.size ?? '', item.meta.extras).forEach((line) => add('line', line.label, line.free ? 'Regalo' : money117(line.price)));
+  } else {
+    add('line', 'Arreglo', money117(order.itemsCents));
+  }
   if (order.shippingCents > 0) add('line', 'Envío', money117(order.shippingCents));
   add('total', 'Total MXN', money117(order.totalCents));
 

@@ -9,6 +9,7 @@ import { type Booking117, encodeBooking117, readBooking117 } from '../../../shar
 import { readDeliveryRules } from '../../../shared/src/domain/delivery';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { localDate } from '../../../shared/src/domain/quote';
+import { checkChoices545 } from './additions117';
 
 export type Booked117 = { id: string; folio: string; name: string; buyer: string; day: string; delivery: string; total: number; paid: number; balance: number; payment: Payment | null };
 
@@ -127,7 +128,14 @@ export async function readBook117(props: ReviewProps117): Promise<{ a: Agreed117
   guard(props);
   const loaded = await loadBook117(props.port.deps, props);
   guard(props);
-  return { a: loaded.a, r: loaded.r, existing: loaded.existing };
+  const detailIdeas = new Set<string>();
+  for (const record of loaded.records) {
+    if (record.entity !== 'order' || record.deleted || record.fields.anonymizedAt || String(record.fields.folio).startsWith('L0-')) continue;
+    for (const extra of readBooking117(record.fields.booking117)?.extras ?? []) {
+      if (extra.kind === 'detail') detailIdeas.add(extra.name);
+    }
+  }
+  return { a: loaded.a, r: { ...loaded.r, detailIdeas: [...detailIdeas] }, existing: loaded.existing };
 }
 
 export async function submitBook117(
@@ -141,6 +149,7 @@ export async function submitBook117(
     guard(props);
     const loaded = await loadBook117(deps, props);
     if (loaded.existing !== null) return { saved: loaded.existing };
+    if (!checkChoices545(props.ctx, b.extras ?? [])) throw new Error('Una opción adicional ya no está disponible. Vuelve a seleccionarla.');
     const now = deps.now();
     const res = assessBook117(b, loaded.a, loaded.r, now);
     if (res.error) throw new Error(res.error);
@@ -165,6 +174,7 @@ export async function submitBook117(
       job: b.job.trim(), buyer: b.buyer.trim(), channel: b.channel, zone: b.ship ? b.zone.trim() : '', shift: b.ship ? b.shift.trim() : '',
       driver: b.ship ? b.driver.trim() : '', surprise: b.ship ? b.surprise : false, paidAt: res.paidAt, reason: finalReason,
       ...(receivedBy === undefined ? {} : { receivedBy }),
+      ...(b.extras && b.extras.length > 0 ? { extras: b.extras } : {}),
     };
     const encoded = encodeBooking117(booking);
     if (encoded === null) throw new Error('Revisa los datos de la reserva.');
@@ -177,7 +187,7 @@ export async function submitBook117(
     const shipping = b.ship;
     const fields: Fields = {
       ...loaded.a.snapshot, createdAt: now, createdBy: deps.author, quoteId: props.proposal,
-      origin: 'propio', itemsCents: int(loaded.a.snapshot.itemsCents),
+      origin: 'propio', itemsCents: res.total - res.fee,
       shippingCents: res.fee, totalCents: res.total, modality: shipping ? 'envio' : 'recoleccion', deliveryDate: day,
       deliveryTime: shipping ? null : clean(b.pickup), shiftId: res.shiftId, zoneId: res.zoneId,
       address: shipping ? clean(b.addr) : null, addressRefs: shipping ? clean(b.details) : null,

@@ -210,6 +210,10 @@ El recuento expresa existencias físicas, incluidas las apartadas. Las casillas 
 
 La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días del HTML. F-19 clásico mantiene su consulta por festividad fuera de la interfaz v1.17. El pedido actual representa un ramo con su tamaño y envío. La lista adicional de ramos y los detalles extra de `allOps` siguen pendientes de captura y sincronización. Al añadirlos, el pedido debe contar una vez y la clasificación debe sumar cada ramo por separado. Tampoco se simula un origen de plataforma que el taller aún no haya registrado. No se descartan estas funciones.
 
+### #545 · Ramos y detalles
+
+Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

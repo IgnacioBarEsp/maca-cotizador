@@ -7,6 +7,7 @@ import { money117 } from '../quote/publicCard117';
 import { PAYMENT_NAMES } from '../order/payments';
 import { useBooking117 } from './useBooking117';
 import type { BookForm117 } from '../order/bookingRules117';
+import { Additions117 } from './Additions117.web';
 
 const METHODS = ['transferencia', 'efectivo', 'deposito', 'tarjeta'] as const;
 const CHANNELS = ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] as const;
@@ -436,6 +437,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
                 disabled={busy}
               />
             </details>
+            <Additions117 ctx={props.ctx} a={a} extras={b.extras ?? []} busy={busy} ideas={r?.detailIdeas ?? []} onChange={(extras) => edit({ extras })} />
             {b.ship ? (
               <Field
                 id="b.fee"
