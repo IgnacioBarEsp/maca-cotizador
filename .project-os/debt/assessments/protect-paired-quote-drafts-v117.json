@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "protect-paired-quote-drafts-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Sin activación ni migración. Se conservan lector, borrador privado, controles de taller y restauración. Firma Android condicionada al trabajo de Linux."
+}

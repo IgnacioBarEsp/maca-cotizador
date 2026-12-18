@@ -1,0 +1,474 @@
+import { env } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import { pairedFields117, readPaired117 } from '../../shared/src/domain/paired-quote117';
+import { anonymizeFields } from '../../shared/src/domain/dictionary';
+import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117';
+import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
+import { QueryBudget } from '../src/db-budget';
+import { push } from '../src/sync';
+import { deviceOf, newClient, serverRecord } from './helpers';
+
+type Device = ReturnType<typeof deviceOf>;
+type Header = Parameters<typeof pairedFields117>[2];
+type Scope = Parameters<typeof pairedFields117>[1];
+type Origin = Parameters<typeof readPaired117>[1];
+type Database = Parameters<typeof push>[0];
+
+const EXPECTED_KEYS = [
+  'createdBy',
+  'createdAt',
+  'entry',
+  'useSeasonPrices',
+  'status',
+  'shareImage',
+  'title',
+  'draft117',
+  'modelId',
+  'variantId',
+  'budgetCents',
+  'lines',
+  'references',
+  'costCents',
+  'finalPriceCents',
+  'effectiveFactor',
+].sort();
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const fieldsOf = (raw: string): Fields => {
+  const value: unknown = JSON.parse(raw);
+  if (!isRecord(value)) throw new Error('stored fields must be object');
+  const out: Fields = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (
+      entry === null ||
+      typeof entry === 'string' ||
+      typeof entry === 'number' ||
+      typeof entry === 'boolean'
+    ) {
+      out[key] = entry;
+    } else {
+      throw new Error('stored fields must be primitive');
+    }
+  }
+  return out;
+};
+
+const makeHeader = (createdBy: string, createdAt: string): Header => ({
+  createdBy,
+  createdAt,
+  entry: 'modelo',
+  useSeasonPrices: false,
+});
+
+const makePart = (id: string, scope: Pair117['scope'], cents: number): Part117 => ({
+  id,
+  model: null,
+  size: null,
+  recipe: {
+    scope: { ...scope, option: id },
+    rows: [
+      {
+        id: 'row',
+        line: {
+          type: 'material',
+          measure: 'unidad',
+          qty: '2',
+          materialId: 'm',
+          name: 'Rosa',
+          kind: 'flor',
+          recipeUnit: 'pieza',
+          packagePriceCents: 200,
+          unitsPerPackage: 1,
+          applyFactor: true,
+          seasonApplied: false,
+        },
+      },
+    ],
+  },
+  intent: { kind: 'fixed', source: 'typed', cents, reason: 'synthetic' },
+  status: 'ready',
+  description: 'test',
+  photoKey: null,
+});
+
+const makePair = (
+  proposal: string,
+  aCents = 900,
+  bCents = 950,
+  revision = 0,
+  workshop = 'w',
+): Pair117 => {
+  const scope = {
+    workshop,
+    proposal,
+    session: 's',
+    option: 'b',
+    revision,
+  } satisfies Pair117['scope'];
+  return {
+    scope,
+    parts: [makePart('a', scope, aCents), makePart('b', scope, bCents)],
+    budget: null,
+    factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+  };
+};
+
+const mustFields = (pair: Pair117, expected: Scope, header: Header): Fields => {
+  const fields = pairedFields117(pair, expected, header);
+  if (fields === null) throw new Error('expected paired fields');
+  return fields;
+};
+
+const origin = (proposal: string): Origin => ({ workshop: 'w', proposal, session: 's' });
+
+const operation = (
+  device: Device,
+  proposal: string,
+  kind: 'create' | 'update',
+  fields: Fields,
+  baseRevision: number,
+): Operation => ({
+  opId: crypto.randomUUID(),
+  deviceId: device.id,
+  entity: 'quote',
+  entityId: proposal,
+  kind,
+  fields,
+  baseRevision,
+  prevOpId: null,
+  protocolVersion: PROTOCOL_VERSION,
+});
+
+const send = async (database: Database, device: Device, op: Operation) =>
+  (await push(database, device, [op], new QueryBudget())).results[0]?.status;
+
+const readStored = async (proposal: string) => {
+  const record = await serverRecord('quote', proposal);
+  if (record === null) throw new Error('expected stored quote');
+  return { revision: record.revision, fields: fieldsOf(record.fields) };
+};
+
+const draftObject = (fields: Fields): Record<string, unknown> => {
+  const raw = fields.draft117;
+  if (typeof raw !== 'string') throw new Error('expected draft117 string');
+  const parsed: unknown = JSON.parse(raw);
+  if (!isRecord(parsed)) throw new Error('expected draft object');
+  return parsed;
+};
+
+const corruptSecondOption = (fields: Fields): Fields => {
+  const draft = draftObject(fields);
+  const parts: unknown = draft.parts;
+  if (!Array.isArray(parts)) throw new Error('expected parts');
+  const first: unknown = parts[0];
+  if (!isRecord(first)) throw new Error('expected first option');
+  first.photoKey = 'synthetic-attachment';
+  return { ...fields, draft117: JSON.stringify(draft) };
+};
+
+const corruptInactiveId = (fields: Fields): Fields => {
+  const draft = draftObject(fields);
+  const parts: unknown = draft.parts;
+  if (!Array.isArray(parts)) throw new Error('expected parts');
+  const first: unknown = parts[0];
+  if (!isRecord(first)) throw new Error('expected first option');
+  first.id = 'synthetic-option';
+  return { ...fields, draft117: JSON.stringify(draft) };
+};
+
+describe('paired quote 117', () => {
+  it('persists paired projections, replays, updates both options, and conflicts stale devices', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const device = deviceOf(a);
+    const other = deviceOf(b);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const header = makeHeader(device.uid, createdAt);
+
+    const pair0 = makePair(proposal);
+    const fields0 = mustFields(pair0, pair0.scope, header);
+
+    expect(Object.keys(fields0).sort()).toEqual(EXPECTED_KEYS);
+    expect(fields0).toMatchObject({
+      createdBy: device.uid,
+      createdAt,
+      entry: 'modelo',
+      useSeasonPrices: false,
+      status: 'borrador',
+      shareImage: false,
+      title: 'Cotización',
+      modelId: null,
+      variantId: null,
+      budgetCents: null,
+    });
+    expect(fields0.draft117).toEqual(expect.any(String));
+    expect(typeof fields0.lines).toBe('string');
+    expect(typeof fields0.references).toBe('string');
+    expect(fields0).not.toHaveProperty('finalReason');
+    expect(fields0).not.toHaveProperty('note');
+    expect(fields0).not.toHaveProperty('contact');
+    expect(fields0).not.toHaveProperty('photo');
+    expect(fields0).not.toHaveProperty('description');
+    expect(readPaired117(fields0, origin(proposal))).toEqual(pair0);
+
+    const createOp = operation(device, proposal, 'create', fields0, 0);
+    expect(await send(scoped, device, createOp)).toBe('applied');
+    expect(await send(scoped, device, createOp)).toBe('duplicate');
+
+    const r1 = await readStored(proposal);
+    expect(r1.revision).toBe(1);
+    expect(readPaired117(r1.fields, origin(proposal))).toEqual(pair0);
+
+    const pair1 = makePair(proposal, 1500, 1700, 1);
+    const fields1 = mustFields(pair1, pair1.scope, header);
+    expect(fields1.createdBy).toBe(device.uid);
+    expect(fields1.createdAt).toBe(createdAt);
+    expect(await send(scoped, device, operation(device, proposal, 'update', fields1, 1))).toBe(
+      'applied',
+    );
+
+    const r2 = await readStored(proposal);
+    expect(r2.revision).toBe(2);
+    expect(r2.fields.createdBy).toBe(device.uid);
+    expect(r2.fields.createdAt).toBe(createdAt);
+    const restored = readPaired117(r2.fields, origin(proposal));
+    expect(restored).not.toBeNull();
+    if (restored === null) throw new Error('expected restored pair');
+    expect(restored.parts[0]?.intent).toMatchObject({ cents: 1500 });
+    expect(restored.parts[1]?.intent).toMatchObject({ cents: 1700 });
+
+    const stalePair = makePair(proposal, 1800, 2000, 1);
+    const staleFields = mustFields(stalePair, stalePair.scope, header);
+    expect(
+      await send(scoped, other, operation(other, proposal, 'update', staleFields, 1)),
+    ).toBe('conflict');
+
+    const r3 = await readStored(proposal);
+    expect(r3.revision).toBe(2);
+    expect(r3.fields.createdBy).toBe(device.uid);
+    expect(r3.fields.createdAt).toBe(createdAt);
+    expect(r3.fields.finalPriceCents).toBe(r2.fields.finalPriceCents);
+    expect(readPaired117(r3.fields, origin(proposal))?.parts[0]?.intent).toMatchObject({
+      cents: 1500,
+    });
+    expect(readPaired117(r3.fields, origin(proposal))?.parts[1]?.intent).toMatchObject({
+      cents: 1700,
+    });
+  });
+
+  it('rejects unauthorized, malformed, repriced, and corrupted creates without persistence', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const device = deviceOf(a);
+    const other = deviceOf(b);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const createdAt = new Date().toISOString();
+    const header = makeHeader(device.uid, createdAt);
+
+    const reject = async (
+      proposal: string,
+      fields: Fields,
+      database: Database = scoped,
+      author: Device = device,
+    ) => {
+      expect(await send(database, author, operation(author, proposal, 'create', fields, 0))).toBe(
+        'invalid',
+      );
+      expect(await serverRecord('quote', proposal)).toBeNull();
+    };
+
+    const missingIsolation = crypto.randomUUID();
+    const missingPair = makePair(missingIsolation);
+    await reject(
+      missingIsolation,
+      mustFields(missingPair, missingPair.scope, header),
+      env,
+    );
+
+    const wrongWorkshop = crypto.randomUUID();
+    const wrongWorkshopPair = makePair(wrongWorkshop, 900, 950, 0, 'x');
+    await reject(
+      wrongWorkshop,
+      mustFields(wrongWorkshopPair, wrongWorkshopPair.scope, header),
+    );
+
+    const ownerProposal = crypto.randomUUID();
+    const entityProposal = crypto.randomUUID();
+    const ownerPair = makePair(ownerProposal);
+    await reject(
+      entityProposal,
+      mustFields(ownerPair, ownerPair.scope, header),
+    );
+    expect(await serverRecord('quote', ownerProposal)).toBeNull();
+
+    const wrongAuthor = crypto.randomUUID();
+    const wrongAuthorPair = makePair(wrongAuthor);
+    await reject(
+      wrongAuthor,
+      mustFields(wrongAuthorPair, wrongAuthorPair.scope, makeHeader(other.uid, createdAt)),
+    );
+
+    const malformed = crypto.randomUUID();
+    const malformedPair = makePair(malformed);
+    const malformedFields = { ...mustFields(malformedPair, malformedPair.scope, header), lines: '{bad' };
+    await reject(malformed, malformedFields);
+
+    const repriced = crypto.randomUUID();
+    const repricedPair = makePair(repriced);
+    const repricedFields = mustFields(repricedPair, repricedPair.scope, header);
+    await reject(repriced, {
+      ...repricedFields,
+      finalPriceCents: Number(repricedFields.finalPriceCents) + 1,
+    });
+
+    const secondCorrupt = crypto.randomUUID();
+    const secondPair = makePair(secondCorrupt);
+    await reject(
+      secondCorrupt,
+      corruptSecondOption(mustFields(secondPair, secondPair.scope, header)),
+    );
+  });
+
+  it('round-trips only fully reviewable, attachment-free presentations', () => {
+    const proposal = crypto.randomUUID();
+    const header = makeHeader('synthetic-uid', '2026-01-01T00:00:00.000Z');
+    const pair = makePair(proposal);
+    const fields = mustFields(pair, pair.scope, header);
+
+    expect(readPaired117(fields, origin(proposal))).toEqual(pair);
+    expect(readPaired117(fields, { ...origin(proposal), workshop: 'x' })).toBeNull();
+    expect(readPaired117(fields, { ...origin(proposal), proposal: crypto.randomUUID() })).toBeNull();
+    const rebound = readPaired117(fields, { ...origin(proposal), session: 'x' });
+    expect(rebound).not.toBeNull();
+    if (rebound === null) throw new Error('expected rebound pair');
+    expect(rebound.scope.session).toBe('x');
+    expect(rebound.parts[0]?.recipe.scope.session).toBe('x');
+    expect(rebound.parts[1]?.recipe.scope.session).toBe('x');
+    expect(pairedFields117(pair, { ...pair.scope, option: 'a' }, header)).toBeNull();
+    expect(
+      readPaired117({ ...fields, finalPriceCents: Number(fields.finalPriceCents) + 1 }, origin(proposal)),
+    ).toBeNull();
+    expect(readPaired117({ ...fields, draft117: '{bad' }, origin(proposal))).toBeNull();
+
+    const first = pair.parts[0];
+    const second = pair.parts[1];
+    if (first === undefined || second === undefined) throw new Error('expected two options');
+
+    const missingPresentation: Part117 = { ...second, recipe: { ...second.recipe, rows: second.recipe.rows.map((row) => ({ ...row, line: { ...row.line, presentationMissing: true as const } })) } };
+    expect(
+      pairedFields117({ ...pair, parts: [first, missingPresentation] }, pair.scope, header),
+    ).toBeNull();
+
+    const attached: Part117 = { ...second, photoKey: 'synthetic-photo' };
+    expect(pairedFields117({ ...pair, parts: [first, attached] }, pair.scope, header)).toBeNull();
+  });
+
+  it('rejects legacy downgrade, null draft, status tamper, and corrupt draft at current revision without version change', async () => {
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const header = makeHeader(device.uid, createdAt);
+
+    const pair = makePair(proposal);
+    const fields = mustFields(pair, pair.scope, header);
+    expect(await send(scoped, device, operation(device, proposal, 'create', fields, 0))).toBe(
+      'applied',
+    );
+
+    const before = await readStored(proposal);
+    expect(before.revision).toBe(1);
+
+    const nextPair = makePair(proposal, 1600, 1800, 1);
+    const nextFields = mustFields(nextPair, nextPair.scope, header);
+
+    expect(
+      await send(scoped, device, operation(device, proposal, 'update', { title: 'Solo título' }, 1)),
+    ).toBe('invalid');
+
+    expect(
+      await send(
+        scoped,
+        device,
+        operation(device, proposal, 'update', { ...nextFields, draft117: null }, 1),
+      ),
+    ).toBe('invalid');
+
+    expect(
+      await send(
+        scoped,
+        device,
+        operation(device, proposal, 'update', { ...nextFields, status: 'archivado' }, 1),
+      ),
+    ).toBe('invalid');
+
+    expect(
+      await send(
+        scoped,
+        device,
+        operation(device, proposal, 'update', { ...nextFields, draft117: '{corrupt' }, 1),
+      ),
+    ).toBe('invalid');
+    expect(
+      await send(
+        scoped,
+        device,
+        { ...operation(device, proposal, 'update', {}, 0), kind: 'delete' },
+      ),
+    ).toBe('invalid');
+
+    const onlyActiveFields = mustFields(
+      { ...nextPair, parts: pair.parts.slice(1) },
+      nextPair.scope,
+      header,
+    );
+    expect(
+      await send(scoped, device, operation(device, proposal, 'update', onlyActiveFields, 1)),
+    ).toBe('invalid');
+
+    const changedInactiveFields = corruptInactiveId(nextFields);
+    expect(
+      await send(
+        scoped,
+        device,
+        operation(device, proposal, 'update', changedInactiveFields, 1),
+      ),
+    ).toBe('invalid');
+
+    const otherScoped = { ...env, isolatedWorkshop: { id: 'x' } };
+    const otherPair = makePair(proposal, 1600, 1800, 1, 'x');
+    const otherFields = mustFields(otherPair, otherPair.scope, header);
+    expect(
+      await send(
+        otherScoped,
+        device,
+        operation(device, proposal, 'update', otherFields, 1),
+      ),
+    ).toBe('invalid');
+
+    expect(
+      await send(
+        scoped,
+        device,
+        operation(device, proposal, 'update', { draft117: fields.draft117! }, 1),
+      ),
+    ).toBe('invalid');
+
+    const after = await readStored(proposal);
+    expect(after.revision).toBe(1);
+    expect(after.fields).toEqual(before.fields);
+
+    const anon = anonymizeFields('quote', after.fields, new Date().toISOString());
+    await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'quote' AND id = ?").bind(JSON.stringify(anon), proposal).run();
+    const result = (await push(scoped, device, [operation(device, proposal, 'update', nextFields, 1)], new QueryBudget())).results[0];
+    expect(result).toMatchObject({ status: 'invalid', reason: 'anonymized' });
+    const retained = await readStored(proposal);
+    expect(retained.fields).toEqual(JSON.parse(JSON.stringify(anon)));
+    expect(retained.fields).not.toHaveProperty('draft117');
+  });
+});

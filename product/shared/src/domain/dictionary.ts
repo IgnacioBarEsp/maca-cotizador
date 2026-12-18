@@ -44,7 +44,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
-  quote: ['imageKeys', 'imageNotes'],
+  quote: ['imageKeys', 'imageNotes', 'draft117'],
   order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes'],
 };
 
@@ -167,6 +167,21 @@ const phone: Check = (value) =>
   typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value) ? null : 'telefono';
 
 const factorText: Check = (value) => (typeof value === 'string' && /^-?\d+\.\d{4}$/.test(value) ? null : 'decimal');
+
+const draft117Check: Check = (value) => {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
+  const version = (parsed as { version?: unknown }).version;
+  if (typeof version !== 'number' || version !== 1) return 'version';
+  return null;
+};
 
 /** A JSON list stored as text, at most 16 KB and LIST_MAX_ITEMS items, whose items pass `item`. */
 const jsonList = (item: (entry: unknown) => boolean, minItems = 0, maxItems = LIST_MAX_ITEMS, whole?: (items: unknown[]) => boolean): Check =>
@@ -415,6 +430,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     title: req(text(SHORT_TEXT_MAX)),
     lines: req(jsonList(isQuoteLine, 1, LIST_MAX_ITEMS)),
     useSeasonPrices: req(bool),
+    draft117: opt(draft117Check),
     costCents: req(integer(0)),
     references: req(jsonList(isReference, 1, 10, uniqueFactorIds)),
     budgetCents: opt(integer(0)),
@@ -531,6 +547,7 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     const wrong = inconsistentNumbers({ lines, references, costCents: fields.costCents as number, finalPriceCents, effectiveFactor });
     if (wrong) return `bad_fields:${wrong}:calculo`;
     const status = fields.status as string;
+    if (fields.draft117 != null && (status !== 'borrador' || fields.anonymizedAt != null || fields.shareImage !== false)) return 'bad_fields:draft117:estado';
     if (status !== 'borrador' && status !== 'cancelada' && finalPriceCents === null) return 'bad_fields:finalPriceCents:obligatorio';
     if ((status === 'enviada' || (status === 'aceptada' && fields.entry !== 'mostrador')) && !fields.clientId) return 'bad_fields:clientId:obligatorio';
     if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';

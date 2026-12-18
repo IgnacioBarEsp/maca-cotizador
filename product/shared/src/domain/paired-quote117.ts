@@ -1,0 +1,401 @@
+import type { Fields } from '../protocol/types';
+import type { Scope117 } from './recipe-edit117';
+import type { Pair117 } from './quote-options117';
+import { encodeDraft117, restoreDraft117 } from './quote-draft117';
+import { editorPrice117 } from './editor-price117';
+import { storedNumbers } from './quote';
+import { validateRecord } from './dictionary';
+
+export type Origin117 = { workshop: string; proposal: string; session: string };
+export type Header117 = {
+  createdBy: string;
+  createdAt: string;
+  entry: 'modelo' | 'cero' | 'presupuesto';
+  useSeasonPrices: boolean;
+};
+
+type Part117 = Pair117['parts'][number];
+type Factor117 = Pair117['factors'][number];
+type Line117 = Part117['recipe']['rows'][number]['line'];
+type Snapshot117 = Omit<Line117, 'note' | 'presentationMissing'>;
+
+const FIELD_KEYS = [
+  'createdBy',
+  'createdAt',
+  'entry',
+  'useSeasonPrices',
+  'status',
+  'shareImage',
+  'title',
+  'draft117',
+  'modelId',
+  'variantId',
+  'budgetCents',
+  'lines',
+  'references',
+  'costCents',
+  'finalPriceCents',
+  'effectiveFactor',
+] as const;
+
+function isRec(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function nonBlank(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0 && v.trim() === v;
+}
+
+function cents(v: unknown): v is number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+}
+
+function centsOrNull(v: unknown): v is number | null {
+  return v === null || cents(v);
+}
+
+function readScope(v: unknown): Scope117 | null {
+  if (!isRec(v)) return null;
+  const workshop = v.workshop;
+  const proposal = v.proposal;
+  const session = v.session;
+  const option = v.option;
+  const revision = v.revision;
+  if (
+    !nonBlank(workshop) ||
+    !nonBlank(proposal) ||
+    !nonBlank(session) ||
+    !nonBlank(option)
+  ) {
+    return null;
+  }
+  if (
+    typeof revision !== 'number' ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0
+  ) {
+    return null;
+  }
+  return { workshop, proposal, session, option, revision };
+}
+
+function readOrigin(v: unknown): Origin117 | null {
+  if (!isRec(v)) return null;
+  const workshop = v.workshop;
+  const proposal = v.proposal;
+  const session = v.session;
+  if (!nonBlank(workshop) || !nonBlank(proposal) || !nonBlank(session)) {
+    return null;
+  }
+  return { workshop, proposal, session };
+}
+
+function readHeader(v: unknown): Header117 | null {
+  if (!isRec(v)) return null;
+  const createdBy = v.createdBy;
+  const createdAt = v.createdAt;
+  const entry = v.entry;
+  const useSeasonPrices = v.useSeasonPrices;
+  if (!nonBlank(createdBy) || !nonBlank(createdAt)) return null;
+  if (entry !== 'modelo' && entry !== 'cero' && entry !== 'presupuesto') {
+    return null;
+  }
+  if (typeof useSeasonPrices !== 'boolean') return null;
+  return { createdBy, createdAt, entry, useSeasonPrices };
+}
+
+function sameScope(a: Scope117, b: Scope117): boolean {
+  return (
+    a.workshop === b.workshop &&
+    a.proposal === b.proposal &&
+    a.session === b.session &&
+    a.option === b.option &&
+    a.revision === b.revision
+  );
+}
+
+function sameBase(a: Scope117, b: Scope117): boolean {
+  return (
+    a.workshop === b.workshop &&
+    a.proposal === b.proposal &&
+    a.session === b.session &&
+    a.revision === b.revision
+  );
+}
+
+function sameOrigin(scope: Scope117, owner: Origin117): boolean {
+  return (
+    scope.workshop === owner.workshop &&
+    scope.proposal === owner.proposal &&
+    scope.session === owner.session
+  );
+}
+
+function baseFactorOk(v: unknown): boolean {
+  if (!isRec(v) || v.isBase !== true) return false;
+  if ('regular' in v && v.regular !== true) return false;
+  if ('isRegular' in v && v.isRegular !== true) return false;
+  if ('kind' in v && v.kind !== 'regular') return false;
+  return true;
+}
+
+function exactFieldKeys(f: Record<string, unknown>): boolean {
+  const keys = Object.keys(f);
+  if (keys.length !== FIELD_KEYS.length) return false;
+  for (const key of keys) {
+    if (!(FIELD_KEYS as readonly string[]).includes(key)) return false;
+  }
+  for (const key of FIELD_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(f, key)) return false;
+  }
+  return true;
+}
+
+function jsonText(value: unknown): string | null {
+  try {
+    const text = JSON.stringify(value);
+    return typeof text === 'string' ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+function projectAll(
+  pair: Pair117,
+  header: Header117,
+  draft: string,
+  expected: Scope117 | null,
+  owner: Origin117 | null,
+): Fields | null {
+  const h = readHeader(header);
+  if (h === null || typeof draft !== 'string' || draft.length === 0) {
+    return null;
+  }
+
+  const pRec: unknown = pair;
+  if (!isRec(pRec)) return null;
+
+  const scope = readScope(pRec.scope);
+  if (scope === null) return null;
+  if (expected !== null && !sameScope(scope, expected)) return null;
+  if (owner !== null && !sameOrigin(scope, owner)) return null;
+
+  const factorsRaw = pRec.factors;
+  if (
+    !Array.isArray(factorsRaw) ||
+    factorsRaw.length === 0 ||
+    !factorsRaw.every(isRec)
+  ) {
+    return null;
+  }
+  if (!baseFactorOk(factorsRaw[0])) return null;
+  const factors = pair.factors.slice();
+
+  const budget = pRec.budget;
+  if (!centsOrNull(budget)) return null;
+
+  const partsRaw = pRec.parts;
+  if (!Array.isArray(partsRaw) || partsRaw.length === 0) return null;
+
+  const seen = new Set<string>();
+  let active: Fields | null = null;
+
+  for (const partRaw of partsRaw) {
+    if (!isRec(partRaw)) return null;
+    if (!nonBlank(partRaw.id)) return null;
+
+    const model = partRaw.model;
+    if (model !== null && typeof model !== 'string') return null;
+    const size = partRaw.size;
+    if (size !== null && typeof size !== 'string') return null;
+    if (typeof partRaw.description !== 'string') return null;
+    if (partRaw.photoKey !== null) return null;
+    if (partRaw.intent === null || partRaw.intent === undefined) return null;
+
+    const status = partRaw.status;
+    if (status !== 'ready' && status !== 'pending' && status !== 'stale') {
+      return null;
+    }
+
+    const recipe = partRaw.recipe;
+    if (!isRec(recipe)) return null;
+    const recipeScope = readScope(recipe.scope);
+    if (recipeScope === null || !sameBase(recipeScope, scope)) return null;
+    if (seen.has(recipeScope.option)) return null;
+    seen.add(recipeScope.option);
+
+    const rowsRaw = recipe.rows;
+    if (!Array.isArray(rowsRaw)) return null;
+    const lines: Snapshot117[] = [];
+    for (const rowRaw of rowsRaw) {
+      if (!isRec(rowRaw) || !nonBlank(rowRaw.id)) return null;
+      const lineRaw = rowRaw.line;
+      if (!isRec(lineRaw)) return null;
+      if (lineRaw.presentationMissing === true) return null;
+      const { note: _note, presentationMissing: _pm, ...rest } = lineRaw;
+      lines.push(rest as unknown as Snapshot117);
+    }
+
+    const priceRaw: unknown = editorPrice117(
+      lines,
+      factors,
+      budget,
+      partRaw.intent as Part117['intent'],
+      status,
+    );
+    if (!isRec(priceRaw)) return null;
+    const priceCents = priceRaw.priceCents;
+    const canAccept = priceRaw.canAccept;
+    const editorCost = priceRaw.costCents;
+    if (!cents(priceCents) || canAccept !== true || !cents(editorCost)) {
+      return null;
+    }
+
+    const numbersRaw: unknown = storedNumbers(lines, factors, priceCents);
+    if (!isRec(numbersRaw)) return null;
+    const costCents = numbersRaw.costCents;
+    const references = numbersRaw.references;
+    const effectiveFactor = numbersRaw.effectiveFactor;
+    if (!cents(costCents) || editorCost !== costCents || !Array.isArray(references)) return null;
+    if (effectiveFactor !== null && typeof effectiveFactor !== 'string') {
+      return null;
+    }
+
+    const linesText = jsonText(lines);
+    const referencesText = jsonText(references);
+    if (linesText === null || referencesText === null) return null;
+
+    const projected: Fields = {
+      createdBy: h.createdBy,
+      createdAt: h.createdAt,
+      entry: h.entry,
+      useSeasonPrices: h.useSeasonPrices,
+      status: 'borrador',
+      shareImage: false,
+      title: 'Cotización',
+      draft117: draft,
+      modelId: model,
+      variantId: size,
+      budgetCents: budget,
+      lines: linesText,
+      references: referencesText,
+      costCents,
+      finalPriceCents: priceCents,
+      effectiveFactor,
+    };
+
+    if (validateRecord('quote', projected) !== null) return null;
+
+    if (recipeScope.option === scope.option) {
+      if (active !== null || status !== 'ready' || canAccept !== true) {
+        return null;
+      }
+      active = projected;
+    }
+  }
+
+  return active;
+}
+
+export function pairedFields117(
+  pair: Pair117,
+  expected: Scope117,
+  header: Header117,
+): Fields | null {
+  try {
+  const exp = readScope(expected);
+  const h = readHeader(header);
+  const pRec: unknown = pair;
+  if (exp === null || h === null || !isRec(pRec)) return null;
+
+  const pScope = readScope(pRec.scope);
+  if (pScope === null || !sameScope(pScope, exp)) return null;
+
+  const encoded = encodeDraft117(pair, expected);
+  if (typeof encoded !== 'string' || encoded.length === 0) return null;
+
+  const owner: Origin117 = {
+    workshop: exp.workshop,
+    proposal: exp.proposal,
+    session: exp.session,
+  };
+  const restored = restoreDraft117(encoded, owner);
+  if (restored === null) return null;
+
+  const rRec: unknown = restored;
+  if (!isRec(rRec)) return null;
+  const rScope = readScope(rRec.scope);
+  if (rScope === null) return null;
+
+  const canonical = encodeDraft117(restored, rScope);
+  if (typeof canonical !== 'string' || canonical.length === 0) return null;
+
+  return projectAll(restored, h, canonical, rScope, null);
+  } catch {
+    return null;
+  }
+}
+
+export function readPaired117(
+  fields: Fields,
+  owner: Origin117,
+): Pair117 | null {
+  try {
+  const f: unknown = fields;
+  if (!isRec(f)) return null;
+
+  const org = readOrigin(owner);
+  if (org === null) return null;
+  if (!exactFieldKeys(f)) return null;
+
+  const header = readHeader(f);
+  if (header === null) return null;
+
+  if (f.status !== 'borrador' || f.shareImage !== false || f.title !== 'Cotización') {
+    return null;
+  }
+
+  const draft = f.draft117;
+  if (typeof draft !== 'string' || draft.length === 0) return null;
+
+  const modelId = f.modelId;
+  if (modelId !== null && typeof modelId !== 'string') return null;
+  const variantId = f.variantId;
+  if (variantId !== null && typeof variantId !== 'string') return null;
+
+  const budgetCents = f.budgetCents;
+  if (!centsOrNull(budgetCents)) return null;
+
+  if (typeof f.lines !== 'string' || typeof f.references !== 'string') return null;
+
+  const costCents = f.costCents;
+  if (!cents(costCents)) return null;
+  const finalPriceCents = f.finalPriceCents;
+  if (!cents(finalPriceCents)) return null;
+
+  const effectiveFactor = f.effectiveFactor;
+  if (effectiveFactor !== null && typeof effectiveFactor !== 'string') return null;
+
+  const restored = restoreDraft117(draft, org);
+  if (restored === null) return null;
+
+  const rRec: unknown = restored;
+  if (!isRec(rRec)) return null;
+  const rScope = readScope(rRec.scope);
+  if (rScope === null) return null;
+
+  const canonical = encodeDraft117(restored, rScope);
+  if (typeof canonical !== 'string' || canonical.length === 0) return null;
+
+  const rebuilt = projectAll(restored, header, canonical, null, org);
+  if (rebuilt === null) return null;
+
+  for (const key of FIELD_KEYS) {
+    if (rebuilt[key] !== f[key]) return null;
+  }
+
+  return restored;
+  } catch {
+    return null;
+  }
+}

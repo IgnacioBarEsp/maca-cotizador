@@ -108,6 +108,10 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - Se descarta usar tarifas de ejemplo ante la ausencia de ajustes del taller. En ese caso no se abre la cotización con un importe inventado.
 - Al presentar el catálogo, el anfitrión conserva esa instancia en la acción. Si cambian el taller, la sesión, el catálogo o los precios, debe reemplazarla. La interfaz todavía no se activa.
 
+## Recuperación de opciones · #498
+
+El borrador privado de laboratorio guarda una o dos opciones completas sin fotos. La versión anterior no lo puede enviar ni sustituir. Falta vincular adjuntos, eliminación explícita con Deshacer y envío antes de habilitar la ruta. Ninguna pantalla nueva se activa. [Evidencia](evidence/E-498-borrador-protegido.md).
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

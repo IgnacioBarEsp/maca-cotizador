@@ -94,7 +94,7 @@ const optionalNumber = (value: FieldValue | undefined) => typeof value === 'numb
 
 function readQuote(record: LocalRecord): QuoteRecord | null {
   // The pre-quoter spike records have no snapshot. They cannot be opened as real quotes.
-  if (validateRecord('quote', record.fields)) return null;
+  if (validateRecord('quote', record.fields) || record.fields.draft117 != null) return null;
   return presentQuote(record.id, record.fields);
 }
 
@@ -149,7 +149,7 @@ export async function saveQuotePhotos(
     if (!existing || existing.deleted) throw new Error('Esta cotización ya no está disponible.');
     let moved = false;
     const assertSame = (current: LocalRecord) => {
-      if (current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
+      if (current.fields.draft117 != null || current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
       moved = current.fields.imageKeys !== existing.fields.imageKeys || current.fields.imageNotes !== existing.fields.imageNotes;
       if (moved) throw new Error('Llegó otra foto. Intenta otra vez.');
     };
@@ -727,7 +727,7 @@ export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<Q
   const existing = await deps.store.getRecord('quote', draft.id);
   if (!existing || existing.deleted) throw new Error('Esta cotización ya no está disponible.');
   const assertDraft = (current: LocalRecord) => {
-    if (current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
+    if (current.fields.draft117 != null || current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
     if (draft.base && Object.keys(fieldsChanged(current.fields, draft.base)).length > 0) {
       throw new Error('Tu socia cambió esta cotización mientras la tenías abierta. Vuelve a abrirla para ver sus cambios.');
     }
@@ -909,7 +909,7 @@ export async function transitionQuote(
   if (restore && JSON.stringify(candidate) !== JSON.stringify(restore)) throw new Error(changed);
   if (status === 'enviada') options.checkPreview?.(candidate);
   await deps.engine.update('quote', id, patch, (current) => {
-    if (Object.keys(fieldsChanged(current.fields, existing.fields)).length > 0
+    if (current.fields.draft117 != null || Object.keys(fieldsChanged(current.fields, existing.fields)).length > 0
       || Object.keys(fieldsChanged(existing.fields, current.fields)).length > 0) {
       throw new Error(changed);
     }

@@ -21,6 +21,11 @@ import { runBackup, startDailyBackup } from '../src/backup';
 import { applySeed } from '../src/catalog-seed';
 import { planSeed } from '../src/seed-plan';
 import { clientFields, materialFields, newClient, serverRecord } from './helpers';
+import { pairedFields117, readPaired117 } from '../../shared/src/domain/paired-quote117';
+import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117';
+import { QueryBudget } from '../src/db-budget';
+import { push } from '../src/sync';
+import { deviceOf } from './helpers';
 
 // Runs each step directly, as the Workflow would, without its persistence.
 const step = { do: async (_name: string, callback: () => Promise<unknown>) => callback() } as unknown as WorkflowStep;
@@ -68,6 +73,78 @@ async function receivedOf(entity: string, id: string): Promise<string | null | u
 }
 
 describe('respaldo cifrado y ensayo de restauración (#64)', () => {
+  it('proyección emparejada privada sobrevive respaldo diario y mensual (#117)', async () => {
+    const client = await newClient();
+    const proposal = 'p117';
+    const scope = { workshop: 'w', proposal, session: 's', option: 'b', revision: 0 };
+    const part = (id: string): Part117 => ({
+      id,
+      model: null,
+      size: null,
+      status: 'ready',
+      photoKey: null,
+      intent: { kind: 'auto', reason: 'private-marker' },
+      description: 'private-marker',
+      recipe: {
+        scope: { ...scope, option: id },
+        rows: [{
+          id: 'row',
+          line: {
+            type: 'material', measure: 'unidad', qty: '2', materialId: 'm', name: 'Rosa', kind: 'flor',
+            recipeUnit: 'pieza', packagePriceCents: 200, unitsPerPackage: 1, applyFactor: true,
+            seasonApplied: false, note: 'private-marker',
+          },
+        }],
+      },
+    });
+    const pair: Pair117 = {
+      scope,
+      parts: [part('a'), part('b')],
+      budget: null,
+      factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+    };
+    const fields = pairedFields117(pair, pair.scope, {
+      createdBy: deviceOf(client).uid,
+      createdAt: new Date().toISOString(),
+      entry: 'cero',
+      useSeasonPrices: false,
+    });
+    const op = await client.engine.create('quote', proposal, fields!);
+    const result = await push({ ...env, isolatedWorkshop: { id: 'w' } }, deviceOf(client), [op], new QueryBudget());
+    expect(result.results[0]?.status).toBe('applied');
+
+    const step = {
+      do: async (...args: unknown[]) => {
+        const fn = args.find((arg) => typeof arg === 'function');
+        return typeof fn === 'function' ? await (fn as () => Promise<unknown>)() : undefined;
+      },
+    } as unknown as WorkflowStep;
+    expect(await runBackup(env, step, '2026-12-07')).toBe('ok');
+    const daily = await readBackup('2026-12-07');
+    const dailyText = JSON.stringify(daily.payloads);
+    expect(dailyText).toContain('private-marker');
+    const monthly = await readBackup('mensual-2026-12');
+    const monthlyText = JSON.stringify(monthly.payloads);
+    expect(monthlyText).toContain(proposal);
+    expect(monthlyText).not.toContain('private-marker');
+    expect(monthlyText).not.toContain('draft117');
+
+    const { manifest, payloads } = daily;
+    const newEpoch = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    expect(newEpoch).not.toBe(manifest.epoch);
+    const statements = restoreStatements(manifest, payloads, await readErasures(), newEpoch, '2026-12-09T09:00:00.000Z');
+    const liveRecords = await count('records');
+    await expect(runSql(statements)).rejects.toThrow();
+    expect(await count('records')).toBe(liveRecords);
+    for (const table of BACKUP_TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
+    await runSql(statements);
+    const restored = readPaired117(
+      JSON.parse((await serverRecord('quote', proposal))!.fields),
+      { workshop: 'w', proposal, session: 'new-session' },
+    );
+    expect(restored?.parts.map((p) => p.id)).toEqual(['a', 'b']);
+    expect(restored?.parts.map((p) => p.intent.reason)).toEqual(['private-marker', 'private-marker']);
+  });
   it('semilla material y modelo sobrevive respaldo y restauración (#177)', async () => {
     const client = await newClient();
     await env.DB.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES('workshop_id','lab-a'),('firebase_project_id',?)").bind(env.FIREBASE_PROJECT_ID).run();
