@@ -174,3 +174,24 @@ describe('Sonda de la API del taller tras publicar (#552)', () => {
     });
   }
 });
+
+// Revisión del orquestador (#552): las marcas E-443 se siembran en el despliegue, después de migrar y antes de publicar.
+describe('Siembra de las marcas E-443 en el despliegue (#552)', () => {
+  for (const [name, call] of [
+    ['deploy-qa.yml', 'node scripts/produccion.mjs sembrar-marcas --config "$config" >>"$GITHUB_STEP_SUMMARY"'],
+    ['deploy-produccion.yml', 'produccion sembrar-marcas | tee -a "$GITHUB_STEP_SUMMARY"'],
+  ]) {
+    it(`${name}: siembra tras las migraciones y antes de wrangler deploy, y un fallo corta sin publicar`, () => {
+      const deploy = job(flow(name), 'deploy');
+      const at = deploy.indexOf(`if ! ${call}; then`);
+      assert.ok(at > 0, 'falta la siembra con su comprobación');
+      assert.ok(deploy.indexOf('migrations apply DB --remote') < at, 'después de migrar');
+      assert.ok(at < deploy.indexOf('if wrangler deploy >'), 'antes de publicar');
+      assert.match(deploy.slice(at, at + 400), /El Worker no se publicó\."\n\s+exit 1/);
+    });
+  }
+
+  it('producción usa pipefail para que tee no tape el fallo', () => {
+    assert.match(job(flow('deploy-produccion.yml'), 'deploy'), /set -uo pipefail/);
+  });
+});

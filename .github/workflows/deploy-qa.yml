@@ -182,6 +182,12 @@ jobs:
             echo "::error::Fallaron las migraciones D1 de QA. El Worker no se publicó."
             exit 1
           fi
+          # Marcas E-443 de la entrada aislada: siembra solo las que faltan y falla, sin escribir, si alguna es distinta.
+          # Este paso no usa pipefail: la salida va directo al resumen para no perder el código de salida.
+          if ! node scripts/produccion.mjs sembrar-marcas --config "$config" >>"$GITHUB_STEP_SUMMARY"; then
+            echo "::error::Las marcas del taller (E-443) de QA faltan o no coinciden con QA_WORKSHOP_ID y QA_FIREBASE_PROJECT_ID. El Worker no se publicó."
+            exit 1
+          fi
           qa_origin=${EXPO_PUBLIC_API_URL%/}
           probe() {
             local path=$1 output=$2

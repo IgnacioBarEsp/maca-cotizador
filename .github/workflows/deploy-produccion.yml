@@ -271,6 +271,11 @@ jobs:
             echo "::error::Fallaron las migraciones D1 de producción. El Worker no se publicó."
             exit 1
           fi
+          # Marcas E-443 de la entrada aislada: siembra solo las que faltan y falla, sin escribir, si alguna es distinta.
+          if ! produccion sembrar-marcas | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::Las marcas del taller (E-443) de producción faltan o no coinciden con PROD_WORKSHOP_ID y PROD_FIREBASE_PROJECT_ID. El Worker no se publicó."
+            exit 1
+          fi
 
           origin=${PROD_EXPO_PUBLIC_API_URL%/}
           probe() {

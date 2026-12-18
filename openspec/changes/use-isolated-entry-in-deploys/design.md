@@ -14,11 +14,13 @@ Un solo `main` para QA, producción y desarrollo con la app. El cron, el Workflo
 - Desplegar QA pasa de SKIP a FAIL si solo falta `QA_WORKSHOP_ID`: con la entrada aislada, publicar sin él rompe `/api/v1`.
 - `WORKSHOP_ID` entra en la comparación de huellas QA contra producción (decisión del orquestador en la revisión de #552): el mismo ID no mezcla datos, pero delata una configuración copiada de QA.
 - Tras publicar, `GET /api/v1/account` sin token debe responder 401 `unauthenticated`: es la única sonda que pasa por `guardIsolatedWorkshop`, y un 500 revierte.
+- El despliegue siembra las marcas E-443 que faltan (`produccion.mjs sembrar-marcas`), tomando `WORKSHOP_ID` y `FIREBASE_PROJECT_ID` de la copia que se va a publicar. Lee antes de escribir: si una marca existe con otro valor, falla sin escribir. Después vuelve a leer las tres.
+- La web de QA se exporta sin `APP_VARIANT` ni `EXPO_PUBLIC_WORKSHOP_ID`, y el APK de QA usa `APP_VARIANT=qa`. `WORKSHOP_ID` no cambia el paquete Android (`com.residencia.maca.qa`) ni la base IndexedDB de la web (`maca`): el S21 no reinstala ni pierde datos. Por lo mismo, los recorridos v1.17 que dependen de `EXPO_PUBLIC_WORKSHOP_ID` siguen apagados en esos clientes hasta decidir cómo se construyen.
 - `src/index.ts` se conserva para las pruebas y la herramienta del laboratorio.
 
 ## Risks / Trade-offs
 
-- Un entorno sin marcas sembradas responde `server_error` en `/api/v1`. Mitigación: sembrar según E-443 antes del despliegue.
+- Un entorno con marcas distintas a las de la copia hace fallar el despliegue antes de publicar. Mitigación: corregirlas a mano tras revisar por qué difieren; el despliegue nunca las sobrescribe.
 - Desplegar QA queda en FAIL hasta crear `QA_WORKSHOP_ID`.
 - Con la entrada aislada, cuentas y sesiones exigen membresía activa del taller en QA y producción.
 - `npm run dev:app` usa `taller-ficticio` y necesita las marcas en la base local.
