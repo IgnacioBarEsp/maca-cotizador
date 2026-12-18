@@ -14,6 +14,11 @@ Ajustes del taller SHALL show the section «Seguimiento de pedidos» of v1.17 wi
 - **WHEN** an account allowed to manage orders types the folio of an order of the active workshop and turns on «Activar para <folio>»
 - **THEN** that order is written with tracking on and the section offers «Ver seguimiento de <folio>» and «Ver pedido y elegir foto»
 
+#### Scenario: Copy the link
+
+- **WHEN** a florist chooses «Copiar enlace» on an order with tracking on
+- **THEN** the link with its code is copied and the notice «Enlace copiado · Comparte también el folio» appears
+
 #### Scenario: Unknown folio
 
 - **WHEN** the typed folio matches no order of the active workshop
@@ -49,13 +54,18 @@ The public tracking page SHALL open an order only with its folio and its current
 
 #### Scenario: Open a shared link
 
-- **WHEN** someone opens a shared tracking link that carries the folio and, in the fragment, the current code
-- **THEN** the page sends both in the request body and shows the order's tracking
+- **WHEN** someone opens a shared tracking link that carries the current code in the fragment and types the order's folio
+- **THEN** the page sends both in the request body, shows «Buscando tu pedido…» and then the order's tracking
 
 #### Scenario: Folio alone or wrong code
 
 - **WHEN** a request carries an unknown folio, a folio without code, a wrong code, an order with tracking off or an expired tracking
-- **THEN** the server answers the same not-found response without saying which case it was
+- **THEN** the server answers the same not-found response without saying which case it was, and the page shows «No pudimos consultar este folio. Revisa el número o pide al taller que active este pedido.»
+
+#### Scenario: Network failure
+
+- **WHEN** the page cannot reach the server
+- **THEN** it shows «No pudimos conectar con el taller. Intenta de nuevo.»
 
 #### Scenario: Too many attempts
 
@@ -64,12 +74,12 @@ The public tracking page SHALL open an order only with its folio and its current
 
 ### Requirement: Show only minimal public data
 
-The public tracking response SHALL hold only the brand, folio, description, public stage, modality, delivery date, shift and the chosen photo, and SHALL never hold money, personal fields, notes or reference photos.
+The public tracking response SHALL hold only the brand, folio, description, the v1.17 stage, modality, delivery date, shift and the chosen photo, and SHALL never hold the delivery time, money, personal fields, notes or reference photos.
 
 #### Scenario: Read the tracking
 
 - **WHEN** a valid request opens an order in preparation with a chosen photo
-- **THEN** the page shows the folio, the description, the stage «Armando» among the four stages, the modality, the date, the shift and the photo
+- **THEN** the page shows «¿Cómo va tu ramo?», the folio, the description, the stage «En preparación», the modality, the date, the shift and the photo, without the delivery time
 
 #### Scenario: Keep private data out
 
@@ -83,11 +93,11 @@ The public tracking response SHALL hold only the brand, folio, description, publ
 
 ### Requirement: Expire public tracking
 
-Public tracking SHALL stop answering when the order's tracking is turned off, 7 days after the order is delivered or cancelled, or once the retention removes its delivery data.
+Public tracking SHALL stop answering when the order's tracking is turned off, once its delivery or cancellation is older than the workshop's delivery-data retention days, or once the retention removes its delivery data.
 
-#### Scenario: After delivery
+#### Scenario: After the retention period
 
-- **WHEN** more than 7 days passed since the order was delivered or cancelled
+- **WHEN** the order's delivery or cancellation is older than the workshop's delivery-data retention days
 - **THEN** a request with the right folio and code gets the not-found response
 
 #### Scenario: Delivery data removed

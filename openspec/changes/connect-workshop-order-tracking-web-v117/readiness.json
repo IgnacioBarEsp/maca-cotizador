@@ -176,7 +176,7 @@
       "id": "component-or-interaction-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Sección de Ajustes, búsqueda por folio, switches, elegir foto y página pública con y sin código.",
+      "justification": "Sección de Ajustes, búsqueda por folio, switches, elegir foto, Copiar enlace y página pública con y sin código.",
       "profileCondition": "ui"
     },
     {
@@ -231,7 +231,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
-      "justification": "Folio y código frente al small, placeholder y caducidad en las preguntas abiertas.",
+      "justification": "Small y placeholder anotados en descartadas.md; etapas de cotización y de entregado en las preguntas abiertas.",
       "profileCondition": "documentation"
     },
     {
@@ -271,7 +271,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
-      "justification": "Folio no encontrado, consulta no disponible, demasiados intentos y sin conexión.",
+      "justification": "Buscando tu pedido, el 404 único de v1.17, demasiados intentos y el error de red de v1.17.",
       "profileCondition": "ui"
     },
     {
@@ -343,7 +343,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-order-tracking-web-v117/design.md",
-      "justification": "Lista blanca, caducidad de 7 días y cierre al anonimizar; plazo de Reglas (#549).",
+      "justification": "Lista blanca, caducidad con retentionRecipientDays de Reglas (#549) y cierre al anonimizar.",
       "profileCondition": "data-migration-sync"
     }
   ],

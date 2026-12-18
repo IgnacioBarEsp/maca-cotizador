@@ -214,6 +214,10 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #560 · Seguimiento público de pedidos
+
+El small de Ajustes del taller dice «Quien tenga el enlace y el folio verá el avance y la foto elegida.» en vez de «Quien tenga el folio…» de v1.17. El folio es consecutivo y D-016 pide un token no adivinable, así que la consulta abre con el código del enlace y el folio; prometer acceso solo con el folio sería falso. El placeholder es «Ej. D3-0142», con el formato real del folio, en vez de «Ej. MA-103». No se muestra la hora de entrega, como en v1.17.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
