@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "compose-two-quote-options-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Composición en memoria con contratos existentes, rechazo de ámbito ajeno y recuperación sin escritura. CA-NOT-02 pendiente de envío."
+}

@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**275 de 883 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**279 de 887 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -38,7 +38,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ## Hallazgos del corte
 
 1. **CA-CAL-09, exportar el negocio desde la app:** D-036 la promete, pero no hay función ni issue abierto; #64 la dejó entre sus no objetivos.
-2. **CA-NOT-02, varias opciones en un mensaje:** solo existe el campo `optionGroupId` en el diccionario. Ninguna pantalla agrupa opciones y #54 está cerrado.
+2. **CA-NOT-02, varias opciones en un mensaje:** el diccionario incluye `optionGroupId`. El laboratorio de #486 y #488 permite editar y preparar dos opciones. Sigue pendiente compartirlas desde la aplicación distribuida.
 3. **CA-COT-10, propuesta de fusión de fichas:** el protocolo y el Worker fusionan fichas, pero la app no propone la fusión ni permite fusionar a mano. #91 está cerrado.
 4. **CA-CAL-03, aviso permanente en la web:** `saveStatus` distingue los cambios pendientes, pero desde #171 ([E-032](evidence/E-032-quote-entry-without-brand-banner.md)) el estado solo se ve en la fila de Ajustes; `BrandBar`, que lo mostraba siempre, ya no se usa.
 5. **CA-COT-11 nombra «Al 80 %»:** desde #121 ([E-020](evidence/E-020-prices-and-discounts.md)) la fila de × 1.80 se llama «Al 69 %» y da $360 con el costo de $200; los $416 salen de la calculadora con el 80 % de la base. El criterio conserva su texto; este mapa registra la diferencia.
@@ -77,7 +77,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | ID | Estado | Pruebas | Falta |
 |---|---|---|---|
 | CA-NOT-01 | Automatizada | `product/app/src/quote/share.test.ts` “comparte solo los campos públicos (CA-NOT-01)” | — |
-| CA-NOT-02 | Pendiente | — | Solo existe `optionGroupId` en el diccionario; ninguna pantalla agrupa opciones ni las comparte juntas. Sin issue abierto (#54 está cerrado). |
+| CA-NOT-02 | Pendiente | — | El [editor](evidence/E-486-editor-cotizacion.md) y [las dos opciones](evidence/E-488-dos-opciones.md) siguen en laboratorio. Falta agrupar y compartir en la aplicación distribuida. |
 | CA-NOT-03 | Manual | `product/app/src/platform/share.test.ts` “copia el texto cuando no existe la hoja de compartir” · “si se cierra la hoja, no copia el texto en el portapapeles”<br>`product/app/src/platform/share.native.test.ts` “adjunta PNG y texto en la misma intención de WhatsApp y libera el archivo después del plazo” | El registro en Android y en la web, con fecha y dispositivo, va en el lote del S21. |
 | CA-NOT-04 | Automatizada | `product/app/src/order/receipt.test.ts` “shares only allowlisted fields and recomputes the new state on re-share” · “offers the frozen catalog photo only with consent and keeps its key out of messages”<br>`product/app/src/ui/OrdersComponents.test.ts` “renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen” | — |
 | CA-NOT-05 | Automatizada | `product/app/src/order/receipt.test.ts` “shares only allowlisted fields and recomputes the new state on re-share”<br>`product/app/src/platform/share.native.test.ts` “distingue fallo de recaptura al volver a compartir para habilitar Compartir texto (#173)” | — |
@@ -954,6 +954,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Edit the v1.17 draft recipe by line identity | Choose a supply | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “La misma elección incrementa una unidad, otra presentación se separa y un costo incompatible detiene el cambio.” |
 | Edit the v1.17 draft recipe by line identity | Restore a removed line | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “Al retirar y deshacer se recuperan cantidad, datos y posición original una vez en el historial vigente.” |
 | Edit the v1.17 draft recipe by line identity | Reject an outdated operation | Manual `docs/residencia/evidence/E-484-cantidades-receta.md` “Un cambio de taller, sesión, propuesta, opción o revisión impide aplicar la operación anterior.” |
+| Compose two v1.17 quote options for review | Edit the active option | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “Al cambiar de tamaño o de receta solo se modificó la opción activa y se mantuvo la intención de precio.” |
+| Compose two v1.17 quote options for review | Compare and restore | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “Al retirar una opción y deshacer se recuperaron el orden, la selección y las cantidades originales aunque el llamador hubiera cambiado su copia.” |
+| Compose two v1.17 quote options for review | Refuse invalid transitions | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “Los eventos de otra sesión o revisión fueron rechazados y un costo pendiente o un descuento sin motivo en la opción inactiva impidieron preparar la revisión.” |
+| Compose two v1.17 quote options for review | Review without private fields | Manual `docs/residencia/evidence/E-488-dos-opciones.md` “El resultado de revisión quedó congelado sin claves de foto ni descripciones privadas y permitió elegir una opción distinta de la última consultada.” |
 
 ### [production-architecture-decision](../../openspec/specs/production-architecture-decision/spec.md)
 
