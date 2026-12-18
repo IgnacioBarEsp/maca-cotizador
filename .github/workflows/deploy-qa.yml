@@ -155,6 +155,12 @@ jobs:
           NODE
 
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
+          # Paquete de JavaScript de esta exportación: la sonda exige que la página sirva este y no el anterior.
+          if ! bundle=$(node scripts/produccion.mjs revisar-exportacion --dist ../app/dist); then
+            echo "::error::La exportación web no tiene raíz o paquete de JavaScript. No se migró nada."
+            exit 1
+          fi
+          bundle=${bundle#paquete=}
           if ! wrangler deploy --dry-run >"$temporary/dry-run" 2>&1; then
             echo "::error::Wrangler no pudo empaquetar el Worker y la web."
             exit 1
@@ -210,7 +216,7 @@ jobs:
           qa_origin=${EXPO_PUBLIC_API_URL%/}
           probe() {
             local path=$1 output=$2
-            [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
           }
           # La API pasa por guardIsolatedWorkshop; /health y / no. Sin token debe responder 401 unauthenticated:
           # un 500 (marcas del taller sin sembrar o de otro proyecto) hace fallar la verificación y revierte.
@@ -222,9 +228,10 @@ jobs:
           if wrangler deploy >"$temporary/deploy" 2>&1; then
             for attempt in 1 2 3 4 5; do
               if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
-                && probe / "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && grep -qF "$bundle" "$temporary/page" \
                 && probe_api "$temporary/api"; then
-                echo "PASS QA. Worker, página y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
+                echo "PASS QA. Worker, página con el paquete nuevo y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
               if [[ "$attempt" != 5 ]]; then sleep 4; fi

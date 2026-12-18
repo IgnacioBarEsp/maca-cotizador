@@ -244,3 +244,18 @@ describe('Web de QA con los flujos v1.17 del taller (#552)', () => {
     assert.ok(!/WORKSHOP/.test(text), 'release-apk.yml no lleva variables del taller');
   });
 });
+
+// Minor de la revisión de #552: QA comprueba que la página sirve el paquete de esta exportación, como producción.
+describe('Sonda de la página de QA con el paquete nuevo', () => {
+  it('lee el paquete antes de migrar y la verificación lo exige en la página, sin caché', () => {
+    const deploy = job(flow('deploy-qa.yml'), 'deploy');
+    const read = deploy.indexOf('bundle=$(node scripts/produccion.mjs revisar-exportacion --dist ../app/dist)');
+    assert.ok(read > 0, 'falta leer el paquete de la exportación');
+    assert.ok(read < deploy.indexOf('migrations apply DB --remote'), 'antes de migrar');
+    assert.match(deploy.slice(read, read + 300), /No se migró nada\."\n\s+exit 1/);
+    assert.match(deploy, /probe "\/\?sonda=\$GITHUB_RUN_ID-\$attempt" "\$temporary\/page"/);
+    assert.match(deploy, /--header 'Cache-Control: no-cache' --output "\$output" --write-out '%\{http_code\}' "\$qa_origin\$path"/);
+    const check = deploy.indexOf('&& grep -qF "$bundle" "$temporary/page"');
+    assert.ok(check > 0 && check < deploy.indexOf('wrangler rollback "$previous"'), 'un paquete viejo llega al rollback');
+  });
+});
