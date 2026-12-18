@@ -1,5 +1,9 @@
 name: Publicar APK de PRODUCCIÓN (MACA)
 
+# RESERVA (D-063, #65): hoy la producción del taller es el entorno «qa» y se publica con «Publicar taller
+# (producción)» (deploy-qa.yml). Este flujo, los secretos PROD_* y la variable PRODUCCION_ACTIVA se conservan sin
+# usar para un segundo entorno. No se borran. Mientras tanto, «Vigilar respaldo del taller» vigila «qa», no este.
+#
 # APK de producción (#65). Separado a propósito de «Publicar APK de vista previa» (release-apk.yml), que sigue
 # igual: aquel compila con los valores del repositorio (QA) y firma con el entorno «qa»; este compila con
 # PROD_EXPO_PUBLIC_* y firma con PROD_ANDROID_*, ambos del entorno «produccion». Si falta un valor, es ERROR,

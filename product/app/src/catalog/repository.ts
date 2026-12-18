@@ -38,6 +38,7 @@ export interface Catalog {
   storedPricing?: WorkshopPricing;
   /** False while the device has no `setting/global` (unlinked local mode): the seed factors are shown read-only. */
   settingsEditable: boolean;
+  rawDates547?: string;
 }
 
 export interface CatalogDeps {
@@ -154,6 +155,8 @@ export function readCatalog(records: LocalRecord[]): Catalog {
   const setting = live.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
   const storedPricing = readWorkshopPricing(setting?.fields ?? SEED_SETTINGS);
   const pricing = { mode: DEFAULT_PRICING_MODE, prices: normalizeHistoricalPriceLabels(storedPricing.prices) };
+  const storedDates547 = setting?.fields?.dates117;
+  const rawDates547 = typeof storedDates547 === 'string' ? storedDates547 : undefined;
   return {
     materials: live.filter((record) => record.entity === 'material').map(toMaterial).sort(byName),
     models: live.filter((record) => record.entity === 'model').map(toModel).sort(byName),
@@ -161,6 +164,7 @@ export function readCatalog(records: LocalRecord[]): Catalog {
     pricing,
     storedPricing,
     settingsEditable: setting !== undefined,
+    ...(rawDates547 !== undefined ? { rawDates547 } : {}),
   };
 }
 

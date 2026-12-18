@@ -231,7 +231,7 @@ export function dayContents(shifts: readonly DeliveryShift[], day: number): stri
 export const overlapText = (first: string, second: string, from: string, until: string): string =>
   sentence(`${first} y ${second} se cruzan de ${hoursText(from, until)}`);
 
-const isZoneOp = (conflict: DeliveryConflict) => conflict.op.kind.startsWith('zone');
+const isZoneOp = (conflict: DeliveryConflict) => conflict.kind !== 'dates' && conflict.op.kind.startsWith('zone');
 export const isZoneQuestion = (conflict: DeliveryConflict): boolean =>
   conflict.kind === 'full' ? conflict.list === 'zones' : isZoneOp(conflict);
 
@@ -240,6 +240,9 @@ export function questionText(conflict: DeliveryConflict): { text: string; theirs
   if (conflict.kind === 'full') {
     const list = conflict.list === 'zones' ? 'zonas' : conflict.list === 'shifts' ? 'turnos' : 'fechas sin envío';
     return { text: `En el otro teléfono llenaron la lista de ${list} y tu cambio no cupo.`, theirs: 'Entendido', mine: '' };
+  }
+  if (conflict.kind === 'dates') {
+    return { text: `En el otro teléfono cambió ${conflict.label}.`, theirs: 'Conservar la otra', mine: 'Usar la mía' };
   }
   const zone = isZoneOp(conflict);
   if (conflict.kind === 'removed') {

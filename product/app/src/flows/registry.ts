@@ -46,6 +46,7 @@ export const FLOWS: FlowRegistry = {
     HelpScreen: { file: 'src/ui/HelpScreen.tsx', name: 'Ayuda' },
     Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
     Sales117: { file: 'src/ui/Sales117.web.tsx', name: 'Ventas por temporada' },
+    Dates117: { file: 'src/ui/Dates117.web.tsx', name: 'Fechas y promociones' },
   },
   flows: [
     {
@@ -313,6 +314,8 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'PreferencesScreen', action: '«Avisarme antes de fechas fuertes»', result: 'Un aviso una semana antes de cada fecha y el renglón «Tus fechas»', place: 'dato' },
         { screen: 'PreferencesScreen', action: '«Tus fechas»', result: 'La lista, de la más cercana a la más lejana', place: 'pantalla' },
         { screen: 'FechasScreen', action: 'Tocar una fecha o «Agregar fecha»: nombre, día y «Guardar»; «Avisarme de esta fecha» apaga una sola', result: 'La fecha guardada', place: 'hoja' },
+        { screen: 'Dates117', action: 'Más › Fechas y promociones (web v1.17)', result: 'Resumen anual plegable; recordatorios; retiro con Deshacer; días sin envío; promociones voluntarias al cotizar', place: 'pantalla' },
+        { screen: 'Dates117', action: 'Fechas especiales › Añadir fecha especial', result: 'Fecha anual guardada y retirada reversible', place: 'hoja' },
         { screen: 'SettingsScreen', action: 'La promoción preparada por el recordatorio', result: 'Un precio nuevo ya escrito, sin guardar', place: 'hoja' },
       ],
       taps: { usual: 3, long: 7, source: 'codigo' },
@@ -408,6 +411,9 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
   ],
   guarded: [
     { label: 'Quitar …', file: 'src/ui/Additions117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 545, how: 'El anfitrión restaura el detalle quitado en la misma sesión de laboratorio con «Deshacer»' },
+    { label: 'Quitar fecha', file: 'src/ui/Annual117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'El anfitrión restaura la fecha quitada en la misma sesión de laboratorio con «Deshacer»' },
+    { label: 'Quitar …', file: 'src/ui/Dates117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'Deshacer restaura la fecha fuerte o la promoción si el calendario no cambió' },
+    { label: 'Quitar día …', file: 'src/ui/Dates117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'El anfitrión restaura el día quitado en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar esta opción', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la opción quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar foto', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la foto quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar …', file: 'src/ui/EditorRecipe117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la línea quitada en la misma sesión de laboratorio con «Deshacer»' },
