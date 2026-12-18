@@ -4,6 +4,7 @@ import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
 import { useCatalog117 } from './useCatalog117';
 import type { Port117 } from '../quote/saveEditor117';
+import type { CatalogDeps } from '../catalog/repository';
 import { privatePhotos117 } from '../quote/privatePhotos117';
 import { commitForSession117 } from './guardQuote117';
 import { reviewFactory117 } from './reviewFactory117';
@@ -12,6 +13,12 @@ import { QuoteDesk117 } from '../ui/QuoteDesk117';
 import { WorkshopFrame117 } from '../ui/WorkshopFrame117';
 import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
+import { Dates117 } from '../ui/Dates117';
+import { loadDates547, saveDates547 } from '../order/dateStore117';
+import { datesChange117 } from './datesWrite117';
+import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
+import { alerts547 } from '../order/dateRules117';
+import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
 import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
 import type { ClientPort117 } from '../quote/clientTypes117';
@@ -36,6 +43,7 @@ import { Preferences117 } from '../ui/Preferences117.web';
 import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
 import { applyShellInert117, hasPin117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
+import { offerDates547 } from './offerDates117';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
 
@@ -96,13 +104,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const night = applied.night;
   const reducedMotion = applied.still;
   const textScale = applied.amplio ? 1.4 : 1;
+  const { session } = api;
   const [retry, setRetry] = useState<number>(0);
   const [notice, setNotice] = useState<boolean>(false);
   const [editing, setEditing] = useState<boolean>(false);
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -119,12 +128,27 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const lastPinActivity = useRef<number>(Date.now());
   const previousPhase = useRef(api.phase);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
+  const sessionNowRef = useRef<SessionApi['session']>(session);
+  sessionNowRef.current = session;
   const allowedRef = useRef(false);
+  const canEditRef = useRef(false);
   const canStart = useRef(false);
   const ctx = useCatalog117(api, workshop, retry, editing);
-  const { session } = api;
   const photos = useMemo(() => session ? privatePhotos117(session.store, session.images) : undefined, [session]);
   const bouquetPhotos = useBouquetPhotos117(photos, api.catalog?.models, api.phase === 'lista' && !api.viewStale);
+  const dates547 = useMemo(() => readDates547(api.catalog?.rawDates547), [api.catalog?.rawDates547]);
+  const offerDates = useMemo(() => offerDates547(api.catalog?.rawDates547, api.conflicts), [api.catalog?.rawDates547, api.conflicts]);
+  const dateAlerts = useMemo(() => dates547 ? alerts547(dates547, localDate(new Date())).length : 0, [dates547, localDate(new Date())]);
+  const offers = useMemo(() => {
+    if (!ctx || !offerDates || api.viewStale) return undefined;
+    return {
+      workshop: ctx.data.workshop,
+      sessionKey: ctx.data.sessionKey,
+      catalogKey: ctx.key,
+      items: offerDates.promos,
+      today: () => localDate(new Date()),
+    };
+  }, [ctx, offerDates, api.viewStale]);
   const port = useMemo<Port117 | null>(() => session ? {
     deps: {
       store: session.store, engine: session.engine, author: session.author,
@@ -293,6 +317,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     </>
   ) : null;
 
+  useEffect(() => () => { sessionNowRef.current = null; }, []);
+
+  const account = session !== null && api.account?.uid === session.author ? (api.account ?? null) : null;
+  const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
+  canEditRef.current = canEdit;
+
   if (ctx === undefined) return (
     <View style={{ flex: 1 }}>
       <ShellSurface inert={pinLocked}>
@@ -351,7 +381,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -361,6 +391,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   };
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
+
+  const datesWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
+    const start = {
+      store: port.deps.store,
+      engine: port.deps.engine,
+      author: port.deps.author,
+      dataScope: session.dataScope,
+    };
+    return await datesChange117(api, {
+      start,
+      current: () => {
+        const now = sessionNowRef.current;
+        return now ? { store: now.store, engine: now.engine, author: now.author, dataScope: now.dataScope } : null;
+      },
+      allowed: () => allowedRef.current,
+      canEdit: () => canEditRef.current,
+    }, work);
+  };
 
   const mutateOrders = async <T,>(work: (deps: Port117['deps']) => Promise<T>): Promise<T | null> => {
     if (!isCurrent()) return null;
@@ -400,8 +448,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
   } : null;
 
-  const account = api.session !== null && api.account?.uid === port.deps.author ? (api.account ?? null) : null;
-  const canEdit = !session.linkedCode || (account !== null && can(account, 'catalogo'));
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const bouquetPort: BouquetPort117 = {
     models: api.catalog?.models ?? [],
@@ -471,7 +517,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         <WorkshopFrame117
           current="more"
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0}
+          alerts={dateAlerts}
           late={0}
           onOpen={target => {
             if (tools.page === 'catalog' && leaveRef.current) {
@@ -482,7 +528,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
-            else setNotice(true);
+            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+              if (editing) { setNotice(true); return; }
+              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+            } else setNotice(true);
           }}
           night={night}
           reducedMotion={reducedMotion}
@@ -506,6 +555,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
                 else if (target === 'preferences') openTools('preferences');
+                else if ((target as string) === 'dates') openTools('dates');
+                else if ((target as string) === 'alerts') openTools('alerts');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
@@ -518,6 +569,31 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               snapshot={JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed, api.orderData?.unreadable])}
               load={() => readSales117({ port, ctx, current: isCurrent })}
               back={() => openTools('more')}
+            />
+          ) : tools.page === 'dates' || tools.page === 'alerts' ? (
+            <Dates117
+              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.page}`}
+              today={localDate(new Date())}
+              canEdit={canEdit}
+              load={() => loadDates547(port.deps, isCurrent)}
+              save={async (base, next) => {
+                const saved = await datesWrite((deps, live) => saveDates547(deps, live, base, next));
+                if (saved === null) throw new Error('No autorizado');
+                return saved;
+              }}
+              back={() => openTools('more')}
+              newId={Crypto.randomUUID}
+              alertsOnly={tools.page === 'alerts'}
+              openDates={() => openTools('dates')}
+              questions={api.deliveryQuestions.filter(question => question.conflict.kind === 'dates')}
+              answer={async (id, choice) => {
+                const result = await datesWrite(async (deps, live) => {
+                  if (!live()) return null;
+                  await answerDeliveryQuestion(deps, id, choice, localDate(new Date()));
+                  return true;
+                });
+                if (result !== true) throw new Error('No autorizado');
+              }}
             />
           ) : tools.page === 'purchases' ? (
             <Purchases117
@@ -589,13 +665,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') setClients({ session, workshop });
             else if (target === 'more') openTools('more');
-            else setNotice(true);
+            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+              if (editing) { setNotice(true); return; }
+              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+            } else setNotice(true);
           }}
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0}
+          alerts={dateAlerts}
           late={0}
         >
           <Clients117
@@ -621,13 +700,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
-            else setNotice(true);
+            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+              if (editing) { setNotice(true); return; }
+              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+            } else setNotice(true);
           }}
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0}
+          alerts={dateAlerts}
           late={0}
         >
           <Orders117 key={ctx.key + (agenda.initialId ?? '')} {...ordersProps} />
@@ -635,6 +717,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       ) : (
         <QuoteDesk117
           port={port} ctx={ctx} photos={photos} initialList={listOnOpen}
+          offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           {...(Platform.OS === 'web' ? {
             reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current, openAgenda),
@@ -645,7 +728,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           commit={commitForSession117(api, session.dataScope, port, () => canStart.current, photos)}
           locked={api.phase !== 'lista'} night={night} reducedMotion={reducedMotion} textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0} late={0}
+          alerts={dateAlerts} late={0}
           head={{ job: '', channel: 'Instagram', clientName: null, channels: ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] }}
           nextId={Crypto.randomUUID} onSuspend={() => {}}
           onEditing117={setEditing}
@@ -660,6 +743,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               } else if (h.input.target === 'clients') {
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openClients();
+              } else if (h.input.target === 'alerts') {
+                if (h.state.page === 'editor') { setNotice(true); return; }
+                openTools('alerts');
               } else setNotice(true);
           } else if (h.input.kind === 'editor' && h.input.event.kind === 'newModel') {
             if (!canEdit || !allowedRef.current || !isCurrent() || api.phase !== 'lista' || api.viewStale) { setNotice(true); return; }
