@@ -214,6 +214,10 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #565 · Mi página del taller
+
+«Probar publicación», «Restablecer página» y «Restablecer apartado» eran de la demo y no se programan. La página pública se actualiza al guardar, por una ruta de solo lectura con caché de 5 minutos, así que la nota «Solo tú ves los cambios en este navegador.» se cambia por un aviso de que los cambios se ven en minutos; el texto exacto queda pendiente. «Subir modelo 3D» enlaza un modelo ya preparado en la PC por la vía v2 de la landing y no sube ni genera archivos. El diseño, el orden, los títulos, las políticas, los contactos y las luces de la landing siguen fuera de Mi página.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
