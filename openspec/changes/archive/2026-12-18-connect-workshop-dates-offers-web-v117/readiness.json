@@ -1,0 +1,371 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 547,
+  "change": "connect-workshop-dates-offers-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Índice de residencia, F-14, P-112 y evidencia E-547.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Enlaces de evidencia, galería y recorridos verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · E-547 a un salto del README de residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Textos neutros en evidencia y especificación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Sin secretos; solo datos sintéticos y nombres de variables.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Gate local de archivo del constructor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · project-os sync sin deriva tras el archivo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Matriz de capacidades sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Doctor del constructor en el gate local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Segunda corrida del sync sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · project-os opsx-check en el gate local.",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · delivery.test.ts #547: dates117 exige baseRevision, rechaza contenido inválido y escrituras obsoletas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · dates117.test.ts y dateRules117.test.ts rechazan periodos y porcentajes inválidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Ajustes sin dates117 se leen con valores por defecto; noDeliveryDates intacto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Avisos del ensayo clasificados: WebKit ignora interactive-widget; workerd cancela en la suite de interrupciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Recorrido web de Fechas en Edge y WebKit: añadir, quitar, deshacer, fecha anual y promoción al cotizar.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Texto al 200 % a 360 × 800, nombres accesibles en las cruces y foco visible.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Contraste con el HTML v1.17 a 1366 × 850 y corrección de paridad.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Edge 1366 × 850, WebKit 390 × 844 y 360 × 800.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Escritura de ajustes por la ruta protegida; suite del Worker 349 en PASS, membresía aislada incluida.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Sesiones revocadas y taller ajeno rechazados por la suite aislada del Worker.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Campo opcional dates117; registros previos válidos sin migración.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Sin dates117 la app vuelve a los valores por defecto sin tocar turnos ni zonas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · La revisión sube una vez y noDeliveryDates se conserva (delivery.test.ts).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-dates-offers-web-v117/tasks.md · Segundo dispositivo con revisión vieja recibe conflicto; cadena de operaciones pendientes probada en el motor.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Revisión independiente de código y diseño en contexto limpio, sin Blockers ni Majors pendientes.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "#547 con DoR en PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "App, servidor, dominio y navegadores.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Un calendario por taller y promociones voluntarias.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Límites y alcance en descartadas.md (#547).",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Scripts de distribución del servidor reservados a Linux en CI; avisos del navegador registrados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Quitar y deshacer un día sin envío.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "P-112 contra specialDates, dateSchedule, dateForm, annualAlerts y promos del HTML.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Foco visible, cruces con nombre accesible y texto ampliado.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Transporte controlado, recarga y rechazo de datos inválidos.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Evitar descuentos involuntarios, mezclar talleres y perder turnos o zonas.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Taller y revisión vigentes en servidor.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Recarga y última revisión del taller.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Campo opcional con límites y validación en el Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Worker y navegadores con datos ficticios.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Ajustes anteriores sin calendario.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Delegación de Ignacio y datos sintéticos.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Retirar y restaurar una entrada y comprobarla al recargar.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+      "justification": "Sin datos personales nuevos; el calendario vive en los ajustes del taller.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Desactivar la edición web y la oferta de nuevas promociones. Preservar los ajustes ya guardados. Recargar la última versión del taller y restaurar las fechas confirmadas con la revisión vigente.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+    "justification": "Deshacer, recargar y conservar los ajustes guardados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-547-fechas-promociones-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

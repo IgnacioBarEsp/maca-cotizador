@@ -1,7 +1,12 @@
-name: Vigilar respaldo de producción
+name: Vigilar respaldo del taller
 
+# D-063 (#65): el entorno «qa» es la producción del taller, así que este vigilante lee el respaldo de «qa» con los
+# secretos QA_* de ese entorno. El archivo conserva su nombre. produccion.mjs lee sus variables con nombres PROD_*:
+# el paso se los pasa con los valores de QA, sin renombrar ningún secreto. La producción de reserva
+# (deploy-produccion.yml) no tiene vigilante mientras tanto.
+#
 # Aviso de respaldo sin llave o viejo (#65), sin servicios de pago y sin publicar nada en /health.
-# Cada día, después del cron del Worker (09:00 UTC), lee la llave KV respaldo/estado de producción.
+# Cada día, después del cron del Worker (09:00 UTC), lee la llave KV respaldo/estado del taller.
 # Si dice sin_llave o error, si no existe, si no se puede leer, o si la última copia buena tiene 48 horas o más:
 #   1. el job «check» falla (corrida roja en Actions), y
 #   2. el job «aviso» abre UN issue «Respaldo de producción necesita atención», o le agrega un comentario si ya
@@ -10,11 +15,12 @@ name: Vigilar respaldo de producción
 #      mismo job comenta y cierra el issue.
 # El issue y el resumen muestran solo el estado, la fecha y la edad, nunca filas ni valores de secretos.
 # Usa el GITHUB_TOKEN de la corrida, así que sigue funcionando después del traspaso sin tokens personales.
-# Para leer KV usa PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV, un token que solo puede leer Workers KV de la cuenta de
-# producción (guía 07); nunca el token de despliegue. El issue solo lleva los mensajes fijos de produccion.mjs.
+# Para leer KV usa QA_CLOUDFLARE_API_TOKEN_LECTURA_KV (entorno «qa»), un token que solo puede leer Workers KV de la
+# cuenta del taller (guía 07); nunca el token de despliegue. El issue solo lleva los mensajes fijos de produccion.mjs.
+# También necesita QA_BACKUP_PUBLIC_JWK: sin la llave pública, el Worker escribe sin_llave y el aviso lo dice.
 #
-# No corre hasta que alguien crea la variable de repositorio PRODUCCION_ACTIVA = true; así, al fusionarse,
-# no falla cada día ni crea el entorno «produccion» antes de tiempo.
+# No corre hasta que alguien crea la variable de repositorio RESPALDO_TALLER_ACTIVO = true; así, al fusionarse,
+# no falla cada día mientras faltan la llave y el token. PRODUCCION_ACTIVA queda para la producción de reserva.
 # Para probar el aviso antes de encenderlo: correrlo a mano con «probar_aviso». Abre y cierra un issue de prueba,
 # sin leer producción ni usar secretos, y así quien vigila el repositorio comprueba que le llegan los avisos.
 # El issue real se reconoce por una marca fija en su texto (comentario HTML), no por su título.
@@ -40,11 +46,11 @@ concurrency:
 
 jobs:
   check:
-    name: Revisar respaldo/estado de producción
-    if: vars.PRODUCCION_ACTIVA == 'true' && !inputs.probar_aviso
+    name: Revisar respaldo/estado del taller
+    if: vars.RESPALDO_TALLER_ACTIVO == 'true' && !inputs.probar_aviso
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: produccion
+    environment: qa
     outputs:
       alerta: ${{ steps.estado.outputs.alerta }}
       mensaje: ${{ steps.estado.outputs.mensaje }}
@@ -68,17 +74,19 @@ jobs:
       - name: Leer respaldo/estado (falla si está viejo, sin llave, con error, ausente o ilegible)
         id: estado
         working-directory: product/server
+        # Valores del taller (entorno «qa», los mismos que usa deploy-qa.yml) con los nombres que lee produccion.mjs.
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
-          PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
-          PROD_WORKER_NAME: ${{ secrets.PROD_WORKER_NAME }}
-          PROD_D1_DATABASE_NAME: ${{ secrets.PROD_D1_DATABASE_NAME }}
-          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
-          PROD_KV_NAMESPACE_ID: ${{ secrets.PROD_KV_NAMESPACE_ID }}
-          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
-          PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
-          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.QA_CLOUDFLARE_API_TOKEN_LECTURA_KV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROD_WORKER_NAME: ${{ secrets.QA_WORKER_NAME }}
+          PROD_D1_DATABASE_NAME: ${{ secrets.QA_D1_DATABASE_NAME }}
+          PROD_D1_DATABASE_ID: ${{ secrets.QA_D1_DATABASE_ID }}
+          PROD_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
+          PROD_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          PROD_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
         run: |
           set -uo pipefail
           umask 077
@@ -93,10 +101,10 @@ jobs:
           # También avisa si la configuración o la llave pública dejaron de estar en GitHub: el próximo despliegue fallaría.
           # Solo valida; no arma la copia de despliegue.
           if ! node scripts/produccion.mjs revisar-configuracion >/dev/null 2>&1; then
-            alert 'ALERTA respaldo: la configuración de producción en GitHub está incompleta o la llave pública no es válida'
+            alert 'ALERTA respaldo: la configuración del taller en GitHub está incompleta o falta QA_BACKUP_PUBLIC_JWK o no es válida'
           fi
           if [[ -z "${CLOUDFLARE_API_TOKEN//[[:space:]]/}" ]]; then
-            alert 'ALERTA respaldo: falta el secreto PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV'
+            alert 'ALERTA respaldo: falta el secreto QA_CLOUDFLARE_API_TOKEN_LECTURA_KV'
           fi
           # Copia mínima: nombre, cuenta y KV. Sin D1 ni variables.
           if ! node scripts/produccion.mjs configurar-lectura --salida "$config" >/dev/null 2>&1; then

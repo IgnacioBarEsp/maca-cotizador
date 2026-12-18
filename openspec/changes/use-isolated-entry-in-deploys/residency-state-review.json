@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "use-isolated-entry-in-deploys",
+  "issue": 551,
+  "reviewedOn": "2026-12-18",
+  "evidenceRef": "docs/residencia/evidence/E-443-acceso-taller.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia la entrada de despliegue y exige el ID del taller; sin cambios en la guía hasta desplegar. Los pasos de siembra y secretos quedan en el issue.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia la entrada de despliegue y exige el ID del taller; sin cambios en la guía hasta desplegar. Los pasos de siembra y secretos quedan en el issue.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia la entrada de despliegue y exige el ID del taller; sin cambios en la guía hasta desplegar. Los pasos de siembra y secretos quedan en el issue.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia la entrada de despliegue y exige el ID del taller; sin cambios en la guía hasta desplegar. Los pasos de siembra y secretos quedan en el issue.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia la entrada de despliegue y exige el ID del taller; sin cambios en la guía hasta desplegar. Los pasos de siembra y secretos quedan en el issue.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia la entrada de despliegue y exige el ID del taller; sin cambios en la guía hasta desplegar. Los pasos de siembra y secretos quedan en el issue.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

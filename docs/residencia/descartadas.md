@@ -214,6 +214,10 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #547 · Fechas y promociones
+
+Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos de alta demanda dentro de la web. Los avisos generales de pedidos y los recordatorios fuera de la web quedan pendientes. El límite por taller es de 30 fechas propias, 60 días sin envío, 60 periodos de alta demanda y 60 promociones, sujetos al tamaño del registro. A 360 px y 200 % «promociones» puede partirse en dos líneas.
+
 ### #560 · Seguimiento público de pedidos
 
 El small de Ajustes del taller dice «Quien tenga el enlace y el folio verá el avance y la foto elegida.» en vez de «Quien tenga el folio…» de v1.17. El folio es consecutivo y D-016 pide un token no adivinable, así que la consulta abre con el código del enlace y el folio; prometer acceso solo con el folio sería falso. El placeholder es «Ej. D3-0142», con el formato real del folio, en vez de «Ej. MA-103». No se muestra la hora de entrega, como en v1.17.
