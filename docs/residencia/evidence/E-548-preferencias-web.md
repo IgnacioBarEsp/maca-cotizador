@@ -50,9 +50,9 @@ F-21. Referencias del HTML `preferences`, `pin`, `pinDialog` y `pinScreen`. Pref
 
 | Navegador | Resultado |
 |---|---|
-| Edge 1366 × 850 | PASS, recorrido completo. |
-| WebKit 390 × 844 | PASS, recorrido completo, con el foco devuelto tras desbloquear. |
-| WebKit con texto al 200 % | Preferencias PASS en las tres corridas. Fuera de Preferencias, el recorrido completo pasó en una de tres: las otras dos fallaron al guardar un pago y una entrega, en código de pedidos que #548 no toca. Es la carrera de guardados de #574, que también aparece sin la sección de Preferencias. |
+| Edge 1366 × 850 | PASS, recorrido completo (paquete 548-web-6, vuelta 4). |
+| WebKit 390 × 844 | PASS, recorrido completo: foco devuelto tras desbloquear y tras recargar, Atrás real, 14 min sin bloqueo y 15 con bloqueo. |
+| WebKit con texto al 200 % | Preferencias PASS en todas las corridas. Fuera de Preferencias, una corrida falló en Compras al deshacer una compra; es la carrera de guardados de #574 (PR #582), que también aparece sin la sección de Preferencias. |
 
 Las capturas (`*-prefs`, `*-prefs-night`, `*-prefs-large` y `*-prefs-pin-lock`) quedan en la carpeta de laboratorio, fuera del repositorio.
 

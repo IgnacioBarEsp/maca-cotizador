@@ -933,7 +933,8 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await page.waitForFunction((expected) => (
         document.querySelector('[data-testid="prefs-audio"]')?.checked === expected
       ), !audioBefore);
-      await page.keyboard.press('Enter');
+      // Interruptor nativo (checkbox con role=switch): Espacio conmuta; Enter es opcional en APG y el nativo no lo usa.
+      await page.keyboard.press('Space');
       await page.waitForFunction((expected) => (
         document.querySelector('[data-testid="prefs-audio"]')?.checked === expected
       ), audioBefore);
