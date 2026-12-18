@@ -106,6 +106,15 @@ describe('Entrada aislada con WORKSHOP_ID (A1)', () => {
     assert.equal(uses.length, 2, 'validar configuración y configurar, migrar y publicar');
   });
 
+  it('producción compara la huella de WORKSHOP_ID con la de QA (#552)', () => {
+    const text = flow('deploy-produccion.yml');
+    const qa = job(text, 'qa-huellas');
+    assert.match(qa, /workshop_id: \$\{\{ steps\.hash\.outputs\.workshop_id \}\}/);
+    assert.match(qa, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
+    const uses = job(text, 'deploy').match(/QA_SHA256_WORKSHOP_ID: \$\{\{ needs\.qa-huellas\.outputs\.workshop_id \}\}/g) ?? [];
+    assert.equal(uses.length, 2, 'validar configuración y configurar, migrar y publicar');
+  });
+
   it('el vigilante revisa la configuración con PROD_WORKSHOP_ID', () => {
     assert.match(flow('vigilar-respaldo-produccion.yml'), /PROD_WORKSHOP_ID: \$\{\{ secrets\.PROD_WORKSHOP_ID \}\}/);
   });

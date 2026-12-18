@@ -12,7 +12,8 @@ Un solo `main` para QA, producción y desarrollo con la app. El cron, el Workflo
 - `BackupWorkflow` de la entrada aislada hereda del histórico y sustituye `this.env` por el `env` marcado antes de `run`. Así el binding `class_name: BackupWorkflow` no cambia.
 - Sin `WORKSHOP_ID` válido, `scheduled` y el Workflow lanzan `respaldo_sin_taller` en vez de saltarse el respaldo, para que el fallo se vea en los registros y en el vigilante.
 - Desplegar QA pasa de SKIP a FAIL si solo falta `QA_WORKSHOP_ID`: con la entrada aislada, publicar sin él rompe `/api/v1`.
-- `WORKSHOP_ID` no entra en la comparación de huellas QA contra producción: el mismo ID en dos entornos no mezcla datos, que siguen separados por D1 y KV.
+- `WORKSHOP_ID` entra en la comparación de huellas QA contra producción (decisión del orquestador en la revisión de #552): el mismo ID no mezcla datos, pero delata una configuración copiada de QA.
+- Tras publicar, `GET /api/v1/account` sin token debe responder 401 `unauthenticated`: es la única sonda que pasa por `guardIsolatedWorkshop`, y un 500 revierte.
 - `src/index.ts` se conserva para las pruebas y la herramienta del laboratorio.
 
 ## Risks / Trade-offs

@@ -89,6 +89,8 @@ export const QA_HASHES = {
   PROD_KV_NAMESPACE_ID: 'QA_SHA256_KV_NAMESPACE_ID',
   PROD_FIREBASE_PROJECT_ID: 'QA_SHA256_FIREBASE_PROJECT_ID',
   PROD_EXPO_PUBLIC_API_URL: 'QA_SHA256_EXPO_PUBLIC_API_URL',
+  // El mismo taller en QA y producción no mezcla datos (D1 y KV son otros), pero sí confunde el despliegue (#552).
+  PROD_WORKSHOP_ID: 'QA_SHA256_WORKSHOP_ID',
 };
 
 /**
@@ -104,6 +106,7 @@ export const QA_SOURCES = {
     ['d1_database_id', 'QA_D1_DATABASE_ID', 'id'],
     ['kv_namespace_id', 'QA_KV_NAMESPACE_ID', 'id'],
     ['firebase_project_id', 'QA_FIREBASE_PROJECT_ID', 'id'],
+    ['workshop_id', 'QA_WORKSHOP_ID', 'id'],
     ['expo_public_api_url', 'QA_EXPO_PUBLIC_API_URL', 'url'],
     // La web de QA se exporta con la llave del entorno qa (deploy-qa.yml).
     ['expo_public_firebase_api_key', 'QA_EXPO_PUBLIC_FIREBASE_API_KEY', 'firebase_key'],

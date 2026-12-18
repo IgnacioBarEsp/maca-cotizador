@@ -46,7 +46,7 @@ describe('llave de Firebase frente a QA y al proyecto del Worker', () => {
     const env = {
       QA_CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), QA_WORKER_NAME: 'maca-qa', QA_D1_DATABASE_NAME: 'maca-qa',
       QA_D1_DATABASE_ID: '00000000-0000-4000-8000-000000000000', QA_KV_NAMESPACE_ID: 'b'.repeat(32),
-      QA_FIREBASE_PROJECT_ID: 'maca-qa-ficticia', QA_EXPO_PUBLIC_API_URL: 'https://maca-qa.ficticia.workers.dev',
+      QA_FIREBASE_PROJECT_ID: 'maca-qa-ficticia', QA_WORKSHOP_ID: 'taller-ficticio-qa', QA_EXPO_PUBLIC_API_URL: 'https://maca-qa.ficticia.workers.dev',
     };
     await assert.rejects(produccion.main(['huellas-qa', '--tipo', 'despliegue'], { env, print: () => {} }), /QA_EXPO_PUBLIC_FIREBASE_API_KEY/);
     const out = capture();
