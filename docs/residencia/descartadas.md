@@ -72,6 +72,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - El HTML recuerda la posición de la regla elegida. El cálculo real conserva su identidad al ordenar las reglas y pide revisar si desaparece o resulta ambigua. Evita cobrar según otra regla.
 - Se conserva la exigencia vigente de motivo si el cobro queda por debajo del costo exacto de los adicionales o de la referencia mínima. El cálculo distingue el costo fraccionario de lo que se muestra redondeado. El comportamiento visible sigue pendiente de integración en el editor.
 
+## Cantidades de receta · #484
+
+- Se conservan las fracciones de las líneas que no se editaron. El HTML agrupa por insumo. La aplicación separa las presentaciones, colores y medidas y detecta compras incompatibles para no mezclar costos.
+- El cero retira una línea. Al escribir se rechazan cantidades negativas en lugar de interpretarlas como una retirada. El botón de restar sí retira al llegar a cero o por debajo, con opción de deshacer sobre la misma revisión.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
