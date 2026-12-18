@@ -65,6 +65,7 @@ La medición histórica de una venta completa por WhatsApp fue de **25 toques** 
 | F-05 · Web P-101 | Desde Revisar mensaje, elegir fotos, condiciones y folio en Compartir cotización. Copiar, descargar o compartir. Confirmar con Ya la envié. | Cerrar conserva el borrador. La versión confirmada queda en Por responder. Deshacer recupera el borrador. |
 | F-05 · Web P-102 | Por responder → Cotización → opción → Ya aceptó o No le interesó. Ver otro ramo mantiene el acuerdo. | Falta apartar o No le interesó. Corregir respuesta devuelve a Por responder. El cambio de ramo se confirma y ofrece deshacer. |
 | F-06 · Web P-103 | Ya aceptó → Apartar el pedido → elegir recogida o envío, completar encargo, revisar anticipo y total → confirmar pedido. | Pedido y saldo del ramo acordado. Atrás conserva la aceptación. Desde el pedido se revierte el pago con un contramovimiento. |
+| F-08 · Web P-104 | Agenda → fecha o folio → pedido → anotar pago (F-07) → preparar, marcar listo y confirmar recogida o entrega (F-09). | Estado y saldo del mismo pedido. El pago se anula con confirmación y se vuelve a la fecha elegida. |
 | F-05 · Por responder | Consultar A y elegir B en la hoja de respuesta | Se acepta B de la versión enviada. La aceptación no aparta ni cobra. |
 | F-06 · Apartar | Guardar sobre el pedido aceptado | El folio queda ligado una sola vez al pedido. Anular conserva su historia y no libera el número. |
 
@@ -284,14 +285,14 @@ Caso habitual desde Más, un toque en la fila. Caso largo de descarga, un toque 
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 54. La recuperación de cuenta de P-86 abre un formulario y permite volver. La acción del mismo nombre en el bloqueo local mantiene la confirmación de borrado.
+El registro declara 62. En P-104 se puede quitar el filtro de fecha o borrar la búsqueda sin guardar. La anulación y la cancelación piden confirmación. Liquidar deja el movimiento disponible para anularlo. La recuperación de cuenta de P-86 abre un formulario y permite volver. La acción del mismo nombre en el bloqueo local mantiene la confirmación de borrado.
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 24 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
+| Confirmar en su lugar | 28 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
 | «Deshacer» | 16 | Retirar la opción, la foto o una línea del borrador de ensayo (P-93), «Quitar» una foto de referencia (P-26), «Quitar precio», «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Guardado, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
-| Sin guardar hasta otra acción | 7 | «Olvidé mi clave» en el formulario de acceso de P-86. Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
-| Inversa a la vista | 7 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; «Registrar venta», que se anula en el detalle, y «Confirmar pedido» (P-103), con «Deshacer pago» en el pedido |
+| Sin guardar hasta otra acción | 9 | «Olvidé mi clave» en el formulario de acceso de P-86. Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
+| Inversa a la vista | 9 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; «Registrar venta», que se anula en el detalle, y «Confirmar pedido» (P-103), con «Deshacer pago» en el pedido |
 | **Sin vuelta atrás** | 0 | — |
 
 De las cuatro que quedaban sin vuelta atrás para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141), tres tienen «Deshacer» desde P-07 ([#256](https://github.com/IgnacioBarEsp/maca-cotizador/issues/256)): «Quitar fecha», «Quitar aviso» y «Descartar cambios» de Precios. La cuarta, «Restaurar fechas de México», ya no existe: cada fecha de México se apaga con su interruptor. «Borrar …» de Tu cuenta es nueva en P-07 y nace con «Deshacer».

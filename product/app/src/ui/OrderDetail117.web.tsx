@@ -1,0 +1,234 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
+import { PAYMENT_NAMES } from '../order/payments';
+import { money117 } from '../quote/publicCard117';
+import { OrderPhoto117 } from './orderParts117.web';
+import { Payment117 } from './Payment117.web';
+import { Receipt117 } from './Receipt117.web';
+import type { useOrders117 } from './useOrders117';
+type H117 = ReturnType<typeof useOrders117>;
+type Rec = Record<string, unknown>;
+type Mode117 = 'pay' | 'settle' | 'deliver' | 'cancel' | 'correct';
+const rec = (v: unknown): Rec => (v !== null && typeof v === 'object' ? (v as Rec) : {});
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) ? v : null);
+const norm = (v: unknown): string => str(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const LABELS: Record<string, string> = { pendiente_anticipo: 'Pendiente de anticipo', nuevo: 'Nuevo', pendiente: 'Pendiente', confirmado: 'Confirmado', borrador: 'Borrador', en_produccion: 'Preparando', preparando: 'Preparando', en_preparacion: 'Preparando', listo: 'Listo', ready: 'Listo', en_camino: 'En camino', camino: 'En camino', ruta: 'En ruta', entregado: 'Entregado', cancelado: 'Cancelado' };
+const label = (v: unknown): string => { const n = norm(v); const raw = str(v); return LABELS[n] ?? (raw && !/^[a-z0-9_]+$/.test(raw) ? raw : 'En proceso'); };
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+const fdate = (v: unknown): string => { const s = str(v); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (!m) return s; const y = m[1] ?? ''; const mo = Number(m[2] ?? '0'); const d = Number(m[3] ?? '0'); return `${d} ${MONTHS[mo - 1] ?? ''} ${y}`.trim(); };
+const fwhen = (v: unknown): string => { const s = str(v); if (!s) return ''; const d = new Date(s); return Number.isNaN(d.getTime()) ? s : d.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+const actor = (v: unknown, author: unknown): string => { const s = str(v); return s ? (s === str(author) ? 'Tú' : 'Equipo') : ''; };
+const methodName = (m: string): string => (PAYMENT_NAMES as unknown as Record<string, string>)[m] ?? m;
+const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
+  const r = rec(raw);
+  const title = str(r['label']) || str(r['name']) || str(r['title']) || str(r['description']) || 'Concepto';
+  const qty = str(r['qty']) || str(r['quantity']) || str(r['units']);
+  const amount = num(r['amountCents']) ?? num(r['totalCents']) ?? num(r['priceCents']) ?? num(r['unitCents']) ?? num(r['subtotalCents']);
+  return { key: `${i}-${title}`, title, qty, amount };
+});
+const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
+export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H117; item: AgendaItem117 }) {
+  const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
+  const [mode, setMode] = useState<Mode117 | null>(null);
+  const [receipt, setReceipt] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [manualCopy, setManualCopy] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!confirmId || !dialog) return;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      triggerRef.current?.focus();
+    };
+  }, [confirmId]);
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  useEffect(() => { setMode(null); setConfirmId(null); }, [order.id, stage, paid, balance, payments.length]);
+  const fields = rec(order.fields);
+  const state = order.state;
+  const cancel = state === 'cancelado';
+  const delivered = state === 'entregado';
+  const live = !cancel && !delivered;
+  const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
+  const ship = order.modality === 'envio';
+  const collect = !cancel && step >= 2 && balance > 0;
+  const disabled = blocked || h.busy;
+  const address = str(fields['address']);
+  const addressRefs = str(fields['addressRefs']);
+  const recipientName = str(fields['recipientName']);
+  const recipientPhone = str(fields['recipientPhone']);
+  const card = str(fields['cardMessage']);
+  const buyer = str(meta.buyer);
+  const receiverName = str(fields['receiverName']);
+  const receiverRelation = str(fields['receiverRelation']);
+  const deliveredAt = delivered ? str(fields['deliveredAt']) : '';
+  const driver = str(meta.driver);
+  const zone = str(meta.zone);
+  const surprise = Boolean(meta.surprise);
+  const initialPayment = payments.find((p) => {
+    return p.amountCents > 0 && !p.reverses && p.createdAt === order.createdAt && p.createdBy === order.createdBy && !payments.some((r) => r.reverses === p.id);
+  });
+  const received = Boolean(meta.paidAt) && initialPayment ? str(meta.receivedBy) : '';
+  const allLines = lineViews(order.lines);
+  const confirmPayment = confirmId ? payments.find((p) => p.id === confirmId) ?? null : null;
+  const ctaLabel = step === 0 ? 'Empezar a preparar' : step === 1 ? 'Marcar listo' : step === 2 ? (ship ? 'Salir a ruta' : 'Confirmar recolección') : 'Confirmar entrega';
+  const copy = async () => {
+    let ok = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) { await navigator.clipboard.writeText(order.folio); ok = true; }
+    } catch { ok = false; }
+    setCopied(ok);
+    setManualCopy(!ok);
+  };
+  const reverse = async (id: string) => {
+    if (disabled) return;
+    try {
+      const ok = await h.run({ kind: 'reverse', paymentId: id });
+      if (ok) setConfirmId(null);
+    } catch { return; }
+  };
+  const runNext = async () => {
+    if (disabled) return;
+    try {
+      if (step === 0) await h.run({ kind: 'prepare' });
+      else if (step === 1) await h.run({ kind: 'ready' });
+      else if (live) {
+        if (balance > 0) { setMode('settle'); return; }
+        if (step === 2 && ship) await h.run({ kind: 'route' });
+        else setMode('deliver');
+      }
+    } catch { return; }
+  };
+  const paymentNodes = payments.map((p) => {
+    const reversal = Boolean(p.reverses);
+    const reversed = payments.some((x) => x.reverses === p.id);
+    const canReverse = p.amountCents > 0 && !reversal && !reversed && !disabled;
+    const method = methodName(p.method);
+    const by = actor(p.createdBy, props.port.deps.author);
+    return (
+      <details key={p.id}>
+        <summary>{reversed ? 'Anulado · ' : ''}{reversal ? 'Anulación · ' : ''}{money117(p.amountCents)} · {method} · {fdate(p.effectiveDate) || fwhen(p.createdAt)}</summary>
+        <p>Método: {method} · Fecha: {fdate(p.effectiveDate) || fwhen(p.createdAt)}</p>
+        <small>{by ? `Lo anotó ${by} · ` : ''}{fwhen(p.createdAt)}</small>
+        {p.note ? <p>{p.note}</p> : null}
+        {reversal ? <p>Anulación registrada.</p> : reversed ? <p>Pago anulado.</p> : null}
+        {canReverse ? <button type="button" className="link" disabled={disabled} onClick={(e) => { triggerRef.current = e.currentTarget; setConfirmId(p.id); }} aria-label={`Anular pago de ${money117(p.amountCents)} con ${method} del ${fdate(p.effectiveDate)}`}>Anular pago</button> : null}
+      </details>
+    );
+  });
+  const historyNodes = order.stateHistory.length ? order.stateHistory.map((c, i) => {
+    const by = actor(c.by, props.port.deps.author);
+    const reason = str(c.reason);
+    return <p key={`${c.at}-${i}`}>{label(c.from)} → {label(c.to)}<small>{by ? `${by} · ` : ''}{fwhen(c.at)}{reason ? ` · ${reason}` : ''}</small></p>;
+  }) : <p>Sin cambios recientes.</p>;
+  return (
+    <div className="stack" data-testid="order-detail">
+      <div className="spread">
+        <div className="row">
+          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label="Volver a la agenda">Agenda</button>
+          <h1>{buyer || order.description || 'Pedido'}</h1>
+        </div>
+        <div className="row">
+          <button type="button" className="link" onClick={() => { void copy(); }} aria-label={`Copiar número de pedido ${order.folio}`}>Copiar folio {order.folio}</button>
+          <span>{str(meta.channel) || (order.origin === 'mostrador' ? 'Mostrador' : 'Propio')}</span>
+        </div>
+      </div>
+      {copied ? <span role="status">Folio copiado</span> : null}
+      {manualCopy ? <input readOnly value={order.folio} onFocus={(e) => e.currentTarget.select()} aria-label="Número de pedido" /> : null}
+      {str(meta.job) ? <h3>{meta.job}</h3> : null}
+      <div className="row">
+        <span>{label(order.state)}</span>
+        {order.pending ? <span className="msg warn">Guardado aquí · Falta enviar al taller.</span> : null}
+        {order.practice ? <span>Práctica</span> : null}
+        {order.folioReview ? <span className="msg warn">Revisar folio</span> : null}
+        {blocked ? <span className="msg warn">Pedido bloqueado</span> : null}
+      </div>
+      <div className="split">
+        <div className="stack">
+          <div className="panel stack">
+            <h2>{ship ? 'A domicilio' : live ? 'Recoge en tienda' : 'Recolección en tienda'}</h2>
+            <h3>Acordado · {fdate(order.deliveryDate)} · {turn}</h3>
+            {ship ? (
+              <>
+                <p><b>{address || 'Domicilio'}</b>{addressRefs ? <><br />{addressRefs}</> : null}</p>
+                {driver ? <p>Chofer: <b>{driver}</b></p> : null}
+                {zone ? <p>Zona: <b>{zone}</b></p> : null}
+                {recipientName ? <p>Entregar a: <b>{recipientName}</b></p> : null}
+                {recipientPhone ? <p>Teléfono: <b>{recipientPhone}</b></p> : null}
+                {surprise ? <p className="msg warn">Es sorpresa</p> : null}
+              </>
+            ) : live ? <p>Comprueba el nombre y el folio <b>{order.folio}</b> antes de entregar.</p> : null}
+            {card ? <p>Tarjeta: <b>{card}</b></p> : null}
+            {delivered && (deliveredAt || receiverName) ? <p className="msg warn">Entrega real{deliveredAt ? ` · ${fwhen(deliveredAt)}` : ''}{receiverName ? ` · Recibió ${receiverName}` : ''}{receiverRelation ? ` (${receiverRelation})` : ''}</p> : null}
+          </div>
+          <div className="panel stack">
+            <h2>{order.description || 'Pedido'}</h2>
+            {photoKey ? <OrderPhoto117 photos={props.photos} item={item} className="agPhoto" /> : null}
+            {allLines.map((l) => <div className="spread" key={l.key}><span>{l.title}{l.qty ? ` · ${l.qty}` : ''}</span><span>{l.amount !== null ? money117(l.amount) : ''}</span></div>)}
+            {order.itemsCents > 0 || order.shippingCents > 0 ? <><div className="spread"><span>Producto</span><span>{money117(order.itemsCents)}</span></div>{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : null}
+            {live && ship ? <><hr /><h3>Antes de salir</h3>{CHECKLIST.map((s, i) => { const k = `${order.id}:${i}`; return <label key={s}><input type="checkbox" checked={checks[k] === true} onChange={(e) => { const checked = e.currentTarget.checked; setChecks((c) => ({ ...c, [k]: checked })); }} /> {s}</label>; })}</> : null}
+          </div>
+        </div>
+        <div className="stack">
+          <div className="panel stack">
+            <h2>Pagos</h2>
+            <div className="spread"><span>Total</span><b>{money117(order.totalCents)}</b></div>
+            <div className="spread"><span>Recibido</span><span>{money117(paid)}</span></div>
+            {cancel ? (
+              <>
+                <div className="spread"><span>Acuerdo</span><span>{(({ credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' }) as Record<string, string>)[str(fields['cancelOutcome'])] || '—'}</span></div>
+                {str(fields['cancelNote']) ? <p>{str(fields['cancelNote'])}</p> : null}
+              </>
+            ) : (
+              <>
+                <hr />
+                <div className="spread"><span>{balance < 0 ? 'Pagado de más' : 'Resta'}</span><b>{money117(Math.abs(balance))}</b></div>
+              </>
+            )}
+            {balance > 0 && live && step < 2 ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
+            {paymentNodes.length ? paymentNodes : <p>Sin pagos registrados.</p>}
+            {confirmPayment ? (
+              <dialog ref={dialogRef} className="panel stack" aria-label="Confirmar anulación de pago" onCancel={(e) => { e.preventDefault(); if (!h.busy) setConfirmId(null); }} style={{ width: 'min(32rem, calc(100vw - 2rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto', margin: 'auto', padding: '1rem', background: '#fff', color: '#111', border: '2px solid #111', boxSizing: 'border-box' }}>
+                <p>¿Anular el pago de <b>{money117(confirmPayment.amountCents)}</b> con <b>{methodName(confirmPayment.method)}</b> del <b>{fdate(confirmPayment.effectiveDate) || fwhen(confirmPayment.createdAt)}</b> del pedido <b>Folio {order.folio}</b>?</p>
+                {cancel ? (
+                  <p>Pagado restante: <b>{money117(Math.max(0, paid - confirmPayment.amountCents))}</b></p>
+                ) : balance + confirmPayment.amountCents < 0 ? (
+                  <p>Pagado de más: <b>{money117(Math.abs(balance + confirmPayment.amountCents))}</b></p>
+                ) : (
+                  <p>Saldo resultante: <b>{money117(balance + confirmPayment.amountCents)}</b></p>
+                )}
+                <div className="row">
+                  <button type="button" className="btn" disabled={disabled} onClick={() => { void reverse(confirmPayment.id); }}>Confirmar anulación</button>
+                  <button type="button" className="btn light" disabled={h.busy} onClick={() => setConfirmId(null)}>Volver</button>
+                </div>
+              </dialog>
+            ) : null}
+          </div>
+          <div className="panel stack">
+            <h2>Cliente</h2>
+            <div className="spread"><span>Cliente</span><span>{buyer || '—'}</span></div>
+            {str(meta.channel) ? <div className="spread"><span>Canal</span><span>{meta.channel}</span></div> : null}
+            <div className="spread"><span>Origen</span><span>{order.origin === 'mostrador' ? 'Mostrador' : 'Propio'}</span></div>
+            {str(meta.shift) && str(meta.shift) !== turn ? <div className="spread"><span>Turno</span><span>{meta.shift}</span></div> : null}
+            {meta.answeredAt ? <div className="spread"><span>Reservado</span><span>{fwhen(meta.answeredAt)}</span></div> : null}
+            {received ? <div className="spread"><span>Recibió anticipo</span><span>{received}</span></div> : null}
+            {str(meta.reason) ? <p>Motivo: {meta.reason}</p> : null}
+            <details><summary>Historial de movimientos</summary>{historyNodes}</details>
+            {!cancel && step > 0 ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('correct')}>Corregir estado</button> : null}
+            {live ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('cancel')}>Cancelar pedido</button> : null}
+          </div>
+        </div>
+      </div>
+      <div className="actions">
+        {!cancel && !blocked && !order.folioReview ? <button type="button" className={live ? 'btn light' : 'btn'} data-testid="order-receipt" onClick={() => setReceipt(true)}>Comprobante</button> : null}
+        {collect ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('settle')}>Liquidar · {money117(balance)}</button> : live ? <button type="button" className="btn" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button> : null}
+      </div>
+      {mode ? <Payment117 key={mode} props={props} h={h} item={item} mode={mode} close={() => setMode(null)} /> : null}
+      {receipt ? <Receipt117 item={item} close={() => setReceipt(false)} /> : null}
+    </div>
+  );
+}

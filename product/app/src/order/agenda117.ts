@@ -1,0 +1,126 @@
+import type { AgendaItem117, OrdersProps117 } from './orderTypes117';
+import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
+import { agreedOrder117, matchesAgreed117 } from '../../../shared/src/domain/booking117';
+import { readOrders, type OrderRecord } from './repository';
+import { paymentSummary } from './payments';
+
+type OpLike = { op: { entity: string; entityId: string; fields: unknown } };
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
+
+function field(value: unknown, key: string): unknown { return typeof value === 'object' && value !== null && key in value ? (value as Record<string, unknown>)[key] : undefined; }
+function str(value: unknown): string | null { return typeof value === 'string' ? value : null; }
+function contactText(value: unknown): string { return typeof value === 'string' ? value : typeof value === 'object' && value !== null ? Object.values(value).filter((part): part is string => typeof part === 'string').join(' ') : ''; }
+function norm(value: string): string { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function compact(value: string): string { return norm(value).replace(/[^a-z0-9]/g, ''); }
+function safeNumber(value: number | bigint): number | null { if (typeof value === 'number') return Number.isSafeInteger(value) ? value : null; return value < MIN_SAFE || value > MAX_SAFE ? null : Number(value); }
+const STAGES: Record<string, string> = {
+  confirmado: 'Confirmado', en_produccion: 'En producción', listo: 'Listo', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado',
+};
+function stageKey(state: string): string { return norm(state).replace(/[\s-]+/g, '_'); }
+function stageOf(state: string): string { return STAGES[stageKey(state)] ?? (state || 'Pendiente'); }
+function isCancelled(order: OrderRecord): boolean { return stageOf(String(order.state)) === 'Cancelado'; }
+function isDelivered(order: OrderRecord): boolean { return stageOf(String(order.state)) === 'Entregado'; }
+function isActive(order: OrderRecord): boolean { return !isCancelled(order) && !isDelivered(order); }
+function photoKey(fields: unknown): string | null {
+  const raw = field(fields, 'imageKeys');
+  if (typeof raw !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const first: unknown = Array.isArray(parsed) ? parsed[0] : null;
+    return typeof first === 'string' && /^[0-9a-f]{32}$/i.test(first) ? first : null;
+  } catch { return null; }
+}
+function impacted(entry: OpLike, order: OrderRecord, paymentIds: ReadonlySet<string>): boolean {
+  const { entity, entityId, fields } = entry.op;
+  const current = field(entry, 'current');
+  const quoteId = field(fields, 'quoteId');
+  if (entity === 'order' && (entityId === order.id || (typeof quoteId === 'string' && quoteId.length > 0 && quoteId === order.quoteId) || field(current, 'id') === order.id)) return true;
+  if ((entity === 'payment' || entity === 'payments') && (paymentIds.has(entityId) || entityId === order.id || field(fields, 'orderId') === order.id)) return true;
+  if (['quote', 'quotation', 'sent', 'proposal', 'sentQuote'].includes(entity) && (entityId === order.quoteId || field(fields, 'proposal') === order.quoteId || field(fields, 'quoteId') === order.quoteId)) return true;
+  return false;
+}
+
+export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem117[]> {
+  const ok = (): boolean => props.current() && props.port.current(props.ctx);
+  if (!ok()) return [];
+  const [records, failed, conflicts] = await Promise.all([
+    props.port.deps.store.listRecords(), props.port.deps.store.listFailed(), props.port.deps.store.listConflicts(),
+  ]);
+  if (!ok()) return [];
+  const { orders, payments } = readOrders(records);
+  const readablePaymentIds = new Set(payments.map((payment) => payment.id));
+  const quotes = new Map<string, (typeof records)[number]['fields']>();
+  for (const record of records) if (record.entity === 'quote' && !record.deleted) quotes.set(record.id, record.fields);
+  const unreadablePaymentOrders = new Set(records.filter((record) => record.entity === 'payment' && !record.deleted && !readablePaymentIds.has(record.id)).map((record) => field(record.fields, 'orderId')).filter((id): id is string => typeof id === 'string'));
+  const rows: AgendaItem117[] = [];
+  for (const order of orders) {
+    const meta = readBooking117(order.fields.booking117);
+    if (!meta) continue;
+    const proposal = order.quoteId;
+    const quote = proposal ? quotes.get(proposal) : undefined;
+    if (!quote) continue;
+    const agreed = agreedOrder117(quote, { workshop: props.ctx.data.workshop, proposal, session: props.ctx.data.sessionKey });
+    if (agreed === null || !matchesAgreed117(order.fields, agreed)) continue;
+    const ps = payments.filter((payment) => payment.orderId === order.id);
+    const summary = paymentSummary(order.totalCents, ps);
+    const paid = safeNumber(summary.paid);
+    const balance = safeNumber(summary.balance);
+    if (paid === null || balance === null) continue;
+    const ids = new Set(ps.map((payment) => payment.id));
+    const blocked = failed.some((entry) => impacted(entry, order, ids)) || conflicts.some((entry) => impacted(entry, order, ids)) || unreadablePaymentOrders.has(order.id);
+    rows.push({ order, meta, payments: ps, paid, balance, turn: meta.shift || order.deliveryTime || '', stage: stageOf(String(order.state)), photoKey: photoKey(order.fields), blocked });
+  }
+  return rows;
+}
+
+function addDays(day: string, amount: number): string {
+  const [y, m, d] = day.split('-');
+  if (!y || !m || !d) return day;
+  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d) + amount));
+  return `${String(date.getUTCFullYear()).padStart(4, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+function dateText(day: string, today: string): string {
+  const [y, m, d] = day.split('-');
+  if (!y || !m || !d) return day;
+  const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  const month = dt.toLocaleDateString('es-MX', { month: 'long', timeZone: 'UTC' });
+  const weekday = dt.toLocaleDateString('es-MX', { weekday: 'long', timeZone: 'UTC' });
+  return [day, `${d}/${m}/${y}`, `${Number(d)}/${Number(m)}/${y}`, `${Number(d)}/${Number(m)}/${y.slice(-2)}`, `${Number(d)} ${month}`, `${d} ${month}`, `${month} ${y}`, weekday, `${weekday} ${Number(d)} ${month}`, day === today ? 'hoy' : day === addDays(today, 1) ? 'mañana' : ''].join(' ');
+}
+function lineText(lines: readonly unknown[]): string {
+  return lines.map((line) => [field(line, 'name'), field(line, 'description'), field(line, 'option'), field(line, 'label'), field(line, 'detail')].filter((value): value is string => typeof value === 'string').join(' ')).join(' ');
+}
+function matches(row: AgendaItem117, query: string, today: string): boolean {
+  const text = norm(query).trim();
+  if (!text) return true;
+  const o = row.order, m = row.meta;
+  const flat = norm([o.folio, o.description, o.origin, o.modality, o.state, o.deliveryDate, o.deliveryTime, o.createdAt, m.job, m.buyer, m.channel, m.zone, m.shift, m.driver, m.option, m.receivedBy, ...['address', 'recipient', 'recipientName', 'recipientPhone', 'receiverName', 'receiverRelation'].map((key) => contactText(field(o.fields, key))), lineText(o.lines), dateText(o.deliveryDate, today)].filter((value): value is string => typeof value === 'string' && value.length > 0).join(' '));
+  const compactText = compact(text);
+  if (!/^[0-9]{1,2}[-./]/.test(text) && compactText && [o.folio, m.job].some((value) => value && compact(value).includes(compactText))) return true;
+  if (/^[a-z]+[0-9]*-?[0-9]+$/.test(text) && !flat.includes(text)) return false;
+  return text.split(/\s+/).filter(Boolean).every((word) => {
+    const date = word.match(/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?$/);
+    if (!date) return flat.includes(word);
+    const dd = date[1] ?? '', mm = date[2] ?? '', yy = date[3];
+    return dd !== '' && mm !== '' && o.deliveryDate.length >= 10 && Number(o.deliveryDate.slice(8, 10)) === Number(dd) && Number(o.deliveryDate.slice(5, 7)) === Number(mm) && (!yy || o.deliveryDate.slice(0, 4).endsWith(yy));
+  });
+}
+function modeOk(row: AgendaItem117, mode: string, today: string): boolean {
+  const o = row.order;
+  if (mode === 'Por cobrar') return !isCancelled(o) && row.balance > 0;
+  if (mode === 'Por entregar') return isActive(o);
+  if (mode === 'Atrasados') return isActive(o) && o.deliveryDate < today;
+  if (mode === 'Entregados') return !isCancelled(o) && isDelivered(o);
+  if (mode === 'Cancelados') return isCancelled(o);
+  return true;
+}
+export function filterAgenda117(rows: readonly AgendaItem117[], today: string, period: number, exact: string, query: string, mode: string): AgendaItem117[] {
+  const tomorrow = addDays(today, 1), weekEnd = addDays(today, 6), useMode = !exact && period === 3;
+  const result = rows.filter((row) => {
+    const day = row.order.deliveryDate;
+    const inPeriod = exact ? day === exact : period === 0 ? day === today : period === 1 ? day === tomorrow : period === 2 ? day >= today && day <= weekEnd : period === 3;
+    return inPeriod && (!useMode || modeOk(row, mode, today)) && matches(row, query, today);
+  });
+  return result.sort((a, b) => ((isActive(a.order) ? 0 : 1) - (isActive(b.order) ? 0 : 1)) || a.order.deliveryDate.localeCompare(b.order.deliveryDate) || a.turn.localeCompare(b.turn));
+}

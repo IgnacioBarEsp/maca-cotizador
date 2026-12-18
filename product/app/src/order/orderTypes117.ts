@@ -1,0 +1,41 @@
+import type { OrderRecord } from './repository';
+import type { Payment } from './payments';
+import type { PaymentMethod } from '../../../shared/src/domain/order';
+import type { Booking117 } from '../../../shared/src/domain/booking-fields117';
+import type { Port117 } from '../quote/saveEditor117';
+import type { Catalog117 } from '../quote/openEditor117';
+import type { PrivatePhotos117 } from '../quote/privatePhotos117';
+import type { CatalogDeps } from '../catalog/repository';
+
+export type AgendaItem117 = {
+  order: OrderRecord;
+  meta: Booking117;
+  payments: Payment[];
+  paid: number;
+  balance: number;
+  turn: string;
+  stage: string;
+  photoKey: string | null;
+  blocked: boolean;
+};
+
+export type OrdersProps117 = {
+  port: Port117;
+  ctx: Catalog117;
+  photos: PrivatePhotos117;
+  current: () => boolean;
+  mutate: <T>(work: (deps: CatalogDeps) => Promise<T>) => Promise<T | null>;
+  home: () => void;
+  initialId?: string;
+  snapshot?: unknown;
+  recorder?: string;
+  receivers?: readonly string[];
+};
+
+export type OrderAction117 =
+  | { kind: 'pay'; cents: number; method: PaymentMethod; at: string; receiver: string }
+  | { kind: 'reverse'; paymentId: string }
+  | { kind: 'prepare' | 'ready' | 'route' }
+  | { kind: 'deliver'; day: string; time: string; name: string; relation: string }
+  | { kind: 'cancel'; note: string; outcome: 'credito' | 'reembolso' | 'ninguno' }
+  | { kind: 'correct'; reason: string };

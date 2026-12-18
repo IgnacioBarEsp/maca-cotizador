@@ -77,6 +77,28 @@ describe('reserva de folios 117', () => {
   });
 });
 describe('vigencia de las escrituras del motor', () => {
+  it('no guarda la actualización rechazada por la guardia y sí la siguiente en cola', async () => {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    await engine.create('quote', 'q-guardia', {});
+    const persist = vi.spyOn(store, 'saveLocalMutation');
+    const blocked = gate();
+    const entered = gate();
+    const first = engine.update('quote', 'q-guardia', {}, undefined, undefined, async () => {
+      entered.resolve();
+      await blocked.promise;
+      throw new Error('guardia');
+    });
+
+    await entered.promise;
+    expect(persist).not.toHaveBeenCalled();
+
+    const queued = engine.update('quote', 'q-guardia', {});
+    blocked.resolve();
+    await expect(first).rejects.toThrow('guardia');
+    await expect(queued).resolves.toMatchObject({ entityId: 'q-guardia' });
+    expect(persist).toHaveBeenCalledTimes(1);
+  });
   it('rechaza escrituras en cola al revocar y deja vacío el almacén', async () => {
     const store = new MemoryRecordStore();
     const persist = vi.spyOn(store, 'saveLocalMutation');

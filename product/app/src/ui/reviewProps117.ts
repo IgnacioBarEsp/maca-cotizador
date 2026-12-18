@@ -22,6 +22,7 @@ export interface ReviewProps117 {
   night: boolean;
   receivers?: readonly string[];
   recorder?: string;
+  onOrder?: (id: string) => void;
   big: boolean;
   current: () => boolean;
   reserve: (version: string) => Promise<string | null>;

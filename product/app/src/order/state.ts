@@ -15,6 +15,7 @@ export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
 
 type MoveOptions = {
   reason?: string; advanceReason?: string; hasAdvance?: boolean; details?: Fields;
+  beforeCommit?: () => Promise<void>;
 };
 
 function prepareMove(deps: CatalogDeps, order: OrderRecord, to: OrderState, options: MoveOptions = {}) {
@@ -40,19 +41,19 @@ function prepareMove(deps: CatalogDeps, order: OrderRecord, to: OrderState, opti
   return { patch, history };
 }
 
-async function writeMove(deps: CatalogDeps, order: OrderRecord, patch: Fields): Promise<true> {
+async function writeMove(deps: CatalogDeps, order: OrderRecord, patch: Fields, beforeCommit?: () => Promise<void>): Promise<true> {
   await deps.engine.update('order', order.id, patch, (current) => {
     if (current.fields.state !== order.state || current.fields.stateHistory !== order.fields.stateHistory
       || current.fields.ruleOverrides !== order.fields.ruleOverrides) {
       throw new Error('El pedido cambió. Revisa el último estado y vuelve a intentar.');
     }
-  });
+  }, undefined, beforeCommit);
   return true;
 }
 
 export async function moveOrder(deps: CatalogDeps, order: OrderRecord, to: OrderState, options?: MoveOptions) {
   const { patch } = prepareMove(deps, order, to, options);
-  return writeMove(deps, order, patch);
+  return writeMove(deps, order, patch, options?.beforeCommit);
 }
 
 export function shopTime(instant: Date): string {
@@ -87,8 +88,8 @@ function prepareDelivery(deps: CatalogDeps, order: OrderRecord, input: DeliveryC
   }).patch;
 }
 
-export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture) {
-  return writeMove(deps, order, prepareDelivery(deps, order, input));
+export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture, beforeCommit?: () => Promise<void>) {
+  return writeMove(deps, order, prepareDelivery(deps, order, input), beforeCommit);
 }
 
 /** Validate the exact departure and delivery patches before handover records a payment. */
@@ -103,8 +104,8 @@ export function prepareHandover(deps: CatalogDeps, order: OrderRecord, input: De
   };
 }
 
-export async function cancelOrder(deps: CatalogDeps, order: OrderRecord, outcome: CancelOutcome, note: string) {
+export async function cancelOrder(deps: CatalogDeps, order: OrderRecord, outcome: CancelOutcome, note: string, beforeCommit?: () => Promise<void>) {
   return moveOrder(deps, order, 'cancelado', { details: {
     cancelledAt: deps.now(), cancelOutcome: outcome, cancelNote: note.trim() || null,
-  } });
+  }, beforeCommit });
 }

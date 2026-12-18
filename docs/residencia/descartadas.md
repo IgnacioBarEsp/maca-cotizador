@@ -178,6 +178,12 @@ Al cambiar de ramo se anuncia el importe nuevo. El HTML decía que se conservar�
 - La lista de personas que pueden recibir un pago se limita a los nombres disponibles de la sesión del taller. Se registra por separado quién lo anotó. No se reutiliza la lista de muestra.
 - Quedan para los recorridos siguientes vincular una ficha de cliente, agregar ramos y detalles al pedido, abrir el comprobante completo, agendar y editar la entrega. El resumen intermedio permite revisar los importes y revertir el ingreso.
 
+### #531 · Agenda, cobro y entrega
+
+- La versión anterior agrupaba del lunes al domingo y permitía cobrar de más tras confirmar el saldo a favor. El HTML v1.17 toma hoy y seis días más y rechaza un pago mayor a la deuda. Conservar las opciones anteriores para valorar tras el prototipo. Un excedente de sincronización debe verse como saldo a favor.
+- Privacidad. En la fila de Agenda se conserva la zona. El domicilio completo se consulta en la ficha. En el comprobante se usa «Arreglo» para evitar compartir nombres o notas internas del encargo.
+- La versión web atribuye el cobro posterior a la cuenta activa. El registro conserva la fecha efectiva y la hora de captura. No simular otra cuenta ni una hora histórica que el contrato no almacena.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
