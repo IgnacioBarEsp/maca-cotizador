@@ -67,6 +67,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - Un importe inválido borra las sugerencias y bloquea el inicio con ese valor. Se conserva el texto del estado vacío. Se aplaza un mensaje específico de formato y la devolución explícita del foco al atajo al regresar.
 - La pantalla emite la petición de apertura de receta. La escritura, la conexión a los datos y la distribución quedan para el recorrido completo.
 
+## Precio al cambiar la receta · #482
+
+- El HTML recuerda la posición de la regla elegida. El cálculo real conserva su identidad al ordenar las reglas y pide revisar si desaparece o resulta ambigua. Evita cobrar según otra regla.
+- Se conserva la exigencia vigente de motivo si el cobro queda por debajo del costo exacto de los adicionales o de la referencia mínima. El cálculo distingue el costo fraccionario de lo que se muestra redondeado. El comportamiento visible sigue pendiente de integración en el editor.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

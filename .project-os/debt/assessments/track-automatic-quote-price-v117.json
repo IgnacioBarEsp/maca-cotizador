@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "track-automatic-quote-price-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Lector puro basado en el motor racional vigente con pruebas de aislamiento por opción. No añade un escritor ni dependencias."
+}
