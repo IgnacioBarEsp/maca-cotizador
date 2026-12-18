@@ -120,15 +120,21 @@ describe('lectura flexible de una lista de insumos (prototipo nube/importar-flex
   });
 
   it('deja tal cual un tipo o una unidad que no reconoce, para que la fila salga con su razón', () => {
-    const sheet = 'Nombre,Tipo,Unidad,Precio\nCaja ficticia,insumo,caja,30\nMaceta ficticia,planta,pieza,90\n';
+    const sheet = 'Nombre,Tipo,Unidad,Precio\nCaja ficticia,insumo,saco,30\nMaceta ficticia,planta,pieza,90\n';
     const { reading, result } = importCatalogFlexible(sheet);
     expect(reading.rewrittenCells).toBe(0);
     expect(result.invalid).toEqual([
-      { line: 2, reason: expect.stringContaining('unidad «caja» no válida') },
+      { line: 2, reason: expect.stringContaining('unidad «saco» no válida') },
       { line: 3, reason: expect.stringContaining('tipo «planta» no válido') },
     ]);
   });
 
+  it('acepta caja y cajas como la misma unidad válida', () => {
+    const sheet = 'Nombre,Tipo,Unidad,Precio\nRosa roja,insumo,caja,30\nRosa blanca,insumo,cajas,35\n';
+    const { result } = importCatalogFlexible(sheet);
+    expect(result.invalid).toEqual([]);
+    expect(result.drafts.map(d => d.recipeUnit)).toEqual(['caja', 'caja']);
+  });
   it('explica cuando no hay encabezados reconocibles', () => {
     // «flor» alone reads as a name header; one datum is not enough to take a data row for the header.
     expect(readSheetFlexible('Rosa ficticia,flor,tallo,20\nLirio ficticio,flor,tallo,35\n').fatal).toContain('No encontré una fila de encabezados');

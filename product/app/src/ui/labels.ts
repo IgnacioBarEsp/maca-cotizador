@@ -18,7 +18,7 @@ export const KIND_GROUPS: { title: string; kinds: Kind[] }[] = [
   { title: 'Regalos y adicionales', kinds: ['adicional'] },
 ];
 
-const PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes' };
+const PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes', caja: 'cajas' };
 
 export function unitWord(unit: string, qty: number): string {
   return qty <= 1 ? unit : (PLURAL[unit] ?? `${unit}s`);

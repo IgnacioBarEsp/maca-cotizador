@@ -62,7 +62,7 @@ const UNIT_WORDS: Record<string, string> = {
   varita: 'varita', varitas: 'varita', vara: 'varita', varas: 'varita',
   manojo: 'manojo', manojos: 'manojo',
   pliego: 'pliego', pliegos: 'pliego',
-  cuadro: 'cuadro', cuadros: 'cuadro',
+  cuadro: 'cuadro', cuadros: 'cuadro', caja: 'caja', cajas: 'caja',
   metro: 'metro', metros: 'metro', m: 'metro', mt: 'metro', mts: 'metro',
   paquete: 'paquete', paquetes: 'paquete', paq: 'paquete', pqt: 'paquete', bonche: 'paquete', bonches: 'paquete',
 };

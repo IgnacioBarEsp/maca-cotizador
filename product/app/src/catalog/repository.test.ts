@@ -6,6 +6,7 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
+import { saveMaterial117 } from './materials117';
 import {
   ValidationError,
   deactivateMaterial,
@@ -54,7 +55,64 @@ const material = (patch: Partial<MaterialInput> = {}): MaterialInput => ({
   active: true,
   ...patch,
 });
+it('material 117: vigencia, duplicados y base obsoleta', async () => {
+  const d = deps();
+  await expect(
+    saveMaterial117(d, () => false, null, material({ name: 'Stale 117' })),
+  ).rejects.toThrow();
 
+  const input = {
+    ...material({ name: 'Rosa 117', seasonPriceCents: 12900 }),
+    recipeUnit: 'caja',
+    family: 'familia-117',
+    seasonUntil117: '2027-01-15',
+  };
+  await saveMaterial117(d, () => true, null, input);
+
+  const initial = await loadCatalog(d.store);
+  const created = initial.materials.find((m) => m.name === input.name);
+  if (!created) throw new Error('material 117 no encontrado');
+  expect(created).toMatchObject({
+    recipeUnit: 'caja',
+    family: 'familia-117',
+    seasonUntil117: '2027-01-15',
+    seasonPriceCents: 12900,
+  });
+
+  await expect(
+    saveMaterial117(d, () => true, null, material({ name: 'rosa 117' })),
+  ).rejects.toThrow();
+
+  const load = async () => {
+    const catalog = await loadCatalog(d.store);
+    const record = catalog.materials.find((m) => m.id === created.id);
+    if (!record) throw new Error('material 117 no encontrado');
+    return record;
+  };
+
+  const base = materialInputOf(created);
+  await saveMaterial117(d, () => true, created.id, { ...base, packagePriceCents: 31000 }, base);
+  await expect(
+    saveMaterial117(d, () => true, created.id, { ...base, packagePriceCents: 39000 }, base),
+  ).rejects.toThrow();
+  const updated = await load();
+  expect(updated.packagePriceCents).toBe(31000);
+
+  const currentBase = materialInputOf(updated);
+  let checks = 0;
+  const current = () => ++checks === 1;
+  await expect(
+    saveMaterial117(
+      d,
+      current,
+      updated.id,
+      { ...currentBase, packagePriceCents: 42000 },
+      currentBase,
+    ),
+  ).rejects.toThrow();
+  const unchanged = await load();
+  expect(unchanged.packagePriceCents).toBe(31000);
+});
 const line = (materialId: string, qty = '3', measure: 'unidad' | 'paquete' = 'unidad') => ({ materialId, measure, qty, alternatives: [] as string[] });
 
 describe('catálogo de la app', () => {

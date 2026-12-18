@@ -18,7 +18,7 @@ export const RECORD_MAX_BYTES = 32 * 1024;
 export const LIST_MAX_ITEMS = 60;
 
 export const MATERIAL_KINDS = ['flor', 'surtido', 'follaje', 'insumo', 'adicional'] as const;
-export const RECIPE_UNITS = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete'] as const;
+export const RECIPE_UNITS = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete', 'caja'] as const;
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
@@ -407,6 +407,9 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     packagePriceCents: req(integer(0)),
     unitsPerPackage: req(integer(1, MAX_UNITS_PER_PACKAGE)),
     seasonPriceCents: opt(integer(0)),
+    family: opt(text(48)),
+    seasonUntil117: opt(calendarDate),
+    costChecked117: opt(auditInstant),
     colors: opt(jsonList(isMaterialColor, 0, LIST_MAX_ITEMS, uniqueIds)),
     presentations: opt(jsonList(isPresentation, 0, LIST_MAX_ITEMS, uniqueIds)),
     applyFactor: req(bool),

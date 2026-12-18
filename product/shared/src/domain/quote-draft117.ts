@@ -38,7 +38,7 @@ const LINE_KEYS = [
   'seasonApplied', 'otherPriceCents', 'note',
 ] as const;
 const LINE_KINDS: readonly string[] = ['flor', 'surtido', 'follaje', 'insumo', 'adicional'];
-const RECIPE_UNITS: readonly string[] = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete'];
+const RECIPE_UNITS: readonly string[] = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete', 'caja'];
 const DECIMAL_RE = /^\d{1,9}(?:\.\d{1,7})?$/;
 const PHOTO_RE = /^[0-9a-f]{32}$/;
 

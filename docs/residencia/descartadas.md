@@ -190,6 +190,10 @@ Al cambiar de ramo se anuncia el importe nuevo. El HTML decía que se conservar�
 - Contactar reproduce el diálogo de simulación del HTML. Queda fuera abrir WhatsApp con el teléfono de la ficha, llamar o enviar datos a otra aplicación.
 - Retrato, Club, unión de fichas y recuperación de la papelera siguen pendientes de su recorrido propio. Se conserva el historial por identificador, incluso con nombres repetidos.
 
+### #535 · Más y Flores e insumos
+
+Se conserva «Pegar desde Excel» para el siguiente recorrido. «Compras» y las opciones de Más aún sin conexión avisan al tocarlas. La ficha de insumo usa «Volver» y mantiene el precio del paquete en centavos aunque el unitario se muestre redondeado. La protección contra una edición antigua compara la versión local. Los cambios simultáneos de equipos desconectados siguen la conciliación del taller.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

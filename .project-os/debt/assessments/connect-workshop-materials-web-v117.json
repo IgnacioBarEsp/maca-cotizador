@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-materials-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "El mantenimiento web reutiliza el catálogo, las unidades, el precio por paquete y el permiso vigente. Sin nuevas dependencias. Se separan el formulario y la escritura protegida."
+}
