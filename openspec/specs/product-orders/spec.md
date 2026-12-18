@@ -304,7 +304,7 @@ The shared dictionary (`dictionary.ts`) SHALL validate `order` and `payment` on 
 - **WHEN** a delivery is recorded offline after it happened
 - **THEN** `deliveredAt` preserves its effective UTC instant and `deliveryCapturedAt`/`deliveryCapturedBy` preserve the later capture
 - **AND** `deliveryDate` and payment `effectiveDate` are local calendar values in `America/Mexico_City`, while audit instants are UTC
-- **AND** audit capture instants allow at most six hours of device-clock skew, while effective delivery instants and payment dates cannot be future.
+- **AND** audit capture instants, effective delivery instants and payment dates allow at most six hours of device-clock skew (a payment date may be the shop's next day only while the server clock plus six hours is already on it).
 
 #### Scenario: Atomic payment active-order guard
 - **WHEN** the order is already deleted at the payment's conditional insert in the D1 batch

@@ -5,9 +5,14 @@
 //   node scripts/produccion.mjs verificar-llave --archivo <llave-publica.jwk>
 //       Antes de subir la llave a GitHub: comprueba que es pública y que el Worker la acepta; imprime la huella
 //       y la forma limpia ({kty, n, e, alg}) para pegar. Si trae una parte privada, falla sin mostrarla.
+//   node scripts/produccion.mjs llave-taller --config <archivo>
+//       «Publicar taller (producción)» (D-063): lee QA_BACKUP_PUBLIC_JWK, la comprueba como verificar-llave y la
+//       escribe limpia en vars.BACKUP_PUBLIC_JWK de la copia de despliegue. Imprime solo la huella. Si falta o no es
+//       una llave pública que el Worker acepte, sale con 1 sin tocar la copia: el flujo se detiene antes de migrar.
 //   node scripts/produccion.mjs configurar [--salida wrangler.deploy.jsonc]
 //       Arma la copia de despliegue desde wrangler.app.jsonc con las variables PROD_* del entorno. Exige las
-//       huellas QA_SHA256_* de QA y se niega si producción repite un valor de QA.
+//       huellas QA_SHA256_* de QA y se niega si producción repite un valor de QA. Exige la entrada aislada
+//       (src/isolated.ts) y PROD_WORKSHOP_ID, que pasa a la variable WORKSHOP_ID del Worker (A1).
 //   node scripts/produccion.mjs revisar-configuracion
 //       Valida las variables PROD_* (sin comparar con QA) y no escribe nada. Lo usa el vigilante del respaldo.
 //   node scripts/produccion.mjs configurar-lectura --salida <archivo>
@@ -39,6 +44,10 @@
 //       ninguna tabla, vista, índice ni disparador propio (esquema real vacío, sin datos que respaldar).
 //   node scripts/produccion.mjs confirmar-version --config <archivo> --registro <salida-de-wrangler-deploy>
 //       Comprueba que la versión que acaba de publicar wrangler deploy es la única activa al 100 %.
+//   node scripts/produccion.mjs sembrar-marcas --config <archivo> [--local si]
+//       Antes de publicar con la entrada aislada (E-443): toma WORKSHOP_ID y FIREBASE_PROJECT_ID de las vars de
+//       <archivo>, siembra en D1 (meta) y KV solo las marcas que faltan y vuelve a leerlas. Si una marca existe con
+//       otro valor, falla sin escribir nada: nunca sobrescribe.
 //   node scripts/produccion.mjs estado-respaldo --config <archivo> [--max-horas 48]
 //       Lee respaldo/estado del KV remoto; sale con 1 si no está bien.
 //   node scripts/produccion.mjs lista-cuentas --config <archivo>
@@ -67,7 +76,14 @@ export const REQUIRED = [
   'PROD_FIREBASE_PROJECT_ID',
   'PROD_BACKUP_PUBLIC_JWK',
   'PROD_EXPO_PUBLIC_API_URL',
+  // Taller de la entrada aislada (decisión A1). No es secreto, pero sin él /api/v1 responde server_error.
+  'PROD_WORKSHOP_ID',
 ];
+
+/** Entrada que despliegan QA y producción (A1): marca cada petición, el cron y el respaldo con WORKSHOP_ID. */
+export const ISOLATED_ENTRY = 'src/isolated.ts';
+/** El mismo patrón que aceptan guardIsolatedWorkshop (src/index.ts) y src/isolated.ts. */
+export const WORKSHOP_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
  * Valores de QA que producción no puede repetir. El flujo los recibe como SHA-256 desde un job del entorno «qa»,
@@ -81,6 +97,8 @@ export const QA_HASHES = {
   PROD_KV_NAMESPACE_ID: 'QA_SHA256_KV_NAMESPACE_ID',
   PROD_FIREBASE_PROJECT_ID: 'QA_SHA256_FIREBASE_PROJECT_ID',
   PROD_EXPO_PUBLIC_API_URL: 'QA_SHA256_EXPO_PUBLIC_API_URL',
+  // El mismo taller en QA y producción no mezcla datos (D1 y KV son otros), pero sí confunde el despliegue (#552).
+  PROD_WORKSHOP_ID: 'QA_SHA256_WORKSHOP_ID',
 };
 
 /**
@@ -96,6 +114,7 @@ export const QA_SOURCES = {
     ['d1_database_id', 'QA_D1_DATABASE_ID', 'id'],
     ['kv_namespace_id', 'QA_KV_NAMESPACE_ID', 'id'],
     ['firebase_project_id', 'QA_FIREBASE_PROJECT_ID', 'id'],
+    ['workshop_id', 'QA_WORKSHOP_ID', 'id'],
     ['expo_public_api_url', 'QA_EXPO_PUBLIC_API_URL', 'url'],
     // La web de QA se exporta con la llave del entorno qa (deploy-qa.yml).
     ['expo_public_firebase_api_key', 'QA_EXPO_PUBLIC_FIREBASE_API_KEY', 'firebase_key'],
@@ -110,7 +129,7 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 /** Valores de wrangler.app.jsonc que el vigilante necesita para leer KV. */
 const READ_ONLY_REQUIRED = ['PROD_CLOUDFLARE_ACCOUNT_ID', 'PROD_WORKER_NAME', 'PROD_KV_NAMESPACE_ID'];
 
-const PLACEHOLDERS = new Set(['local-only', 'maca-product-sync', 'maca-producto-ficticio']);
+const PLACEHOLDERS = new Set(['local-only', 'maca-product-sync', 'maca-producto-ficticio', 'taller-ficticio']);
 const HEX32 = /^[0-9a-f]{32}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
@@ -125,6 +144,7 @@ const VERSION_LINE = /Current Version ID:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}
 const ACCOUNT_OPTIONS = ['config', 'local', 'persistir-en'];
 const ALLOWED_OPTIONS = {
   'verificar-llave': ['archivo'],
+  'llave-taller': ['config'],
   configurar: ['salida'],
   'version-anterior': ['config'],
   'revisar-migraciones': ['config'],
@@ -138,6 +158,7 @@ const ALLOWED_OPTIONS = {
   'revisar-subdominio': [],
   'confirmar-version': ['config', 'registro'],
   'estado-respaldo': ['config', 'max-horas'],
+  'sembrar-marcas': ['config', 'local'],
   'respaldo-antes-de-migrar': ['config', 'max-horas', 'primer-despliegue'],
   'lista-cuentas': ACCOUNT_OPTIONS,
   'alta-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar'],
@@ -374,6 +395,35 @@ export async function checkPublicJwk(text) {
 }
 
 /**
+ * Puts the workshop's public backup key (QA_BACKUP_PUBLIC_JWK, D-063) in a deploy config, cleaned like
+ * verificar-llave. Returns { config, thumbprint }. Throws llave_taller_invalida naming the variable, never its value.
+ */
+export async function workshopKeyConfig(configText, env) {
+  if (!filled(env.QA_BACKUP_PUBLIC_JWK)) throw new Error('llave_taller_invalida:falta QA_BACKUP_PUBLIC_JWK');
+  let key;
+  try {
+    key = await checkPublicJwk(env.QA_BACKUP_PUBLIC_JWK.trim());
+  } catch (error) {
+    const [code, detail] = String(error.message).split(/:(.*)/s);
+    throw new Error(code === 'llave_privada'
+      ? `llave_taller_invalida:QA_BACKUP_PUBLIC_JWK trae la parte privada (${detail}); usa solo la llave pública`
+      : `llave_taller_invalida:QA_BACKUP_PUBLIC_JWK no es válida: ${detail}`);
+  }
+  let config;
+  try {
+    config = JSON.parse(configText);
+  } catch {
+    throw new Error('llave_taller_invalida:la copia de despliegue no es JSON');
+  }
+  if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error('llave_taller_invalida:la copia de despliegue no es un objeto');
+  }
+  // Wrangler pisa en cada deploy las variables puestas en el panel: la llave tiene que ir en la copia, ya limpia.
+  config.vars = { ...config.vars, BACKUP_PUBLIC_JWK: key.publicJwk };
+  return { config, thumbprint: key.thumbprint };
+}
+
+/**
  * Builds the production deploy config from wrangler.app.jsonc. Returns { config, thumbprint }.
  * Collects every problem and throws one error that names variables only, never their values.
  */
@@ -387,7 +437,8 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   check('PROD_D1_DATABASE_ID', (v) => UUID.test(v), 'no parece un ID de D1 (UUID)');
   check('PROD_KV_NAMESPACE_ID', (v) => HEX32.test(v), 'no parece un ID de KV (32 hexadecimales)');
   check('PROD_WORKER_NAME', (v) => WORKER_NAME.test(v), 'no es un nombre de Worker válido (minúsculas, números y guiones)');
-  for (const name of ['PROD_WORKER_NAME', 'PROD_D1_DATABASE_NAME', 'PROD_FIREBASE_PROJECT_ID']) {
+  check('PROD_WORKSHOP_ID', (v) => WORKSHOP_ID_PATTERN.test(v), 'no es un ID de taller válido (minúsculas, números y guiones; hasta 64)');
+  for (const name of ['PROD_WORKER_NAME', 'PROD_D1_DATABASE_NAME', 'PROD_FIREBASE_PROJECT_ID', 'PROD_WORKSHOP_ID']) {
     check(name, (v) => !PLACEHOLDERS.has(v), 'tiene el valor de ejemplo de wrangler.app.jsonc');
   }
   let host = '';
@@ -434,6 +485,8 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   if (problems.length) throw new Error(`configuracion_invalida:\n- ${problems.join('\n- ')}`);
 
   const config = JSON.parse(baseText.replace(/^\s*\/\/.*$/gm, ''));
+  // Sin la entrada aislada, v1.17 no guarda cotizaciones, envíos ni reservas (A1); no se arma la copia.
+  if (config.main !== ISOLATED_ENTRY) throw new Error(`configuracion_invalida:\n- wrangler.app.jsonc no usa la entrada aislada ${ISOLATED_ENTRY}`);
   config.name = value('PROD_WORKER_NAME');
   config.account_id = value('PROD_CLOUDFLARE_ACCOUNT_ID');
   config.workers_dev = true;
@@ -443,6 +496,7 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   config.vars = {
     ...config.vars,
     FIREBASE_PROJECT_ID: value('PROD_FIREBASE_PROJECT_ID'),
+    WORKSHOP_ID: value('PROD_WORKSHOP_ID'),
     // Wrangler pisa en cada deploy las variables puestas en el panel: la llave tiene que ir aquí, ya limpia.
     BACKUP_PUBLIC_JWK: key.publicJwk,
   };
@@ -614,6 +668,66 @@ export function kvRead({ status, stdout = '', stderr = '' }) {
   return /- 404:/.test(`${stdout}\n${stderr}`) ? { kind: 'no_encontrado' } : { kind: 'no_legible' };
 }
 
+/** Firebase project ids: lowercase letters, digits and hyphens (also keeps the meta SQL literal safe). */
+const FIREBASE_PROJECT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+export const MARKS_SQL = "SELECT key, value FROM meta WHERE key IN ('workshop_id', 'firebase_project_id')";
+
+/** Expected E-443 marks, from the vars of the config that is about to be published. */
+export function expectedMarks(configText) {
+  let vars;
+  try {
+    vars = JSON.parse(configText.replace(/^\s*\/\/.*$/gm, ''))?.vars ?? {};
+  } catch {
+    throw new Error('configuracion_ilegible');
+  }
+  const workshop = vars.WORKSHOP_ID;
+  const firebase = vars.FIREBASE_PROJECT_ID;
+  if (typeof workshop !== 'string' || !WORKSHOP_ID_PATTERN.test(workshop)) throw new Error('marcas_sin_valor:WORKSHOP_ID');
+  if (typeof firebase !== 'string' || !FIREBASE_PROJECT_ID_PATTERN.test(firebase)) throw new Error('marcas_sin_valor:FIREBASE_PROJECT_ID');
+  return { workshop_id: workshop, firebase_project_id: firebase };
+}
+
+/**
+ * Seeds the missing E-443 marks and checks all three. Reads first; any mark present with another value is a FAIL
+ * before writing anything. Returns { ok, lineas }. `d1(sql)` returns rows, `kvGet()` a kvRead result, `kvPut(v)`
+ * writes; each throws when wrangler fails.
+ */
+export async function seedMarks(expected, { d1, kvGet, kvPut }) {
+  const lineas = [];
+  const readAll = async () => {
+    const rows = await d1(MARKS_SQL);
+    const meta = Object.fromEntries(rows.filter((row) => typeof row?.key === 'string').map((row) => [row.key, row.value]));
+    const kv = await kvGet();
+    if (kv.kind === 'no_legible') throw new Error('kv_no_legible');
+    return { meta, kv: kv.kind === 'valor' ? kv.text : undefined };
+  };
+  const before = await readAll();
+  const conflicts = [];
+  for (const key of ['workshop_id', 'firebase_project_id']) {
+    if (before.meta[key] !== undefined && before.meta[key] !== expected[key]) conflicts.push(`D1 meta.${key}`);
+  }
+  if (before.kv !== undefined && before.kv !== expected.workshop_id) conflicts.push('KV workshop_id');
+  if (conflicts.length) return { ok: false, lineas: [`FAIL marcas del taller: ${conflicts.join(', ')} ya existe con otro valor; no se escribió nada`] };
+
+  const missing = ['workshop_id', 'firebase_project_id'].filter((key) => before.meta[key] === undefined);
+  if (missing.length) {
+    await d1(`INSERT OR IGNORE INTO meta (key, value) VALUES ${missing.map((key) => `('${key}', '${expected[key]}')`).join(', ')}`);
+    lineas.push(`sembrada D1 meta: ${missing.join(', ')}`);
+  }
+  if (before.kv === undefined) {
+    await kvPut(expected.workshop_id);
+    lineas.push('sembrada KV: workshop_id');
+  }
+  const after = await readAll();
+  const wrong = [
+    ...['workshop_id', 'firebase_project_id'].filter((key) => after.meta[key] !== expected[key]).map((key) => `D1 meta.${key}`),
+    ...(after.kv === expected.workshop_id ? [] : ['KV workshop_id']),
+  ];
+  if (wrong.length) return { ok: false, lineas: [...lineas, `FAIL marcas del taller: ${wrong.join(', ')} no coincide tras sembrar`] };
+  lineas.push(missing.length || before.kv === undefined ? 'PASS marcas del taller sembradas y verificadas' : 'PASS marcas del taller ya presentes y coinciden; no se escribió nada');
+  return { ok: true, lineas };
+}
+
 /** SQL for one allowlist account; refuses anything that is not a plain Firebase uid. */
 export function allowlistSql(uid, allowLastAdmin = false) {
   if (!UID.test(uid ?? '')) throw new Error('uid_invalido: solo letras, números, - y _, hasta 128');
@@ -768,6 +882,26 @@ export async function main(argv, { env = process.env, print = console.log, run =
   }
 
   const config = required(parsed, 'config');
+  if (command === 'llave-taller') {
+    const path = resolvePath(config);
+    let text;
+    try {
+      text = readFileSync(path, 'utf8');
+    } catch {
+      print('FAIL llave pública de respaldo del taller: no se pudo leer la copia de despliegue');
+      return 1;
+    }
+    try {
+      const { config: updated, thumbprint } = await workshopKeyConfig(text, env);
+      writeFileSync(path, JSON.stringify(updated), { mode: 0o600 });
+      print(`PASS llave pública de respaldo del taller (QA_BACKUP_PUBLIC_JWK). Huella: ${thumbprint}`);
+      return 0;
+    } catch (error) {
+      if (!String(error.message).startsWith('llave_taller_invalida:')) throw error;
+      print(`FAIL llave pública de respaldo del taller: ${String(error.message).replace(/^llave_taller_invalida:/, '')}`);
+      return 1;
+    }
+  }
   if (command === 'version-anterior') {
     const decision = previousVersion(run(['deployments', 'list', '--json', '--config', config]));
     print(decision.ok ? decision.linea : `FAIL ${decision.mensaje}`);
@@ -864,6 +998,29 @@ export async function main(argv, { env = process.env, print = console.log, run =
     const { alerta, mensaje } = backupAlert(read, now, maxHours);
     print(`${alerta ? 'FAIL' : 'PASS'} respaldo antes de migrar (${pending.length} pendiente(s)): ${mensaje}`);
     return alerta ? 1 : 0;
+  }
+  if (command === 'sembrar-marcas') {
+    if (parsed.local !== undefined && parsed.local !== 'si') throw new Error('opcion_invalida:--local solo acepta si');
+    const target = parsed.local === 'si' ? '--local' : '--remote';
+    let expected;
+    try {
+      expected = expectedMarks(readFileSync(resolvePath(config), 'utf8'));
+    } catch (error) {
+      print(`FAIL marcas del taller: ${String(error.message).replace(/^marcas_sin_valor:/, 'falta o no es válido ')}`);
+      return 1;
+    }
+    try {
+      const { ok, lineas } = await seedMarks(expected, {
+        d1: async (sql) => schemaRows(succeed(run(['d1', 'execute', 'DB', target, '--json', '--command', sql, '--config', config]), 'meta')),
+        kvGet: async () => kvRead(run(['kv', 'key', 'get', 'workshop_id', '--binding', 'KV', target, '--text', '--config', config])),
+        kvPut: async (value) => succeed(run(['kv', 'key', 'put', 'workshop_id', value, '--binding', 'KV', target, '--config', config]), 'kv'),
+      });
+      for (const linea of lineas) print(linea);
+      return ok ? 0 : 1;
+    } catch {
+      print('FAIL marcas del taller: no se pudieron leer o escribir D1 o KV; no se publica');
+      return 1;
+    }
   }
   if (command === 'estado-respaldo') {
     const maxHours = parsed['max-horas'] === undefined ? 48 : Number(parsed['max-horas']);

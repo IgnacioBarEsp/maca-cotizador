@@ -748,7 +748,8 @@ async function prepareOrder(
     if (incomingBooking.paidAt != null) {
       if (op.initialPayment == null) return invalid(op, 'bad_initial_payment', null);
       const paidMs = Date.parse(incomingBooking.paidAt);
-      if (!Number.isFinite(paidMs) || paidMs > now) return invalid(op, 'bad_initial_payment', null);
+      // A phone clock running ahead must not reject a payment marked "now" (same margin as answer117).
+      if (!Number.isFinite(paidMs) || paidMs > now + FUTURE_DATE_MARGIN_MS) return invalid(op, 'bad_initial_payment', null);
       const paymentFields = op.initialPayment.fields as Record<string, unknown>;
       if (paymentFields.effectiveDate !== localDate(new Date(paidMs))) return invalid(op, 'bad_initial_payment', null);
       receivedCents = Number(paymentFields.amountCents);
@@ -900,7 +901,10 @@ function paymentProblem(fields: Fields, uid: string, nowIso: string): string | n
   const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
   if (problem) return problem;
   if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
-  return String(fields.effectiveDate) > localDate(new Date(nowIso)) ? 'bad_fields:effectiveDate:futuro' : null;
+  // Same device-clock margin as capture instants: a phone a few minutes ahead near
+  // the shop's midnight already lives on the next day.
+  const latestDay = localDate(new Date(Date.parse(nowIso) + FUTURE_DATE_MARGIN_MS));
+  return String(fields.effectiveDate) > latestDay ? 'bad_fields:effectiveDate:futuro' : null;
 }
 
 function orderAuditProblem(before: Fields, after: Fields, uid: string, now: number): string | null {
@@ -916,7 +920,7 @@ function orderAuditProblem(before: Fields, after: Fields, uid: string, now: numb
   const cancelFields = ['cancelledAt', 'cancelOutcome', 'cancelNote'];
   if (delivering) {
     if (after.deliveryCapturedBy !== uid) return 'bad_fields:deliveryCapturedBy:autor';
-    if (Date.parse(String(after.deliveredAt)) > now) return 'bad_fields:deliveredAt:futuro';
+    if (Date.parse(String(after.deliveredAt)) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:deliveredAt:futuro';
     const problem = auditDateProblem(after, now, 'deliveryCapturedAt');
     if (problem) return problem;
     const prior = deliveriesOf(before);

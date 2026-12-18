@@ -29,3 +29,11 @@ El [Worker actual](../../../product/server/src/index.ts) sigue siendo la entrada
 ## Si una comprobación falla
 
 No habilitar tráfico. Si ya lo hubiera, cerrar el acceso de la entrada afectada antes de reparar su configuración. Mantener cada almacén en su origen. Comprobar marcas, administradora, credenciales y aislamiento antes de reabrir. No volver a conectar el Worker histórico a los recursos del taller aislado. El cambio no necesita migraciones de esquema.
+
+## El entorno de QA como producción del taller (18 de diciembre de 2026)
+
+Desde [D-063](../03-decisions.md#producción-del-taller-18-de-diciembre-de-2026), el entorno «qa» es la producción del taller y se publica solo a mano, con «Publicar taller (producción)».
+
+- Las marcas `workshop_id` y `firebase_project_id` de `meta` y la clave `workshop_id` de KV no cambian. El despliegue las siembra solo si faltan y falla sin escribir si alguna difiere. No se copian sus valores a este expediente.
+- `FIREBASE_PROJECT_ID` sigue siendo el de `QA_FIREBASE_PROJECT_ID`: el proyecto de Firebase de QA pasa a ser el real del taller. El paso 3 de «Antes de conectar un taller real» se cumple separando las pruebas: van solo al laboratorio local, con `taller-ficticio` y sus propias marcas, nunca a este entorno.
+- Ninguna prueba crea cuentas, dispositivos ni datos en la D1 o el KV de «qa».
