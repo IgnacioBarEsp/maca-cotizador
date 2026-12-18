@@ -77,6 +77,12 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - Se conservan las fracciones de las líneas que no se editaron. El HTML agrupa por insumo. La aplicación separa las presentaciones, colores y medidas y detecta compras incompatibles para no mezclar costos.
 - El cero retira una línea. Al escribir se rechazan cantidades negativas en lugar de interpretarlas como una retirada. El botón de restar sí retira al llegar a cero o por debajo, con opción de deshacer sobre la misma revisión.
 
+## Editor de cotización · #486
+
+- Elegido P-93 de v1.17. El editor anterior P-50 y su hoja de tarifas siguen en la ruta anterior durante el ensayo. Las dos opciones de la cotización forman parte del diseño aprobado. No son las propuestas A y B aplazadas.
+- El menú de canal usa el control accesible de la aplicación. En la web cambian el indicador nativo del número y los bordes de campo para legibilidad. Con letra grande las acciones finales se desplazan con el contenido.
+- Pendientes de conexión el guardado, los selectores, las fotos y la revisión real del mensaje. Los botones del ensayo solo emiten eventos. Sin cambios en producción.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "render-quote-editor-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Vista controlada y anfitrión sintético separados. Sin dependencias ni ruta distribuida nueva. El escritor y los selectores quedan fuera del cambio."
+}

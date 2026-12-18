@@ -84,12 +84,14 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isMoreMenu117 = file === join('src', 'ui', 'moreMenu117.ts');
   const isMore117 = file === join('src', 'ui', 'More117.tsx');
   const isWorkshopNav117 = file === join('src', 'ui', 'workshopNav117.ts');
+  const isEditorScreen117 = file === join('src', 'ui', 'EditorScreen117.tsx');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
       !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text)) &&
       !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
-      !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más')
+      !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
+      !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización')
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
 
@@ -105,6 +107,9 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
           expect(texts.filter((text) => text === allowed)).toHaveLength(1);
         }
       }
+      if (file === join('src', 'ui', 'EditorScreen117.tsx')) {
+        expect(texts.filter((text) => text === 'Más opciones de cotización')).toHaveLength(1);
+      }
       const found = bannedTexts(file, texts);
       expect(found).toEqual([]);
     });
@@ -115,6 +120,14 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(texts).toContain('Elige un material');
     expect(texts).toContain('Vincula el dispositivo');
     expect(texts).not.toContain('material');
+  });
+
+  it('solo permite «Más opciones de cotización» exacto en EditorScreen117.tsx', () => {
+    const editor = join('src', 'ui', 'EditorScreen117.tsx');
+    expect(bannedTexts(editor, ['Más opciones de cotización'])).toEqual([]);
+    expect(bannedTexts(join('src', 'ui', 'More117.tsx'), ['Más opciones de cotización'])).toHaveLength(1);
+    expect(bannedTexts(editor, ['Más opciones de cotización extra'])).toHaveLength(1);
+    expect(bannedTexts(editor, ['Vincula', 'dispositivo'])).toHaveLength(2);
   });
 
   it('no permite textos aprobados modificados ni en otros archivos', () => {
