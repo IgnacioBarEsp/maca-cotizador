@@ -172,6 +172,12 @@ Se conserva la tarjeta de v1.17. Se aplaza el atajo «Simular envío por WhatsAp
 
 Al cambiar de ramo se anuncia el importe nuevo. El HTML decía que se conservarían los datos del apartado incluso cuando aún no existían. Esa frase queda reservada para el paso con un apartado en curso. La respuesta y la preparación del pedido se validan por separado. [Ficha de la respuesta](evidence/E-527-respuesta-web.md).
 
+### #529 · Apartado
+
+- El HTML toma el anticipo sugerido de las reglas actuales. En la versión conectada se conserva el porcentaje ya enviado al cliente para que un cambio posterior no altere lo acordado. Revisar esta decisión al cerrar ajustes.
+- La lista de personas que pueden recibir un pago se limita a los nombres disponibles de la sesión del taller. Se registra por separado quién lo anotó. No se reutiliza la lista de muestra.
+- Quedan para los recorridos siguientes vincular una ficha de cliente, agregar ramos y detalles al pedido, abrir el comprobante completo, agendar y editar la entrega. El resumen intermedio permite revisar los importes y revertir el ingreso.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

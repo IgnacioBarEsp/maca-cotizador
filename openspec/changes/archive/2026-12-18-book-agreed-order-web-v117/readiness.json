@@ -1,0 +1,371 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 529,
+  "change": "book-agreed-order-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Cambio estricto y repositorio válidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Índice de residencia y evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · 143 enlaces locales válidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · A un salto del índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Alcance y titular revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Una señal por el selector de entrada de Edge en la prueba. No contiene la contraseña.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Sin nuevas dependencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Matriz conservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Doctor 14 PASS, 2 WARN y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Segunda ejecución sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · OpenSpec local fijado.",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Pedido, pago inicial y folio en el mismo lote.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Alteración de importe, turno, hora, envío y taller ajeno.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · El contrato previo sigue admitiendo registros sin booking117.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Reserva y rechazo verificables en Worker D1.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · F-06 recogida y envío desde la elección del ramo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Nombre accesible, teclado y confirmación de contramovimiento.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · P-103 con antes y después.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · WebKit a 390 y Edge a 1366.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · D1 protege la propuesta y comprueba el taller antes del conflicto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Recarga bloqueada y sesión verificada antes de confirmar.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Ampliación opcional de JSON en records. Dos modos de alta cubiertos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Ensayo del interruptor desactivado y pedido anterior recuperable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Saldo en centavos, pago inverso y privacidad de la opción.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-book-agreed-order-web-v117/tasks.md · Segundo pedido rechazado y reintento idempotente.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Control independiente y segunda lectura de código y diseño.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/529",
+      "justification": "#529, preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Aplicación, protocolo, modelo de pedido, sincronización y pruebas web.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Responsabilidad de la reserva y diferencias documentadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Condiciones comunicadas, atribución de pago y diferencias en descartadas.md.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Avisos workerd y navegador clasificados. Scripts Linux en CI.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Anulación del ingreso al reabrir el pedido.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "P-103, formulario de entrega y anticipo del HTML seleccionado.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Controles con nombre, foco y teclado. Lector físico pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Recarga tras bloqueo y sin conexión al servicio real.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Separación por taller y por propuesta, pago ligado al pedido.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Permisos de Pedidos y titular de sesión.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Recuperación del folio y del saldo después de bloquear.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Se impide cambiar la respuesta vinculada y se mantiene la reserva.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "D1 local, WebKit y Edge con datos de ensayo.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Registros anteriores sin nuevo campo.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Delegación de Ignacio. Sin datos de clientes reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Reapertura desde el almacén cifrado tras recargar.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+      "justification": "Borrado de booking117 con anonimización.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Desactivar el recorrido web y mantener los registros y operaciones pendientes de cada taller. Comprobar restauración de la propuesta desde el mismo origen en el entorno aislado.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-529-apartar-web.md",
+    "justification": "El control sin la variante mantiene la entrada anterior. El pedido y su saldo se recuperan al reabrir el almacén, con una reversión trazable del anticipo."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-529-apartar-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

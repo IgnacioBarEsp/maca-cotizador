@@ -54,7 +54,7 @@ export function useAnswer117(props: ReviewProps117) {
   const [notice, setNotice] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [undo, setUndo] = useState<UndoRecord | null>(null);
-
+  const [booking, setBooking] = useState(false);
   const aliveRef = useRef(true);
   const busyRef = useRef(false);
   const baseRef = useRef(base);
@@ -261,6 +261,8 @@ export function useAnswer117(props: ReviewProps117) {
         setIndex(plan.nextIndex);
         setUndo(nextUndo);
         setNotice(plan.message);
+        const saved = answerView117({ ...currentProps, base: next });
+        if (aliveRef.current && kind === 'accept' && saved?.answer?.kind === 'accepted') setBooking(true);
       } catch {
         if (applies()) setNotice(FAILED);
       } finally {
@@ -287,6 +289,8 @@ export function useAnswer117(props: ReviewProps117) {
     notice,
     canUndo,
     base,
+    booking,
+    setBooking,
     photo,
   };
 }

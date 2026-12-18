@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**360 de 965 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**364 de 969 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -687,6 +687,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Record the customer response to a web quote | Explore and change an agreement | Manual `docs/residencia/evidence/E-527-respuesta-web.md` “Consultar otro ramo deja intacto el acuerdo” |
 | Record the customer response to a web quote | Correct an answer | Manual `docs/residencia/evidence/E-527-respuesta-web.md` “Corregir la respuesta devuelve a Por responder” |
 | Record the customer response to a web quote | Reject a conflicting answer | Manual `docs/residencia/evidence/E-527-respuesta-web.md` “El servidor rechaza una opción ajena” |
+| Book an agreed bouquet from the workshop web application | Recover the chosen bouquet | Manual `docs/residencia/evidence/E-529-apartar-web.md` “El pedido guarda la receta, precio y foto privada de B” |
+| Book an agreed bouquet from the workshop web application | Arrange collection or delivery | Manual `docs/residencia/evidence/E-529-apartar-web.md` “Se probó con folio reservado y sin él” |
+| Book an agreed bouquet from the workshop web application | Record an advance | Manual `docs/residencia/evidence/E-529-apartar-web.md` “Corregir un ingreso genera un movimiento inverso y conserva el original” |
+| Book an agreed bouquet from the workshop web application | Protect the agreement and folio | Manual `docs/residencia/evidence/E-529-apartar-web.md` “La operación válida repetida devolvió duplicado” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

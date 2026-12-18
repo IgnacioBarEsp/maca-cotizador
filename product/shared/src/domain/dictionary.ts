@@ -2,6 +2,7 @@
 // every operation with these rules and the app validates before writing to its outbox, so both sides share one code.
 
 import {readAnswer117} from './answer117';
+import {readBooking117} from './booking-fields117';
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
@@ -46,7 +47,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
   quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117'],
-  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes'],
+  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes', 'booking117'],
 };
 
 /**
@@ -486,6 +487,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     folioReview: opt(bool),
     origin: req(oneOf(ORDER_ORIGINS)),
     originRef: opt(text(SHORT_TEXT_MAX)),
+    booking117: opt((value) => readBooking117(value) ? null : 'booking117'),
     clientId: opt(id),
     modelId: opt(id),
     variantId: opt(id),
@@ -597,6 +599,7 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
   order: (fields) => {
     const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
     if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    if (fields.booking117 != null && fields.origin !== 'propio') return 'bad_fields:booking117:origen';
     if (fields.totalCents !== Number(fields.itemsCents) + Number(fields.shippingCents)) return 'bad_fields:totalCents:calculo';
     const modality = fields.modality as DeliveryMode;
     const history = JSON.parse(String(fields.stateHistory)) as StateChange[];
@@ -609,6 +612,25 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (modality === 'envio' && !fields.anonymizedAt) {
       const missing = require('address') ?? require('shiftId');
       if (missing) return missing;
+    }
+    if (fields.booking117 != null && !fields.anonymizedAt) {
+      const meta = readBooking117(fields.booking117);
+      if (!meta) return 'bad_fields:booking117:formato';
+      if (modality === 'recoleccion') {
+        const missing = require('deliveryTime');
+        if (missing) return missing;
+        if (fields.shippingCents !== 0) return 'bad_fields:shippingCents:recoleccion';
+        const forbidden = ['address', 'addressRefs', 'shiftId', 'zoneId', 'recipientName', 'recipientPhone', 'deliveryMedium'];
+        const present = forbidden.find((key) => fields[key] != null);
+        if (present) return `bad_fields:${present}:recoleccion`;
+        if (meta.zone !== '' || meta.shift !== '' || meta.driver !== '' || meta.surprise !== false) return 'bad_fields:booking117:recoleccion';
+      }
+      if (modality === 'envio') {
+        const missing = require('recipientName');
+        if (missing) return missing;
+        if (!meta.zone || !meta.shift) return 'bad_fields:booking117:envio';
+        if (fields.deliveryTime != null) return 'bad_fields:deliveryTime:envio';
+      }
     }
     if (fields.state === 'entregado') {
       const missing = require('deliveredAt') ?? require('deliveryCapturedAt') ?? require('deliveryCapturedBy');

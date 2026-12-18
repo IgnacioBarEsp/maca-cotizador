@@ -25,6 +25,25 @@ export function reviewFactory117(
       const folio = await live.engine.reserveQuoteFolio117(ctx.data.workshop, proposal, version, current);
       return current() ? folio : null;
     };
+    const mutate = async <T>(
+      work: (deps: Port117['deps']) => Promise<T>,
+    ): Promise<T | null> => {
+      if (!current()) return null;
+      try {
+        const result = await api.change(async (deps) => {
+          if (
+            deps.store !== port.deps.store ||
+            deps.engine !== port.deps.engine ||
+            deps.author !== port.deps.author ||
+            !current()
+          ) return null;
+          return work(deps);
+        }, live.dataScope);
+        return result ?? null;
+      } catch {
+        return null;
+      }
+    };
     const write = async (
       nextBase: Fields,
       action: Parameters<typeof writeReview117>[4],
@@ -51,6 +70,17 @@ export function reviewFactory117(
         return null;
       }
     };
-    return { port, ctx, proposal, base, photos, night: false, big: false, current, reserve, write, close };
+    const account = api.session !== null && api.account?.uid === port.deps.author ? (api.account ?? null) : null;
+    const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
+    const receivers = account === null
+      ? [recorder]
+      : Array.from(new Set([
+          recorder,
+          ...(api.people ?? [])
+            .filter((person) => person.status === 'activa')
+            .map((person) => (person.name ?? '').trim())
+            .filter((name) => name.length > 0),
+        ]));
+    return { port, ctx, proposal, base, photos, night: false, big: false, current, reserve, mutate, write, close, recorder, receivers };
   };
 }

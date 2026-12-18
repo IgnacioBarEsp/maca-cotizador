@@ -392,6 +392,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar foto', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la foto quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar …', file: 'src/ui/EditorRecipe117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la línea quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Confirmar pedido', file: 'src/order/state.ts', kind: 'dinero', guard: 'confirmar', how: 'Es la acción siguiente de un pedido sin anticipo: abre «Continuar sin anticipo», que pide el motivo' },
+    { label: 'Confirmar pedido · …', file: 'src/ui/Booking117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El total se confirma en el formulario. Deshacer pago exige confirmación y registra un movimiento inverso en el pedido.' },
     { label: 'Cancelar cotización', file: 'src/quote/actions.ts', kind: 'borra', guard: 'confirmar', how: 'Pregunta «¿Cancelar esta cotización?» en su lugar' },
     { label: 'Olvidé mi clave', file: 'src/shell/Root.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre «Borrar lo de este navegador» o «Cancelar»' },
     { label: 'Olvidé mi clave', file: 'src/ui/EntryForm117.tsx', kind: 'navega', guard: 'sin-guardar', how: 'P-86 solo abre «Recuperar acceso»; «Volver» regresa sin guardar ni borrar datos del taller' },

@@ -9,6 +9,8 @@ import {
   type PendingOp,
   type RecordStore,
 } from './store';
+import { agreedOrder117, matchesAgreed117 } from '../domain/booking117';
+import { readBooking117 } from '../domain/booking-fields117';
 import {
   ORDERS_CAPABILITY,
   PROTOCOL_VERSION,
@@ -239,13 +241,22 @@ export class SyncEngine {
   }
 
   /** Assigns the display folio in the same local transaction that creates the order. */
-  createOrder(id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment']): Promise<Operation> {
+  createOrder(id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment'], booking?: { workshop: string; current: () => boolean }): Promise<Operation> {
     return this.serializeMutation(async () => {
       await this.requireOrders('order');
       const existing = await this.store.getRecord('order', id);
       if (existing) throw new Error('Este pedido ya estaba guardado.');
       const quoteId = String(fields.quoteId);
       const existingQuote = await this.store.getRecord('quote', quoteId);
+      const paired = existingQuote?.fields.draft117 != null || fields.booking117 != null || booking != null;
+      let agreed: ReturnType<typeof agreedOrder117> = null;
+      if (paired) {
+        if (!booking || !booking.current()) throw new Error('La reserva ya no está disponible.');
+        if (counterQuote) throw new Error('Esta venta ya se guardó.');
+        if (!existingQuote || existingQuote.deleted) throw new Error('Esta cotización ya no existe.');
+        agreed = agreedOrder117(existingQuote.fields, { workshop: booking.workshop, proposal: quoteId, session: 'local' });
+        if (!agreed) throw new Error('Revisa la cotización antes de guardar.');
+      }
       const duplicate = (await this.store.listRecords()).some((entry) =>
         entry.entity === 'order' && !entry.deleted && entry.fields.quoteId === quoteId);
       const reserved = (await this.store.listConflicts()).some(({ op, current }) =>
@@ -254,8 +265,23 @@ export class SyncEngine {
       if (counterQuote && existingQuote) throw new Error('Esta venta ya se guardó.');
       const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
       const serverHigh = Number((await this.store.getMeta(META.folioServerHigh)) ?? '0');
-      const next = Math.max(localHigh, serverHigh) + 1;
-      const withFolio = { ...fields, folio: formatFolio(this.identity.deviceCode, next) };
+      const agreedFolio = agreed?.folio ?? null;
+      const next = agreedFolio != null ? localHigh : Math.max(localHigh, serverHigh) + 1;
+      const withFolio: Fields = { ...fields, folio: agreedFolio ?? formatFolio(this.identity.deviceCode, next) };
+      if (paired) {
+        if (!agreed || !matchesAgreed117(withFolio, agreed)) throw new Error('Revisa la reserva antes de guardar.');
+        const parsed = readBooking117(withFolio.booking117);
+        if (!parsed) throw new Error('Revisa los datos de la reserva.');
+        if (withFolio.state !== 'confirmado') throw new Error('El pedido de la reserva debe estar confirmado.');
+        const total = Number(withFolio.totalCents);
+        if (initialPayment) {
+          const amount = Number(initialPayment.fields.amountCents);
+          if (!(amount > 0 && amount <= total)) throw new Error('Revisa el pago antes de guardar.');
+          if (parsed.paidAt == null) throw new Error('Revisa el pago antes de guardar.');
+        } else if (parsed.paidAt != null) {
+          throw new Error('Revisa el pago antes de guardar.');
+        }
+      }
       if (validateRecord('order', withFolio) || (counterQuote && validateRecord('quote', counterQuote))) {
         throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
       }
@@ -264,6 +290,7 @@ export class SyncEngine {
         || await this.store.getRecord('payment', initialPayment.id))) {
         throw new Error('Revisa el pago antes de guardar.');
       }
+      if (paired && (!booking || !booking.current())) throw new Error('La reserva ya no está disponible.');
       const op = this.op('order', id, 'create', withFolio, { baseRevision: 0, prevOpId: null });
       const companions: LocalRecord[] = [];
       if (counterQuote) {
@@ -274,7 +301,7 @@ export class SyncEngine {
         op.initialPayment = initialPayment;
         companions.push(this.localRecord('payment', initialPayment.id, initialPayment.fields));
       }
-      await this.store.saveLocalMutation(this.localRecord('order', id, withFolio), op, {
+      await this.store.saveLocalMutation(this.localRecord('order', id, withFolio), op, agreedFolio != null ? {} : {
         [META.folioLocalHigh]: String(next),
       }, companions);
       return op;
@@ -380,6 +407,10 @@ export class SyncEngine {
       if (entity === 'quote' && next.fields.draft117 && photos && photos.size > 0) {
         meta = { ...meta, ...(await this.photoMeta(next.fields, photos, meta[IMAGE_QUEUE_META])) };
       }
+      if (entity === 'quote' && existing.fields.sent117 != null
+        && (await this.store.listRecords()).some((entry) => entry.entity === 'order' && entry.fields.quoteId === id)) {
+        throw new Error('Esta cotización ya tiene un pedido y no se puede editar.');
+      }
       checkCurrent?.(existing, op.prevOpId ?? null);
       await this.store.saveLocalMutation(next, op, meta);
       return op;
@@ -434,6 +465,9 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      if (entity === 'quote' && existing.fields.draft117 != null) {
+        throw new Error('Esta cotización ya tiene borrador de reserva: no se puede borrar.');
+      }
       // A quote or an order never points at an erased client (sync-perdidas, m5).
       if (entity === 'client') {
         const names = (fields: Fields) => fields.clientId === id;
