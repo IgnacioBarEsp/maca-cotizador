@@ -879,6 +879,14 @@ function trimFuture541<T extends [number, ...unknown[]]>(
  * Time to stamp a new count or mode with. Device clocks differ, so a change is
  * never refused for being "before" the last movement: it is placed right after
  * it instead (M3 of the Web v1.17 review).
+ *
+ * Cap: callers run `trimFuture541` first, so no stored movement sits past
+ * `at + FUTURE_TRIM_MS_541`. The stamp is therefore at most
+ * `at + FUTURE_TRIM_MS_541 + 1`. Chaining on a future floor cannot climb past
+ * that: the next change trims the movement that sits 1 ms over the limit back
+ * to "now" before stamping again. The shelf keeps the server's 6 h margin on
+ * purpose, so one phone ahead by up to 6 h still orders the shelf like the
+ * server does.
  */
 function stampAfter541(
   modes: readonly [number, Mode541][],

@@ -1040,5 +1040,25 @@ describe('changeStock541', () => {
 
       expect(next.counts).toEqual([[ahead + 1, 'rose|tallo', 50]]);
     });
+
+    it('lo nuevo sobre un piso futuro nunca pasa de la hora actual más el margen y 1 ms', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const edge = now + FUTURE_TRIM_MS_541;
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({ counts: [[edge, 'rose|tallo', 100]] }),
+      );
+
+      const first = changeStock541(base, { kind: 'count', values: [{ key: 'rose|tallo', total: 50 }] }, now);
+      expect(first.counts.at(-1)).toEqual([edge + 1, 'rose|tallo', 50]);
+
+      let stock = first;
+      for (let step = 0; step < 3; step += 1) {
+        stock = changeStock541(withStock(base, stock), { kind: 'count', values: [{ key: 'rose|tallo', total: 40 - step }] }, now);
+        expect(Math.max(...stock.counts.map((entry) => entry[0]))).toBeLessThanOrEqual(edge + 1);
+        expect(stock.counts.at(-1)?.[2]).toBe(40 - step);
+      }
+    });
   });
 });
